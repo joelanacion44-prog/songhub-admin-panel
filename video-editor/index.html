@@ -56,9 +56,30 @@
         <fieldset class="tools">
           <section>
             <div class="actions">
-              <button id="addClips" class="primary" type="button">Magdagdag ng clip</button>
+              <button id="addClips" type="button">Magdagdag ng clip</button>
             </div>
           </section>
+        </fieldset>
+        <section>
+          <h2>Workflow</h2>
+          <fieldset class="tools">
+            <label class="check"><input id="flowCut" data-save type="checkbox" checked> Tanggalin ang mga patlang</label>
+            <label class="check"><input id="flowCaptions" data-save type="checkbox" checked> Gumawa ng captions</label>
+            <div class="row">
+              <label>Isalin ang captions
+                <select id="flowTranslate" data-save><option value="">Huwag</option><option value="tl">Tagalog</option><option value="en">English</option></select>
+              </label>
+              <label>Title at hashtags
+                <select id="flowPost" data-save><option value="">Huwag</option><option value="tl" selected>Tagalog</option><option value="en">English</option></select>
+              </label>
+            </div>
+            <label class="check"><input id="flowExport" data-save type="checkbox" checked> I-export ang video</label>
+          </fieldset>
+          <button id="runFlow" class="primary" type="button">Simulan ang workflow</button>
+          <ol id="flowSteps" role="status"></ol>
+          <p class="hint">Sunod-sunod na gagawin ang mga pinili mo, gamit ang estilo sa Itsura. Matatandaan ang pinili mo sa susunod na video.</p>
+        </section>
+        <fieldset class="tools">
           <section>
             <h2 id="clipTitle">Clip 1</h2>
             <div class="actions">

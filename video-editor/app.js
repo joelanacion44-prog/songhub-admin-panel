@@ -344,7 +344,7 @@ for (const id of ['clipIn', 'clipOut']) {
   });
 }
 
-$('autoCut').addEventListener('click', () => working(async () => {
+async function cutSilence() {
   status('Hinahanap ang mga patlang…');
   const before = totalOf(clips);
   const next = [];
@@ -358,7 +358,8 @@ $('autoCut').addEventListener('click', () => working(async () => {
   if (saved < 0.3) return status('Walang nakitang patlang na puwedeng tanggalin.');
   setClips(next, 0);
   status(`Natanggal ang ${saved.toFixed(1)} segundong patlang. Puwede itong i-undo.`);
-}));
+}
+$('autoCut').addEventListener('click', () => working(cutSilence));
 
 /* ---------- history ---------- */
 
@@ -1039,33 +1040,23 @@ $('srt').addEventListener('click', () => {
 });
 
 async function translate(to) {
-  if (!await passwordReady()) return;
-  player.pause();
-  setBusy(true);
-  $('export').disabled = true;
-  try {
-    // Whole sentences translate better than short caption pieces.
-    const parts = sentences(captions.flat());
-    const out = [];
-    for (let i = 0; i < parts.length; i += 30) {
-      status(`Isinasalin… (${i} sa ${parts.length})`);
-      const batch = parts.slice(i, i + 30);
-      const response = await api('translate', 'application/json', JSON.stringify({ to, lines: batch.map(textOf) }));
-      const { lines } = await response.json();
-      batch.forEach((words, n) => out.push(...setText(words, lines[n])));
-    }
-    captions = groupWords(out, Number($('max').value));
-    commit();
-    status('Naisalin na. Basahin muna bago i-export. Puwede itong i-undo.');
-  } catch (error) {
-    showError(error);
-  } finally {
-    setBusy(false);
-    $('export').disabled = false;
+  // Whole sentences translate better than short caption pieces.
+  const parts = sentences(captions.flat());
+  const out = [];
+  for (let i = 0; i < parts.length; i += 30) {
+    status(`Isinasalin… (${i} sa ${parts.length})`);
+    const batch = parts.slice(i, i + 30);
+    const response = await api('translate', 'application/json', JSON.stringify({ to, lines: batch.map(textOf) }));
+    const { lines } = await response.json();
+    batch.forEach((words, n) => out.push(...setText(words, lines[n])));
   }
+  captions = groupWords(out, Number($('max').value));
+  commit();
+  status('Naisalin na. Basahin muna bago i-export. Puwede itong i-undo.');
 }
-$('toTagalog').addEventListener('click', () => translate('tl'));
-$('toEnglish').addEventListener('click', () => translate('en'));
+for (const [id, to] of [['toTagalog', 'tl'], ['toEnglish', 'en']]) {
+  $(id).addEventListener('click', async () => { if (await passwordReady()) await working(() => translate(to)); });
+}
 
 // The sound of a file as 16 kHz mono, or null when it has none.
 async function monoOf(src) {
@@ -1112,37 +1103,35 @@ async function timelineSound() {
   return { samples: joined, toTimeline };
 }
 
-$('transcribe').addEventListener('click', async () => {
-  if (!await passwordReady()) return;
-  await working(async () => {
-    status('Kinukuha ang tunog…');
-    const fromVoice = voice && $('source').value === 'voice';
-    const { samples, toTimeline } = fromVoice
-      ? { samples: await toMono(voice.buffer), toTimeline: (a, b) => [a + voice.start, b + voice.start] }
-      : await timelineSound();
-    const cuts = splitPoints(samples, 16000);
-    const words = [];
-    for (let i = 0; i < cuts.length - 1; i++) {
-      status(`Ginagawang text ang boses… (${i + 1} sa ${cuts.length - 1})`);
-      const response = await api(`transcribe?language=${$('language').value}`, 'audio/wav',
-        encodeWav(samples.subarray(cuts[i], cuts[i + 1]), 16000));
-      const offset = cuts[i] / 16000;
-      for (const w of (await response.json()).words) {
-        const word = w.word.trim();
-        if (!word) continue;
-        const [start, end] = toTimeline(w.start + offset, w.end + offset);
-        const last = words.at(-1);
-        if (last && last.end > start) last.end = Math.max(last.start + 0.02, start);
-        words.push({ word, start, end });
-      }
+async function makeCaptions() {
+  status('Kinukuha ang tunog…');
+  const fromVoice = voice && $('source').value === 'voice';
+  const { samples, toTimeline } = fromVoice
+    ? { samples: await toMono(voice.buffer), toTimeline: (a, b) => [a + voice.start, b + voice.start] }
+    : await timelineSound();
+  const cuts = splitPoints(samples, 16000);
+  const words = [];
+  for (let i = 0; i < cuts.length - 1; i++) {
+    status(`Ginagawang text ang boses… (${i + 1} sa ${cuts.length - 1})`);
+    const response = await api(`transcribe?language=${$('language').value}`, 'audio/wav',
+      encodeWav(samples.subarray(cuts[i], cuts[i + 1]), 16000));
+    const offset = cuts[i] / 16000;
+    for (const w of (await response.json()).words) {
+      const word = w.word.trim();
+      if (!word) continue;
+      const [start, end] = toTimeline(w.start + offset, w.end + offset);
+      const last = words.at(-1);
+      if (last && last.end > start) last.end = Math.max(last.start + 0.02, start);
+      words.push({ word, start, end });
     }
-    if (!words.length) throw new Error('Walang narinig na salita.');
-    captions = groupWords(words, Number($('max').value));
-    captionsFrom = fromVoice ? 'voice' : 'video';
-    commit();
-    status(`Tapos na: ${captions.length} caption. I-check ang mga pangalan at spelling.`);
-  });
-});
+  }
+  if (!words.length) throw new Error('Walang narinig na salita.');
+  captions = groupWords(words, Number($('max').value));
+  captionsFrom = fromVoice ? 'voice' : 'video';
+  commit();
+  status(`Tapos na: ${captions.length} caption. I-check ang mga pangalan at spelling.`);
+}
+$('transcribe').addEventListener('click', async () => { if (await passwordReady()) await working(makeCaptions); });
 
 /* ---------- posting ---------- */
 
@@ -1157,18 +1146,18 @@ $('thumbnail').addEventListener('click', () => {
 
 async function makePost(to) {
   const text = captions.map(textOf).join(' ').slice(0, 12000);
-  if (!text.trim()) return status('Gumawa muna ng captions para malaman ng AI ang laman ng video.', true);
-  if (!await passwordReady()) return;
-  await working(async () => {
-    status('Gumagawa ng title at hashtags…');
-    const { titles, description, hashtags } = await (await api('post', 'application/json', JSON.stringify({ text, to }))).json();
-    $('postText').value = `${titles.join('\n')}\n\n${description}\n\n${hashtags.join(' ')}`;
-    $('postInfo').hidden = false;
-    status('Tapos na. Pumili ng isang title at basahin muna bago i-post.');
+  if (!text.trim()) throw new Error('Gumawa muna ng captions para malaman ng AI ang laman ng video.');
+  status('Gumagawa ng title at hashtags…');
+  const { titles, description, hashtags } = await (await api('post', 'application/json', JSON.stringify({ text, to }))).json();
+  $('postText').value = `${titles.join('\n')}\n\n${description}\n\n${hashtags.join(' ')}`;
+  $('postInfo').hidden = false;
+  status('Tapos na. Pumili ng isang title at basahin muna bago i-post.');
+}
+for (const [id, to] of [['postTagalog', 'tl'], ['postEnglish', 'en']]) {
+  $(id).addEventListener('click', async () => {
+    if (!captions.length || await passwordReady()) await working(() => makePost(to));
   });
 }
-$('postTagalog').addEventListener('click', () => makePost('tl'));
-$('postEnglish').addEventListener('click', () => makePost('en'));
 $('copyPost').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText($('postText').value);
@@ -1177,6 +1166,68 @@ $('copyPost').addEventListener('click', async () => {
     $('postText').select();
     status('Pindutin nang matagal ang text at piliin ang Copy.');
   }
+});
+
+/* ---------- workflow ---------- */
+
+let stopFlow = null;
+
+$('runFlow').addEventListener('click', async () => {
+  if (stopFlow) return stopFlow();
+  if (busy) return;
+  const to = $('flowTranslate').value;
+  const post = $('flowPost').value;
+  const steps = []; // [name, task, reason to skip it]
+  if ($('flowCut').checked) {
+    steps.push(['Tanggalin ang mga patlang', cutSilence, voice && 'may voiceover na, mawawala ito sa tiyempo']);
+  }
+  const keep = captions.length > 0 && 'may captions na';
+  if ($('flowCaptions').checked) {
+    steps.push(['Gumawa ng captions', makeCaptions, keep]);
+    if (to) steps.push(['Isalin ang captions', () => translate(to), keep]);
+  }
+  if (post) steps.push(['Gumawa ng title at hashtags', () => makePost(post)]);
+  const exporting = $('flowExport').checked;
+  if (!steps.length && !exporting) return status('Pumili muna ng kahit isang hakbang.', true);
+  if (steps.some(([, task, skip]) => task !== cutSilence && !skip) && !await passwordReady()) return;
+
+  const rows = [...steps.map(([name]) => name), ...(exporting ? ['I-export ang video'] : [])].map((name) => {
+    const li = document.createElement('li');
+    li.textContent = name;
+    return li;
+  });
+  const mark = (row, result) => { row.textContent += `: ${result}`; };
+  $('flowSteps').replaceChildren(...rows);
+
+  let stopped = false;
+  let finished = false;
+  await working(async () => {
+    stopFlow = () => { stopped = true; $('runFlow').disabled = true; };
+    $('runFlow').textContent = 'Itigil ang workflow';
+    let row;
+    try {
+      for (const [i, [, task, skip]] of steps.entries()) {
+        if (stopped) break;
+        row = rows[i];
+        if (skip) { mark(row, `nilaktawan (${skip})`); continue; }
+        await task();
+        mark(row, 'tapos');
+      }
+      finished = !stopped;
+      status(stopped ? 'Itinigil ang workflow. Nanatili ang mga natapos na hakbang.' : 'Tapos na ang workflow. Basahin muna ang captions at title bago i-post.');
+    } catch (error) {
+      mark(row, 'hindi natuloy');
+      throw error;
+    } finally {
+      stopFlow = null;
+      $('runFlow').disabled = false;
+      $('runFlow').textContent = 'Simulan ang workflow';
+    }
+  });
+  if (!finished || !exporting) return;
+  mark(rows.at(-1), 'nasa Export tab');
+  openTab($('tab-export'));
+  $('export').click();
 });
 
 /* ---------- export ---------- */
@@ -1201,6 +1252,7 @@ function offerDownload(blob) {
   exported = new File([blob], name, { type: blob.type.split(';')[0] });
   $('share').hidden = !navigator.canShare?.({ files: [exported] });
   $('upload').hidden = false;
+  $('download').scrollIntoView({ block: 'nearest' });
   status('Tapos na ang export. Pindutin ang I-download.');
 }
 

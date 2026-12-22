@@ -7,6 +7,7 @@ Website para i-edit ang maiikling video:
 - Voiceover: record, upload, o AI voice
 - Background music, volume, fade-out
 - Pamagat, text sa dulo, username, filter, hugis ng video
+- Workflow: sunod-sunod na patlang, captions, salin, title at export sa isang pindot
 - Zoom, puwesto, ikot at baligtad ng clip; liwanag, contrast at kulay
 - Musikang humihina kapag may nagsasalita
 - AI na title, description at hashtags; pag-save ng thumbnail
