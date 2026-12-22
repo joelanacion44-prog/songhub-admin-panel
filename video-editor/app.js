@@ -2859,6 +2859,7 @@ async function exportFast() {
   surface.width = canvas.width;
   surface.height = canvas.height;
   const surfaceCtx = surface.getContext('2d');
+  canvas.exporting = surface; // the bot office shows it while it is made
   try {
     lock = await navigator.wakeLock?.request('screen').catch(() => null);
     const blob = await fastExport({
@@ -2889,6 +2890,7 @@ async function exportFast() {
   } finally {
     lock?.release().catch(() => {});
     stopFast = null;
+    canvas.exporting = null;
     $('progress').hidden = true;
     $('export').textContent = 'I-export ang video';
   }

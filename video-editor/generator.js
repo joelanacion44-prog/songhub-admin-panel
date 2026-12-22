@@ -13,7 +13,9 @@ export const PLUGINS = {
 };
 const KEY = 'plugin-key-agnes'; // stays on this device
 const LOOK_AGAIN = 8000; // ms between questions about clips that are being made
-const REST = 65000; // ms before ordering again after the generator said it is busy
+const REST = 40000; // ms before ordering again after the generator said it is busy
+const LONG = 4; // so many refusals in a row, and another plugin is suggested
+const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 const secondsFor = (scene) => Math.min(12, Math.max(4, Math.ceil(scene.say.split(/\s+/).filter(Boolean).length / 2.3 + 0.6)));
@@ -32,13 +34,59 @@ export function fill(scenes, files) {
 export function createGenerator({ $, make, ask, ready, status, show, note, working, edit, isBusy }) {
   let gen = null; // { topic, shape, plugin, auto, keep, scenes: [{ say, picture, motion, job, video, error }] }
   let running = false;
+  let turn = 0; // only the newest run goes on
   let watching = null;
+  let after = 0; // no new order before this time
+  let full = 0; // times in a row that the queue of the generator was full
+  let sending = null; // the scene that is being ordered
+  let halt = ''; // why it stands still
+  const films = new WeakMap(); // clip -> its picture on the screen
+  const film = (blob) => {
+    if (!films.has(blob)) films.set(blob, Object.assign(document.createElement('video'), { src: URL.createObjectURL(blob), muted: true, loop: true, autoplay: true, playsInline: true }));
+    return films.get(blob);
+  };
+  const tell = (text) => { gen.events = [{ text, at: Date.now() }, ...(gen.events || [])].slice(0, 6); };
+  // What happens to a scene right now.
+  function stateOf(scene) {
+    if (scene.video) return ['Handa na', 'yes'];
+    if (scene.error) return [scene.error, 'no'];
+    if (!direct()) return ['Wala pa', ''];
+    if (!running) return [scene.job ? 'Nasa Agnes AI na, hindi pa nakukuha' : 'Hindi pa naipapadala', ''];
+    if (scene.job) return [`Ginagawa ng Agnes AI, ${clock(Date.now() - (scene.sent || Date.now()))} na`, 'busy'];
+    if (scene === sending) return ['Ipinapadala sa Agnes AI…', 'busy'];
+    const first = missing().find((s) => !s.job && !s.error) === scene;
+    if (first && after > Date.now()) return [`${full ? `Puno ang pila ng Agnes AI. Subok ${full + 1}` : 'Ipapadala'} sa loob ng ${clock(after - Date.now() + 999)}`, 'busy'];
+    return ['Kasunod sa pila', ''];
+  }
+  function noteText() {
+    if (!direct()) return 'Gawin ang bawat eksena, i-download, tapos kunin dito.';
+    if (!missing().length) return 'Kumpleto na ang mga clip.';
+    if (!running) return halt || 'Nakahinto. Pindutin ang Ituloy.';
+    if (full >= LONG) return 'Matagal nang puno ang pila ng Agnes AI. Tuloy ang pagsubok, o pumili ng ibang plugin sa ibaba.';
+    if (missing().some((s) => s.job)) return 'Ginagawa na ang mga clip. Iwanang bukas ang page.';
+    return 'Humihingi ng puwesto sa Agnes AI. Iwanang bukas ang page.';
+  }
+  // Only the words, every second, so that the clips keep playing.
+  function tick() {
+    if (!gen || $('screenShots').hidden) return;
+    $('shotsNote').textContent = noteText();
+    gen.scenes.forEach((scene, i) => {
+      const li = $('shots').children[i];
+      if (!li) return;
+      const [words, kind] = stateOf(scene);
+      const small = li.querySelector('small');
+      small.textContent = words;
+      small.className = kind;
+      li.querySelector('.wait')?.classList.toggle('idle', kind !== 'busy');
+    });
+  }
+  setInterval(tick, 1000);
   const save = () => store.write('gen', gen).catch(() => status('Hindi ma-save ang mga clip sa browser na ito.', true));
   const direct = () => PLUGINS[gen.plugin].direct;
   const missing = () => gen.scenes.filter((s) => !s.video);
   const key = () => localStorage.getItem(KEY) || '';
 
-  for (const [id, { name, direct: auto }] of Object.entries(PLUGINS)) $('genPlugin').append(new Option(auto ? `${name} (diretso)` : name, id));
+  for (const [id, { name, direct: auto }] of Object.entries(PLUGINS)) for (const list of ['genPlugin', 'shotsPlugin']) $(list).append(new Option(auto ? `${name} (diretso)` : name, id));
   function showPlugin() {
     const { direct: auto, name, site } = PLUGINS[$('genPlugin').value];
     $('genKeyPart').hidden = !auto || Boolean(key());
@@ -64,14 +112,21 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     const { name, site } = PLUGINS[gen.plugin];
     $('shotsTitle').textContent = `${done} sa ${gen.scenes.length} clip ang handa`;
     $('shotsPart').value = done / gen.scenes.length;
-    $('shotsNote').textContent = direct()
-      ? (missing().length ? (running ? 'Ginagawa ng Agnes AI. Ilang minuto bawat clip. Iwanang bukas ang page.' : 'Nakahinto. Pindutin ang Ituloy.') : 'Kumpleto na ang mga clip.')
-      : 'Gawin ang bawat eksena, i-download, tapos kunin dito.';
+    $('shotsPlugin').value = gen.plugin;
     $('shots').replaceChildren(...gen.scenes.map((scene, i) => {
       const li = make('li', '');
-      const state = scene.video ? 'Handa na' : scene.error || (scene.job ? 'Ginagawa…' : direct() ? 'Nakapila' : 'Wala pa');
-      const text = make('p', `${i + 1}. ${scene.say || scene.motion || 'Dagdag na clip'}`);
-      li.append(text, make('small', state, scene.video ? 'yes' : scene.error ? 'no' : ''));
+      let picture;
+      if (scene.video) picture = film(scene.video);
+      else {
+        picture = make('span', String(i + 1), 'wait');
+        picture.append(make('i', ''));
+      }
+      li.append(picture, make('p', scene.say || scene.motion || 'Dagdag na clip'), make('small', ''));
+      if (orderOf(scene)) {
+        const order = make('details', '');
+        order.append(make('summary', 'Utos sa AI'), orderOf(scene));
+        li.append(order);
+      }
       if (!direct() && !scene.video) {
         const copy = Object.assign(make('button', site ? `Kopyahin at buksan ang ${name}` : 'Kopyahin ang utos'), { type: 'button' });
         copy.addEventListener('click', () => {
@@ -82,6 +137,15 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
       }
       return li;
     }));
+    for (const el of $('shots').querySelectorAll('video')) el.play().catch(() => {});
+    $('shotsLog').replaceChildren(...(gen.events || []).map(({ text, at }) => {
+      const li = make('li', '');
+      li.append(make('span', new Date(at).toLocaleTimeString('fil-PH', { hour: 'numeric', minute: '2-digit' })), make('span', text));
+      return li;
+    }));
+    tick();
+    $('shotsKey').parentElement.hidden = !direct() || Boolean(key()) || !missing().length;
+    $('shotsGo').classList.toggle('primary', !running);
     $('shotsGo').hidden = !direct() || !missing().length;
     $('shotsGo').textContent = running ? 'Ihinto muna' : 'Ituloy';
     $('shotsFolder').hidden = direct() || !window.showDirectoryPicker || !missing().length;
@@ -105,47 +169,66 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
   async function run() {
     if (running || !await ready()) return;
     const mine = gen;
+    const my = ++turn;
+    const going = () => running && gen === mine && turn === my;
     running = true;
-    working('Gumagawa ng clip…');
-    render();
-    let after = 0; // no new order before this time
+    halt = '';
+    [after, full] = [0, 0];
+    const lock = await navigator.wakeLock?.request('screen').catch(() => null); // a sleeping phone stops the page
+    const sayWork = () => working(missing().some((s) => s.job) ? 'Ginagawa ang mga clip' : full ? 'Naghihintay sa pila' : 'Ipinapadala ang utos');
     let failures = 0;
     for (const s of gen.scenes) if (!s.video) s.error = '';
-    while (running && gen === mine) {
+    while (going()) {
       const open = missing().filter((s) => !s.error);
       if (!open.length) break;
       const next = Date.now() >= after && open.find((s) => !s.job);
+      sayWork();
       for (const scene of [...(next ? [next] : []), ...open.filter((s) => s.job && s !== next)]) {
         try {
           const order = scene.job ? { job: scene.job } : { prompt: orderOf(scene), seconds: secondsFor(scene), shape: mine.shape };
+          if (!scene.job) { sending = scene; render(); }
           const answer = await ask('motion', { plugin: 'agnes', ...order }, { 'x-plugin-key': key() });
           failures = 0;
-          if (!scene.job) scene.job = (await answer.json()).job;
-          else if (answer.status !== 202) {
+          if (!scene.job) {
+            Object.assign(scene, { job: (await answer.json()).job, sent: Date.now() });
+            full = 0;
+            tell(`Tinanggap ng Agnes AI ang eksena ${mine.scenes.indexOf(scene) + 1}`);
+          } else if (answer.status !== 202) {
             const video = await answer.blob();
-            if (gen !== mine) return;
+            if (gen !== mine) break;
             Object.assign(scene, { video, job: null });
             const i = mine.scenes.indexOf(scene);
             if (mine.keep) savedFile(video, i);
+            tell(`Nakuha ang clip ${i + 1}`);
             note(`Nakuha ang AI clip ${i + 1} sa ${mine.scenes.length}`);
           }
         } catch (error) {
-          if (error.status === 429) after = Date.now() + REST;
-          else if (error.status === 422) Object.assign(scene, { job: null, error: error.message });
-          else if ([400, 401, 403].includes(error.status) || ++failures >= 6) {
+          if (error.status === 429) {
+            after = Date.now() + REST;
+            full++;
+            tell(`Puno ang pila ng Agnes AI (subok ${full})`);
+          } else if (error.status === 422) {
+            Object.assign(scene, { job: null, error: error.message });
+            tell(`Hindi natuloy ang eksena ${mine.scenes.indexOf(scene) + 1}`);
+          } else if ([400, 401, 403].includes(error.status) || ++failures >= 6) {
             running = false;
+            halt = `${error.message} Nakahinto muna.`;
             status(error.message, true);
             if (error.status === 403 && /API key/.test(error.message)) localStorage.removeItem(KEY);
             break;
           }
         }
-        if (!running || gen !== mine) break;
-        await save();
+        sending = null;
+        if (gen === mine) await save();
+        if (!going()) break;
         render();
       }
-      if (running && missing().some((s) => !s.error)) await pause(LOOK_AGAIN);
+      if (going()) sayWork();
+      if (going() && missing().some((s) => !s.error)) await pause(LOOK_AGAIN);
     }
-    if (gen !== mine) return;
+    lock?.release().catch(() => {});
+    if (gen !== mine || turn !== my) return;
+    sending = null;
     running = false;
     working('');
     finish();
@@ -242,7 +325,26 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     }
     return undefined;
   });
-  $('shotsGo').addEventListener('click', () => { if (running) { running = false; working(''); render(); } else run(); });
+  $('shotsGo').addEventListener('click', () => { 
+    if (running) { running = false; working(''); return render(); }
+    const given = $('shotsKey').value.trim();
+    if (!key() && !given) { $('shotsKey').focus(); return status('Ilagay muna ang API key ng Agnes AI.', true); }
+    if (given) localStorage.setItem(KEY, given);
+    $('shotsKey').value = '';
+    return run();
+  });
+  // The same scenes, made by another generator. Clips that are there stay.
+  $('shotsPlugin').addEventListener('change', async () => {
+    const plugin = $('shotsPlugin').value;
+    running = false;
+    halt = '';
+    working('');
+    stopWatching();
+    gen.plugin = plugin;
+    for (const s of gen.scenes) s.error = '';
+    await save();
+    render();
+  });
   $('shotsPick').addEventListener('click', () => $('shotsFile').click());
   $('shotsFile').addEventListener('change', () => { const files = [...$('shotsFile').files]; $('shotsFile').value = ''; if (files.length) receive(files); });
   $('shotsFolder').addEventListener('click', watch);
@@ -261,7 +363,10 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     },
     async restore() {
       gen = await store.read('gen').catch(() => null) || null;
-      if (gen && direct() && missing().length && sessionStorage.getItem('editor-password')) run();
+      if (gen && direct() && missing().length) {
+        if (sessionStorage.getItem('editor-password')) run();
+        else halt = 'Nakahinto dahil isinara o ni-refresh ang page. Pindutin ang Ituloy at ilagay ang password.';
+      }
       return Boolean(gen);
     },
   };

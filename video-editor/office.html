@@ -38,6 +38,12 @@
         <time id="clock"></time>
       </div>
       <div id="floor"></div>
+      <section id="board" aria-labelledby="boardTitle">
+        <h4 id="boardTitle">Ginagawa ngayon</h4>
+        <ul id="boardNow"></ul>
+        <h4 id="boardLast">Huling natapos</h4>
+        <ul id="boardDone"></ul>
+      </section>
       <div id="screen">
         <div id="screenStart">
           <h4>Mag-upload ng video</h4>
@@ -89,18 +95,24 @@
           <progress id="shotsPart" max="1" value="0" aria-label="Mga clip na handa"></progress>
           <p id="shotsNote"></p>
           <ol id="shots"></ol>
-          <button id="shotsEdit" class="primary" type="button">I-edit na</button>
           <button id="shotsGo" type="button">Ituloy</button>
+          <button id="shotsEdit" class="primary" type="button">I-edit na</button>
+          <label hidden>API key ng Agnes AI <input id="shotsKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+          <label>Plugin <select id="shotsPlugin"></select></label>
           <button id="shotsPick" type="button">Kunin sa file manager</button>
           <button id="shotsFolder" type="button">Bantayan ang folder ng downloads</button>
           <p id="shotsShare">Kung naka-install ang app, puwede ring pindutin ang Share sa Gallery at piliin ang Video Editor.</p>
           <div class="pair"><button id="shotsNew" type="button">Bagong ideya</button><button id="shotsBack" type="button">Mag-upload</button></div>
+          <ol id="shotsLog" aria-label="Mga nangyari"></ol>
           <input id="shotsFile" type="file" accept="video/*" multiple hidden>
         </div>
         <div id="screenWork" hidden>
           <h4 id="workText"></h4>
           <progress id="workPart" max="1" value="0" aria-label="Progreso ng edit"></progress>
           <p id="workDetail"></p>
+          <figure id="live" hidden><canvas id="liveView" aria-hidden="true"></canvas><figcaption>Live</figcaption></figure>
+          <p id="workSay" hidden></p>
+          <ol id="workSteps"></ol>
           <button id="stopWork" type="button">Itigil</button>
         </div>
         <div id="screenDone" hidden>

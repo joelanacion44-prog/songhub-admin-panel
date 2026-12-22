@@ -18,6 +18,16 @@ const TABLE = `<svg viewBox="0 0 130 62" aria-hidden="true"><path d="M12 20h106v
   <path class="lid" d="M10-14h32a3 3 0 0 1 3 3v21H7v-21a3 3 0 0 1 3-3z" fill="#f3eee9"/><circle class="lamp" cx="26" cy="-1" r="4"/><path d="M4 10h44v3H4z" fill="#c9c1ba"/>
   <g class="todo"><path d="M98 0h22v12H98z" fill="#fff"/><path d="M102 4h14M102 8h9" stroke="#ff7352" stroke-width="2"/></g>
   <g class="ready"><path d="M96 8h26v4H96zM98 4h24v4H98zM96 0h25v4H96z" fill="#fff"/><path d="M96 8h26M98 4h24" stroke="#c9c1ba"/><circle cx="109" cy="-5" r="9" fill="#6ddba6"/><path d="M105-5l3 3 5-6" fill="none" stroke="#1d1a20" stroke-width="2.500"/></g></svg>`;
+// What is on the screen of a bot that works.
+const VIEWS = {
+  cut: '<rect class="t" x="8" y="-21" width="48" height="12" fill="#5fa6dd"/><path d="M8-5h20v5H8z" fill="#ffd968"/><path d="M31-5h25v5H31z" fill="#6ddba6"/><path d="M8 3h34v4H8z" fill="#ff7352"/><path class="head" d="M9-23v31" stroke="#fff" stroke-width="2"/>',
+  type: '<g class="lines" fill="none" stroke-width="4"><path d="M9-18h40" stroke="#fff"/><path d="M9-10h46" stroke="#8fd0ff"/><path d="M9-2h30" stroke="#fff"/><path d="M9 6h42" stroke="#ffd968"/></g>',
+  wave: '<g class="bars" fill="#ffa9c0"><path d="M9-20h5V8H9zM17-14h5V8h-5zM25-22h5V8h-5zM33-10h5V8h-5zM41-18h5V8h-5zM49-13h5V8h-5z"/></g>',
+  chart: '<g class="bars" fill="#6ddba6"><path d="M10-4h8V8h-8zM22-12h8V8h-8zM34-8h8V8h-8zM46-20h8V8h-8z"/></g>',
+  send: '<path d="M32-21v14M25-13l7 7 7-7" fill="none" stroke="#ffd968" stroke-width="4"/><path d="M9 3h46" stroke="#4a4550" stroke-width="5"/><path class="fill" d="M9 3h46" stroke="#6ddba6" stroke-width="5"/>',
+  make: '<rect x="8" y="-21" width="48" height="29" fill="#4c3f70"/><path d="M8 8l14-14 10 9 9-12 15 17z" fill="#6ddba6"/><circle cx="46" cy="-13" r="4" fill="#ffd968"/><path class="head" d="M10-22V9" stroke="#fff" stroke-width="3"/>',
+};
+const VIEW_OF = { gen: 'make', broll: 'make', editor: 'cut', edit: 'cut', revise: 'cut', music: 'wave', sfx: 'wave', analysis: 'chart', ads: 'chart', export: 'send', posting: 'send', night: 'send' };
 const CHAT = [['Kumusta?', 'Ayos naman!'], ['Kape muna?', 'Tara!'], ['May bago ba?', 'Wala pa.'], ['Ganda ng gawa mo!', 'Salamat!'], ['Handa ka na?', 'Handa na!']];
 const REST = ['Sarap ng kape!', 'Pahinga muna', 'Kape lang saglit', 'Unat-unat muna'];
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -35,12 +45,13 @@ export function createOffice(root, rooms, pick, won) {
     wall.className = 'wall';
     room.setAttribute('aria-label', name);
     if (kind === 'studio') wall.innerHTML = [DECOR.boss, DECOR.write, DECOR.cut, DECOR.send].map((thing) => WINDOW + thing).join('') + WINDOW;
+    if (kind === 'desks') room.innerHTML = PLANT + PLANT;
     const desks = document.createElement('div');
     desks.className = 'seats';
     desks.append(...bots.map(([id, title]) => {
       const seat = Object.assign(document.createElement('button'), { type: 'button', className: 'seat' });
       seat.dataset.id = id;
-      seat.innerHTML = `<span class="worker"><span class="bubble"></span><span class="figure">${robot(id, true)}</span></span><span class="table">${TABLE}</span><span class="plate"></span>`;
+      seat.innerHTML = `<span class="worker"><span class="bubble"></span><span class="figure">${robot(id, true)}</span></span><span class="table">${TABLE.replace('</svg>', `<g class="view"><rect x="2" y="-28" width="60" height="40" rx="4" fill="#f3eee9"/><rect x="5" y="-25" width="54" height="35" rx="2" fill="#1d1a20"/>${VIEWS[VIEW_OF[id] || 'type']}</g></svg>`)}</span><span class="plate"></span>`;
       seat.querySelector('.plate').textContent = title;
       seat.addEventListener('click', () => pick(id));
       seats.set(id, { seat, title, worker: seat.querySelector('.worker'), say: seat.querySelector('.bubble'), state: '', away: false, trip: 0 });

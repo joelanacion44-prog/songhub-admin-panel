@@ -76,6 +76,7 @@ function note(bot, text) {
   office.log = [{ bot, text, at: Date.now() }, ...office.log].slice(0, 30);
   save();
   renderLog();
+  renderBoard();
 }
 async function askBot(values) {
   let response;
@@ -357,7 +358,32 @@ function showFloor() {
   if (nightWorks) floor.set('night', 'working', 'Nag-e-edit…');
   renderSign();
 }
+const since = new Map(); // bot -> when its present work began
+function renderBoard() {
+  const now = new Map(working);
+  if (nightWorks) now.set('night', 'Nag-e-edit ng video sa cloud');
+  for (const id of since.keys()) if (!now.has(id)) since.delete(id);
+  const line = (bot, text, side) => {
+    const li = make('li', '');
+    const face = make('span', '', 'bot');
+    face.innerHTML = robot(bot);
+    const words = make('p', '');
+    words.append(make('strong', nameOf(bot)), ` ${text}`);
+    li.append(face, words, make('small', side));
+    return li;
+  };
+  $('boardNow').replaceChildren(...[...now].map(([bot, text]) => {
+    if (!since.has(bot)) since.set(bot, Date.now());
+    return line(bot, text, stamp((Date.now() - since.get(bot)) / 1000));
+  }));
+  if (!now.size) $('boardNow').append(make('li', 'Walang gumagawa. Mag-upload o magbigay ng gawain.', 'none'));
+  const last = office.log.slice(0, 8);
+  $('boardLast').hidden = !last.length;
+  $('boardDone').replaceChildren(...last.map(({ bot, text, at }) => line(bot, text, new Date(at).toLocaleTimeString('fil-PH', { hour: 'numeric', minute: '2-digit' }))));
+}
+setInterval(() => { if (!document.hidden && (working.size || nightWorks)) renderBoard(); }, 1000);
 function renderSign() {
+  renderBoard();
   const tasks = office.plan.filter((s) => Object.hasOwn(BOTS, s.bot));
   const finished = tasks.filter((s) => office.results[s.bot]?.task === s.task).length;
   const busyNow = working.size + (nightWorks ? 1 : 0);
@@ -382,7 +408,7 @@ setInterval(renderSign, 15000);
 
 /* ---------- video studio ---------- */
 
-document.querySelector('.studio .seats').append($('screen'));
+document.querySelector('.studio .seats').append($('screen'), $('board'));
 const PARTS = ['screenStart', 'screenGen', 'screenShots', 'screenPlan', 'screenWork', 'screenDone'];
 function showScreen(part, error = '') {
   for (const id of PARTS) $(id).hidden = id !== part;
@@ -490,21 +516,45 @@ async function onScreen(work) {
   const lock = await navigator.wakeLock?.request('screen').catch(() => null);
   let last = [];
   let problem = '';
+  let view = null; // the picture of the editor at work
+  let shown = '';
+  $('live').hidden = $('workSay').hidden = true;
+  $('workSteps').replaceChildren();
+  const mirror = setInterval(() => {
+    if (!view?.width || document.hidden) return;
+    const canvas = $('liveView');
+    const width = Math.min(480, view.width);
+    if (canvas.width !== width || canvas.height !== Math.round(width * view.height / view.width)) Object.assign(canvas, { width, height: Math.round(width * view.height / view.width) });
+    canvas.getContext('2d').drawImage(view, 0, 0, canvas.width, canvas.height);
+    $('live').hidden = false;
+  }, 150);
   try {
-    await work(({ bots, text, detail = '', part }) => {
+    await work(({ bots, text, detail = '', part, view: picture = null, say = '', steps = [] }) => {
+      view = picture;
+      $('workSay').hidden = !say;
+      $('workSay').textContent = say;
+      if (JSON.stringify(steps) !== shown) {
+        shown = JSON.stringify(steps);
+        $('workSteps').replaceChildren(...steps.map(({ name, result, state }) => {
+          const li = make('li', '', state);
+          li.append(make('span', name), make('small', state === 'now' ? 'Ginagawa…' : state ? result || 'tapos' : 'Susunod'));
+          return li;
+        }));
+      }
       $('workText').textContent = `${text}…`;
       $('workDetail').textContent = `${detail ? `${detail}. ` : ''}Huwag isara ang page.`;
       $('workPart').value = part;
       if (bots.join() === last.join()) return;
       if (last.length) floor.pass(last[0], bots[0]);
       last.forEach((id) => working.delete(id));
-      bots.forEach((id) => working.set(id, 'Ginagawa…'));
+      bots.forEach((id) => working.set(id, `${text}…`));
       last = bots;
       showFloor();
     }, control.signal);
   } catch (error) {
     problem = error.stopped ? 'Itinigil.' : error.message;
   }
+  clearInterval(mirror);
   last.forEach((id) => working.delete(id));
   lock?.release().catch(() => {});
   stopEdit = null;
