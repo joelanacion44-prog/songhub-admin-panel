@@ -268,6 +268,7 @@ function render() {
   resized.disconnect();
   $('world').classList.toggle('tall', !graph.wide);
   $('world').classList.toggle('running', Boolean(stop));
+  $('showOutcome').hidden = Boolean(stop) || !graph.nodes.some((n) => results[n.id]?.video);
   const cards = graph.nodes.map(cardFor);
   const snips = graph.wires.map((w) => {
     const b = Object.assign(make('button', '×', 'snip'), { type: 'button', disabled: Boolean(stop) });
@@ -460,13 +461,115 @@ $('undo').addEventListener('click', () => {
   states.clear();
   changed();
 });
-$('example').append(...Object.entries(EXAMPLES).map(([id, [name]]) => new Option(name, id)));
+/* ---------- layouts: the examples and the user's own ---------- */
+
+const SETS = 'editor-node-sets';
+const MOST_SETS = 20;
+const readSets = () => {
+  try {
+    return JSON.parse(localStorage.getItem(SETS) || '[]').filter((s) => typeof s?.name === 'string' && readGraph(s.graph));
+  } catch { return []; }
+};
+let sets = readSets();
+function listSets() {
+  const group = (label, options) => {
+    const el = Object.assign(make('optgroup'), { label });
+    el.append(...options);
+    return el;
+  };
+  $('example').replaceChildren(new Option('Pumili ng ayos', ''), group('Halimbawa', Object.entries(EXAMPLES).map(([id, [name]]) => new Option(name, id))),
+    group('Mga ayos ko', [...sets.map((s, i) => new Option(s.name, `set-${i}`)), new Option('I-save o burahin…', 'manage')]));
+  $('setList').replaceChildren(...sets.map((s, i) => {
+    const li = make('li');
+    const remove = Object.assign(make('button', 'Burahin'), { type: 'button' });
+    remove.setAttribute('aria-label', `Burahin ang ${s.name}`);
+    remove.addEventListener('click', () => { if (confirm(`Burahin ang ayos na “${s.name}”?`) && writeSets(sets.filter((_, at) => at !== i))) $('setNote').textContent = `Nabura ang “${s.name}”.`; });
+    li.append(make('span', s.name), remove);
+    return li;
+  }));
+}
+function writeSets(next) {
+  try { localStorage.setItem(SETS, JSON.stringify(next)); } catch { $('setNote').textContent = 'Hindi ma-save sa browser na ito.'; return false; }
+  sets = next;
+  listSets();
+  return true;
+}
+$('setSave').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const name = $('setName').value.trim();
+  if (!name) return;
+  const at = sets.findIndex((s) => s.name === name);
+  if (at < 0 && sets.length >= MOST_SETS) { $('setNote').textContent = `Hanggang ${MOST_SETS} ayos lang. Magbura muna ng isa.`; return; }
+  if (at >= 0 && !confirm(`May “${name}” na. Palitan ito?`)) return;
+  const made = { name, graph: JSON.parse(JSON.stringify(graph)) };
+  if (writeSets(at < 0 ? [...sets, made] : sets.with(at, made))) { $('setName').value = ''; $('setNote').textContent = `Na-save ang “${name}”.`; }
+});
+listSets();
+// Finished videos are lost with their nodes.
+const mayReplace = () => !Object.values(results).some((r) => r.video) || confirm('Mawawala ang mga natapos na video sa mga node. I-download muna kung kailangan. Ituloy?');
+/* ---------- everything that is finished, in one window ---------- */
+
+const chosen = (node) => { const [name, , options] = TYPES[node.type].fields[0]; return options.find(([value]) => value === node.values[name])?.[1]; };
+const pathOf = (node) => ancestors(graph, node.id).map((a) => (typeof a === 'string' ? nodeOf(graph, a) : a));
+const note = (text) => { $('outcomeNote').textContent = text; };
+const copyText = (text) => navigator.clipboard.writeText(text).then(() => note('Nakopya na ang title at hashtags.'), () => note('Hindi makopya. Pindutin nang matagal ang text.'));
+function showOutcome() {
+  const ready = graph.nodes.filter((n) => results[n.id]);
+  const posts = ready.filter((n) => results[n.id].post);
+  const cards = [];
+  for (const node of ready.filter((n) => results[n.id].video)) {
+    const { video, name } = results[node.id];
+    const path = pathOf(node);
+    const card = make('section');
+    const title = path.filter((n) => ['shape', 'translate'].includes(n.type)).map(chosen).join(', ');
+    const buttons = make('div', '', 'actions');
+    const file = new File([video], name, { type: video.type.split(';')[0] });
+    // The words that belong to this video: those of the post node that shares most of its line.
+    const shared = (n) => pathOf(n).filter((a) => path.includes(a)).length;
+    const post = posts.length ? results[posts.reduce((a, b) => (shared(b) > shared(a) ? b : a)).id].post : '';
+    if (navigator.canShare?.({ files: [file] })) {
+      const share = Object.assign(make('button', 'I-share', 'primary'), { type: 'button' });
+      share.addEventListener('click', async () => {
+        // Most apps take only the file, so the words go along on the clipboard.
+        if (post) navigator.clipboard?.writeText(post).then(() => note('Nakopya ang title at hashtags. I-paste sa app.'), () => {});
+        try { await navigator.share({ files: [file] }); } catch (error) { if (error.name !== 'AbortError') note('Hindi na-share. Gamitin ang I-download.'); }
+      });
+      buttons.append(share);
+    }
+    const save = download(video, name, 'I-download');
+    if (buttons.children.length) save.classList.remove('primary');
+    buttons.append(save);
+    card.append(make('h3', title || 'Video'), Object.assign(make('video'), { src: linkOf(video), controls: true, playsInline: true, preload: 'metadata' }), buttons);
+    cards.push(card);
+  }
+  for (const node of ready.filter((n) => results[n.id].picture)) {
+    const card = make('section');
+    const save = download(results[node.id].picture, 'thumbnail.jpg', 'I-download');
+    save.classList.remove('primary');
+    card.append(make('h3', 'Thumbnail'), Object.assign(make('img'), { src: linkOf(results[node.id].picture), alt: 'Thumbnail' }), save);
+    cards.push(card);
+  }
+  for (const node of posts) {
+    const card = make('section');
+    const copy = Object.assign(make('button', 'Kopyahin'), { type: 'button' });
+    copy.addEventListener('click', () => copyText(results[node.id].post));
+    card.append(make('h3', 'Title at hashtags'), make('pre', results[node.id].post), copy);
+    cards.push(card);
+  }
+  $('outcomeList').replaceChildren(...cards);
+  note('');
+  $('outcomeDialog').showModal();
+}
+$('showOutcome').addEventListener('click', showOutcome);
+$('outcomeDialog').addEventListener('close', () => $('outcomeList').replaceChildren()); // the videos stop
+
 $('example').addEventListener('change', () => {
   const id = $('example').value;
   $('example').value = '';
-  if (!id || !free()) return;
+  if (id === 'manage') { $('setNote').textContent = ''; $('setsDialog').showModal(); return; }
+  if (!id || !free() || !mayReplace()) return;
   remember();
-  startOver(EXAMPLES[id][1]());
+  startOver(id.startsWith('set-') ? readGraph(sets[Number(id.slice(4))].graph) : EXAMPLES[id][1]());
 });
 // Other nodes with the same names: nothing of the earlier ones belongs to them.
 function startOver(next) {
@@ -697,7 +800,7 @@ async function start() {
   render();
   saveGraph();
   const film = graph.nodes.find((n) => results[n.id]?.video);
-  if (!problem && film) goTo(film.id);
+  if (!problem && film) { goTo(film.id); showOutcome(); }
   return status(problem || 'Tapos na ang lahat ng node. Panoorin muna ang video bago i-post.', Boolean(problem));
 }
 async function returnStory(story) {

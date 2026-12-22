@@ -27,9 +27,10 @@
   <main>
     <div class="nodebar">
       <button id="add" type="button">Magdagdag</button>
-      <label><span>Halimbawa</span> <select id="example"><option value="">Pumili ng halimbawa</option></select></label>
+      <label><span>Mga ayos</span> <select id="example"><option value="">Pumili ng ayos</option></select></label>
       <button id="tidy" type="button">Ihanay</button>
       <button id="undo" type="button" disabled>I-undo</button>
+      <button id="showOutcome" type="button" hidden>Resulta</button>
       <button id="run" class="primary" type="button">Simulan</button>
     </div>
     <div id="space" tabindex="-1">
@@ -44,6 +45,22 @@
     <dialog id="addDialog" aria-labelledby="addTitle">
       <h2 id="addTitle">Magdagdag ng node</h2>
       <div id="kinds"></div>
+      <form method="dialog"><button>Isara</button></form>
+    </dialog>
+    <dialog id="outcomeDialog" aria-labelledby="outcomeTitle">
+      <h2 id="outcomeTitle">Resulta</h2>
+      <div id="outcomeList"></div>
+      <p id="outcomeNote" role="status"></p>
+      <form method="dialog"><button>Isara</button></form>
+    </dialog>
+    <dialog id="setsDialog" aria-labelledby="setsTitle">
+      <h2 id="setsTitle">Mga ayos ko</h2>
+      <form id="setSave">
+        <label>Pangalan ng ayos ngayon <input id="setName" maxlength="40" required autocomplete="off"></label>
+        <button class="primary" type="submit">I-save</button>
+      </form>
+      <ul id="setList"></ul>
+      <p id="setNote" role="status"></p>
       <form method="dialog"><button>Isara</button></form>
     </dialog>
     <dialog id="scriptDialog" aria-labelledby="scriptTitle">
