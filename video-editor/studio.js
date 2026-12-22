@@ -174,6 +174,30 @@ export const onBench = (source, password, onView, signal, work) => backstage(sig
       $('aspect').dispatchEvent(new view.Event('change', { bubbles: true }));
       await until(() => idle(page));
     },
+    // Returns why it was skipped, or nothing.
+    async short({ seconds, rank }) {
+      $('shortSeconds').value = seconds;
+      $('status').textContent = '';
+      $('findShorts').click();
+      await until(() => idle(page) && /^(Maikli na|Walang nahanap|Ubos ang|\d+ bahagi)/.test($('status').textContent));
+      if ($('status').textContent.startsWith('Maikli na')) return 'maikli na ang video';
+      const pick = $('shorts').children[Number(rank) - 1];
+      if (!pick) throw new Error(`Walang bahagi bilang ${rank}. Mas maikling haba ang piliin sa Short clip.`);
+      pick.querySelector('button:last-child').click();
+      await until(() => idle(page) && $('status').textContent.startsWith('Short clip na'));
+      return '';
+    },
+    async brand({ name, logo, corner }) {
+      $('handle').value = name.trim();
+      $('handle').dispatchEvent(new view.Event('input', { bubbles: true }));
+      if (!logo) return;
+      const files = new view.DataTransfer();
+      files.items.add(new view.File([await (await fetch(logo)).blob()], 'tatak.png', { type: 'image/png' }));
+      $('logoCorner').value = corner;
+      $('logoFile').files = files.files;
+      $('logoFile').dispatchEvent(new view.Event('change'));
+      await until(() => idle(page) && $('status').textContent.startsWith('Naidagdag ang logo'));
+    },
     async revise({ wish }) {
       $('revised').replaceChildren();
       $('wish').value = wish;

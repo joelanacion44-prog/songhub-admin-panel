@@ -20,6 +20,7 @@ import { checkPost, PLATFORMS, postFor } from './seo.js';
 import { LAYOUTS, TEMPLATES } from './templates.js';
 import { TRANSITIONS } from './transitions.js';
 import { changeVoice, VOICE_EFFECTS } from './voicefx.js';
+import { partsOf, shortsFrom } from './shorts.js';
 import { duckPoints, freezeAt, keepFades, lengthOf, locate, poseAt, rampClip, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf, withKey } from './timeline.js';
 import * as store from './store.js';
 import { fastExport, Unsupported } from './fast-export.js';
@@ -2392,6 +2393,55 @@ $('reviseUndo').addEventListener('click', () => working(async () => {
   $('revised').replaceChildren();
   status('Naibalik ang video bago ang revise.');
 }));
+
+/* short clips from a long video */
+const SHORTS_KEPT = 'editor-shorts'; // the last answer, so that several branches of nodes get different clips from one question
+function useShort({ start, end }) {
+  let next = splitAt(clips, end, newId());
+  next = splitAt(next, start, newId());
+  const kept = next.filter((c, i) => { const middle = startOf(next, i) + lengthOf(c) / 2; return middle > start && middle < end; });
+  if (!kept.length) throw new Error('Hindi naputol ang video. Hanapin ulit ang mga bahagi.');
+  $('shorts').replaceChildren(); // their times are those of the whole video
+  setClips(kept, 0);
+  status('Short clip na ang video. Mababawi ito sa I-undo.');
+}
+async function findShorts() {
+  if (!captions.length) throw new Error('Gumawa muna ng captions para malaman ng AI ang laman ng video.');
+  const seconds = Number($('shortSeconds').value);
+  $('shorts').replaceChildren();
+  if (player.duration <= seconds * 1.2) return status(`Maikli na ang video (${clock(player.duration)}).`);
+  status('Hinahanap ng AI ang magagandang bahagi…');
+  const parts = partsOf(captions);
+  const question = JSON.stringify({ parts: parts.map(({ start, text }) => ({ start, text })), seconds });
+  let kept = null;
+  try { kept = JSON.parse(sessionStorage.getItem(SHORTS_KEPT)); } catch { /* ask again */ }
+  let answer = kept?.question === question ? kept.answer : null;
+  let simple = false;
+  if (!answer) {
+    try {
+      answer = await (await api('edit', 'application/json', question)).json();
+      try { sessionStorage.setItem(SHORTS_KEPT, JSON.stringify({ question, answer })); } catch { /* too long to keep */ }
+    } catch (error) {
+      if (![429, 503].includes(error.status)) throw error;
+      simple = true;
+    }
+  }
+  const found = shortsFrom(answer, parts, seconds, player.duration);
+  $('shorts').replaceChildren(...found.map((s) => {
+    const li = document.createElement('li');
+    const about = Object.assign(document.createElement('p'), { textContent: `${clock(s.start)} hanggang ${clock(s.end)}: ${s.title}` });
+    const actions = Object.assign(document.createElement('div'), { className: 'actions' });
+    const look = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Tingnan' });
+    look.addEventListener('click', () => { player.pause(); player.seek(s.start); });
+    const use = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Gawing short' });
+    use.addEventListener('click', () => working(async () => useShort(s)));
+    actions.append(look, use);
+    li.append(about, actions);
+    return li;
+  }));
+  return status(!found.length ? 'Walang nahanap na bahagi na sapat ang haba.' : simple ? 'Ubos ang libreng AI, kaya pinili ang mga bahaging pinakamaraming sinasabi.' : `${found.length} bahagi ang nahanap. Tingnan muna bago gamitin.`);
+}
+$('findShorts').addEventListener('click', async () => { if (await passwordReady()) await working(findShorts); });
 
 /* b-roll bot */
 let shot = null; // the moment that gets the file being picked

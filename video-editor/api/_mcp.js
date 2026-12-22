@@ -55,6 +55,8 @@ const TOOLS = [
       cut_silence: flag('Remove pauses without speech. Default true.'),
       captions: flag('Captions from the speech. Default true. Effects, translation, thumbnail, title and instruction need captions.'),
       look, music, post_language: post,
+      short_clips: { type: 'object', properties: { count: { type: 'integer', enum: [1, 2, 3], description: 'How many' }, seconds: { type: 'integer', enum: [15, 30, 60], description: 'Length of each' } }, required: ['count', 'seconds'], additionalProperties: false, description: 'Cut the best parts of a long video into separate short clips. Needs captions.' },
+      brand_name: string('Name or @username shown at the top right of the whole video', 40),
       instruction: string('One extra change for the editor\'s AI, in plain words', 500),
       shapes: { type: 'array', maxItems: 4, items: choice(options('shape', 'shape')), description: 'Leave out to keep the original shape.' },
       languages: { type: 'array', maxItems: 3, items: choice(['original', ...options('translate', 'to')]), description: 'Caption languages: original, tl or en. Default only original.' },
@@ -94,18 +96,26 @@ export function planOf(name, a) {
   const words = a.captions !== false;
   let at = add('files', 0);
   if (a.cut_silence !== false) at = add('cut', at);
-  if (words) at = add('effects', add('captions', at), { look: a.look || '' });
-  if (words && a.instruction?.trim()) at = add('revise', at, { wish: a.instruction.trim() });
-  if (track !== 'none') at = add('music', at, { track });
+  if (words) at = add('captions', at);
   const shapes = a.shapes?.length ? [...new Set(a.shapes)] : [''];
   const languages = words && a.languages?.length ? [...new Set(a.languages)] : ['original'];
   let first = true;
-  for (const to of languages) {
-    const spoken = to === 'original' ? at : add('translate', at, { to });
-    for (const shape of shapes) {
-      const from = shape ? add('shape', spoken, { shape }) : spoken;
-      if (first) ends(from, words); else add('export', from);
-      first = false;
+  const start = at;
+  const count = words && a.short_clips ? a.short_clips.count : 0;
+  for (let rank = Math.min(1, count); rank <= count; rank++) {
+    at = rank ? add('short', start, { seconds: String(a.short_clips.seconds), rank: String(rank) }) : start;
+    if (words) at = add('effects', at, { look: a.look || '' });
+    if (words && a.instruction?.trim()) at = add('revise', at, { wish: a.instruction.trim() });
+    if (track !== 'none') at = add('music', at, { track });
+    if (a.brand_name?.trim()) at = add('brand', at, { name: a.brand_name.trim() });
+    first = true; // every short has its own thumbnail and title
+    for (const to of languages) {
+      const spoken = to === 'original' ? at : add('translate', at, { to });
+      for (const shape of shapes) {
+        const from = shape ? add('shape', spoken, { shape }) : spoken;
+        if (first) ends(from, words); else add('export', from);
+        first = false;
+      }
     }
   }
   return readPlan(chain(list, wires));
@@ -128,7 +138,7 @@ export function mismatch(schema, value, at = 'arguments') {
     if (value.length > schema.maxItems || value.length < (schema.minItems || 0)) return `${at} must have ${schema.minItems || 0} to ${schema.maxItems} items`;
     return value.map((v, i) => mismatch(schema.items, v, `${at}[${i}]`)).find(Boolean) || '';
   }
-  if (typeof value !== schema.type) return `${at} must be a ${schema.type}`;
+  if (schema.type === 'integer' ? !Number.isInteger(value) : typeof value !== schema.type) return `${at} must be a ${schema.type}`;
   if (schema.enum && !schema.enum.includes(value)) return `${at} must be one of ${schema.enum.join(', ')}`;
   if (schema.maxLength && value.length > schema.maxLength) return `${at} is longer than ${schema.maxLength} characters`;
   return '';

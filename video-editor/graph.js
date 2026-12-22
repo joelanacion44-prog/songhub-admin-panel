@@ -16,11 +16,14 @@ export const TYPES = {
   effects: { name: 'Effects', about: 'Galaw, transition, tunog at design ng captions', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['look', 'Istilo', [['', 'Pipiliin ng AI'], ['masigla', 'Masigla'], ['malinis', 'Malinis'], ['kuwento', 'Pangkuwento']], '']] },
   music: { name: 'Musika', about: 'Background music', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['track', 'Tugtog', [['ai', 'Bagay sa kuwento'], ['masaya', 'Masaya'], ['chill', 'Chill'], ['suspense', 'Suspense'], ['malungkot', 'Malungkot'], ['epic', 'Epic'], ['hiphop', 'Hip-hop'], ['sayaw', 'Sayaw'], ['relax', 'Relax'], ['nakakatawa', 'Nakakatawa'], ['kuwento', 'Kuwento']], 'ai']] },
   shape: { name: 'Hugis', about: 'Sukat ng video para sa bawat app', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['shape', 'Hugis', SHAPES, '9:16']] },
+  short: { name: 'Short clip', about: 'Pinipili ng AI ang magandang bahagi ng mahabang video', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['seconds', 'Haba', [['15', '15 segundo'], ['30', '30 segundo'], ['60', '60 segundo']], '30'], ['rank', 'Alin?', [['1', 'Pinakamaganda'], ['2', 'Pangalawa'], ['3', 'Pangatlo']], '1']] },
+  brand: { name: 'Tatak', about: 'Logo at pangalan mo sa buong video', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['name', 'Pangalan (kanang itaas)', 'text', ''], ['logo', 'Logo', 'image', ''], ['corner', 'Puwesto ng logo', [['top-left', 'Kaliwang itaas'], ['bottom-left', 'Kaliwang ibaba'], ['bottom-right', 'Kanang ibaba']], 'top-left']] },
   revise: { name: 'Utos mo', about: 'Isulat ang gusto mong baguhin ng AI', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['wish', 'Ano ang babaguhin?', 'text', '']] },
   thumb: { name: 'Thumbnail', about: 'Larawan para sa post', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [] },
   post: { name: 'Title at hashtags', about: 'Handa nang i-paste sa post', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [['to', 'Wika', LANGUAGES, 'tl']] },
   export: { name: 'Export', about: 'Ginagawa ang tapos na video', group: 'Tapos', takes: ['clips', 'edit'], ends: true, fields: [] },
 };
+const LOGO = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
 const ENDS = ['thumb', 'post', 'export']; // the order in which they are made
 
 export const newNode = (id, type, x = 0, y = 0, values = {}) => ({
@@ -70,6 +73,7 @@ export function problems(graph) {
     const before = ancestors(graph, n.id).map((a) => a.type);
     if (n.type === 'idea' && !n.values.topic.trim() && childrenOf(graph, n.id).length) return [{ id: n.id, text: 'Isulat muna ang ideya.' }];
     if (n.type === 'revise' && !n.values.wish.trim()) return [{ id: n.id, text: 'Isulat muna ang gusto mong baguhin.' }];
+    if (n.type === 'brand' && !n.values.name.trim() && !n.values.logo) return [{ id: n.id, text: 'Isulat ang pangalan o pumili ng logo.' }];
     if (TYPES[n.type].words && !before.includes('captions') && !before.includes('toon')) return [{ id: n.id, text: `Maglagay ng Captions bago ang ${TYPES[n.type].name}.` }];
     return [];
   });
@@ -113,6 +117,8 @@ export const EXAMPLES = {
   ideya: ['Ideya hanggang tapos na video', () => chain([['idea'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
   boses: ['Ideya, may boses ko', () => chain([['idea'], ['script'], ['voice'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [6, 8], [6, 9]])],
   akin: ['I-edit ang video ko', () => chain([['files'], ['cut'], ['captions'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
+  shorts: ['Mahabang video, tatlong short', () => chain([['files'], ['captions'], ['short', { rank: '1' }], ['short', { rank: '2' }], ['short', { rank: '3' }], ['effects'], ['effects'], ['effects'], ['shape'], ['shape'], ['shape'], ['export'], ['export'], ['export']],
+    [[1, 2], [2, 3], [2, 4], [2, 5], [3, 6], [4, 7], [5, 8], [6, 9], [7, 10], [8, 11], [9, 12], [10, 13], [11, 14]])],
   hugis: ['Isang video, dalawang hugis', () => chain([['files'], ['captions'], ['effects'], ['shape', { shape: '9:16' }], ['export'], ['shape', { shape: '16:9' }], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [3, 6], [6, 7]])],
   wika: ['Isang video, dalawang wika', () => chain([['files'], ['captions'], ['effects'], ['export'], ['translate', { to: 'en' }], ['export']], [[1, 2], [2, 3], [3, 4], [3, 5], [5, 6]])],
 };
@@ -126,7 +132,7 @@ export function readGraph(saved) {
     const node = newNode(n.id, n.type, Number(n.x) || 0, Number(n.y) || 0);
     for (const [name, , kind] of TYPES[n.type].fields) {
       const value = String(n.values?.[name] ?? node.values[name]);
-      if (kind === 'text' || kind.some(([v]) => v === value)) node.values[name] = value;
+      if (kind === 'image') { if (LOGO.test(value) && value.length <= 200000) node.values[name] = value; } else if (kind === 'text' || kind.some(([v]) => v === value)) node.values[name] = value;
     }
     graph.nodes.push(node);
   }

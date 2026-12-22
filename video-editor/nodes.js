@@ -194,6 +194,32 @@ function outcome(node) {
   return out;
 }
 
+// A logo is kept small in the graph itself, so that it is there next time and in a saved layout.
+async function smallLogo(file) {
+  const picture = await createImageBitmap(file);
+  for (let side = 320; side >= 80; side /= 2) {
+    const scale = Math.min(1, side / Math.max(picture.width, picture.height));
+    const canvas = Object.assign(make('canvas'), { width: Math.max(1, Math.round(picture.width * scale)), height: Math.max(1, Math.round(picture.height * scale)) });
+    canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height);
+    const data = canvas.toDataURL('image/png');
+    if (data.length <= 200000) return data;
+  }
+  throw new Error('too big');
+}
+function logoField(node, name, label) {
+  const box = make('div', '', 'logo-field');
+  const set = (value) => { remember(); node.values[name] = value; saveGraph(); render(); };
+  const input = Object.assign(make('input'), { type: 'file', accept: 'image/*', hidden: true });
+  input.addEventListener('change', () => input.files[0] && smallLogo(input.files[0]).then(set, () => status('Hindi mabasa ang larawang ito. Subukan ang PNG o JPG.', true)));
+  const pick = Object.assign(make('button', node.values[name] ? 'Palitan ang logo' : 'Pumili ng logo'), { type: 'button', disabled: Boolean(stop) });
+  pick.addEventListener('click', () => input.click());
+  if (node.values[name]) {
+    const remove = Object.assign(make('button', 'Alisin'), { type: 'button', disabled: Boolean(stop) });
+    remove.addEventListener('click', () => set(''));
+    box.append(Object.assign(make('img'), { src: node.values[name], alt: label }), pick, remove, input);
+  } else box.append(pick, input);
+  return box;
+}
 const arrived = new Set(); // nodes that were added just now
 const finished = new Set(); // nodes that got ready just now
 function cardFor(node) {
@@ -223,8 +249,9 @@ function cardFor(node) {
     inside.append(pick, input);
   }
   for (const [name, label, kind] of type.fields) {
+    if (kind === 'image') { inside.append(logoField(node, name, label)); continue; }
     const field = make(kind === 'text' ? 'textarea' : 'select');
-    if (kind === 'text') field.maxLength = 500; else field.append(...kind.map(([value, text]) => new Option(text, value)));
+    if (kind === 'text') field.maxLength = name === 'name' ? 40 : 500; else field.append(...kind.map(([value, text]) => new Option(text, value)));
     field.value = node.values[name];
     field.disabled = Boolean(stop);
     field.dataset.field = name;
@@ -521,7 +548,7 @@ function showOutcome() {
     const { video, name } = results[node.id];
     const path = pathOf(node);
     const card = make('section');
-    const title = path.filter((n) => ['shape', 'translate'].includes(n.type)).map(chosen).join(', ');
+    const title = path.filter((n) => ['shape', 'translate', 'short'].includes(n.type)).map((n) => (n.type === 'short' ? `Short ${n.values.rank}` : chosen(n))).join(', ');
     const buttons = make('div', '', 'actions');
     const file = new File([video], name, { type: video.type.split(';')[0] });
     // The words that belong to this video: those of the post node that shares most of its line.

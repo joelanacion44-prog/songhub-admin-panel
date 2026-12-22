@@ -647,3 +647,5 @@ body.nodes { height:100dvh; overflow:hidden; display:flex; flex-direction:column
 #outcomeList pre { margin:0; max-height:240px; overflow:auto; font:inherit; font-size:15px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; } #outcomeList :is(button,.button):not(.primary) { background:var(--panel); color:var(--text); } #outcomeList .actions > * { flex:1; text-align:center; }
 #outcomeNote:empty,#setNote:empty { display:none; } #outcomeDialog form,#setsDialog form[method] { margin-top:14px; }
 #setsDialog { width:min(460px,calc(100vw - 24px)); } #setList { display:grid; gap:8px; margin:16px 0 0; padding:0; list-style:none; } #setList li { display:flex; align-items:center; gap:10px; padding:8px 8px 8px 14px; border-radius:12px; background:var(--lift); } #setList span { flex:1; min-width:0; overflow-wrap:anywhere; } #setList button { background:var(--panel); }
+.logo-field { display:flex; flex-wrap:wrap; gap:8px; align-items:center; } .node .logo-field img { width:44px; height:44px; background:var(--lift); } .logo-field button { flex:1; }
+#shorts { display:grid; gap:10px; padding-left:22px; } #shorts p { margin:0 0 8px; }
