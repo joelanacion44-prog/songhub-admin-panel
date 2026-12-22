@@ -414,6 +414,7 @@ function showScreen(part, error = '') {
   for (const id of PARTS) $(id).hidden = id !== part;
   $('screenError').hidden = !error;
   $('screenError').textContent = error;
+  $('sceneAgainAll').hidden = !generator?.kept();
   showFloor();
 }
 let chosen = []; // the uploaded files, in the order of the video
@@ -624,6 +625,7 @@ generator = createGenerator({
     throw Object.assign(new Error(error || `Nagka-error ang server (${response.status}).`), { status: response.status });
   },
 });
+$('sceneAgainAll').addEventListener('click', () => generator.again());
 for (const id of ['openGen', 'openGen2']) $(id).addEventListener('click', () => generator.open());
 for (const id of ['genBack', 'shotsBack']) $(id).addEventListener('click', () => showScreen(result ? 'screenDone' : 'screenStart'));
 

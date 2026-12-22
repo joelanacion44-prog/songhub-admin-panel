@@ -48,18 +48,22 @@ const PLACES = [
 const COLORS = [['#ffd968', '#f5c23f'], ['#8fd0ff', '#6fbcf2'], ['#ffb29c', '#ff9478'], ['#a9e8c9', '#83d6ae'], ['#d5c6ff', '#bba6f5']];
 
 // What a scene shows. i: its number, count: of how many, story: words of all scenes, for the same person everywhere.
-export function planScene({ say = '', picture = '', motion = '' }, i, count, story = picture) {
+// set: what the user chose for the scene, who: 'lalaki', 'babae' or 'bata' when chosen.
+export const PLACE_NAMES = { room: 'Bahay', city: 'Lungsod', field: 'Bukid', sea: 'Dagat', night: 'Gabi', plain: 'Simpleng kulay' };
+export const LAYOUT_NAMES = { side: 'Nagtuturo', arc: 'Nag-iisip', hero: 'Malaking bagay, naglalakad', finish: 'Masaya, may confetti' };
+export const THING_NAMES = { coin: 'Barya', bill: 'Pera', bank: 'Alkansya', chart: 'Paglago', house: 'Bahay', book: 'Libro', phone: 'Cellphone', laptop: 'Laptop', food: 'Pagkain', heart: 'Puso', clock: 'Orasan', car: 'Kotse', fish: 'Isda', boat: 'Bangka', tree: 'Puno', star: 'Bituin', trophy: 'Tropeo', bulb: 'Ideya', gift: 'Regalo', plane: 'Eroplano', note: 'Musika', weight: 'Ehersisyo', camera: 'Camera', bag: 'Pamimili', drop: 'Tubig', shield: 'Ligtas' };
+export function planScene({ say = '', picture = '', motion = '', set = {} }, i, count, story = picture, who = '') {
   const text = `${say} ${picture}`;
   const things = [...new Set(WORDS.filter(([re]) => re.test(text)).map(([, thing]) => thing))].slice(0, i ? 3 : 2); // the title is above the first scene
   for (const thing of ['star', 'bulb', 'heart']) if (things.length < 2 && !things.includes(thing)) things.push(thing);
   const place = PLACES.find(([re]) => re.test(picture))?.[1] || PLACES.find(([re]) => re.test(say))?.[1] || ['plain', 'city', 'room', 'field'][i % 4];
   const seed = [...story].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
   return {
-    things, place, colors: COLORS[(seed + i) % COLORS.length],
-    layout: i === count - 1 && count > 1 ? 'finish' : ['side', 'arc', 'hero'][i % 3],
+    things: set.things?.length ? set.things : things, place: set.place || place, colors: COLORS[(seed + i) % COLORS.length],
+    layout: set.layout || (i === count - 1 && count > 1 ? 'finish' : ['side', 'arc', 'hero'][i % 3]),
     camera: /pull|out|away/i.test(motion) ? 'out' : /side|left|right|pan|orbit/i.test(motion) ? 'pan' : 'in',
     person: {
-      long: /\b(woman|girl|mother|lady|she|her|babae|nanay|ate|lola)\b/i.test(story), child: /\b(child|boy|girl|kid|bata)\b/i.test(story),
+      long: who ? who === 'babae' : /\b(woman|girl|mother|lady|she|her|babae|nanay|ate|lola)\b/i.test(story), child: who ? who === 'bata' : /\b(child|boy|girl|kid|bata)\b/i.test(story),
       skin: ['#c98a5e', '#b5764a', '#dca47a'][seed % 3], hair: ['#2b2026', '#4a2f24'][seed % 2], shirt: ['#ff7352', '#5b7bd6', '#3fae7c', '#ffffff'][seed % 4],
     },
   };
@@ -71,7 +75,7 @@ const pathOf = (d) => {
   return paths.get(d);
 };
 const clamp = (n) => Math.min(1, Math.max(0, n));
-const pop = (t) => { const p = clamp(t) - 1; return 1 + 2.7 * p ** 3 + 1.7 * p ** 2; }; // a little too far, then back
+const pop = (t) => { const p = clamp(t) - 1; return Math.max(0, 1 + 2.7 * p ** 3 + 1.7 * p ** 2); }; // a little too far, then back
 const ease = (t) => { const p = clamp(t); return p * p * (3 - 2 * p); };
 
 function thing(ctx, name, x, y, size, turn = 0) {

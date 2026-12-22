@@ -327,6 +327,7 @@ dialog::backdrop { background:rgba(8,7,9,.75); }
 #shots button { grid-column:1/-1; }
 #shots details { font-size:14px; color:#5a5363; } #shots summary { min-height:0; padding:2px 0; }
 #shotsLog { gap:4px; font-size:14px; color:#5a5363; } #shotsLog li { display:grid; grid-template-columns:66px minmax(0,1fr); gap:8px; }
+#sceneDialog { max-height:92dvh; overflow-y:auto; } #sceneDialog .pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 10px; } #sceneDialog .actions + .actions { margin-top:10px; }
 #live { position:relative; justify-self:center; margin:0; } #live canvas { display:block; max-width:100%; max-height:46vh; border-radius:8px; background:#000; }
 #live figcaption { position:absolute; left:8px; top:8px; padding:1px 9px; border-radius:6px; background:#a3261c; color:#fff; font-size:13px; font-weight:750; }
 #workSteps li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; padding:8px 12px; border-radius:8px; background:#e6dfd9; font-size:15px; }

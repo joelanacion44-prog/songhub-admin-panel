@@ -85,6 +85,8 @@
             <label>Sukat <select id="genShape"><option value="9:16">TikTok, Reels</option><option value="16:9">YouTube</option><option value="1:1">Parisukat</option></select></label>
           </div>
           <label>Wika <select id="genLanguage"><option value="tl">Tagalog</option><option value="en">English</option></select></label>
+          <label>Tauhan sa animation <select id="genWho"><option value="">Kusa</option><option value="lalaki">Lalaki</option><option value="babae">Babae</option><option value="bata">Bata</option></select></label>
+          <label class="check"><input id="genReview" type="checkbox"> Babasahin ko muna ang script</label>
           <label class="check"><input id="genVoice" type="checkbox"> Ako ang magbo-boses sa mga eksena</label>
           <label class="check"><input id="genAuto" type="checkbox" checked> I-edit agad kapag kumpleto</label>
           <label class="check"><input id="genKeep" type="checkbox"> I-download din ang bawat clip</label>
@@ -98,6 +100,7 @@
           <ol id="shots"></ol>
           <button id="shotsGo" type="button">Ituloy</button>
           <button id="shotsEdit" class="primary" type="button">I-edit na</button>
+          <button id="shotsAdd" type="button">Magdagdag ng eksena</button>
           <button id="shotsToon" type="button">Gawing animation ang kulang</button>
           <label hidden>API key ng Agnes AI <input id="shotsKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
           <label>Plugin <select id="shotsPlugin"></select></label>
@@ -125,6 +128,7 @@
           <button id="shareVideo" type="button" hidden>I-share sa ibang app</button>
           <div class="pair"><a id="getThumb" class="button">Thumbnail</a><button id="getPost" type="button">Kopya ng title</button></div>
           <div class="pair"><a class="button" href="./#bot=edit">Ayusin sa Editor</a><button id="newVideo" type="button">Bagong video</button></div>
+          <button id="sceneAgainAll" type="button" hidden>Baguhin ang mga eksena</button>
           <button id="openGen2" type="button">Gumawa ng AI video</button>
           <div id="reviseBox">
             <label>May gusto ka bang baguhin? <textarea id="videoWish" rows="2" maxlength="1000" placeholder="Hal. Lakihan ang captions at gawing masaya ang musika"></textarea></label>
@@ -210,6 +214,26 @@
         <a id="whoOpen" class="button primary"></a>
         <button id="whoClose" type="button">Isara</button>
       </div>
+    </dialog>
+    <dialog id="sceneDialog" aria-labelledby="sceneTitle">
+      <form id="sceneForm">
+        <h2 id="sceneTitle"></h2>
+        <label>Sasabihin at captions <textarea id="sceneSay" rows="3" maxlength="300"></textarea></label>
+        <label id="sceneOrder">Utos sa AI (English) <textarea id="scenePicture" rows="4" maxlength="800"></textarea></label>
+        <div id="sceneToon">
+          <div class="pair">
+            <label>Lugar <select id="scenePlace"></select></label>
+            <label>Ayos <select id="sceneLayout"></select></label>
+            <label>Bagay 1 <select id="sceneThing1"></select></label>
+            <label>Bagay 2 <select id="sceneThing2"></select></label>
+            <label>Bagay 3 <select id="sceneThing3"></select></label>
+            <label>Tauhan (lahat) <select id="sceneWho"><option value="">Kusa</option><option value="lalaki">Lalaki</option><option value="babae">Babae</option><option value="bata">Bata</option></select></label>
+          </div>
+        </div>
+        <label class="check"><input id="sceneAgain" type="checkbox"> Gawin ulit ang clip na ito</label>
+        <div class="actions"><button class="primary" type="submit">I-save</button><button id="sceneCancel" type="button">Kanselahin</button></div>
+        <div class="actions"><button id="sceneUp" type="button">Itaas</button><button id="sceneDown" type="button">Ibaba</button><button id="sceneDelete" type="button">Burahin</button></div>
+      </form>
     </dialog>
     <dialog id="passwordDialog" aria-labelledby="passwordTitle">
       <form method="dialog">
