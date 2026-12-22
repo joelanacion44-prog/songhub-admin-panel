@@ -1187,6 +1187,7 @@ function clearDownload() {
   exported = null;
   $('download').hidden = true;
   $('share').hidden = true;
+  $('upload').hidden = true;
 }
 
 function offerDownload(blob) {
@@ -1199,6 +1200,7 @@ function offerDownload(blob) {
   $('download').hidden = false;
   exported = new File([blob], name, { type: blob.type.split(';')[0] });
   $('share').hidden = !navigator.canShare?.({ files: [exported] });
+  $('upload').hidden = false;
   status('Tapos na ang export. Pindutin ang I-download.');
 }
 
@@ -1348,7 +1350,18 @@ document.addEventListener('visibilitychange', async () => {
   }
 });
 
+// Copies the post text so it can be pasted in the other app. Returns whether there was any.
+function copyPostText() {
+  const text = $('postText').value.trim();
+  if (text) navigator.clipboard?.writeText(text).catch(() => {});
+  return Boolean(text && navigator.clipboard);
+}
+$('upload').addEventListener('click', (e) => {
+  if (e.target.closest('a') && copyPostText()) status('Nakopya ang title at hashtags. I-paste sa upload page.');
+});
 $('share').addEventListener('click', async () => {
+  // Not awaited: the share sheet must open directly from the tap.
+  if (copyPostText()) status('Nakopya ang title at hashtags. I-paste sa app na pipiliin mo.');
   try {
     await navigator.share({ files: [exported] });
   } catch (error) {
