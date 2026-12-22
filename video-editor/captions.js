@@ -101,3 +101,23 @@ export function splitScript(text, max = 200) {
   if (current) pieces.push(current);
   return pieces;
 }
+
+export function sentences(words) {
+  const out = [[]];
+  for (const w of words) {
+    out.at(-1).push(w);
+    if (/[.?!]$/.test(w.word)) out.push([]);
+  }
+  return out.filter((s) => s.length);
+}
+
+export const textOf = (words) => words.map((w) => w.word).join(' ');
+
+export function toSrt(captions) {
+  const stamp = (s) => {
+    const ms = Math.round(s * 1000);
+    const two = (n) => String(Math.floor(n)).padStart(2, '0');
+    return `${two(ms / 3600000)}:${two((ms / 60000) % 60)}:${two((ms / 1000) % 60)},${String(ms % 1000).padStart(3, '0')}`;
+  };
+  return captions.map((c, i) => `${i + 1}\n${stamp(c[0].start)} --> ${stamp(c.at(-1).end)}\n${textOf(c)}\n`).join('\n');
+}

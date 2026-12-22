@@ -3,13 +3,15 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { POST as transcribe } from './api/transcribe.js';
 import { POST as speak } from './api/speak.js';
+import { POST as translate } from './api/translate.js';
 
-const api = { '/api/transcribe': transcribe, '/api/speak': speak };
+const api = { '/api/transcribe': transcribe, '/api/speak': speak, '/api/translate': translate };
 
 const files = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript'],
   '/captions.js': ['captions.js', 'text/javascript'],
+  '/draw.js': ['draw.js', 'text/javascript'],
   '/styles.css': ['styles.css', 'text/css'],
 };
 const port = Number(process.env.PORT) || 3000;

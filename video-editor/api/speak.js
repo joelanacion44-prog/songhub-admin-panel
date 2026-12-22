@@ -11,7 +11,7 @@ export async function POST(request) {
   if (typeof text !== 'string' || !text.trim() || text.length > MAX_TEXT) return fail(400, 'Hindi tama ang haba ng text.');
   if (!VOICES.has(voice)) return fail(400, 'Hindi kilala ang boses.');
 
-  const { ok, error } = await groq('speech', {
+  const { ok, error } = await groq('audio/speech', {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ model: 'canopylabs/orpheus-v1-english', voice, input: text, response_format: 'wav' }),
   });

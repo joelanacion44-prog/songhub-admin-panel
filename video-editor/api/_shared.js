@@ -20,7 +20,7 @@ export function denied(request) {
 export async function groq(path, init) {
   let upstream;
   try {
-    upstream = await fetch(`https://api.groq.com/openai/v1/audio/${path}`, {
+    upstream = await fetch(`https://api.groq.com/openai/v1/${path}`, {
       ...init,
       method: 'POST',
       headers: { ...init.headers, Authorization: `Bearer ${process.env.GROQ_API_KEY}` },

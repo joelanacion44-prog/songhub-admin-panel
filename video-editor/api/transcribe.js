@@ -20,7 +20,7 @@ export async function POST(request) {
   const language = new URL(request.url, 'http://localhost').searchParams.get('language');
   if (LANGUAGES.has(language)) form.append('language', language);
 
-  const { ok, error } = await groq('transcriptions', { body: form });
+  const { ok, error } = await groq('audio/transcriptions', { body: form });
   if (error) return error;
   const { words } = await ok.json();
   return Response.json({ words: (words || []).map(({ word, start, end }) => ({ word, start, end })) });
