@@ -158,7 +158,7 @@ let holding = false; // a node is under the finger
 const resized = new ResizeObserver(() => { if (!holding) settle(); drawWires(); });
 let urls = [];
 const linkOf = (blob) => { const url = URL.createObjectURL(blob); urls.push(url); return url; };
-const download = (blob, name, text) => Object.assign(make('a', text, 'button primary'), { href: linkOf(blob), download: name });
+const download = (blob, name, text, link = linkOf) => Object.assign(make('a', text, 'button primary'), { href: link(blob), download: name });
 
 function outcome(node) {
   const r = results[node.id];
@@ -540,6 +540,9 @@ const chosen = (node) => { const [name, , options] = TYPES[node.type].fields[0];
 const pathOf = (node) => ancestors(graph, node.id).map((a) => (typeof a === 'string' ? nodeOf(graph, a) : a));
 const note = (text) => { $('outcomeNote').textContent = text; };
 const copyText = (text) => navigator.clipboard.writeText(text).then(() => note('Nakopya na ang title at hashtags.'), () => note('Hindi makopya. Pindutin nang matagal ang text.'));
+// The links of this window live until it is closed; those of the cards end each time the cards are drawn again.
+const kept = [];
+const keptLink = (blob) => { kept.push(URL.createObjectURL(blob)); return kept.at(-1); };
 function showOutcome() {
   const ready = graph.nodes.filter((n) => results[n.id]);
   const posts = ready.filter((n) => results[n.id].post);
@@ -563,17 +566,17 @@ function showOutcome() {
       });
       buttons.append(share);
     }
-    const save = download(video, name, 'I-download');
+    const save = download(video, name, 'I-download', keptLink);
     if (buttons.children.length) save.classList.remove('primary');
     buttons.append(save);
-    card.append(make('h3', title || 'Video'), Object.assign(make('video'), { src: linkOf(video), controls: true, playsInline: true, preload: 'metadata' }), buttons);
+    card.append(make('h3', title || 'Video'), Object.assign(make('video'), { src: keptLink(video), controls: true, playsInline: true, preload: 'metadata' }), buttons);
     cards.push(card);
   }
   for (const node of ready.filter((n) => results[n.id].picture)) {
     const card = make('section');
-    const save = download(results[node.id].picture, 'thumbnail.jpg', 'I-download');
+    const save = download(results[node.id].picture, 'thumbnail.jpg', 'I-download', keptLink);
     save.classList.remove('primary');
-    card.append(make('h3', 'Thumbnail'), Object.assign(make('img'), { src: linkOf(results[node.id].picture), alt: 'Thumbnail' }), save);
+    card.append(make('h3', 'Thumbnail'), Object.assign(make('img'), { src: keptLink(results[node.id].picture), alt: 'Thumbnail' }), save);
     cards.push(card);
   }
   for (const node of posts) {
@@ -588,7 +591,11 @@ function showOutcome() {
   $('outcomeDialog').showModal();
 }
 $('showOutcome').addEventListener('click', showOutcome);
-$('outcomeDialog').addEventListener('close', () => $('outcomeList').replaceChildren()); // the videos stop
+$('outcomeDialog').addEventListener('close', () => {
+  $('outcomeList').replaceChildren(); // the videos stop
+  const old = kept.splice(0);
+  setTimeout(() => old.forEach((url) => URL.revokeObjectURL(url)), 60000); // a download may just have started
+});
 
 $('example').addEventListener('change', () => {
   const id = $('example').value;

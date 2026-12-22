@@ -41,7 +41,7 @@ const STATUS = {
   failed: 'Hindi natapos',
 };
 const NOTES = { 'walang-boses': 'Walang narinig na nagsasalita sa video.', 'hindi-natuloy': 'Hindi natuloy ang edit. Subukang ipadala ulit.' };
-const FILES = [['video.mp4', 'Video'], ['thumbnail.jpg', 'Thumbnail'], ['post.txt', 'Title at hashtags']];
+const FILES = [['video.mp4', 'Video'], ['video-2.mp4', 'Short 2'], ['video-3.mp4', 'Short 3'], ['thumbnail.jpg', 'Thumbnail'], ['post.txt', 'Title at hashtags']];
 
 function row(job) {
   const li = document.createElement('li');
@@ -60,10 +60,10 @@ function row(job) {
     if (!job.files[file]) continue;
     const link = document.createElement('a');
     link.className = 'button';
-    link.href = `${job.files[file].url}${file === 'video.mp4' ? '&download=1' : ''}`;
+    link.href = `${job.files[file].url}${file.startsWith('video') ? '&download=1' : ''}`;
     link.target = '_blank';
     link.rel = 'noopener';
-    link.textContent = label;
+    link.textContent = file === 'video.mp4' && job.files['video-2.mp4'] ? 'Short 1' : label;
     actions.append(link);
   }
   const remove = document.createElement('button');
@@ -102,6 +102,7 @@ async function refresh() {
 let sending = false;
 addEventListener('beforeunload', (e) => { if (sending) e.preventDefault(); });
 
+$('shorts').addEventListener('change', () => { $('shortsNote').hidden = !$('shorts').value; });
 $('pick').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', async () => {
   const files = [...$('file').files];
@@ -116,7 +117,7 @@ $('file').addEventListener('change', async () => {
       const label = files.length > 1 ? ` ${i + 1} sa ${files.length}` : '';
       $('progress').value = 0;
       status(`Ipinapadala ang video${label}…`);
-      const { url } = await box('send', { name: file.name, size: file.size, spoken: $('spoken').value, texts: $('texts').value, music: $('music').value });
+      const { url } = await box('send', { name: file.name, size: file.size, spoken: $('spoken').value, texts: $('texts').value, music: $('music').value, ...($('shorts').value && { shorts: $('shorts').value, aspect: '9:16' }) });
       await upload(url, file, (part) => {
         $('progress').value = part;
         status(`Ipinapadala ang video${label}… ${Math.round(part * 100)}%`);

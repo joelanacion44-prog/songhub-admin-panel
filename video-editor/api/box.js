@@ -3,6 +3,7 @@
 import { del, get, issueSignedToken, list, presignUrl, put } from '@vercel/blob';
 import { MOOD_NAMES } from '../music.js';
 import { LOOKS } from '../plan.js';
+import { SHORT_LENGTHS } from '../shorts.js';
 import { connectorKey, mcp } from './_mcp.js';
 import { denied, fail } from './_shared.js';
 
@@ -10,9 +11,10 @@ const DAYS = 7;
 const MAX_BYTES = 300 * 1024 * 1024;
 const MAX_WAITING = 10;
 const SIZES = ['original', '9:16', '4:5', '1:1', '16:9'];
-const ID = /^\d{13}-[a-z0-9]{8}-(auto|tl|en)-(tl|en)(-[a-z]+(-[a-z]+-[a-z0-9]+)?)?$/; // time, random, spoken language, language of the texts, background music, look, size
+const ID = /^\d{13}-[a-z0-9]{8}-(auto|tl|en)-(tl|en)(-[a-z]+(-[a-z]+-[a-z0-9]+(-s\d\d)?)?)?$/; // time, random, spoken language, language of the texts, background music, look, size, short clips of so many seconds
 const NOTES = ['walang-boses', 'hindi-natuloy'];
 const OUTPUTS = { 'video.mp4': 'video/mp4', 'thumbnail.jpg': 'image/jpeg', 'post.txt': 'text/plain' };
+const MORE = { 'video-2.mp4': 'video/mp4', 'video-3.mp4': 'video/mp4' }; // only when a long video becomes short clips
 const MUSIC = ['ai', ...MOOD_NAMES.map(([id]) => id)];
 const HOUR = 3600e3;
 const PLAN = /^[0-9a-f]{18}$/;
@@ -45,12 +47,13 @@ const waiting = (job) => job.in && !job.done && !job.failed;
 
 const actions = {
   // Phone: asks for a place to send a video to.
-  async send({ name, size, spoken = 'auto', texts = 'tl', music = '', look = '', aspect = 'original' }) {
+  async send({ name, size, spoken = 'auto', texts = 'tl', music = '', look = '', aspect = 'original', shorts = '' }) {
     if (typeof name !== 'string' || !Number.isFinite(size) || size <= 0) return fail(400, 'Hindi tama ang video.');
     if (size > MAX_BYTES) return fail(413, 'Hanggang 300 MB lang ang bawat video.');
     if ((await jobs()).filter(waiting).length >= MAX_WAITING) return fail(429, 'May 10 video pang naghihintay. Hintayin munang matapos ang ilan.');
     if (!Object.hasOwn(LOOKS, look) || !SIZES.includes(aspect)) return fail(400, 'Hindi tama ang istilo o sukat.');
-    const extra = look || aspect !== 'original' ? `-${look || 'auto'}-${aspect.replace(':', 'x')}` : '';
+    if (shorts !== '' && !SHORT_LENGTHS.includes(Number(shorts))) return fail(400, 'Hindi tama ang haba ng short.');
+    const extra = look || aspect !== 'original' || shorts ? `-${look || 'auto'}-${aspect.replace(':', 'x')}${shorts ? `-s${Number(shorts)}` : ''}` : '';
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-${spoken || 'auto'}-${texts}${extra ? `-${music || 'none'}${extra}` : music ? `-${music}` : ''}`;
     if (music && !MUSIC.includes(music)) return fail(400, 'Hindi tama ang musika.');
     if (!ID.test(id)) return fail(400, 'Hindi tama ang wika.');
@@ -99,11 +102,11 @@ const actions = {
       if (Date.now() - Math.max(0, ...job.tries) < HOUR) continue;
       if (job.tries.length >= 3) { await mark(job.id, 'failed-hindi-natuloy'); continue; }
       await mark(job.id, `try-${Date.now()}`);
-      const [, , spoken, texts, music = 'none', look = 'auto', size = 'original'] = job.id.split('-');
-      const upload = Object.fromEntries(await Promise.all(Object.entries(OUTPUTS).map(async ([name, type]) => [
+      const [, , spoken, texts, music = 'none', look = 'auto', size = 'original', short = ''] = job.id.split('-');
+      const upload = Object.fromEntries(await Promise.all(Object.entries({ ...OUTPUTS, ...(short && MORE) }).map(async ([name, type]) => [
         name, await sign('put', `job/${job.id}/out/${name}`, { maximumSizeInBytes: 2 * MAX_BYTES, allowedContentTypes: [type], allowOverwrite: true, ttlDays: DAYS }),
       ])));
-      return Response.json({ job: { id: job.id, name: job.in.name, spoken: spoken === 'auto' ? '' : spoken, texts, music: music === 'none' ? '' : music, look: look === 'auto' ? '' : look, aspect: size.replace('x', ':'), download: await sign('get', job.in.path), upload } });
+      return Response.json({ job: { id: job.id, name: job.in.name, spoken: spoken === 'auto' ? '' : spoken, texts, music: music === 'none' ? '' : music, look: look === 'auto' ? '' : look, aspect: size.replace('x', ':'), shorts: short.slice(1), download: await sign('get', job.in.path), upload } });
     }
     return Response.json({ job: null });
   },

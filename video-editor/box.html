@@ -54,6 +54,10 @@
             <select id="texts"><option value="tl">Tagalog</option><option value="en">English</option></select>
           </label>
         </div>
+        <label>Ano ang gagawin?
+          <select id="shorts"><option value="">Isang buong video</option><option value="15">3 short, tig-15 segundo</option><option value="30">3 short, tig-30 segundo</option><option value="60">3 short, tig-60 segundo</option></select>
+        </label>
+        <p id="shortsNote" class="hint" hidden>Pipiliin ng AI ang magagandang bahagi ng mahabang video. 9:16 ang lalabas, pang-TikTok at Reels.</p>
         <label>Background music <select id="music"><option value="">Huwag (kung may musika na ang video)</option><option value="ai">Bagay sa kuwento (AI)</option><option value="masaya">Masaya</option><option value="chill">Chill</option><option value="suspense">Suspense</option><option value="malungkot">Malungkot</option><option value="epic">Epic</option><option value="hiphop">Hip-hop</option><option value="sayaw">Sayaw</option><option value="relax">Relax</option><option value="nakakatawa">Nakakatawa</option><option value="kuwento">Kuwento</option></select></label>
         <button id="pick" class="primary" type="button">Magpadala ng video</button>
         <input id="file" type="file" accept="video/*" multiple hidden>

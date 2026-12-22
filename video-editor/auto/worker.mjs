@@ -35,15 +35,18 @@ async function edit(job, folder) {
   const download = await fetch(job.download);
   if (!download.ok) throw new Error(`Hindi makuha ang video (${download.status}).`);
   await pipeline(Readable.fromWeb(download.body), createWriteStream(source));
-  const { ok, output } = await run([fileURLToPath(new URL('edit.mjs', import.meta.url)), folder, source], { SPOKEN: job.spoken, POST: job.texts, MUSIC: job.music || '', LOOK: job.look || '', ASPECT: job.aspect || 'original' });
+  const { ok, output } = await run([fileURLToPath(new URL('edit.mjs', import.meta.url)), folder, source], { SPOKEN: job.spoken, POST: job.texts, MUSIC: job.music || '', LOOK: job.look || '', ASPECT: job.aspect || 'original', SHORTS: job.shorts || '' });
   if (!ok) {
     if (output.includes('Walang narinig na salita') || output.includes('Walang tunog')) return 'walang-boses';
     throw new Error('Hindi natapos ang edit.');
   }
   const results = join(folder, 'source');
   const files = await readdir(results);
-  for (const [name, suffix, type] of [['video.mp4', '-edited.mp4', 'video/mp4'], ['thumbnail.jpg', '-thumbnail.jpg', 'image/jpeg'], ['post.txt', 'post.txt', 'text/plain']]) {
-    const body = await readFile(join(results, files.find((f) => f.endsWith(suffix))));
+  const more = job.upload['video-2.mp4'] ? [2, 3].map((n) => [`video-${n}.mp4`, `-short-${n}.mp4`, 'video/mp4']) : [];
+  for (const [name, suffix, type] of [...more, ['video.mp4', '-edited.mp4', 'video/mp4'], ['thumbnail.jpg', '-thumbnail.jpg', 'image/jpeg'], ['post.txt', 'post.txt', 'text/plain']]) {
+    const file = files.find((f) => f.endsWith(suffix));
+    if (!file && /-\d\./.test(name)) continue; // the video had fewer good parts
+    const body = await readFile(join(results, file));
     const sent = await fetch(job.upload[name], { method: 'PUT', body, headers: { 'content-type': type } });
     if (!sent.ok) throw new Error(`Hindi naipadala ang ${name} (${sent.status}).`);
   }

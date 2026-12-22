@@ -5,16 +5,24 @@ export const SHORT_LENGTHS = [15, 30, 60];
 export const SHORTS = 3; // how many are offered
 const MOST = 14000; // characters sent to the free AI
 
-// The captions joined into parts of a few seconds; longer parts when the video is long.
+// The words as parts that end where a sentence ends, or else at a pause, so that a clip never starts in the middle of a sentence. Longer parts when the video is long.
 export function partsOf(captions) {
-  for (let seconds = 4; ; seconds *= 1.5) {
+  const words = captions.flat();
+  for (let least = 1.5; ; least *= 1.5) {
     const parts = [];
-    for (const words of captions) {
-      const last = parts.at(-1);
-      if (last && words.at(-1).end - last.start <= seconds) { last.end = words.at(-1).end; last.text += ` ${textOf(words)}`; } else parts.push({ start: words[0].start, end: words.at(-1).end, text: textOf(words) });
-    }
+    let part = [];
+    words.forEach((w, i) => {
+      part.push(w);
+      const long = w.end - part[0].start;
+      const next = words[i + 1];
+      const ends = /[.?!…]["”')]*$/.test(w.word) && long >= least;
+      const pause = next && next.start - w.end >= 0.45 && long >= least * 2;
+      if (next && !ends && !pause && long < Math.max(8, least * 3)) return;
+      parts.push({ start: part[0].start, end: w.end, text: textOf(part) });
+      part = [];
+    });
     if (parts.reduce((n, p) => n + p.text.length + 12, 0) <= MOST || parts.length <= 1) return parts;
-    if (seconds > 60) return parts.map((p) => ({ ...p, text: p.text.slice(0, Math.floor(MOST / parts.length)) }));
+    if (least > 40) return parts.map((p) => ({ ...p, text: p.text.slice(0, Math.floor(MOST / parts.length)) }));
   }
 }
 
