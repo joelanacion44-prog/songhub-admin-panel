@@ -3,8 +3,9 @@ import {
 } from './captions.js';
 import { drawFrame, fontOf, PRESETS } from './draw.js';
 import { Player } from './player.js';
-import { lengthOf, locate, remap, soundRanges, splitAt, startOf, totalOf } from './timeline.js';
+import { lengthOf, locate, remap, remapTexts, soundRanges, splitAt, startOf, totalOf } from './timeline.js';
 import * as store from './store.js';
+import { fastExport, Unsupported } from './fast-export.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('canvas');
@@ -23,6 +24,8 @@ let audio = null;
 let recorder = null;
 let voice = null; // { buffer, start, name }
 let music = null; // { buffer, name }
+let logo = null; // { image, name }
+let stopFast = null; // cancels a running fast export
 let nodes = [];
 let trackSync = null;
 let busy = false;
@@ -139,32 +142,38 @@ function resizeCanvas() {
   if (canvas.height !== height) canvas.height = height;
 }
 
+// Everything except the footage that is needed to draw one moment.
+function sceneAt(time) {
+  return {
+    captions,
+    texts,
+    style,
+    time,
+    total: player.duration,
+    font: $('font').value,
+    size: Number($('size').value),
+    position: Number($('position').value),
+    color: $('color').value,
+    highlight: $('highlight').value,
+    upper: $('upper').checked,
+    filter: $('filter').value,
+    transition: $('transition').value,
+    introText: $('introText').value,
+    introSeconds: Number($('introSeconds').value) || 3,
+    outroText: $('outroText').value,
+    outroSeconds: Number($('outroSeconds').value) || 3,
+    handle: $('handle').value,
+    logo: logo && { image: logo.image, corner: $('logoCorner').value, size: Number($('logoSize').value), opacity: Number($('logoOpacity').value) / 100 },
+  };
+}
+
 function draw() {
   requestAnimationFrame(draw);
-  if (!clips.length) return;
+  if (!clips.length || stopFast) return; // leave the processor to a running fast export
   player.tick();
   const media = player.frame();
   if (media) { // while a frame loads, the previous one stays on screen
-    const now = drawFrame(ctx, media, {
-      captions,
-      texts,
-      style,
-      time: player.time,
-      total: player.duration,
-      font: $('font').value,
-      size: Number($('size').value),
-      position: Number($('position').value),
-      color: $('color').value,
-      highlight: $('highlight').value,
-      upper: $('upper').checked,
-      filter: $('filter').value,
-      transition: $('transition').value,
-      introText: $('introText').value,
-      introSeconds: Number($('introSeconds').value) || 3,
-      outroText: $('outroText').value,
-      outroSeconds: Number($('outroSeconds').value) || 3,
-      handle: $('handle').value,
-    });
+    const now = drawFrame(ctx, media, sceneAt(player.time));
     if (now !== current) {
       $('captions').children[current]?.classList.remove('now');
       $('captions').children[now]?.classList.add('now');
@@ -239,6 +248,7 @@ function showClip(clip, button) {
 // Every timeline edit goes through here, so captions always follow the footage.
 function setClips(next, time = player.time) {
   if (captionsFrom === 'video') captions = remap(clips, next, captions);
+  texts = remapTexts(clips, next, texts);
   clips = next;
   player.setClips(clips, time);
   commit();
@@ -352,7 +362,7 @@ $('undo').addEventListener('click', () => {
 
 /* ---------- saved project ---------- */
 
-const FIELDS = ['introText', 'introSeconds', 'outroText', 'outroSeconds', 'script'];
+const FIELDS = ['introText', 'introSeconds', 'outroText', 'outroSeconds', 'script', 'logoCorner', 'logoSize', 'logoOpacity'];
 const LEVELS = ['volume', 'voiceVolume', 'musicVolume'];
 
 function scheduleSave() {
@@ -365,6 +375,7 @@ function scheduleSave() {
       fields: Object.fromEntries([...FIELDS, ...LEVELS].map((id) => [id, $(id).value])),
       voice: voice && { start: voice.start, name: voice.name },
       music: music && { name: music.name },
+      logo: logo && { name: logo.name },
     });
   }, 400);
 }
@@ -393,6 +404,7 @@ $('resume').addEventListener('click', () => working(async () => {
     }
     await setupAudio();
     if (project.voice) setVoice(await decode(await store.read('voice')), project.voice.start, project.voice.name);
+    if (project.logo) await setLogo(await store.read('logo'), project.logo.name);
     if (project.music) setMusic(await decode(await store.read('music')), project.music.name);
   } catch (error) {
     console.warn(error);
@@ -401,7 +413,7 @@ $('resume').addEventListener('click', () => working(async () => {
       throw new Error('Hindi na mabuksan ang huling project. Magsimula ng bago.');
     }
   }
-  for (const id of FIELDS) $(id).value = project.fields[id] ?? '';
+  for (const id of FIELDS) if (id in project.fields) $(id).value = project.fields[id];
   for (const id of LEVELS) setLevel(id, Number(project.fields[id]));
   ({ clips, captions, captionsFrom, texts } = project);
   history = [];
@@ -868,6 +880,39 @@ $('addText').addEventListener('click', () => {
   input.select();
 });
 
+/* ---------- logo ---------- */
+
+async function setLogo(blob, name) {
+  const image = new Image();
+  image.src = URL.createObjectURL(blob);
+  await image.decode();
+  logo = { image, name };
+  $('logoName').textContent = name;
+  $('logoInfo').hidden = false;
+}
+$('uploadLogo').addEventListener('click', () => $('logoFile').click());
+$('logoFile').addEventListener('change', () => {
+  const picked = $('logoFile').files[0];
+  $('logoFile').value = '';
+  if (!picked) return;
+  working(async () => {
+    try {
+      await setLogo(picked, picked.name);
+    } catch {
+      throw new Error('Hindi mabasa ang larawang ito. Subukan ang PNG o JPG.');
+    }
+    await keep('logo', picked);
+    scheduleSave();
+    status('Naidagdag ang logo.');
+  });
+});
+$('removeLogo').addEventListener('click', () => {
+  logo = null;
+  $('logoInfo').hidden = true;
+  scheduleSave();
+  status('Inalis ang logo.');
+});
+
 /* ---------- captions ---------- */
 
 function field(type, value, label, onChange) {
@@ -1050,6 +1095,69 @@ function clearDownload() {
   $('share').hidden = true;
 }
 
+function offerDownload(blob) {
+  const extension = blob.type.includes('mp4') ? 'mp4' : 'webm';
+  const name = `${baseName()}-edited.${extension}`;
+  downloadUrl = URL.createObjectURL(blob);
+  $('download').href = downloadUrl;
+  $('download').download = name;
+  $('download').textContent = `I-download (${extension.toUpperCase()}, ${(blob.size / 1e6).toFixed(1)} MB)`;
+  $('download').hidden = false;
+  exported = new File([blob], name, { type: blob.type.split(';')[0] });
+  $('share').hidden = !navigator.canShare?.({ files: [exported] });
+  status('Tapos na ang export. Pindutin ang I-download.');
+}
+
+function showProgress(part) {
+  $('progress').value = part;
+  status(`Ini-export… ${Math.round(part * 100)}%`);
+}
+
+// Returns true when the export was finished or cancelled, false when the real-time export is needed.
+async function exportFast() {
+  let stop = false;
+  let lock = null;
+  let shown = -1;
+  stopFast = () => { stop = true; };
+  $('export').textContent = 'Itigil ang export';
+  $('progress').hidden = false;
+  $('progress').value = 0;
+  const surface = document.createElement('canvas'); // the preview keeps its own canvas
+  surface.width = canvas.width;
+  surface.height = canvas.height;
+  const surfaceCtx = surface.getContext('2d');
+  try {
+    lock = await navigator.wakeLock?.request('screen').catch(() => null);
+    const blob = await fastExport({
+      clips,
+      sources,
+      voice,
+      music,
+      levels: Object.fromEntries(LEVELS.map((id) => [id, level(id)])),
+      canvas: surface,
+      paint: (media, time) => drawFrame(surfaceCtx, media, sceneAt(time)),
+      bitrate: Number($('quality').value) * 1e6,
+      cancelled: () => stop,
+      onProgress: (part) => {
+        const percent = Math.min(99, Math.floor(part * 100));
+        if (percent !== shown) showProgress((shown = percent) / 100);
+      },
+    });
+    if (blob) offerDownload(blob); else status('Itinigil ang export.');
+    return true;
+  } catch (error) {
+    console.info('Fast export not available:', error);
+    if (stop) { status('Itinigil ang export.'); return true; }
+    if (!(error instanceof Unsupported)) console.warn(error);
+    return false;
+  } finally {
+    lock?.release().catch(() => {});
+    stopFast = null;
+    $('progress').hidden = true;
+    $('export').textContent = 'I-export ang video';
+  }
+}
+
 function finishExport() {
   if (recorder && recorder.state !== 'inactive') recorder.stop();
 }
@@ -1065,18 +1173,23 @@ function cleanUpExport(stream, destination) {
 }
 
 $('export').addEventListener('click', async () => {
+  if (stopFast) return stopFast();
   if (recorder) {
     recorder.cancelled = true;
     player.pause();
     return finishExport();
   }
   if (busy) return;
-  if (!window.MediaRecorder || !canvas.captureStream) return status('Hindi kaya ng browser na ito ang export. Gumamit ng bagong Chrome o Safari.', true);
-
   setBusy(true);
   clearDownload();
   player.pause();
   status('Inihahanda ang export…');
+  if (await exportFast()) return setBusy(false);
+  if (!window.MediaRecorder || !canvas.captureStream) {
+    setBusy(false);
+    return status('Hindi kaya ng browser na ito ang export. Gumamit ng bagong Chrome o Safari.', true);
+  }
+  // Slower way: play the timeline once and record it.
   await setupAudio();
   player.seek(0);
   await player.ready();
@@ -1100,25 +1213,14 @@ $('export').addEventListener('click', async () => {
       cleanUpExport(stream, destination);
       if (active.cancelled) return status('Itinigil ang export.');
       if (active.failed || !chunks.length) return status('Hindi natapos ang export. Subukan ulit.', true);
-      const extension = active.mimeType.includes('mp4') ? 'mp4' : 'webm';
-      const blob = new Blob(chunks, { type: active.mimeType });
-      downloadUrl = URL.createObjectURL(blob);
-      $('download').href = downloadUrl;
-      $('download').download = `${baseName()}-edited.${extension}`;
-      $('download').textContent = `I-download (${extension.toUpperCase()}, ${(blob.size / 1e6).toFixed(1)} MB)`;
-      $('download').hidden = false;
-      exported = new File([blob], $('download').download, { type: blob.type.split(';')[0] });
-      $('share').hidden = !navigator.canShare?.({ files: [exported] });
-      status('Tapos na ang export. Pindutin ang I-download.');
+      offerDownload(new Blob(chunks, { type: active.mimeType }));
     };
     $('export').textContent = 'Itigil ang export';
     $('progress').hidden = false;
     active.start(1000);
     await player.play();
     const progress = () => {
-      const part = Math.min(1, player.time / player.duration);
-      $('progress').value = part;
-      if (active.state === 'recording') status(`Ini-export… ${Math.round(part * 100)}%`);
+      if (active.state === 'recording') showProgress(Math.min(1, player.time / player.duration));
     };
     progress();
     active.timer = setInterval(progress, 500);

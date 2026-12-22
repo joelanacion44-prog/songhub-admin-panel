@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#15181b">
   <title>Video Editor</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffd73c'/%3E%3Cpath d='M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z' fill='%2315181b'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -202,6 +204,21 @@
             <ol id="texts"></ol>
           </section>
           <section>
+            <h2>Logo o sticker</h2>
+            <button id="uploadLogo" type="button">Pumili ng larawan</button>
+            <input id="logoFile" type="file" accept="image/*" hidden>
+            <p class="hint">Pinakamaganda ang PNG na walang background. Lalabas ito sa buong video.</p>
+            <div id="logoInfo" class="track" hidden>
+              <p id="logoName"></p>
+              <label>Puwesto
+                <select id="logoCorner"><option value="top-left">Kaliwang itaas</option><option value="top-right">Kanang itaas</option><option value="bottom-left">Kaliwang ibaba</option><option value="bottom-right">Kanang ibaba</option></select>
+              </label>
+              <label>Laki <input id="logoSize" type="range" min="6" max="60" value="18"></label>
+              <label>Linaw <input id="logoOpacity" type="range" min="10" max="100" value="100"></label>
+              <button id="removeLogo" type="button">Alisin ang logo</button>
+            </div>
+          </section>
+          <section>
             <h2>Username</h2>
             <label>Lalabas sa kanang itaas ng buong video <input id="handle" data-save type="text" maxlength="40" placeholder="@username"></label>
           </section>
@@ -277,7 +294,7 @@
         <section>
           <button id="export" class="primary" type="button">I-export ang video</button>
           <progress id="progress" max="1" value="0" hidden aria-label="Progreso ng export"></progress>
-          <p class="hint">Kasinghaba ng video ang export. Iwanang bukas ang page habang ginagawa.</p>
+          <p class="hint">Iwanang bukas ang page habang nag-e-export. Kung hindi kaya ng browser ang mabilis na export, magiging kasinghaba ito ng video.</p>
           <div class="actions">
             <a id="download" class="button" hidden>I-download</a>
             <button id="share" type="button" hidden>I-share</button>

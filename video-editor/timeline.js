@@ -31,9 +31,9 @@ export function splitAt(clips, time, newId, min = 0.1) {
   return [...clips.slice(0, at.index), { ...c, out: at.source }, right, ...clips.slice(at.index + 1)];
 }
 
-// Moves captions along with the footage they were spoken in, and drops those that were cut.
-export function remap(before, after, captions) {
-  const place = (time) => {
+// Returns a function that finds where a moment of the old timeline ended up, or null when it was cut.
+function placer(before, after) {
+  return (time) => {
     const from = locate(before, time);
     const old = from && before[from.index];
     if (!old) return null;
@@ -43,6 +43,11 @@ export function remap(before, after, captions) {
     if (index < 0) return null;
     return { index, time: startOf(after, index) + (from.source - after[index].in) / after[index].speed, rate: old.speed / after[index].speed };
   };
+}
+
+// Moves captions along with the footage they were spoken in, and drops those that were cut.
+export function remap(before, after, captions) {
+  const place = placer(before, after);
   const out = [];
   for (const caption of captions) {
     let last = null;
@@ -99,4 +104,23 @@ export function soundRanges(samples, rate, minSilence = 0.6, pad = 0.15) {
   if (total - start >= 0.2) ranges.push([start, total]);
   const kept = ranges.reduce((n, [a, b]) => n + b - a, 0);
   return kept < total - 0.3 ? ranges : null;
+}
+
+// Moves timed texts with the footage below them. A text gets shorter when part of its footage is cut.
+export function remapTexts(before, after, texts) {
+  const place = placer(before, after);
+  const step = 0.05;
+  return texts.flatMap((t) => {
+    let start = null;
+    let seconds = 0;
+    for (let at = t.start; at < t.end - 1e-6; at += step) {
+      const spot = place(at);
+      if (!spot) continue;
+      start ??= spot.time;
+      seconds += Math.min(step, t.end - at) * spot.rate;
+    }
+    if (start === null) return [];
+    const same = Math.abs(start - t.start) < 0.01 && Math.abs(seconds - (t.end - t.start)) < 0.01;
+    return [same ? t : { ...t, start, end: start + seconds }];
+  });
 }

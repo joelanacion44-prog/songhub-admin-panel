@@ -172,6 +172,20 @@ export function drawFrame(ctx, media, s) {
     drawBlock(ctx, s, t.text, (base * t.size) / 100, (height * t.y) / 100, fade(s.time - t.start + 0.05, t.end - s.time), t.color);
     ctx.globalAlpha = 1;
   }
+  if (s.logo) {
+    const w = (base * s.logo.size) / 100;
+    const h = (w * s.logo.image.naturalHeight) / s.logo.image.naturalWidth;
+    const edge = base * 0.045;
+    ctx.globalAlpha = s.logo.opacity;
+    ctx.drawImage(
+      s.logo.image,
+      s.logo.corner.includes('left') ? edge : width - w - edge,
+      s.logo.corner.includes('top') ? edge : height - h - edge,
+      w,
+      h,
+    );
+    ctx.globalAlpha = 1;
+  }
   if (s.handle.trim()) {
     ctx.font = `600 ${base * 0.034}px Archivo, sans-serif`;
     ctx.textAlign = 'right';

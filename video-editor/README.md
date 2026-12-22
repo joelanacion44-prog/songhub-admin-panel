@@ -7,7 +7,8 @@ Website para i-edit ang maiikling video:
 - Voiceover: record, upload, o AI voice
 - Background music, volume, fade-out
 - Pamagat, text sa dulo, username, filter, hugis ng video
-- Text kahit saang bahagi, export at share
+- Text at logo sa ibabaw ng video, export at share
+- Mabilis na export (WebCodecs, gamit ang Mediabunny sa `vendor/`, MPL-2.0); kapag hindi kaya ng browser, nire-record ang video habang pine-play
 - Autosave ng project sa browser
 
 Sa browser nangyayari ang editing at export. Audio lang (para sa captions) at text (para sa AI voice at translation) ang ipinapadala sa server at sa Groq.

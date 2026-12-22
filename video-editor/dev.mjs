@@ -7,7 +7,7 @@ import { POST as translate } from './api/translate.js';
 
 const api = { '/api/transcribe': transcribe, '/api/speak': speak, '/api/translate': translate };
 
-const types = { js: 'text/javascript', css: 'text/css' };
+const types = { js: 'text/javascript', css: 'text/css', png: 'image/png', webmanifest: 'application/manifest+json' };
 const port = Number(process.env.PORT) || 3000;
 
 createServer(async (req, res) => {
@@ -20,7 +20,7 @@ createServer(async (req, res) => {
       res.writeHead(out.status, { 'content-type': out.headers.get('content-type') });
       return res.end(Buffer.from(await out.arrayBuffer()));
     }
-    const name = url.pathname === '/' ? 'index.html' : url.pathname.match(/^\/([\w-]+\.(?:js|css))$/)?.[1];
+    const name = url.pathname === '/' ? 'index.html' : url.pathname.match(/^\/((?:vendor\/)?[\w-]+\.(?:js|css|png|webmanifest))$/)?.[1];
     const body = name && await readFile(new URL(name, import.meta.url)).catch(() => null);
     if (!body) return res.writeHead(404).end('Not found');
     res.writeHead(200, { 'content-type': types[name.split('.').pop()] || 'text/html; charset=utf-8' }).end(body);
