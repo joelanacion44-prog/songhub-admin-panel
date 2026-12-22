@@ -14,9 +14,19 @@ export function denied(request) {
   const { given, scheme } = passwordIn(request.headers);
   if (timingSafeEqual(digest(given), digest(wanted))) return null;
   // Says what kind of mismatch it is, never the password itself.
-  if (scheme !== 'browser') console.warn('Worker login refused', JSON.stringify({ scheme, empty: !given, placeholder: given === 'proxy-injected', onlyCaseDiffers: given.toLowerCase() === wanted.toLowerCase() }));
+  if (scheme !== 'browser') console.warn('Worker login refused', JSON.stringify({ scheme, empty: !given, placeholder: given === 'proxy-injected', onlyCaseDiffers: given.toLowerCase() === wanted.toLowerCase(), ...hints(given, wanted) }));
   return fail(401, 'Mali ang password.');
 }
+
+// Usual mistakes, as yes or no: a Groq key in the wrong field, extra quotes or a name in front, a part missing.
+const hints = (given, wanted) => ({
+  sentGroqKey: given.startsWith('gsk_'),
+  siteHasGroqKey: wanted.startsWith('gsk_'),
+  siteHasQuotesOrName: /^["'`]|["'`]$|^EDITOR_PASSWORD/i.test(wanted),
+  sentHasQuotesOrName: /^["'`]|["'`]$|^EDITOR_PASSWORD/i.test(given),
+  onlySpacesDiffer: given.replace(/\s/g, '') === wanted.replace(/\s/g, ''),
+  partMissing: given !== '' && (given.includes(wanted) || wanted.includes(given)),
+});
 
 // The browser percent-encodes the password because headers cannot carry every character.
 // The cloud worker sends it in the authorization header, as a token or as "name:password".
