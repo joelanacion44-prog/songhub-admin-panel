@@ -1,5 +1,6 @@
 import { captionAt } from './captions.js';
 import { cutOut } from './cutout.js';
+import { drawExtra } from './effects.js';
 import { drawGraphic, isGraphic } from './graphics.js';
 import { fontOf } from './styles.js';
 import { boxOf } from './overlays.js';
@@ -649,7 +650,9 @@ export function drawFrame(ctx, media, s) {
   if (behind.length) drawBehind(ctx, media, s, behind, filter);
   if (media.clip.fx === 'echo' || s.effect === 'echo') drawEcho(ctx, s.time);
   if (media.clip.fx === 'glitch') drawGlitch(ctx, s.time, true);
+  drawExtra(ctx, media.clip.fx, s.time);
   drawEffect(ctx, s.effect, s.time);
+  if (s.effect !== media.clip.fx) drawExtra(ctx, s.effect, s.time);
   const main = s.overlays?.find((o) => o.main)?.main;
   if (main) splitScreen(ctx, main);
   for (const o of s.overlays || []) drawOverlay(ctx, o, s.time);

@@ -1,4 +1,5 @@
 // The changes the Revise bot may make. The server offers this list to the AI; the browser checks every step again.
+import { EXTRA } from './effects.js';
 import { DESIGN_IDS, PALETTE_NAMES, TRANSITION_IDS } from './plan.js';
 import { MOOD_NAMES } from './music.js';
 import { TEMPLATES } from './templates.js';
@@ -14,7 +15,7 @@ export const ACTIONS = {
   fixCaption: { find: true, help: 'replace the exact words in find by text in all captions' },
   removeCaptions: { help: 'remove all captions' },
   filter: { list: FILTER_IDS, help: 'colour filter' },
-  effect: { list: ['none', 'vignette', 'cinema', 'scan', 'grain', 'light', 'glitch', 'vhs', 'echo'], help: 'cinema = black bars, scan = old TV, grain = film grain, vhs = old tape, echo = trails behind movement' },
+  effect: { list: ['none', 'vignette', 'cinema', 'scan', 'grain', 'light', 'glitch', 'vhs', 'echo', ...EXTRA.map(([id]) => id)], help: 'cinema = black bars, scan = old TV, grain = film grain, vhs = old tape, echo = trails behind movement, speed = anime lines, comic = ink dots, rec = camera screen' },
   brightness: { min: 50, max: 150, help: '100 is normal' },
   contrast: { min: 50, max: 150, help: '100 is normal' },
   saturate: { min: 0, max: 200, help: '100 is normal' },

@@ -73,6 +73,14 @@
             <button type="submit">Ipagawa</button>
           </form>
         </div>
+        <div id="kit" hidden>
+          <h3>40 na gamit</h3>
+          <div id="kitTabs" role="tablist" aria-label="Uri ng gamit"></div>
+          <label class="check"><input id="kitAll" type="checkbox"> Ilapat sa buong video</label>
+          <div id="kitTools" role="tabpanel" aria-label="Mga gamit"></div>
+          <div id="kitOptions" hidden></div>
+          <p id="kitSay" role="status">Pindutin ang timeline para piliin ang bahagi, tapos pumili ng gamit.</p>
+        </div>
         <h3>Talaan</h3>
         <ol id="log"></ol>
       </aside>
@@ -83,6 +91,7 @@
         <button id="redo" type="button">Redo</button>
         <button id="split" type="button">Hatiin</button>
         <button id="remove" type="button" disabled>Burahin</button>
+        <button id="toKit" type="button" hidden>Mga gamit</button>
         <input id="words" type="text" maxlength="200" aria-label="Text ng napili" hidden>
         <button id="stop" type="button" hidden>Itigil ang mga bot</button>
       </div>

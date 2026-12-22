@@ -250,6 +250,16 @@ export const onLive = (source, password, signal, work) => backstage(signal, asyn
   return work({
     ed: view.studio, $, fresh,
     say: () => $('status').textContent,
+    // Presses a button of the editor, waits for its work and returns what it says.
+    async press(id) {
+      fresh();
+      const { player } = view.studio;
+      player.pause();
+      $(id).click();
+      await until(() => idle(page) && $('status').textContent !== '');
+      return $('status').textContent.replace(/ (Puwede|Mababawi) .*/, '');
+    },
+    async sticker(emoji) { $('ownSticker').value = emoji; await this.press('addSticker'); },
     async revise(wish) {
       fresh();
       $('revised').replaceChildren();

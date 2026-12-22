@@ -9,6 +9,7 @@ import { createPipeline } from './pipeline.js';
 import { startPreview } from './start.js';
 import { createStory, secondsOf, timeWords } from './story.js';
 import { drawFrame, drawSample, drawThumbnail } from './draw.js';
+import { EXTRA } from './effects.js';
 import { GRAPHICS } from './graphics.js';
 import { applyPlan, checkFacts, dress, readableStyle, simpleFacts, simplePlan } from './plan.js';
 import { Player } from './player.js';
@@ -310,6 +311,7 @@ function resizeCanvas() {
 
 const overlayPlayer = new OverlayPlayer(sources);
 const COLOURS = [['light', 'light', 100], ['clipContrast', 'contrast', 100], ['clipColor', 'color', 100], ['warm', 'warm', 0]]; // slider, key in the clip, normal value
+for (const id of ['fx', 'effect']) $(id).append(...EXTRA.map(([value, name]) => new Option(name, value)));
 $('look').append(...[...$('filter').options].map((o) => new Option(o.textContent, o.value)));
 const textSpots = []; // where the texts are on the preview, for dragging
 let shownOverlays = []; // the overlays on screen, with their pictures
@@ -696,7 +698,10 @@ const MOVES = {
   popIn: (seconds) => [[0, { zoom: 0.3, opacity: 0 }], [Math.min(0.9, 0.35 / seconds), {}]],
   spinIn: (seconds) => [[0, { zoom: 0.3, angle: -180, opacity: 0 }], [Math.min(0.9, 0.5 / seconds), {}]],
   fadeInOut: (seconds) => [[0, { opacity: 0 }], [Math.min(0.4, 0.5 / seconds), {}], [Math.max(0.6, 1 - 0.5 / seconds), {}], [1, { opacity: 0 }]],
-  pulse: (seconds) => Array.from({ length: Math.max(3, Math.round(seconds) * 2 + 1) }, (_, i, all) => [i / (all.length - 1), { zoom: i % 2 ? 1.15 : 1 }]),
+  pulse: (seconds) => {
+    const count = Math.max(3, Math.round(seconds) * 2 + 1);
+    return Array.from({ length: count }, (_, i) => [i / (count - 1), { zoom: i % 2 ? 1.15 : 1 }]);
+  },
   shake: (seconds) => {
     const count = Math.min(120, Math.max(4, Math.round(seconds * 12)));
     return Array.from({ length: count }, (_, i) => [i / (count - 1), { zoom: 1.12, x: ((i * 47) % 100) * 2 - 100, y: ((i * 71) % 100) * 2 - 100 }]);
@@ -3280,7 +3285,8 @@ window.studio = {
     scheduleSave();
   },
   chooseStyle, monoOf, makeCaptions, makePlan, makeThumbnail, captionColours, loadPerson, setupAudio, withPictures, setBackdrop,
-  findPerson, followPerson, sceneAt, removeMusic, placeShot,
+  findPerson, followPerson, sceneAt, removeMusic, placeShot, watch, hear,
+  moveKeys: (clip, name) => moveKeys(clip, MOVES[name]),
   makeMusic: async (id) => { await setupAudio(); await paintedOnce(); makeMusic(id); },
   beat: async () => (music ? findBeat(await toMono(music.buffer), 16000) : null),
   keepBackdrop: async (file) => { await setBackdrop(file, file.name); await keep('backdrop', file); },

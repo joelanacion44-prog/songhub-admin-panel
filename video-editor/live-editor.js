@@ -3,7 +3,9 @@
 import { setText, textOf } from './captions.js';
 import { robot, toneOf } from './crew.js';
 import { drawFrame } from './draw.js';
+import { drawExtra, EXTRA } from './effects.js';
 import { splitPost } from './graph.js';
+import { KIT, use } from './kit.js';
 import { createTeller } from './live.js';
 import { studyVideo } from './mimic.js';
 import { preset } from './mine.js';
@@ -15,7 +17,7 @@ import { RECIPES } from './recipes.js';
 import * as store from './store.js';
 import { onLive } from './studio.js';
 import { loadFont, styleOf } from './styles.js';
-import { lengthOf, remap, splitAt, startOf, totalOf } from './timeline.js';
+import { lengthOf, locate, remap, splitAt, startOf, totalOf } from './timeline.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -252,7 +254,7 @@ function bar(lane, start, end, text, id, className = '') {
   if (chosen?.lane === lane && chosen.id === String(id)) el.setAttribute('aria-pressed', 'true');
   return el;
 }
-const EFFECTS = { vignette: 'Madilim na gilid', cinema: 'Pang-sine', scan: 'Lumang TV', grain: 'Butil', light: 'Tagas ng ilaw', glitch: 'Glitch', vhs: 'VHS', echo: 'Bakas' };
+const EFFECTS = { vignette: 'Madilim na gilid', cinema: 'Pang-sine', scan: 'Lumang TV', grain: 'Butil', light: 'Tagas ng ilaw', glitch: 'Glitch', vhs: 'VHS', echo: 'Bakas', ...Object.fromEntries(EXTRA) };
 let queued = false;
 function renderTimeline() {
   if (queued) return;
@@ -283,12 +285,13 @@ function renderTimeline() {
     rows.get('captions').replaceChildren(...captions.map((c, i) => bar('captions', c[0].start, c.at(-1).end, textOf(c), i)));
     const look = [EFFECTS[ed.value('effect')], ed.value('filter') !== 'none' && 'Filter', ed.value('brightness') !== '100' && 'Liwanag'].filter(Boolean).join(', ');
     from = 0;
-    const flashes = clips.flatMap((c) => { const start = from; from += lengthOf(c); return c.fx ? [bar('clips', start, from, '', c.id, 'fx')] : []; });
+    const flashes = clips.flatMap((c) => { const start = from; from += lengthOf(c); return c.fx ? [bar('clips', start, from, EFFECTS[c.fx] || '', c.id, 'fx')] : []; });
     rows.get('effects').replaceChildren(...(look ? [bar('effects', 0, total, look, 'all')] : []), ...flashes);
     rows.get('sounds').replaceChildren(...sounds.map((s) => bar('sounds', s.start, s.start + 0.5, s.name, s.id)));
     rows.get('music').replaceChildren(...(ed.music ? [bar('music', 0, total, ed.music.name, 'music')] : []));
     $('undo').disabled = Boolean(running) || !ed.canUndo;
     $('redo').disabled = Boolean(running) || !ed.canRedo;
+    showKit();
   });
 }
 addEventListener('resize', renderTimeline);
@@ -362,7 +365,7 @@ const say = (text) => { $('now').textContent = text; };
 async function letThemWork() {
   running = new AbortController();
   $('stop').hidden = false;
-  $('finish').hidden = true;
+  $('finish').hidden = $('kit').hidden = $('toKit').hidden = true;
   $('planList').replaceChildren();
   $('leave').hidden = true;
   follow = true;
@@ -398,7 +401,7 @@ async function letThemWork() {
   running = null;
   rest();
   $('stop').hidden = true;
-  $('finish').hidden = false;
+  $('finish').hidden = $('kit').hidden = $('toKit').hidden = false;
   $('leave').hidden = false;
   renderTimeline();
 }
@@ -484,6 +487,7 @@ $('time').addEventListener('click', (e) => {
   if (e.clientX - $('time').getBoundingClientRect().left > LABEL) { ed.player.pause(); ed.player.seek(Math.max(0, (e.clientX - box.left - LABEL) / scale)); }
   const hit = e.target.closest('[data-lane]');
   choose(hit?.dataset.lane, hit?.dataset.id);
+  if (group.pictures && !running) setTimeout(() => openKit(group), 400); // the small pictures follow the line
 });
 $('time').addEventListener('keydown', (e) => {
   const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -525,6 +529,105 @@ $('words').addEventListener('change', () => {
 });
 $('undo').addEventListener('click', () => { ed.undo(); choose(null); });
 $('redo').addEventListener('click', () => { ed.redo(); choose(null); });
+
+/* ---------- the forty tools ---------- */
+
+let group = KIT[0];
+let opened = null; // the tool whose choices are shown
+const underLine = () => { const at = locate(ed.clips, ed.player.time); return { ...at, clip: ed.clips[at.index] }; };
+function showKit() { // which tools are on for the clip under the line
+  if (!ed || $('kit').hidden) return;
+  $('kit').setAttribute('aria-busy', Boolean(running));
+  const { clip } = underLine();
+  for (const button of $('kitTools').children) {
+    const tool = group.tools.find((t) => t.id === button.dataset.tool);
+    if (tool.on) button.setAttribute('aria-pressed', tool.on(clip));
+  }
+}
+function openKit(next) {
+  group = next;
+  opened = null;
+  $('kitOptions').hidden = true;
+  for (const tab of $('kitTabs').children) { const on = tab.textContent === group.name; tab.setAttribute('aria-selected', on); tab.tabIndex = on ? 0 : -1; }
+  $('kitTools').replaceChildren(...group.tools.map((tool) => {
+    const button = Object.assign(make('button'), { type: 'button' });
+    button.dataset.tool = tool.id;
+    if (group.pictures && picture.canvas.width) { // the effect on the picture that is shown now
+      const ctx = Object.assign(make('canvas'), { width: 180, height: Math.round((180 * picture.canvas.height) / picture.canvas.width) }).getContext('2d');
+      ctx.drawImage(picture.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
+      drawExtra(ctx, tool.id, 1.3);
+      ctx.canvas.setAttribute('aria-hidden', 'true');
+      button.append(ctx.canvas);
+    }
+    button.append(tool.name);
+    if (tool.options) button.setAttribute('aria-expanded', 'false');
+    button.addEventListener('click', () => (tool.options ? showOptions(tool, button) : useTool(tool)));
+    return button;
+  }));
+  showKit();
+}
+function showOptions(tool, button) {
+  const same = opened === tool;
+  opened = same ? null : tool;
+  for (const b of $('kitTools').querySelectorAll('[aria-expanded]')) b.setAttribute('aria-expanded', !same && b === button);
+  $('kitOptions').hidden = same;
+  $('kitOptions').className = tool.id;
+  $('kitOptions').replaceChildren(...tool.options.map(([value, name]) => {
+    const choice = Object.assign(make('button', '', name), { type: 'button' });
+    choice.addEventListener('click', () => useTool(tool, value));
+    return choice;
+  }));
+}
+async function useTool(tool, option) {
+  if (running || !ed) return;
+  const tell = (text, bad = false) => { $('kitSay').textContent = text; $('kitSay').classList.toggle('bad', bad); say(text); };
+  const bot = tool.bot || group.bot;
+  const lane = tool.lane || group.lane;
+  running = new AbortController();
+  follow = false;
+  ed.player.pause();
+  $('kit').setAttribute('aria-busy', 'true');
+  let played = null;
+  const reading = tool.slow && setInterval(() => { if (desk.say()) tell(desk.say()); }, 300);
+  try {
+    const at = underLine();
+    tell(`${tool.name}…`);
+    setState(bot, 'work', tool.name);
+    if (!calm.matches) put(crew.get(bot).cursor, spotOf({ lane, time: ed.player.time }));
+    const done = await use(tool, { ed, desk, ...at, time: ed.player.time, all: $('kitAll').checked, pick: (l, id) => { chosen = { lane: l, id: String(id) }; } }, option);
+    clearInterval(reading);
+    notes.push({ bot, text: done.text, time: ed.player.time });
+    showLog();
+    tell(`${done.text.replace(/\.$/, '')}.`);
+    if (done.watch) played = Math.min(at.start + 0.001, Math.max(0, ed.player.duration - 0.1));
+    if (tool.id === 'replay') played = ed.player.time;
+    setState(bot, 'done', done.text);
+  } catch (error) {
+    clearInterval(reading);
+    console.warn(error);
+    setState(bot, 'done', 'Nakabantay');
+    tell(error.message, true);
+  }
+  running = null;
+  rest();
+  if (tool.id === 'title' && chosen) choose(chosen.lane, chosen.id); else renderTimeline();
+  if (tool.id === 'title') { $('words').focus(); $('words').select(); }
+  if (played !== null) ed.watch(played, Math.min(3, ed.player.duration - played));
+}
+for (const g of KIT) {
+  const tab = Object.assign(make('button', '', g.name), { type: 'button' });
+  tab.setAttribute('role', 'tab');
+  tab.addEventListener('click', () => openKit(g));
+  $('kitTabs').append(tab);
+}
+$('kitTabs').addEventListener('keydown', (e) => {
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!step) return;
+  openKit(KIT[(KIT.indexOf(group) + step + KIT.length) % KIT.length]);
+  $('kitTabs').querySelector('[aria-selected=true]').focus();
+});
+openKit(group);
+$('toKit').addEventListener('click', () => $('kit').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }));
 
 async function busily(text, work) {
   if (running) return;

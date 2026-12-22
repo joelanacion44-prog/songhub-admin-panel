@@ -23,7 +23,7 @@ function card(item) {
   const li = make('li');
   li.dataset.id = item.id;
   const head = make('p', '', 'from');
-  head.append(make('span', PLACES[item.way], `place ${item.way}`), make('strong', item.who || 'Walang pangalan'), make('small', `${ago(item.at)} na`));
+  head.append(make('span', PLACES[item.way], `way ${item.way}`), make('strong', item.who || 'Walang pangalan'), make('small', `${ago(item.at)} na`));
   li.append(head);
   if (item.about) li.append(make('p', `Sa post: ${item.about}`, 'about'));
   for (const b of item.before || []) li.append(make('p', `${b.me ? 'Ikaw' : item.who || 'Siya'}: ${b.text}`, 'about'));
