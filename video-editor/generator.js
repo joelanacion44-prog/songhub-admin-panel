@@ -1,8 +1,10 @@
 // The AI Video bot: turns an idea into scenes, orders the clips from a generator, collects them and hands them to the Video Editor bot.
 import * as store from './store.js';
+import { makeToon, planScene } from './toon.js';
 
-// direct: the site orders and downloads by itself. The others are opened with the order already copied.
+// local: made on this device. direct: the site orders and downloads by itself. The others are opened with the order already copied.
 export const PLUGINS = {
+  toon: { name: '2D animation ng bot', local: true },
   agnes: { name: 'Agnes AI', direct: true, site: 'https://platform.agnes-ai.com' },
   flow: { name: 'Google Flow', site: 'https://labs.google/fx/tools/flow' },
   dreamina: { name: 'Dreamina', site: 'https://dreamina.capcut.com' },
@@ -18,7 +20,7 @@ const LONG = 4; // so many refusals in a row, and another plugin is suggested
 const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-const secondsFor = (scene) => Math.min(12, Math.max(4, Math.ceil(scene.say.split(/\s+/).filter(Boolean).length / 2.3 + 0.6)));
+const secondsFor = (scene) => Math.min(12, Math.max(4, Math.ceil(scene.voiceSeconds ? scene.voiceSeconds + 0.3 : scene.say.split(/\s+/).filter(Boolean).length / 2.3 + 0.6)));
 export const orderOf = (scene) => `${scene.picture} ${scene.motion}`.trim();
 // Without the AI writer: the same idea from different angles.
 const ANGLES = ['Wide establishing shot, slow push in.', 'Medium shot, gentle camera movement to the side.', 'Close-up on the important detail, shallow depth of field.', 'Low angle shot, slow orbit.', 'Over the shoulder view, handheld feel.', 'Wide closing shot, camera slowly pulls back.'];
@@ -40,7 +42,13 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
   let full = 0; // times in a row that the queue of the generator was full
   let sending = null; // the scene that is being ordered
   let halt = ''; // why it stands still
-  const films = new WeakMap(); // clip -> its picture on the screen
+  let drawing = null; // { scene, canvas, part }, an animation being made
+  let recording = null; // { scene, recorder }
+  const films = new WeakMap(); // clip or voice -> its player on the screen
+  const listen = (blob) => {
+    if (!films.has(blob)) films.set(blob, Object.assign(document.createElement('audio'), { src: URL.createObjectURL(blob), controls: true }));
+    return films.get(blob);
+  };
   const film = (blob) => {
     if (!films.has(blob)) films.set(blob, Object.assign(document.createElement('video'), { src: URL.createObjectURL(blob), muted: true, loop: true, autoplay: true, playsInline: true }));
     return films.get(blob);
@@ -51,6 +59,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     if (scene.video) return ['Handa na', 'yes'];
     if (scene.error) return [scene.error, 'no'];
     if (!direct()) return ['Wala pa', ''];
+    if (local()) return drawing?.scene === scene ? [`Iginuguhit, ${Math.round(drawing.part * 100)}%`, 'busy'] : [running ? 'Kasunod' : 'Hindi pa nagagawa', ''];
     if (!running) return [scene.job ? 'Nasa Agnes AI na, hindi pa nakukuha' : 'Hindi pa naipapadala', ''];
     if (scene.job) return [`Ginagawa ng Agnes AI, ${clock(Date.now() - (scene.sent || Date.now()))} na`, 'busy'];
     if (scene === sending) return ['Ipinapadala sa Agnes AI…', 'busy'];
@@ -60,9 +69,10 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
   }
   function noteText() {
     if (!direct()) return 'Gawin ang bawat eksena, i-download, tapos kunin dito.';
-    if (!missing().length) return 'Kumpleto na ang mga clip.';
+    if (!missing().length) return gen.voiced && gen.scenes.some((s) => s.say && !s.audio) ? 'Handa na ang mga clip. I-record ang boses mo, tapos pindutin ang I-edit na.' : 'Kumpleto na ang mga clip.';
     if (!running) return halt || 'Nakahinto. Pindutin ang Ituloy.';
-    if (full >= LONG) return 'Matagal nang puno ang pila ng Agnes AI. Tuloy ang pagsubok, o pumili ng ibang plugin sa ibaba.';
+    if (local()) return 'Iginuguhit ng bot ang mga eksena sa device mo.';
+    if (full >= LONG) return 'Matagal nang puno ang pila ng Agnes AI. Tuloy ang pagsubok, o pindutin ang Gawing animation ang kulang.';
     if (missing().some((s) => s.job)) return 'Ginagawa na ang mga clip. Iwanang bukas ang page.';
     return 'Humihingi ng puwesto sa Agnes AI. Iwanang bukas ang page.';
   }
@@ -82,18 +92,20 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
   }
   setInterval(tick, 1000);
   const save = () => store.write('gen', gen).catch(() => status('Hindi ma-save ang mga clip sa browser na ito.', true));
-  const direct = () => PLUGINS[gen.plugin].direct;
+  const local = () => Boolean(PLUGINS[gen.plugin].local);
+  const direct = () => local() || Boolean(PLUGINS[gen.plugin].direct); // works by itself
+  const needsKey = () => Boolean(PLUGINS[gen.plugin].direct) && !key();
   const missing = () => gen.scenes.filter((s) => !s.video);
   const key = () => localStorage.getItem(KEY) || '';
 
-  for (const [id, { name, direct: auto }] of Object.entries(PLUGINS)) for (const list of ['genPlugin', 'shotsPlugin']) $(list).append(new Option(auto ? `${name} (diretso)` : name, id));
+  for (const [id, { name, direct: auto, local: here }] of Object.entries(PLUGINS)) for (const list of ['genPlugin', 'shotsPlugin']) $(list).append(new Option(here ? `${name} (agad, libre)` : auto ? `${name} (diretso)` : name, id));
   function showPlugin() {
-    const { direct: auto, name, site } = PLUGINS[$('genPlugin').value];
+    const { direct: auto, local: here, name, site } = PLUGINS[$('genPlugin').value];
     $('genKeyPart').hidden = !auto || Boolean(key());
     $('genKeyChange').hidden = !auto || !key();
-    $('genKeep').parentElement.hidden = !auto;
+    $('genKeep').parentElement.hidden = !auto && !here;
     $('genKeySite').href = site || '#';
-    $('genAbout').textContent = auto
+    $('genAbout').textContent = here ? 'Iguguhit ng bot ang mga eksena sa device mo. Walang key, walang pila at walang bayad.' : auto
       ? 'Kusang gagawin at kukunin ang mga clip. Libre ito sa ngayon, pero puwedeng magbago. Huwag maglagay ng pribadong impormasyon.'
       : `Kokopyahin ang utos sa bawat eksena${site ? ` at bubuksan ang ${name}` : ''}. Pagkagawa ng video roon, kukunin ito rito.`;
   }
@@ -120,6 +132,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
       else {
         picture = make('span', String(i + 1), 'wait');
         picture.append(make('i', ''));
+        if (drawing?.scene === scene) picture.append(drawing.canvas);
       }
       li.append(picture, make('p', scene.say || scene.motion || 'Dagdag na clip'), make('small', ''));
       if (orderOf(scene)) {
@@ -135,6 +148,13 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
         });
         li.append(copy);
       }
+      if (scene.audio) li.append(listen(scene.audio));
+      if (scene.say) {
+        const on = recording?.scene === scene;
+        const voice = Object.assign(make('button', on ? 'Itigil ang record' : scene.audio ? 'Ulitin ang boses' : 'I-record ang boses ko', on ? 'primary' : ''), { type: 'button', disabled: Boolean(recording) && !on });
+        voice.addEventListener('click', () => record(scene));
+        li.append(voice);
+      }
       return li;
     }));
     for (const el of $('shots').querySelectorAll('video')) el.play().catch(() => {});
@@ -144,7 +164,8 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
       return li;
     }));
     tick();
-    $('shotsKey').parentElement.hidden = !direct() || Boolean(key()) || !missing().length;
+    $('shotsKey').parentElement.hidden = !needsKey() || !missing().length;
+    $('shotsToon').hidden = local() || !missing().length;
     $('shotsGo').classList.toggle('primary', !running);
     $('shotsGo').hidden = !direct() || !missing().length;
     $('shotsGo').textContent = running ? 'Ihinto muna' : 'Ituloy';
@@ -152,22 +173,108 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     $('shotsFolder').textContent = watching ? 'Itigil ang pagbabantay' : 'Bantayan ang folder ng downloads';
     $('shotsShare').hidden = direct();
     $('shotsEdit').hidden = !done;
+    $('shotsEdit').disabled = Boolean(recording);
     $('shotsEdit').textContent = missing().length ? `I-edit na ang ${done} clip` : 'I-edit na';
   }
 
   async function finish() {
     render();
-    if (missing().length || !gen.auto) return;
+    if (missing().length || !gen.auto || gen.voiced || recording) return;
     while (isBusy()) await pause(1000);
-    if (gen && !missing().length) startEdit();
+    if (gen && !missing().length && !recording) startEdit();
   }
   const startEdit = () => {
     stopWatching();
     edit(gen.scenes.filter((s) => s.video), gen.shape);
   };
 
+  // The voice of the user for one scene. Its length also sets the length of the scene.
+  async function record(scene) {
+    if (recording) { recording.recorder.stop(); return; }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (error) {
+      console.warn(error);
+      status('Hindi mabuksan ang mikropono. Payagan ito sa settings ng browser.', true);
+      return;
+    }
+    const recorder = new MediaRecorder(stream);
+    const chunks = [];
+    recorder.ondataavailable = (e) => chunks.push(e.data);
+    recorder.onstop = async () => {
+      for (const track of stream.getTracks()) track.stop();
+      try {
+        const audio = new Blob(chunks, { type: recorder.mimeType });
+        const context = new AudioContext();
+        const { duration } = await context.decodeAudioData(await audio.arrayBuffer()).finally(() => context.close());
+        if (duration < 0.3) throw new Error('too short');
+        Object.assign(scene, { audio, voiceSeconds: duration, own: true });
+        if (scene.drawn) scene.video = null; // an animation is made again at the length of the voice
+        status(`Na-record ang boses (${duration.toFixed(1)} segundo).`);
+      } catch (error) {
+        console.warn(error);
+        status('Walang na-record. Subukan ulit.', true);
+      }
+      recording = null;
+      await save();
+      render();
+      if (local() && missing().length && !running) run();
+    };
+    recording = { scene, recorder };
+    recorder.start();
+    status('Nagre-record. Basahin ang eksena, tapos pindutin ang Itigil ang record.');
+    render();
+  }
+
+  // Draws the scenes that have no clip yet, one after the other.
+  async function draw() {
+    const mine = gen;
+    const my = ++turn;
+    const stopped = () => !running || gen !== mine || turn !== my;
+    running = true;
+    halt = '';
+    const lock = await navigator.wakeLock?.request('screen').catch(() => null);
+    const story = mine.scenes.map((s) => s.picture).join(' ');
+    try {
+      for (let scene; !stopped() && (scene = missing()[0]);) {
+        const i = mine.scenes.indexOf(scene);
+        const seconds = secondsFor(scene);
+        const canvas = Object.assign(document.createElement('canvas'), { width: 168, height: 224 });
+        const small = canvas.getContext('2d');
+        drawing = { scene, canvas, part: 0 };
+        working(`Iginuguhit ang eksena ${i + 1}`);
+        render();
+        const video = await makeToon(planScene(scene, i, mine.scenes.length, story), mine.shape, seconds, (picture, part) => {
+          const scale = Math.max(168 / picture.width, 224 / picture.height);
+          small.drawImage(picture, (168 - picture.width * scale) / 2, (224 - picture.height * scale) / 2, picture.width * scale, picture.height * scale);
+          if (drawing?.scene === scene) drawing.part = part;
+        }, stopped);
+        if (!video) break;
+        if (secondsFor(scene) !== seconds) continue; // a voice was recorded in the meantime
+        Object.assign(scene, { video, drawn: true, job: null, error: '' });
+        if (mine.keep) savedFile(video, i);
+        tell(`Naiguhit ang eksena ${i + 1}`);
+        note(`Naiguhit ang animation ${i + 1} sa ${mine.scenes.length}`);
+        await save();
+      }
+    } catch (error) {
+      console.warn(error);
+      halt = error.message;
+      status(error.message, true);
+    }
+    lock?.release().catch(() => {});
+    if (gen !== mine || turn !== my) return;
+    drawing = null;
+    running = false;
+    working('');
+    finish();
+  }
+
   async function run() {
-    if (running || !await ready()) return;
+    if (running) return undefined;
+    if (local()) return draw();
+    if (!await ready() || running) return undefined;
     const mine = gen;
     const my = ++turn;
     const going = () => running && gen === mine && turn === my;
@@ -227,11 +334,11 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
       if (going() && missing().some((s) => !s.error)) await pause(LOOK_AGAIN);
     }
     lock?.release().catch(() => {});
-    if (gen !== mine || turn !== my) return;
+    if (gen !== mine || turn !== my) return undefined;
     sending = null;
     running = false;
     working('');
-    finish();
+    return finish();
   }
 
   async function receive(files) {
@@ -310,7 +417,8 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
       }
       running = false;
       stopWatching();
-      gen = { topic, shape: $('genShape').value, plugin, auto: $('genAuto').checked, keep: $('genKeep').checked, scenes };
+      gen = { topic, shape: $('genShape').value, plugin, auto: $('genAuto').checked, keep: $('genKeep').checked, voiced: $('genVoice').checked, scenes };
+      localStorage.setItem('gen-plugin', plugin);
       await save();
       show('screenShots');
       render();
@@ -325,31 +433,35 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     }
     return undefined;
   });
-  $('shotsGo').addEventListener('click', () => { 
+  $('shotsGo').addEventListener('click', () => {
     if (running) { running = false; working(''); return render(); }
     const given = $('shotsKey').value.trim();
-    if (!key() && !given) { $('shotsKey').focus(); return status('Ilagay muna ang API key ng Agnes AI.', true); }
+    if (needsKey() && !given) { $('shotsKey').focus(); return status('Ilagay muna ang API key ng Agnes AI.', true); }
     if (given) localStorage.setItem(KEY, given);
     $('shotsKey').value = '';
     return run();
   });
   // The same scenes, made by another generator. Clips that are there stay.
-  $('shotsPlugin').addEventListener('change', async () => {
-    const plugin = $('shotsPlugin').value;
+  async function change(plugin) {
     running = false;
     halt = '';
+    drawing = null;
     working('');
     stopWatching();
     gen.plugin = plugin;
     for (const s of gen.scenes) s.error = '';
     await save();
     render();
-  });
+    if (local()) run();
+  }
+  $('shotsPlugin').addEventListener('change', () => change($('shotsPlugin').value));
+  $('shotsToon').addEventListener('click', () => change('toon'));
   $('shotsPick').addEventListener('click', () => $('shotsFile').click());
   $('shotsFile').addEventListener('change', () => { const files = [...$('shotsFile').files]; $('shotsFile').value = ''; if (files.length) receive(files); });
   $('shotsFolder').addEventListener('click', watch);
   $('shotsEdit').addEventListener('click', startEdit);
   $('shotsNew').addEventListener('click', () => { showPlugin(); show('screenGen'); });
+  $('genPlugin').value = Object.hasOwn(PLUGINS, localStorage.getItem('gen-plugin')) ? localStorage.getItem('gen-plugin') : 'toon';
   showPlugin();
 
   return {
@@ -364,7 +476,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     async restore() {
       gen = await store.read('gen').catch(() => null) || null;
       if (gen && direct() && missing().length) {
-        if (sessionStorage.getItem('editor-password')) run();
+        if (local() || sessionStorage.getItem('editor-password')) run();
         else halt = 'Nakahinto dahil isinara o ni-refresh ang page. Pindutin ang Ituloy at ilagay ang password.';
       }
       return Boolean(gen);
