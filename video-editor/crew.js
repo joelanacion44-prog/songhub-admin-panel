@@ -45,7 +45,13 @@ const HATS = {
 };
 
 // whole: with legs, for a robot that can walk.
-export function robot(id, whole = false) {
+// tool: what a player holds in place of the usual thing.
+const TOOLS = {
+  none: '',
+  racket: `<g class="tool"><path d="M10 34L26 8" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><ellipse cx="32" cy="-6" rx="12" ry="16" transform="rotate(30 32 -6)" fill="#fff" fill-opacity=".35" stroke="#ffd968" stroke-width="4"/></g>`,
+  paddle: '<g class="tool"><path d="M12 32l8-9" stroke="#d79a69" stroke-width="7" stroke-linecap="round"/><circle cx="28" cy="14" r="13" fill="#ff7352"/><path d="M28 1a13 13 0 0 1 0 26 20 20 0 0 0 0-26z" fill="#d24a2c"/></g>',
+};
+export function robot(id, whole = false, tool = '') {
   const [[base, shade], eyes] = LOOKS[id];
   const antenna = HATS[id] && id !== 'manager' ? '' : `<path d="M60 24V12" stroke="${shade}" stroke-width="5"/><circle cx="60" cy="10" r="6" fill="${base}"/>`;
   return `<svg viewBox="0 0 120 ${whole ? 152 : 120}" aria-hidden="true">${antenna}${whole ? `<g class="leg"><path d="M42 116h12v28H42z" fill="${shade}"/><path d="M36 142h20v10H36z" fill="${INK}"/></g><g class="leg two"><path d="M66 116h12v28H66z" fill="${shade}"/><path d="M64 142h20v10H64z" fill="${INK}"/></g>` : ''}
@@ -53,6 +59,6 @@ export function robot(id, whole = false) {
     <rect x="13" y="42" width="12" height="20" rx="5" fill="${shade}"/><rect x="95" y="42" width="12" height="20" rx="5" fill="${shade}"/>
     <rect x="20" y="22" width="80" height="58" rx="19" fill="${base}"/><path d="M80 22h1a19 19 0 0 1 19 19v20a19 19 0 0 1-19 19h-6c9-16 11-40 5-58z" fill="${shade}"/><path d="M27 42c0-8 5-13 13-13h20" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".65"/>
     <rect x="31" y="34" width="58" height="34" rx="13" fill="${INK}"/><g class="eyes">${EYES[eyes](base)}</g>${HATS[id] || ''}
-    <g transform="translate(74 76)">${PROPS[id]}</g></svg>`;
+    <g transform="translate(74 76)">${tool ? TOOLS[tool] : PROPS[id]}</g></svg>`;
 }
 for (const place of document.querySelectorAll('[data-bot]')) place.innerHTML = robot(place.dataset.bot);

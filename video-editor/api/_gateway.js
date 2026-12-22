@@ -37,10 +37,16 @@ export function explain(error, what) {
   return Response.json({ error: message, reason }, { status });
 }
 
+// Which AI keys the site has. Having a key does not prove that it works or has credit.
+export const connections = () => ({
+  claude: Boolean(process.env.ANTHROPIC_API_KEY),
+  groq: Boolean(process.env.GROQ_API_KEY),
+});
+
 // Asks Claude, or Groq while the account cannot use Claude yet.
 // Returns { by, data, why } or { error: Response }. Without a schema, data is text.
 export async function ask(request, task) {
-  const apiKey = tokenOf(request);
+  const apiKey = process.env.ANTHROPIC_API_KEY || tokenOf(request);
   let why = 'none';
   if (apiKey) {
     const answer = await askClaude(apiKey, task);
@@ -53,10 +59,11 @@ export async function ask(request, task) {
 
 async function askClaude(apiKey, { system, user, schema }) {
   // Short enough to leave time for Groq before the function itself is stopped.
-  const client = new Anthropic({ apiKey, baseURL: HOST, timeout: 38000, maxRetries: 0 });
+  const own = Boolean(process.env.ANTHROPIC_API_KEY); // the owner's key goes straight to Claude
+  const client = new Anthropic({ apiKey, baseURL: own ? 'https://api.anthropic.com' : HOST, timeout: 38000, maxRetries: 0 });
   try {
     const message = await client.messages.create({
-      model: CLAUDE,
+      model: own ? 'claude-opus-5-6' : CLAUDE,
       max_tokens: 16000,
       output_config: { effort: 'low', ...(schema && { format: { type: 'json_schema', schema } }) },
       system,

@@ -74,3 +74,5 @@ Ang AI para sa background ay ang MediaPipe (Apache-2.0): nasa `vendor/` ang mode
 ## 24/7 Auto Edit
 
 Sa `box.html` nagpapadala ng video sa pribadong Vercel Blob storage (`BLOB_READ_WRITE_TOKEN`). Ang `node auto/worker.mjs` ang kumukuha ng mga naghihintay, nag-e-edit at nagbabalik ng resulta; pinapatakbo ito bawat oras ng scheduled task. Ang password ng editor ang susi ng worker (`WORKER_PASSWORD`, o idinadagdag ng network proxy). Kusang nabubura ang mga file pagkalipas ng 7 araw.
+- **Palaruan** (`games.js`): basketball, badminton at table tennis ng mga bot na walang gawain.
+- **Setup** (`setup.html`): pag-install sa phone at computer, at pag-connect kay Claude. Kapag may `ANTHROPIC_API_KEY`, diretso kay Claude ang mga tanong; kung wala o hindi ito gumana, sa Groq.

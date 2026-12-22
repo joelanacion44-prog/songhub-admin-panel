@@ -302,6 +302,23 @@ dialog::backdrop { background:rgba(8,7,9,.75); }
 .sofa { position:absolute; right:13%; bottom:26px; width:calc(var(--r)*1.450); }
 .rest .plant { right:2%; }
 .worker.guest { left:0; bottom:22px; }
+.room.hoops { --w:#74405f; --f:#b9733f; }
+.room.badminton { --w:#2c6c77; --f:#2f8f5f; }
+.room.pingpong { --w:#57496e; --f:#372d49; }
+.court .seats { height:calc(var(--r)*1.550 + 62px); background:linear-gradient(transparent calc(100% - 46px),rgba(255,255,255,.75) 0,rgba(255,255,255,.75) calc(100% - 43px),var(--f) 0); }
+.court .score { padding:3px 10px; border-radius:7px; background:var(--ink); color:var(--sun); font-size:15px; font-weight:750; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.court .wall button { min-height:44px; padding:0 14px; background:#fff; color:var(--ink); font-size:15px; }
+.court .wall button:disabled { opacity:.55; }
+.ball { position:absolute; z-index:2; left:0; bottom:0; width:22px; height:22px; pointer-events:none; }
+.ball svg { display:block; width:100%; }
+.hoop { position:absolute; right:2%; bottom:24px; height:calc(var(--r)*1.450); }
+.net { transform-origin:50% 40px; }
+.fence { position:absolute; left:50%; bottom:24px; width:14px; height:calc(var(--r)*.95); margin-left:-7px; }
+.pong { position:absolute; left:50%; bottom:20px; width:calc(var(--r)*1.750); transform:translateX(-50%); }
+.facing .figure svg { transform:scaleX(-1); }
+.tool { transform-origin:10px 34px; }
+#claude { margin:14px 0; }
+#claude ol { margin:6px 0 12px; padding-left:22px; list-style:decimal; color:var(--muted); }
 #log { display:grid; gap:4px; margin:0; }
 #log li { display:grid; grid-template-columns:44px minmax(0,1fr); gap:12px; align-items:center; padding:8px 0; }
 #log p { margin:0; color:var(--muted); font-size:15px; }
@@ -404,6 +421,18 @@ dialog::backdrop { background:rgba(8,7,9,.75); }
 .office #status,.box #status { inset:auto 12px 16px; }
 
 .box .field { background:#2a3a86; }
+.setup .field { background:var(--sun); color:var(--ink); }
+.setup .field p { max-width:46ch; margin:10px 0 0; font-size:18px; }
+.setup .field .inner { display:block; padding-bottom:28px; }
+.setup main > section:not(.field) { padding-top:34px; }
+.setup h2 { font-size:28px; font-weight:850; }
+.setup h3 { margin:0 0 8px; font-size:19px; }
+.setup .cards { display:grid; gap:12px; margin-top:16px; }
+.setup .cards > div { padding:18px; border-radius:16px; background:var(--panel); }
+.setup .cards ol { margin:0; padding-left:22px; list-style:decimal; }
+.setup .cards li { margin:6px 0; }
+.setup .cards p { margin:10px 0 0; color:var(--muted); }
+#connect { display:grid; gap:10px; max-width:420px; margin-top:16px; }
 .steps { counter-reset:step; display:grid; gap:12px; margin:20px 0 0; }
 .steps li { counter-increment:step; display:grid; grid-template-columns:34px minmax(0,1fr); align-items:center; gap:12px; }
 .steps li::before { content:counter(step); display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:var(--sun); color:var(--ink); font-weight:900; }
@@ -461,7 +490,7 @@ dialog::backdrop { background:rgba(8,7,9,.75); }
   .office .ask h2,.office .ask p { grid-column:1/-1; }
   .office .ask label { margin:0; }
   #floor { grid-template-columns:repeat(24,minmax(0,1fr)); --r:clamp(84px,8vw,104px); }
-  .boss { grid-column:span 5; } .room.write { grid-column:span 19; } .room.cut { grid-column:1/-1; } .room.send { grid-column:span 10; } .room.late { grid-column:span 6; } .room.rest { grid-column:span 8; }
+  .boss { grid-column:span 5; } .room.write { grid-column:span 19; } .room.cut { grid-column:1/-1; } .room.send { grid-column:span 10; } .room.late { grid-column:span 6; } .room.rest,.room.court { grid-column:span 8; }
   .roof { grid-template-columns:minmax(0,1fr) auto auto; gap:0 20px; margin:0 18px; }
   #count { grid-column:auto; }
   .roof #clock { grid-area:auto; }
@@ -469,3 +498,10 @@ dialog::backdrop { background:rgba(8,7,9,.75); }
   .room .seat { flex:1 1 0; }
   .plate { font-size:14px; }
 }
+@media (min-width:860px) {
+  .setup .cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .setup .field .inner > :first-child { padding:36px 0 0; }
+}
+@media (max-width:420px) { .site a { padding:0 10px; } }
+@media (max-width:350px) { .site a { padding:0 7px; font-size:15px; } }
+@media (prefers-reduced-motion:reduce) { .court .wall button { display:none; } }

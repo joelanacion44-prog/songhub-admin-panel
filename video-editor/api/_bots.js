@@ -16,7 +16,7 @@ export async function runBot(request, { bot, task = '', video = '', earlier = ''
   if (bot === 'manager') return manager(request, task, video, language);
   if (bot === 'broll') return broll(request, video);
   if (!Object.hasOwn(BOTS, bot)) return fail(400, 'Walang ganitong bot.');
-  const { data, error } = await ask(request, {
+  const { data, error, by } = await ask(request, {
     temperature: 0.6,
     limit: 3000,
     system: `${BOTS[bot].ask}\nWrite everything, labels included, in ${language}, ready to copy, in plain text without markdown. Titles of parts have at most 60 characters. Invent no facts about the owner, the product or the video. ${MATERIAL}`,
@@ -25,7 +25,7 @@ export async function runBot(request, { bot, task = '', video = '', earlier = ''
   });
   if (error) return error;
   const parts = (data.parts || []).filter((p) => p.text?.trim());
-  return parts.length ? Response.json({ parts }) : fail(502, 'Walang nagawa ang bot. Subukan ulit.');
+  return parts.length ? Response.json({ parts, by }) : fail(502, 'Walang nagawa ang bot. Subukan ulit.');
 }
 
 async function manager(request, task, video, language) {

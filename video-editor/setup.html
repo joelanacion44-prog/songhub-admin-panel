@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="tl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#151417">
+  <title>Setup</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff7352'/%3E%3Cpath d='M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z' fill='%231d1a20'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="setup">
+  <header>
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff7352"/><path d="M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z" fill="#1d1a20"/></svg>
+    <h1>Setup</h1>
+    <nav class="site" aria-label="Mga page"><a href="./">Editor</a><a href="office.html">Mga bot</a><a href="box.html">24/7</a><a href="setup.html" aria-current="page">Setup</a></nav>
+  </header>
+  <main>
+    <section class="field">
+      <div class="inner">
+        <h2>Ilagay sa phone at computer</h2>
+        <p>Magiging app ito na may sariling icon. Iisang link at password ang gamit sa lahat ng device.</p>
+        <button id="install" class="dark" type="button" hidden>I-install dito</button>
+      </div>
+    </section>
+    <section class="inner">
+      <div class="cards">
+        <div>
+          <h3>Android (Brave o Chrome)</h3>
+          <ol><li>Buksan ang site sa browser.</li><li>Pindutin ang tatlong tuldok.</li><li>Piliin ang <b>Install app</b> o <b>Add to Home screen</b>.</li><li>Pindutin ang <b>Install</b> o <b>Add</b>.</li></ol>
+        </div>
+        <div>
+          <h3>Computer (Brave, Chrome o Edge)</h3>
+          <ol><li>Buksan ang site sa browser.</li><li>Pindutin ang icon na pang-install sa kanan ng address bar.</li><li>Kung wala, buksan ang menu ng browser at hanapin ang <b>Install</b>.</li><li>Pindutin ang <b>Install</b>.</li></ol>
+        </div>
+        <div>
+          <h3>iPhone (Safari)</h3>
+          <ol><li>Buksan ang site sa Safari.</li><li>Pindutin ang <b>Share</b>.</li><li>Piliin ang <b>Add to Home Screen</b>.</li></ol>
+        </div>
+        <div>
+          <h3>Bago lumipat ng device</h3>
+          <p>Naka-save sa bawat device ang project, plano at schedule. Hindi lumilipat sa computer ang ginawa mo sa phone. I-export muna ang video, o ipadala ito sa 24/7.</p>
+        </div>
+      </div>
+    </section>
+    <section class="inner">
+      <h2>I-connect si Claude</h2>
+      <div class="cards">
+        <div>
+          <h3>Libre: gamit ang Claude app mo</h3>
+          <ol><li>Pumunta sa <a href="office.html">Mga bot</a> at pindutin ang isang bot na nagsusulat.</li><li>Isulat ang gawain.</li><li>Buksan ang <b>Ipagawa kay Claude nang libre</b>.</li><li>Ipadala ang utos kay Claude, kopyahin ang sagot, at i-paste pabalik.</li></ol>
+          <p>Walang card at API key. Sakop ito ng limit ng Claude account mo.</p>
+        </div>
+        <div>
+          <h3>Awtomatiko: may bayad</h3>
+          <ol><li>Gumawa ng account sa <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a> at maglagay ng credit.</li><li>Gumawa ng API key at kopyahin.</li><li>Sa <a href="https://vercel.com/dashboard" target="_blank" rel="noopener">Vercel</a>, buksan ang <b>video-caption-editor</b>, <b>Settings</b>, <b>Environment Variables</b>.</li><li>Idagdag ang <b>ANTHROPIC_API_KEY</b> at i-paste ang key. Piliin ang Production.</li><li>I-redeploy ang site.</li></ol>
+          <p>Hiwalay ang bayad na ito sa Claude Pro o Max. Huwag ibigay ang key kahit kanino, at huwag i-paste sa chat.</p>
+        </div>
+      </div>
+      <form id="connect">
+        <h3>I-check ang koneksyon</h3>
+        <label id="passwordPart">Password ng editor <input id="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false"></label>
+        <button class="primary" type="submit">I-check</button>
+        <p id="connectStatus" role="status"></p>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="setup.js"></script>
+</body>
+</html>

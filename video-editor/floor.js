@@ -1,6 +1,7 @@
 // The office in 2D: rooms with a desk for every bot. It only shows what is really happening:
 // office.js says who is working, who has a task and who is done. When idle, the bots walk around and chat.
 import { robot } from './crew.js';
+import { COURTS, playGame } from './games.js';
 
 const WINDOW = '<svg class="pane" viewBox="0 0 60 44" aria-hidden="true"><rect width="60" height="44" rx="4" fill="#f3eee9"/><rect class="air" x="4" y="4" width="52" height="36" rx="2"/><circle class="orb" cx="42" cy="16" r="7"/><path class="hill" d="M4 40V30l12-7 12 8 12-10 16 12v7z"/><path d="M30 4v36" stroke="#f3eee9" stroke-width="3"/></svg>';
 const DECOR = {
@@ -25,7 +26,7 @@ const REST = ['Sarap ng kape!', 'Pahinga muna', 'Kape lang saglit', 'Unat-unat m
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 // rooms: [{ kind, name, bots: [[id, name]] }]
-export function createOffice(root, rooms, pick) {
+export function createOffice(root, rooms, pick, won) {
   const seats = new Map();
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
   const hour = new Date().getHours();
@@ -35,7 +36,7 @@ export function createOffice(root, rooms, pick) {
     room.className = `room ${kind}`;
     const wall = document.createElement('div');
     wall.className = 'wall';
-    wall.innerHTML = `<h3></h3>${DECOR[kind]}${WINDOW}`;
+    wall.innerHTML = `<h3></h3>${DECOR[kind] || ''}${WINDOW}`;
     wall.firstChild.textContent = name;
     const desks = document.createElement('div');
     desks.className = 'seats';
@@ -45,12 +46,20 @@ export function createOffice(root, rooms, pick) {
       seat.innerHTML = `${LAMP}<span class="worker"><span class="bubble"></span><span class="figure">${robot(id, true)}</span></span><span class="table">${TABLE}</span><span class="plate"></span>`;
       seat.querySelector('.plate').textContent = title;
       seat.addEventListener('click', () => pick(id));
-      seats.set(id, { seat, title, worker: seat.querySelector('.worker'), say: seat.querySelector('.bubble'), state: '', away: false });
+      seats.set(id, { seat, title, worker: seat.querySelector('.worker'), say: seat.querySelector('.bubble'), state: '', away: false, trip: 0 });
       return seat;
     }));
     if (kind === 'boss') desks.insertAdjacentHTML('beforeend', PLANT + PLANT);
     if (kind === 'late') desks.insertAdjacentHTML('beforeend', RACK + RACK);
     if (kind === 'rest') desks.innerHTML = KITCHEN + SOFA + PLANT;
+    const court = COURTS.find((c) => c.kind === kind);
+    if (court) {
+      room.classList.add('court');
+      desks.innerHTML = court.things;
+      wall.innerHTML = '<h3></h3><span class="score">0 - 0</span><button type="button">Maglaro</button>';
+      wall.firstChild.textContent = name;
+      wall.lastChild.setAttribute('aria-label', `Maglaro ng ${name}`);
+    }
     room.append(wall, desks);
     return room;
   }));
@@ -78,6 +87,7 @@ export function createOffice(root, rooms, pick) {
     return wait(Math.abs(x - from) * 9);
   }
   function goHome(s) {
+    s.trip++; // whatever the bot was doing away from its desk stops here
     s.guest?.remove();
     for (const [place, who] of guests) if (who === s) guests.delete(place);
     s.guest = null;
@@ -90,63 +100,111 @@ export function createOffice(root, rooms, pick) {
     s.say.textContent = s.words;
   }
   const free = (s) => s.state !== 'working' && !s.away;
-  // Out of the room, a coffee in the lounge, and back. Work calls the bot home at once.
-  async function rest() {
-    const idle = [...seats.values()].filter((s) => free(s) && s.state !== 'alert');
-    const s = idle[Math.floor(Math.random() * idle.length)];
-    const place = SPOTS.find((p) => !guests.has(p));
-    if (!s) return;
-    guests.set(place, s);
-    const still = () => s.away && s.state !== 'working';
-    const { offsetLeft: left, offsetWidth: width, parentNode: row } = s.seat;
-    const middle = left - row.offsetLeft + width / 2;
-    const out = middle < row.offsetWidth / 2 ? -middle - width / 2 : row.offsetWidth - middle + width / 2;
+  const any = (list) => list[Math.floor(Math.random() * list.length)];
+  const idlers = () => [...seats.values()].filter((s) => free(s) && s.state !== 'alert');
+  // The bot gets up. Returns a function that says if this trip is still going on.
+  function getUp(s) {
     s.away = true;
     s.say.textContent = '';
     s.seat.style.zIndex = 1;
-    await move(s, out);
-    if (!still()) return;
+    const mine = ++s.trip;
+    return () => s.trip === mine;
+  }
+  // Out of its own room and into another one, to a place between 0 and 1 of its width.
+  async function enter(s, still, field, place, { tool = '', fromLeft = false } = {}) {
+    const { offsetLeft: left, offsetWidth: width, parentNode: row } = s.seat;
+    const middle = left - row.offsetLeft + width / 2;
+    await move(s, middle < row.offsetWidth / 2 ? -middle - width / 2 : row.offsetWidth - middle + width / 2);
+    if (!still()) return null;
     s.worker.hidden = true;
     const guest = Object.assign(document.createElement('span'), { className: 'worker guest walking', innerHTML: s.worker.innerHTML });
-    guest.style.transform = `translateX(${lounge.offsetWidth + 60}px)`;
-    lounge.append(guest);
+    if (tool) guest.querySelector('.figure').innerHTML = robot(s.seat.dataset.id, true, tool);
+    const door = fromLeft ? -60 : field.offsetWidth + 60;
+    guest.style.transform = `translateX(${door}px)`;
+    field.append(guest);
     s.guest = guest;
-    const visitor = { worker: guest, x: lounge.offsetWidth + 60 };
+    const visitor = { worker: guest, x: door, door };
     guest.getBoundingClientRect(); // the start position must count before the walk begins
-    await move(visitor, lounge.offsetWidth * place);
-    if (!still()) return;
+    await move(visitor, field.offsetWidth * place);
+    if (!still()) return null;
     guest.classList.replace('walking', 'standing');
-    const words = guest.querySelector('.bubble');
-    words.textContent = REST[Math.floor(Math.random() * REST.length)];
-    await wait(2600);
-    words.textContent = '';
-    await wait(4000);
+    return visitor;
+  }
+  async function comeBack(s, still, visitor) {
     if (!still()) return;
-    guest.classList.replace('standing', 'walking');
-    await move(visitor, lounge.offsetWidth + 60);
+    visitor.worker.classList.replace('standing', 'walking');
+    await move(visitor, visitor.door);
     if (!still()) return;
-    guest.remove();
+    visitor.worker.remove();
     s.guest = null;
     s.worker.hidden = false;
     await move(s, 0);
     if (still()) goHome(s);
   }
+  // A coffee in the lounge.
+  async function rest() {
+    const s = any(idlers());
+    const place = SPOTS.find((p) => !guests.has(p));
+    if (!s) return;
+    guests.set(place, s);
+    const still = getUp(s);
+    const visitor = await enter(s, still, lounge, place);
+    if (!visitor) return;
+    const words = visitor.worker.querySelector('.bubble');
+    words.textContent = any(REST);
+    await wait(2600);
+    words.textContent = '';
+    await wait(4000);
+    await comeBack(s, still, visitor);
+  }
+
+  const courts = COURTS.map((court) => {
+    const room = root.querySelector(`.room.${court.kind}`);
+    const start = room.querySelector('button');
+    const c = { ...court, room, start, field: room.querySelector('.seats'), score: room.querySelector('.score'), busy: false };
+    start.addEventListener('click', () => { if (!c.busy) game(c); });
+    return c;
+  });
+  async function game(court) {
+    const first = any(idlers());
+    const second = any(idlers().filter((s) => s !== first));
+    if (!second) { court.score.textContent = 'May trabaho lahat'; return; }
+    court.busy = court.start.disabled = true;
+    court.score.textContent = '0 - 0';
+    const team = await Promise.all([first, second].map(async (s, i) => {
+      const still = getUp(s);
+      const visitor = await enter(s, still, court.field, court.spots[i], { tool: court.tool, fromLeft: i === 0 });
+      if (visitor && i === 1 && court.kind !== 'hoops') visitor.worker.classList.add('facing');
+      return { s, still, visitor, guest: visitor?.worker, x: visitor?.x };
+    }));
+    const winner = team.every((p) => p.visitor && p.still()) ? await playGame(court, team) : -1;
+    const say = (p, text) => { if (p.visitor && p.still()) p.guest.querySelector('.bubble').textContent = text; };
+    team.forEach((p, i) => say(p, winner < 0 ? 'Sa susunod ulit!' : i === winner ? 'Panalo!' : 'Ang galing mo!'));
+    if (winner >= 0) {
+      court.score.textContent = `Panalo: ${team[winner].s.title}`;
+      won(team[winner].s.seat.dataset.id);
+    } else court.score.textContent = 'Naputol ang laro';
+    await wait(1800);
+    team.forEach((p) => { say(p, ''); p.guest?.classList.remove('facing'); });
+    await Promise.all(team.map((p) => p.visitor && comeBack(p.s, p.still, p.visitor)));
+    court.busy = court.start.disabled = false;
+  }
   function stroll() {
     if (document.hidden || calm.matches) return undefined;
-    return Math.random() < 0.45 && guests.size < SPOTS.length ? rest() : visit();
+    const chance = Math.random();
+    const open = courts.filter((c) => !c.busy);
+    if (chance < 0.4 && open.length) return game(any(open));
+    return chance < 0.7 && guests.size < SPOTS.length ? rest() : visit();
   }
   async function visit() {
     const idle = [...seats.values()].filter(free);
-    const s = idle[Math.floor(Math.random() * idle.length)];
+    const s = any(idle);
     const next = idle.filter((o) => o !== s && o.seat.parentNode === s.seat.parentNode && o.seat.offsetTop === s.seat.offsetTop);
     if (!next.length) return;
-    const friend = next[Math.floor(Math.random() * next.length)];
-    const [ask, answer] = CHAT[Math.floor(Math.random() * CHAT.length)];
-    const still = () => s.away && s.state !== 'working';
+    const friend = any(next);
+    const [ask, answer] = any(CHAT);
     const gap = friend.seat.offsetLeft - s.seat.offsetLeft;
-    s.away = true;
-    s.say.textContent = '';
-    s.seat.style.zIndex = 1;
+    const still = getUp(s);
     await move(s, gap - Math.sign(gap) * s.seat.offsetWidth * 0.52);
     if (!still()) return;
     s.worker.classList.replace('walking', 'standing');
