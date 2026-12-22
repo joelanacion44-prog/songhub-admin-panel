@@ -106,7 +106,7 @@ export async function fastExport({ clips, sources, voice, music, sounds, overlay
     const sinks = new Map();
     for (const [id, source] of used) {
       if (source.kind === 'image') continue;
-      const input = new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(source.file) });
+      const input = new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(new Blob([source.file])) });
       inputs.push(input);
       const track = await input.getPrimaryVideoTrack().catch(() => null);
       if (!track || !await track.canDecode()) throw new Unsupported('source codec');

@@ -1,15 +1,17 @@
-// What the node page tells the office: which node is at work, with its words and picture. Both pages are open in the same browser.
+// What the node page and the live editor tell the office: which node or bot is at work, with its words and picture. The pages are open in the same browser.
 const NAME = 'nodes-work';
 // The bot that does the work of a node.
 export const BOT_OF = {
   idea: 'manager', files: 'editor', script: 'research', voice: 'comment', toon: 'gen', cut: 'edit', captions: 'caption', translate: 'translate', effects: 'edit', music: 'music', shape: 'editor',
   short: 'repurpose', clean: 'sfx', brand: 'ads', revise: 'revise', thumb: 'broll', post: 'seo', export: 'export',
+  'live-plan': 'manager', 'live-cut': 'edit', 'live-caption': 'caption', 'live-motion': 'gen', 'live-camera': 'broll', 'live-back': 'editor', 'live-colour': 'ads', 'live-sfx': 'sfx', 'live-music': 'music',
   trend: 'analysis', youtube: 'posting', facebook: 'posting', instagram: 'posting', tiktok: 'posting', share: 'posting',
 };
 
 export function createTeller() {
   const line = new BroadcastChannel(NAME);
   let now = null; // { type, say, part }
+  let open = false; // work was told and has not ended
   let heard = false; // an office is open
   let sent = 0;
   const tell = (message) => line.postMessage(message);
@@ -20,14 +22,15 @@ export function createTeller() {
     work(type, say, part = 0, picture = null) {
       const next = !now || now.type !== type;
       now = { type, say, part };
+      open = true;
       if (next) tell({ kind: 'now', ...now });
       if (!heard || !picture?.width || Date.now() - sent < 160) return;
       sent = Date.now();
       const scale = Math.min(1, 360 / picture.width);
       createImageBitmap(picture, { resizeWidth: Math.round(picture.width * scale), resizeHeight: Math.round(picture.height * scale) }).then((small) => { if (now) tell({ kind: 'picture', type, say, part, small }); small.close(); }, () => {});
     },
-    done(type, say) { tell({ kind: 'done', type, say }); },
-    end(problem = '') { if (now) tell({ kind: 'end', problem }); now = null; },
+    done(type, say) { tell({ kind: 'done', type, say }); if (now?.type === type) now = null; },
+    end(problem = '') { if (open) tell({ kind: 'end', problem }); now = null; open = false; },
   };
 }
 

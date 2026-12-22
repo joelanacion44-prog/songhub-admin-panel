@@ -9,7 +9,8 @@ import { createPipeline } from './pipeline.js';
 import { startPreview } from './start.js';
 import { createStory, secondsOf, timeWords } from './story.js';
 import { drawFrame, drawSample, drawThumbnail } from './draw.js';
-import { applyPlan, dress, readableStyle, simplePlan } from './plan.js';
+import { GRAPHICS } from './graphics.js';
+import { applyPlan, checkFacts, dress, readableStyle, simpleFacts, simplePlan } from './plan.js';
 import { Player } from './player.js';
 import { RATE as SFX_RATE, soundName, SOUNDS, synth } from './sfx.js';
 import { CATALOG, designs, FONTS, loadFont, palettes, styleOf } from './styles.js';
@@ -483,6 +484,12 @@ function showClip(clip, button) {
   $('keyColor').value = clip.keyColor || '#00ff00';
   $('keyRange').value = clip.keyRange ?? 60;
   $('greenOptions').hidden = clip.cut !== 'green';
+  $('personOptions').hidden = !['person', 'green'].includes(clip.cut);
+  $('rimOn').checked = Boolean(clip.rim);
+  $('rimField').hidden = !clip.rim;
+  $('rim').value = clip.rim || '#ffffff';
+  $('clones').checked = Boolean(clip.clones);
+  $('fx').value = clip.fx || '';
   $('fill').value = clip.fill || (clip.fit === 'blur' ? 'blur' : 'black');
   $('fillColor').value = clip.fillColor || '#5b2be0';
   $('fillColorField').hidden = $('fill').value !== 'color';
@@ -759,6 +766,11 @@ $('cut').addEventListener('change', async () => {
     status('Tinanggal ang background. Pumili ng ipapalit sa ibaba.');
   });
 });
+$('fx').addEventListener('change', () => change({ fx: $('fx').value }, player.time));
+$('rimOn').addEventListener('change', () => change({ rim: $('rimOn').checked ? $('rim').value : '' }, player.time));
+$('rim').addEventListener('input', () => preview((clip) => ({ ...clip, rim: $('rim').value })));
+$('rim').addEventListener('change', commit);
+$('clones').addEventListener('change', () => change({ clones: $('clones').checked ? 2 : 0 }, player.time));
 $('fill').addEventListener('change', () => {
   if ($('fill').value === 'image' && !backdrop) $('backdropFile').click();
   change({ fill: $('fill').value }, player.time);
@@ -835,13 +847,13 @@ $('autoCut').addEventListener('click', () => working(cutSilence));
 
 /* ---------- following the person ---------- */
 
-async function followPerson() {
+async function followPerson(most = 600) { // most: how many pictures are looked at
   const cropped = clips.some((c) => { const s = sources.get(c.src); const turned = (c.rotate || 0) % 180 !== 0; return Math.abs((turned ? s.h / s.w : s.w / s.h) - canvas.width / canvas.height) > 0.02 && c.fit !== 'blur'; });
   if (!cropped) return status('Walang napuputol sa gilid ng video, kaya hindi kailangang sundan ang tao.');
   status('Binubuksan ang AI na humahanap ng tao…');
   await loadPerson().catch(() => { throw new Error('Hindi mabuksan ang AI na humahanap ng tao. I-check ang internet at subukan ulit.'); });
-  const step = Math.max(0.5, player.duration / 600);
-  const next = [];
+  const step = Math.max(0.5, player.duration / most);
+  const seen = new Map(); // source file -> where the person was
   let found = 0;
   await withPictures(async (mediaAt) => {
     for (const [i, clip] of clips.entries()) {
@@ -861,14 +873,15 @@ async function followPerson() {
         const now = poseAt(clip, source);
         samples.push({ t: source, x: wide ? shiftFor(clip.flip ? 1 - spot.x : spot.x, w * scale, canvas.width) : now.x, y: wide ? now.y : shiftFor(spot.y + 0.12, h * scale, canvas.height) });
       }
-      next.push(clip.fit === 'blur' ? clip : followClip(clip, samples));
+      if (clip.fit !== 'blur') seen.set(clip.src, [...(seen.get(clip.src) || []), ...samples]);
     }
   });
   if (!found) return status('Walang nakitang tao sa video, kaya walang binago.');
-  setClips(next);
+  // The clips may have been cut in the meantime by the bots of the live editor.
+  setClips(clips.map((c) => (c.fit === 'blur' ? c : followClip(c, (seen.get(c.src) || []).filter((s) => s.t >= c.in - 0.01 && s.t <= c.out + 0.01).sort((a, b) => a.t - b.t)))));
   return status('Nasa gitna na ang tao. Mababawi ito sa I-undo.');
 }
-$('followPerson').addEventListener('click', () => working(followPerson));
+$('followPerson').addEventListener('click', () => working(() => followPerson()));
 
 /* ---------- cleaning the sound of clips ---------- */
 
@@ -978,6 +991,7 @@ const LEVELS = ['volume', 'voiceVolume', 'musicVolume', 'sfxVolume'];
 function scheduleSave() {
   renderLanes();
   renderPipeline?.();
+  window.studio?.changed?.();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     if (!clips.length) return;
@@ -1338,6 +1352,7 @@ async function api(path, type, body) {
     method: 'POST',
     headers: { 'content-type': type, 'x-editor-password': encodeURIComponent($('password').value) },
     body,
+    signal: window.studio.signal,
   });
   if (!response.ok) {
     if (response.status === 401) { // ask again next time
@@ -2011,6 +2026,7 @@ const TEXT_MOVES = [['fade', 'Dahan-dahan'], ['pop', 'Biglang litaw'], ['type', 
 
 function renderTexts() {
   loadTextFonts();
+  if (texts.some((t) => t.behind)) loadPerson().catch(() => {});
   $('texts').replaceChildren(...texts.map((t, i) => {
     const li = document.createElement('li');
     const label = (name, input) => {
@@ -2019,7 +2035,23 @@ function renderTexts() {
       return el;
     };
     const update = (key, value) => { texts[i] = { ...t, [key]: value }; };
-    const text = label('Text', field('text', t.text, `Text ${i + 1}`, (v) => update('text', v)));
+    const words = field('text', t.text, `Text ${i + 1}`, (v) => update('text', v));
+    let area = null;
+    if (t.kind) { // the parts of a graphic are on lines of their own
+      area = Object.assign(document.createElement('textarea'), { rows: 3, value: t.text });
+      area.setAttribute('aria-label', `Text ${i + 1}`);
+      area.addEventListener('change', () => { update('text', area.value); commit(); });
+    }
+    const text = label(t.kind ? 'Text, isang bahagi bawat linya' : 'Text', area || words);
+    const kind = document.createElement('select');
+    kind.append(new Option('Karaniwang text', ''), ...GRAPHICS.map(([value, name]) => new Option(name, value)));
+    kind.value = t.kind || '';
+    kind.setAttribute('aria-label', `Anyo ng text ${i + 1}`);
+    kind.addEventListener('change', () => {
+      update('kind', kind.value);
+      commit();
+      watch(t.start, Math.min(2.5, t.end - t.start));
+    });
     text.className = 'text';
     const number = (name, key) => label(name, field('number', Number(t[key].toFixed(2)), `${name} ng text ${i + 1}`, (v) => {
       const seconds = Math.max(0, Number(v) || 0);
@@ -2046,6 +2078,11 @@ function renderTexts() {
       commit();
       watch(t.start, Math.min(2, t.end - t.start));
     });
+    const behind = Object.assign(document.createElement('input'), { type: 'checkbox', checked: Boolean(t.behind) });
+    behind.addEventListener('change', () => { update('behind', behind.checked); commit(); });
+    const under = document.createElement('label');
+    under.className = 'check';
+    under.append(behind, ' Nasa likod ng tao (AI)');
     const back = document.createElement('input');
     back.type = 'checkbox';
     back.checked = Boolean(t.back);
@@ -2059,6 +2096,7 @@ function renderTexts() {
     remove.addEventListener('click', () => { texts.splice(i, 1); commit(); });
     li.append(
       text,
+      label('Anyo', kind),
       number('Simula', 'start'),
       number('Katapusan', 'end'),
       range('Taas o baba', 'y', 0, 100),
@@ -2066,9 +2104,9 @@ function renderTexts() {
       range('Laki', 'size', 4, 20),
       label('Kulay', field('color', t.color, `Kulay ng text ${i + 1}`, (v) => update('color', v))),
       label('Font', font),
-      label('Galaw', move),
-      check,
-      ...(t.back ? [label('Kulay sa likod', field('color', t.backColor || '#140a20', `Kulay sa likod ng text ${i + 1}`, (v) => update('backColor', v)))] : []),
+      ...(t.kind ? [label('Pangalawang kulay', field('color', t.accent || $('highlight').value, `Pangalawang kulay ng text ${i + 1}`, (v) => update('accent', v)))] : [label('Galaw', move), check]),
+      under,
+      ...(t.back && !t.kind ? [label('Kulay sa likod', field('color', t.backColor || '#140a20', `Kulay sa likod ng text ${i + 1}`, (v) => update('backColor', v)))] : []),
       remove,
     );
     return li;
@@ -2602,11 +2640,11 @@ $('shotFile').addEventListener('change', () => {
 
 let plan = null; // the last plan of the AI
 
-async function makePlan() {
+async function makePlan(graphics = false) {
   if (!captions.length) throw new Error('Gumawa muna ng captions para malaman ng AI ang laman ng video.');
   status('Pinaplano ng AI ang edit…');
   const lines = captions.slice(0, 600).map((c) => ({ start: c[0].start, text: textOf(c) }));
-  const ask = async () => (await api('edit', 'application/json', JSON.stringify({ lines, to: $('flowPost').value || 'same' }))).json();
+  const ask = async () => (await api('edit', 'application/json', JSON.stringify({ lines, to: $('flowPost').value || 'same', ...(graphics && { graphics }) }))).json();
   try {
     plan = await ask().catch(async (error) => {
       if (error.status !== 429) throw error;
@@ -2619,13 +2657,16 @@ async function makePlan() {
     plan = simplePlan(lines);
     document.documentElement.dataset.simple = '1';
   }
+  if (graphics) {
+    plan.graphics = checkFacts(plan.graphics || [], captions.length);
+    if (!plan.graphics.length) plan.graphics = simpleFacts(lines);
+  }
   plan = dress(plan, $('flowLook').value);
   plan.thumbnail.time = captions[plan.thumbnail.line]?.[0].start ?? player.duration / 3;
 }
 
-async function autoEdit() {
-  await makePlan();
-  const result = applyPlan(plan, clips, captions, newId);
+// The usual colour of the footage where the captions are, at eight moments.
+async function captionColours() {
   const colors = [];
   await withPictures(async (mediaAt) => {
     const ctx = smallCanvas();
@@ -2639,6 +2680,12 @@ async function autoEdit() {
       colors.push(sum.map((n) => n / (data.length / 4)));
     }
   });
+  return colors;
+}
+async function autoEdit() {
+  await makePlan();
+  const result = applyPlan(plan, clips, captions, newId);
+  const colors = await captionColours();
   chooseStyle(readableStyle(plan.design, plan.palette, colors));
   if (plan.hook.trim() && !texts.length && !$('introText').value.trim()) {
     texts = [{ text: plan.hook.trim(), start: 0, end: Math.min(3, player.duration), y: 20, size: 11, color: '#ffffff' }];
@@ -2685,6 +2732,7 @@ async function withPictures(use) {
   video.preload = 'auto';
   let loaded = null;
   const mediaAt = async (time) => {
+    window.studio.signal?.throwIfAborted();
     const { index, start, source } = locate(clips, time);
     const clip = clips[index];
     const from = sources.get(clip.src);
@@ -3000,6 +3048,7 @@ function showProgress(part) {
 // Returns true when the export was finished or cancelled, false when the real-time export is needed.
 async function exportFast() {
   let stop = false;
+  if (texts.some((t) => t.behind) || clips.some((c) => c.cut === 'person')) await loadPerson().catch(() => {}); // the first frames need it too
   let lock = null;
   let shown = -1;
   stopFast = () => { stop = true; };
@@ -3192,3 +3241,48 @@ async function openDesk() {
 }
 openDesk();
 window.addEventListener('hashchange', openDesk);
+
+/* ---------- the live editor ---------- */
+
+// live.html opens this page out of sight; its nine bots work with the same parts as the buttons here.
+// Calls that change the timeline happen at once, so several bots can take turns without spoiling each other's work.
+window.studio = {
+  canvas, sources, player, newId, clock,
+  get clips() { return clips; },
+  get captions() { return captions; },
+  get texts() { return texts; },
+  get sounds() { return sounds; },
+  get overlays() { return overlays; },
+  get music() { return music; },
+  get voice() { return voice; },
+  get plan() { return plan; },
+  set plan(value) { plan = value; },
+  get style() { return styleOf(style); },
+  get canUndo() { return history.length > 0; },
+  get canRedo() { return future.length > 0; },
+  changed: null, // called after every change
+  signal: null, // stops requests and the search through the pictures
+  value: (id) => valueOf($(id)),
+  setClips,
+  put(values) {
+    ({ clips, captions, texts, sounds, overlays, passed } = { clips, captions, texts, sounds, overlays, passed, ...values });
+    sounds = [...sounds].sort((a, b) => a.start - b.start);
+    commit();
+  },
+  set(values) { // settings of the page, by the id of their field
+    for (const [id, value] of Object.entries(values)) {
+      if (LEVELS.includes(id)) setLevel(id, value); else setValue($(id), value);
+      if (id === 'font') loadFont(value);
+    }
+    saveSettings();
+    resizeCanvas();
+    scheduleSave();
+  },
+  chooseStyle, monoOf, makeCaptions, makePlan, makeThumbnail, captionColours, loadPerson, setupAudio, withPictures, setBackdrop,
+  findPerson, followPerson, sceneAt, removeMusic,
+  makeMusic: async (id) => { await setupAudio(); await paintedOnce(); makeMusic(id); },
+  beat: async () => (music ? findBeat(await toMono(music.buffer), 16000) : null),
+  keepBackdrop: async (file) => { await setBackdrop(file, file.name); await keep('backdrop', file); },
+  undo: () => travel(history, future),
+  redo: () => travel(future, history),
+};

@@ -20,6 +20,7 @@
     <button class="menu" type="button" popovertarget="site"><span>Editor</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
     <nav id="site" class="site" popover aria-label="Mga page">
         <a href="./" aria-current="page"><strong>Editor</strong><small>Ikaw ang mag-e-edit ng video</small></a>
+        <a href="live.html"><strong>Live editor</strong><small>Panoorin ang 9 na bot habang nag-e-edit</small></a>
         <a id="toOffice" href="office.html"><strong>Mga bot</strong><small>Opisina ng mga AI na gumagawa para sa iyo</small></a>
         <a href="nodes.html"><strong>Nodes</strong><small>Pagkabitin ang mga hakbang ng video</small></a>
         <a href="box.html"><strong>24/7</strong><small>Nag-e-edit kahit patay ang phone</small></a>
@@ -190,6 +191,7 @@
           <section id="clipColour">
             <h2 data-short="Kulay">Kulay ng clip na ito</h2>
             <label>Filter <select id="look"></select></label>
+            <label>Epekto sa clip na ito <select id="fx"><option value="">Wala</option><option value="glitch">Glitch</option><option value="echo">Bakas ng galaw</option></select></label>
             <label>Liwanag <input id="light" type="range" min="50" max="150" value="100"></label>
             <label>Contrast <input id="clipContrast" type="range" min="50" max="150" value="100"></label>
             <label>Tingkad <input id="clipColor" type="range" min="0" max="200" value="100"></label>
@@ -267,6 +269,11 @@
             <div id="greenOptions" hidden>
               <label>Kulay na tatanggalin <input id="keyColor" type="color" value="#00ff00"></label>
               <label>Lawak ng kulay <input id="keyRange" type="range" min="10" max="140" value="60"></label>
+            </div>
+            <div id="personOptions" hidden>
+              <label class="check"><input id="rimOn" type="checkbox"> Guhit sa paligid ng tao, parang sticker</label>
+              <label id="rimField">Kulay ng guhit <input id="rim" type="color" value="#ffffff"></label>
+              <label class="check"><input id="clones" type="checkbox"> Tatlong kopya ng tao</label>
             </div>
             <label>Ipapalit sa likod
               <select id="fill"><option value="black">Itim</option><option value="blur">Malabong video</option><option value="color">Isang kulay</option><option value="image">Larawan</option></select>
@@ -399,7 +406,7 @@
               </label>
             </div>
             <label>Effect
-              <select id="effect" data-save><option value="none">Wala</option><option value="vignette">Madilim na gilid</option><option value="cinema">Itim na guhit (sine)</option><option value="scan">Lumang TV</option><option value="grain">Butil ng pelikula</option><option value="light">Tagas ng ilaw</option></select>
+              <select id="effect" data-save><option value="none">Wala</option><option value="vignette">Madilim na gilid</option><option value="cinema">Itim na guhit (sine)</option><option value="scan">Lumang TV</option><option value="grain">Butil ng pelikula</option><option value="light">Tagas ng ilaw</option><option value="glitch">Glitch</option><option value="vhs">VHS (lumang tape)</option><option value="echo">Bakas ng galaw</option></select>
             </label>
             <div class="row">
               <label>Progress bar

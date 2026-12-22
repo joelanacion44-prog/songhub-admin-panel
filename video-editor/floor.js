@@ -1,4 +1,4 @@
-// The office: one building in 3D. Everybody has a desk inside the big room, the games are upstairs. It only shows what is really happening:
+// The office: one building in 3D. Everybody has a desk inside the big room, the games are upstairs and the main office is on top. It only shows what is really happening:
 // office.js says who is working, who has a task and who is done. When idle, the bots walk around, chat and take the lift to play.
 import { figure } from './crew.js';
 import { paintOf, workplace } from './desk.js';
@@ -9,37 +9,41 @@ const REST = ['Ganda ng view!', 'Pahinga muna', 'Kape lang saglit', 'Unat-unat m
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 /* Places are in units of the 3D pictures, from the lower left corner of the building; --u is the size of one unit.
-   Both floors are 22 wide; the big room is 13.2 high, and the floor with the games stands on top of it. */
+   All floors are 22 wide; the big room is 13.2 high, the floor with the games and the main office are 6.4 each. */
 const UP = 13.2;
+const TOP = 19.6;
+const floorOf = ([, y]) => (y < UP ? 0 : y < TOP ? 1 : 2);
 const ROWS = [0.25, 2.4, 4.55, 6.7];
 const COLUMNS = [1.6, 4.9, 13.7, 17, 20.3]; // two desks on the left, three on the right, a wide way between them
 const AISLES = [7.45, 11.65];
-const LIFT = [9.45, 8.8];
-const LIFT_UP = [9.45, UP + 2.5];
+const LIFTS = [[9.45, 8.8], [9.45, UP + 2.5], [9.45, TOP + 2.1]];
+const TOP_AISLES = [7.95, 11];
+const TOP_DESKS = [[6.3, TOP + 0.45], [12.6, TOP + 0.45]];
+const HALL = [9.45, 2]; // where the Manager speaks to everybody
 const SPOTS = [[6.9, 4.7], [12.1, 4.7], [7.7, 8.5], [12, 8.6]]; // beside the table with the hologram and at the windows
 const PACE = 420; // ms for one unit
 
-// host: [id, name, job], who stands in the middle. bots: the same for everybody with a desk, the front row first.
-export function createOffice(root, host, bots, pick, won) {
+// host: [id, name, job], who stands in the middle of the main office. chiefs: the two with a desk there. bots: everybody in the big room, the front row first.
+export function createOffice(root, host, chiefs, bots, pick, won) {
   const seats = new Map();
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
   const hour = new Date().getHours();
   root.classList.toggle('evening', hour < 6 || hour >= 18);
-  const tower = Object.assign(document.createElement('div'), { className: 'tower', innerHTML: '<div class="level loft"></div><div class="level main"></div><img class="drone one" src="art/drone.webp" width="300" height="240" alt=""><img class="drone two" src="art/drone.webp" width="300" height="240" alt=""><i class="dog"></i>' });
+  const tower = Object.assign(document.createElement('div'), { className: 'tower', innerHTML: '<div class="level top"></div><div class="level loft"></div><div class="level main"></div><img class="drone one" src="art/drone.webp" width="300" height="240" alt=""><img class="drone two" src="art/drone.webp" width="300" height="240" alt=""><i class="dog"></i>' });
   const put = (el, x, y) => { el.style.left = `calc(var(--u)*${x})`; el.style.bottom = `calc(var(--u)*${y})`; el.style.zIndex = Math.round(400 - y * 10); };
-  const place = ([id, title, job], i) => {
+  const place = ([id, title, job], i, spot) => {
     const seat = Object.assign(document.createElement('button'), { type: 'button', className: `seat${i < 0 ? ' host' : ''}` });
     seat.dataset.id = id;
     seat.style.cssText = paintOf(id);
     seat.innerHTML = `<span class="place">${i < 0 ? '' : workplace(id, i)}<span class="worker"><span class="bubble"></span><span class="figure">${figure(id)}</span></span></span><span class="plate"><strong></strong><small></small></span>`;
-    const [x, y] = i < 0 ? [LIFT[0], 0.35] : [COLUMNS[i % 5] + (Math.floor(i / 5) % 2 ? 0.2 : 0), ROWS[Math.floor(i / 5)]];
+    const [x, y] = Array.isArray(spot) && spot.length === 2 ? spot : [COLUMNS[i % 5] + (Math.floor(i / 5) % 2 ? 0.2 : 0), ROWS[Math.floor(i / 5)]];
     put(seat, x, y);
     seat.querySelector('.plate strong').textContent = title;
     seat.addEventListener('click', () => pick(id));
     seats.set(id, { id, seat, title, job, host: i < 0, x, y, line: seat.querySelector('.plate small'), screen: seat.querySelector('.monitor canvas'), worker: seat.querySelector('.worker'), say: seat.querySelector('.bubble'), state: '', away: false, trip: 0 });
     return seat;
   };
-  tower.append(place(host, -1), ...bots.map(place));
+  tower.append(place(host, -1, [LIFTS[2][0], TOP + 0.4]), ...chiefs.map((chief, i) => place(chief, i + 1, TOP_DESKS[i])), ...bots.map((bot, i) => place(bot, i)));
   const courts = COURTS.map((court) => {
     const room = Object.assign(document.createElement('section'), { className: `court ${court.kind}`, innerHTML: `<div class="wall"><h3>${court.name}</h3><button type="button">Maglaro</button><span class="score">0 - 0</span></div><div class="seats">${court.things}</div>` });
     room.setAttribute('aria-label', court.name);
@@ -52,20 +56,21 @@ export function createOffice(root, host, bots, pick, won) {
     return c;
   });
   root.replaceChildren(tower);
-  // A phone shows a part of the building; it starts at the manager in the middle.
-  const middle = () => { root.scrollLeft = tower.offsetWidth * LIFT[0] / 22 - root.clientWidth / 2; };
+  // A phone shows a part of the building; it starts at the lift in the middle.
+  const middle = () => { root.scrollLeft = tower.offsetWidth * LIFTS[0][0] / 22 - root.clientWidth / 2; };
   middle();
   requestAnimationFrame(middle);
 
   const LABEL = { working: 'gumagawa', todo: 'may gawain', ready: 'may natapos', alert: 'kailangan ka' };
   const LINES = { todo: 'May gawain', ready: 'Tapos na', alert: 'Kailangan ka rito' };
+  const quiet = (s) => { s.say.textContent = s.speech || (s.state === 'alert' ? s.words : ''); };
   function set(id, state = '', words = '') {
     const s = seats.get(id);
     if (state === 'working' && s.away) goHome(s);
     s.state = state;
     s.words = words;
     s.seat.className = `seat ${s.host ? 'host ' : ''}${state}`;
-    if (!s.away) s.say.textContent = state === 'alert' ? words : '';
+    if (!s.away) quiet(s);
     s.line.textContent = (state === 'ready' ? '' : words) || (state === 'working' ? 'Gumagawa…' : LINES[state] || '');
     if (state !== 'working' && s.screen) s.screen.hidden = true;
     s.seat.title = words || s.job;
@@ -82,7 +87,7 @@ export function createOffice(root, host, bots, pick, won) {
     s.guest = null;
     s.worker.hidden = false;
     s.away = false;
-    s.say.textContent = s.state === 'alert' ? s.words : '';
+    quiet(s);
   }
   const free = (s) => s.state !== 'working' && !s.away && !s.host;
   const any = (list) => list[Math.floor(Math.random() * list.length)];
@@ -98,26 +103,39 @@ export function createOffice(root, host, bots, pick, won) {
   function route(s, [x, y]) {
     const lane = s.y - 0.1;
     const start = [[s.x - 0.65, s.y], [s.x - 0.65, lane]];
+    const [from, to] = [floorOf([s.x, s.y]), floorOf([x, y])];
+    if (from === 2) {
+      if (to === 2) return [...start, [x, y]];
+      const side = TOP_AISLES[s.x < LIFTS[2][0] ? 0 : 1];
+      return [...start, [side, lane], [side, LIFTS[2][1]], LIFTS[2], ...arrive([x, y])];
+    }
     const left = s.x < AISLES[0];
     if (Math.abs(y - lane) < 0.3 && x < AISLES[0] === left) return [...start, [x, y]];
     const aisle = AISLES[left ? 0 : 1];
-    if (y < UP) {
+    if (to === 0) {
       const other = AISLES[x < 9.55 ? 0 : 1];
       return [...start, [aisle, lane], ...(other === aisle ? [] : [[aisle, 2.2], [other, 2.2]]), [other, y], [x, y]];
     }
-    return [...start, [aisle, lane], [aisle, LIFT[1]], LIFT, LIFT_UP, [x, LIFT_UP[1]], [x, y]];
+    return [...start, [aisle, lane], [aisle, LIFTS[0][1]], LIFTS[0], ...arrive([x, y])];
+  }
+  // From the lift to a place on another floor.
+  function arrive([x, y]) {
+    const floor = floorOf([x, y]);
+    const lift = LIFTS[floor];
+    const side = floor === 1 ? x : (floor ? TOP_AISLES : AISLES)[x < lift[0] ? 0 : 1];
+    return [lift, [side, lift[1]], [side, y], [x, y]];
   }
   const stand = (guest, [x, y], ms = 0) => {
     guest.style.transitionDuration = `${ms}ms`;
     guest.style.transform = `translate(calc(var(--u)*${x}),calc(var(--u)*${-y}))`;
   };
   async function walk(guest, points, still) {
-    const lengths = points.map(([x, y], i) => (i && Math.abs(y - points[i - 1][1]) < 6 ? Math.hypot(x - points[i - 1][0], y - points[i - 1][1]) : 0));
+    const lengths = points.map(([x, y], i) => (i && floorOf([x, y]) === floorOf(points[i - 1]) ? Math.hypot(x - points[i - 1][0], y - points[i - 1][1]) : 0));
     const pace = Math.min(PACE, 8000 / lengths.reduce((a, b) => a + b, 0));
     for (const [i, point] of points.entries()) {
       const before = points[i - 1] || point;
       guest.style.zIndex = Math.round(401 - Math.min(point[1], before[1]) * 10);
-      if (before[1] < UP !== point[1] < UP) { // the lift
+      if (floorOf(before) !== floorOf(point)) { // the lift
         guest.classList.replace('walking', 'standing');
         guest.classList.add('riding');
         await wait(450);
@@ -231,6 +249,47 @@ export function createOffice(root, host, bots, pick, won) {
   new IntersectionObserver(([e]) => { near = e.isIntersecting; }).observe(root);
   setInterval(() => { if (near) stroll(); }, 3200);
 
+  /* ---------- the main office ---------- */
+
+  async function speak(s, text, ms) {
+    s.speech = text;
+    if (!s.away) quiet(s);
+    await wait(ms);
+    if (s.speech === text) s.speech = '';
+    if (!s.away) quiet(s);
+  }
+  let telling = 0;
+  // The host says something to the second chief, who answers. With all, that one takes the lift down and tells everybody.
+  async function announce(text, reply, all = false) {
+    const mine = ++telling;
+    const boss = seats.get(host[0]);
+    const chief = seats.get(chiefs[1][0]);
+    const long = Math.min(7000, 2200 + text.length * 45);
+    if (chief.away) goHome(chief);
+    look(host[0]);
+    speak(boss, text, long + 1500);
+    await wait(long);
+    if (mine !== telling) return;
+    await speak(chief, reply, 1900);
+    if (!all || mine !== telling) return;
+    const answer = async () => {
+      const crowd = bots.map(([id]) => seats.get(id)).filter((s) => !s.away);
+      for (const [i, s] of crowd.entries()) setTimeout(() => speak(s, ['Opo!', 'Sige po!', 'Noted!', 'Gagawin na!'][i % 4], 2000), i * 90);
+      await wait(crowd.length * 90 + 2000);
+    };
+    if (chief.state === 'working' || calm.matches || document.hidden) { await answer(); return; }
+    const still = getUp(chief);
+    const guest = await leave(chief, still, HALL);
+    if (!guest) return;
+    if (scrollY > root.offsetTop - innerHeight) root.querySelector('.main').scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const words = guest.querySelector('.bubble');
+    words.textContent = text;
+    await wait(long);
+    words.textContent = '';
+    await answer();
+    await comeBack(chief, still, HALL);
+  }
+
   // A drone brings the work from one desk to another.
   function pass(from, to, delay = 0) {
     if (calm.matches) return;
@@ -257,5 +316,5 @@ export function createOffice(root, host, bots, pick, won) {
     ctx.fillRect(0, 0, 360, 226);
     ctx.drawImage(picture, (360 - w) / 2, (226 - h) / 2, w, h);
   }
-  return { set, pass, look, show };
+  return { set, pass, look, show, announce };
 }

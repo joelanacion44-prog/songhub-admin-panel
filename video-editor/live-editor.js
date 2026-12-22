@@ -1,0 +1,594 @@
+// The live editor: the video, its timeline and nine cursors that show what the bots are changing. The project itself is in the real editor,
+// which runs out of sight (studio.js); this page draws what is in it and passes on what is asked.
+import { setText, textOf } from './captions.js';
+import { robot, toneOf } from './crew.js';
+import { drawFrame } from './draw.js';
+import { splitPost } from './graph.js';
+import { createTeller } from './live.js';
+import { studyVideo } from './mimic.js';
+import { preset } from './mine.js';
+import { MOOD_NAMES } from './music.js';
+import { CREW, ownerOf, runCrew } from './nine.js';
+import { readableStyle } from './plan.js';
+import { openPublish } from './publish.js';
+import { RECIPES } from './recipes.js';
+import * as store from './store.js';
+import { onLive } from './studio.js';
+import { loadFont, styleOf } from './styles.js';
+import { lengthOf, remap, splitAt, startOf, totalOf } from './timeline.js';
+
+const $ = (id) => document.getElementById(id);
+const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
+const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const PASSWORD = 'editor-password';
+
+/* ---------- what to edit, and how ---------- */
+
+let files = [];
+let saved = false; // go on with the saved project
+let recipe = RECIPES[0];
+let copied = null; // the recipe measured from another video
+let backFile = null;
+const hasSaved = store.read('project').then((p) => Boolean(p?.clips?.length), () => false);
+hasSaved.then((there) => { $('resume').hidden = !there; });
+$('track').append(...MOOD_NAMES.map(([id, name]) => new Option(name, id)));
+preset($('aspect'), 'shape');
+
+function showPicked() {
+  $('picked').replaceChildren(...(saved ? ['Ang huling project'] : files.map((f) => f.name)).map((name) => make('li', '', name)));
+  $('go').disabled = !saved && !files.length;
+  $('pick').className = $('go').disabled ? 'primary' : '';
+  $('beginSay').textContent = '';
+}
+$('pick').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', () => {
+  if ($('file').files.length) { files = [...$('file').files]; saved = false; }
+  $('file').value = '';
+  showPicked();
+});
+$('resume').addEventListener('click', () => { saved = true; files = []; showPicked(); });
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const dropped = [...e.dataTransfer.files].filter((f) => /^(video|image)\//.test(f.type));
+  if ($('begin').hidden || !dropped.length) return;
+  files = dropped;
+  saved = false;
+  showPicked();
+});
+$('back').addEventListener('change', () => { if ($('back').value === 'image') $('backFile').click(); });
+$('backFile').addEventListener('change', () => { backFile = $('backFile').files[0] || backFile; if (!backFile) $('back').value = ''; });
+$('backFile').addEventListener('cancel', () => { if (!backFile) $('back').value = ''; });
+
+/* samples of the styles, drawn by the code that draws the video */
+const SAMPLE = [216, 270];
+const robotSheet = new Image();
+robotSheet.src = 'art/editor.webp';
+const footage = Object.assign(document.createElement('canvas'), { width: SAMPLE[0], height: SAMPLE[1] });
+const person = Object.assign(document.createElement('canvas'), { width: SAMPLE[0], height: SAMPLE[1] });
+function drawScene(time) {
+  const [w, h] = SAMPLE;
+  const ctx = footage.getContext('2d');
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#5aa6e8');
+  sky.addColorStop(0.62, '#ffd9a0');
+  sky.addColorStop(0.63, '#5f9a5b');
+  sky.addColorStop(1, '#3f7547');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+  [[0.02, 0.24, 0.34], [0.24, 0.16, 0.26], [0.68, 0.18, 0.38], [0.85, 0.2, 0.24]].forEach(([x, wide, tall], i) => {
+    ctx.fillStyle = ['#7f8fb8', '#a86f7e', '#6d7fae', '#b98a63'][i];
+    ctx.fillRect(x * w, (0.63 - tall) * h, wide * w, tall * h);
+  });
+  const own = person.getContext('2d');
+  own.clearRect(0, 0, w, h);
+  const pose = Math.floor(time * 3) % 2 ? 3 : 4;
+  own.drawImage(robotSheet, pose * 238, 0, 238, 343, w * 0.14, h * 0.24, w * 0.72, w * 0.72 * (343 / 238));
+  ctx.drawImage(person, 0, 0);
+}
+function drawRecipe(canvas, r, time) {
+  drawScene(time);
+  const look = styleOf(readableStyle(r.design, r.palette, []));
+  const words = ['ganito', 'ang', 'dating'].map((word, i) => ({ word, start: i * 0.7, end: (i + 1) * 0.7 }));
+  const beat = Math.max(0, 1 - ((time * 1.6) % 1) * 3);
+  const p = r.person;
+  drawFrame(canvas.getContext('2d'), {
+    el: footage, person, w: SAMPLE[0], h: SAMPLE[1], stamp: time, zoom: 1 + 0.12 * (r.moves?.includes('zoomIn') && r.quiet ? time / 5 : beat), elapsed: time, left: 9, index: 0, first: true, last: true,
+    clip: { id: r.id, in: 0, out: 9, speed: 1, fit: 'cover', fx: r.fx && time % 2.4 > 1.1 ? r.fx : '', ...(p && { cut: 'person', fill: p.fill, fillColor: p.colors?.[Math.floor(time) % p.colors.length], rim: p.rim, clones: p.clones }) },
+  }, {
+    overlays: [], captions: [words], look, time, total: 5, font: look.font, size: 9, position: 88, color: look.color, highlight: look.highlight, upper: look.upper, filter: r.filter || 'none',
+    brightness: r.tones?.[0] ?? 100, contrast: r.tones?.[1] ?? 100, saturate: r.tones?.[2] ?? 100, transition: 'none', transitionSeconds: 0.3, effect: r.effect || 'none', bar: r.bar || 'none', barColor: look.highlight,
+    introText: '', outroText: '', handle: '', logo: null,
+    texts: [{ text: r.words, start: 0, end: 9, y: r.hook === 'lower' ? 66 : r.behind ? 36 : 17, x: 50, size: r.hook === 'lower' ? 9 : 10, color: '#ffffff', kind: r.hook, behind: r.behind }],
+  });
+}
+const cards = new Map(); // recipe -> its canvas
+function renderRecipes() {
+  const list = [...(copied ? [copied] : []), ...RECIPES];
+  cards.clear();
+  $('recipes').replaceChildren(...list.map((r) => {
+    const card = Object.assign(make('button'), { type: 'button' });
+    const canvas = Object.assign(document.createElement('canvas'), { width: SAMPLE[0], height: SAMPLE[1] });
+    card.setAttribute('role', 'radio');
+    card.setAttribute('aria-checked', r === recipe);
+    card.dataset.recipe = r.id;
+    card.append(canvas, make('strong', '', r.name), make('small', '', r.about));
+    card.addEventListener('click', () => { recipe = r; for (const other of $('recipes').children) other.setAttribute('aria-checked', other === card); });
+    card.addEventListener('pointerenter', () => { hovered = r; });
+    card.addEventListener('pointerleave', () => { if (hovered === r) hovered = null; });
+    cards.set(r, canvas);
+    return card;
+  }));
+  const fonts = [...new Set(list.map((r) => styleOf(readableStyle(r.design, r.palette, [])).font))];
+  Promise.all([robotSheet.decode(), ...fonts.map((f) => loadFont(f))]).catch(() => {}).then(() => { for (const [r, canvas] of cards) drawRecipe(canvas, r, 1.62); });
+}
+let hovered = null;
+setInterval(() => {
+  if ($('begin').hidden || document.hidden || calm.matches || !robotSheet.complete) return;
+  for (const r of new Set([recipe, hovered])) if (cards.has(r)) drawRecipe(cards.get(r), r, (performance.now() / 1000) % 5);
+}, 80);
+renderRecipes();
+
+$('copy').addEventListener('click', () => $('copyFile').click());
+$('copyFile').addEventListener('change', async () => {
+  const file = $('copyFile').files[0];
+  $('copyFile').value = '';
+  if (!file) return;
+  $('copy').disabled = true;
+  $('copyPart').hidden = false;
+  $('copySay').textContent = 'Pinapanood ang video at sinusukat ang edit…';
+  try {
+    const { recipe: made, found } = await studyVideo(file, (part) => { $('copyPart').value = part; });
+    copied = recipe = made;
+    $('aspect').value = made.aspect;
+    renderRecipes();
+    $('copyFound').replaceChildren(...found.map((text) => make('li', '', text)));
+    $('copySay').textContent = 'Handa na ang istilong ito at napili na. Hindi nasusukat ang font at mga drawing, kaya bagay na kapalit ang gagamitin.';
+  } catch (error) { $('copySay').textContent = error.message; }
+  $('copy').disabled = false;
+  $('copyPart').hidden = true;
+});
+
+function passwordReady() {
+  if (sessionStorage.getItem(PASSWORD)) return true;
+  const dialog = $('passwordDialog');
+  return new Promise((resolve) => {
+    dialog.returnValue = '';
+    dialog.addEventListener('close', () => {
+      const ok = dialog.returnValue === 'ok' && $('password').value !== '';
+      if (ok) sessionStorage.setItem(PASSWORD, $('password').value);
+      resolve(ok);
+    }, { once: true });
+    dialog.showModal();
+  });
+}
+
+/* ---------- the nine bots ---------- */
+
+const crew = new Map(); // id -> { chip, line, cursor, say, state }
+for (const bot of CREW) {
+  const chip = Object.assign(make('button'), { type: 'button' });
+  const face = make('span', 'bot');
+  face.innerHTML = robot(bot.face);
+  const line = make('small');
+  chip.append(face, make('strong', '', bot.name), line);
+  chip.title = bot.about;
+  chip.style.setProperty('--tone', toneOf(bot.face));
+  const item = make('li');
+  item.append(chip);
+  $('crew').append(item);
+  const cursor = make('div', 'cursor');
+  cursor.style.setProperty('--tone', toneOf(bot.face));
+  cursor.innerHTML = `<svg viewBox="0 0 22 26" aria-hidden="true"><path d="M2 2l5 21 5-8 9-2z"/></svg><span>${bot.name}</span>`;
+  $('cursors').append(cursor);
+  const entry = { ...bot, chip, line, cursor, state: '', at: { lane: bot.lane, time: 0 } };
+  crew.set(bot.id, entry);
+  chip.addEventListener('click', () => { only = only === bot.id ? '' : bot.id; showLog(); });
+}
+let only = ''; // the bot whose lines are shown
+const notes = [];
+function showLog() {
+  for (const [id, { chip }] of crew) chip.setAttribute('aria-pressed', id === only);
+  $('log').replaceChildren(...notes.filter((n) => !only || n.bot === only).slice(-80).reverse().map(({ bot, text, time }) => {
+    const li = make('li');
+    li.style.setProperty('--tone', toneOf(crew.get(bot).face));
+    li.append(make('strong', '', crew.get(bot).name), ` ${text}`);
+    if (time === undefined) return li;
+    const jump = Object.assign(make('button', '', clock(time)), { type: 'button' });
+    jump.setAttribute('aria-label', `Tingnan sa ${clock(time)}`);
+    jump.addEventListener('click', () => { follow = false; ed.player.pause(); ed.player.seek(Math.min(time + 0.3, ed.player.duration - 0.05)); });
+    li.append(jump);
+    return li;
+  }));
+}
+const teller = createTeller();
+function setState(bot, state, text) {
+  const entry = crew.get(bot);
+  entry.state = state;
+  entry.chip.dataset.state = state;
+  entry.line.textContent = text;
+  entry.cursor.classList.toggle('on', state === 'work');
+  if (state === 'work') {
+    $('now').textContent = `${entry.name}: ${text}`;
+    if (Date.now() - (entry.told || 0) > 1200) { entry.told = Date.now(); teller.work(`live-${bot}`, text, 0, ed?.canvas); }
+  } else if (state === 'done') teller.done(`live-${bot}`, text);
+}
+
+/* ---------- the picture and the timeline ---------- */
+
+let ed = null; // the editor behind the page
+let desk = null; // what onLive gives
+let follow = true; // the preview shows what is being changed
+let running = null; // stops the bots
+let chosen = null; // { lane, id } what is selected
+let origin = null; // the project before the bots, to try another style
+let heard = null; // { clips, captions } just after the captions were made
+let silent = false;
+const LANES = [
+  ['clips', 'Clips'], ['camera', 'Camera'], ['graphics', 'Graphics'], ['captions', 'Captions'], ['effects', 'Effects'], ['sounds', 'Tunog'], ['music', 'Musika'],
+];
+const rows = new Map();
+for (const [id, name] of LANES) {
+  const row = make('div', `lane ${id}`);
+  const track = make('div', 'track-line');
+  row.append(make('span', '', name), track);
+  rows.set(id, track);
+  $('lanes').append(row);
+}
+const needle = make('i', 'needle');
+$('lanes').append(needle);
+const LABEL = 78;
+let scale = 20; // pixels for a second
+const xOf = (time) => LABEL + time * scale;
+
+function bar(lane, start, end, text, id, className = '') {
+  const el = Object.assign(make('button', className, text), { type: 'button', tabIndex: -1 });
+  el.style.left = `${start * scale}px`;
+  el.style.width = `${Math.max(5, (end - start) * scale - 2)}px`;
+  el.dataset.id = id;
+  el.dataset.lane = lane;
+  if (chosen?.lane === lane && chosen.id === String(id)) el.setAttribute('aria-pressed', 'true');
+  return el;
+}
+const EFFECTS = { vignette: 'Madilim na gilid', cinema: 'Pang-sine', scan: 'Lumang TV', grain: 'Butil', light: 'Tagas ng ilaw', glitch: 'Glitch', vhs: 'VHS', echo: 'Bakas' };
+let queued = false;
+function renderTimeline() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    if (!ed) return;
+    const { clips, captions, texts, sounds, overlays } = ed;
+    const total = totalOf(clips);
+    scale = Math.max(9, ($('time').clientWidth - LABEL - 8) / Math.max(1, total));
+    $('lanes').style.width = `${LABEL + total * scale + 8}px`;
+    let from = 0;
+    const camera = [];
+    rows.get('clips').replaceChildren(...clips.map((c, i) => {
+      const [start, end] = [from, from + lengthOf(c)];
+      from = end;
+      const el = bar('clips', start, end, '', c.id, [c.cut === 'person' && 'cut-out', i && c.transition !== 'none' && (c.transition || ed.value('transition') !== 'none') && 'moved'].filter(Boolean).join(' '));
+      el.style.backgroundImage = `url("${ed.sources.get(c.src).thumb}")`;
+      el.setAttribute('aria-label', `Clip ${i + 1}`);
+      const keys = (c.keys || []).filter((k) => k.t >= c.in && k.t <= c.out && (k.zoom > 1.01 || k.angle));
+      if (keys.length) camera.push(bar('camera', start + (keys[0].t - c.in) / c.speed, start + (keys.at(-1).t - c.in) / c.speed + 0.15, '', c.id));
+      else if (c.zoom > 1) camera.push(bar('camera', start, end, '', c.id, 'soft'));
+      if (c.speed !== 1) el.textContent = `${Number(c.speed.toFixed(1))}x`;
+      return el;
+    }));
+    rows.get('camera').replaceChildren(...camera);
+    rows.get('graphics').replaceChildren(...texts.map((t, i) => bar('graphics', t.start, t.end, t.text.split('\n').join(' '), i, t.behind ? 'behind' : '')), ...overlays.map((o) => bar('overlays', o.start, o.end, 'Larawan', o.id)));
+    rows.get('captions').replaceChildren(...captions.map((c, i) => bar('captions', c[0].start, c.at(-1).end, textOf(c), i)));
+    const look = [EFFECTS[ed.value('effect')], ed.value('filter') !== 'none' && 'Filter', ed.value('brightness') !== '100' && 'Liwanag'].filter(Boolean).join(', ');
+    from = 0;
+    const flashes = clips.flatMap((c) => { const start = from; from += lengthOf(c); return c.fx ? [bar('clips', start, from, '', c.id, 'fx')] : []; });
+    rows.get('effects').replaceChildren(...(look ? [bar('effects', 0, total, look, 'all')] : []), ...flashes);
+    rows.get('sounds').replaceChildren(...sounds.map((s) => bar('sounds', s.start, s.start + 0.5, s.name, s.id)));
+    rows.get('music').replaceChildren(...(ed.music ? [bar('music', 0, total, ed.music.name, 'music')] : []));
+    $('undo').disabled = Boolean(running) || !ed.canUndo;
+    $('redo').disabled = Boolean(running) || !ed.canRedo;
+  });
+}
+addEventListener('resize', renderTimeline);
+
+const picture = $('picture').getContext('2d');
+function mirror() {
+  requestAnimationFrame(mirror);
+  if (!ed) return;
+  const from = ed.canvas.exporting || ed.canvas;
+  const { canvas } = picture;
+  if (canvas.width !== from.width || canvas.height !== from.height) Object.assign(canvas, { width: from.width, height: from.height });
+  if (from.width) picture.drawImage(from, 0, 0);
+  const { time, duration, playing } = ed.player;
+  $('clock').textContent = `${clock(time)} / ${clock(duration)}`;
+  $('play').textContent = playing ? '❚❚' : '▶';
+  const x = xOf(time);
+  needle.style.transform = `translateX(${x}px)`;
+  if (playing) { const box = $('time'); if (x < box.scrollLeft + LABEL + 20 || x > box.scrollLeft + box.clientWidth - 40) box.scrollLeft = x - box.clientWidth / 2; }
+}
+requestAnimationFrame(mirror);
+
+/* ---------- cursors ---------- */
+
+const stage = $('stage');
+function spotOf(place) {
+  const home = stage.getBoundingClientRect();
+  if (place.lane) {
+    const box = $('time');
+    const x = xOf(place.time || 0);
+    if (x < box.scrollLeft + LABEL || x > box.scrollLeft + box.clientWidth - 30) box.scrollLeft = x - box.clientWidth / 2;
+    const row = rows.get(place.lane).getBoundingClientRect();
+    return [box.getBoundingClientRect().left - home.left + x - box.scrollLeft + 4, row.top - home.top + row.height * 0.55];
+  }
+  const view = picture.canvas.getBoundingClientRect(); // the picture is in the middle of it, as large as it fits
+  const fit = Math.min(view.width / picture.canvas.width, view.height / picture.canvas.height);
+  const [w, h] = [picture.canvas.width * fit, picture.canvas.height * fit];
+  return [view.left - home.left + (view.width - w) / 2 + (w * place.x) / 100, view.top - home.top + (view.height - h) / 2 + (h * place.y) / 100];
+}
+function put(cursor, [x, y]) {
+  cursor.style.transform = `translate(${Math.min(stage.clientWidth - 24, Math.max(0, x))}px,${y}px)`;
+  cursor.classList.toggle('flip', x > stage.clientWidth - 150); // the name must stay on the page
+}
+let looked = 0;
+async function go(bot, place) {
+  const entry = crew.get(bot);
+  entry.at = place;
+  put(entry.cursor, spotOf(place));
+  if (follow && !ed.player.playing && place.time !== undefined && Date.now() - looked > 700) {
+    looked = Date.now();
+    ed.player.seek(Math.min(place.time + 0.25, Math.max(0, ed.player.duration - 0.05)));
+  }
+  await pause(calm.matches ? 40 : 430);
+  entry.cursor.classList.remove('press');
+  void entry.cursor.offsetWidth; // starts the animation again
+  entry.cursor.classList.add('press');
+  await pause(calm.matches ? 10 : 90);
+}
+function rest() { // back to the row at the bottom
+  const home = stage.getBoundingClientRect();
+  for (const { chip, cursor } of crew.values()) {
+    const box = chip.getBoundingClientRect();
+    cursor.classList.remove('on');
+    put(cursor, [box.left - home.left + box.width / 2, box.top - home.top]);
+  }
+}
+
+/* ---------- a session ---------- */
+
+const PLAIN = { filter: 'none', effect: 'none', brightness: 100, contrast: 100, saturate: 100, transition: 'none', bar: 'none' };
+const say = (text) => { $('now').textContent = text; };
+async function letThemWork() {
+  running = new AbortController();
+  $('stop').hidden = false;
+  $('finish').hidden = true;
+  $('planList').replaceChildren();
+  $('leave').hidden = true;
+  follow = true;
+  rest();
+  let result = null;
+  try {
+    desk.fresh();
+    if ($('back').value === 'image' && backFile) await ed.keepBackdrop(backFile);
+    ed.set(PLAIN);
+    const stop = running;
+    result = await runCrew(ed, {
+      recipe, music: $('track').value, aspect: $('aspect').value, title: $('title').value.trim(), background: $('back').value === 'image' && !backFile ? '' : $('back').value, silent,
+    }, {
+      go,
+      state: setState,
+      log: (bot, text, time) => { notes.push({ bot, text, time }); showLog(); },
+      plan: (lines) => $('planList').replaceChildren(...lines.map((text) => make('li', '', text))),
+      heard: (clips, captions) => { heard = { clips, captions }; },
+      fail: () => stop.abort(),
+    }, stop.signal);
+    silent = result.silent;
+    say(`Tapos na: ${clock(result.before)} naging ${clock(result.after)}`);
+    ed.player.seek(Math.min(1, ed.player.duration / 2));
+  } catch (error) {
+    console.warn(error);
+    if (running.signal.aborted && error.name === 'AbortError') error = { stopped: true };
+    if (error.status === 401) sessionStorage.removeItem(PASSWORD);
+    say(error.stopped ? 'Itinigil. Nanatili ang mga natapos na.' : `Hindi natapos: ${error instanceof TypeError && /fetch/i.test(error.message) ? 'Hindi maabot ang server. I-check ang internet.' : error.message}`);
+    for (const [id, { state }] of crew) if (['work', 'wait'].includes(state)) setState(id, 'skip', 'Itinigil');
+  }
+  ed.signal = null;
+  teller.end(result ? '' : 'Hindi natapos ang Live editor.');
+  running = null;
+  rest();
+  $('stop').hidden = true;
+  $('finish').hidden = false;
+  $('leave').hidden = false;
+  renderTimeline();
+}
+$('stop').addEventListener('click', () => running?.abort());
+
+$('go').addEventListener('click', async () => {
+  if (!await passwordReady()) return;
+  if (!saved && await hasSaved && !confirm('May naka-save kang project sa Editor. Mapapalitan iyon ng video na ito. Ituloy?')) return;
+  if (!saved) await store.erase().catch(() => {});
+  $('begin').hidden = true;
+  stage.hidden = false;
+  document.body.classList.add('working');
+  scrollTo(0, 0);
+  for (const { id } of CREW) setState(id, 'wait', 'Naghihintay');
+  rest();
+  const session = new AbortController();
+  try {
+    await onLive(saved ? { saved } : { files }, sessionStorage.getItem(PASSWORD), session.signal, async (made) => {
+      desk = made;
+      ed = made.ed;
+      ed.changed = renderTimeline;
+      origin = { clips: ed.clips, captions: ed.captions, texts: ed.texts, sounds: ed.sounds, overlays: ed.overlays };
+      renderTimeline();
+      await letThemWork();
+      await new Promise(() => {}); // the editor stays open until the page is left
+    });
+  } catch (error) {
+    console.warn(error);
+    say(error.message);
+    $('leave').hidden = false;
+  }
+});
+$('leave').addEventListener('click', () => location.reload());
+
+$('again').addEventListener('click', () => {
+  ed.player.pause();
+  $('begin').hidden = false;
+  stage.hidden = true;
+  document.body.classList.remove('working');
+  $('go').hidden = true;
+  $('redoStyle')?.remove();
+  const start = Object.assign(make('button', 'primary', 'Gamitin ang istilong ito'), { id: 'redoStyle', type: 'button' });
+  document.querySelector('.begin-head').hidden = true;
+  $('go').after(start);
+  start.addEventListener('click', async () => {
+    if (!await passwordReady()) return;
+    $('begin').hidden = true;
+    stage.hidden = false;
+    document.body.classList.add('working');
+    scrollTo(0, 0);
+    // The captions go back to where they were said, so they do not have to be made again.
+    const captions = origin.captions.length || !heard ? origin.captions : remap(heard.clips, origin.clips, heard.captions);
+    if (ed.music?.made) ed.removeMusic();
+    ed.setClips(origin.clips, 0);
+    ed.put({ ...origin, captions });
+    notes.length = 0;
+    chosen = null;
+    showLog();
+    await letThemWork();
+  });
+});
+
+/* ---------- the owner edits too ---------- */
+
+$('play').addEventListener('click', async () => {
+  if (ed.player.playing) return ed.player.pause();
+  follow = false;
+  try { await ed.setupAudio(); await ed.player.play(); } catch (error) { console.warn(error); say('Hindi ma-play ang clip. Subukan ulit.'); }
+  return undefined;
+});
+function choose(lane, id) {
+  chosen = lane ? { lane, id } : null;
+  $('remove').disabled = !chosen || Boolean(running) || ['effects', 'camera'].includes(lane) && id === 'all';
+  const text = lane === 'graphics' ? ed.texts[id]?.text : lane === 'captions' && ed.captions[id] ? textOf(ed.captions[id]) : null;
+  $('words').hidden = text === null || text === undefined || Boolean(running);
+  if (!$('words').hidden) $('words').value = text.split('\n').join(' | ');
+  renderTimeline();
+}
+$('time').addEventListener('click', (e) => {
+  if (!ed) return;
+  follow = false;
+  const box = $('lanes').getBoundingClientRect();
+  if (e.clientX - $('time').getBoundingClientRect().left > LABEL) { ed.player.pause(); ed.player.seek(Math.max(0, (e.clientX - box.left - LABEL) / scale)); }
+  const hit = e.target.closest('[data-lane]');
+  choose(hit?.dataset.lane, hit?.dataset.id);
+});
+$('time').addEventListener('keydown', (e) => {
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!step || !ed) return;
+  e.preventDefault();
+  follow = false;
+  ed.player.seek(ed.player.time + step * (e.shiftKey ? 5 : 0.5));
+});
+$('split').addEventListener('click', () => {
+  if (running) return say('Hintayin munang matapos ang mga bot, o itigil sila.');
+  const next = splitAt(ed.clips, ed.player.time, ed.newId());
+  if (next === ed.clips) return say('Ilipat muna ang linya sa loob ng clip bago hatiin.');
+  ed.setClips(next.map((c) => (ed.clips.some((o) => o.id === c.id) ? c : { ...c, transition: 'none' })), ed.player.time);
+  return say('Nahati ang clip.');
+});
+$('remove').addEventListener('click', () => {
+  if (running || !chosen) return;
+  const { lane, id } = chosen;
+  if (lane === 'clips' || lane === 'camera') {
+    if (lane === 'camera') ed.setClips(ed.clips.map((c) => (c.id === id ? { ...c, keys: [], zoom: 1 } : c)));
+    else if (ed.clips.length === 1) return void say('Kailangan ng kahit isang clip.');
+    else ed.setClips(ed.clips.filter((c) => c.id !== id), startOf(ed.clips, ed.clips.findIndex((c) => c.id === id)));
+  } else if (lane === 'graphics') ed.put({ texts: ed.texts.filter((_, i) => i !== Number(id)) });
+  else if (lane === 'captions') ed.put({ captions: ed.captions.filter((_, i) => i !== Number(id)) });
+  else if (lane === 'sounds') ed.put({ sounds: ed.sounds.filter((s) => s.id !== id) });
+  else if (lane === 'overlays') ed.put({ overlays: ed.overlays.filter((o) => o.id !== id) });
+  else if (lane === 'music') ed.removeMusic();
+  else if (lane === 'effects') ed.set(PLAIN);
+  choose(null);
+  say('Nabura. Mababawi ito sa Undo.');
+});
+$('words').addEventListener('change', () => {
+  const value = $('words').value.trim();
+  if (!chosen || !value) return;
+  const i = Number(chosen.id);
+  if (chosen.lane === 'graphics') ed.put({ texts: ed.texts.map((t, n) => (n === i ? { ...t, text: value.split('|').map((l) => l.trim()).join('\n') } : t)) });
+  else ed.put({ captions: ed.captions.map((c, n) => (n === i ? setText(c, value) : c)) });
+  say('Napalitan ang text.');
+});
+$('undo').addEventListener('click', () => { ed.undo(); choose(null); });
+$('redo').addEventListener('click', () => { ed.redo(); choose(null); });
+
+async function busily(text, work) {
+  if (running) return;
+  running = new AbortController();
+  ed.player.pause();
+  say(text);
+  for (const el of $('finish').querySelectorAll('button')) el.disabled = true;
+  try { await work(); } catch (error) { console.warn(error); say(error.message); } finally {
+    running = null;
+    for (const el of $('finish').querySelectorAll('button')) el.disabled = false;
+    $('exportPart').hidden = true;
+    renderTimeline();
+  }
+}
+$('order').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const wish = $('wish').value.trim();
+  if (!wish) return say('Isulat muna ang gusto mong baguhin.');
+  if (!await passwordReady()) return undefined;
+  return busily('Planner: iniisip ang gagawin', async () => {
+    setState('plan', 'work', 'Iniisip ang gagawin');
+    put(crew.get('plan').cursor, spotOf({ x: 50, y: 40 }));
+    const did = await desk.revise(wish).finally(() => setState('plan', 'done', 'Nakabantay'));
+    for (const text of did) { // each bot shows its part
+      const bot = ownerOf(text);
+      setState(bot, 'work', text);
+      await go(bot, bot === 'plan' ? { x: 50, y: 40 } : { lane: crew.get(bot).lane, time: ed.player.time });
+      notes.push({ bot, text });
+      setState(bot, 'done', text);
+    }
+    showLog();
+    rest();
+    $('wish').value = '';
+    say('Tapos na ang ipinagawa mo. I-play para makita.');
+  });
+});
+
+let film = null; // { video, name }
+$('export').addEventListener('click', () => busily('Ini-export ang video', async () => {
+  $('exportPart').hidden = false;
+  film = await desk.export((part) => { $('exportPart').value = part; say(`Ini-export ang video, ${Math.round(part * 100)}%`); });
+  const thumb = await desk.thumbnail();
+  for (const id of ['getVideo', 'getThumb']) URL.revokeObjectURL($(id).href);
+  $('doneVideo').src = $('getVideo').href = URL.createObjectURL(film.video);
+  $('getVideo').download = film.name;
+  $('getThumb').hidden = !thumb;
+  if (thumb) { $('getThumb').href = $('doneVideo').poster = URL.createObjectURL(thumb); $('getThumb').download = 'thumbnail.jpg'; }
+  const file = new File([film.video], film.name, { type: film.video.type });
+  $('shareVideo').hidden = !navigator.canShare?.({ files: [file] });
+  $('shareVideo').onclick = () => navigator.share({ files: [file] }).catch(() => {});
+  $('doneSay').textContent = '';
+  say('Tapos na ang export.');
+  $('doneDialog').showModal();
+}));
+for (const [platform, name] of [['youtube', 'YouTube'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok']]) {
+  const button = Object.assign(make('button', '', name), { type: 'button' });
+  button.addEventListener('click', async () => {
+    if (!await passwordReady()) return;
+    $('doneSay').textContent = 'Isinusulat ang title at hashtags…';
+    const words = silent ? '' : await desk.post('tl').catch(() => '');
+    $('doneSay').textContent = '';
+    openPublish({ platform, video: film.video, name: film.name, ...splitPost(words), ready: passwordReady, done: () => { $('doneSay').textContent = `Na-post na sa ${name}.`; } });
+  });
+  $('postTo').append(button);
+}
+$('doneClose').addEventListener('click', () => { $('doneVideo').pause(); $('doneDialog').close(); });
+showPicked();

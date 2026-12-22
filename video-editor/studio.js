@@ -250,3 +250,46 @@ export const onBench = (source, password, onView, signal, work) => backstage(sig
     saved: () => pause(SAVED),
   });
 });
+
+// Opens files or the saved project and gives the editor itself to work({ ed, page, $, until, onExport }), for the live editor. It stays open until work is done.
+export const onLive = (source, password, signal, work) => backstage(signal, async (page, $, until) => {
+  const view = page.defaultView;
+  if (source.saved) {
+    await until(() => !$('resume').hidden);
+    $('resume').click();
+  } else {
+    const files = new view.DataTransfer();
+    source.files.forEach((file) => files.items.add(file));
+    $('file').files = files.files;
+    $('file').dispatchEvent(new view.Event('change'));
+  }
+  await until(() => idle(page));
+  $('password').value = password;
+  const fresh = () => { $('status').textContent = ''; $('status').classList.remove('bad'); }; // an old problem must not stop the next step
+  return work({
+    ed: view.studio, $, fresh,
+    say: () => $('status').textContent,
+    async revise(wish) {
+      fresh();
+      $('revised').replaceChildren();
+      $('wish').value = wish;
+      $('revise').click();
+      await until(() => idle(page) && $('revised').children.length > 0);
+      return [...$('revised').children].map((li) => li.textContent);
+    },
+    async export(onPart) {
+      fresh();
+      $('download').hidden = true;
+      $('export').click();
+      await until(() => { onPart(Number($('progress').value) || 0); return !$('download').hidden && idle(page); });
+      return { video: await take($('download')), name: $('download').download };
+    },
+    async post(to) {
+      fresh();
+      if (!$('postText').value.trim()) { $(to === 'en' ? 'postEnglish' : 'postTagalog').click(); await until(() => idle(page) && $('postText').value.trim() !== ''); }
+      return $('postText').value;
+    },
+    thumbnail: () => take($('thumbDownload')),
+    saved: () => pause(SAVED),
+  });
+});

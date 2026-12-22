@@ -42,6 +42,27 @@ export function findBeat(samples, rate) {
   return { period: phase.lag / 100, first: phase.from / 100 };
 }
 
+// Cuts footage into slices of `beats` beats, each with the next speed of `speeds`, so every cut falls on a beat. The leftover end of a clip is dropped.
+export function slice(clips, { period, first }, beats, speeds, newId) {
+  const out = [];
+  let lead = first % period; // the first slice also covers the time before the first beat
+  for (const clip of clips) {
+    let at = clip.in;
+    for (let n = 0; ; n++) {
+      const speed = clip.kind === 'image' ? 1 : speeds[out.length % speeds.length];
+      const seconds = beats * period + lead;
+      const room = clip.kind === 'image' ? (n ? 0 : Infinity) : (clip.out - at) / speed;
+      const length = Math.min(seconds, n ? room : Math.max(period, Math.floor((room - lead) / period) * period + lead));
+      if (n && room < seconds - 0.001) break;
+      if (length > room + 0.001) { if (!n) out.push({ ...clip }); break; }
+      out.push({ ...clip, id: n ? newId() : clip.id, in: at, out: at + length * speed, speed, transition: out.length ? 'none' : clip.transition });
+      lead = 0;
+      at += length * speed;
+    }
+  }
+  return out;
+}
+
 // Shortens clips (and stretches photos) so every cut falls on a beat. A clip that is too short keeps fewer beats.
 export function onBeat(clips, { period, first }, beats) {
   let lead = first; // the first clip also covers the time before the first beat

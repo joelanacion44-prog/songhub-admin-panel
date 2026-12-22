@@ -1,5 +1,6 @@
 import { captionAt } from './captions.js';
 import { cutOut } from './cutout.js';
+import { drawGraphic, isGraphic } from './graphics.js';
 import { fontOf } from './styles.js';
 import { boxOf } from './overlays.js';
 import { poseAt } from './timeline.js';
@@ -159,6 +160,11 @@ export function drawSample(ctx, look, line) {
 
 // Draws one timed text with its own way of appearing.
 function drawText(ctx, s, t) {
+  if (isGraphic(t.kind)) {
+    const spot = drawGraphic(ctx, s, t);
+    s.spots?.push({ t, ...spot });
+    return;
+  }
   const { width, height } = ctx.canvas;
   const size = (Math.min(width, height) * t.size) / 100;
   const y = (height * t.y) / 100;
@@ -233,6 +239,7 @@ const surface = () => document.createElement('canvas').getContext('2d');
 const tiny = surface();
 const layer = surface();
 const mask = surface();
+const tint = surface();
 
 // The colours of one clip; the filter in Itsura goes over the whole video.
 function colourOf({ look, light = 100, contrast = 100, color = 100, warm = 0 }) {
@@ -326,6 +333,29 @@ function maskPath(ctx, shape, w, h, size) {
   ctx.fill();
 }
 
+// The person, with a line around it like a paper sticker when the clip asks for one.
+function figure(ctx, el, m, fill, pose) {
+  const { rim } = m.clip;
+  if (rim) {
+    const scale = 480 / Math.max(el.width, el.height); // the line does not need more detail
+    tint.canvas.width = Math.round(el.width * scale);
+    tint.canvas.height = Math.round(el.height * scale);
+    tint.drawImage(el, 0, 0, tint.canvas.width, tint.canvas.height);
+    tint.globalCompositeOperation = 'source-in';
+    tint.fillStyle = rim;
+    tint.fillRect(0, 0, tint.canvas.width, tint.canvas.height);
+    const wide = Math.min(ctx.canvas.width, ctx.canvas.height) * 0.014;
+    const plain = { ...m, clip: { rotate: m.clip.rotate, flip: m.clip.flip } };
+    for (let i = 0; i < 12; i++) {
+      ctx.save();
+      ctx.translate(Math.cos((i * Math.PI) / 6) * wide, Math.sin((i * Math.PI) / 6) * wide);
+      place(ctx, tint.canvas, plain, fill, pose);
+      ctx.restore();
+    }
+  }
+  place(ctx, el, m, fill, pose);
+}
+
 function drawMedia(ctx, m, s) {
   const { width, height } = ctx.canvas;
   const { clip } = m;
@@ -334,11 +364,21 @@ function drawMedia(ctx, m, s) {
   const fill = clip.fit !== 'blur';
   const el = clip.cut && clip.cut !== 'none' ? cutOut(m) : m.el;
   backdrop(ctx, m, s);
+  const alone = el !== m.el; // the person without the background
+  const paint = (target) => {
+    for (const side of alone && clip.clones ? [-1, 1] : []) {
+      target.save();
+      target.translate(side * width * 0.27, height * 0.04);
+      figure(target, el, m, fill, { ...pose, zoom: pose.zoom * 0.86 });
+      target.restore();
+    }
+    if (alone) figure(target, el, m, fill, pose); else place(target, el, m, fill, pose);
+  };
   const masked = clip.mask && clip.mask !== 'none';
   if (!masked) {
     ctx.save();
     ctx.globalAlpha *= pose.opacity;
-    place(ctx, el, m, fill, pose);
+    paint(ctx);
     ctx.restore();
     return;
   }
@@ -346,7 +386,7 @@ function drawMedia(ctx, m, s) {
     c.canvas.width = width; // also clears it
     c.canvas.height = height;
   }
-  place(layer, el, m, fill, pose);
+  paint(layer);
   const soft = ((clip.maskSoft || 0) / 100) * Math.min(width, height) * 0.4;
   if (soft) { // draw outside the canvas and keep only the blurred shadow
     mask.shadowColor = '#000000';
@@ -449,6 +489,22 @@ function drawEffect(ctx, name, time) {
     for (let y = 0; y < height; y += step * 2) ctx.fillRect(0, y, width, step);
     ctx.fillStyle = 'rgba(255,255,255,.07)';
     ctx.fillRect(0, ((time * 0.35) % 1.2 - 0.1) * height, width, height * 0.08);
+  } else if (name === 'glitch') {
+    drawGlitch(ctx, time, false);
+  } else if (name === 'vhs') {
+    splitColours(ctx, 0.004);
+    ctx.fillStyle = 'rgba(0,0,0,.18)';
+    const step = Math.max(3, Math.round(height / 300));
+    for (let y = 0; y < height; y += step * 2) ctx.fillRect(0, y, width, step);
+    copy.canvas.width = width;
+    copy.drawImage(ctx.canvas, 0, 0);
+    const band = ((time * 0.23) % 1.3 - 0.15) * height; // the line that rolls over an old tape
+    for (let i = 0; i < 10; i++) {
+      const y = band + i * height * 0.008;
+      if (y >= 0 && y < height * 0.99) ctx.drawImage(copy.canvas, 0, y, width, height * 0.008, (chance(Math.floor(time * 20), i) - 0.5) * width * 0.06, y, width, height * 0.008);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    for (let i = 0; i < 26; i++) ctx.fillRect(chance(Math.floor(time * 20), i + 9) * width, height * (0.955 + 0.04 * chance(i, Math.floor(time * 20))), width * 0.05 * chance(i, 3), Math.max(1, height * 0.0015));
   } else if (name === 'grain') {
     const frame = Math.floor(time * 15);
     for (let i = 0; i < 900; i++) {
@@ -465,6 +521,83 @@ function drawEffect(ctx, name, time) {
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, height);
   }
+}
+
+const trails = new WeakMap(); // drawing context -> { canvas, time }: what moved before
+// Leaves a fading trail behind everything that moves.
+function drawEcho(ctx, time) {
+  const { width, height } = ctx.canvas;
+  let trail = trails.get(ctx);
+  if (!trail) trails.set(ctx, trail = { ctx: surface(), time: -9 });
+  const { canvas } = trail.ctx;
+  if (canvas.width === width && canvas.height === height && Math.abs(time - trail.time) < 0.25) {
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    ctx.globalCompositeOperation = 'lighten';
+    ctx.drawImage(canvas, 0, 0);
+    ctx.restore();
+  }
+  canvas.width = width;
+  canvas.height = height;
+  trail.ctx.drawImage(ctx.canvas, 0, 0);
+  trail.time = time;
+}
+
+const copy = surface();
+const chance = (a, b) => Math.abs(Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1; // the same for the same frame
+// Pulls the colours apart by `shift` of the width.
+function splitColours(ctx, shift) {
+  const { width, height } = ctx.canvas;
+  for (const c of [copy, tint]) { c.canvas.width = width; c.canvas.height = height; }
+  copy.drawImage(ctx.canvas, 0, 0);
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, width, height);
+  for (const [color, side] of [['#ff0000', -1], ['#00ffff', 1]]) {
+    tint.globalCompositeOperation = 'copy';
+    tint.drawImage(copy.canvas, 0, 0);
+    tint.globalCompositeOperation = 'multiply';
+    tint.fillStyle = color;
+    tint.fillRect(0, 0, width, height);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(tint.canvas, side * shift * width, 0);
+    ctx.restore();
+  }
+}
+// always: for a clip that is all glitch; otherwise short bursts.
+function drawGlitch(ctx, time, always) {
+  const { width, height } = ctx.canvas;
+  const burst = always ? 1 : time % 2.4 > 2.12 ? 1 : 0;
+  const frame = Math.floor(time * 14);
+  splitColours(ctx, burst ? 0.006 + 0.016 * chance(frame, 1) : 0.0025);
+  if (!burst) return;
+  copy.canvas.width = width;
+  copy.drawImage(ctx.canvas, 0, 0);
+  for (let i = 0; i < 9; i++) {
+    const y = Math.floor(chance(frame, i + 2) * height);
+    const h = Math.max(2, Math.floor(chance(frame, i + 20) * height * 0.07));
+    ctx.drawImage(copy.canvas, 0, y, width, h, (chance(frame, i + 40) - 0.5) * width * 0.16, y, width, h);
+  }
+  ctx.fillStyle = `rgba(${frame % 2 ? '0,255,240' : '255,0,120'},.25)`;
+  ctx.fillRect(0, chance(frame, 70) * height, width, height * 0.012);
+}
+
+// Texts that stand behind the person: the text goes over the footage and the person goes over the text.
+function drawBehind(ctx, m, s, texts, filter) {
+  for (const t of texts) drawText(ctx, s, t);
+  const { clip } = m;
+  const person = cutOut(clip.cut === 'person' ? m : { ...m, clip: { ...clip, id: `${clip.id}+`, cut: 'person' } });
+  const sliding = !m.first && m.elapsed < s.transitionSeconds && (clip.transition || s.transition) !== 'none';
+  if (person === m.el || sliding) return; // without the AI model the text stays in front
+  layer.canvas.width = ctx.canvas.width;
+  layer.canvas.height = ctx.canvas.height;
+  const pose = poseAt(clip, clip.in + m.elapsed * clip.speed);
+  figure(layer, person, m, clip.fit !== 'blur', { ...pose, zoom: pose.zoom * m.zoom });
+  ctx.save();
+  ctx.globalAlpha = pose.opacity;
+  if (filter) ctx.filter = filter;
+  ctx.drawImage(layer.canvas, 0, 0);
+  ctx.restore();
 }
 
 const whole = surface();
@@ -511,6 +644,11 @@ export function drawFrame(ctx, media, s) {
     drawFootage(ctx, media, s);
     rememberEnding(ctx, media);
   }
+  const texts = s.texts.filter((t) => t.text.trim() && s.time >= t.start && s.time < t.end);
+  const behind = texts.filter((t) => t.behind);
+  if (behind.length) drawBehind(ctx, media, s, behind, filter);
+  if (media.clip.fx === 'echo' || s.effect === 'echo') drawEcho(ctx, s.time);
+  if (media.clip.fx === 'glitch') drawGlitch(ctx, s.time, true);
   drawEffect(ctx, s.effect, s.time);
   const main = s.overlays?.find((o) => o.main)?.main;
   if (main) splitScreen(ctx, main);
@@ -530,10 +668,7 @@ export function drawFrame(ctx, media, s) {
     drawBlock(ctx, s, s.introText, base * 0.105, height * 0.2, fade(0.3, s.introSeconds - s.time));
     ctx.globalAlpha = 1;
   }
-  for (const t of s.texts) {
-    if (!t.text.trim() || s.time < t.start || s.time >= t.end) continue;
-    drawText(ctx, s, t);
-  }
+  for (const t of texts) if (!t.behind) drawText(ctx, s, t);
   if (s.logo) {
     const w = (base * s.logo.size) / 100;
     const h = (w * s.logo.image.naturalHeight) / s.logo.image.naturalWidth;

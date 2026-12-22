@@ -34,6 +34,31 @@ export function splitAt(clips, time, newId, min = 0.1) {
   return [...clips.slice(0, at.index), ...keepFades(c, [{ ...c, out: at.source }, right]), ...clips.slice(at.index + 1)];
 }
 
+// Removes a stretch of the timeline. What is left stays in the same order; new pieces follow each other without a transition.
+export function dropRange(clips, from, to, newId) {
+  const known = new Set(clips.map((c) => c.id));
+  const cut = splitAt(splitAt(clips, to, newId(), 0.03), from, newId(), 0.03);
+  const kept = cut.filter((c, i) => { const middle = startOf(cut, i) + lengthOf(c) / 2; return middle < from || middle > to; });
+  return kept.length ? kept.map((c) => (known.has(c.id) ? c : { ...c, transition: 'none' })) : clips;
+}
+
+// The silent parts of a clip as [from, to] in seconds of its source; ranges are the parts with sound, from soundRanges().
+export function gapsOf(clip, ranges) {
+  const gaps = [];
+  let at = 0;
+  for (const [a, b] of [...ranges, [clip.out - clip.in, 0]]) {
+    if (a - at > 0.05) gaps.push([clip.in + at, clip.in + a]);
+    at = b;
+  }
+  return gaps;
+}
+
+// Where a moment of a source file is on the timeline, or null.
+export function timeOf(clips, src, source) {
+  const i = clips.findIndex((c) => c.src === src && source >= c.in - 0.001 && source <= c.out + 0.001);
+  return i < 0 ? null : startOf(clips, i) + Math.max(0, source - clips[i].in) / clips[i].speed;
+}
+
 // Returns a function that finds where a moment of the old timeline ended up, or null when it was cut.
 function placer(before, after) {
   return (time) => {

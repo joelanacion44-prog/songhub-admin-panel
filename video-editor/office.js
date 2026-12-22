@@ -53,7 +53,7 @@ const open = (bot, task = '') => (has ? `./#${new URLSearchParams({ bot, ...(tas
 /* ---------- memory of the office ---------- */
 
 const KEY = 'editor-office';
-let office = { goal: '', plan: [], results: {}, log: [], sign: '', wins: {} }; // plan: { bot, task }; results: bot -> { task, parts, at }
+let office = { goal: '', notice: null, plan: [], results: {}, log: [], sign: '', wins: {} }; // notice: { text, at }, the announcement; plan: { bot, task }; results: bot -> { task, parts, at }
 try { office = { ...office, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* nothing usable saved */ }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(office)); } catch { status('Hindi ma-save ang gawa ng mga bot sa browser na ito.', true); }
@@ -104,7 +104,7 @@ const working = new Map(); // bot -> what its bubble says
 let waitingNight = false; // something is in the queue of the cloud
 const nodeWork = new Map(); // the same for the node page, here or in the cloud
 let nodesHere = false; // the node page runs in this browser and uses the saved project
-const NODES_BUSY = 'Tumatakbo ang Nodes. Hintayin munang matapos.';
+const NODES_BUSY = 'Tumatakbo ang Nodes o ang Live editor. Hintayin munang matapos.';
 const atWork = () => new Map([...nodeWork, ...working]);
 const stamp = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 async function answer(bot, task, video, earlier) {
@@ -251,6 +251,26 @@ function renderPlan() {
 }
 const mark = (bot, text) => { progress.set(bot, text); renderPlan(); };
 $('goal').value = office.goal;
+function renderNotice() {
+  $('notice').hidden = !office.notice;
+  if (office.notice) { $('noticeText').textContent = office.notice.text; $('noticeTime').textContent = when(office.notice.at); }
+}
+$('noticeClear').addEventListener('click', () => { office.notice = null; save(); renderNotice(); });
+$('announce').addEventListener('click', () => {
+  const text = $('goal').value.trim();
+  if (!text) return status('Isulat muna ang announcement.', true);
+  office.notice = { text, at: Date.now() };
+  note('admin', `Announcement: ${text}`);
+  renderNotice();
+  if ($('aloud').checked && window.speechSynthesis) {
+    speechSynthesis.cancel();
+    const voices = speechSynthesis.getVoices();
+    const voice = voices.find((v) => /^(fil|tl)/i.test(v.lang)) || voices.find((v) => /^id/i.test(v.lang));
+    speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), voice ? { voice, lang: voice.lang } : { lang: $('language').value === 'en' ? 'en-US' : 'fil-PH' }));
+  }
+  return floor.announce(text, 'Opo, sasabihin ko sa lahat.', true);
+});
+renderNotice();
 $('makePlan').addEventListener('click', async () => {
   const goal = $('goal').value.trim();
   if (!goal) return status('Isulat muna ang gusto mong mangyari.', true);
@@ -260,8 +280,9 @@ $('makePlan').addEventListener('click', async () => {
   status('Nagpaplano ang Manager…');
   working.set('manager', 'Nagpaplano…');
   showFloor();
-  floor.look('manager');
+  floor.look('admin');
   try {
+    floor.announce(goal, 'Sige po, hahatiin ko.');
     const { steps } = await askBot({ bot: 'manager', task: goal, video: transcript.slice(0, 200) });
     Object.assign(office, { goal, plan: steps });
     progress.clear();
@@ -324,12 +345,12 @@ let cloud = 'Nag-e-edit kahit patay ang phone. Dito ipinapadala ang video.';
 // Everyone in the office: id -> [id, name, about, href, done, alert]
 let crew = new Map();
 const EDITING = ['edit', 'caption', 'revise', 'broll', 'music', 'sfx', 'translate'];
-const OTHERS = { manager: 'Manager', posting: 'Posting', night: '24/7', editor: 'Video Editor', export: 'Export', gen: 'AI Video' };
+const OTHERS = { admin: 'Admin', manager: 'Manager', posting: 'Posting', night: '24/7', editor: 'Video Editor', export: 'Export', gen: 'AI Video' };
 const nameOf = (id) => OTHERS[id] || (BOTS[id]?.name || EDITOR_BOTS[id][0]).replace(/ bot$/, '');
 const seatOf = (id) => [id, nameOf(id), JOBS[id]];
 const FRONT = ['gen', 'editor', 'export', 'edit', 'caption']; // where most of the work can be seen
-const floor = createOffice($('floor'), seatOf('manager'), [...FRONT, ...[...EDITING, ...Object.keys(WRITERS), 'seo', 'schedule', 'posting', 'night'].filter((id) => !FRONT.includes(id))].map(seatOf), (id) => {
-  if (id === 'manager') return $('goal').focus();
+const floor = createOffice($('floor'), seatOf('admin'), [seatOf('seo'), seatOf('manager')], [...FRONT, ...[...EDITING, ...Object.keys(WRITERS), 'schedule', 'posting', 'night'].filter((id) => !FRONT.includes(id))].map(seatOf), (id) => {
+  if (['admin', 'manager'].includes(id)) return $('goal').focus();
   if (id === 'gen' || id === 'editor' || id === 'export') return tapStudio(id);
   if (Object.hasOwn(BOTS, id)) return openDesk(id);
   const [, name, about, href] = crew.get(id);
@@ -881,16 +902,19 @@ setInterval(() => { if (waitingNight && !document.hidden) refreshNight(); }, 900
 
 /* ---------- the node page at work ---------- */
 
+let from = 'Nodes'; // which page is at work
 const embedded = window.parent !== window; // the minimized node page shows the office
 document.body.classList.toggle('embedded', embedded);
 listen({
   now({ type, say, part }) {
     const bot = BOT_OF[type];
-    const text = `${TYPES[type].name}: ${say}${part > 0 && !say.includes('%') ? ` ${Math.round(part * 100)}%` : ''}`;
+    const live = type.startsWith('live-'); // the nine bots of the live editor work side by side
+    from = live ? 'Live editor' : 'Nodes';
+    const text = `${live ? from : TYPES[type].name}: ${say}${part > 0 && !say.includes('%') ? ` ${Math.round(part * 100)}%` : ''}`;
     if (nodeWork.get(bot) === text) return;
     const next = !nodesHere || !nodeWork.has(bot);
     nodesHere = true;
-    nodeWork.clear();
+    if (!live) nodeWork.clear();
     nodeWork.set(bot, text);
     if (next) { showFloor(); if (embedded) floor.look(bot); } else { floor.set(bot, 'working', text); renderBoard(); }
   },
@@ -899,11 +923,14 @@ listen({
     floor.show(BOT_OF[message.type], message.small);
     message.small.close();
   },
-  done({ type, say }) { note(BOT_OF[type], `Nodes, ${TYPES[type].name}: ${say}`); },
+  done({ type, say }) {
+    if (type.startsWith('live-')) { nodeWork.delete(BOT_OF[type]); showFloor(); }
+    note(BOT_OF[type], type.startsWith('live-') ? `Live editor: ${say}` : `Nodes, ${TYPES[type].name}: ${say}`);
+  },
   end({ problem }) {
     nodesHere = false;
     nodeWork.clear();
-    if (problem) note('manager', `Nodes: ${problem}`);
+    if (problem) note('manager', `${from}: ${problem}`);
     showFloor();
   },
 });

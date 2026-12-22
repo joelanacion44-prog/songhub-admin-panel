@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="tl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e0d10">
+  <title>Live editor</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff7352'/%3E%3Cpath d='M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z' fill='%231d1a20'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="live">
+  <header>
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff7352"/><path d="M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z" fill="#1d1a20"/></svg>
+    <h1>Live editor</h1>
+    <button id="leave" type="button" hidden>Bagong video</button>
+    <button class="menu" type="button" popovertarget="site"><span>Live editor</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
+    <nav id="site" class="site" popover aria-label="Mga page">
+        <a href="./"><strong>Editor</strong><small>Ikaw ang mag-e-edit ng video</small></a>
+        <a href="live.html" aria-current="page"><strong>Live editor</strong><small>Panoorin ang 9 na bot habang nag-e-edit</small></a>
+        <a href="office.html"><strong>Mga bot</strong><small>Opisina ng mga AI na gumagawa para sa iyo</small></a>
+        <a href="nodes.html"><strong>Nodes</strong><small>Pagkabitin ang mga hakbang ng video</small></a>
+        <a href="box.html"><strong>24/7</strong><small>Nag-e-edit kahit patay ang phone</small></a>
+        <a href="settings.html"><strong>Settings</strong><small>Auto pilot, mga account at karaniwang ayos</small></a>
+        <a href="setup.html"><strong>Setup</strong><small>Phone, computer at mga koneksiyon</small></a>
+    </nav>
+  </header>
+  <main>
+    <section id="begin">
+      <div class="begin-head">
+        <h2>Siyam na bot, sabay-sabay sa video mo</h2>
+        <div class="begin-files">
+          <button id="pick" class="primary" type="button">Pumili ng video</button>
+          <button id="resume" type="button" hidden>Ituloy ang huling project</button>
+          <ol id="picked"></ol>
+          <input id="file" type="file" accept="video/*,image/*" multiple hidden>
+        </div>
+      </div>
+      <h3>Istilo</h3>
+      <div id="recipes" role="radiogroup" aria-label="Istilo ng edit"></div>
+      <div class="copy">
+        <button id="copy" type="button">Gayahin ang isang video</button>
+        <p id="copySay">Pumili ng video na gusto mong gayahin. Susukatin ang bilis ng cut, kulay, galaw at beat. Hindi kokopyahin ang laman.</p>
+        <progress id="copyPart" max="1" value="0" aria-label="Pagsusuri ng video" hidden></progress>
+        <ul id="copyFound"></ul>
+        <input id="copyFile" type="file" accept="video/*" hidden>
+      </div>
+      <div class="begin-choices">
+        <label>Sukat <select id="aspect"><option value="original">Gaya ng video</option><option value="9:16">TikTok, Reels</option><option value="16:9">YouTube</option><option value="1:1">Parisukat</option><option value="4:5">Facebook feed</option></select></label>
+        <label>Musika <select id="track"><option value="ai">Bagay sa istilo</option><option value="">Huwag</option></select></label>
+        <label>Likod ng tao <select id="back"><option value="">Ayon sa istilo</option><option value="none">Huwag galawin</option><option value="blur">Palabuin</option><option value="#2f80ed">Asul</option><option value="#ff7352">Kahel</option><option value="#0fa36b">Berde</option><option value="image">Larawan ko…</option></select></label>
+        <label>Pamagat (opsyonal) <input id="title" type="text" maxlength="60" placeholder="AI ang susulat"></label>
+        <input id="backFile" type="file" accept="image/*" hidden>
+      </div>
+      <button id="go" class="primary" type="button" disabled>Simulan ang 9 na bot</button>
+      <p id="beginSay" role="alert"></p>
+    </section>
+
+    <section id="stage" hidden aria-label="Live editor">
+      <div id="view"><canvas id="picture" role="img" aria-label="Preview ng video"></canvas></div>
+      <aside id="notes">
+        <h2 id="now" role="status">Binubuksan ang video</h2>
+        <ul id="planList"></ul>
+        <div id="finish" hidden>
+          <button id="export" class="primary" type="button">I-export ang video</button>
+          <progress id="exportPart" max="1" value="0" aria-label="Export" hidden></progress>
+          <button id="again" type="button">Subukan ang ibang istilo</button>
+          <form id="order">
+            <label>Utusan ang mga bot <textarea id="wish" rows="2" maxlength="1000" placeholder="Hal. Lakihan ang captions at gawing suspense ang musika"></textarea></label>
+            <button type="submit">Ipagawa</button>
+          </form>
+        </div>
+        <h3>Talaan</h3>
+        <ol id="log"></ol>
+      </aside>
+      <div id="tools">
+        <button id="play" class="icon" type="button" aria-label="I-play">▶</button>
+        <span id="clock">0:00 / 0:00</span>
+        <button id="undo" type="button">Undo</button>
+        <button id="redo" type="button">Redo</button>
+        <button id="split" type="button">Hatiin</button>
+        <button id="remove" type="button" disabled>Burahin</button>
+        <input id="words" type="text" maxlength="200" aria-label="Text ng napili" hidden>
+        <button id="stop" type="button" hidden>Itigil ang mga bot</button>
+      </div>
+      <div id="time" tabindex="0" aria-label="Timeline"><div id="lanes"></div></div>
+      <ul id="crew" aria-label="Ang siyam na bot"></ul>
+      <div id="cursors" aria-hidden="true"></div>
+    </section>
+    <dialog id="doneDialog" aria-labelledby="doneTitle">
+      <h2 id="doneTitle">Tapos na ang video</h2>
+      <video id="doneVideo" controls playsinline preload="metadata"></video>
+      <a id="getVideo" class="button primary">I-download ang video</a>
+      <div class="actions"><a id="getThumb" class="button">Thumbnail</a><button id="shareVideo" type="button" hidden>I-share</button><a class="button" href="./#bot=edit">Buksan sa Editor</a></div>
+      <div id="postTo" class="actions" aria-label="I-post sa"></div>
+      <p id="doneSay" role="status"></p>
+      <button id="doneClose" type="button">Isara</button>
+    </dialog>
+    <dialog id="passwordDialog" aria-labelledby="passwordTitle">
+      <form method="dialog">
+        <h2 id="passwordTitle">Password ng editor</h2>
+        <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+        <div class="actions"><button class="primary" value="ok">Ituloy</button><button value="cancel" formnovalidate>Kanselahin</button></div>
+      </form>
+    </dialog>
+  </main>
+  <script type="module" src="live-editor.js"></script>
+</body>
+</html>

@@ -26,18 +26,62 @@ function pointsOf(move, seconds) {
   return [[0, {}], [0.12, { zoom: 1.2 }], [seconds - 0.2, { zoom: 1.24 }], [last, {}]];
 }
 
+// The sound of a kind, another one each time (n), or null when the kind does not exist.
+export function soundOf(kind, n, start, volume, newId) {
+  const all = SOUNDS.filter((s) => kindOf(s) === kind);
+  if (!all.length) return null;
+  const pick = all[(n * 3) % all.length];
+  return { id: newId(), key: pick.id, name: pick.name, start, end: start + 0.05, volume };
+}
+
+// Adds lines to the moments of the AI until there is one about every `every` seconds. Nothing is added right after another moment.
+export function denser(moments, lines, every, moves) {
+  const all = moments.filter((m) => lines[m.line]).sort((a, b) => a.line - b.line);
+  let last = -every;
+  for (const [line, { start }] of lines.entries()) {
+    const next = all.find((m) => m.line >= line);
+    if (next?.line === line) { last = start; continue; }
+    if (start - last < every || (next && lines[next.line].start - start < every * 0.7)) continue;
+    all.push({ line, move: moves[all.length % moves.length], sound: 'none' });
+    last = start;
+    all.sort((a, b) => a.line - b.line);
+  }
+  return all;
+}
+
+const COUNT = /(?:[₱$€£]\s?)?\d[\d,]*(?:\.\d+)?\s?(?:%|k\b|x\b)?/i;
+export const FACTS = ['count', 'list', 'bars', 'quote', 'big'];
+// Graphics by plain rules, for when the AI gives none: numbers become counters and a few long lines become quotes.
+export function simpleFacts(lines) {
+  const out = [];
+  for (const [line, { text, start }] of lines.entries()) {
+    if (start < 3 || start - (out.at(-1)?.start ?? 0) < 4) continue;
+    const number = text.match(COUNT)?.[0].trim();
+    const words = text.split(/\s+/);
+    if (number && number.replace(/\D/g, '').length > 1) {
+      out.push({ line, start, kind: 'count', text: `${number}\n${text.replace(number, '').replace(/\s+/g, ' ').replace(/^[\s,.]+|[\s,.]+$/g, '').split(' ').slice(0, 4).join(' ')}` });
+    } else if (words.length >= 3 && words.length <= 8 && start - (out.at(-1)?.start ?? 0) > 9) out.push({ line, start, kind: 'quote', text: text.replace(/[,.;:]+$/, '') });
+  }
+  return out.slice(0, 8).map(({ start, ...g }) => g);
+}
+// Drops graphics that would look wrong: a counter without a number, a chart without two numbers, a list of one.
+export function checkFacts(graphics, count) {
+  return graphics.filter((g) => {
+    const lines = String(g.text).split('\n').map((l) => l.trim()).filter(Boolean);
+    if (!FACTS.includes(g.kind) || !(g.line >= 0 && g.line < count) || !lines.length || lines.length > 5 || lines.some((l) => l.length > 60)) return false;
+    if (g.kind === 'count') return /\d/.test(lines[0]) && lines[0].length < 16;
+    if (g.kind === 'bars') return lines.length > 1 && lines.every((l) => /\d/.test(l));
+    return g.kind !== 'list' || lines.length > 1;
+  });
+}
+
 // Returns { clips, sounds, moments } with the plan applied. Lines that do not exist or are too close together are ignored.
 export function applyPlan(plan, clips, captions, newId) {
   const real = (list) => [...new Map(list.filter((m) => captions[m.line]).map((m) => [m.line, m])).values()].sort((a, b) => a.line - b.line);
   const startsAt = (m) => captions[m.line][0].start;
   let next = clips.map((c, i) => (i && !c.transition ? { ...c, transition: 'none' } : c)); // plain cuts stay plain
   const sounds = [];
-  const add = (kind, start, volume) => {
-    const all = SOUNDS.filter((s) => kindOf(s) === kind);
-    if (!all.length) return;
-    const pick = all[(sounds.length * 3) % all.length];
-    sounds.push({ id: newId(), key: pick.id, name: pick.name, start, end: start + 0.05, volume });
-  };
+  const add = (kind, start, volume) => { const sound = soundOf(kind, sounds.length, start, volume, newId); if (sound) sounds.push(sound); };
 
   let before = 0;
   for (const s of real(plan.sections)) {

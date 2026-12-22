@@ -18,6 +18,7 @@
     <button class="menu" type="button" popovertarget="site"><span>Mga bot</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
     <nav id="site" class="site" popover aria-label="Mga page">
         <a href="./"><strong>Editor</strong><small>Ikaw ang mag-e-edit ng video</small></a>
+        <a href="live.html"><strong>Live editor</strong><small>Panoorin ang 9 na bot habang nag-e-edit</small></a>
         <a href="office.html" aria-current="page"><strong>Mga bot</strong><small>Opisina ng mga AI na gumagawa para sa iyo</small></a>
         <a href="nodes.html"><strong>Nodes</strong><small>Pagkabitin ang mga hakbang ng video</small></a>
         <a href="box.html"><strong>24/7</strong><small>Nag-e-edit kahit patay ang phone</small></a>
@@ -31,11 +32,13 @@
         <div class="ask">
           <h2>Ano ang gagawin natin ngayon?</h2>
           <p id="project"></p>
-          <label>Sabihin sa Manager <textarea id="goal" rows="3" maxlength="2000" placeholder="Hal. Ihanda ang Episode 5: ideya, ads at post para sa TikTok at YouTube"></textarea></label>
+          <label>Sasabihin ng Admin sa Manager <textarea id="goal" rows="3" maxlength="2000" placeholder="Hal. Ihanda ang Episode 5: ideya, ads at post para sa TikTok at YouTube"></textarea></label>
           <div class="go">
             <label>Wika <select id="language"><option value="tl">Tagalog</option><option value="en">English</option></select></label>
+            <button id="announce" type="button">I-announce sa lahat</button>
             <button id="makePlan" class="dark" type="button">Gumawa ng plano</button>
           </div>
+          <label class="check"><input id="aloud" type="checkbox"> Basahin nang malakas ang announcement</label>
         </div>
       </div>
     </section>
@@ -145,13 +148,14 @@
         <input id="videoFile" type="file" accept="video/*,image/*" multiple hidden>
       </div>
       <section id="board" aria-labelledby="boardTitle">
+        <div id="notice" hidden><strong>Announcement</strong><p id="noticeText"></p><small id="noticeTime"></small><button id="noticeClear" type="button">Alisin</button></div>
         <h4 id="boardTitle">Ginagawa ngayon</h4>
         <ul id="boardNow"></ul>
         <h4 id="boardLast">Huling natapos</h4>
         <ul id="boardDone"></ul>
       </section>
       </div>
-      <p class="hint">Pindutin ang isang bot para bigyan ng gawain o makita ang gawa niya. Umiilaw ang screen kapag gumagawa siya. Nasa 2nd floor ang laruan; pindutin ang Maglaro. Sa phone, i-swipe pakaliwa o pakanan para makita ang buong opisina.</p>
+      <p class="hint">Pindutin ang isang bot para bigyan ng gawain o makita ang gawa niya. Umiilaw ang screen kapag gumagawa siya. Nasa 2nd floor ang laruan; pindutin ang Maglaro. Nasa 3rd floor ang main office ng Admin, SEO at Manager. Sa phone, i-swipe pakaliwa o pakanan para makita ang buong opisina.</p>
       <p id="wins" class="hint" hidden></p>
     </section>
     <section class="inner" id="planPart">

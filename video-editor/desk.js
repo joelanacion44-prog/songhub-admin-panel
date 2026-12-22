@@ -36,6 +36,7 @@ export const workplace = (id, kind) => `<img class="table" src="art/desk-${kind 
 export const paintOf = (id) => `--tone:${toneOf(id)}`;
 // What everybody does, in a few words under the desk.
 export const JOBS = {
+  admin: 'Nag-aannounce sa Manager',
   gen: 'Gumagawa ng AI video', editor: 'Binubuo ang video', export: 'Ginagawang MP4', manager: 'Hinahati ang trabaho', research: 'Naghahanap ng ideya', repurpose: 'Isang video, maraming post', analysis: 'Binabasa ang views at likes',
   comment: 'Sumasagot sa comments', dm: 'Sumasagot sa messages', ads: 'Nagsusulat ng ads', edit: 'Effects at galaw', caption: 'Ginagawang text ang boses', revise: 'Binabago ang sinabi mo', broll: 'Dagdag na clip',
   music: 'Naglalagay ng musika', sfx: 'Naglalagay ng tunog', translate: 'Tagalog at English', seo: 'Title at keywords', schedule: 'Oras ng pag-post', posting: 'Naghahanda ng post', night: 'Edit kahit tulog ka',

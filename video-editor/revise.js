@@ -14,7 +14,7 @@ export const ACTIONS = {
   fixCaption: { find: true, help: 'replace the exact words in find by text in all captions' },
   removeCaptions: { help: 'remove all captions' },
   filter: { list: FILTER_IDS, help: 'colour filter' },
-  effect: { list: ['none', 'vignette', 'cinema', 'scan', 'grain', 'light'], help: 'cinema = black bars, scan = old TV, grain = film grain' },
+  effect: { list: ['none', 'vignette', 'cinema', 'scan', 'grain', 'light', 'glitch', 'vhs', 'echo'], help: 'cinema = black bars, scan = old TV, grain = film grain, vhs = old tape, echo = trails behind movement' },
   brightness: { min: 50, max: 150, help: '100 is normal' },
   contrast: { min: 50, max: 150, help: '100 is normal' },
   saturate: { min: 0, max: 200, help: '100 is normal' },

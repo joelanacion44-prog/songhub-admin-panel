@@ -75,6 +75,7 @@ const done = new Map(); // clip id -> { ctx, key }: the last result of each clip
 
 // Returns a canvas without the background, or the picture itself while the model is loading.
 export function cutOut(m) {
+  if (m.person) return m.person; // already cut out
   const { clip } = m;
   if (clip.cut === 'person' && !segmenter) { loadPerson().catch(() => {}); return m.el; }
   let entry = done.get(clip.id);
