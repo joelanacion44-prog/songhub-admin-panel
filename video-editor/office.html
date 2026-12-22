@@ -21,6 +21,7 @@
         <a href="office.html" aria-current="page"><strong>Mga bot</strong><small>Opisina ng mga AI na gumagawa para sa iyo</small></a>
         <a href="nodes.html"><strong>Nodes</strong><small>Pagkabitin ang mga hakbang ng video</small></a>
         <a href="box.html"><strong>24/7</strong><small>Nag-e-edit kahit patay ang phone</small></a>
+        <a href="settings.html"><strong>Settings</strong><small>Auto pilot, mga account at karaniwang ayos</small></a>
         <a href="setup.html"><strong>Setup</strong><small>Phone, computer at mga koneksiyon</small></a>
     </nav>
   </header>
@@ -45,12 +46,7 @@
         <time id="clock"></time>
       </div>
       <div id="floor"></div>
-      <section id="board" aria-labelledby="boardTitle">
-        <h4 id="boardTitle">Ginagawa ngayon</h4>
-        <ul id="boardNow"></ul>
-        <h4 id="boardLast">Huling natapos</h4>
-        <ul id="boardDone"></ul>
-      </section>
+      <div class="bench">
       <div id="screen">
         <div id="screenStart">
           <h4>Mag-upload ng video</h4>
@@ -148,7 +144,14 @@
         <p id="screenError" role="alert" hidden></p>
         <input id="videoFile" type="file" accept="video/*,image/*" multiple hidden>
       </div>
-      <p class="hint">Pindutin ang isang bot para bigyan ng gawain o makita ang gawa niya. Umiilaw ang screen kapag gumagawa siya. Pindutin ang Maglaro para magpalaro ng mga bot na walang gawain.</p>
+      <section id="board" aria-labelledby="boardTitle">
+        <h4 id="boardTitle">Ginagawa ngayon</h4>
+        <ul id="boardNow"></ul>
+        <h4 id="boardLast">Huling natapos</h4>
+        <ul id="boardDone"></ul>
+      </section>
+      </div>
+      <p class="hint">Pindutin ang isang bot para bigyan ng gawain o makita ang gawa niya. Umiilaw ang screen kapag gumagawa siya. Nasa 2nd floor ang laruan; pindutin ang Maglaro. Sa phone, i-swipe pakaliwa o pakanan para makita ang buong opisina.</p>
       <p id="wins" class="hint" hidden></p>
     </section>
     <section class="inner" id="planPart">

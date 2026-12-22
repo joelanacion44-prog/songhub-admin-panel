@@ -1,5 +1,5 @@
-// The office: one open floor with a desk in 3D for every bot. It only shows what is really happening:
-// office.js says who is working, who has a task and who is done. When idle, the bots walk around and chat.
+// The office: one building in 3D. Everybody has a desk inside the big room, the games are upstairs. It only shows what is really happening:
+// office.js says who is working, who has a task and who is done. When idle, the bots walk around, chat and take the lift to play.
 import { figure } from './crew.js';
 import { paintOf, workplace } from './desk.js';
 import { COURTS, playGame } from './games.js';
@@ -8,91 +8,80 @@ const CHAT = [['Kumusta?', 'Ayos naman!'], ['Kape muna?', 'Tara!'], ['May bago b
 const REST = ['Ganda ng view!', 'Pahinga muna', 'Kape lang saglit', 'Unat-unat muna'];
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-// rooms: [{ kind, name, bots: [[id, name]] }], parts of the same floor
-export function createOffice(root, rooms, pick, won) {
+/* Places are in units of the 3D pictures, from the lower left corner of the building; --u is the size of one unit.
+   Both floors are 22 wide; the big room is 13.2 high, and the floor with the games stands on top of it. */
+const UP = 13.2;
+const ROWS = [0.25, 2.4, 4.55, 6.7];
+const COLUMNS = [1.6, 4.9, 13.7, 17, 20.3]; // two desks on the left, three on the right, a wide way between them
+const AISLES = [7.45, 11.65];
+const LIFT = [9.45, 8.8];
+const LIFT_UP = [9.45, UP + 2.5];
+const SPOTS = [[6.9, 4.7], [12.1, 4.7], [7.7, 8.5], [12, 8.6]]; // beside the table with the hologram and at the windows
+const PACE = 420; // ms for one unit
+
+// host: [id, name, job], who stands in the middle. bots: the same for everybody with a desk, the front row first.
+export function createOffice(root, host, bots, pick, won) {
   const seats = new Map();
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
   const hour = new Date().getHours();
   root.classList.toggle('evening', hour < 6 || hour >= 18);
-  // The hall is a picture of the whole office front; the host stands in it, the others have a desk.
-  const place = (id, i) => {
-    const seat = Object.assign(document.createElement('button'), { type: 'button', className: 'seat' });
+  const tower = Object.assign(document.createElement('div'), { className: 'tower', innerHTML: '<div class="level loft"></div><div class="level main"></div><img class="drone one" src="art/drone.webp" width="300" height="240" alt=""><img class="drone two" src="art/drone.webp" width="300" height="240" alt=""><i class="dog"></i>' });
+  const put = (el, x, y) => { el.style.left = `calc(var(--u)*${x})`; el.style.bottom = `calc(var(--u)*${y})`; el.style.zIndex = Math.round(400 - y * 10); };
+  const place = ([id, title, job], i) => {
+    const seat = Object.assign(document.createElement('button'), { type: 'button', className: `seat${i < 0 ? ' host' : ''}` });
     seat.dataset.id = id;
     seat.style.cssText = paintOf(id);
     seat.innerHTML = `<span class="place">${i < 0 ? '' : workplace(id, i)}<span class="worker"><span class="bubble"></span><span class="figure">${figure(id)}</span></span></span><span class="plate"><strong></strong><small></small></span>`;
+    const [x, y] = i < 0 ? [LIFT[0], 0.35] : [COLUMNS[i % 5] + (Math.floor(i / 5) % 2 ? 0.2 : 0), ROWS[Math.floor(i / 5)]];
+    put(seat, x, y);
+    seat.querySelector('.plate strong').textContent = title;
+    seat.addEventListener('click', () => pick(id));
+    seats.set(id, { id, seat, title, job, host: i < 0, x, y, line: seat.querySelector('.plate small'), screen: seat.querySelector('.monitor canvas'), worker: seat.querySelector('.worker'), say: seat.querySelector('.bubble'), state: '', away: false, trip: 0 });
     return seat;
   };
-  let count = 0;
-  root.replaceChildren(...rooms.map(({ kind, name, bots }) => {
-    const room = document.createElement('section');
-    room.className = `room ${kind}`;
-    room.setAttribute('aria-label', name);
-    const desks = document.createElement('div');
-    desks.className = 'seats';
-    desks.append(...bots.map(([id, title, job]) => {
-      const host = kind === 'hall';
-      const seat = place(id, host ? -1 : count++);
-      if (host) seat.classList.add('host');
-      seat.querySelector('.plate strong').textContent = title;
-      seat.querySelector('.plate small').textContent = job;
-      seat.addEventListener('click', () => pick(id));
-      seats.set(id, { seat, title, job, host, line: seat.querySelector('.plate small'), screen: seat.querySelector('.monitor canvas'), worker: seat.querySelector('.worker'), say: seat.querySelector('.bubble'), state: '', away: false, trip: 0 });
-      return seat;
-    }));
-    const court = COURTS.find((c) => c.kind === kind);
-    if (court) {
-      room.classList.add('court');
-      desks.innerHTML = court.things;
-      const wall = Object.assign(document.createElement('div'), { className: 'wall', innerHTML: '<h3></h3><span class="score">0 - 0</span><button type="button">Maglaro</button>' });
-      wall.firstChild.textContent = name;
-      wall.lastChild.setAttribute('aria-label', `Maglaro ng ${name}`);
-      room.append(wall);
-    }
-    room.append(desks);
-    return room;
-  }));
-  const walkers = Object.assign(document.createElement('div'), { className: 'walkers' }); // who is on the way, above the desks
-  root.append(walkers);
+  tower.append(place(host, -1), ...bots.map(place));
+  const courts = COURTS.map((court) => {
+    const room = Object.assign(document.createElement('section'), { className: `court ${court.kind}`, innerHTML: `<div class="wall"><h3>${court.name}</h3><button type="button">Maglaro</button><span class="score">0 - 0</span></div><div class="seats">${court.things}</div>` });
+    room.setAttribute('aria-label', court.name);
+    put(room, court.x, UP + 0.45);
+    const start = room.querySelector('button');
+    start.setAttribute('aria-label', `Maglaro ng ${court.name}`);
+    const c = { ...court, room, start, field: room.querySelector('.seats'), score: room.querySelector('.score'), busy: false };
+    start.addEventListener('click', () => { if (!c.busy) game(c); });
+    tower.append(room);
+    return c;
+  });
+  root.replaceChildren(tower);
+  // A phone shows a part of the building; it starts at the manager in the middle.
+  const middle = () => { root.scrollLeft = tower.offsetWidth * LIFT[0] / 22 - root.clientWidth / 2; };
+  middle();
+  requestAnimationFrame(middle);
 
   const LABEL = { working: 'gumagawa', todo: 'may gawain', ready: 'may natapos', alert: 'kailangan ka' };
-  const LINES = { todo: 'May gawain, hindi pa nasisimulan', ready: 'Tapos na. Pindutin para makita', alert: 'Kailangan ka rito' };
+  const LINES = { todo: 'May gawain', ready: 'Tapos na', alert: 'Kailangan ka rito' };
   function set(id, state = '', words = '') {
     const s = seats.get(id);
     if (state === 'working' && s.away) goHome(s);
     s.state = state;
     s.words = words;
     s.seat.className = `seat ${s.host ? 'host ' : ''}${state}`;
-    if (state === 'alert' && !s.away) s.say.textContent = words;
-    else if (!s.away) s.say.textContent = '';
-    s.line.textContent = words || (state === 'working' ? 'Gumagawa…' : LINES[state] || s.job);
+    if (!s.away) s.say.textContent = state === 'alert' ? words : '';
+    s.line.textContent = (state === 'ready' ? '' : words) || (state === 'working' ? 'Gumagawa…' : LINES[state] || '');
     if (state !== 'working' && s.screen) s.screen.hidden = true;
-    s.seat.setAttribute('aria-label', [s.title, LABEL[state], words].filter(Boolean).join(', '));
+    s.seat.title = words || s.job;
+    s.seat.setAttribute('aria-label', [s.title, LABEL[state], words || s.job].filter(Boolean).join(', '));
   }
 
-  const lounge = root.querySelector('.hall .seats');
-  const SPOTS = [0.16, 0.33, 0.68, 0.85]; // places to stand in the hall
-  const guests = new Map(); // place -> who is there
-  function move(s, x) {
-    const from = s.x || 0;
-    s.x = x;
-    s.worker.classList.remove('standing');
-    s.worker.classList.add('walking');
-    s.worker.classList.toggle('left', x < from);
-    s.worker.style.transitionDuration = `${Math.abs(x - from) * 9}ms`;
-    s.worker.style.transform = `translateX(${x}px)`;
-    return wait(Math.abs(x - from) * 9);
-  }
+  /* ---------- walking ---------- */
+
+  const taken = new Map(); // spot -> who is there
   function goHome(s) {
     s.trip++; // whatever the bot was doing away from its desk stops here
     s.guest?.remove();
-    for (const [place, who] of guests) if (who === s) guests.delete(place);
+    for (const [spot, who] of taken) if (who === s) taken.delete(spot);
     s.guest = null;
     s.worker.hidden = false;
     s.away = false;
-    s.x = 0;
-    s.worker.classList.remove('walking', 'standing', 'left');
-    s.worker.style.cssText = '';
-    s.seat.style.zIndex = '';
     s.say.textContent = s.state === 'alert' ? s.words : '';
   }
   const free = (s) => s.state !== 'working' && !s.away && !s.host;
@@ -102,103 +91,133 @@ export function createOffice(root, rooms, pick, won) {
   function getUp(s) {
     s.away = true;
     s.say.textContent = '';
-    s.seat.style.zIndex = 1;
     const mine = ++s.trip;
     return () => s.trip === mine;
   }
-  // The way over the open floor: around the desks, along the nearest side.
-  function route(s, field, place) {
-    const box = root.getBoundingClientRect();
-    const desk = s.seat.getBoundingClientRect();
-    const goal = field.getBoundingClientRect();
-    const x = desk.left - box.left + s.seat.offsetWidth * 0.3;
-    const to = goal.left - box.left + goal.width * place;
-    const end = goal.bottom - box.top;
-    const aisle = desk.bottom - box.top + 10;
-    const side = x + to < box.width ? 40 : box.width - 40;
-    const door = goal.top > desk.top ? field.parentNode.getBoundingClientRect().top - box.top + 6 : end; // the hall is above the desks and open at its lower side
-    return [[x, aisle - 34], [x, aisle], ...(Math.abs(door - aisle) > 30 ? [[side, aisle], [side, door]] : []), [to, door], ...(door === end ? [] : [[to, end]])];
+  // The way from a desk to a place: along the own row to the wide way, never through a desk. A place on the upper floor is reached with the lift.
+  function route(s, [x, y]) {
+    const lane = s.y - 0.1;
+    const start = [[s.x - 0.65, s.y], [s.x - 0.65, lane]];
+    const left = s.x < AISLES[0];
+    if (Math.abs(y - lane) < 0.3 && x < AISLES[0] === left) return [...start, [x, y]];
+    const aisle = AISLES[left ? 0 : 1];
+    if (y < UP) {
+      const other = AISLES[x < 9.55 ? 0 : 1];
+      return [...start, [aisle, lane], ...(other === aisle ? [] : [[aisle, 2.2], [other, 2.2]]), [other, y], [x, y]];
+    }
+    return [...start, [aisle, lane], [aisle, LIFT[1]], LIFT, LIFT_UP, [x, LIFT_UP[1]], [x, y]];
   }
+  const stand = (guest, [x, y], ms = 0) => {
+    guest.style.transitionDuration = `${ms}ms`;
+    guest.style.transform = `translate(calc(var(--u)*${x}),calc(var(--u)*${-y}))`;
+  };
   async function walk(guest, points, still) {
-    const lengths = points.map(([x, y], i) => (i ? Math.hypot(x - points[i - 1][0], y - points[i - 1][1]) : 0));
-    const pace = Math.min(6, 6500 / lengths.reduce((a, b) => a + b, 0)); // ms per pixel
-    guest.classList.replace('standing', 'walking');
-    for (const [i, [x, y]] of points.entries()) {
-      if (i && Math.abs(x - points[i - 1][0]) > 4) guest.classList.toggle('left', x < points[i - 1][0]);
-      guest.style.transitionDuration = `${lengths[i] * pace}ms`;
-      guest.style.transform = `translate(${x}px,${y}px)`;
-      if (i) await wait(lengths[i] * pace); else guest.getBoundingClientRect(); // the start position must count before the walk begins
+    const lengths = points.map(([x, y], i) => (i && Math.abs(y - points[i - 1][1]) < 6 ? Math.hypot(x - points[i - 1][0], y - points[i - 1][1]) : 0));
+    const pace = Math.min(PACE, 8000 / lengths.reduce((a, b) => a + b, 0));
+    for (const [i, point] of points.entries()) {
+      const before = points[i - 1] || point;
+      guest.style.zIndex = Math.round(401 - Math.min(point[1], before[1]) * 10);
+      if (before[1] < UP !== point[1] < UP) { // the lift
+        guest.classList.replace('walking', 'standing');
+        guest.classList.add('riding');
+        await wait(450);
+        stand(guest, point);
+        await wait(250);
+        guest.classList.remove('riding');
+        if (!still()) return false;
+        continue;
+      }
+      guest.classList.replace('standing', 'walking');
+      if (Math.abs(point[0] - before[0]) > 0.1) guest.classList.toggle('left', point[0] < before[0]);
+      stand(guest, point, lengths[i] * pace);
+      if (i) await wait(lengths[i] * pace); else guest.getBoundingClientRect(); // the start must count before the walk begins
       if (!still()) return false;
     }
+    guest.classList.replace('walking', 'standing');
     return true;
   }
-  // From its desk to a place between 0 and 1 of the width of a court or the hall.
-  async function enter(s, still, field, place, tool = '') {
+  async function leave(s, still, spot, tool = '') {
     s.worker.hidden = true;
     const guest = Object.assign(document.createElement('span'), { className: 'worker guest standing', innerHTML: s.worker.innerHTML });
-    if (tool) guest.querySelector('.figure').innerHTML = figure(s.seat.dataset.id, tool);
-    walkers.append(guest);
+    if (tool) guest.querySelector('.figure').innerHTML = figure(s.id, tool);
+    tower.append(guest);
     s.guest = guest;
-    if (!await walk(guest, route(s, field, place), still)) return null;
-    const x = field.offsetWidth * place;
-    guest.style.transitionDuration = '0s';
-    guest.style.transform = `translateX(${x}px)`;
-    field.append(guest);
-    guest.classList.remove('left');
-    guest.classList.replace('walking', 'standing');
-    return { worker: guest, x, field, place };
+    return await walk(guest, route(s, spot), still) ? guest : null;
   }
-  async function comeBack(s, still, { worker, field, place }) {
-    if (!still()) return;
-    walkers.append(worker);
-    if (await walk(worker, route(s, field, place).reverse(), still)) goHome(s);
+  async function comeBack(s, still, spot) {
+    if (still() && await walk(s.guest, route(s, spot).reverse(), still)) goHome(s);
   }
-  // A break in the hall.
   async function rest() {
     const s = any(idlers());
-    const place = SPOTS.find((p) => !guests.has(p));
-    if (!s) return;
-    guests.set(place, s);
+    const spot = any(SPOTS.filter((p) => !taken.has(p)));
+    if (!s || !spot) return;
+    taken.set(spot, s);
     const still = getUp(s);
-    const visitor = await enter(s, still, lounge, place);
-    if (!visitor) return;
-    const words = visitor.worker.querySelector('.bubble');
+    const guest = await leave(s, still, spot);
+    if (!guest) return;
+    const words = guest.querySelector('.bubble');
     words.textContent = any(REST);
     await wait(2600);
     words.textContent = '';
-    await wait(4000);
-    await comeBack(s, still, visitor);
+    await wait(3000);
+    await comeBack(s, still, spot);
+  }
+  async function visit() {
+    const s = any(idlers());
+    const friend = any(idlers().filter((o) => o !== s));
+    if (!friend) return;
+    const [ask, answer] = any(CHAT);
+    const still = getUp(s);
+    const spot = [friend.x + 0.75, friend.y - 0.1];
+    const guest = await leave(s, still, spot);
+    if (!guest) return;
+    const words = guest.querySelector('.bubble');
+    words.textContent = ask;
+    await wait(1500);
+    words.textContent = '';
+    if (free(friend)) {
+      friend.say.textContent = answer;
+      await wait(1500);
+      if (free(friend)) friend.say.textContent = '';
+    }
+    await comeBack(s, still, spot);
   }
 
-  const courts = COURTS.map((court) => {
-    const room = root.querySelector(`.room.${court.kind}`);
-    const start = room.querySelector('button');
-    const c = { ...court, room, start, field: room.querySelector('.seats'), score: room.querySelector('.score'), busy: false };
-    start.addEventListener('click', () => { if (!c.busy) game(c); });
-    return c;
-  });
+  /* ---------- upstairs ---------- */
+
   async function game(court) {
     const first = any(idlers());
     const second = any(idlers().filter((s) => s !== first));
     if (!second) { court.score.textContent = 'May trabaho lahat'; return; }
     court.busy = court.start.disabled = true;
-    court.score.textContent = '0 - 0';
+    court.score.textContent = 'Paakyat na';
     const team = await Promise.all([first, second].map(async (s, i) => {
       const still = getUp(s);
-      const visitor = await enter(s, still, court.field, court.spots[i], court.tool);
-      if (visitor && i === 1 && court.kind !== 'hoops') visitor.worker.classList.add('facing');
-      return { s, still, visitor, guest: visitor?.worker, x: visitor?.x };
+      const spot = [court.x + (court.spots[i] - 0.5) * 5.2, UP + 0.5];
+      const guest = await leave(s, still, spot, court.tool);
+      if (guest) { // inside the court the ball and the players share one measure
+        court.field.append(guest);
+        Object.assign(guest.style, { transitionDuration: '0s', transform: `translateX(${court.field.offsetWidth * court.spots[i]}px)`, zIndex: 1 });
+        guest.classList.remove('left');
+        if (i === 1 && court.kind !== 'hoops') guest.classList.add('facing');
+      }
+      return { s, still, spot, guest, x: court.field.offsetWidth * court.spots[i] };
     }));
-    const winner = team.every((p) => p.visitor && p.still()) ? await playGame(court, team) : -1;
-    const say = (p, text) => { if (p.visitor && p.still()) p.guest.querySelector('.bubble').textContent = text; };
+    const winner = team.every((p) => p.guest && p.still()) ? await playGame(court, team) : -1;
+    const say = (p, text) => { if (p.guest && p.still()) p.guest.querySelector('.bubble').textContent = text; };
     team.forEach((p, i) => say(p, winner < 0 ? 'Sa susunod ulit!' : i === winner ? 'Panalo!' : 'Ang galing mo!'));
     if (winner >= 0) {
       court.score.textContent = `Panalo: ${team[winner].s.title}`;
-      won(team[winner].s.seat.dataset.id);
+      won(team[winner].s.id);
     } else court.score.textContent = 'Naputol ang laro';
     await wait(1800);
-    team.forEach((p) => { say(p, ''); p.guest?.classList.remove('facing'); });
-    await Promise.all(team.map((p) => p.visitor && comeBack(p.s, p.still, p.visitor)));
+    await Promise.all(team.map((p) => {
+      if (!p.guest || !p.still()) return undefined;
+      say(p, '');
+      p.guest.classList.remove('facing');
+      tower.append(p.guest);
+      return comeBack(p.s, p.still, p.spot);
+    }));
     court.busy = court.start.disabled = false;
   }
   function stroll() {
@@ -206,54 +225,25 @@ export function createOffice(root, rooms, pick, won) {
     const chance = Math.random();
     const open = courts.filter((c) => !c.busy);
     if (chance < 0.4 && open.length) return game(any(open));
-    return chance < 0.7 && guests.size < SPOTS.length ? rest() : visit();
+    return chance < 0.7 ? rest() : visit();
   }
-  async function visit() {
-    const idle = [...seats.values()].filter((o) => free(o));
-    const s = any(idle);
-    const next = idle.filter((o) => o !== s && o.seat.parentNode === s.seat.parentNode && o.seat.offsetTop === s.seat.offsetTop);
-    if (!next.length) return;
-    const friend = any(next);
-    const [ask, answer] = any(CHAT);
-    const gap = friend.seat.offsetLeft - s.seat.offsetLeft;
-    const still = getUp(s);
-    await move(s, gap - Math.sign(gap) * s.seat.offsetWidth * 0.52);
-    if (!still()) return;
-    s.worker.classList.replace('walking', 'standing');
-    s.say.textContent = ask;
-    await wait(1500);
-    if (!still()) return;
-    s.say.textContent = '';
-    if (free(friend)) {
-      friend.say.textContent = answer;
-      await wait(1500);
-      if (free(friend)) friend.say.textContent = '';
-    }
-    if (!still()) return;
-    await move(s, 0);
-    if (still()) goHome(s);
-  }
-  // When the upload screen grows, the desks move and the planned way is no longer right.
-  new ResizeObserver(() => { for (const s of seats.values()) if (s.guest?.parentNode === walkers) goHome(s); }).observe(root);
   let near = false;
   new IntersectionObserver(([e]) => { near = e.isIntersecting; }).observe(root);
-  setInterval(() => { if (near) stroll(); }, 3600);
+  setInterval(() => { if (near) stroll(); }, 3200);
 
-  // A sheet of paper goes from one desk to another.
+  // A drone brings the work from one desk to another.
   function pass(from, to, delay = 0) {
     if (calm.matches) return;
-    const [a, b, box] = [seats.get(from).seat, seats.get(to).seat, root].map((el) => el.getBoundingClientRect());
-    const sheet = document.createElement('i');
-    sheet.className = 'sheet';
-    root.append(sheet);
-    const at = (r, lift = 0) => `translate(${r.left + r.width / 2 - box.left - 12}px,${r.top + r.height * 0.55 - box.top - lift}px)`;
-    const middle = { left: (a.left + b.left) / 2, width: (a.width + b.width) / 2, top: Math.min(a.top, b.top), height: a.height };
-    sheet.animate([{ transform: at(a), opacity: 1 }, { transform: `${at(middle, 40)} rotate(180deg)`, opacity: 1 }, { transform: `${at(b)} rotate(360deg)`, opacity: 1 }], { duration: 900, delay, easing: 'ease-in-out' }).finished.finally(() => sheet.remove());
+    const [a, b] = [seats.get(from), seats.get(to)];
+    const drone = Object.assign(document.createElement('img'), { className: 'drone', src: 'art/drone.webp', alt: '' });
+    tower.append(drone);
+    const at = (s, lift) => `translate(calc(var(--u)*${s.x - 0.6}),calc(var(--u)*${-s.y - lift}))`;
+    drone.animate([{ transform: at(a, 1.5), opacity: 0 }, { transform: at(a, 2.8), opacity: 1, offset: 0.2 }, { transform: at(b, 2.8), opacity: 1, offset: 0.8 }, { transform: at(b, 1.5), opacity: 0 }], { duration: 1700, delay, fill: 'both', easing: 'ease-in-out' }).finished.finally(() => drone.remove());
   }
-  // Brings a desk into view on a small screen.
+  // Brings a desk into view.
   function look(id) {
-    const { top, bottom } = seats.get(id).seat.getBoundingClientRect();
-    if (top < 60 || bottom > innerHeight) seats.get(id).seat.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
+    const { top, bottom, left, right } = seats.get(id).seat.getBoundingClientRect();
+    if (top < 60 || bottom > innerHeight || left < 0 || right > innerWidth) seats.get(id).seat.scrollIntoView({ block: 'center', inline: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
   }
   // Puts the picture that is being made on the screen of a working bot.
   function show(id, picture) {

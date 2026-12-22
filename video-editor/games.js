@@ -10,9 +10,9 @@ const BALLS = {
   pingpong: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="#fff"/></svg>',
 };
 export const COURTS = [
-  { kind: 'hoops', name: 'Basketball', things: `${court('hoops')}<i class="hoop"></i>`, spots: [0.14, 0.42], tool: 'none' },
-  { kind: 'badminton', name: 'Badminton', things: court('badminton'), spots: [0.16, 0.84], tool: 'racket' },
-  { kind: 'pingpong', name: 'Table tennis', things: court('pingpong'), spots: [0.14, 0.86], tool: 'paddle' },
+  { kind: 'hoops', x: 5.7, name: 'Basketball', things: `${court('hoops')}<i class="hoop"></i>`, spots: [0.14, 0.42], tool: 'none' },
+  { kind: 'badminton', x: 12.35, name: 'Badminton', things: court('badminton'), spots: [0.16, 0.84], tool: 'racket' },
+  { kind: 'pingpong', x: 17.9, name: 'Table tennis', things: court('pingpong'), spots: [0.14, 0.86], tool: 'paddle' },
 ];
 const GOAL = 3; // points to win
 

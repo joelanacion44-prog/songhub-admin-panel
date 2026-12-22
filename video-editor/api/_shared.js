@@ -42,6 +42,14 @@ function passwordIn(headers) {
   return { given: pair.slice(pair.indexOf(':') + 1).trim(), scheme: 'basic' };
 }
 
+// Every free model of Groq has a number of requests per day of its own, so the smaller one takes over when the first is used up.
+const SPARE = { 'openai/gpt-oss-120b': 'openai/gpt-oss-20b' };
+function spareOf(body) {
+  if (typeof body !== 'string') return null;
+  const asked = JSON.parse(body);
+  return Object.hasOwn(SPARE, asked.model) ? JSON.stringify({ ...asked, model: SPARE[asked.model] }) : null;
+}
+
 // Calls Groq and returns { ok: Response } or { error: Response } ready for the browser.
 export async function groq(path, init) {
   let upstream;
@@ -68,6 +76,8 @@ export async function groq(path, init) {
     return { error: fail(403, 'Tanggapin muna ang terms ng AI voice sa console.groq.com (Playground, piliin ang orpheus-v1-english).') };
   }
   if (upstream.status === 429 && detail.includes('per day')) { // 503, not 429: waiting a minute does not help
+    const spare = spareOf(init.body);
+    if (spare) return groq(path, { ...init, body: spare });
     const [, hours, minutes] = detail.match(/try again in (?:(\d+)h)?(?:(\d+)m)?/) || [];
     const wait = [hours && `${hours} oras`, minutes && `${Number(minutes) + 1} minuto`].filter(Boolean).join(' at ') || 'ilang minuto';
     return { error: fail(503, `Ubos na ang libreng AI ngayong araw. Subukan ulit pagkalipas ng ${wait}.`) };

@@ -4,6 +4,7 @@ const NAME = 'nodes-work';
 export const BOT_OF = {
   idea: 'manager', files: 'editor', script: 'research', voice: 'comment', toon: 'gen', cut: 'edit', captions: 'caption', translate: 'translate', effects: 'edit', music: 'music', shape: 'editor',
   short: 'repurpose', clean: 'sfx', brand: 'ads', revise: 'revise', thumb: 'broll', post: 'seo', export: 'export',
+  trend: 'analysis', youtube: 'posting', facebook: 'posting', instagram: 'posting', tiktok: 'posting', share: 'posting',
 };
 
 export function createTeller() {

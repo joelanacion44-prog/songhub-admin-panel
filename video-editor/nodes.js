@@ -1,11 +1,13 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
-import { ancestors, arrange, childrenOf, connect, EXAMPLES, isReady, newNode, nextOf, nodeOf, parentOf, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES } from './graph.js';
+import { ancestors, arrange, childrenOf, connect, EXAMPLES, isReady, newNode, nextOf, nodeOf, parentOf, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost } from './graph.js';
 import { nextStep, pickVoice, tourOf, wireAll, wireIn } from './guide.js';
 import './crew.js';
 import { icon } from './icons.js';
 import { secondsFor } from './generator.js';
 import { createTeller } from './live.js';
 import { editScenes, measure, recordScenes } from './lines.js';
+import { applyMine } from './mine.js';
+import { openPublish, postNow } from './publish.js';
 import * as store from './store.js';
 import { onBench, upload } from './studio.js';
 import { drawToon, makeToon, planScene } from './toon.js';
@@ -24,6 +26,7 @@ function status(message, bad = false) {
 /* ---------- the graph and what came out of it ---------- */
 
 const KEY = 'editor-nodes';
+const mine = (made) => { made.nodes.forEach(applyMine); return made; }; // with the choices of the settings page
 const isWide = () => innerWidth >= 700;
 let graph = null;
 let past = []; // earlier graphs, for undo
@@ -163,10 +166,35 @@ let urls = [];
 const linkOf = (blob) => { const url = URL.createObjectURL(blob); urls.push(url); return url; };
 const download = (blob, name, text, link = linkOf) => Object.assign(make('a', text, 'button primary'), { href: link(blob), download: name });
 
+function postButton(node) {
+  const { url } = results[node.id] || {};
+  const { video, name } = results[parentOf(graph, node.id).id];
+  const go = Object.assign(make('button', url ? 'I-post ulit' : `I-post sa ${node.type === 'share' ? 'ibang app' : TYPES[node.type].name}`, url ? '' : 'primary'), { type: 'button' });
+  go.addEventListener('click', () => {
+    openPublish({ platform: node.type, video, name, ...wordsFor(node), privacy: node.values.privacy, ready: passwordReady, done: (made) => { results[node.id] = { url: made, note: 'Na-post na' }; states.delete(node.id); saveResults(); render(); } });
+  });
+  return go;
+}
 function outcome(node) {
   const r = results[node.id];
   if (!r) return [];
   const out = [];
+  if (r.ideas) {
+    const set = make('div', '', 'ideas');
+    for (const idea of r.ideas) {
+      const row = make('label');
+      const dot = Object.assign(make('input'), { type: 'radio', name: `idea-${node.id}`, checked: idea.topic === r.topic, disabled: Boolean(stop) });
+      dot.addEventListener('change', () => { results[node.id] = { ...r, topic: idea.topic, note: 'Ikaw ang pumili ng ideya' }; states.delete(node.id); saveResults(); render(); });
+      const { title, searches, source, url } = idea.from;
+      const about = make('small', `${idea.why} Mula sa: ${title}${searches ? `, ${searches.toLocaleString('en-US')}+ naghanap` : ''}. `);
+      if (url) about.append(Object.assign(make('a', source || 'Basahin'), { href: url, target: '_blank', rel: 'noopener' }));
+      row.append(dot, make('strong', idea.topic), make('b', String(idea.score)), about);
+      set.append(row);
+    }
+    out.push(set);
+  }
+  if (TYPES[node.type].posts && r.url) out.push(Object.assign(make('a', 'Tingnan ang post', 'button'), { href: r.url, target: '_blank', rel: 'noopener' }));
+  if (TYPES[node.type].posts && results[parentOf(graph, node.id)?.id]?.video) out.push(postButton(node));
   if (r.scenes && node.type === 'script') { const ol = make('ol'); ol.append(...r.scenes.map((s) => make('li', s.say))); out.push(ol); }
   if (r.clips) out.push(Object.assign(make('video'), { src: linkOf(r.clips[0].video), muted: true, loop: true, autoplay: true, playsInline: true }));
   if (r.video) out.push(Object.assign(make('video'), { src: linkOf(r.video), controls: true, playsInline: true, preload: 'metadata' }), download(r.video, r.name, 'I-download ang video'));
@@ -181,7 +209,7 @@ function outcome(node) {
     change.addEventListener('click', async () => {
       const next = await editScenes(r.scenes);
       if (!next) return;
-      results[node.id] = { ...r, sign: signOf(graph, node), scenes: next, note: `${next.length} eksena, inayos mo` };
+      results[node.id] = { ...r, sign: scriptSign(node), scenes: next, note: `${next.length} eksena, inayos mo` };
       states.clear();
       saveResults();
       render();
@@ -189,8 +217,8 @@ function outcome(node) {
     out.push(change);
   }
   if (node.type === 'voice' && r.scenes) out.push(...r.scenes.filter((s) => s.audio).map((s) => Object.assign(make('audio'), { src: linkOf(s.audio), controls: true, preload: 'metadata', title: s.say })));
-  if ((r.scenes || r.clips) && !stop) {
-    const again = Object.assign(make('button', node.type === 'voice' ? 'Ulitin ang mga boses' : 'Gumawa ng bago'), { type: 'button' });
+  if ((r.scenes || r.clips || r.ideas) && !stop) {
+    const again = Object.assign(make('button', node.type === 'voice' ? 'Ulitin ang mga boses' : r.ideas ? 'Maghanap ng bago' : 'Gumawa ng bago'), { type: 'button' });
     again.addEventListener('click', () => { delete results[node.id]; states.delete(node.id); saveResults(); render(); status('Gagawa ng bago sa susunod na pagsimula.'); });
     out.push(again);
   }
@@ -259,7 +287,7 @@ function cardFor(node) {
   for (const [name, label, kind] of type.fields) {
     if (kind === 'image') { inside.append(logoField(node, name, label)); continue; }
     const field = make(kind === 'text' ? 'textarea' : 'select');
-    if (kind === 'text') field.maxLength = name === 'name' ? 40 : 500; else field.append(...kind.map(([value, text]) => new Option(text, value)));
+    if (kind === 'text') field.maxLength = name === 'name' ? 40 : name === 'niche' ? 200 : 500; else field.append(...kind.map(([value, text]) => new Option(text, value)));
     field.value = node.values[name];
     field.disabled = Boolean(stop);
     field.dataset.field = name;
@@ -456,7 +484,7 @@ $('guideDo').addEventListener('click', () => {
   let id = step.id;
   if (step.act.startsWith('add:')) {
     id = newId();
-    graph.nodes.push(newNode(id, step.act.slice(4)));
+    graph.nodes.push(applyMine(newNode(id, step.act.slice(4))));
     arrived.add(id);
     if (TYPES[step.act.slice(4)].takes) wireIn(graph, id);
   }
@@ -614,7 +642,7 @@ function addNode(type, from) {
   const after = from && { x: from.x + (graph.wide ? sizeOf(from.id).w + 92 : 0), y: from.y + (graph.wide ? 0 : sizeOf(from.id).h + 64) };
   const spot = place ? { x: place.x - (graph.wide ? 0 : 125), y: place.y - (graph.wide ? 26 : 0) } : after || { x: middle.x - 125, y: middle.y - 80 };
   while (graph.nodes.some((n) => Math.abs(n.x - spot.x) < 40 && Math.abs(n.y - spot.y) < 40)) { if (graph.wide) spot.y += 60; else spot.x += 60; }
-  graph.nodes.push(newNode(id, type, spot.x, spot.y));
+  graph.nodes.push(applyMine(newNode(id, type, spot.x, spot.y)));
   arrived.add(id);
   if (from) connect(graph, from.id, id);
   // Without a chosen place the node goes where it belongs.
@@ -714,7 +742,7 @@ function showOutcome() {
     }
     const save = download(video, name, 'I-download', keptLink);
     if (buttons.children.length) save.classList.remove('primary');
-    buttons.append(save);
+    buttons.append(save, ...childrenOf(graph, node.id).filter((n) => TYPES[n.type].posts).map((n) => { const go = postButton(n); go.classList.remove('primary'); return go; }));
     card.append(make('h3', title || 'Video'), Object.assign(make('video'), { src: keptLink(video), controls: true, playsInline: true, preload: 'metadata' }), buttons);
     cards.push(card);
   }
@@ -749,7 +777,7 @@ $('example').addEventListener('change', () => {
   if (id === 'manage') { $('setNote').textContent = ''; $('setsDialog').showModal(); return; }
   if (!id || !free() || !mayReplace()) return;
   remember();
-  startOver(id.startsWith('set-') ? readGraph(sets[Number(id.slice(4))].graph) : EXAMPLES[id][1]());
+  startOver(id.startsWith('set-') ? readGraph(sets[Number(id.slice(4))].graph) : mine(EXAMPLES[id][1]()));
 });
 // Other nodes with the same names: nothing of the earlier ones belongs to them.
 function startOver(next) {
@@ -841,11 +869,21 @@ function showWork(id, say, picture, part = 0) {
 const keep = async (id, result) => { results[id] = result; mark(id, 'done', result.note || 'Tapos na'); await saveResults(); };
 const old = (node, part) => (results[node.id]?.[part] && results[node.id].sign === signOf(graph, node) ? results[node.id][part] : null);
 
+// What is behind a script: the words of the user, or the idea that was chosen from the trends.
+const topicOf = (node) => (node.type === 'trend' ? results[node.id]?.topic || '' : node.values.topic.trim());
+const scriptSign = (node) => { const from = parentOf(graph, node.id); return signOf(graph, node) + (from?.type === 'trend' ? topicOf(from) : ''); };
+async function findTrends(node, signal) {
+  if (old(node, 'ideas')) return mark(node.id, 'done', 'Ginamit ulit ang naunang research');
+  mark(node.id, 'now', 'Tinitingnan ang mga hinahanap at balita ngayon…');
+  const script = childrenOf(graph, node.id).find((n) => n.type === 'script');
+  const { ideas } = await askBox({ action: 'trend', ...node.values, to: script?.values.to || 'tl' }, signal);
+  return keep(node.id, { sign: signOf(graph, node), ideas, topic: ideas[0].topic, note: `${ideas.length} ideya, pinili ang pinakamataas` });
+}
 async function writeScript(node, signal) {
-  if (old(node, 'scenes')) return mark(node.id, 'done', 'Ginamit ulit ang naunang script');
+  if (results[node.id]?.scenes && results[node.id].sign === scriptSign(node)) return mark(node.id, 'done', 'Ginamit ulit ang naunang script');
   mark(node.id, 'now', 'Isinusulat ang mga eksena…');
-  const { scenes } = await askStory({ topic: parentOf(graph, node.id).values.topic.trim(), to: node.values.to, seconds: Number(node.values.seconds) }, signal);
-  return keep(node.id, { sign: signOf(graph, node), scenes, note: `${scenes.length} eksena` });
+  const { scenes } = await askStory({ topic: topicOf(parentOf(graph, node.id)), to: node.values.to, seconds: Number(node.values.seconds) }, signal);
+  return keep(node.id, { sign: scriptSign(node), scenes, note: `${scenes.length} eksena` });
 }
 async function speak(line, voice, signal) {
   let response;
@@ -903,6 +941,31 @@ async function drawScenes(node, signal) {
   return keep(node.id, { sign, clips, note: `${clips.length} clip` });
 }
 
+// The words that belong to a video: those of the post node that shares most of its line.
+function wordsFor(node) {
+  const path = pathOf(node);
+  const shared = (n) => pathOf(n).filter((a) => path.includes(a)).length;
+  const posts = graph.nodes.filter((n) => results[n.id]?.post);
+  return splitPost(posts.length ? results[posts.reduce((a, b) => (shared(b) > shared(a) ? b : a)).id].post : '');
+}
+// Uploads wait for the owner, unless the node says that it may go by itself.
+async function sendOff(node, signal) {
+  if (sessionStorage.getItem('editor-cloud')) return mark(node.id, 'done', 'Ang site ang magpo-post');
+  const film = results[parentOf(graph, node.id).id];
+  if (node.values.when !== 'now') return keep(node.id, { note: 'Handa na. Panoorin muna, tapos pindutin ang I-post.' });
+  mark(node.id, 'now', 'Ipino-post…');
+  try {
+    const words = wordsFor(node);
+    if (!words.title) throw new Error('Walang title, kaya hindi kusang na-post. Pindutin ang I-post para ilagay ito.');
+    const { url } = await postNow({ platform: node.type, video: film.video, ...words, privacy: node.values.privacy, signal, onSay: (say, part) => showWork(node.id, say, null, part) });
+    return keep(node.id, { url, note: 'Na-post na' });
+  } catch (error) {
+    if (signal.aborted) throw error;
+    await keep(node.id, { note: '' }); // the video itself is finished, so the rest goes on
+    return mark(node.id, 'bad', error.message);
+  }
+}
+
 // Edits everything that follows one node with clips. Where the line splits, the project is kept so that every branch starts from the same point.
 async function editFrom(source, signal) {
   const password = sessionStorage.getItem(PASSWORD);
@@ -924,7 +987,13 @@ async function editFrom(source, signal) {
         now = node;
         if (silent && TYPES[node.type].words && !(node.type === 'thumb' && known)) return mark(node.id, 'skip', 'Nilaktawan: walang nagsasalita sa video');
         mark(node.id, 'now', 'Ginagawa…');
-        const out = await bench[node.type](node.values);
+        let out;
+        try { out = await bench[node.type](node.values); } catch (error) {
+          // Without a title or thumbnail there is still a video. The cloud tries the whole graph again later instead.
+          if (signal.aborted || !['thumb', 'post'].includes(node.type) || sessionStorage.getItem('editor-cloud')) throw error;
+          console.warn(error);
+          return mark(node.id, 'bad', error instanceof TypeError ? 'Hindi maabot ang server. I-check ang internet.' : error.message);
+        }
         const note = bench.simple() && ['effects', 'post', 'thumb'].includes(node.type) ? 'Simple muna dahil ubos ang libreng AI' : '';
         if (node.type === 'export') return keep(node.id, out);
         if (node.type === 'thumb') return keep(node.id, { picture: out, note });
@@ -988,8 +1057,8 @@ function whyNot(ready) {
 
 /* ---------- 24/7: the cloud does the whole graph ---------- */
 
-const askBox = async (values) => {
-  const response = await fetch('/api/box', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD)) }, body: JSON.stringify(values) }).catch(() => { throw new Error('Hindi maabot ang server. I-check ang internet.'); });
+const askBox = async (values, signal) => {
+  const response = await fetch('/api/box', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD)) }, body: JSON.stringify(values), signal }).catch(() => { throw new Error('Hindi maabot ang server. I-check ang internet.'); });
   if (response.status === 401) { sessionStorage.removeItem(PASSWORD); $('password').value = ''; }
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error || `Nagka-error ang server (${response.status}).`);
@@ -1008,7 +1077,8 @@ $('cloud').addEventListener('click', () => {
   const list = cloudFiles();
   $('cloudFiles').hidden = !list.length;
   $('cloudFiles').textContent = `Ipapadala rin ang ${list.length} video (${Math.ceil(list.reduce((sum, { file }) => sum + file.size, 0) / 1048576)} MB). Mas mabuti kung naka-Wi-Fi.`;
-  $('cloudNote').textContent = '';
+  const own = ready.filter((n) => n.values.when === 'now').map((n) => TYPES[n.type].name);
+  $('cloudNote').textContent = own.length ? `Kusang ipo-post sa ${own.join(', ')} kapag natapos, kung nakakonekta ang account sa Settings.` : '';
   $('cloudNote').classList.remove('bad');
   $('cloudPart').hidden = $('cloudOpen').hidden = true;
   $('cloudSend').hidden = false;
@@ -1028,6 +1098,7 @@ $('cloudSend').addEventListener('click', async () => {
     // The script and the user's own voice are made here, so that they can be read and recorded now.
     const ready = graph.nodes.filter((n) => isReady(graph, n));
     say('Inihahanda ang script…');
+    for (const n of ready) if (n.type === 'trend' && childrenOf(graph, n.id).length) await findTrends(n, control.signal);
     for (const n of ready) if (n.type === 'script') await writeScript(n, control.signal);
     const voices = ready.filter((n) => n.type === 'voice' && n.values.who === 'ako' && parentOf(graph, n.id).type === 'script');
     if (voices.length) $('cloudDialog').close();
@@ -1036,10 +1107,11 @@ $('cloudSend').addEventListener('click', async () => {
     const parts = {};
     for (const n of ready) {
       const { clips, video, picture, ...r } = results[n.id] || {};
+      if (n.type === 'trend' && r.ideas) parts[n.id] = r;
       if (['script', 'voice'].includes(n.type) && r.scenes) parts[n.id] = { ...r, scenes: await Promise.all(r.scenes.map(async (s) => ({ ...s, audio: s.audio ? await dataOf(s.audio) : null }))) };
     }
     const list = cloudFiles();
-    const topic = ready.find((n) => n.type === 'idea')?.values.topic || list[0]?.file.name.replace(/\.[^.]*$/, '') || 'video';
+    const topic = ready.filter((n) => ['idea', 'trend'].includes(n.type)).map(topicOf)[0] || list[0]?.file.name.replace(/\.[^.]*$/, '') || 'video';
     const body = new Blob([JSON.stringify({ graph, results: parts })], { type: 'application/json' });
     const { videos, plan } = await askBox({ action: 'sendNodes', topic: topic.slice(0, 80), size: body.size, files: list.map(({ node, file }) => ({ node, name: file.name, size: file.size })) });
     $('cloudPart').hidden = false;
@@ -1067,6 +1139,8 @@ async function start() {
   const ready = graph.nodes.filter((n) => isReady(graph, n));
   const why = whyNot(ready);
   if (why) return status(why, true);
+  const own = ready.filter((n) => n.values.when === 'now').map((n) => TYPES[n.type].name);
+  if (own.length && !sessionStorage.getItem('editor-cloud') && !confirm(`Kusang ipo-post ang video sa ${own.join(', ')} kapag natapos, nang hindi mo muna napapanood. Ituloy?`)) return undefined;
   if (await store.read('project').then((p) => p?.clips?.length, () => 0) && !confirm('Papalitan nito ang project na naka-save sa Editor at ang huling video sa Mga bot. Ituloy?')) return undefined;
   if (!await passwordReady()) return undefined;
   const control = new AbortController();
@@ -1083,10 +1157,12 @@ async function start() {
   let problem = '';
   try {
     for (const n of ready) if (['idea', 'files'].includes(n.type)) states.set(n.id, { kind: 'done', say: '' });
+    for (const n of ready) if (n.type === 'trend' && childrenOf(graph, n.id).length) await findTrends(n, control.signal);
     for (const n of ready) if (n.type === 'script') await writeScript(n, control.signal);
     for (const n of ready.filter((x) => x.type === 'voice').sort((a, b) => ancestors(graph, a.id).length - ancestors(graph, b.id).length)) await makeVoices(n, control.signal);
     for (const n of ready) if (n.type === 'toon') await drawScenes(n, control.signal);
     for (const n of ready) if (TYPES[n.type].out === 'clips' && childrenOf(graph, n.id).length) await editFrom(n, control.signal);
+    for (const n of ready) if (TYPES[n.type].posts && results[parentOf(graph, n.id).id]?.video) await sendOff(n, control.signal);
   } catch (error) {
     if (!control.signal.aborted) console.warn(error);
     problem = control.signal.aborted ? 'Itinigil.' : error.message;
@@ -1102,6 +1178,8 @@ async function start() {
   const film = graph.nodes.find((n) => results[n.id]?.video);
   if (!problem && film) { goTo(film.id); showOutcome(); }
   if (!problem) { lastSaid = step.text; sayAloud('Tapos na ang video. Panoorin muna bago i-post.'); }
+  const missed = !problem && [...states].flatMap(([id, state]) => (state.kind === 'bad' ? [TYPES[graph.nodes.find((n) => n.id === id)?.type]?.name] : [])).filter(Boolean);
+  if (missed?.length) return status(`Tapos na ang video, pero hindi natuloy ang ${missed.join(', ')}. Nasa node ang dahilan.`, true);
   return status(problem || 'Tapos na ang lahat ng node. Panoorin muna ang video bago i-post.', Boolean(problem));
 }
 async function returnStory(story) {
@@ -1122,7 +1200,7 @@ if (interrupted) await returnStory(interrupted); // the page was closed in the m
 let saved = null;
 try { saved = readGraph(JSON.parse(localStorage.getItem(KEY))); } catch { /* nothing usable saved */ }
 results = await store.read('nodes').catch(() => null) || {};
-graph = saved || EXAMPLES.ideya[1]();
+graph = saved || mine(EXAMPLES.ideya[1]());
 await document.fonts.ready;
 if (!saved || saved.wide !== isWide()) tidy();
 else { render(); fit(graph.wide ? 0.6 : 0.8); }

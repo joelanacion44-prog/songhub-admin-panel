@@ -28,9 +28,10 @@ export async function makeNodes(folder, files, onStep) {
     await page.goto(`http://localhost:${port}/setup.html`); // a page of the site that does not touch the graph
     await page.evaluate(async ({ graph, results, secret }) => {
       const blob = async (data) => (typeof data === 'string' && data.startsWith('data:audio/') ? (await fetch(data)).blob() : null);
-      for (const r of Object.values(results)) for (const s of r.scenes) s.audio = await blob(s.audio);
+      for (const r of Object.values(results)) for (const s of r.scenes || []) s.audio = await blob(s.audio);
       localStorage.setItem('editor-nodes', JSON.stringify(graph));
       sessionStorage.setItem('editor-password', secret);
+      sessionStorage.setItem('editor-cloud', '1'); // the site posts, not this browser
       await (await import('./store.js')).write('nodes', results);
     }, { ...plan, secret: password });
     await page.goto(`http://localhost:${port}/nodes.html`);
@@ -47,8 +48,9 @@ export async function makeNodes(folder, files, onStep) {
     }
     const made = await page.evaluate(async () => {
       const text = (blob) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(';base64,') + 8)); r.readAsDataURL(blob); });
-      const all = Object.values(await (await import('./store.js')).read('nodes'));
-      return { videos: await Promise.all(all.filter((r) => r.video).map((r) => text(r.video))), picture: await Promise.all(all.filter((r) => r.picture).slice(0, 1).map((r) => text(r.picture))), posts: all.filter((r) => r.post).map((r) => r.post) };
+      const kept = await (await import('./store.js')).read('nodes');
+      const all = Object.values(kept);
+      return { exports: Object.keys(kept).filter((id) => kept[id].video), videos: await Promise.all(all.filter((r) => r.video).map((r) => text(r.video))), picture: await Promise.all(all.filter((r) => r.picture).slice(0, 1).map((r) => text(r.picture))), posts: all.filter((r) => r.post).map((r) => r.post) };
     });
     if (!made.videos.length) throw new Error('Walang nagawang video.');
     for (const [i, video] of made.videos.slice(0, 3).entries()) {
@@ -59,6 +61,7 @@ export async function makeNodes(folder, files, onStep) {
     }
     if (made.picture.length) await writeFile(join(out, 'thumbnail.jpg'), Buffer.from(made.picture[0], 'base64'));
     if (made.posts.length) await writeFile(join(out, 'post.txt'), `${made.posts.join('\n\n')}\n`);
+    return made.exports; // the nodes of the videos, in the same order
   } finally {
     await browser?.close();
     server.kill();

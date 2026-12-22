@@ -40,15 +40,17 @@ async function runNodes(job, folder) {
   await save(job.plan, 'nodes.json');
   for (const file of job.files) await save(file.url, file.name);
   const { makeNodes } = await import('./nodes.mjs');
-  await makeNodes(folder, job.files, (step) => box('at', { id: job.id, step }).catch(() => {}));
+  const exports = await makeNodes(folder, job.files, (step) => box('at', { id: job.id, step }).catch(() => {}));
   const made = await readdir(join(folder, 'out'));
   for (const [name, type] of [['video-2.mp4', 'video/mp4'], ['video-3.mp4', 'video/mp4'], ['video.mp4', 'video/mp4'], ['thumbnail.jpg', 'image/jpeg'], ['post.txt', 'text/plain']]) {
     if (!made.includes(name)) continue;
     const sent = await fetch(job.upload[name], { method: 'PUT', body: await readFile(join(folder, 'out', name)), headers: { 'content-type': type } });
     if (!sent.ok) throw new Error(`Hindi naipadala ang ${name} (${sent.status}).`);
   }
+  return { exports };
 }
 
+// Returns what the inbox has to know about the end: { note } when there is no video.
 async function edit(job, folder) {
   if (job.kind === 'nodes') return runNodes(job, folder);
   const source = join(folder, `source.${job.name.split('.').pop()}`);
@@ -57,7 +59,7 @@ async function edit(job, folder) {
   await pipeline(Readable.fromWeb(download.body), createWriteStream(source));
   const { ok, output } = await run([fileURLToPath(new URL('edit.mjs', import.meta.url)), folder, source], { SPOKEN: job.spoken, POST: job.texts, MUSIC: job.music || '', LOOK: job.look || '', ASPECT: job.aspect || 'original', SHORTS: job.shorts || '' });
   if (!ok) {
-    if (output.includes('Walang narinig na salita') || output.includes('Walang tunog')) return 'walang-boses';
+    if (output.includes('Walang narinig na salita') || output.includes('Walang tunog')) return { note: 'walang-boses' };
     throw new Error('Hindi natapos ang edit.');
   }
   const results = join(folder, 'source');
@@ -70,7 +72,7 @@ async function edit(job, folder) {
     const sent = await fetch(job.upload[name], { method: 'PUT', body, headers: { 'content-type': type } });
     if (!sent.ok) throw new Error(`Hindi naipadala ang ${name} (${sent.status}).`);
   }
-  return undefined;
+  return {};
 }
 
 let edited = 0;
@@ -81,8 +83,9 @@ for (let i = 0; i < Number(LIMIT); i++) {
   console.log(`Ine-edit: ${job.name}`);
   const folder = await mkdtemp(join(tmpdir(), 'auto-edit-'));
   try {
-    const note = await edit(job, folder);
-    await box('finish', { id: job.id, note });
+    const end = await edit(job, folder);
+    const { note } = end;
+    await box('finish', { id: job.id, ...end });
     if (note) { failed++; console.log(`${job.name}: ${note}`); } else { edited++; console.log(`${job.name}: tapos na`); }
   } catch (error) {
     failed++;

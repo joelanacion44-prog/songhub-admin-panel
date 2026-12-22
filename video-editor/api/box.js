@@ -1,13 +1,17 @@
 // The inbox of the unattended editor. Videos wait in private storage until the cloud worker (auto/worker.mjs) edits them.
 // Everything about a job is in the names of its files: job/<id>/in|out|state/<name>. Files delete themselves after a week.
 import { del, get, issueSignedToken, list, presignUrl, put } from '@vercel/blob';
+import { randomBytes } from 'node:crypto';
 import { MOOD_NAMES } from '../music.js';
-import { TYPES } from '../graph.js';
+import { readGraph, splitPost, TYPES } from '../graph.js';
 import { LOOKS } from '../plan.js';
 import { SHORT_LENGTHS } from '../shorts.js';
 import { connectorKey, mcp } from './_mcp.js';
 import { oauth, oauthPart } from './_oauth.js';
+import { isDue, loadPilot, nextVideo, readPilot, savePilot } from './_pilot.js';
 import { denied, fail } from './_shared.js';
+import { accounts, connectMeta, connectYoutube, DIRECT, forget, Problem, publish, youtubeBack } from './_social.js';
+import { trends } from './_trend.js';
 
 const DAYS = 7;
 const MAX_BYTES = 300 * 1024 * 1024;
@@ -37,7 +41,7 @@ async function jobs() {
   for (const blob of blobs) {
     const [, id, folder, name] = blob.pathname.split('/');
     if (!ID.test(id) || !name) continue;
-    if (!found.has(id)) found.set(id, { id, sent: Number(id.slice(0, 13)), in: null, parts: [], step: '', out: [], tries: [], done: false, failed: null });
+    if (!found.has(id)) found.set(id, { id, sent: Number(id.slice(0, 13)), in: null, parts: [], step: '', out: [], tries: [], done: false, failed: null, posted: [], missed: [] });
     const job = found.get(id);
     if (folder === 'in' && id.endsWith('-nodes') && !name.endsWith(GRAPH)) job.parts.push({ path: blob.pathname, name });
     else if (folder === 'in') job.in = { path: blob.pathname, name, size: blob.size };
@@ -45,6 +49,7 @@ async function jobs() {
     if (folder === 'out') job.out.push({ path: blob.pathname, name, size: blob.size });
     if (folder === 'state' && name.startsWith('try-')) job.tries.push(Number(name.slice(4)));
     if (folder === 'state' && name === 'done') job.done = true;
+    if (folder === 'state' && /^(posted|missed)-/.test(name)) job[name.slice(0, 6)].push(name.slice(7));
     if (folder === 'state' && name.startsWith('failed-')) job.failed = name.slice(7);
   }
   for (const [, job, step] of steps.sort((a, b) => a[0] - b[0])) job.step = step; // the last one counts
@@ -53,6 +58,49 @@ async function jobs() {
 const mark = (id, name) => put(`job/${id}/state/${name}`, '1', { access: 'private', allowOverwrite: true, contentType: 'text/plain', ttlDays: DAYS });
 const slug = (name) => name.normalize('NFKD').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'video';
 const kindOf = (name) => name.match(/\.(mp4|mov|webm|m4v|mkv)$/i)?.[1].toLowerCase() || 'mp4';
+// What was posted from a file: <platform>, or <platform>-2 for the second video.
+const postName = (platform, file) => `${platform}${file.match(/-\d/)?.[0] || ''}`;
+const read = async (path) => { const found = await get(path, { access: 'private' }); return found?.stream ? new Response(found.stream).text() : ''; };
+// The graph of a job says where its videos have to go by themselves. exports: the ids of the export nodes in the order of the videos.
+async function postAll(job, exports) {
+  const { graph } = JSON.parse(await read(job.in.path) || '{}');
+  const nodes = readGraph(graph)?.nodes.filter((n) => DIRECT.includes(n.type) && n.values.when === 'now') || [];
+  if (!nodes.length) return;
+  const words = splitPost(await read(`job/${job.id}/out/post.txt`));
+  await Promise.all(nodes.map(async (node) => {
+    const at = exports.indexOf(graph.wires.find((w) => w.to === node.id)?.from);
+    const file = at > 0 ? `video-${at + 1}.mp4` : 'video.mp4';
+    const name = postName(node.type, file);
+    if (at < 0 || job.posted.includes(name) || !job.out.some((o) => o.name === file)) return;
+    const path = `job/${job.id}/out/${file}`;
+    try {
+      if (!words.title) throw new Error('no title'); // the owner gives it one on the page
+      const { url } = await publish(node.type, { path, link: () => sign('get', path), ...words, privacy: node.values.privacy });
+      await mark(job.id, `${url ? 'posted' : 'missed'}-${name}`);
+    } catch (error) {
+      console.error('Not posted', node.type, error.message);
+      await mark(job.id, `missed-${name}`);
+    }
+  }));
+}
+// A graph that the site makes by itself, for the worker.
+async function pilotJob(request, now) {
+  const pilot = await loadPilot();
+  if (!now && !isDue(pilot)) return {};
+  if ((await jobs()).filter(waiting).length >= MAX_WAITING) return { note: 'Puno pa ang pila ng 24/7.' };
+  const next = await nextVideo(request, pilot);
+  if (!next.graph) return next;
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-nodes`;
+  await put(`job/${id}/in/${slug(next.topic)}${GRAPH}`, JSON.stringify({ graph: next.graph, results: {} }), { access: 'private', contentType: 'application/json', ttlDays: DAYS });
+  return { topic: next.topic };
+}
+// Where a finished video is: sent from a page, or made by the worker.
+const VIDEO = /^video(-[23])?\.mp4$/;
+function pathOf({ post, job, file = 'video.mp4' }) {
+  if (PLAN.test(post)) return `post/${post}.mp4`;
+  if (ID.test(job) && VIDEO.test(file)) return `job/${job}/out/${file}`;
+  throw new Problem('Hindi tama ang video.');
+}
 const waiting = (job) => job.in && !job.done && !job.failed;
 
 const actions = {
@@ -99,6 +147,8 @@ const actions = {
         ...(j.id.endsWith('-nodes') && { nodes: true, step: j.step }),
         status: j.done ? 'done' : j.failed ? 'failed' : Date.now() - Math.max(0, ...j.tries) < HOUR ? 'working' : 'waiting',
         note: j.failed,
+        posted: j.posted,
+        missed: j.missed.filter((name) => !j.posted.includes(name)),
         files: j.done ? Object.fromEntries(await Promise.all(j.out.map(async (o) => [o.name, { size: o.size, url: await sign('get', o.path) }]))) : {},
       }))),
     });
@@ -123,7 +173,8 @@ const actions = {
   },
 
   // Worker: takes the oldest waiting video. One that was started over an hour ago without a result is tried again, three times at most.
-  async take() {
+  async take(_, request) {
+    await pilotJob(request).catch((error) => console.error('Auto pilot', error));
     for (const job of (await jobs()).filter(waiting)) {
       if (Date.now() - Math.max(0, ...job.tries) < HOUR) continue;
       if (job.tries.length >= 3) { await mark(job.id, 'failed-hindi-natuloy'); continue; }
@@ -143,7 +194,7 @@ const actions = {
   },
 
   // Worker: reports the end. The sent copy is deleted, because the original is on the phone and space is limited.
-  async finish({ id, note }) {
+  async finish({ id, note, exports = [] }) {
     const job = ID.test(id) && (await jobs()).find((j) => j.id === id);
     if (!job) return fail(404, 'Wala na ang video na ito.');
     if (note !== undefined) {
@@ -153,11 +204,52 @@ const actions = {
     }
     if (!job.out.some((o) => o.name === 'video.mp4')) return fail(409, 'Wala pa ang tapos na video.');
     await mark(id, 'done');
+    if (id.endsWith('-nodes') && !job.done && Array.isArray(exports)) await postAll(job, exports).catch((error) => console.error('Posting', error));
     const sent = id.endsWith('-nodes') ? job.parts : [job.in].filter(Boolean); // a graph is small and keeps the name in the list
     if (sent.length) await del(sent.map((f) => f.path));
     return Response.json({});
   },
 };
+
+Object.assign(actions, {
+  /* ---------- trends, auto pilot and social media ---------- */
+  async trend(values, request) {
+    const { ideas, error } = await trends(request, values);
+    return error || Response.json({ ideas });
+  },
+  pilot: async () => Response.json({ pilot: await loadPilot() }),
+  // The page does not know what the server has added in the meantime, so that part is kept.
+  async savePilot({ pilot }) {
+    const { last, used } = await loadPilot();
+    const next = readPilot({ ...pilot, last, used, note: '' });
+    if (next.on && next.source === 'topics' && !next.topics.length) return fail(400, 'Maglagay muna ng kahit isang paksa.');
+    await savePilot(next);
+    return Response.json({ pilot: next });
+  },
+  pilotNow: async (_, request) => {
+    const { topic, note } = await pilotJob(request, true);
+    return topic ? Response.json({ topic }) : fail(409, note || 'Hindi nakagawa ng bagong video. Subukan ulit.');
+  },
+  accounts: async () => Response.json(await accounts()),
+  connectYoutube: async (values, request) => Response.json(await connectYoutube(request, values)),
+  connectMeta: async (values) => Response.json(await connectMeta(values)),
+  async forget({ platform }) { await forget(platform); return Response.json({}); },
+  // A video of a page that has to be posted; it stays for two days.
+  async sendPost({ size }) {
+    if (!Number.isFinite(size) || size <= 0 || size > MAX_BYTES) return fail(413, 'Hanggang 300 MB lang ang puwedeng i-post.');
+    const id = randomBytes(9).toString('hex');
+    return Response.json({ id, url: await sign('put', `post/${id}.mp4`, { maximumSizeInBytes: MAX_BYTES, allowedContentTypes: ['video/*'], ttlDays: 2 }) });
+  },
+  link: async (from) => Response.json({ url: await sign('get', pathOf(from)) }),
+  async post({ platform, title, text, privacy, draft, again, ...from }) {
+    const path = pathOf(from);
+    const name = from.job && postName(String(platform), from.file || 'video.mp4');
+    if (name && !again && (await list({ prefix: `job/${from.job}/state/posted-${name}`, limit: 5 })).blobs.some((b) => b.pathname.endsWith(`posted-${name}`))) return fail(409, 'Na-post na ang video na ito.');
+    const made = await publish(platform, { path, link: () => sign('get', path), title, text, privacy, draft });
+    if (name && made.url) await mark(from.job, `posted-${name}`);
+    return Response.json(made);
+  },
+});
 
 const forChat = {
   savePlan: (id, plan) => put(`plan/${id}.json`, JSON.stringify(plan), { access: 'private', contentType: 'application/json', ttlDays: DAYS }),
@@ -167,10 +259,12 @@ const forChat = {
 // The sign-in for chat apps shares this function, because Vercel's free plan allows 12.
 export function GET(request) {
   const part = oauthPart(new URL(request.url));
+  if (part === 'youtube') return youtubeBack(request);
   return part ? oauth(request, part) : new Response(null, { status: 405, headers: { allow: 'POST' } });
 }
 export async function POST(request) {
   const part = oauthPart(new URL(request.url));
+  if (part === 'youtube') return new Response(null, { status: 405, headers: { allow: 'GET' } });
   if (part) return oauth(request, part);
   if (new URL(request.url).searchParams.has('mcp') || new URL(request.url).pathname === '/mcp') return mcp(request, forChat);
   const refusal = denied(request);
@@ -178,8 +272,9 @@ export async function POST(request) {
   const body = await request.json().catch(() => null) ?? {};
   if (!Object.hasOwn(actions, body.action)) return fail(400, 'Hindi tama ang hiling.');
   try {
-    return await actions[body.action](body);
+    return await actions[body.action](body, request);
   } catch (error) {
+    if (error instanceof Problem) return fail(422, error.message);
     console.error('Box error', body.action, error);
     return fail(502, 'May problema sa lalagyan ng video. Subukan ulit.');
   }

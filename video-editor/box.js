@@ -1,5 +1,7 @@
 // Page for the unattended editor: sends videos to private storage and shows the results.
 import { TYPES } from './graph.js';
+import { preset } from './mine.js';
+import { openPublish } from './publish.js';
 import { upload } from './studio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -44,6 +46,33 @@ const STATUS = {
 const NOTES = { 'walang-boses': 'Walang narinig na nagsasalita sa video.', 'hindi-natuloy': 'Hindi natuloy ang edit. Subukang ipadala ulit.' };
 const FILES = [['video.mp4', 'Video'], ['video-2.mp4', 'Short 2'], ['video-3.mp4', 'Short 3'], ['thumbnail.jpg', 'Thumbnail'], ['post.txt', 'Title at hashtags']];
 
+const APPS = ['youtube', 'facebook', 'instagram'];
+const appOf = (name) => `${TYPES[name.split('-')[0]].name}${name.match(/-(\d)/) ? ` (${name.match(/-(\d)/)[1]})` : ''}`;
+// A choice of apps for one finished video. The words come from the file with the title and hashtags.
+function postTo(job, file) {
+  const number = file.match(/-(\d)/)?.[1] || '';
+  const select = document.createElement('select');
+  select.className = 'post-to';
+  select.setAttribute('aria-label', `I-post ang ${job.name}`);
+  select.append(new Option(job.files['video-2.mp4'] ? `I-post ang video ${number || 1}…` : 'I-post sa…', ''), ...[...APPS, 'tiktok', 'share'].map((id) => new Option(TYPES[id].name, id)));
+  select.addEventListener('change', async () => {
+    const platform = select.value;
+    select.value = '';
+    const words = job.files['post.txt'] ? await fetch(job.files['post.txt'].url).then((r) => r.text()).catch(() => '') : '';
+    const again = (job.posted || []).includes(number ? `${platform}-${number}` : platform);
+    if (again && !confirm(`Na-post na ito sa ${TYPES[platform].name}. Ituloy pa rin?`)) return;
+    // The app on the phone needs the file itself.
+    let video = null;
+    if (!APPS.includes(platform)) {
+      status('Kinukuha ang video…');
+      video = await fetch(job.files[file].url).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+      status(video ? '' : 'Hindi makuha ang video dito. I-download na lang ito.', !video);
+    }
+    openPublish({ platform, video, from: { job: job.id, file }, name: file, ...splitPost(words, Number(number) || 1), again, done: () => refresh().catch(() => {}) });
+  });
+  return [select];
+}
+
 function row(job) {
   const li = document.createElement('li');
   const name = document.createElement('p');
@@ -54,7 +83,7 @@ function row(job) {
   badge.textContent = job.nodes && job.status === 'working' ? `Ginagawa: ${TYPES[job.step]?.name || 'Nodes'}` : STATUS[job.status];
   const state = document.createElement('p');
   state.className = 'job hint';
-  state.textContent = `${new Date(job.sent).toLocaleString('fil-PH', { dateStyle: 'medium', timeStyle: 'short' })}${job.note ? `. ${NOTES[job.note] || ''}` : ''}`;
+  state.textContent = `${new Date(job.sent).toLocaleString('fil-PH', { dateStyle: 'medium', timeStyle: 'short' })}${job.note ? `. ${NOTES[job.note] || ''}` : ''}${job.posted?.length ? `. Na-post na sa ${job.posted.map(appOf).join(', ')}` : ''}${job.missed?.length ? `. Hindi na-post sa ${job.missed.map(appOf).join(', ')}, subukan ulit dito` : ''}`;
   const actions = document.createElement('div');
   actions.className = 'actions';
   for (const [file, label] of FILES) {
@@ -67,6 +96,7 @@ function row(job) {
     link.textContent = job.files['video-2.mp4'] && file.startsWith('video') ? `${job.nodes ? 'Video' : 'Short'} ${file.match(/-(\d)/)?.[1] || 1}` : label;
     actions.append(link);
   }
+  for (const file of Object.keys(job.files).filter((name_) => name_.startsWith('video'))) actions.append(...postTo(job, file));
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.textContent = 'Burahin';
@@ -103,6 +133,8 @@ async function refresh() {
 let sending = false;
 addEventListener('beforeunload', (e) => { if (sending) e.preventDefault(); });
 
+preset($('texts'), 'to');
+preset($('music'), 'music');
 $('shorts').addEventListener('change', () => { $('shortsNote').hidden = !$('shorts').value; });
 $('pick').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', async () => {

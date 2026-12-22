@@ -3,16 +3,17 @@ import { BOTS as WRITERS, EDITOR_BOTS } from './bots.js';
 import { robot } from './crew.js';
 import { JOBS } from './desk.js';
 import { createOffice } from './floor.js';
-import { COURTS } from './games.js';
 import { TYPES } from './graph.js';
 import { BOT_OF, listen } from './live.js';
 import { createGenerator } from './generator.js';
+import { preset } from './mine.js';
 import { PLATFORMS, postFor } from './seo.js';
 import { addPost, calendarFile, calendarLink, fieldTime, isDone, loadPosts, savePosts, soon } from './schedule.js';
 import * as store from './store.js';
 import { editVideo, reviseVideo, upload } from './studio.js';
 
 const $ = (id) => document.getElementById(id);
+for (const [id, key] of Object.entries({ language: 'to', videoTexts: 'to', genLanguage: 'to', videoLook: 'look', videoMusic: 'music', genShape: 'shape', genSeconds: 'seconds', genStyle: 'style', genWho: 'who' })) preset($(id), key); // the choices of the settings page
 const make = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
 let statusTimer;
 function status(message, bad = false) {
@@ -325,12 +326,9 @@ let crew = new Map();
 const EDITING = ['edit', 'caption', 'revise', 'broll', 'music', 'sfx', 'translate'];
 const OTHERS = { manager: 'Manager', posting: 'Posting', night: '24/7', editor: 'Video Editor', export: 'Export', gen: 'AI Video' };
 const nameOf = (id) => OTHERS[id] || (BOTS[id]?.name || EDITOR_BOTS[id][0]).replace(/ bot$/, '');
-const floor = createOffice($('floor'), [
-  { kind: 'hall', name: 'Bulwagan', bots: [['manager', nameOf('manager'), JOBS.manager]] },
-  { kind: 'studio', name: 'Video Studio', bots: ['gen', 'editor', 'export'].map((id) => [id, nameOf(id), JOBS[id]]) },
-  { kind: 'desks', name: 'Mga mesa', bots: [...Object.keys(WRITERS), ...EDITING, 'seo', 'schedule', 'posting', 'night'].map((id) => [id, nameOf(id), JOBS[id]]) },
-  ...COURTS.map(({ kind, name }) => ({ kind, name, bots: [] })),
-], (id) => {
+const seatOf = (id) => [id, nameOf(id), JOBS[id]];
+const FRONT = ['gen', 'editor', 'export', 'edit', 'caption']; // where most of the work can be seen
+const floor = createOffice($('floor'), seatOf('manager'), [...FRONT, ...[...EDITING, ...Object.keys(WRITERS), 'seo', 'schedule', 'posting', 'night'].filter((id) => !FRONT.includes(id))].map(seatOf), (id) => {
   if (id === 'manager') return $('goal').focus();
   if (id === 'gen' || id === 'editor' || id === 'export') return tapStudio(id);
   if (Object.hasOwn(BOTS, id)) return openDesk(id);
@@ -422,7 +420,6 @@ setInterval(renderSign, 15000);
 
 /* ---------- video studio ---------- */
 
-document.querySelector('.studio .seats').append($('screen'), $('board'));
 const PARTS = ['screenStart', 'screenGen', 'screenShots', 'screenPlan', 'screenWork', 'screenDone'];
 function showScreen(part, error = '') {
   for (const id of PARTS) $(id).hidden = id !== part;

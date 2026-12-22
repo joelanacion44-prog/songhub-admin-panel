@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="tl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#151417">
+  <title>Settings</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff7352'/%3E%3Cpath d='M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z' fill='%231d1a20'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="setup settings">
+  <header>
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff7352"/><path d="M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z" fill="#1d1a20"/></svg>
+    <h1>Settings</h1>
+    <button class="menu" type="button" popovertarget="site"><span>Settings</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
+    <nav id="site" class="site" popover aria-label="Mga page">
+        <a href="./"><strong>Editor</strong><small>Ikaw ang mag-e-edit ng video</small></a>
+        <a href="office.html"><strong>Mga bot</strong><small>Opisina ng mga AI na gumagawa para sa iyo</small></a>
+        <a href="nodes.html"><strong>Nodes</strong><small>Pagkabitin ang mga hakbang ng video</small></a>
+        <a href="box.html"><strong>24/7</strong><small>Nag-e-edit kahit patay ang phone</small></a>
+        <a href="settings.html" aria-current="page"><strong>Settings</strong><small>Auto pilot, mga account at karaniwang ayos</small></a>
+        <a href="setup.html"><strong>Setup</strong><small>Phone, computer at mga koneksiyon</small></a>
+    </nav>
+  </header>
+  <main>
+    <section class="field">
+      <div class="inner">
+        <h2>Isang lugar para sa lahat ng ayos</h2>
+        <p>Dito ang auto pilot, mga account mo, at ang karaniwang gusto mo sa bawat video.</p>
+        <nav class="jump" aria-label="Mga bahagi"><a href="#mine">Karaniwang ayos</a><a href="#pilot">Auto pilot</a><a href="#accounts">Mga account</a><a href="#device">Device at koneksiyon</a></nav>
+      </div>
+    </section>
+    <section class="inner">
+      <form id="login" class="panel" hidden>
+        <h2>Ilagay ang password</h2>
+        <p>Kailangan ito para sa auto pilot at mga account.</p>
+        <label>Password ng editor <input id="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></label>
+        <button class="primary" type="submit">Buksan</button>
+        <p id="loginNote" role="status"></p>
+      </form>
+    </section>
+    <section class="inner">
+      <form id="mine" class="panel">
+        <h2>Karaniwang ayos</h2>
+        <p>Ito ang unang nakapili sa Nodes, Mga bot at 24/7. Puwede mo pa ring baguhin sa bawat video. Naka-save sa device na ito.</p>
+        <div class="fields">
+          <label>Wika <select id="to"><option value="tl">Tagalog</option><option value="en">English</option></select></label>
+          <label>Hugis <select id="shape"><option value="9:16">9:16 (TikTok, Reels)</option><option value="16:9">16:9 (YouTube)</option><option value="1:1">1:1</option></select></label>
+          <label>Haba <select id="seconds"><option value="15">15 segundo</option><option value="30">30 segundo</option><option value="45">45 segundo</option><option value="60">60 segundo</option></select></label>
+          <label>Style ng animation <select id="style"><option value="">Flat 2D</option><option value="block">Cinematic block</option><option value="craft">Cinematic craft</option><option value="stick">Stickman v3</option></select></label>
+          <label>Tauhan <select id="who"><option value="">Kusa</option><option value="lalaki">Lalaki</option><option value="babae">Babae</option><option value="bata">Bata</option></select></label>
+          <label>Istilo ng edit <select id="look"><option value="">Pipiliin ng AI</option><option value="masigla">Masigla</option><option value="malinis">Malinis</option><option value="kuwento">Pangkuwento</option></select></label>
+          <label>Musika <select id="music"><option value="ai">Bagay sa kuwento</option><option value="masaya">Masaya</option><option value="chill">Chill</option><option value="suspense">Suspense</option><option value="malungkot">Malungkot</option><option value="epic">Epic</option><option value="hiphop">Hip-hop</option><option value="sayaw">Sayaw</option><option value="relax">Relax</option><option value="nakakatawa">Nakakatawa</option><option value="kuwento">Kuwento</option></select></label>
+          <label>Sino ang makakakita sa YouTube? <select id="privacy"><option value="public">Lahat</option><option value="unlisted">May link lang</option><option value="private">Ako lang</option></select></label>
+          <label>Pangalan o tatak mo <input id="name" maxlength="40" autocomplete="off"></label>
+          <label>Niche mo <input id="niche" maxlength="200" autocomplete="off" placeholder="Hal. pag-iipon, pagluluto, laro"></label>
+        </div>
+        <button class="primary" type="submit">I-save</button>
+        <p id="mineNote" role="status"></p>
+      </form>
+      <form id="pilot" class="panel">
+        <h2>Auto pilot</h2>
+        <p>Kusang gagawa ng video ang cloud kahit patay ang phone at computer mo. Lalabas ang tapos na video sa <a href="box.html">24/7</a>.</p>
+        <fieldset id="pilotFields" disabled>
+          <label class="switch"><input id="pilotOn" type="checkbox" role="switch"> <span>Naka-on ang auto pilot</span></label>
+          <div class="fields">
+            <label>Ilang video bawat araw? <select id="pilotDay"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+            <label>Saan kukuha ng ideya? <select id="pilotSource"><option value="trend">Trend research</option><option value="topics">Listahan ko</option></select></label>
+          </div>
+          <label id="pilotTopicsPart" hidden>Mga paksa, isa bawat linya <textarea id="pilotTopics" rows="5" placeholder="Paano mag-ipon kahit maliit ang kita"></textarea></label>
+          <div class="fields" id="pilotTrendPart">
+            <label>Niche <input id="pilotNiche" maxlength="200" autocomplete="off" placeholder="Puwedeng blangko"></label>
+            <label>Uso saan? <select id="pilotPlace"><option value="PH">Pilipinas</option><option value="US">Amerika</option></select></label>
+            <label>Paano ikukuwento? <select id="pilotAngle"><option value="">Pipiliin ng AI</option><option value="paliwanag">Paliwanag</option><option value="tips">Tips</option><option value="kuwento">Kuwento</option><option value="alam">Alam mo ba?</option></select></label>
+          </div>
+          <div class="fields">
+            <label>Wika <select id="pilotTo"><option value="tl">Tagalog</option><option value="en">English</option></select></label>
+            <label>Boses <select id="pilotVoice"><option value="">Walang boses, captions at musika</option><option value="hannah">AI na babae, English lang</option><option value="troy">AI na lalaki, English lang</option></select></label>
+          </div>
+          <p>Ang hugis, haba, style, tauhan, musika at pangalan ay galing sa Karaniwang ayos sa itaas.</p>
+          <fieldset class="posts">
+            <legend>Kusang i-post pagkatapos</legend>
+            <label class="check"><input type="checkbox" data-post="youtube"> YouTube</label>
+            <label class="check"><input type="checkbox" data-post="facebook"> Facebook</label>
+            <label class="check"><input type="checkbox" data-post="instagram"> Instagram</label>
+            <p>Kung walang naka-check, hihintayin ng video ang OK mo sa 24/7. Kung may naka-check, ipo-post ito nang hindi mo muna napapanood. Puwedeng magkamali ang AI.</p>
+          </fieldset>
+          <div class="actions"><button class="primary" type="submit">I-save ang auto pilot</button><button id="pilotNow" type="button">Gumawa ng isa ngayon</button></div>
+        </fieldset>
+        <p id="pilotNote" role="status"></p>
+      </form>
+      <div id="accounts" class="panel">
+        <h2>Mga account</h2>
+        <div class="cards">
+          <div>
+            <h3>Pinakamadali: kay Claude</h3>
+            <ol><li>Buksan ang <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Connectors ng Claude</a> at i-connect ang <b>Windsor.ai for Social Media</b>.</li><li>Sa chat, sabihin: “I-connect mo ang Facebook at Instagram ko sa Windsor.” Mag-login sa link na ibibigay niya.</li><li>Sa tapos na video, pindutin ang <b>I-post</b>, tapos <b>Ihanda para kay Claude</b>.</li></ol>
+            <p>Walang API key. Hiwalay na kompanya ang Windsor.ai at may sarili itong limit.</p>
+          </div>
+          <div>
+            <h3>TikTok at iba pa</h3>
+            <ol><li>Buksan ang site na ito sa phone.</li><li>Sa tapos na video, pindutin ang <b>I-post</b>, tapos <b>I-share</b>.</li><li>Piliin ang TikTok at i-paste ang caption.</li></ol>
+            <p>Hindi pinapayagan ng TikTok na diretsong mag-post ang site na hindi pa nila nasusuri.</p>
+          </div>
+          <div id="youtubePart">
+            <h3>YouTube, diretso</h3>
+            <p class="state" id="youtubeState">Ilagay muna ang password.</p>
+            <details><summary>Paano i-connect</summary>
+              <ol><li>Sa <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud</a>, gumawa ng project at i-on ang <b>YouTube Data API v3</b>.</li><li>Gumawa ng <b>OAuth client</b> na <b>Web application</b>.</li><li>I-paste ito sa <b>Authorized redirect URIs</b>: <input id="youtubeBack" readonly aria-label="Redirect URI"><button type="button" data-copy="youtubeBack">Kopyahin</button></li><li>Sa <b>Audience</b>, idagdag ang email mo sa <b>Test users</b>.</li><li>I-paste dito ang Client ID at Client secret.</li></ol>
+              <label>Client ID <input id="youtubeId" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+              <label>Client secret <input id="youtubeKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+              <button id="youtubeGo" class="primary" type="button">Mag-login sa Google</button>
+              <p>Hangga't hindi nasusuri ng Google ang project mo, <b>private</b> ang lahat ng video na dadaan dito, at paso ang login pagkalipas ng 7 araw. Mas mabuti muna ang paraan ni Claude.</p>
+            </details>
+            <button id="youtubeEnd" type="button" hidden>Tanggalin ang YouTube</button>
+          </div>
+          <div id="metaPart">
+            <h3>Facebook at Instagram, diretso</h3>
+            <p class="state" id="metaState">Ilagay muna ang password.</p>
+            <details><summary>Paano i-connect</summary>
+              <ol><li>Kailangan ng Facebook <b>Page</b>. Para sa Instagram, dapat professional account ito na naka-link sa Page.</li><li>Gumawa ng app sa <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">Meta for Developers</a>.</li><li>Sa <a href="https://developers.facebook.com/tools/explorer" target="_blank" rel="noopener">Graph API Explorer</a>, piliin ang app at idagdag ang <b>pages_show_list</b>, <b>pages_read_engagement</b>, <b>pages_manage_posts</b>, <b>instagram_basic</b> at <b>instagram_content_publish</b>.</li><li>Pindutin ang <b>Generate Access Token</b> at i-paste dito.</li></ol>
+              <label>Access token <input id="metaToken" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+              <label>App ID <input id="metaApp" inputmode="numeric" autocomplete="off"></label>
+              <label>App secret <input id="metaKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+              <label id="metaPages" hidden>Aling Page? <select id="metaPage"></select></label>
+              <button id="metaGo" class="primary" type="button">I-connect</button>
+              <p>Kapag walang App ID at App secret, ilang oras lang gagana ang token.</p>
+            </details>
+            <div class="actions"><button id="facebookEnd" type="button" hidden>Tanggalin ang Facebook</button><button id="instagramEnd" type="button" hidden>Tanggalin ang Instagram</button></div>
+          </div>
+        </div>
+        <p id="accountsNote" role="status"></p>
+        <p>Naka-encrypt ang mga token sa pribadong storage mo. Kapag pinalitan mo ang password ng editor, i-connect ulit ang mga ito.</p>
+      </div>
+      <div id="device" class="panel">
+        <h2>Device at koneksiyon</h2>
+        <ul id="health"><li>Ilagay muna ang password.</li></ul>
+        <div class="actions"><a class="button" href="setup.html">I-install at i-connect si Claude o ChatGPT</a><button id="logout" type="button">Kalimutan ang password dito</button></div>
+        <p id="deviceNote" role="status"></p>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="settings.js"></script>
+</body>
+</html>

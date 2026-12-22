@@ -3,7 +3,7 @@ import { ask } from './_gateway.js';
 import { denied, fail } from './_shared.js';
 
 const LANGUAGES = { tl: 'natural, conversational Filipino (Taglish is fine)', en: 'natural, conversational English' };
-const LENGTHS = [15, 30, 60, 90];
+const LENGTHS = [15, 30, 45, 60, 90];
 const text = { type: 'string' };
 const SCHEMA = {
   type: 'object',

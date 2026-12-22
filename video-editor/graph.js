@@ -2,10 +2,13 @@
 const LANGUAGES = [['tl', 'Tagalog'], ['en', 'English']];
 const SHAPES = [['9:16', '9:16 (TikTok, Reels)'], ['16:9', '16:9 (YouTube)'], ['1:1', '1:1'], ['4:5', '4:5 (Feed)']];
 
-// out: what comes out; takes: what may go in; ends: nothing follows; words: works only on a video with captions.
+const WHEN = ['when', 'Kailan ipo-post?', [['ask', 'Hintayin ang OK ko'], ['now', 'Kusa, pagkatapos ng Export']], 'ask'];
+
+// posts: sends a finished video to an app. out: what comes out; takes: what may go in; ends: nothing follows; words: works only on a video with captions.
 // fields: [name, label, kind or options, first value]
 export const TYPES = {
   idea: { name: 'Ideya', about: 'Paksa ng video', group: 'Simula', out: 'idea', fields: [['topic', 'Tungkol saan?', 'text', '']] },
+  trend: { name: 'Trend research', about: 'Hinahanap ng AI ang uso ngayon at pinipili ang magandang ideya', group: 'Simula', out: 'idea', fields: [['niche', 'Niche mo (puwedeng blangko)', 'text', ''], ['place', 'Uso saan?', [['PH', 'Pilipinas'], ['US', 'Amerika']], 'PH'], ['angle', 'Paano ikukuwento?', [['', 'Pipiliin ng AI'], ['paliwanag', 'Paliwanag'], ['tips', 'Tips'], ['kuwento', 'Kuwento'], ['alam', 'Alam mo ba?']], '']] },
   files: { name: 'Video ko', about: 'Video mula sa device mo', group: 'Simula', out: 'clips', fields: [] },
   script: { name: 'Script', about: 'Isinusulat ng AI ang mga eksena', group: 'Gawa ng AI', takes: ['idea'], out: 'scenes', fields: [['to', 'Wika', LANGUAGES, 'tl'], ['seconds', 'Haba', [['15', '15 segundo'], ['30', '30 segundo'], ['45', '45 segundo'], ['60', '60 segundo']], '30']] },
   voice: { name: 'Boses', about: 'Boses para sa bawat eksena', group: 'Gawa ng AI', takes: ['scenes'], out: 'scenes', fields: [['who', 'Kaninong boses?', [['ako', 'Boses ko (ire-record)'], ['hannah', 'AI na babae, English lang'], ['troy', 'AI na lalaki, English lang']], 'ako']] },
@@ -22,10 +25,15 @@ export const TYPES = {
   revise: { name: 'Utos mo', about: 'Isulat ang gusto mong baguhin ng AI', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['wish', 'Ano ang babaguhin?', 'text', '']] },
   thumb: { name: 'Thumbnail', about: 'Larawan para sa post', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [] },
   post: { name: 'Title at hashtags', about: 'Handa nang i-paste sa post', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [['to', 'Wika', LANGUAGES, 'tl']] },
-  export: { name: 'Export', about: 'Ginagawa ang tapos na video', group: 'Tapos', takes: ['clips', 'edit'], ends: true, fields: [] },
+  export: { name: 'Export', about: 'Ginagawa ang tapos na video', group: 'Tapos', takes: ['clips', 'edit'], out: 'video', ends: true, fields: [] },
+  youtube: { name: 'YouTube', about: 'Ipo-post ang video sa channel mo', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [['privacy', 'Sino ang makakakita?', [['public', 'Lahat'], ['unlisted', 'May link lang'], ['private', 'Ako lang']], 'public'], WHEN] },
+  facebook: { name: 'Facebook', about: 'Ipo-post ang video sa Page mo', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [WHEN] },
+  instagram: { name: 'Instagram', about: 'Ipo-post ang video bilang Reel', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [WHEN] },
+  tiktok: { name: 'TikTok', about: 'Ibinibigay ang video at caption sa TikTok app', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [] },
+  share: { name: 'Ibang app', about: 'Threads, X, Messenger, LinkedIn at iba pa', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [] },
 };
 const LOGO = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
-const ENDS = ['thumb', 'post', 'export']; // the order in which they are made
+const ENDS = ['thumb', 'post', 'export', 'youtube', 'facebook', 'instagram', 'tiktok', 'share']; // the order in which they are made
 
 export const newNode = (id, type, x = 0, y = 0, values = {}) => ({
   id, type, x, y, values: { ...Object.fromEntries(TYPES[type].fields.map(([name, , , first]) => [name, first])), ...values },
@@ -116,6 +124,7 @@ export function arrange(graph, size, wide) {
 
 export const chain = (list, wires) => ({ nodes: list.map(([type, values], i) => newNode(`n${i + 1}`, type, 0, 0, values)), wires: wires.map(([a, b]) => ({ from: `n${a}`, to: `n${b}` })) });
 export const EXAMPLES = {
+  uso: ['Trend hanggang upload', () => chain([['trend'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export'], ['youtube'], ['facebook'], ['instagram'], ['tiktok']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [8, 9], [8, 10], [8, 11], [8, 12]])],
   ideya: ['Ideya hanggang tapos na video', () => chain([['idea'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
   boses: ['Ideya, may boses ko', () => chain([['idea'], ['script'], ['voice'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [6, 8], [6, 9]])],
   akin: ['I-edit ang video ko', () => chain([['files'], ['cut'], ['captions'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
@@ -153,4 +162,11 @@ export function readPlan(saved) {
     set: { place: line(s?.set?.place, 20), layout: line(s?.set?.layout, 20), things: (Array.isArray(s?.set?.things) ? s.set.things : []).slice(0, 3).map((t) => line(t, 20)) },
   })).filter((s) => s.say);
   return { ...graph, scenes };
+}
+
+// The words of a post as { title, text }: the other titles that the AI offers are left out. number: which one, when a file has the words of several short clips.
+export function splitPost(words, number = 1) {
+  const shorts = words.split(/^SHORT \d+$/m).map((s) => s.trim()).filter(Boolean);
+  const [titles = '', ...rest] = (/^SHORT \d+$/m.test(words) ? shorts[number - 1] || '' : words.trim()).split(/\n\s*\n/);
+  return { title: titles.split('\n')[0].trim(), text: rest.slice(0, 2).join('\n\n').trim() };
 }

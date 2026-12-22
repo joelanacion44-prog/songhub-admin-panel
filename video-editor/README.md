@@ -19,7 +19,7 @@ Website para i-edit ang maiikling video:
 - 400 sound effect na ginagawa sa device (40 uri, tig-10 bersyon) at sariling tunog; pag-cut ayon sa beat
 - Musikang humihina kapag may nagsasalita
 - Freeze frame, pabaliktad na clip, 6 na speed ramp, at 0.25x hanggang 3x na bilis
-- **Opisina ng mga bot** (`office.html`): opisina na may 3D na mesa (`floor.js`, `desk.js`, `crew.js`), may sariling screen ang bawat bot, kung saan nakikita ang tunay na lagay ng bawat bot; Manager na gumagawa ng plano, at Research, Repurpose, Analysis, Comment, DMs, Ads, Edit, Caption, Revise, B-roll, Music, SFX, Translate, SEO, Schedule, Posting at 24/7 bot. Draft at paalala lang: walang kusang ipo-post, ipapadala o babayaran Nasa `art/` ang mga larawan ng opisina at ng mga robot; may sariling disenyo ang bawat bot.
+- **Opisina ng mga bot** (`office.html`): opisina na may 3D na mesa (`floor.js`, `desk.js`, `crew.js`), may sariling screen ang bawat bot, kung saan nakikita ang tunay na lagay ng bawat bot; Manager na gumagawa ng plano, at Research, Repurpose, Analysis, Comment, DMs, Ads, Edit, Caption, Revise, B-roll, Music, SFX, Translate, SEO, Schedule, Posting at 24/7 bot. Walang kusang ipo-post maliban kung pinili ito sa node o sa Settings. Nasa `art/` ang mga larawan ng opisina at ng mga robot; may sariling disenyo ang bawat bot.
 - 10 one-tap template, 4 na split screen, at text na nahihila sa preview at may sariling font
 - Sariling kulay at filter ng bawat clip, fade in at fade out ng tunog, at progress bar
 - 10 galaw ng text (tina-type, zoom, nanginginig at iba pa) at kulay sa likod ng text
@@ -85,3 +85,7 @@ Kapag may `SHORTS`, hanggang tatlong short clip ang ginagawa ng `auto/edit.mjs`.
 - **Connector ng Claude** (`api/_mcp.js`, address na `/mcp`): MCP server na gumagawa ng plano ng video. May sariling key ito na galing sa `EDITOR_PASSWORD`; nasa Setup ang hakbang. Isang link sa Nodes ang ibinabalik, at sa device ng user ginagawa ang video.
 - **Connector ng ChatGPT** (`api/_oauth.js`): parehong address na `/mcp`, pero OAuth 2.1 (PKCE) ang sign-in gamit ang password ng editor. Walang naka-save na token; pirmado ang lahat at namamatay kapag pinalitan ang password.
 - `follow.js`: inilalagay sa gitna ang tao kapag napuputol ang gilid (keyframes mula sa `findPerson` sa `cutout.js`). `resound.js`: bagong tunog para sa clip nang hindi ginagalaw ang larawan, para sa paglilinis ng boses at pagtakip ng mura.
+- **Trend research** (`api/_trend.js`): binabasa ang RSS ng Google Trends at Google News, at pumipili ang AI ng limang ideya. Galing sa feed ang bilang ng naghanap, hindi sa AI.
+- **Upload** (`publish.js`, `api/_social.js`): mga node na YouTube, Facebook, Instagram, TikTok at ibang app. Naghihintay ng OK maliban kung piniling kusa. Puwedeng diretso (YouTube Data API, Meta Graph API), sa Windsor.ai connector ni Claude, o sa share ng phone. Naka-encrypt sa `settings/accounts.json` ng Blob ang mga token, gamit ang susi mula sa `EDITOR_PASSWORD`.
+- **Settings** (`settings.html`, `mine.js`): karaniwang ayos ng mga video, auto pilot, at mga account.
+- **Auto pilot** (`api/_pilot.js`): kapag naka-on, gumagawa ng sariling gawain ang site tuwing tumitingin ang worker, hanggang 3 bawat araw. Kusang nagpo-post lang kapag may naka-check na account.
