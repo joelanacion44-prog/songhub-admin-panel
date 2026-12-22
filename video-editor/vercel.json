@@ -1,3 +1,4 @@
 {
+  "git": { "deploymentEnabled": { "claude/tender-wozniak-gjduhe": false } },
   "functions": { "api/*.js": { "maxDuration": 60 } }
 }
