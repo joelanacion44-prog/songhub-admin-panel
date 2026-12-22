@@ -107,3 +107,10 @@ header h1 { margin-right:auto; white-space:nowrap; }
 #flowSteps:empty { display:none; }
 
 #thumbPreview { display:block; max-width:100%; max-height:300px; margin-bottom:12px; border-radius:6px; }
+#straighten { display:block; width:100%; margin-top:10px; border-color:var(--accent); }
+.box main { max-width:640px; margin:0 auto; padding:0 16px 120px; }
+.box .row { margin:16px 0; }
+.box #progress { width:100%; margin-top:16px; }
+#jobs { margin:16px 0; padding:0; list-style:none; }
+#jobs li { margin-bottom:12px; padding:14px; border:1px solid var(--line); border-radius:6px; }
+#jobs li p { margin:0 0 8px; overflow-wrap:anywhere; }

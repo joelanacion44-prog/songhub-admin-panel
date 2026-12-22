@@ -11,8 +11,9 @@ export function denied(request) {
     return fail(500, 'Kulang ang EDITOR_PASSWORD o GROQ_API_KEY sa settings ng site.');
   }
   // The browser percent-encodes it because headers cannot carry every character.
-  let given = '';
-  try { given = decodeURIComponent(request.headers.get('x-editor-password') || ''); } catch { /* stays wrong */ }
+  // The cloud worker sends it as a bearer token instead.
+  let given = request.headers.get('authorization')?.replace(/^Bearer /i, '') || '';
+  if (request.headers.has('x-editor-password')) try { given = decodeURIComponent(request.headers.get('x-editor-password') || ''); } catch { given = ''; }
   return timingSafeEqual(digest(given), digest(EDITOR_PASSWORD)) ? null : fail(401, 'Mali ang password.');
 }
 

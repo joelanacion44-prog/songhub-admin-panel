@@ -1,0 +1,118 @@
+// The inbox of the unattended editor. Videos wait in private storage until the cloud worker (auto/worker.mjs) edits them.
+// Everything about a job is in the names of its files: job/<id>/in|out|state/<name>. Files delete themselves after a week.
+import { del, issueSignedToken, list, presignUrl, put } from '@vercel/blob';
+import { denied, fail } from './_shared.js';
+
+const DAYS = 7;
+const MAX_BYTES = 300 * 1024 * 1024;
+const MAX_WAITING = 10;
+const ID = /^\d{13}-[a-z0-9]{8}-(auto|tl|en)-(tl|en)$/; // time, random, spoken language, language of the texts
+const NOTES = ['walang-boses', 'hindi-natuloy'];
+const OUTPUTS = { 'video.mp4': 'video/mp4', 'thumbnail.jpg': 'image/jpeg', 'post.txt': 'text/plain' };
+const HOUR = 3600e3;
+
+async function sign(operation, pathname, options = {}) {
+  const validUntil = Date.now() + (operation === 'put' ? 3 : 6) * HOUR;
+  const limits = operation === 'put' ? { maximumSizeInBytes: options.maximumSizeInBytes, allowedContentTypes: options.allowedContentTypes } : {};
+  const token = await issueSignedToken({ pathname, operations: [operation], validUntil, ...limits });
+  return (await presignUrl(token, { operation, pathname, access: 'private', validUntil, ...options })).presignedUrl;
+}
+
+async function jobs() {
+  const { blobs } = await list({ prefix: 'job/', limit: 1000 });
+  const found = new Map();
+  for (const blob of blobs) {
+    const [, id, folder, name] = blob.pathname.split('/');
+    if (!ID.test(id) || !name) continue;
+    if (!found.has(id)) found.set(id, { id, sent: Number(id.slice(0, 13)), in: null, out: [], tries: [], done: false, failed: null });
+    const job = found.get(id);
+    if (folder === 'in') job.in = { path: blob.pathname, name, size: blob.size };
+    if (folder === 'out') job.out.push({ path: blob.pathname, name, size: blob.size });
+    if (folder === 'state' && name.startsWith('try-')) job.tries.push(Number(name.slice(4)));
+    if (folder === 'state' && name === 'done') job.done = true;
+    if (folder === 'state' && name.startsWith('failed-')) job.failed = name.slice(7);
+  }
+  return [...found.values()].sort((a, b) => a.sent - b.sent);
+}
+const mark = (id, name) => put(`job/${id}/state/${name}`, '1', { access: 'private', allowOverwrite: true, contentType: 'text/plain', ttlDays: DAYS });
+const waiting = (job) => job.in && !job.done && !job.failed;
+
+const actions = {
+  // Phone: asks for a place to send a video to.
+  async send({ name, size, spoken = 'auto', texts = 'tl' }) {
+    if (typeof name !== 'string' || !Number.isFinite(size) || size <= 0) return fail(400, 'Hindi tama ang video.');
+    if (size > MAX_BYTES) return fail(413, 'Hanggang 300 MB lang ang bawat video.');
+    if ((await jobs()).filter(waiting).length >= MAX_WAITING) return fail(429, 'May 10 video pang naghihintay. Hintayin munang matapos ang ilan.');
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-${spoken || 'auto'}-${texts}`;
+    if (!ID.test(id)) return fail(400, 'Hindi tama ang wika.');
+    const extension = name.match(/\.(mp4|mov|webm|m4v|mkv)$/i)?.[1].toLowerCase() || 'mp4';
+    const base = name.replace(/\.[^.]*$/, '').normalize('NFKD').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'video';
+    const url = await sign('put', `job/${id}/in/${base}.${extension}`, { maximumSizeInBytes: MAX_BYTES, allowedContentTypes: ['video/*'], ttlDays: DAYS });
+    return Response.json({ id, url });
+  },
+
+  // Phone: the videos and their results.
+  async list() {
+    const all = (await jobs()).filter((j) => j.in || j.out.length).reverse();
+    return Response.json({
+      jobs: await Promise.all(all.map(async (j) => ({
+        id: j.id,
+        sent: j.sent,
+        name: j.in?.name || 'video',
+        status: j.done ? 'done' : j.failed ? 'failed' : Date.now() - Math.max(0, ...j.tries) < HOUR ? 'working' : 'waiting',
+        note: j.failed,
+        files: j.done ? Object.fromEntries(await Promise.all(j.out.map(async (o) => [o.name, { size: o.size, url: await sign('get', o.path) }]))) : {},
+      }))),
+    });
+  },
+
+  async remove({ id }) {
+    if (!ID.test(id)) return fail(400, 'Hindi tama ang video.');
+    const { blobs } = await list({ prefix: `job/${id}/`, limit: 100 });
+    if (blobs.length) await del(blobs.map((b) => b.url));
+    return Response.json({});
+  },
+
+  // Worker: takes the oldest waiting video. One that was started over an hour ago without a result is tried again, three times at most.
+  async take() {
+    for (const job of (await jobs()).filter(waiting)) {
+      if (Date.now() - Math.max(0, ...job.tries) < HOUR) continue;
+      if (job.tries.length >= 3) { await mark(job.id, 'failed-hindi-natuloy'); continue; }
+      await mark(job.id, `try-${Date.now()}`);
+      const [, , spoken, texts] = job.id.split('-');
+      const upload = Object.fromEntries(await Promise.all(Object.entries(OUTPUTS).map(async ([name, type]) => [
+        name, await sign('put', `job/${job.id}/out/${name}`, { maximumSizeInBytes: 2 * MAX_BYTES, allowedContentTypes: [type], allowOverwrite: true, ttlDays: DAYS }),
+      ])));
+      return Response.json({ job: { id: job.id, name: job.in.name, spoken: spoken === 'auto' ? '' : spoken, texts, download: await sign('get', job.in.path), upload } });
+    }
+    return Response.json({ job: null });
+  },
+
+  // Worker: reports the end. The sent copy is deleted, because the original is on the phone and space is limited.
+  async finish({ id, note }) {
+    const job = ID.test(id) && (await jobs()).find((j) => j.id === id);
+    if (!job) return fail(404, 'Wala na ang video na ito.');
+    if (note !== undefined) {
+      if (!NOTES.includes(note)) return fail(400, 'Hindi tama ang dahilan.');
+      await mark(id, `failed-${note}`);
+      return Response.json({});
+    }
+    if (!job.out.some((o) => o.name === 'video.mp4')) return fail(409, 'Wala pa ang tapos na video.');
+    await mark(id, 'done');
+    if (job.in) await del(job.in.path);
+    return Response.json({});
+  },
+};
+
+export async function POST(request) {
+  const refusal = denied(request);
+  if (refusal) return refusal;
+  const body = await request.json().catch(() => null) ?? {};
+  if (!Object.hasOwn(actions, body.action)) return fail(400, 'Hindi tama ang hiling.');
+  try {
+    return await actions[body.action](body);
+  } catch (error) {
+    console.error('Box error', body.action, error);
+    return fail(502, 'May problema sa lalagyan ng video. Subukan ulit.');
+  }
+}

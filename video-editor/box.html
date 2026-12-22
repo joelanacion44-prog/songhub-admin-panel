@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="tl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#15181b">
+  <title>24/7 Auto Edit</title>
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;900&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="box">
+  <header>
+    <h1>24/7 Auto Edit</h1>
+    <a class="button" href="./">Editor</a>
+  </header>
+  <main>
+    <form id="login" hidden>
+      <label>Password ng editor <input id="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary" type="submit">Pumasok</button>
+    </form>
+    <div id="inside" hidden>
+      <section>
+        <p>Magpadala ng video na may nagsasalita. Sa cloud ito ie-edit bawat oras, kahit patay ang cellphone mo.</p>
+        <div class="row">
+          <label>Wika ng nagsasalita
+            <select id="spoken"><option value="auto">Kusang alamin</option><option value="tl">Tagalog</option><option value="en">English</option></select>
+          </label>
+          <label>Title at thumbnail
+            <select id="texts"><option value="tl">Tagalog</option><option value="en">English</option></select>
+          </label>
+        </div>
+        <button id="pick" class="primary" type="button">Magpadala ng video</button>
+        <input id="file" type="file" accept="video/*" multiple hidden>
+        <progress id="progress" max="1" value="0" hidden aria-label="Progreso ng pagpapadala"></progress>
+        <p class="hint">Iwanang bukas ang page hanggang matapos ang pagpapadala. Hanggang 300 MB bawat video.</p>
+      </section>
+      <section>
+        <h2>Mga video mo</h2>
+        <button id="refresh" type="button">I-refresh</button>
+        <ul id="jobs"></ul>
+        <p class="hint">Pribado ang mga video at kusang nabubura pagkalipas ng 7 araw, kaya i-download ang mga tapos na.</p>
+      </section>
+    </div>
+    <p id="status" role="status" hidden></p>
+  </main>
+  <script type="module" src="box.js"></script>
+</body>
+</html>

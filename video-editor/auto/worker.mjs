@@ -1,0 +1,71 @@
+// Edits the videos waiting in the inbox of the site, then exits: node auto/worker.mjs
+// SITE is the address of the editor. The editor password goes in WORKER_PASSWORD, or is added to the requests by the network proxy.
+import { spawn } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
+
+const { SITE = 'https://video-caption-editor-fawn.vercel.app', WORKER_PASSWORD: password, LIMIT = '3' } = process.env;
+
+async function box(action, values = {}) {
+  const response = await fetch(`${SITE}/api/box`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${password || 'proxy-injected'}` },
+    body: JSON.stringify({ action, ...values }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(`Inbox ${action}: ${response.status} ${result.error || ''}`);
+  return result;
+}
+
+const run = (args, env) => new Promise((resolve, reject) => {
+  let output = '';
+  const child = spawn(process.execPath, args, { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (d) => { output += d; process.stdout.write(d); });
+  child.on('error', reject);
+  child.on('close', (code) => resolve({ ok: code === 0, output }));
+});
+
+async function edit(job, folder) {
+  const source = join(folder, `source.${job.name.split('.').pop()}`);
+  const download = await fetch(job.download);
+  if (!download.ok) throw new Error(`Hindi makuha ang video (${download.status}).`);
+  await pipeline(Readable.fromWeb(download.body), createWriteStream(source));
+  const { ok, output } = await run([fileURLToPath(new URL('edit.mjs', import.meta.url)), folder, source], { SPOKEN: job.spoken, POST: job.texts });
+  if (!ok) {
+    if (output.includes('Walang narinig na salita') || output.includes('Walang tunog')) return 'walang-boses';
+    throw new Error('Hindi natapos ang edit.');
+  }
+  const results = join(folder, 'source');
+  const files = await readdir(results);
+  for (const [name, suffix, type] of [['video.mp4', '-edited.mp4', 'video/mp4'], ['thumbnail.jpg', '-thumbnail.jpg', 'image/jpeg'], ['post.txt', 'post.txt', 'text/plain']]) {
+    const body = await readFile(join(results, files.find((f) => f.endsWith(suffix))));
+    const sent = await fetch(job.upload[name], { method: 'PUT', body, headers: { 'content-type': type } });
+    if (!sent.ok) throw new Error(`Hindi naipadala ang ${name} (${sent.status}).`);
+  }
+  return undefined;
+}
+
+let edited = 0;
+let failed = 0;
+for (let i = 0; i < Number(LIMIT); i++) {
+  const { job } = await box('take');
+  if (!job) break;
+  console.log(`Ine-edit: ${job.name}`);
+  const folder = await mkdtemp(join(tmpdir(), 'auto-edit-'));
+  try {
+    const note = await edit(job, folder);
+    await box('finish', { id: job.id, note });
+    if (note) { failed++; console.log(`${job.name}: ${note}`); } else { edited++; console.log(`${job.name}: tapos na`); }
+  } catch (error) {
+    failed++;
+    console.error(`${job.name}: ${error.message} Uulitin sa susunod na oras.`); // the inbox stops after three tries
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+console.log(edited || failed ? `RESULTA: ${edited} tapos, ${failed} hindi natapos.` : 'RESULTA: walang bagong video.');

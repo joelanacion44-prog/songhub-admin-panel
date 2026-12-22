@@ -333,6 +333,8 @@ function showClip(clip, button) {
 }
 
 function showPose(clip) {
+  const tilt = clip.keys?.length ? clip.keys.every((k) => k.angle) : (clip.angle || 0) % 90;
+  $('straighten').hidden = !tilt; // tilting is easy to do by accident and hard to find back
   const pose = poseAt(clip, clip.in + (player.time - startOf(clips, player.index)) * clip.speed);
   for (const [id, key, unit] of POSE_SLIDERS) {
     const value = String(Math.round(pose[key] * unit));
@@ -413,6 +415,12 @@ for (const [id, key, unit] of POSE_SLIDERS) {
   });
   $(id).addEventListener('change', commit);
 }
+
+$('straighten').addEventListener('click', () => {
+  const clip = clips[here().index];
+  change({ angle: 0, ...(clip.keys?.length && { keys: clip.keys.map((k) => ({ ...k, angle: 0 })) }) }, player.time);
+  status('Naituwid na ang video.');
+});
 
 /* keyframes */
 $('addKey').addEventListener('click', () => {
@@ -941,6 +949,28 @@ function setBusy(value) {
   for (const id of ['play', 'seek', 'fresh', 'pick', 'resume']) $(id).disabled = value;
   showHistory();
 }
+
+/* ---------- sliders on touch screens ---------- */
+
+// A finger that lands on a slider moves it at once, even when it only wants to scroll the page.
+// The browser then cancels the touch, and the slider goes back to where it was.
+let touched = null;
+document.addEventListener('pointerdown', (e) => {
+  touched = e.pointerType === 'touch' && e.target.matches?.('input[type=range]') ? { input: e.target, value: e.target.value } : null;
+}, true);
+document.addEventListener('pointercancel', (e) => {
+  if (!touched || e.target !== touched.input) return;
+  const { input, value } = touched;
+  touched = null;
+  const restore = () => {
+    if (input.value === value) return;
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  restore();
+  setTimeout(restore, 50); // some browsers set the new value after the cancel
+}, true);
 
 /* ---------- server ---------- */
 
