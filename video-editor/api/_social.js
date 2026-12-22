@@ -148,6 +148,35 @@ export async function connectMeta({ app = '', key = '', token, page = '' }) {
 /* ---------- posting ---------- */
 
 // path: the video in the private storage; link: an address where it can be fetched for some hours.
+// What the last videos and posts did, as lines for the Analysis bot. Only numbers of the owner's own accounts.
+export async function numbers() {
+  const { youtube, facebook } = await load();
+  if (!youtube?.refresh && !facebook) throw new Problem('Wala pang naka-connect na account. I-connect ang YouTube o Facebook sa Settings, o i-paste ang numbers.');
+  const day = (time) => String(time).slice(0, 10);
+  const words = (text) => String(text || '').replace(/\s+/g, ' ').slice(0, 80);
+  const read_ = {
+    async youtube() {
+      const init = { headers: { authorization: `Bearer ${await googleToken(youtube)}` } };
+      const get_ = async (path, values) => (await ask(`${YOUTUBE}/${path}?${new URLSearchParams(values)}`, init, 'YouTube')).body.items || [];
+      const [channel] = await get_('channels', { part: 'contentDetails,statistics', mine: 'true' });
+      const list = channel?.contentDetails?.relatedPlaylists?.uploads;
+      const ids = list ? (await get_('playlistItems', { part: 'contentDetails', playlistId: list, maxResults: 10 })).map((i) => i.contentDetails.videoId) : [];
+      const videos = ids.length ? await get_('videos', { part: 'snippet,statistics', id: ids.join() }) : [];
+      return [`YouTube, ${channel?.statistics?.subscriberCount ?? '?'} subscribers`, ...videos.map(({ snippet, statistics: n = {} }) => `${day(snippet.publishedAt)} "${words(snippet.title)}": ${n.viewCount ?? '?'} views, ${n.likeCount ?? '?'} likes, ${n.commentCount ?? '?'} comments`)];
+    },
+    async facebook() {
+      const { id, ...page } = facebook;
+      const { body } = await ask(meta(`${id}/published_posts`, { fields: 'message,created_time,shares,comments.limit(0).summary(true),reactions.limit(0).summary(true)', limit: 10, ...asPage(page) }), {}, 'Facebook');
+      return ['Facebook', ...(body.data || []).map((p) => `${day(p.created_time)} "${words(p.message)}": ${p.reactions?.summary?.total_count ?? '?'} reactions, ${p.comments?.summary?.total_count ?? '?'} comments, ${p.shares?.count ?? 0} shares`)];
+    },
+  };
+  const all = await Promise.allSettled([youtube?.refresh && read_.youtube(), facebook && read_.facebook()].filter(Boolean));
+  const lines = all.flatMap((r) => (r.status === 'fulfilled' && r.value.length > 1 ? r.value : []));
+  if (lines.length) return lines.join('\n').slice(0, 3500);
+  const bad = all.find((r) => r.status === 'rejected')?.reason;
+  if (bad && !(bad instanceof Problem)) throw bad;
+  throw bad || new Problem('Wala pang post o video na mababasa ang numbers.');
+}
 const googleToken = async ({ id, key, refresh }) => (await ask(GOOGLE, form({ client_id: id, client_secret: key, refresh_token: refresh, grant_type: 'refresh_token' }), 'YouTube')).body.access_token;
 const POST = {
   async youtube(account, { path, title, text, privacy }) {

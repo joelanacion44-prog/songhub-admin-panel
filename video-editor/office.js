@@ -3,15 +3,16 @@ import { BOTS as WRITERS, EDITOR_BOTS } from './bots.js';
 import { robot } from './crew.js';
 import { JOBS } from './desk.js';
 import { createOffice } from './floor.js';
-import { TYPES } from './graph.js';
+import { splitPost, TYPES } from './graph.js';
 import { BOT_OF, listen } from './live.js';
 import { createGenerator } from './generator.js';
 import { preset } from './mine.js';
 import { PLATFORMS, postFor } from './seo.js';
-import { askBox } from './publish.js';
-import { addPost, calendarFile, calendarLink, fieldTime, isDone, loadPosts, savePosts, soon } from './schedule.js';
+import { askBox, openPublish } from './publish.js';
+import { addPost, calendarFile, calendarLink, fieldTime, isDone, loadPosts, savePosts, soon, timeOf } from './schedule.js';
 import * as store from './store.js';
-import { editVideo, reviseVideo, upload } from './studio.js';
+import { editVideo, onBench, upload } from './studio.js';
+import { DOING, EDIT_ORDER, workOn } from './team.js';
 
 const $ = (id) => document.getElementById(id);
 for (const [id, key] of Object.entries({ language: 'to', videoTexts: 'to', genLanguage: 'to', videoLook: 'look', videoMusic: 'music', genShape: 'shape', genSeconds: 'seconds', genStyle: 'style', genWho: 'who' })) preset($(id), key); // the choices of the settings page
@@ -25,14 +26,29 @@ function status(message, bad = false) {
   statusTimer = setTimeout(() => { $('status').hidden = true; }, bad ? 12000 : 6000);
 }
 
-// Everyone who can finish work here. SEO and B-roll only read the captions, so they need no typed task.
+// Everyone who can finish work here. edits: works on the open video; own: may start without a typed task; go: the words on the button; link: another place for the same work.
+const EDIT_DESKS = {
+  edit: ['Anong klaseng effects?', 'Hal. masigla, malinis o pangkuwento'],
+  caption: ['May babaguhin sa captions?', 'Hal. lakihan at gawing dilaw'],
+  revise: ['Ano ang babaguhin sa video?', 'Hal. putulin ang unang 3 segundo at gawing malungkot ang musika'],
+  broll: ['Dagdag na utos (opsyonal)', 'Iwanang blangko: siya ang pipili ng lugar at gagawa ng larawan'],
+  music: ['Anong klaseng musika?', 'Hal. masaya, chill, suspense, epic o hip-hop'],
+  sfx: ['Dagdag na utos (opsyonal)', 'Iwanang blangko: siya ang maglalagay, o isulat: alisin lahat'],
+  translate: ['Sa anong wika?', 'Tagalog o English'],
+};
 const BOTS = {
   ...WRITERS,
-  broll: { name: EDITOR_BOTS.broll[0], needs: 'video', reads: true, warn: 'Babasahin ng bot ang captions at sasabihin kung saan bagay ang dagdag na larawan o video. Sa Editor mo ito ilalagay.' },
+  comment: { ...WRITERS.comment, own: true, warn: 'Iwanang blangko para sagutin ang mga bagong comment sa page mo, ayon sa pinili mo sa Inbox. Kapag may i-paste ka, draft lang ang gagawin.', link: ['inbox.html', 'Buksan ang Inbox'] },
+  dm: { ...WRITERS.dm, own: true, warn: 'Iwanang blangko para sagutin ang mga bagong chat sa page mo, ayon sa pinili mo sa Inbox. Huwag mag-paste ng password, OTP o bank details.', link: ['inbox.html', 'Buksan ang Inbox'] },
+  analysis: { ...WRITERS.analysis, own: true, warn: 'Iwanang blangko para basahin ang numbers ng naka-connect na YouTube at Facebook mo.' },
+  ...Object.fromEntries(Object.entries(EDIT_DESKS).map(([id, [input, example]]) => [id, { name: EDITOR_BOTS[id][0], about: EDITOR_BOTS[id][1], input, example, edits: true, own: id !== 'revise', go: 'Gawin sa video', warn: `${EDITOR_BOTS[id][1]} Babaguhin niya ang video na nakabukas sa Editor. Puwede itong ibalik sa dati.` }])),
   seo: { name: EDITOR_BOTS.seo[0], needs: 'video', reads: true, warn: 'Babasahin ng bot ang captions. Hula ng AI ang mga keyword at hindi ito garantiya ng views.' },
+  schedule: { name: EDITOR_BOTS.schedule[0], about: EDITOR_BOTS.schedule[1], input: 'Ano, kailan at saan ipo-post?', example: 'Hal. adobo video, bukas ng 7 ng gabi sa TikTok at Facebook', go: 'Ilagay sa schedule', warn: 'Paalala ang schedule: ikaw pa rin ang pipindot ng Post.', link: ['#posts', 'Tingnan ang schedule'] },
+  posting: { name: 'Posting bot', about: 'Inihahanda ang tapos na video para i-post.', input: 'Saan ipo-post?', example: 'Hal. Facebook', own: true, go: 'Ihanda ang post', warn: 'Ipapakita muna ang post. Walang lalabas hangga\'t hindi mo pinipindot ang I-post.', link: ['settings.html#accounts', 'I-connect ang account'] },
+  night: { name: '24/7 bot', about: 'Gumagawa ng video kahit patay ang phone.', input: 'Mga paksa ng video, isa bawat linya (hanggang 5)', example: 'Hal.\nTatlong ulam na wala pang ₱100\nPaano mag-ipon sa maliit na sahod', go: 'Gumawa ng mga video', warn: 'Sa cloud ito ginagawa, mga dalawang video bawat oras. Hindi ito ipo-post nang kusa.', link: ['box.html', 'Buksan ang 24/7'] },
 };
+const EDITS = (id) => Boolean(BOTS[id]?.edits);
 const READ_ASKS = {
-  broll: 'Pumili ng 3 hanggang 6 na lugar sa video kung saan makakatulong ang ibang larawan o video (B-roll). Para sa bawat isa: ang segundo kung kailan lalabas, gaano katagal (2 hanggang 4 segundo), ano ang ipapakita, at 2 hanggang 4 na English na salitang hahanapin sa Pexels.',
   seo: 'Ihanda ang video na ito para sa search sa social media: 6 hanggang 10 keyword, 3 title na 25 hanggang 70 letra, tig-isang maikling caption para sa YouTube, TikTok, Facebook at Instagram, at 6 na hashtag.',
 };
 let project = null; // the project in the editor
@@ -54,7 +70,7 @@ const open = (bot, task = '') => (has ? `./#${new URLSearchParams({ bot, ...(tas
 /* ---------- memory of the office ---------- */
 
 const KEY = 'editor-office';
-let office = { goal: '', notice: null, plan: [], results: {}, log: [], sign: '', wins: {} }; // notice: { text, at }, the announcement; plan: { bot, task }; results: bot -> { task, parts, at }
+let office = { goal: '', notice: null, plan: [], results: {}, log: [], sign: '', wins: {} }; // notice: { text, at }, the announcement; plan: { bot, task, page, at, done, said }; results: bot -> { task, parts, at }
 try { office = { ...office, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* nothing usable saved */ }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(office)); } catch { status('Hindi ma-save ang gawa ng mga bot sa browser na ito.', true); }
@@ -108,13 +124,57 @@ let nodesHere = false; // the node page runs in this browser and uses the saved 
 const NODES_BUSY = 'Tumatakbo ang Nodes o ang Live editor. Hintayin munang matapos.';
 const atWork = () => new Map([...nodeWork, ...working]);
 const stamp = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+// The page's own comments and chat, as far as the owner allowed it in the Inbox.
+async function answerPage(bot) {
+  const { sent, fresh, problems } = await askBox({ action: 'answerNow' });
+  inbox = await askBox({ action: 'replyCount' });
+  if (!inbox.on) throw new Error('Hindi pa naka-on ang pagsagot. Buksan ang Inbox at piliin kung alin ang sasagutin.');
+  if (problems.length && !fresh) throw new Error(problems.join(' '));
+  return [{ title: 'Mula sa page mo', text: [`${fresh} bago, ${sent} ang nasagot na.`, inbox[bot] ? `${inbox[bot]} ang naghihintay ng OK mo sa Inbox.` : 'Walang naghihintay ng OK mo.', ...problems].join('\n') }];
+}
+const appsIn = (text) => PLATFORMS.filter(({ id, name }) => new RegExp(`\\b(${id}|${name}${id === 'facebook' ? '|fb|reels' : id === 'youtube' ? '|yt|shorts' : id === 'instagram' ? '|ig|insta' : ''})\\b`, 'i').test(text)).map((p) => p.id);
+let ordered = []; // topics of the videos that this run sent to the cloud
+let postAt = null; // [days from today, hour] that the manager read in the goal
+function schedulePosts(task) {
+  const platforms = appsIn(`${task} ${office.goal}`);
+  if (!platforms.length) platforms.push('tiktok', 'facebook');
+  const names = platforms.map((id) => PLATFORMS.find((p) => p.id === id).name).join(', ');
+  const many = ordered.slice(0, 5);
+  let first = timeOf(task);
+  if (postAt) first = soon(postAt[0], many.length > 1 ? Math.min(postAt[1], 24 - many.length) : postAt[1]);
+  if (first <= Date.now()) first = Math.ceil(Date.now() / 3600e3 + 1) * 3600e3;
+  const words = splitPost(result?.post || '');
+  const posts = many.length ? many.map((topic) => ({ title: topic.slice(0, 100), text: `${topic}\n\nNasa 24/7 page ang video at ang buong caption.` }))
+    : [{ title: (words.title || task).slice(0, 100), text: words.title ? `${words.title}\n\n${words.text}`.trim() : task }];
+  posts.forEach((post, i) => addPost({ ...post, platforms, at: first + i * 3600e3 }));
+  render();
+  return posts.map((post, i) => ({ title: when(first + i * 3600e3), text: `${post.title}\n${names}` }));
+}
+function preparePost(task) {
+  const platform = appsIn(task)[0] || 'share';
+  if (!result?.video) throw new Error('Wala pang tapos na video rito. Mag-upload muna, o kunin ang video sa 24/7 page.');
+  const own = office.results.seo?.at > (result.at || 0) && office.results.seo.parts.find((p) => p.title === `Post sa ${PLATFORMS.find((x) => x.id === platform)?.name}`)?.text;
+  $('desk').close();
+  openPublish({ platform, video: result.video, name: result.name, ...splitPost(own || result.post || ''), ready: passwordReady, done: (url) => note('posting', `Na-post: ${url}`) });
+  return [{ title: 'Handa na ang post', text: 'Tingnan ang video at caption, tapos pindutin ang I-post.' }];
+}
+async function orderVideos(task) {
+  const topics = [...new Set(task.split('\n').map((t) => t.trim().slice(0, 400)).filter(Boolean))];
+  if (topics.length > 5) throw new Error('Hanggang 5 video lang sa isang utos.');
+  const { made } = await askBox({ action: 'order', topics });
+  ordered = made.map((m) => m.topic);
+  waitingNight = true;
+  refreshNight();
+  return made.map(({ topic }, i) => ({ title: `Video ${i + 1}, nasa pila na`, text: topic }));
+}
 async function answer(bot, task, video, earlier) {
-  if (bot === 'broll') {
-    const { shots } = await askBot({ bot, video });
-    return shots.map((s) => ({ title: `${stamp(s.start)}, ${s.seconds} segundo`, text: `${s.why}\nHanapin sa Pexels: ${s.find}` }));
-  }
+  if (bot === 'night') return orderVideos(task);
+  if (bot === 'schedule') return schedulePosts(task);
+  if (bot === 'posting') return preparePost(task);
+  if (!task && (bot === 'comment' || bot === 'dm')) return answerPage(bot);
+  if (!task && bot === 'analysis') task = (await askBox({ action: 'numbers' })).text;
   if (bot === 'seo') {
-    const seo = await askBot({ kind: 'seo', text: video.replace(/^[\d.]+ /gm, '') });
+    const seo = await askBot({ kind: 'seo', text: video.replace(/^[\d.]+ /gm, '') || [task, earlier].filter(Boolean).join('\n\n') });
     return [
       { title: 'Mga title', text: seo.titles.join('\n') },
       { title: 'Mga keyword', text: seo.keywords.join(', ') },
@@ -124,13 +184,18 @@ async function answer(bot, task, video, earlier) {
   const { parts, by } = await askBot({ bot, task, video, earlier });
   return Object.assign(parts, { by });
 }
-async function doTask(bot, task, video, earlier = '') {
+// What a bot made. The step of the plan with the same task is done with it.
+function finish(bot, task, parts) {
+  office.results[bot] = { task, parts, by: parts.by, at: Date.now() };
+  const step = office.plan.find((s) => s.bot === bot && s.task === task);
+  if (step) step.done = true;
+  note(bot, task ? `Natapos: ${task.replace(/\n/g, '; ').slice(0, 160)}` : 'Natapos ang gawa.');
+}
+async function doTask(bot, task, video, earlier = '', page = false) {
   working.set(bot, 'Ginagawa…');
   showFloor();
   try {
-    const parts = await answer(bot, task, video, earlier);
-    office.results[bot] = { task, parts, by: parts.by, at: Date.now() };
-    note(bot, task ? `Natapos: ${task}` : 'Natapos ang gawa.');
+    finish(bot, task, await answer(bot, page ? '' : task, video, earlier));
   } finally {
     working.delete(bot);
     showFloor();
@@ -154,32 +219,40 @@ function renderParts() {
 }
 function openDesk(bot) {
   desk = bot;
-  const { name, input = '', example = '', needs, reads = false, warn = '' } = BOTS[bot];
+  const { name, input = '', example = '', needs, reads = false, warn = '', edits = false, go = 'Gawin', link } = BOTS[bot];
+  const step = office.plan.find((s) => s.bot === bot);
+  const writes = !edits && !['schedule', 'posting', 'night'].includes(bot);
   $('deskBot').innerHTML = robot(bot);
   $('deskName').textContent = name;
   $('deskLabel').textContent = input;
   $('deskInput').placeholder = example;
-  $('deskInput').value = office.results[bot]?.task || office.plan.find((s) => s.bot === bot)?.task || '';
+  $('deskInput').value = step && !step.done ? (step.page ? '' : step.task) : writes ? office.results[bot]?.task || '' : '';
   $('deskWarn').textContent = warn;
   $('deskInput').parentElement.hidden = reads;
-  $('deskEditor').hidden = !reads;
-  $('deskEditor').href = open(bot);
-  $('deskVideo').hidden = !transcript || reads;
+  const [href, words] = link || (reads || edits ? [open(bot), 'Buksan sa Editor'] : []);
+  $('deskEditor').hidden = !href;
+  $('deskEditor').href = href || '';
+  $('deskEditor').textContent = words || '';
+  $('deskRun').textContent = go;
+  $('deskShort').hidden = bot !== 'repurpose';
+  $('claude').hidden = !writes;
+  $('deskVideo').hidden = !transcript || reads || !writes;
   $('useVideo').checked = needs === 'video' && Boolean(transcript);
-  sayDesk(needs === 'video' && !transcript ? 'Wala pang captions ang project. Gumawa muna sa Caption bot.' : '');
+  sayDesk(edits && !has ? 'Wala pang video. Pindutin ang Gawin sa video para mag-upload; itutuloy niya ito pagkatapos.' : needs === 'video' && !transcript ? 'Wala pang captions ang project. Gumawa muna sa Caption bot.' : '');
   renderParts();
   $('claude').open = false;
   $('claudeAnswer').value = '';
   $('desk').showModal();
 }
 $('deskClose').addEventListener('click', () => $('desk').close());
+$('deskEditor').addEventListener('click', () => { if ($('deskEditor').getAttribute('href')[0] === '#') $('desk').close(); });
 $('desk').addEventListener('close', render);
 // What the owner asks of this bot, or null when something is missing.
 function order() {
   const task = $('deskInput').value.trim();
   const video = $('useVideo').checked ? transcript : '';
   const wantsVideo = BOTS[desk].needs === 'video';
-  if (wantsVideo ? video : task) return { task, video };
+  if (wantsVideo ? video : task || BOTS[desk].own) return { task, video };
   sayDesk(wantsVideo ? 'Kailangan ng video na may captions.' : 'Isulat muna ang kailangan ng bot.', true);
   return null;
 }
@@ -218,48 +291,79 @@ $('deskRun').addEventListener('click', async () => {
   const wish = order();
   if (!wish) return;
   const { task, video } = wish;
+  if (EDITS(bot)) return editAt(bot, task);
   if (!await passwordReady()) return;
+  ordered = [];
+  postAt = null;
   busy = true;
   $('deskRun').disabled = true;
   sayDesk('Ginagawa…');
   try {
     await doTask(bot, task, video);
-    if (desk === bot) { renderParts(); sayDesk(`Tapos na${office.results[bot].by ? `, gawa ni ${office.results[bot].by}` : ''}. Basahin muna bago gamitin.`); }
+    if (desk === bot) { renderParts(); sayDesk(bot === 'night' ? 'Nasa pila na. Puwede mo nang patayin ang phone.' : `Tapos na${office.results[bot].by ? `, gawa ni ${office.results[bot].by}` : ''}.${office.results[bot].by ? ' Basahin muna bago gamitin.' : ''}`); }
   } catch (error) { sayDesk(error.message, true); }
   busy = false;
   $('deskRun').disabled = false;
 });
 
+// One editing bot at the open video, from its desk.
+async function editAt(bot, task) {
+  if (nodesHere) return sayDesk(NODES_BUSY, true);
+  if (!await passwordReady()) return undefined;
+  $('desk').close();
+  $('screen').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (!has) {
+    after = [{ bot, task }];
+    status('Pumili ng video. Itutuloy ng bot ang gawain pagkatapos.');
+    return pickFiles(false);
+  }
+  return editProject([{ bot, task }]);
+}
+$('deskShort').addEventListener('click', () => {
+  if (busy) return sayDesk('Tapusin muna ang ginagawa.', true);
+  if (!has) return sayDesk('Mag-upload muna ng mahabang video.', true);
+  return editAt('repurpose', $('deskInput').value.trim());
+});
+
 /* ---------- manager ---------- */
+
 
 const progress = new Map(); // bot -> what is happening in this run
 function renderPlan() {
+  const left = office.plan.filter((s) => !s.done).length;
   $('planInfo').hidden = !office.plan.length;
-  $('runPlan').hidden = !office.plan.some((s) => Object.hasOwn(BOTS, s.bot));
-  $('plan').replaceChildren(...office.plan.map(({ bot, task }) => {
-    const own = Object.hasOwn(BOTS, bot);
-    const li = make('li', '', progress.get(bot) === 'Tapos na' ? 'done' : '');
+  $('runPlan').hidden = !left;
+  $('runPlan').textContent = left < office.plan.length ? 'Ituloy ang plano' : 'Ipagawa ang plano';
+  $('plan').replaceChildren(...office.plan.map(({ bot, task, done, said }) => {
+    const li = make('li', '', done ? 'done' : '');
     const face = make('span', '', 'bot');
     face.innerHTML = robot(bot);
     const text = make('div', '');
-    text.append(make('strong', own ? BOTS[bot].name : EDITOR_BOTS[bot][0]), make('p', task));
-    if (progress.has(bot)) text.append(make('small', progress.get(bot)));
-    const link = Object.assign(make('a', own ? 'Tingnan' : 'Buksan', 'button'), { href: own ? `#${bot}` : open(bot, task) });
-    if (own) link.addEventListener('click', (e) => { e.preventDefault(); openDesk(bot); });
+    text.append(make('strong', BOTS[bot].name), make('p', task));
+    const now = progress.get(bot) || said || (done ? 'Tapos na' : '');
+    if (now) text.append(make('small', now));
+    const link = Object.assign(make('button', 'Tingnan'), { type: 'button' });
+    link.setAttribute('aria-label', `Tingnan ang ${BOTS[bot].name}`);
+    link.addEventListener('click', () => openDesk(bot));
     li.append(face, text, link);
     return li;
   }));
 }
 const mark = (bot, text) => { progress.set(bot, text); renderPlan(); };
+office.plan = office.plan.filter((s) => Object.hasOwn(BOTS, s.bot)); // a plan of an older version
 $('goal').value = office.goal;
 function renderNotice() {
   $('notice').hidden = !office.notice;
   if (office.notice) { $('noticeText').textContent = office.notice.text; $('noticeTime').textContent = when(office.notice.at); }
 }
 $('noticeClear').addEventListener('click', () => { office.notice = null; save(); renderNotice(); });
-$('announce').addEventListener('click', () => {
+$('announce').addEventListener('click', async () => {
   const text = $('goal').value.trim();
   if (!text) return status('Isulat muna ang announcement.', true);
+  if (nodesHere) return status(NODES_BUSY, true);
+  if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
+  if (office.goal === text && office.plan.some((s) => s.done) && !confirm('Naipagawa na ito kanina. Ipagawa ulit?')) return undefined;
+  if (!await passwordReady()) return undefined;
   office.notice = { text, at: Date.now() };
   note('admin', `Announcement: ${text}`);
   renderNotice();
@@ -269,58 +373,101 @@ $('announce').addEventListener('click', () => {
     const voice = voices.find((v) => /^(fil|tl)/i.test(v.lang)) || voices.find((v) => /^id/i.test(v.lang));
     speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), voice ? { voice, lang: voice.lang } : { lang: $('language').value === 'en' ? 'en-US' : 'fil-PH' }));
   }
-  return floor.announce(text, 'Opo, sasabihin ko sa lahat.', true);
+  floor.announce(text, 'Opo, sasabihin ko sa lahat.', true);
+  if (await planFor(text)) await carryOut();
+  return undefined;
 });
 renderNotice();
-$('makePlan').addEventListener('click', async () => {
-  const goal = $('goal').value.trim();
-  if (!goal) return status('Isulat muna ang gusto mong mangyari.', true);
-  if (nodesHere) return void status(NODES_BUSY, true);
-  if (busy || !await passwordReady()) return;
-  busy = $('makePlan').disabled = $('runPlan').disabled = true;
+const lockPlan = (on) => { busy = $('makePlan').disabled = $('runPlan').disabled = $('announce').disabled = on; };
+// The Manager reads the goal and gives everybody a step. Returns whether there is work to do.
+async function planFor(goal) {
+  lockPlan(true);
   status('Nagpaplano ang Manager…');
   working.set('manager', 'Nagpaplano…');
   showFloor();
-  floor.look('admin');
+  let ok = false;
   try {
-    floor.announce(goal, 'Sige po, hahatiin ko.');
-    const { steps } = await askBot({ bot: 'manager', task: goal, video: transcript.slice(0, 200) });
-    Object.assign(office, { goal, plan: steps });
+    const today = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    const { steps, videos = [], day = 0, hour = 19 } = await askBot({ bot: 'manager', task: goal, video: transcript.slice(0, 200), today });
+    const plan = steps.filter((s) => Object.hasOwn(BOTS, s.bot) && s.bot !== 'night').map((s) => {
+      const page = (s.bot === 'comment' || s.bot === 'dm') && (/^\W*PAGE\W*$/.test(s.task) || /^(sagutin|replyan|answer|reply)\b[^:"“?]{0,60}$/i.test(s.task)); // without a comment to answer it is about the page
+      return page ? { bot: s.bot, page, task: s.bot === 'dm' ? 'Sagutin ang mga bagong chat sa page.' : 'Sagutin ang mga bagong comment sa page.' } : s;
+    });
+    if (videos.length) plan.push({ bot: 'night', task: videos.join('\n') });
+    if (day > 0 && (videos.length || plan.some((s) => s.bot === 'posting')) && !plan.some((s) => s.bot === 'schedule')) plan.push({ bot: 'schedule', task: `Ilagay sa schedule: ${when(soon(day, hour))}` });
+    const place = ({ bot }) => ORDER.indexOf(bot);
+    plan.sort((a, b) => place(a) - place(b));
+    Object.assign(office, { goal, plan, at: [day, hour] });
     progress.clear();
     save();
     renderPlan();
-    note('manager', `Nagbigay ng ${steps.length} gawain para sa: ${goal}`);
-    steps.forEach(({ bot }, i) => floor.pass('manager', bot, i * 250));
-    status('Handa na ang plano. Basahin muna bago patakbuhin.');
+    ok = plan.length > 0;
+    note('manager', ok ? `Nagbigay ng ${plan.length} gawain para sa: ${goal}` : 'Walang gawain sa announcement. Naiparating na sa lahat.');
+    plan.forEach(({ bot }, i) => floor.pass('manager', bot, i * 250));
+    status(ok ? 'Handa na ang plano.' : 'Naiparating na sa lahat. Walang gawain dito.');
   } catch (error) { status(error.message, true); }
   working.delete('manager');
+  lockPlan(false);
   showFloor();
-  busy = $('makePlan').disabled = $('runPlan').disabled = false;
+  return ok;
+}
+$('makePlan').addEventListener('click', async () => {
+  const goal = $('goal').value.trim();
+  if (!goal) return status('Isulat muna ang gusto mong mangyari.', true);
+  if (nodesHere) return status(NODES_BUSY, true);
+  if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
+  if (!await passwordReady()) return undefined;
+  floor.look('admin');
+  floor.announce(goal, 'Sige po, hahatiin ko.');
+  await planFor(goal);
+  return undefined;
 });
-$('runPlan').addEventListener('click', async () => {
-  if (nodesHere) return void status(NODES_BUSY, true);
-  if (busy || !await passwordReady()) return;
-  busy = $('makePlan').disabled = $('runPlan').disabled = true;
+// Everybody who has a step, in the order in which the work helps the next one. Editing goes in one go, so the video is exported once.
+const ORDER = ['research', 'analysis', 'night', ...EDIT_ORDER.filter((id) => id !== 'repurpose'), 'repurpose', 'seo', 'ads', 'comment', 'dm', 'schedule', 'posting'];
+const LIMIT = /isang minuto/; // the free AI has a limit per minute
+async function carryOut() {
+  lockPlan(true);
   let failed = 0;
   let earlier = '';
   let last = 'manager';
-  let empty = false;
-  for (const { bot, task } of office.plan) {
-    if (!Object.hasOwn(BOTS, bot)) continue;
+  let stop = false;
+  ordered = office.plan.filter((s) => s.bot === 'night' && s.done).flatMap((s) => s.task.split('\n'));
+  postAt = office.at || null;
+  const edits = office.plan.filter((s) => !s.done && EDITS(s.bot));
+  for (const step of office.plan) {
+    const { bot, task, page = false } = step;
+    if (step.done || stop) continue;
+    if (EDITS(bot)) {
+      if (!edits.length) continue; // done with the first of them
+      const group = edits.splice(0);
+      if (!has) {
+        after = group;
+        group.forEach((s) => { s.said = 'Naghihintay ng video. Mag-upload at itutuloy ko.'; mark(s.bot, s.said); });
+        continue;
+      }
+      group.forEach((s) => mark(s.bot, 'Ginagawa…'));
+      failed += await editProject(group);
+      lockPlan(true);
+      stop = halted;
+      continue;
+    }
     const wantsVideo = BOTS[bot].needs === 'video';
-    if (wantsVideo && !transcript) { mark(bot, 'Nilaktawan: wala pang captions ang video'); continue; }
+    if (wantsVideo && !transcript && bot !== 'seo') { step.said = 'Nilaktawan: wala pang captions ang video'; mark(bot, step.said); continue; }
+    if (bot === 'posting' && !result?.video) { step.said = 'Naghihintay ng tapos na video'; mark(bot, step.said); continue; }
     for (let attempt = 1; ; attempt++) {
       mark(bot, 'Ginagawa…');
       floor.look(bot);
       floor.pass(last, bot);
       try {
-        await doTask(bot, task, wantsVideo ? transcript : '', earlier);
-        earlier = `${BOTS[bot].name}: ${office.results[bot].parts.map((p) => `${p.title}: ${p.text}`).join('\n')}`.slice(0, 1500);
-        mark(bot, 'Tapos na');
+        await doTask(bot, task, wantsVideo ? transcript : '', earlier, page);
+        const { parts } = office.results[bot];
+        if (Object.hasOwn(WRITERS, bot) && !page) earlier = `${BOTS[bot].name}: ${parts.map((p) => `${p.title}: ${p.text}`).join('\n')}`.slice(0, 1500);
+        step.said = bot === 'night' ? `${parts.length} video ang nasa pila ng cloud` : bot === 'schedule' ? `${parts.length} post ang naka-schedule` : 'Tapos na';
+        mark(bot, step.said);
         last = bot;
         break;
       } catch (error) {
-        if (error.status === 429 && attempt < 3) { // the free AI has a limit per minute
+        if (error.status === 429 && LIMIT.test(error.message) && attempt < 3) {
           mark(bot, 'Naabot ang limit ng libreng AI. Magpapatuloy pagkalipas ng isang minuto…');
           working.set(bot, 'Sandali, pahinga muna');
           showFloor();
@@ -328,16 +475,27 @@ $('runPlan').addEventListener('click', async () => {
           continue;
         }
         failed++;
-        mark(bot, `Hindi natuloy: ${error.message}`);
-        empty = error.status === 503; // the free AI is used up for today
+        step.said = `Hindi natuloy: ${error.message}`;
+        mark(bot, step.said);
+        stop = error.status === 503; // the free AI is used up for today
         break;
       }
     }
-    if (empty || !sessionStorage.getItem(PASSWORD)) break; // wrong password: the others would fail too
+    if (!sessionStorage.getItem(PASSWORD)) stop = true; // wrong password: the others would fail too
   }
-  status(failed ? 'May bot na hindi natapos. Tingnan ang plano.' : 'Tapos na ang mga text bot. Pindutin ang Tingnan para basahin.', failed > 0);
-  busy = $('makePlan').disabled = $('runPlan').disabled = false;
+  progress.clear();
+  save();
+  lockPlan(false);
+  renderPlan();
   renderBots();
+  const left = office.plan.filter((s) => !s.done).length;
+  status(failed ? 'May bot na hindi natapos. Tingnan ang plano sa ibaba.' : left ? 'Tapos na ang kaya ngayon. Tingnan sa plano kung ano ang hinihintay.' : 'Tapos na ang lahat ng gawain.', failed > 0);
+}
+$('runPlan').addEventListener('click', async () => {
+  if (nodesHere) return status(NODES_BUSY, true);
+  if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
+  if (await passwordReady()) await carryOut();
+  return undefined;
 });
 renderPlan();
 let nightWorks = false; // a video is being edited in the cloud right now
@@ -354,13 +512,7 @@ const floor = createOffice($('floor'), seatOf('admin'), [seatOf('seo'), seatOf('
   if (['admin', 'manager'].includes(id)) return $('goal').focus();
   if (id === 'gen' || id === 'editor' || id === 'export') return tapStudio(id);
   if (Object.hasOwn(BOTS, id)) return openDesk(id);
-  const [, name, about, href] = crew.get(id);
-  $('whoBot').innerHTML = robot(id);
-  $('whoName').textContent = name;
-  $('whoAbout').textContent = office.plan.find((s) => s.bot === id)?.task || about;
-  $('whoOpen').href = EDITING.includes(id) ? open(id, office.plan.find((s) => s.bot === id)?.task) : href;
-  $('whoOpen').textContent = href[0] === '#' ? 'Tingnan ang schedule' : href === 'box.html' ? 'Buksan ang 24/7' : 'Buksan sa Editor';
-  return $('who').showModal();
+  return undefined;
 }, (id) => {
   office.wins[id] = (office.wins[id] || 0) + 1;
   save();
@@ -372,8 +524,6 @@ function renderWins() {
   $('wins').textContent = `Pinakamaraming panalo sa laro: ${best.map(([id, n]) => `${nameOf(id)} (${n})`).join(', ')}`;
 }
 renderWins();
-$('whoClose').addEventListener('click', () => $('who').close());
-$('whoOpen').addEventListener('click', () => $('who').close());
 function showFloor() {
   const now = atWork();
   for (const id of ['editor', 'export']) {
@@ -383,8 +533,8 @@ function showFloor() {
   floor.set('gen', now.has('gen') ? 'working' : generator?.active() ? 'todo' : '', now.get('gen'));
   floor.set('manager', now.has('manager') ? 'working' : office.plan.length ? 'ready' : '', now.get('manager'));
   for (const [id, , about, , done, alert] of crew.values()) {
-    const task = office.plan.find((s) => s.bot === id)?.task;
-    const waiting = task !== undefined && (Object.hasOwn(BOTS, id) ? office.results[id]?.task !== task : !done);
+    const step = office.plan.find((s) => s.bot === id);
+    const waiting = Boolean(step && !step.done);
     if (now.has(id)) floor.set(id, 'working', now.get(id));
     else if (alert) floor.set(id, 'alert', id === 'night' ? '' : 'Oras na!');
     else floor.set(id, waiting ? 'todo' : done ? 'ready' : '', !waiting && done ? about : '');
@@ -418,8 +568,8 @@ function renderBoard() {
 setInterval(() => { if (!document.hidden && (atWork().size || nightWorks)) renderBoard(); }, 1000);
 function renderSign() {
   renderBoard();
-  const tasks = office.plan.filter((s) => Object.hasOwn(BOTS, s.bot));
-  const finished = tasks.filter((s) => office.results[s.bot]?.task === s.task).length;
+  const tasks = office.plan;
+  const finished = tasks.filter((s) => s.done).length;
   const busyNow = atWork().size + (nightWorks ? 1 : 0);
   $('count').textContent = [busyNow ? `${busyNow} gumagawa ngayon` : 'Walang gumagawa ngayon', tasks.length > 0 && `${finished} sa ${tasks.length} gawain ang tapos`].filter(Boolean).join(', ');
   $('clock').textContent = new Date().toLocaleTimeString('fil-PH', { hour: 'numeric', minute: '2-digit' });
@@ -502,6 +652,8 @@ function tapStudio(id) {
 
 let urls = [];
 let result = null; // { video, name, thumbnail, post, simple, silent, sources, did }
+let after = []; // steps that wait for a video to be uploaded
+let halted = false; // the owner stopped the last edit, or it failed as a whole
 let older = null; // { result, project } from before the last change
 const sourcesOf = (p) => (p?.sources || []).map((s) => s.id).join();
 function showResult(next) {
@@ -630,9 +782,12 @@ async function editChosen(made) {
     showScreen(made ? 'screenShots' : 'screenPlan', problem);
   } else {
     older = null;
-    showResult({ ...next, sources: sourcesOf(project) });
+    showResult({ ...next, at: Date.now(), sources: sourcesOf(project) });
     keepResult();
     note('export', `Natapos ang video: ${made ? `${made.scenes.length} AI clip` : `${chosen[0].name}${chosen.length > 1 ? ` at ${chosen.length - 1} pang clip` : ''}`}`);
+    const steps = after;
+    after = [];
+    if (steps.length) { render(); await editProject(steps); }
   }
   render();
   return undefined;
@@ -682,34 +837,116 @@ $('reviseVideo').addEventListener('click', async () => {
   if (nodesHere) return status(NODES_BUSY, true);
   if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
   if (!await passwordReady()) return undefined;
-  const before = { result, project, settings: localStorage.getItem('editor-settings') };
-  let next;
-  const problem = await onScreen(async (onStep, signal) => { next = await reviseVideo(wish, sessionStorage.getItem(PASSWORD), onStep, signal); });
-  if (problem) {
-    await restore(before);
-    $('screenError').hidden = false;
-    $('screenError').textContent = problem;
-  } else {
-    older = before;
-    $('videoWish').value = '';
-    showResult({ ...result, ...next });
-    keepResult();
-    note('revise', `Binago ang video: ${wish.slice(0, 80)}`);
-  }
-  render();
+  if (!await editProject([{ bot: 'revise', task: wish }])) $('videoWish').value = '';
   return undefined;
 });
+// The bots of these steps work on the open video, one after the other, and it is exported once. Returns how many could not finish.
+async function editProject(steps) {
+  const todo = [...steps].sort((a, b) => EDIT_ORDER.indexOf(a.bot) - EDIT_ORDER.indexOf(b.bot));
+  const before = { result, project, settings: localStorage.getItem('editor-settings') };
+  const same = result?.sources && result.sources === sourcesOf(project);
+  const did = [];
+  const bad = [];
+  let next = null;
+  halted = false;
+  const problem = await onScreen(async (onStep, signal) => {
+    const password = sessionStorage.getItem(PASSWORD);
+    const state = todo.map(({ bot }) => ({ name: BOTS[bot].name, result: '', state: '' }));
+    let at = -1;
+    let words = '';
+    let picture = null;
+    const tell = (view, say, part = 0) => onStep({
+      bots: [at < 0 ? 'editor' : at < todo.length ? todo[at].bot : 'export'], text: at < 0 ? 'Binubuksan ang video' : at < todo.length ? DOING[todo[at].bot] : 'Ini-export ang video',
+      detail: at < 0 ? '' : `Hakbang ${at + 1} sa ${todo.length + 1}`, part: Math.max(0, at + (at === todo.length ? part : 0)) / (todo.length + 1), view: picture || view, say: words || say, steps: state,
+    });
+    next = await onBench({ saved: true }, password, ({ view, say, part }) => tell(view, say, part), signal, async (bench) => {
+      let changed = false;
+      const ask = {
+        shots: (video) => askBot({ bot: 'broll', video, to: 'tl' }),
+        picture: async (prompt, shape) => {
+          const response = await fetch('/api/picture', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(password) }, body: JSON.stringify({ prompt, style: 'photo', shape }) });
+          if (!response.ok) throw new Error('Walang larawan.');
+          return response.blob();
+        },
+      };
+      for (const { bot, task } of todo) {
+        at++;
+        state[at].state = 'now';
+        for (let attempt = 1; ; attempt++) {
+          tell(bench.ed.canvas, '');
+          try {
+            const made = await workOn(bot, task, bench, ask, (say, view = null) => { words = say; picture = view; tell(bench.ed.canvas, say); }, signal);
+            changed ||= made.changed;
+            state[at].result = made.text;
+            did.push({ bot, task, text: made.text });
+          } catch (error) {
+            if (error.stopped || signal.aborted) throw error;
+            if (LIMIT.test(error.message) && attempt < 3) {
+              words = 'Naabot ang limit ng libreng AI. Magpapatuloy pagkalipas ng isang minuto…';
+              bench.fresh();
+              const until = Date.now() + 61000;
+              await bench.until(() => Date.now() > until);
+              words = '';
+              continue;
+            }
+            state[at].result = 'hindi natuloy';
+            bad.push({ bot, text: error.message });
+          }
+          break;
+        }
+        words = '';
+        picture = null;
+        state[at].state = 'done';
+      }
+      at++;
+      bench.fresh();
+      if (!changed) return null;
+      const made = await bench.export();
+      await bench.saved();
+      return made;
+    });
+  });
+  halted = Boolean(problem);
+  if (problem) {
+    if (before.result) await restore(before); else { await store.write('project', before.project).catch(() => {}); if (before.settings) localStorage.setItem('editor-settings', before.settings); await loadProject(); showScreen('screenStart'); }
+    showScreen(before.result ? 'screenDone' : 'screenStart', problem);
+    todo.forEach(({ bot, task }) => { const step = office.plan.find((s) => s.bot === bot && s.task === task); if (step) step.said = `Hindi natuloy: ${problem}`; });
+  } else {
+    for (const { bot, task, text } of did) {
+      finish(bot, task, [{ title: 'Ginawa sa video', text }, ...(EDITS(bot) ? [] : office.results[bot]?.parts || [])]);
+      const step = office.plan.find((s) => s.bot === bot && s.task === task);
+      if (step) step.said = text;
+    }
+    for (const { bot, text } of bad) {
+      note(bot, `Hindi natuloy: ${text}`);
+      const step = office.plan.find((s) => s.bot === bot && !s.done);
+      if (step) step.said = `Hindi natuloy: ${text}`;
+    }
+    const list = [...did.map(({ bot, text }) => `${BOTS[bot].name}: ${text}`), ...bad.map(({ bot, text }) => `${BOTS[bot].name}: hindi natuloy. ${text}`)];
+    if (next) {
+      older = before;
+      showResult({ ...(same ? result : {}), ...next, at: Date.now(), did: list, sources: sourcesOf(project) });
+      keepResult();
+    } else if (result) showResult({ ...result, did: list });
+    else showScreen('screenStart', list.join(' '));
+  }
+  progress.clear();
+  save();
+  renderPlan();
+  render();
+  return problem ? todo.length : bad.length;
+}
 async function restore(before) {
   await store.write('project', before.project).catch(() => {});
   if (before.settings) localStorage.setItem('editor-settings', before.settings);
   await loadProject();
-  showResult(before.result);
+  if (before.result) showResult(before.result); else { result = null; showScreen('screenStart'); }
 }
 $('undoRevise').addEventListener('click', async () => {
   const before = older;
   older = null;
   await restore(before);
-  keepResult();
+  if (result) keepResult(); else store.erase('result').catch(() => {});
   status('Naibalik ang dating video.');
 });
 $('stopWork').addEventListener('click', () => stopEdit?.());
@@ -752,23 +989,20 @@ function renderBots() {
   const due = waiting.filter((p) => p.at <= Date.now()).length;
   const captions = project?.captions?.length;
   const effects = project?.passed?.effects === 'done';
-  const state = { // what an editor bot has already done: [text, finished]
-    edit: effects && ['Tapos na ang effects ng project na ito.', true],
-    caption: captions > 0 && [`${captions} caption ang nagawa.`, true],
-    ...Object.fromEntries(['seo', 'broll'].filter((id) => office.results[id]).map((id) => [id, [`Huling gawa: ${when(office.results[id].at)}`, true]])),
-    schedule: waiting.length > 0 && [`${waiting.length} naghihintay. Susunod: ${when(waiting[0].at)}`, true],
+  const answering = (id) => inbox?.on && Object.hasOwn(inbox, id) && (inbox[id] ? `${inbox[id]} naghihintay ng OK mo` : `Nakabantay. ${inbox.today} nasagot ngayong araw.`);
+  const state = { // what is known about the work of a bot, better than when it last worked
+    edit: effects && 'Tapos na ang effects ng project na ito.',
+    caption: captions > 0 && `${captions} caption ang nagawa.`,
+    comment: answering('comment'),
+    dm: answering('dm'),
+    schedule: waiting.length > 0 && `${waiting.length} naghihintay. Susunod: ${when(waiting[0].at)}`,
+    posting: due > 0 && `${due} dapat nang i-post ngayon.`,
   };
-  const answering = (id) => inbox?.on && Object.hasOwn(inbox, id) && [id, WRITERS[id].name, inbox[id] ? `${inbox[id]} naghihintay ng OK mo` : `Nakabantay. ${inbox.today} nasagot ngayong araw.`, 'inbox.html', true];
-  const text = Object.entries(WRITERS).map(([id, b]) => answering(id) || [id, b.name, office.results[id] ? `Huling gawa: ${when(office.results[id].at)}` : b.about, `#${id}`, Boolean(office.results[id])]);
-  const inEditor = (...ids) => ids.map((id) => [id, EDITOR_BOTS[id][0], state[id]?.[0] || EDITOR_BOTS[id][1], id === 'schedule' && !has ? '#manual' : open(id), Boolean(state[id])]);
+  const line = (...ids) => ids.map((id) => [id, BOTS[id].name, state[id] || (id === 'night' ? cloud : office.results[id] ? `Huling gawa: ${when(office.results[id].at)}` : BOTS[id].about || EDITOR_BOTS[id][1]), `#${id}`, id !== 'night' && id !== 'posting' && Boolean(state[id] || office.results[id]), id === 'posting' && due > 0]);
   const groups = [
-    ['Nagsusulat', 'write', text],
-    ['Nag-e-edit', 'cut', inEditor(...EDITING)],
-    ['Nagpo-post', 'send', [
-      ...inEditor('seo', 'schedule'),
-      ['posting', 'Posting bot', due ? `${due} dapat nang i-post ngayon.` : 'Kinokopya ang text at binubuksan ang upload page.', '#posts', false, due > 0],
-      ['night', '24/7 bot', cloud, 'box.html'],
-    ]],
+    ['Nagsusulat', 'write', line(...Object.keys(WRITERS))],
+    ['Nag-e-edit', 'cut', line(...EDITING)],
+    ['Nagpo-post', 'send', line('seo', 'schedule', 'posting', 'night')],
   ];
   crew = new Map(groups.flatMap(([, , bots]) => bots).map((b) => [b[0], b]));
   showFloor();
@@ -789,8 +1023,7 @@ function card([id, name, about, href, done, alert]) {
   text.append(make('strong', name), make('p', about));
   const link = Object.assign(make('a', 'Buksan', 'button'), { href });
   link.setAttribute('aria-label', `Buksan ang ${name}`);
-  if (Object.hasOwn(BOTS, id)) link.addEventListener('click', (e) => { e.preventDefault(); openDesk(id); });
-  if (href === '#manual') link.addEventListener('click', () => { $('manual').open = true; });
+  link.addEventListener('click', (e) => { e.preventDefault(); openDesk(id); });
   li.append(face, text, link);
   return li;
 }

@@ -3253,6 +3253,7 @@ window.studio = {
   get texts() { return texts; },
   get sounds() { return sounds; },
   get overlays() { return overlays; },
+  get passed() { return passed; },
   get music() { return music; },
   get voice() { return voice; },
   get plan() { return plan; },
@@ -3279,7 +3280,7 @@ window.studio = {
     scheduleSave();
   },
   chooseStyle, monoOf, makeCaptions, makePlan, makeThumbnail, captionColours, loadPerson, setupAudio, withPictures, setBackdrop,
-  findPerson, followPerson, sceneAt, removeMusic,
+  findPerson, followPerson, sceneAt, removeMusic, placeShot,
   makeMusic: async (id) => { await setupAudio(); await paintedOnce(); makeMusic(id); },
   beat: async () => (music ? findBeat(await toMono(music.buffer), 16000) : null),
   keepBackdrop: async (file) => { await setBackdrop(file, file.name); await keep('backdrop', file); },

@@ -358,6 +358,8 @@ dialog::backdrop { background:rgba(8,7,9,.75); }
 #diary { padding-top:34px; }
 #diary h2 { margin:0 0 8px; font-size:24px; font-weight:800; }
 #deskEditor { display:block; margin-top:8px; }
+#deskEditor[hidden] { display:none; }
+#deskShort { width:100%; margin-top:8px; }
 .seat { position:absolute; width:calc(var(--u)*3); height:calc(var(--u)*2.450); min-width:0; min-height:0; margin-left:calc(var(--u)*-1.500); padding:0; border-radius:0; background:none; color:#fff; pointer-events:none; }
 .seat .table,.seat .worker,.seat .plate,.seat .monitor { pointer-events:auto; }
 .place { position:relative; display:block; width:calc(var(--u)*3); height:calc(var(--u)*2.450); }
@@ -390,11 +392,6 @@ dialog::backdrop { background:rgba(8,7,9,.75); }
 .host .bubble { max-width:calc(var(--u)*5); font-size:15px; } .guest .bubble { max-width:calc(var(--u)*4); }
 .bubble:empty { display:none; }
 .alert .bubble { background:var(--accent); }
-#who { text-align:center; }
-#who .bot { width:130px; margin:0 auto 10px; }
-#who h2 { margin:0; font-size:24px; }
-#who p { margin:6px 0 18px; color:var(--muted); }
-#who .actions { justify-content:center; }
 @media (prefers-reduced-motion:no-preference) {
   .working .worker .sprite { animation:typing .4s infinite step-end; } .host .sprite,.host.working .sprite { animation:waving 1s infinite step-end; }
   .guest.walking .sprite { animation:steps .56s infinite step-end; }

@@ -22,6 +22,32 @@ export function soon(days, hour) {
   return day.getTime();
 }
 
+// The day and hour that a sentence names, such as "bukas ng 7 ng gabi" or "sa Biyernes, 9am". Without a day it is the next time that hour comes.
+const DAYS = [/\b(linggo|sunday)\b/, /\b(lunes|monday)\b/, /\b(martes|tuesday)\b/, /\b(miyerkules|miyerkoles|wednesday)\b/, /\b(huwebes|thursday)\b/, /\b(biyernes|friday)\b/, /\b(sabado|saturday)\b/];
+export function timeOf(text, now = Date.now(), usual = 19) {
+  const words = text.toLowerCase();
+  const clock = words.match(/\b(\d{1,2})(?::(\d\d))?\s*(am|pm|a\.m|p\.m)\b/) || words.match(/\b(\d{1,2}):(\d\d)\b/) || words.match(/\b(?:alas[- ]?|ng )(\d{1,2})(?::(\d\d))?(?= (?:ng |sa )?(?:umaga|tanghali|hapon|gabi))/);
+  let hour = usual;
+  let minute = 0;
+  if (clock && Number(clock[1]) < 24 && Number(clock[2] || 0) < 60) {
+    hour = Number(clock[1]);
+    minute = Number(clock[2] || 0);
+    const late = clock[3] ? clock[3][0] === 'p' : /\b(gabi|hapon|tanghali)\b/.test(words) && hour !== 11;
+    if (hour < 12 && late) hour += 12;
+    else if (hour === 12 && (clock[3]?.[0] === 'a' || /\bumaga\b/.test(words))) hour = 0;
+  } else if (/\bumaga\b/.test(words)) hour = 8;
+  else if (/\btanghali\b/.test(words)) hour = 12;
+  else if (/\bhapon\b/.test(words)) hour = 16;
+  const day = new Date(now);
+  const named = DAYS.findIndex((re) => re.test(words));
+  if (/\b(sa )?makalawa\b/.test(words)) day.setDate(day.getDate() + 2);
+  else if (/\b(bukas|tomorrow)\b/.test(words)) day.setDate(day.getDate() + 1);
+  else if (named >= 0) day.setDate(day.getDate() + (named - day.getDay() + 7) % 7);
+  day.setHours(hour, minute, 0, 0);
+  if (day.getTime() <= now) day.setDate(day.getDate() + (named >= 0 ? 7 : 1));
+  return day.getTime();
+}
+
 const stamp = (time) => new Date(time).toISOString().replace(/[-:]|\.\d+/g, '');
 const LENGTH = 15 * 60000;
 

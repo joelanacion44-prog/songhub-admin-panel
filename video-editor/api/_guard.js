@@ -122,4 +122,4 @@ export const guardActions = {
   },
 };
 // What the password alone may do: the work of the cloud worker, making videos, and proving the second step itself.
-export const OPEN = new Set(['take', 'at', 'finish', 'answerNow', 'replyCount', 'send', 'list', 'plan', 'key', 'trend', 'pilot', 'accounts', 'link', 'guardState', 'guardIn', 'guardOff']);
+export const OPEN = new Set(['take', 'at', 'finish', 'answerNow', 'replyCount', 'send', 'order', 'list', 'plan', 'key', 'trend', 'pilot', 'accounts', 'link', 'guardState', 'guardIn', 'guardOff']);

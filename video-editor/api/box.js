@@ -9,10 +9,10 @@ import { SHORT_LENGTHS } from '../shorts.js';
 import { connectorKey, mcp } from './_mcp.js';
 import { oauth, oauthPart } from './_oauth.js';
 import { guardActions, note, OPEN, unproven } from './_guard.js';
-import { isDue, loadPilot, nextVideo, readPilot, savePilot } from './_pilot.js';
+import { graphOf, isDue, loadPilot, nextVideo, readPilot, savePilot } from './_pilot.js';
 import { answerNow, clearReplies, replies, replyCount, saveReplies, sendReply, skipReply, stopReplies } from './_reply.js';
 import { denied, fail } from './_shared.js';
-import { accounts, choosePage, connectFacebook, connectMeta, connectYoutube, DIRECT, facebookBack, forget, Problem, publish, publishPhotos, youtubeBack } from './_social.js';
+import { accounts, choosePage, connectFacebook, connectMeta, connectYoutube, DIRECT, facebookBack, forget, numbers, Problem, publish, publishPhotos, youtubeBack } from './_social.js';
 import { trends } from './_trend.js';
 
 const DAYS = 7;
@@ -92,10 +92,15 @@ async function pilotJob(request, now) {
   if ((await jobs()).filter(waiting).length >= MAX_WAITING) return { note: 'Puno pa ang pila ng 24/7.' };
   const next = await nextVideo(request, pilot);
   if (!next.graph) return next;
-  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-nodes`;
-  await put(`job/${id}/in/${slug(next.topic)}${GRAPH}`, JSON.stringify({ graph: next.graph, results: {} }), { access: 'private', contentType: 'application/json', ttlDays: DAYS });
+  await queue(next.topic, next.graph);
   return { topic: next.topic };
 }
+async function queue(topic, graph) {
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-nodes`;
+  await put(`job/${id}/in/${slug(topic)}${GRAPH}`, JSON.stringify({ graph, results: {} }), { access: 'private', contentType: 'application/json', ttlDays: DAYS });
+  return id;
+}
+const MOST_TOPICS = 5;
 // Where a finished video is: sent from a page, or made by the worker.
 const VIDEO = /^video(-[23])?\.mp4$/;
 function pathOf({ post, job, file = 'video.mp4' }) {
@@ -237,6 +242,17 @@ Object.assign(actions, {
     const { topic, note } = await pilotJob(request, true);
     return topic ? Response.json({ topic }) : fail(409, note || 'Hindi nakagawa ng bagong video. Subukan ulit.');
   },
+  // Office: videos the owner asked the team for, in the style of the auto pilot. They are never posted by themselves.
+  async order({ topics }) {
+    if (!Array.isArray(topics) || !topics.length || topics.length > MOST_TOPICS || !topics.every((t) => typeof t === 'string' && t.trim() && t.length <= 400)) return fail(400, `Isa hanggang ${MOST_TOPICS} paksa lang sa isang utos.`);
+    const free = MAX_WAITING - (await jobs()).filter(waiting).length;
+    if (topics.length > free) return fail(429, free > 0 ? `${free} na lang ang kasya sa pila ng 24/7. Bawasan ang mga video o hintayin munang matapos ang iba.` : 'Puno pa ang pila ng 24/7. Hintayin munang matapos ang ilan.');
+    const pilot = { ...await loadPilot(), posts: {} };
+    const made = [];
+    for (const topic of topics) made.push({ id: await queue(topic, graphOf(pilot, topic.trim())), topic: topic.trim() });
+    return Response.json({ made });
+  },
+  numbers: async () => Response.json({ text: await numbers() }, PRIVATE),
   accounts: async () => Response.json(await accounts()),
   connectYoutube: async (values, request) => Response.json(await connectYoutube(request, values)),
   connectFacebook: async (values, request) => Response.json(await connectFacebook(request, values)),

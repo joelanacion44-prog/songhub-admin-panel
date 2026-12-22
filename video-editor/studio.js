@@ -110,28 +110,6 @@ export const editVideo = (list, { password, music, texts, cut, look, aspect, sto
   return { video, name: $('download').download, thumbnail, post: $('postText').value, simple: simple === '1', silent: silent === '1' };
 });
 
-// Changes the saved project the way the user asks and exports it again. Returns { video, name, did }; did says what was changed.
-export const reviseVideo = (wish, password, onStep, signal) => backstage(signal, async (page, $, until) => {
-  onStep({ bots: ['editor'], text: 'Binubuksan ang video', detail: 'Hakbang 1 sa 3', part: 0 });
-  await until(() => !$('resume').hidden);
-  $('resume').click();
-  await until(() => idle(page));
-  onStep({ bots: ['revise'], text: 'Ginagawa ang gusto mong baguhin', detail: 'Hakbang 2 sa 3', part: 0.2, view: $('canvas').exporting || $('canvas') });
-  $('password').value = password;
-  $('wish').value = wish;
-  $('revise').click();
-  await until(() => idle(page) && $('revised').children.length > 0);
-  const did = [...$('revised').children].map((li) => li.textContent);
-  $('export').click();
-  await until(() => {
-    onStep({ bots: ['export'], text: 'Ini-export ang video', detail: 'Hakbang 3 sa 3', part: 0.4 + 0.6 * (Number($('progress').value) || 0), view: $('canvas').exporting || $('canvas') });
-    return !$('download').hidden;
-  });
-  const video = await take($('download'));
-  await pause(SAVED);
-  return { video, name: $('download').download, did };
-});
-
 // Opens clips, an AI story or the saved project, and lets work(bench) do one step at a time, in any order.
 // source: { files }, { story: true } or { saved: true }. onView({ view, say, part }) shows what the editor is doing.
 export const onBench = (source, password, onView, signal, work) => backstage(signal, async (page, $, wait) => {
@@ -173,6 +151,9 @@ export const onBench = (source, password, onView, signal, work) => backstage(sig
     return rows()[0].match(/nilaktawan \((.*)\)/)?.[1] || '';
   };
   return work({
+    ed: view.studio, // the editor itself, for what has no button
+    until,
+    fresh() { $('status').textContent = ''; $('status').classList.remove('bad'); }, // an old problem must not stop the next step
     cut: () => step({ flowCut: true }),
     captions: () => step({ flowCaptions: true }),
     effects: ({ look }) => step({ flowEffects: true, flowLook: look }),
@@ -229,7 +210,7 @@ export const onBench = (source, password, onView, signal, work) => backstage(sig
       $('wish').value = wish;
       $('revise').click();
       await until(() => idle(page) && $('revised').children.length > 0);
-      return [...$('revised').children].map((li) => li.textContent).join(' ');
+      return [...$('revised').children].map((li) => li.textContent).join('; ');
     },
     async thumb() {
       await step({ flowThumbnail: true });
