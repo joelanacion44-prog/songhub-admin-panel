@@ -1,5 +1,6 @@
 // The office: what every bot has done for the current project, and the posts that are planned.
 import { BOTS, EDITOR_BOTS } from './bots.js';
+import { robot } from './crew.js';
 import { PLATFORMS } from './seo.js';
 import { addPost, calendarFile, calendarLink, fieldTime, isDone, loadPosts, savePosts, soon } from './schedule.js';
 import * as store from './store.js';
@@ -89,6 +90,7 @@ function renderParts() {
 function openDesk(bot) {
   desk = bot;
   const { name, input, example, needs, warn = '' } = BOTS[bot];
+  $('deskBot').innerHTML = robot(bot);
   $('deskName').textContent = name;
   $('deskLabel').textContent = input;
   $('deskInput').placeholder = example;
@@ -129,12 +131,14 @@ function renderPlan() {
   $('plan').replaceChildren(...office.plan.map(({ bot, task }) => {
     const own = Object.hasOwn(BOTS, bot);
     const li = make('li', '', progress.get(bot) === 'Tapos na' ? 'done' : '');
+    const face = make('span', '', 'bot');
+    face.innerHTML = robot(bot);
     const text = make('div', '');
     text.append(make('strong', own ? BOTS[bot].name : EDITOR_BOTS[bot][0]), make('p', task));
     if (progress.has(bot)) text.append(make('small', progress.get(bot)));
     const link = Object.assign(make('a', own ? 'Tingnan' : 'Buksan', 'button'), { href: own ? `#${bot}` : open(bot, task) });
     if (own) link.addEventListener('click', (e) => { e.preventDefault(); openDesk(bot); });
-    li.append(text, link);
+    li.append(face, text, link);
     return li;
   }));
 }
@@ -203,24 +207,38 @@ function renderBots() {
     caption: captions > 0 && [`${captions} caption ang nagawa.`, true],
     schedule: waiting.length > 0 && [`${waiting.length} naghihintay. Susunod: ${when(waiting[0].at)}`, true],
   };
-  const bots = [
-    ...Object.entries(BOTS).map(([id, b]) => [b.name, office.results[id] ? `Huling gawa: ${when(office.results[id].at)}` : b.about, `#${id}`, Boolean(office.results[id])]),
-    ...Object.entries(EDITOR_BOTS).map(([id, [name, about]]) => [name, state[id]?.[0] || about, id === 'schedule' && !has ? '#manual' : open(id), Boolean(state[id])]),
-    ['Posting bot', due ? `${due} dapat nang i-post ngayon.` : 'Kinokopya ang text at binubuksan ang upload page.', '#posts', false, due > 0],
-    ['24/7 bot', cloud, 'box.html'],
+  const text = Object.entries(BOTS).map(([id, b]) => [id, b.name, office.results[id] ? `Huling gawa: ${when(office.results[id].at)}` : b.about, `#${id}`, Boolean(office.results[id])]);
+  const inEditor = (...ids) => ids.map((id) => [id, EDITOR_BOTS[id][0], state[id]?.[0] || EDITOR_BOTS[id][1], id === 'schedule' && !has ? '#manual' : open(id), Boolean(state[id])]);
+  const groups = [
+    ['Nagsusulat', 'write', text],
+    ['Nag-e-edit', 'cut', inEditor('edit', 'caption', 'revise', 'broll', 'music', 'sfx', 'translate')],
+    ['Nagpo-post', 'send', [
+      ...inEditor('seo', 'schedule'),
+      ['posting', 'Posting bot', due ? `${due} dapat nang i-post ngayon.` : 'Kinokopya ang text at binubuksan ang upload page.', '#posts', false, due > 0],
+      ['night', '24/7 bot', cloud, 'box.html'],
+    ]],
   ];
-  $('bots').replaceChildren(...bots.map(([name, about, href, done, alert]) => {
-    const li = make('li', '', alert ? 'alert' : done ? 'done' : '');
-    const text = make('div', '');
-    text.append(make('strong', name), make('p', about));
-    const link = Object.assign(make('a', 'Buksan', 'button'), { href });
-    link.setAttribute('aria-label', `Buksan ang ${name}`);
-    const id = href.slice(1);
-    if (href[0] === '#' && Object.hasOwn(BOTS, id)) link.addEventListener('click', (e) => { e.preventDefault(); openDesk(id); });
-    if (href === '#manual') link.addEventListener('click', () => { $('manual').open = true; });
-    li.append(text, link);
-    return li;
+  $('bots').replaceChildren(...groups.map(([title, kind, bots]) => {
+    const group = make('div', '', `group ${kind}`);
+    const list = make('ol', '');
+    list.append(...bots.map(card));
+    group.append(make('h2', title), list);
+    return group;
   }));
+}
+
+function card([id, name, about, href, done, alert]) {
+  const li = make('li', '', alert ? 'alert' : done ? 'done' : '');
+  const face = make('span', '', 'bot');
+  face.innerHTML = robot(id);
+  const text = make('div', '');
+  text.append(make('strong', name), make('p', about));
+  const link = Object.assign(make('a', 'Buksan', 'button'), { href });
+  link.setAttribute('aria-label', `Buksan ang ${name}`);
+  if (Object.hasOwn(BOTS, id)) link.addEventListener('click', (e) => { e.preventDefault(); openDesk(id); });
+  if (href === '#manual') link.addEventListener('click', () => { $('manual').open = true; });
+  li.append(face, text, link);
+  return li;
 }
 
 function change(id, update) {
@@ -286,6 +304,7 @@ $('where').append(...PLATFORMS.map(({ id, name }) => {
   return label;
 }));
 $('at').value = fieldTime(soon(1, 19));
+$('manual').open = matchMedia('(min-width:860px)').matches; // there is room for the form beside the list
 $('add').addEventListener('submit', (e) => {
   e.preventDefault();
   const platforms = [...$('where').querySelectorAll('input:checked')].map((i) => i.value);

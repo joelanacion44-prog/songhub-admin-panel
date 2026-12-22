@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#10141f">
+  <meta name="theme-color" content="#151417">
   <title>Video Editor</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffd73c'/%3E%3Cpath d='M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z' fill='%2310141f'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff7352'/%3E%3Cpath d='M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z' fill='%231d1a20'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
@@ -15,29 +15,41 @@
 </head>
 <body>
   <header>
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff7352"/><path d="M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z" fill="#1d1a20"/></svg>
     <h1>Video Editor</h1>
+    <nav class="site" aria-label="Mga page"><a href="./" aria-current="page">Editor</a><a id="toOffice" href="office.html">Mga bot</a><a href="box.html">24/7</a></nav>
     <button id="undo" class="icon" type="button" aria-label="I-undo" title="I-undo" hidden disabled>↶</button>
     <button id="redo" class="icon" type="button" aria-label="I-redo" title="I-redo" hidden disabled>↷</button>
-    <a id="toOffice" class="button" href="office.html">Bots</a>
     <button id="fresh" type="button" aria-label="Bagong project" hidden>Bago</button>
   </header>
   <input id="file" type="file" accept="video/*,image/*" multiple hidden>
 
   <section id="empty">
-    <div class="intro">
-      <p class="demo">Boses mo, <em>may captions.</em></p>
-      <figure>
-        <canvas id="startCanvas" width="360" height="640" aria-hidden="true"></canvas>
-        <figcaption>Estilo: <span id="startStyle"></span></figcaption>
-      </figure>
-      <div class="ways">
-        <button id="pick" class="primary" type="button">Pumili ng mga video o larawan</button>
-        <button class="cloud ai" data-story type="button"><strong>Gumawa ng video gamit ang AI</strong><span>Paksa lang ang ibibigay mo. AI ang gagawa ng script at mga larawan. Ikaw ang magpapasya sa boses at galaw.</span></button>
-        <button id="resume" type="button" hidden>Ituloy ang huling project</button>
-        <a class="cloud" href="office.html"><strong>Opisina ng mga bot</strong><span>Manager, Research, Edit, Caption, SEO, Schedule, Ads, Comments at iba pa sa iisang lugar.</span></a>
-        <a class="cloud" href="box.html"><strong>24/7 Auto Edit</strong><span>Ipadala ang video, AI ang mag-e-edit kahit patay ang phone.</span></a>
-        <p class="hint">Sa phone mo nananatili ang video kapag ikaw ang nag-edit. Audio, text at ilang larawan lang ang ipinapadala kapag gumamit ka ng AI.</p>
+    <div class="poster">
+      <div class="intro">
+        <div class="say">
+          <p class="demo">Boses mo, may captions.</p>
+          <p class="lead">Ilagay ang video. Ang mga bot ang bahala sa captions, effects, musika at title.</p>
+          <div class="ways">
+            <button id="pick" class="dark" type="button">Pumili ng mga video o larawan</button>
+            <button id="resume" type="button" hidden>Ituloy ang huling project</button>
+          </div>
+        </div>
+        <figure>
+          <div class="cast">
+            <span class="bot" data-bot="caption"></span>
+            <canvas id="startCanvas" width="360" height="640" aria-hidden="true"></canvas>
+            <span class="bot" data-bot="music"></span>
+          </div>
+          <figcaption>Estilo: <span id="startStyle"></span></figcaption>
+        </figure>
       </div>
+    </div>
+    <div class="doors">
+      <button class="door" data-story type="button"><span class="bot" data-bot="edit"></span><span><strong>Gumawa ng video gamit ang AI</strong>Paksa lang ang ibibigay mo. AI ang gagawa ng script at mga larawan.</span></button>
+      <a class="door" href="office.html"><span class="bot" data-bot="manager"></span><span><strong>Opisina ng mga bot</strong>Manager, Research, SEO, Schedule, Ads, Comments at iba pa.</span></a>
+      <a class="door" href="box.html"><span class="bot" data-bot="night"></span><span><strong>24/7 Auto Edit</strong>Ipadala ang video. AI ang mag-e-edit kahit patay ang phone o computer.</span></a>
+      <p class="hint">Nananatili sa device mo ang video kapag ikaw ang nag-edit. Audio, text at ilang larawan lang ang ipinapadala kapag gumamit ka ng AI.</p>
     </div>
   </section>
 
@@ -644,6 +656,7 @@
       </div>
     </form>
   </dialog>
+  <script type="module" src="crew.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

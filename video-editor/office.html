@@ -3,39 +3,52 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#10141f">
+  <meta name="theme-color" content="#151417">
   <title>Opisina ng mga bot</title>
-  <link rel="icon" href="icon-192.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff7352'/%3E%3Cpath d='M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z' fill='%231d1a20'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
-<body class="box office">
+<body class="office">
   <header>
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff7352"/><path d="M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z" fill="#1d1a20"/></svg>
     <h1>Opisina ng mga bot</h1>
-    <a class="button" href="./">Editor</a>
+    <nav class="site" aria-label="Mga page"><a href="./">Editor</a><a href="office.html" aria-current="page">Mga bot</a><a href="box.html">24/7</a></nav>
   </header>
   <main>
-    <section>
-      <h2>Manager bot</h2>
-      <p id="project" class="hint"></p>
-      <label>Ano ang gusto mong mangyari? <textarea id="goal" rows="3" maxlength="2000" placeholder="Hal. Ihanda ang Episode 5: ideya, ads at post para sa TikTok at YouTube"></textarea></label>
-      <label>Wika <select id="language"><option value="tl">Tagalog</option><option value="en">English</option></select></label>
-      <button id="makePlan" class="primary" type="button">Gumawa ng plano</button>
+    <section class="field">
+      <div class="inner">
+        <div class="ask">
+          <h2>Ano ang gagawin natin ngayon?</h2>
+          <p id="project"></p>
+          <label>Sabihin sa Manager <textarea id="goal" rows="3" maxlength="2000" placeholder="Hal. Ihanda ang Episode 5: ideya, ads at post para sa TikTok at YouTube"></textarea></label>
+          <div class="go">
+            <label>Wika <select id="language"><option value="tl">Tagalog</option><option value="en">English</option></select></label>
+            <button id="makePlan" class="dark" type="button">Gumawa ng plano</button>
+          </div>
+        </div>
+        <div class="desks" aria-hidden="true"><span class="bot" data-bot="research"></span><span class="bot" data-bot="broll"></span><span class="bot boss" data-bot="manager"></span><span class="bot" data-bot="music"></span><span class="bot" data-bot="revise"></span></div>
+      </div>
+    </section>
+    <section class="inner" id="planPart">
       <div id="planInfo" hidden>
+        <h2>Plano ng Manager</h2>
         <ol id="plan"></ol>
         <button id="runPlan" class="primary" type="button">Patakbuhin ang mga text bot</button>
         <p class="hint">Ang mga bot na pang-edit ay bubuksan mo sa Editor. Walang ipo-post, ipapadala o babayaran nang kusa.</p>
       </div>
     </section>
-    <section>
-      <h2>Mga bot</h2>
-      <ol id="bots"></ol>
+    <section class="inner">
+      <div id="bots"></div>
     </section>
-    <section id="posts">
+    <section id="posts" class="inner">
+      <div>
       <h2>Mga naka-schedule</h2>
       <p id="noPosts" class="hint">Wala pang naka-schedule na post.</p>
       <ul id="queue"></ul>
       <button id="calendar" type="button" hidden>I-save lahat sa calendar (.ics)</button>
+      </div>
+      <div>
       <details id="manual">
         <summary>Magdagdag ng post</summary>
         <form id="add">
@@ -47,9 +60,11 @@
         </form>
       </details>
       <p class="hint">Paalala ang schedule: ikaw pa rin ang pipindot ng Post. Nasa browser na ito lang naka-save ang listahan, kaya ilagay din sa calendar para tumunog ang phone mo.</p>
+      </div>
     </section>
     <dialog id="desk" aria-labelledby="deskName">
       <div class="desk-head">
+        <span id="deskBot" class="bot"></span>
         <h2 id="deskName"></h2>
         <button id="deskClose" type="button">Isara</button>
       </div>

@@ -1,0 +1,57 @@
+// The robots of the office, drawn as SVG. An element with data-bot="<id>" gets its robot when the page loads.
+const RED = ['#ff7352', '#d94e31'];
+const BLUE = ['#8fd0ff', '#5fa6dd'];
+const SUN = ['#ffd968', '#e0ae33'];
+const MINT = ['#6ddba6', '#3fae7c'];
+const ROSE = ['#ffa9c0', '#e07a98'];
+const BONE = ['#f3eee9', '#c9c1ba'];
+const INK = '#1d1a20';
+
+// What each one holds, in a field of 44 by 44.
+const PROPS = {
+  manager: `<rect x="6" y="6" width="30" height="36" rx="4" fill="#b9774a"/><rect x="10" y="11" width="22" height="27" fill="#fff"/><path d="M14 18h14M14 24h14M14 30h9" stroke="${INK}" stroke-width="2.5"/><rect x="15" y="3" width="12" height="7" rx="2" fill="#8d9097"/>`,
+  research: `<path d="M26 27l13 13" stroke="#8a5533" stroke-width="7" stroke-linecap="round"/><circle cx="17" cy="18" r="13" fill="#d9f1ff" stroke="#f3eee9" stroke-width="4"/><path d="M10 17a8 8 0 0 1 7-7" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+  repurpose: `<rect x="3" y="4" width="17" height="28" rx="3" fill="#fff"/><rect x="13" y="9" width="17" height="28" rx="3" fill="#ffd968"/><rect x="24" y="14" width="17" height="28" rx="3" fill="#8fd0ff"/><path d="M29 23l8 5-8 5z" fill="${INK}"/>`,
+  analysis: `<rect x="2" y="4" width="40" height="36" rx="4" fill="#fff"/><path d="M9 34V24h6v10zM19 34V17h6v17z" fill="#8fd0ff"/><path d="M29 34V10h6v24z" fill="#ff7352"/>`,
+  comment: '<path d="M7 5h30a5 5 0 0 1 5 5v16a5 5 0 0 1-5 5H21L10 41V31H7a5 5 0 0 1-5-5V10a5 5 0 0 1 5-5z" fill="#fff"/><path d="M22 26c-7-4-9-7-9-10 0-5 7-6 9-2 2-4 9-3 9 2 0 3-2 6-9 10z" fill="#ff7352"/>',
+  dm: '<rect x="2" y="9" width="40" height="28" rx="4" fill="#fff"/><path d="M4 12l18 14 18-14" fill="none" stroke="#5fa6dd" stroke-width="3.500" stroke-linejoin="round"/><circle cx="39" cy="9" r="6" fill="#ff7352"/>',
+  ads: '<path d="M6 17l24-12v28L6 25z" fill="#fff"/><path d="M30 5c7 3 7 25 0 28z" fill="#ff7352"/><path d="M10 26l4 14h7l-4-12z" fill="#c9c1ba"/><path d="M39 12l4-3M40 20h4M39 27l4 3" stroke="#ffd968" stroke-width="3" stroke-linecap="round"/>',
+  edit: `<rect x="3" y="16" width="38" height="25" rx="3" fill="#fff"/><path d="M3 16l2-11 36 6v5z" fill="${INK}"/><path d="M10 6l5 7M20 8l5 6M30 10l4 5" stroke="#fff" stroke-width="4"/><path d="M18 22l10 6-10 6z" fill="#ff7352"/>`,
+  caption: `<rect x="0" y="12" width="44" height="23" rx="5" fill="${INK}"/><path d="M6 20h12M31 20h7M9 28h8M22 28h13" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M22 20h5" stroke="#ffd968" stroke-width="4" stroke-linecap="round"/>`,
+  revise: `<path d="M31 3l9 9-25 25-12 4 4-12z" fill="#ffd968"/><path d="M31 3l9 9-4 4-9-9z" fill="#ffa9c0"/><path d="M7 29l8 8-12 4z" fill="#f3eee9"/><path d="M4.500 36.500l3 3L3 41z" fill="${INK}"/>`,
+  broll: `<rect x="2" y="12" width="40" height="28" rx="5" fill="${INK}"/><path d="M13 12l3-6h12l3 6z" fill="${INK}"/><circle cx="22" cy="26" r="10" fill="#8fd0ff" stroke="#fff" stroke-width="3"/><circle cx="19" cy="23" r="3" fill="#fff"/><circle cx="37" cy="17" r="2" fill="#ff7352"/>`,
+  music: '<path d="M16 34V9l22-5v25" fill="none" stroke="#fff" stroke-width="5"/><ellipse cx="11" cy="35" rx="7" ry="5.500" fill="#fff"/><ellipse cx="33" cy="30" rx="7" ry="5.500" fill="#fff"/>',
+  sfx: '<path d="M3 16h9l12-11v34L12 28H3z" fill="#fff"/><path d="M30 14c4 4 4 12 0 16M36 8c8 8 8 20 0 28" fill="none" stroke="#ffd968" stroke-width="4" stroke-linecap="round"/>',
+  translate: `<path d="M4 2h22v18H14l-6 6v-6H4z" fill="#fff"/><path d="M10 16l5-11 5 11M12 12h6" fill="none" stroke="${INK}" stroke-width="2.500"/><path d="M18 22h22v17h-4v5l-6-5H18z" fill="#ffd968"/><path d="M23 28h12M29 25v3c0 4-3 7-6 8M25 30c2 4 6 6 9 6" fill="none" stroke="${INK}" stroke-width="2.300"/>`,
+  seo: '<rect x="0" y="12" width="44" height="20" rx="10" fill="#fff"/><path d="M9 22h16" stroke="#c9c1ba" stroke-width="4" stroke-linecap="round"/><circle cx="33" cy="21" r="4.500" fill="none" stroke="#ff7352" stroke-width="3"/><path d="M36 24.500l3.500 3.500" stroke="#ff7352" stroke-width="3" stroke-linecap="round"/>',
+  schedule: `<rect x="3" y="6" width="38" height="35" rx="5" fill="#fff"/><path d="M3 11a5 5 0 0 1 5-5h28a5 5 0 0 1 5 5v5H3z" fill="#ff7352"/><path d="M13 3v7M31 3v7" stroke="${INK}" stroke-width="3.500" stroke-linecap="round"/><path d="M13 28l6 6 12-12" fill="none" stroke="#3fae7c" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/>`,
+  posting: '<path d="M2 20L42 4 30 40l-10-12z" fill="#fff"/><path d="M42 4L20 28l-1 12 5-8z" fill="#c9c1ba"/>',
+  night: `<path d="M6 34h32v-6a9 9 0 0 0-9-9H15a9 9 0 0 0-9 9z" fill="${INK}" opacity="0"/><rect x="4" y="12" width="29" height="26" rx="5" fill="#fff"/><path d="M33 18h4a6 6 0 0 1 0 13h-4" fill="none" stroke="#fff" stroke-width="4"/><path d="M12 7c-3-3 3-4 0-7M22 7c-3-3 3-4 0-7" stroke="#fff" stroke-width="2.500" fill="none" stroke-linecap="round" opacity=".7"/>`,
+};
+const EYES = {
+  open: (c) => `<circle cx="47" cy="50" r="6" fill="${c}"/><circle cx="73" cy="50" r="6" fill="${c}"/>`,
+  happy: (c) => `<path d="M40 53c2-8 12-8 14 0M66 53c2-8 12-8 14 0" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`,
+  look: (c) => `<rect x="42" y="42" width="9" height="16" rx="4.500" fill="${c}"/><rect x="69" y="42" width="9" height="16" rx="4.500" fill="${c}"/>`,
+};
+const LOOKS = {
+  manager: [BONE, 'look'], research: [RED, 'open'], repurpose: [ROSE, 'happy'], analysis: [RED, 'look'], comment: [BLUE, 'happy'], dm: [MINT, 'open'], ads: [ROSE, 'open'],
+  edit: [BLUE, 'look'], caption: [SUN, 'happy'], revise: [MINT, 'look'], broll: [BONE, 'open'], music: [ROSE, 'happy'], sfx: [RED, 'open'], translate: [MINT, 'happy'],
+  seo: [BLUE, 'open'], schedule: [SUN, 'happy'], posting: [RED, 'look'], night: [SUN, 'open'],
+};
+const HATS = {
+  manager: '<path d="M60 88l-6 6 4 26h4l4-26z" fill="#ff7352"/>',
+  music: `<path d="M20 52C16 6 104 6 100 52" fill="none" stroke="${INK}" stroke-width="6"/><rect x="12" y="42" width="14" height="26" rx="6" fill="${INK}"/><rect x="94" y="42" width="14" height="26" rx="6" fill="${INK}"/>`,
+  night: '<path d="M24 32C34 4 74 0 104 26l-6 6c-24-10-50-8-74 0z" fill="#8fd0ff"/><path d="M22 28c26-9 52-9 76 0v9c-24-9-50-9-76 0z" fill="#fff"/><circle cx="105" cy="30" r="7" fill="#fff"/>',
+};
+
+export function robot(id) {
+  const [[base, shade], eyes] = LOOKS[id];
+  const antenna = HATS[id] && id !== 'manager' ? '' : `<path d="M60 24V12" stroke="${shade}" stroke-width="5"/><circle cx="60" cy="10" r="6" fill="${base}"/>`;
+  return `<svg viewBox="0 0 120 120" aria-hidden="true">${antenna}
+    <rect x="50" y="74" width="20" height="14" fill="${shade}"/><path d="M26 120v-14a20 20 0 0 1 20-20h28a20 20 0 0 1 20 20v14z" fill="${base}"/><path d="M72 86h2a20 20 0 0 1 20 20v14H78c4-14 1-26-6-34z" fill="${shade}"/>
+    <rect x="13" y="42" width="12" height="20" rx="5" fill="${shade}"/><rect x="95" y="42" width="12" height="20" rx="5" fill="${shade}"/>
+    <rect x="20" y="22" width="80" height="58" rx="19" fill="${base}"/><path d="M80 22h1a19 19 0 0 1 19 19v20a19 19 0 0 1-19 19h-6c9-16 11-40 5-58z" fill="${shade}"/><path d="M27 42c0-8 5-13 13-13h20" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".65"/>
+    <rect x="31" y="34" width="58" height="34" rx="13" fill="${INK}"/>${EYES[eyes](base)}${HATS[id] || ''}
+    <g transform="translate(74 76)">${PROPS[id]}</g></svg>`;
+}
+for (const place of document.querySelectorAll('[data-bot]')) place.innerHTML = robot(place.dataset.bot);
