@@ -88,7 +88,7 @@ function drawCaption(ctx, s) {
   return hit.index;
 }
 
-function drawBlock(ctx, s, text, size, centerY, alpha) {
+function drawBlock(ctx, s, text, size, centerY, alpha, color = s.highlight) {
   ctx.globalAlpha = alpha;
   ctx.font = fontOf(s.font, size);
   ctx.textAlign = 'left';
@@ -101,7 +101,7 @@ function drawBlock(ctx, s, text, size, centerY, alpha) {
     lines.forEach((line, row) => line.items.forEach((w) => {
       const x = (ctx.canvas.width - line.width) / 2 + w.x;
       const y = top + row * size * 1.15;
-      ctx.fillStyle = s.highlight;
+      ctx.fillStyle = color;
       if (outline) ctx.strokeText(w.text, x, y); else ctx.fillText(w.text, x, y);
     }));
   }
@@ -109,31 +109,67 @@ function drawBlock(ctx, s, text, size, centerY, alpha) {
 
 const fade = (elapsed, left) => Math.max(0, Math.min(1, elapsed / 0.3, left / 0.3));
 
-// Draws one frame and returns the index of the visible caption, or -1.
-export function drawFrame(ctx, video, s) {
+const tiny = document.createElement('canvas');
+const tinyCtx = tiny.getContext('2d');
+
+function drawMedia(ctx, m) {
   const { width, height } = ctx.canvas;
-  const scale = Math.max(width / video.videoWidth, height / video.videoHeight);
-  const w = video.videoWidth * scale;
-  const h = video.videoHeight * scale;
+  const cover = (target, w, h, zoom) => {
+    const scale = Math.max(w / m.w, h / m.h) * zoom;
+    target.drawImage(m.el, (w - m.w * scale) / 2, (h - m.h * scale) / 2, m.w * scale, m.h * scale);
+  };
+  if (m.fit !== 'blur') return cover(ctx, width, height, m.zoom);
+  // Shrinking and enlarging blurs cheaply and works in browsers without canvas filters.
+  tiny.width = 40;
+  tiny.height = Math.max(1, Math.round((40 * height) / width));
+  cover(tinyCtx, tiny.width, tiny.height, 1.1);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(tiny, 0, 0, width, height);
+  ctx.fillStyle = 'rgba(0,0,0,.35)';
+  ctx.fillRect(0, 0, width, height);
+  const scale = Math.min(width / m.w, height / m.h);
+  ctx.drawImage(m.el, (width - m.w * scale) / 2, (height - m.h * scale) / 2, m.w * scale, m.h * scale);
+}
+
+const TRANSITIONS = { fade: '#000000', flash: '#ffffff' };
+
+// Draws one frame and returns the index of the visible caption, or -1.
+export function drawFrame(ctx, media, s) {
+  const { width, height } = ctx.canvas;
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.textBaseline = 'alphabetic';
   if (s.filter !== 'none') ctx.filter = FILTERS[s.filter] || 'none';
-  ctx.drawImage(video, (width - w) / 2, (height - h) / 2, w, h);
+  drawMedia(ctx, media);
   if (s.filter !== 'none') ctx.filter = 'none';
+  if (TRANSITIONS[s.transition]) {
+    const near = (seconds) => Math.max(0, 1 - seconds / 0.25);
+    const cover = Math.max(media.first ? 0 : near(media.elapsed), media.last ? 0 : near(media.left));
+    if (cover > 0) {
+      ctx.globalAlpha = cover;
+      ctx.fillStyle = TRANSITIONS[s.transition];
+      ctx.fillRect(0, 0, width, height);
+      ctx.globalAlpha = 1;
+    }
+  }
 
   const base = Math.min(width, height);
-  const ending = s.outroText.trim() && s.time >= s.to - s.outroSeconds;
+  const ending = s.outroText.trim() && s.time >= s.total - s.outroSeconds;
   if (ending) {
-    const alpha = Math.min(1, (s.time - (s.to - s.outroSeconds)) / 0.3);
+    const alpha = Math.min(1, (s.time - (s.total - s.outroSeconds)) / 0.3);
     ctx.globalAlpha = alpha * 0.7;
     ctx.fillStyle = '#0c0a12';
     ctx.fillRect(0, 0, width, height);
     drawBlock(ctx, s, s.outroText, base * 0.11, height / 2, alpha);
     ctx.globalAlpha = 1;
   }
-  if (s.introText.trim() && s.time < s.from + s.introSeconds) {
-    drawBlock(ctx, s, s.introText, base * 0.105, height * 0.2, fade(s.time - s.from + 0.3, s.from + s.introSeconds - s.time));
+  if (s.introText.trim() && s.time < s.introSeconds) {
+    drawBlock(ctx, s, s.introText, base * 0.105, height * 0.2, fade(0.3, s.introSeconds - s.time));
+    ctx.globalAlpha = 1;
+  }
+  for (const t of s.texts) {
+    if (!t.text.trim() || s.time < t.start || s.time >= t.end) continue;
+    drawBlock(ctx, s, t.text, (base * t.size) / 100, (height * t.y) / 100, fade(s.time - t.start + 0.05, t.end - s.time), t.color);
     ctx.globalAlpha = 1;
   }
   if (s.handle.trim()) {

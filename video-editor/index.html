@@ -14,14 +14,15 @@
 <body>
   <header>
     <h1>Video Editor</h1>
-    <button id="change" type="button" hidden>Ibang video</button>
+    <button id="fresh" type="button" hidden>Bagong project</button>
   </header>
-  <input id="file" type="file" accept="video/*" hidden>
+  <input id="file" type="file" accept="video/*,image/*" multiple hidden>
 
   <section id="empty">
     <p class="demo" aria-hidden="true"><span>Boses</span> <span>mo,</span> <span>may</span> <span>captions.</span></p>
-    <p>Lagyan ng captions, voiceover, musika at pamagat ang video mo, tapos i-export.</p>
-    <button id="pick" class="primary" type="button">Pumili ng video</button>
+    <p>Pagdugtungin ang mga video at larawan, putulin, lagyan ng captions, voiceover at musika, tapos i-export.</p>
+    <button id="pick" class="primary" type="button">Pumili ng mga video o larawan</button>
+    <button id="resume" type="button" hidden>Ituloy ang huling project</button>
     <p class="hint">Hindi ina-upload ang video. Audio at text lang ang ipinapadala kapag gumamit ka ng AI.</p>
   </section>
 
@@ -34,18 +35,67 @@
         <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Posisyon sa video">
         <output id="clock">0:00 / 0:00</output>
       </div>
+      <div id="strip" class="strip" role="group" aria-label="Mga clip sa timeline"></div>
     </section>
 
     <div class="controls">
       <div class="tabs" role="tablist" aria-label="Mga gamit">
-        <button role="tab" id="tab-captions" aria-controls="panel-captions" aria-selected="true" type="button">Captions</button>
+        <button role="tab" id="tab-clips" aria-controls="panel-clips" aria-selected="true" type="button">Clips</button>
+        <button role="tab" id="tab-captions" aria-controls="panel-captions" aria-selected="false" tabindex="-1" type="button">Captions</button>
         <button role="tab" id="tab-look" aria-controls="panel-look" aria-selected="false" tabindex="-1" type="button">Itsura</button>
         <button role="tab" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1" type="button">Text</button>
         <button role="tab" id="tab-sound" aria-controls="panel-sound" aria-selected="false" tabindex="-1" type="button">Tunog</button>
         <button role="tab" id="tab-export" aria-controls="panel-export" aria-selected="false" tabindex="-1" type="button">Export</button>
       </div>
 
-      <div role="tabpanel" id="panel-captions" aria-labelledby="tab-captions">
+      <div role="tabpanel" id="panel-clips" aria-labelledby="tab-clips">
+        <fieldset class="tools">
+          <section>
+            <div class="actions">
+              <button id="addClips" class="primary" type="button">Magdagdag ng clip</button>
+              <button id="undo" type="button" disabled>I-undo</button>
+            </div>
+          </section>
+          <section>
+            <h2 id="clipTitle">Clip 1</h2>
+            <div class="actions">
+              <button id="split" type="button">Hatiin dito</button>
+              <button id="cutBefore" type="button">Alisin ang nauna</button>
+              <button id="cutAfter" type="button">Alisin ang kasunod</button>
+              <button id="moveLeft" type="button">Iusog pakaliwa</button>
+              <button id="moveRight" type="button">Iusog pakanan</button>
+              <button id="duplicate" type="button">Kopyahin</button>
+              <button id="removeClip" type="button">Burahin ang clip</button>
+            </div>
+            <p class="hint">Ang clip na nasa kasalukuyang posisyon ang binabago. Para alisin ang gitna: hatiin sa simula at dulo nito, tapos burahin ang clip.</p>
+            <div class="row" id="clipRange">
+              <label>Simula sa file (segundo) <input id="clipIn" type="number" min="0" step="0.1"></label>
+              <label>Katapusan sa file (segundo) <input id="clipOut" type="number" min="0" step="0.1"></label>
+            </div>
+            <label id="clipSecondsField">Tagal ng larawan (segundo) <input id="clipSeconds" type="number" min="0.3" max="60" step="0.5"></label>
+            <div class="row">
+              <label id="clipSpeedField">Bilis
+                <select id="clipSpeed"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1">1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select>
+              </label>
+              <label>Pagkasya sa screen
+                <select id="clipFit"><option value="cover">Punuin</option><option value="blur">Buo, malabong likod</option></select>
+              </label>
+            </div>
+            <label id="clipVolumeField">Lakas ng clip <output id="clipVolumeText">100%</output>
+              <input id="clipVolume" type="range" min="0" max="200" step="5" value="100"></label>
+          </section>
+          <section>
+            <h2>Buong video</h2>
+            <label>Transition sa pagitan ng mga clip
+              <select id="transition" data-save><option value="none">Wala</option><option value="fade">Dumilim</option><option value="flash">Puting flash</option></select>
+            </label>
+            <button id="autoCut" type="button">Tanggalin ang mga patlang</button>
+            <p class="hint">Pinuputol ang mga bahaging tahimik nang higit sa 0.6 segundo. Hindi ito gagana kung may musika na sa video.</p>
+          </section>
+        </fieldset>
+      </div>
+
+      <div role="tabpanel" id="panel-captions" aria-labelledby="tab-captions" hidden>
         <fieldset class="tools">
           <section>
             <h2>Awtomatikong captions</h2>
@@ -59,7 +109,7 @@
               </label>
               <label>Boses na gagamitin
                 <select id="source">
-                  <option value="video">Original na video</option>
+                  <option value="video">Mga clip</option>
                   <option value="voice" disabled>Voiceover</option>
                 </select>
               </label>
@@ -70,7 +120,6 @@
             <h2>Mga caption</h2>
             <div class="actions">
               <button id="add" type="button">Magdagdag</button>
-              <button id="undo" type="button" disabled>I-undo</button>
               <button id="toTagalog" type="button">Gawing Tagalog</button>
               <button id="toEnglish" type="button">Gawing English</button>
               <button id="srt" type="button">I-save bilang SRT</button>
@@ -148,6 +197,11 @@
             <label>Tagal (segundo) <input id="outroSeconds" type="number" min="0.5" max="30" step="0.5" value="3"></label>
           </section>
           <section>
+            <h2>Text kahit saan</h2>
+            <button id="addText" type="button">Magdagdag ng text dito</button>
+            <ol id="texts"></ol>
+          </section>
+          <section>
             <h2>Username</h2>
             <label>Lalabas sa kanang itaas ng buong video <input id="handle" data-save type="text" maxlength="40" placeholder="@username"></label>
           </section>
@@ -200,7 +254,7 @@
             </div>
           </section>
           <section>
-            <h2>Original na tunog</h2>
+            <h2>Tunog ng mga clip</h2>
             <label>Lakas <output id="volumeText">100%</output>
               <input id="volume" type="range" min="0" max="300" step="5" value="100"></label>
           </section>
@@ -209,18 +263,6 @@
 
       <div role="tabpanel" id="panel-export" aria-labelledby="tab-export" hidden>
         <fieldset class="tools">
-          <section>
-            <h2>Trim</h2>
-            <div class="row">
-              <label>Simula (segundo) <input id="from" type="number" min="0" step="0.1" value="0"></label>
-              <label>Katapusan (segundo) <input id="to" type="number" min="0" step="0.1"></label>
-            </div>
-            <div class="row">
-              <button id="setFrom" type="button">Simula rito</button>
-              <button id="setTo" type="button">Hanggang dito</button>
-            </div>
-            <p class="hint">Ginagamit ng mga button ang kasalukuyang posisyon ng video.</p>
-          </section>
           <section>
             <h2>Kalidad</h2>
             <label>Laki ng file

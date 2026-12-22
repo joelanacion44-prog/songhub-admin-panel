@@ -2,11 +2,13 @@
 
 Website para i-edit ang maiikling video:
 
+- Timeline: maraming video at larawan, hati, putol, ayos ng pagkakasunod, bilis, transition, auto-cut ng mga patlang
 - Awtomatikong captions (Groq Whisper), 5 estilo, 4 na font, translation Tagalog/English, undo, SRT
 - Voiceover: record, upload, o AI voice
 - Background music, volume, fade-out
 - Pamagat, text sa dulo, username, filter, hugis ng video
-- Trim, export at share
+- Text kahit saang bahagi, export at share
+- Autosave ng project sa browser
 
 Sa browser nangyayari ang editing at export. Audio lang (para sa captions) at text (para sa AI voice at translation) ang ipinapadala sa server at sa Groq.
 
@@ -34,6 +36,6 @@ EDITOR_PASSWORD=... GROQ_API_KEY=... npm run dev
 
 - Kasinghaba ng video ang export, at kailangang nakabukas ang page. Naka-pause ito kapag lumipat ng tab.
 - English lang ang AI voice. Para sa Tagalog, mag-record o mag-upload.
-- Hindi nase-save ang voiceover, musika at pamagat kapag ni-refresh ang page; ang captions at itsura lang ang nase-save.
+- Isang project lang ang naka-save, at nasa browser lang ng device na ginamit. Mawawala ito kapag binura ang data ng site.
 - MP4 ang export kung kaya ng browser; WebM kung hindi.
 - Nakadepende sa memory ng device ang haba ng video na kaya. Mas mabuti ang maiikling clips sa phone.

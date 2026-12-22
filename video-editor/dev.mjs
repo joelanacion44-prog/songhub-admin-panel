@@ -7,13 +7,7 @@ import { POST as translate } from './api/translate.js';
 
 const api = { '/api/transcribe': transcribe, '/api/speak': speak, '/api/translate': translate };
 
-const files = {
-  '/': ['index.html', 'text/html; charset=utf-8'],
-  '/app.js': ['app.js', 'text/javascript'],
-  '/captions.js': ['captions.js', 'text/javascript'],
-  '/draw.js': ['draw.js', 'text/javascript'],
-  '/styles.css': ['styles.css', 'text/css'],
-};
+const types = { js: 'text/javascript', css: 'text/css' };
 const port = Number(process.env.PORT) || 3000;
 
 createServer(async (req, res) => {
@@ -26,10 +20,10 @@ createServer(async (req, res) => {
       res.writeHead(out.status, { 'content-type': out.headers.get('content-type') });
       return res.end(Buffer.from(await out.arrayBuffer()));
     }
-    const file = files[url.pathname];
-    if (!file) return res.writeHead(404).end('Not found');
-    const body = await readFile(new URL(file[0], import.meta.url));
-    res.writeHead(200, { 'content-type': file[1] }).end(body);
+    const name = url.pathname === '/' ? 'index.html' : url.pathname.match(/^\/([\w-]+\.(?:js|css))$/)?.[1];
+    const body = name && await readFile(new URL(name, import.meta.url)).catch(() => null);
+    if (!body) return res.writeHead(404).end('Not found');
+    res.writeHead(200, { 'content-type': types[name.split('.').pop()] || 'text/html; charset=utf-8' }).end(body);
   } catch (error) {
     console.error(error);
     if (!res.headersSent) res.writeHead(500);

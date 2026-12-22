@@ -1,7 +1,7 @@
 :root { --bg:#15181b; --panel:#1f2428; --line:#3a4248; --text:#f1f3f2; --muted:#aab3b5; --accent:#ffd73c; --bad:#ff9a8a; --bar:60px; color-scheme:dark; }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
-html { scroll-padding:calc(38vh + 90px) 0 150px; }
+html { scroll-padding:calc(32vh + 155px) 0 150px; }
 body { margin:0; background:var(--bg); color:var(--text); font:400 16px/1.45 Archivo,system-ui,sans-serif; }
 header { display:flex; gap:12px; align-items:center; justify-content:space-between; min-height:60px; padding:8px 16px; }
 h1 { font-size:20px; font-weight:900; margin:0; }
@@ -24,7 +24,7 @@ button:disabled { opacity:.5; cursor:default; }
 @keyframes say { 0%,24% { color:var(--accent); } 25%,100% { color:var(--text); } }
 
 .stage { position:sticky; top:0; z-index:1; background:var(--bg); padding:8px 16px 12px; border-bottom:1px solid var(--line); }
-canvas { display:block; max-width:100%; max-height:38vh; margin:0 auto; background:#000; }
+canvas { display:block; max-width:100%; max-height:32vh; margin:0 auto; background:#000; }
 .transport { display:flex; gap:12px; align-items:center; margin-top:10px; }
 .transport input { flex:1; min-width:0; }
 output { font-variant-numeric:tabular-nums; }
@@ -32,7 +32,7 @@ output { font-variant-numeric:tabular-nums; }
 
 .controls { padding:0 16px calc(var(--bar) + 90px); }
 .tabs { position:fixed; inset:auto 0 0; z-index:3; display:flex; padding-bottom:env(safe-area-inset-bottom); background:var(--panel); border-top:1px solid var(--line); }
-.tabs button { flex:1; min-width:0; min-height:var(--bar); padding:4px 2px; border:0; border-top:3px solid transparent; border-radius:0; background:none; color:var(--muted); font-size:14px; }
+.tabs button { flex:1 1 auto; min-width:0; min-height:var(--bar); padding:4px 2px; border:0; border-top:3px solid transparent; border-radius:0; background:none; color:var(--muted); font-size:13px; }
 .tabs button[aria-selected=true] { color:var(--text); border-top-color:var(--accent); }
 .tabs button:focus-visible { outline-offset:-3px; }
 fieldset { border:0; margin:0; padding:0; min-width:0; }
@@ -71,8 +71,16 @@ ol { list-style:none; margin:12px 0 0; padding:0; }
 #captions li { display:grid; grid-template-columns:1fr 1fr 44px; gap:6px; padding:10px; border-radius:6px; }
 #captions li.now { background:var(--panel); box-shadow:0 0 0 1px var(--accent); }
 #captions input { margin:0; }
-#captions .text { grid-column:1/-1; }
+#captions .text,#texts .text { grid-column:1/-1; }
 #captions button { padding:0; }
+#texts li { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; margin-bottom:12px; padding:14px; border:1px solid var(--line); border-radius:6px; }
+#texts button { grid-column:1/-1; }
+
+.strip { position:relative; display:flex; gap:3px; margin-top:10px; padding:3px 0; overflow-x:auto; overscroll-behavior-x:contain; }
+.strip button { position:relative; flex:none; height:48px; min-height:48px; padding:0; border:2px solid transparent; border-radius:5px; background:#39434b center/auto 100% repeat-x; overflow:hidden; }
+.strip button[aria-current=true] { border-color:var(--accent); }
+.strip button span { position:absolute; white-space:nowrap; left:3px; bottom:2px; padding:0 4px; border-radius:3px; background:rgba(0,0,0,.75); font-size:12px; line-height:1.4; }
+.strip i { position:absolute; z-index:1; top:0; bottom:0; left:0; width:3px; border-radius:2px; background:#fff; box-shadow:0 0 0 1px #000; pointer-events:none; }
 
 #status { position:fixed; inset:auto 12px calc(var(--bar) + 12px + env(safe-area-inset-bottom)); z-index:4; margin:0; padding:12px 16px; border:1px solid var(--muted); border-radius:6px; background:#2a3136; }
 #status.bad { border-color:var(--bad); color:var(--bad); }
@@ -83,9 +91,9 @@ dialog::backdrop { background:rgba(0,0,0,.65); }
   html { scroll-padding:80px 0 90px; }
   main { display:grid; grid-template-columns:minmax(0,1fr) 460px; border-top:1px solid var(--line); }
   .stage { align-self:start; border:0; padding-top:16px; }
-  canvas { max-height:calc(100vh - 160px); }
+  canvas { max-height:calc(100vh - 230px); }
   .controls { min-height:calc(100vh - 61px); padding-bottom:90px; border-left:1px solid var(--line); }
   .tabs { position:sticky; inset:0 auto auto; margin:0 -16px; border-top:0; border-bottom:1px solid var(--line); }
-  #status { inset:auto auto 90px 16px; max-width:min(520px,calc(100vw - 500px)); }
+  #status { inset:auto auto 150px 16px; max-width:min(520px,calc(100vw - 500px)); }
 }
 @media (prefers-reduced-motion:reduce) { .demo span { animation:none; } .demo span:first-child { color:var(--accent); } }

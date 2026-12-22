@@ -1,0 +1,102 @@
+// Pure timeline logic. A clip is { id, src, kind, in, out, speed, volume, fit };
+// `in` and `out` are seconds in the source file. Images use in = 0 and out = seconds shown.
+
+export const lengthOf = (c) => (c.out - c.in) / c.speed;
+export const totalOf = (clips) => clips.reduce((n, c) => n + lengthOf(c), 0);
+
+export function startOf(clips, index) {
+  return totalOf(clips.slice(0, index));
+}
+
+// Finds the clip shown at a timeline time, and the matching time in its source file.
+export function locate(clips, time) {
+  let start = 0;
+  for (let i = 0; i < clips.length; i++) {
+    const end = start + lengthOf(clips[i]);
+    if (time < end || i === clips.length - 1) {
+      const at = clips[i].in + (time - start) * clips[i].speed;
+      return { index: i, start, end, source: Math.min(clips[i].out, Math.max(clips[i].in, at)) };
+    }
+    start = end;
+  }
+  return null;
+}
+
+export function splitAt(clips, time, newId, min = 0.1) {
+  const at = locate(clips, time);
+  if (!at) return clips;
+  const c = clips[at.index];
+  if (at.source - c.in < min || c.out - at.source < min) return clips;
+  const right = c.kind === 'image' ? { ...c, id: newId, out: c.out - at.source } : { ...c, id: newId, in: at.source };
+  return [...clips.slice(0, at.index), { ...c, out: at.source }, right, ...clips.slice(at.index + 1)];
+}
+
+// Moves captions along with the footage they were spoken in, and drops those that were cut.
+export function remap(before, after, captions) {
+  const place = (time) => {
+    const from = locate(before, time);
+    const old = from && before[from.index];
+    if (!old) return null;
+    const holds = (c) => c.src === old.src && from.source >= c.in && from.source < c.out;
+    let index = after.findIndex((c) => c.id === old.id && holds(c));
+    if (index < 0) index = after.findIndex(holds);
+    if (index < 0) return null;
+    return { index, time: startOf(after, index) + (from.source - after[index].in) / after[index].speed, rate: old.speed / after[index].speed };
+  };
+  const out = [];
+  for (const caption of captions) {
+    let last = null;
+    for (const w of caption) {
+      const middle = (w.start + w.end) / 2;
+      const at = place(middle);
+      if (!at) { last = null; continue; }
+      const clipStart = startOf(after, at.index);
+      const clipEnd = clipStart + lengthOf(after[at.index]);
+      const word = {
+        word: w.word,
+        start: Math.max(clipStart, at.time - (middle - w.start) * at.rate),
+        end: Math.min(clipEnd, at.time + (w.end - middle) * at.rate),
+      };
+      if (last !== at.index) out.push([]);
+      out.at(-1).push(word);
+      last = at.index;
+    }
+  }
+  return out.sort((a, b) => a[0].start - b[0].start);
+}
+
+// Returns the [start, end] ranges in seconds that contain sound, or null when nothing should be cut.
+export function soundRanges(samples, rate, minSilence = 0.6, pad = 0.15) {
+  const size = Math.round(rate * 0.05);
+  const levels = [];
+  for (let i = 0; i + size <= samples.length; i += size) {
+    let energy = 0;
+    for (let j = i; j < i + size; j++) energy += samples[j] ** 2;
+    levels.push(10 * Math.log10(energy / size + 1e-10));
+  }
+  if (!levels.length) return null;
+  const loud = [...levels].sort((a, b) => a - b)[Math.floor(levels.length * 0.95)];
+  if (loud < -55) return null; // the whole clip is silent
+  const limit = Math.max(-50, loud - 28);
+  const total = samples.length / rate;
+  const ranges = [];
+  let start = 0;
+  let quietFrom = null;
+  for (let i = 0; i <= levels.length; i++) {
+    const quiet = i < levels.length && levels[i] < limit;
+    const at = i * 0.05;
+    if (quiet && quietFrom === null) quietFrom = at;
+    if (!quiet && quietFrom !== null) {
+      const end = i === levels.length ? total : at;
+      if (end - quietFrom >= minSilence) {
+        const stop = quietFrom === 0 ? 0 : quietFrom + pad;
+        if (stop - start >= 0.2) ranges.push([start, stop]);
+        start = i === levels.length ? total : end - pad;
+      }
+      quietFrom = null;
+    }
+  }
+  if (total - start >= 0.2) ranges.push([start, total]);
+  const kept = ranges.reduce((n, [a, b]) => n + b - a, 0);
+  return kept < total - 0.3 ? ranges : null;
+}

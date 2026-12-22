@@ -2,29 +2,37 @@ import {
   groupWords, setText, setRange, encodeWav, splitPoints, splitScript, sentences, textOf, toSrt,
 } from './captions.js';
 import { drawFrame, fontOf, PRESETS } from './draw.js';
+import { Player } from './player.js';
+import { lengthOf, locate, remap, soundRanges, splitAt, startOf, totalOf } from './timeline.js';
+import * as store from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('canvas');
 const ctx = canvas.getContext('2d');
-const video = document.createElement('video');
-video.playsInline = true;
-video.preload = 'auto';
 
-let file = null;
+const sources = new Map(); // id -> { file, name, kind, url, image, w, h, duration, thumb, mono }
+const player = new Player(sources);
+let clips = [];
 let captions = [];
-let snapshot = '[]';
+let captionsFrom = 'video'; // captions of a voiceover stay in place when clips are cut
+let texts = []; // { text, start, end, y, size, color }
+let snapshot = '';
 let history = [];
 let style = 'classic';
 let audio = null;
 let recorder = null;
-let voice = null; // { buffer, start }
-let music = null; // AudioBuffer
+let voice = null; // { buffer, start, name }
+let music = null; // { buffer, name }
 let nodes = [];
+let trackSync = null;
 let busy = false;
 let current = -1;
+let shownClip = null;
 let downloadUrl = null;
 let exported = null;
 let statusTimer = 0;
+let saveTimer = 0;
+let saveFailed = false;
 
 function status(message, bad = false) {
   clearTimeout(statusTimer);
@@ -35,9 +43,24 @@ function status(message, bad = false) {
 }
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const trimStart = () => Math.min(Math.max(Number($('from').value) || 0, 0), video.duration || 0);
-const trimEnd = () => Math.min(Number($('to').value) || Infinity, video.duration || 0);
-const storageKey = () => `captions:${file.name}:${file.size}`;
+const newId = () => Math.random().toString(36).slice(2, 10);
+const baseName = () => (sources.get(clips[0]?.src)?.name || 'video').replace(/\.[^.]+$/, '');
+
+// Runs a slow task with the controls locked.
+async function working(task) {
+  if (busy) return;
+  player.pause();
+  setBusy(true);
+  $('export').disabled = true;
+  try {
+    await task();
+  } catch (error) {
+    showError(error);
+  } finally {
+    setBusy(false);
+    $('export').disabled = false;
+  }
+}
 
 /* ---------- tabs and saved settings ---------- */
 
@@ -105,24 +128,29 @@ $('password').value = sessionStorage.getItem('editor-password') || '';
 /* ---------- drawing ---------- */
 
 function resizeCanvas() {
-  if (!video.videoWidth) return;
-  const [w, h] = $('aspect').value === 'original'
-    ? [video.videoWidth, video.videoHeight]
-    : $('aspect').value.split(':').map(Number);
+  const first = sources.get(clips[0]?.src);
+  if (!first) return;
+  const [w, h] = $('aspect').value === 'original' ? [first.w, first.h] : $('aspect').value.split(':').map(Number);
   // Aim for 1080 on the short side; cap the long side for very wide originals.
   const fit = Math.min(1080 / Math.min(w, h), 1920 / Math.max(w, h));
-  canvas.width = Math.round((w * fit) / 2) * 2; // encoders need even sizes
-  canvas.height = Math.round((h * fit) / 2) * 2;
+  const width = Math.round((w * fit) / 2) * 2; // encoders need even sizes
+  const height = Math.round((h * fit) / 2) * 2;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
 }
 
 function draw() {
-  if (video.readyState >= 2) {
-    const now = drawFrame(ctx, video, {
+  requestAnimationFrame(draw);
+  if (!clips.length) return;
+  player.tick();
+  const media = player.frame();
+  if (media) { // while a frame loads, the previous one stays on screen
+    const now = drawFrame(ctx, media, {
       captions,
+      texts,
       style,
-      time: video.currentTime,
-      from: trimStart(),
-      to: trimEnd(),
+      time: player.time,
+      total: player.duration,
       font: $('font').value,
       size: Number($('size').value),
       position: Number($('position').value),
@@ -130,6 +158,7 @@ function draw() {
       highlight: $('highlight').value,
       upper: $('upper').checked,
       filter: $('filter').value,
+      transition: $('transition').value,
       introText: $('introText').value,
       introSeconds: Number($('introSeconds').value) || 3,
       outroText: $('outroText').value,
@@ -141,16 +170,255 @@ function draw() {
       $('captions').children[now]?.classList.add('now');
       current = now;
     }
-    $('seek').value = video.currentTime;
-    $('clock').textContent = `${clock(video.currentTime)} / ${clock(video.duration)}`;
-    if (!video.paused && video.currentTime >= trimEnd()) {
-      video.pause();
-      if (recorder) finishExport();
-    }
   }
-  requestAnimationFrame(draw);
+  $('seek').value = player.time;
+  $('clock').textContent = `${clock(player.time)} / ${clock(player.duration)}`;
+  keepTracksInSync();
+  showPlayhead();
 }
 requestAnimationFrame(draw);
+
+/* ---------- timeline ---------- */
+
+const PIXELS_PER_SECOND = 24;
+const playhead = document.createElement('i');
+
+function renderStrip() {
+  shownClip = null;
+  $('strip').replaceChildren(playhead, ...clips.map((clip, i) => {
+    const button = document.createElement('button');
+    const label = document.createElement('span');
+    button.type = 'button';
+    button.style.width = `${Math.max(58, lengthOf(clip) * PIXELS_PER_SECOND)}px`;
+    button.style.backgroundImage = `url("${sources.get(clip.src).thumb}")`;
+    button.setAttribute('aria-label', `Clip ${i + 1}, ${lengthOf(clip).toFixed(1)} segundo`);
+    label.textContent = `${i + 1} · ${lengthOf(clip).toFixed(1)}s`;
+    button.append(label);
+    button.addEventListener('click', (e) => {
+      if (busy) return;
+      const box = button.getBoundingClientRect();
+      const part = e.detail ? Math.min(0.99, Math.max(0, (e.clientX - box.left) / box.width)) : 0;
+      player.seek(startOf(clips, i) + part * lengthOf(clip) + 0.001);
+    });
+    return button;
+  }));
+}
+
+function showPlayhead() {
+  const button = $('strip').children[player.index + 1];
+  const clip = clips[player.index];
+  if (!button || !clip) return;
+  const part = Math.min(1, (player.time - startOf(clips, player.index)) / lengthOf(clip));
+  const x = button.offsetLeft + part * button.offsetWidth;
+  playhead.style.transform = `translateX(${x - 1}px)`;
+  if (player.playing) $('strip').scrollLeft = x - $('strip').clientWidth / 2;
+  if (shownClip !== clip) showClip(clip, button);
+}
+
+function showClip(clip, button) {
+  shownClip = clip;
+  for (const b of $('strip').children) if (b !== playhead) b.setAttribute('aria-current', b === button);
+  if (!player.playing) button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const image = clip.kind === 'image';
+  $('clipTitle').textContent = `Clip ${player.index + 1} sa ${clips.length}: ${sources.get(clip.src).name}`;
+  $('clipRange').hidden = image;
+  $('clipSpeedField').hidden = image;
+  $('clipVolumeField').hidden = image;
+  $('clipSecondsField').hidden = !image;
+  $('clipIn').value = Number(clip.in.toFixed(2));
+  $('clipOut').value = Number(clip.out.toFixed(2));
+  $('clipSeconds').value = Number(clip.out.toFixed(2));
+  $('clipSpeed').value = clip.speed;
+  $('clipFit').value = clip.fit;
+  $('clipVolume').value = Math.round(clip.volume * 100);
+  $('clipVolumeText').textContent = `${$('clipVolume').value}%`;
+  $('moveLeft').disabled = player.index === 0;
+  $('moveRight').disabled = player.index === clips.length - 1;
+}
+
+// Every timeline edit goes through here, so captions always follow the footage.
+function setClips(next, time = player.time) {
+  if (captionsFrom === 'video') captions = remap(clips, next, captions);
+  clips = next;
+  player.setClips(clips, time);
+  commit();
+}
+const here = () => locate(clips, player.time);
+const replaceClip = (index, ...now) => [...clips.slice(0, index), ...now, ...clips.slice(index + 1)];
+function change(values, time) {
+  const { index } = here();
+  setClips(replaceClip(index, { ...clips[index], ...values }), time ?? startOf(clips, index) + 0.001);
+}
+
+$('split').addEventListener('click', () => {
+  player.pause();
+  const next = splitAt(clips, player.time, newId());
+  if (next === clips) return status('Ilipat muna ang posisyon sa loob ng clip bago hatiin.', true);
+  setClips(next, player.time + 0.001);
+  status('Nahati ang clip.');
+});
+for (const [id, side] of [['cutBefore', 0], ['cutAfter', 1]]) {
+  $(id).addEventListener('click', () => {
+    player.pause();
+    const { index, start } = here();
+    const next = splitAt(clips, player.time, newId());
+    if (next === clips) return status('Ilipat muna ang posisyon sa loob ng clip.', true);
+    next.splice(index + side, 1);
+    setClips(next, side ? player.time - 0.03 : start + 0.001);
+  });
+}
+for (const [id, step] of [['moveLeft', -1], ['moveRight', 1]]) {
+  $(id).addEventListener('click', () => {
+    player.pause();
+    const { index } = here();
+    const next = [...clips];
+    const [moved] = next.splice(index, 1);
+    next.splice(index + step, 0, moved);
+    setClips(next, startOf(next, index + step) + 0.001);
+  });
+}
+$('duplicate').addEventListener('click', () => {
+  player.pause();
+  const { index, end } = here();
+  setClips(replaceClip(index, clips[index], { ...clips[index], id: newId() }), end + 0.001);
+});
+$('removeClip').addEventListener('click', () => {
+  player.pause();
+  if (clips.length === 1) return status('Kailangan ng kahit isang clip sa timeline.', true);
+  const { index, start } = here();
+  setClips(replaceClip(index), start + 0.001);
+});
+$('clipSpeed').addEventListener('change', () => change({ speed: Number($('clipSpeed').value) }));
+$('clipFit').addEventListener('change', () => change({ fit: $('clipFit').value }, player.time));
+$('clipVolume').addEventListener('input', () => { $('clipVolumeText').textContent = `${$('clipVolume').value}%`; });
+$('clipVolume').addEventListener('change', () => change({ volume: Number($('clipVolume').value) / 100 }, player.time));
+$('clipSeconds').addEventListener('change', () => change({ out: Math.min(60, Math.max(0.3, Number($('clipSeconds').value) || 3)) }));
+for (const id of ['clipIn', 'clipOut']) {
+  $(id).addEventListener('change', () => {
+    const from = Math.max(0, Number($('clipIn').value) || 0);
+    const to = Math.min(sources.get(shownClip.src).duration, Number($('clipOut').value) || 0);
+    if (to - from < 0.1) {
+      shownClip = null; // puts the old values back
+      return status('Dapat mas malaki ang katapusan kaysa simula.', true);
+    }
+    change({ in: from, out: to });
+  });
+}
+
+$('autoCut').addEventListener('click', () => working(async () => {
+  status('Hinahanap ang mga patlang…');
+  const before = totalOf(clips);
+  const next = [];
+  for (const clip of clips) {
+    const mono = clip.kind === 'video' && await monoOf(clip.src);
+    const ranges = mono && soundRanges(mono.subarray(Math.round(clip.in * 16000), Math.round(clip.out * 16000)), 16000);
+    if (!ranges) { next.push(clip); continue; }
+    ranges.forEach(([a, b], i) => next.push({ ...clip, id: i ? newId() : clip.id, in: clip.in + a, out: Math.min(clip.out, clip.in + b) }));
+  }
+  const saved = before - totalOf(next);
+  if (saved < 0.3) return status('Walang nakitang patlang na puwedeng tanggalin.');
+  setClips(next, 0);
+  status(`Natanggal ang ${saved.toFixed(1)} segundong patlang. Puwede itong i-undo.`);
+}));
+
+/* ---------- history ---------- */
+
+// Remembers the previous version for undo, then redraws and saves.
+function commit() {
+  const next = JSON.stringify({ clips, captions, captionsFrom, texts });
+  if (next !== snapshot) {
+    if (snapshot) history.push(snapshot);
+    if (history.length > 50) history.shift();
+    snapshot = next;
+  }
+  refresh();
+}
+function refresh() {
+  $('undo').disabled = !history.length;
+  $('seek').max = player.duration;
+  resizeCanvas();
+  renderStrip();
+  renderList();
+  renderTexts();
+  scheduleSave();
+}
+$('undo').addEventListener('click', () => {
+  player.pause();
+  snapshot = history.pop();
+  ({ clips, captions, captionsFrom, texts } = JSON.parse(snapshot));
+  player.setClips(clips);
+  refresh();
+});
+
+/* ---------- saved project ---------- */
+
+const FIELDS = ['introText', 'introSeconds', 'outroText', 'outroSeconds', 'script'];
+const LEVELS = ['volume', 'voiceVolume', 'musicVolume'];
+
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    if (!clips.length) return;
+    keep('project', {
+      ...JSON.parse(snapshot),
+      sources: [...sources].map(([id, { name, kind }]) => ({ id, name, kind })),
+      fields: Object.fromEntries([...FIELDS, ...LEVELS].map((id) => [id, $(id).value])),
+      voice: voice && { start: voice.start, name: voice.name },
+      music: music && { name: music.name },
+    });
+  }, 400);
+}
+async function keep(key, value) {
+  try {
+    await store.write(key, value);
+  } catch (error) {
+    console.warn(error);
+    if (!saveFailed) status('Hindi ma-save ang project sa browser na ito. I-export muna bago isara ang page.', true);
+    saveFailed = true;
+  }
+}
+for (const id of FIELDS) $(id).addEventListener('change', scheduleSave);
+for (const id of LEVELS) $(id).addEventListener('change', scheduleSave);
+
+let lastProject = store.read('project').catch(() => null);
+lastProject.then((p) => { $('resume').hidden = !p?.clips?.length; });
+
+$('resume').addEventListener('click', () => working(async () => {
+  const project = await lastProject;
+  status('Binubuksan ang huling project…');
+  try {
+    for (const { id, name, kind } of project.sources) {
+      const blob = await store.read(`src:${id}`);
+      if (project.clips.some((c) => c.src === id)) sources.set(id, await loadSource(blob, name, kind));
+    }
+    await setupAudio();
+    if (project.voice) setVoice(await decode(await store.read('voice')), project.voice.start, project.voice.name);
+    if (project.music) setMusic(await decode(await store.read('music')), project.music.name);
+  } catch (error) {
+    console.warn(error);
+    if (project.clips.some((c) => !sources.has(c.src))) {
+      sources.clear();
+      throw new Error('Hindi na mabuksan ang huling project. Magsimula ng bago.');
+    }
+  }
+  for (const id of FIELDS) $(id).value = project.fields[id] ?? '';
+  for (const id of LEVELS) setLevel(id, Number(project.fields[id]));
+  ({ clips, captions, captionsFrom, texts } = project);
+  history = [];
+  snapshot = '';
+  showEditor();
+  player.setClips(clips, 0);
+  commit();
+  status('Naibalik ang huling project mo.');
+}));
+
+$('fresh').addEventListener('click', async () => {
+  if (!confirm('Magsimula ng bagong project? Mabubura ang kasalukuyan.')) return;
+  player.pause();
+  clearTimeout(saveTimer);
+  await store.erase().catch(() => {});
+  location.reload();
+});
 
 /* ---------- sound ---------- */
 
@@ -167,10 +435,11 @@ function setupAudio() {
     limiter.connect(speakers).connect(context.destination);
     const channel = () => { const g = context.createGain(); g.connect(limiter); return g; };
     audio = { context, limiter, speakers, volume: channel(), voiceVolume: channel(), musicVolume: channel() };
-    context.createMediaElementSource(video).connect(audio.volume);
+    player.connect(context, audio.volume);
   }
-  for (const id of ['volume', 'voiceVolume', 'musicVolume']) audio[id].gain.value = level(id);
-  return audio.context.resume();
+  for (const id of LEVELS) audio[id].gain.value = level(id);
+  // Without a tap first, some browsers never settle this promise.
+  return Promise.race([audio.context.resume(), new Promise((r) => { setTimeout(r, 1000); })]);
 }
 
 function setLevel(id, percent) {
@@ -178,21 +447,23 @@ function setLevel(id, percent) {
   $(`${id}Text`).textContent = `${percent}%`;
   if (audio) audio[id].gain.value = percent / 100;
 }
-for (const id of ['volume', 'voiceVolume', 'musicVolume']) {
-  $(id).addEventListener('input', () => setLevel(id, Number($(id).value)));
-}
+for (const id of LEVELS) $(id).addEventListener('input', () => setLevel(id, Number($(id).value)));
+
+const decode = async (blob) => audio.context.decodeAudioData(await blob.arrayBuffer());
 
 function stopTracks() {
   for (const node of nodes) { node.stop(); node.disconnect(); }
   nodes = [];
+  trackSync = null;
 }
 
 // Audio nodes cannot be paused, so start new ones at the right offset on every play or seek.
 function startTracks() {
   stopTracks();
-  if (!audio || video.paused) return;
+  if (!audio || !player.playing) return;
   const { context } = audio;
   const now = context.currentTime;
+  trackSync = { context: now, time: player.time };
   const play = (buffer, output) => {
     const node = context.createBufferSource();
     node.buffer = buffer;
@@ -201,96 +472,164 @@ function startTracks() {
     return node;
   };
   if (voice) {
-    const offset = video.currentTime - voice.start;
+    const offset = player.time - voice.start;
     if (offset < voice.buffer.duration) play(voice.buffer, audio.voiceVolume).start(now + Math.max(0, -offset), Math.max(0, offset));
   }
   if (music) {
     const fade = context.createGain();
     fade.connect(audio.musicVolume);
-    const left = trimEnd() - video.currentTime;
+    const left = player.duration - player.time;
     const length = 1.5;
     fade.gain.setValueAtTime(Math.min(1, Math.max(0, left / length)), now);
     if (left > length) fade.gain.setValueAtTime(1, now + left - length);
     fade.gain.linearRampToValueAtTime(0, now + Math.max(0.01, left));
-    const node = play(music, fade);
+    const node = play(music.buffer, fade);
     node.loop = true;
-    node.start(now, Math.max(0, video.currentTime - trimStart()) % music.duration);
+    node.start(now, player.time % music.buffer.duration);
   }
 }
-video.addEventListener('playing', startTracks);
-video.addEventListener('seeked', startTracks);
-for (const type of ['pause', 'seeking', 'waiting']) video.addEventListener(type, stopTracks);
+// Loading a clip can hold the picture for a moment; line the voiceover up again when that happens.
+function keepTracksInSync() {
+  if (!trackSync || !nodes.length) return;
+  const passed = audio.context.currentTime - trackSync.context;
+  if (passed > 1 && Math.abs(trackSync.time + passed - player.time) > 0.25) startTracks();
+}
+player.addEventListener('play', startTracks);
+player.addEventListener('seeked', startTracks);
+player.addEventListener('pause', stopTracks);
 
 /* ---------- loading and playback ---------- */
 
-function openFile(picked) {
-  if (!picked) return;
-  if (busy) return status('Tapusin muna ang ginagawa bago magpalit ng video.', true);
-  if (picked.type && !picked.type.startsWith('video/')) return status('Hindi video ang file na ito.', true);
-  file = picked;
-  if (video.src) URL.revokeObjectURL(video.src);
-  clearDownload();
-  status('Binubuksan ang video…');
-  video.src = URL.createObjectURL(file);
+const once = (target, type) => new Promise((resolve, reject) => {
+  target.addEventListener(type, resolve, { once: true });
+  target.addEventListener('error', () => reject(new Error('media')), { once: true });
+});
+
+function thumbnail(el, w, h) {
+  const small = document.createElement('canvas');
+  small.height = 48;
+  small.width = Math.max(1, Math.round((48 * w) / h));
+  small.getContext('2d').drawImage(el, 0, 0, small.width, small.height);
+  return small.toDataURL('image/jpeg', 0.7);
+}
+
+async function loadSource(file, name, kind) {
+  const url = URL.createObjectURL(file);
+  const source = { file, name, kind, url };
+  try {
+    if (kind === 'image') {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return { ...source, image, w: image.naturalWidth, h: image.naturalHeight, duration: Infinity, thumb: thumbnail(image, image.naturalWidth, image.naturalHeight) };
+    }
+    const el = document.createElement('video');
+    el.muted = true;
+    el.playsInline = true;
+    el.preload = 'auto';
+    el.src = url;
+    await once(el, 'loadedmetadata');
+    if (el.duration === Infinity) { // recordings made in a browser do not store their length
+      const known = new Promise((resolve) => { el.ondurationchange = () => { if (el.duration < Infinity) resolve(); }; });
+      el.currentTime = 1e7;
+      await known;
+    }
+    if (!el.videoWidth) throw new Error('no picture');
+    const info = { w: el.videoWidth, h: el.videoHeight, duration: el.duration };
+    const seeked = once(el, 'seeked');
+    el.currentTime = Math.min(1, el.duration / 2);
+    await seeked;
+    const thumb = thumbnail(el, info.w, info.h);
+    el.removeAttribute('src');
+    el.load();
+    return { ...source, ...info, thumb };
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    throw error;
+  }
+}
+
+function showEditor() {
+  $('empty').hidden = true;
+  $('editor').hidden = false;
+  $('fresh').hidden = false;
+}
+
+async function addFiles(files) {
+  const picked = [...files].filter((f) => /^(video|image)\//.test(f.type) || !f.type);
+  if (!picked.length) return files.length ? status('Video o larawan lang ang puwede rito.', true) : undefined;
+  if (busy) return status('Tapusin muna ang ginagawa.', true);
+  if (!clips.length && !$('resume').hidden) {
+    if (!confirm('May naka-save kang project. Mabubura iyon kapag nagsimula ng bago. Ituloy?')) return;
+    await store.erase().catch(() => {});
+    $('resume').hidden = true;
+  }
+  await working(async () => {
+    const added = [];
+    const failed = [];
+    for (const [i, file] of picked.entries()) {
+      status(`Binubuksan ang file ${i + 1} sa ${picked.length}…`);
+      const kind = file.type.startsWith('image/') ? 'image' : 'video';
+      try {
+        const source = await loadSource(file, file.name, kind);
+        const src = newId();
+        sources.set(src, source);
+        await keep(`src:${src}`, file);
+        added.push({ id: newId(), src, kind, in: 0, out: kind === 'image' ? 3 : source.duration, speed: 1, volume: 1, fit: 'cover' });
+      } catch (error) {
+        console.warn(error);
+        failed.push(file.name);
+      }
+    }
+    if (added.length) {
+      const first = !clips.length;
+      const time = player.duration;
+      showEditor();
+      setClips([...clips, ...added], first ? 0 : time + 0.001);
+      if (first) history = [];
+      $('undo').disabled = !history.length;
+    }
+    if (failed.length) status(`Hindi mabuksan: ${failed.join(', ')}. Subukan ang MP4 (H.264), JPG o PNG.`, true);
+    else if (!saveFailed) status('');
+  });
 }
 $('pick').addEventListener('click', () => $('file').click());
-$('change').addEventListener('click', () => $('file').click());
+$('addClips').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', () => {
-  const picked = $('file').files[0];
+  const files = [...$('file').files];
   $('file').value = '';
-  openFile(picked);
+  addFiles(files);
 });
 document.addEventListener('dragover', (e) => { e.preventDefault(); $('empty').classList.add('drop'); });
 document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) $('empty').classList.remove('drop'); });
 document.addEventListener('drop', (e) => {
   e.preventDefault();
   $('empty').classList.remove('drop');
-  openFile(e.dataTransfer.files[0]);
+  addFiles(e.dataTransfer.files);
 });
 
-video.addEventListener('loadedmetadata', () => {
-  if (!video.videoWidth) return status('Walang nakitang video sa file na ito.', true);
-  $('empty').hidden = true;
-  $('editor').hidden = false;
-  $('change').hidden = false;
-  $('seek').max = video.duration;
-  $('from').value = 0;
-  $('to').value = video.duration.toFixed(1);
-  $('introText').value = '';
-  $('outroText').value = '';
-  resizeCanvas();
-  removeVoice();
-  removeMusic();
-  captions = [];
-  try {
-    const stored = JSON.parse(localStorage.getItem(storageKey()) || '[]');
-    if (Array.isArray(stored)) captions = stored;
-  } catch { /* ignore a damaged save */ }
-  snapshot = JSON.stringify(captions);
-  history = [];
-  renderList();
-  status(captions.length ? 'Naibalik ang huling captions mo para sa video na ito.' : '');
-});
-video.addEventListener('error', () => status('Hindi mabuksan ng browser ang video na ito. Subukan ang MP4 (H.264).', true));
-video.addEventListener('play', () => { $('play').textContent = 'I-pause'; });
-video.addEventListener('pause', () => { $('play').textContent = 'I-play'; });
-video.addEventListener('ended', () => { if (recorder) finishExport(); });
+player.addEventListener('error', () => status('Nagkaproblema sa pagbukas ng clip. Kung maraming app na bukas, isara ang iba at subukan ulit.', true));
+player.addEventListener('play', () => { $('play').textContent = 'I-pause'; });
+player.addEventListener('pause', () => { $('play').textContent = 'I-play'; });
+player.addEventListener('end', () => { if (recorder) finishExport(); });
 
 $('play').addEventListener('click', async () => {
-  if (!video.paused) return video.pause();
-  await setupAudio();
-  if (video.currentTime < trimStart() || video.currentTime >= trimEnd() - 0.05) video.currentTime = trimStart();
-  await video.play();
+  if (player.playing) return player.pause();
+  try {
+    await setupAudio();
+    await player.play();
+  } catch (error) {
+    console.warn(error);
+    status('Hindi ma-play ang clip. Subukan ulit.', true);
+  }
 });
-$('seek').addEventListener('input', () => { video.currentTime = Number($('seek').value); });
+$('seek').addEventListener('input', () => player.seek(Number($('seek').value)));
 $('aspect').addEventListener('change', resizeCanvas);
-$('setFrom').addEventListener('click', () => { $('from').value = video.currentTime.toFixed(2); });
-$('setTo').addEventListener('click', () => { $('to').value = video.currentTime.toFixed(2); });
 
 function setBusy(value) {
   busy = value;
   for (const el of document.querySelectorAll('.tools')) el.disabled = value;
-  for (const id of ['play', 'seek', 'change']) $(id).disabled = value;
+  for (const id of ['play', 'seek', 'fresh', 'pick', 'resume']) $(id).disabled = value;
 }
 
 /* ---------- server ---------- */
@@ -330,131 +669,128 @@ function showError(error) {
 
 /* ---------- voiceover and music ---------- */
 
-function setVoice(buffer, start, name) {
-  // Lower the original once so the voiceover is easy to hear; the slider still overrides it.
+function setVoice(buffer, start, name, blob) {
+  // Lower the clips once so the voiceover is easy to hear; the slider still overrides it.
   if (!voice) setLevel('volume', 20);
-  voice = { buffer, start };
+  voice = { buffer, start, name };
+  if (blob) keep('voice', blob);
   $('voiceName').textContent = `${name} (${buffer.duration.toFixed(1)} segundo)`;
   $('voiceStart').value = Number(start.toFixed(2));
   $('voiceInfo').hidden = false;
   $('source').options[1].disabled = false;
   $('source').value = 'voice';
   startTracks();
-  const extra = start + buffer.duration - video.duration;
+  scheduleSave();
+  const extra = start + buffer.duration - player.duration;
   status(extra > 0.3
     ? `Naidagdag ang voiceover, pero sobra ito ng ${extra.toFixed(1)} segundo sa video at mapuputol sa dulo.`
-    : 'Naidagdag ang voiceover. Hininaan ang original na tunog.');
+    : 'Naidagdag ang voiceover. Hininaan ang tunog ng mga clip.');
 }
-function removeVoice() {
-  if (voice) setLevel('volume', 100);
+$('removeVoice').addEventListener('click', () => {
   voice = null;
+  setLevel('volume', 100);
   $('voiceInfo').hidden = true;
   $('source').value = 'video';
   $('source').options[1].disabled = true;
   startTracks();
-}
-$('removeVoice').addEventListener('click', () => { removeVoice(); status('Inalis ang voiceover.'); });
+  scheduleSave();
+  status('Inalis ang voiceover.');
+});
 $('voiceStart').addEventListener('change', () => {
   voice.start = Math.max(0, Number($('voiceStart').value) || 0);
   $('voiceStart').value = voice.start;
   startTracks();
+  scheduleSave();
 });
 
-function removeMusic() {
+function setMusic(buffer, name, blob) {
+  music = { buffer, name };
+  if (blob) keep('music', blob);
+  $('musicName').textContent = name;
+  $('musicInfo').hidden = false;
+  startTracks();
+  scheduleSave();
+  status('Naidagdag ang musika.');
+}
+$('removeMusic').addEventListener('click', () => {
   music = null;
   $('musicInfo').hidden = true;
   startTracks();
-}
-$('removeMusic').addEventListener('click', () => { removeMusic(); status('Inalis ang musika.'); });
+  scheduleSave();
+  status('Inalis ang musika.');
+});
 
 function onAudioFile(button, input, use) {
   $(button).addEventListener('click', () => $(input).click());
-  $(input).addEventListener('change', async () => {
+  $(input).addEventListener('change', () => {
     const picked = $(input).files[0];
     $(input).value = '';
-    if (!picked || busy) return;
-    video.pause();
-    setBusy(true);
-    $('export').disabled = true;
-    try {
+    if (!picked) return;
+    working(async () => {
       await setupAudio();
-      use(await audio.context.decodeAudioData(await picked.arrayBuffer()), picked.name);
-    } catch (error) {
-      console.warn(error);
-      status('Hindi mabasa ang audio file na ito. Subukan ang MP3, M4A o WAV.', true);
-    } finally {
-      setBusy(false);
-      $('export').disabled = false;
-    }
+      let buffer;
+      try {
+        buffer = await decode(picked);
+      } catch {
+        throw new Error('Hindi mabasa ang audio file na ito. Subukan ang MP3, M4A o WAV.');
+      }
+      use(buffer, picked);
+    });
   });
 }
-onAudioFile('uploadVoice', 'voiceFile', (buffer, name) => setVoice(buffer, trimStart(), name));
-onAudioFile('uploadMusic', 'musicFile', (buffer, name) => {
-  music = buffer;
-  $('musicName').textContent = name;
-  $('musicInfo').hidden = false;
-  status('Naidagdag ang musika.');
-});
+onAudioFile('uploadVoice', 'voiceFile', (buffer, file) => setVoice(buffer, 0, file.name, file));
+onAudioFile('uploadMusic', 'musicFile', (buffer, file) => setMusic(buffer, file.name, file));
 
-$('record').addEventListener('click', async () => {
-  if (busy) return;
+$('record').addEventListener('click', () => {
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return status('Hindi kaya ng browser na ito ang mag-record.', true);
-  video.pause();
-  setBusy(true);
-  $('export').disabled = true;
-  let stream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    await setupAudio();
-    if (video.currentTime < trimStart() || video.currentTime >= trimEnd() - 0.2) {
-      await new Promise((resolve) => {
-        video.addEventListener('seeked', resolve, { once: true });
-        video.currentTime = trimStart();
-      });
-    }
-    // Silence the speakers so the microphone does not pick up the video.
-    audio.speakers.gain.value = 0;
-    const start = video.currentTime;
-    const chunks = [];
-    const mic = new MediaRecorder(stream);
-    mic.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-    const stopped = new Promise((resolve) => { mic.onstop = resolve; });
-    const stop = () => { if (mic.state !== 'inactive') mic.stop(); };
-    video.addEventListener('pause', stop, { once: true });
-    $('stopRecord').hidden = false;
-    $('play').hidden = true;
-    mic.start();
+  working(async () => {
+    let stream;
+    let mic;
+    const stop = () => { if (mic && mic.state !== 'inactive') mic.stop(); };
     try {
-      await video.play();
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      await setupAudio();
+      if (player.time >= player.duration - 0.2) player.seek(0);
+      await player.ready();
+      // Silence the speakers so the microphone does not pick up the video.
+      audio.speakers.gain.value = 0;
+      const start = player.time;
+      const chunks = [];
+      mic = new MediaRecorder(stream);
+      mic.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      const stopped = new Promise((resolve) => { mic.onstop = resolve; });
+      player.addEventListener('pause', stop, { once: true });
+      $('stopRecord').hidden = false;
+      $('play').hidden = true;
+      mic.start();
+      await player.play();
       status('Nagre-record… Magsalita na.');
       await stopped;
+      const blob = new Blob(chunks, { type: mic.mimeType });
+      setVoice(await decode(blob), start, 'Recording', blob);
+    } catch (error) {
+      console.warn(error);
+      throw new Error(error.name === 'NotAllowedError'
+        ? 'Hindi pinayagan ang mikropono. Payagan ito sa settings ng browser.'
+        : 'Hindi natuloy ang recording. I-check ang mikropono at subukan ulit.');
     } finally {
-      video.removeEventListener('pause', stop);
+      player.removeEventListener('pause', stop);
       stop();
+      player.pause();
+      stream?.getTracks().forEach((t) => t.stop());
+      if (audio) audio.speakers.gain.value = 1;
+      $('stopRecord').hidden = true;
+      $('play').hidden = false;
     }
-    const buffer = await audio.context.decodeAudioData(await new Blob(chunks, { type: mic.mimeType }).arrayBuffer());
-    setVoice(buffer, start, 'Recording');
-  } catch (error) {
-    console.warn(error);
-    status(error.name === 'NotAllowedError'
-      ? 'Hindi pinayagan ang mikropono. Payagan ito sa settings ng browser.'
-      : 'Hindi natuloy ang recording. I-check ang mikropono at subukan ulit.', true);
-  } finally {
-    stream?.getTracks().forEach((t) => t.stop());
-    if (audio) audio.speakers.gain.value = 1;
-    $('stopRecord').hidden = true;
-    $('play').hidden = false;
-    setBusy(false);
-    $('export').disabled = false;
-  }
+  });
 });
-$('stopRecord').addEventListener('click', () => video.pause());
+$('stopRecord').addEventListener('click', () => player.pause());
 
 $('speak').addEventListener('click', async () => {
   const pieces = splitScript($('script').value);
   if (!pieces.length) return status('Isulat muna ang script ng AI voice.', true);
   if (!await passwordReady()) return;
-  video.pause();
+  player.pause();
   setBusy(true);
   $('export').disabled = true;
   try {
@@ -473,7 +809,7 @@ $('speak').addEventListener('click', async () => {
       joined.copyToChannel(part.getChannelData(0), 0, at);
       at += part.length + pause;
     }
-    setVoice(joined, trimStart(), 'AI voice');
+    setVoice(joined, 0, 'AI voice', new Blob([encodeWav(joined.getChannelData(0), sampleRate)], { type: 'audio/wav' }));
   } catch (error) {
     showError(error);
   } finally {
@@ -482,27 +818,57 @@ $('speak').addEventListener('click', async () => {
   }
 });
 
-/* ---------- captions ---------- */
+/* ---------- texts ---------- */
 
-// Stores the captions and remembers the previous version for undo.
-function commit() {
-  const next = JSON.stringify(captions);
-  if (next !== snapshot) {
-    history.push(snapshot);
-    if (history.length > 50) history.shift();
-    snapshot = next;
-  }
-  store();
+function renderTexts() {
+  $('texts').replaceChildren(...texts.map((t, i) => {
+    const li = document.createElement('li');
+    const label = (name, input) => {
+      const el = document.createElement('label');
+      el.append(name, input);
+      return el;
+    };
+    const update = (key, value) => { texts[i] = { ...t, [key]: value }; };
+    const text = label('Text', field('text', t.text, `Text ${i + 1}`, (v) => update('text', v)));
+    text.className = 'text';
+    const number = (name, key) => label(name, field('number', Number(t[key].toFixed(2)), `${name} ng text ${i + 1}`, (v) => {
+      const seconds = Math.max(0, Number(v) || 0);
+      if (key === 'start' ? seconds < t.end : seconds > t.start) update(key, seconds);
+    }));
+    const range = (name, key, min, max) => {
+      const input = field('range', t[key], `${name} ng text ${i + 1}`, (v) => update(key, Number(v)));
+      input.min = min;
+      input.max = max;
+      input.value = t[key]; // set again now that the limits allow it
+      return label(name, input);
+    };
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Burahin ang text';
+    remove.addEventListener('click', () => { texts.splice(i, 1); commit(); });
+    li.append(
+      text,
+      number('Simula', 'start'),
+      number('Katapusan', 'end'),
+      range('Taas o baba', 'y', 5, 95),
+      range('Laki', 'size', 4, 20),
+      label('Kulay', field('color', t.color, `Kulay ng text ${i + 1}`, (v) => update('color', v))),
+      remove,
+    );
+    return li;
+  }));
 }
-function store() {
-  try { localStorage.setItem(storageKey(), snapshot); } catch { /* storage full or blocked */ }
-  renderList();
-}
-$('undo').addEventListener('click', () => {
-  snapshot = history.pop();
-  captions = JSON.parse(snapshot);
-  store();
+$('addText').addEventListener('click', () => {
+  player.pause();
+  const start = Math.min(player.time, Math.max(0, player.duration - 0.5));
+  texts = [...texts, { text: 'Bagong text', start, end: Math.min(player.duration, start + 3), y: 40, size: 10, color: '#ffffff' }];
+  commit();
+  const input = $('texts').lastElementChild.querySelector('input');
+  input.focus();
+  input.select();
 });
+
+/* ---------- captions ---------- */
 
 function field(type, value, label, onChange) {
   const input = document.createElement('input');
@@ -517,13 +883,12 @@ function field(type, value, label, onChange) {
 function renderList() {
   current = -1;
   $('noCaptions').hidden = captions.length > 0;
-  $('undo').disabled = !history.length;
   for (const id of ['toTagalog', 'toEnglish', 'srt']) $(id).disabled = !captions.length;
   $('captions').replaceChildren(...captions.map((c, i) => {
     const li = document.createElement('li');
     const text = field('text', textOf(c), `Caption ${i + 1}`, (v) => { captions[i] = setText(c, v); });
     text.className = 'text';
-    text.addEventListener('focus', () => { video.pause(); video.currentTime = c[0].start + 0.01; });
+    text.addEventListener('focus', () => { player.pause(); player.seek(c[0].start + 0.01); });
     const from = c[0].start;
     const to = c.at(-1).end;
     const start = field('number', from.toFixed(2), `Simula ng caption ${i + 1}`, (v) => {
@@ -542,12 +907,13 @@ function renderList() {
 }
 
 $('add').addEventListener('click', () => {
-  video.pause();
-  const start = video.currentTime;
-  const added = setText([{ word: '-', start, end: start + 1.5 }], 'Bagong caption');
+  player.pause();
+  const start = Math.min(player.time, Math.max(0, player.duration - 0.5));
+  const added = setText([{ word: '-', start, end: Math.min(player.duration, start + 1.5) }], 'Bagong caption');
   captions = [...captions, added].sort((a, b) => a[0].start - b[0].start);
+  const index = captions.indexOf(added);
   commit();
-  const input = $('captions').children[captions.indexOf(added)].querySelector('.text');
+  const input = $('captions').children[index].querySelector('.text');
   input.focus();
   input.select();
 });
@@ -565,12 +931,12 @@ function saveAs(blob, name) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 $('srt').addEventListener('click', () => {
-  saveAs(new Blob([toSrt(captions)], { type: 'application/x-subrip' }), `${file.name.replace(/\.[^.]+$/, '')}.srt`);
+  saveAs(new Blob([toSrt(captions)], { type: 'application/x-subrip' }), `${baseName()}.srt`);
 });
 
 async function translate(to) {
   if (!await passwordReady()) return;
-  video.pause();
+  player.pause();
   setBusy(true);
   $('export').disabled = true;
   try {
@@ -597,64 +963,81 @@ async function translate(to) {
 $('toTagalog').addEventListener('click', () => translate('tl'));
 $('toEnglish').addEventListener('click', () => translate('en'));
 
-async function voiceSamples() {
-  const context = new OfflineAudioContext(1, Math.ceil(voice.buffer.duration * 16000), 16000);
+// The sound of a file as 16 kHz mono, or null when it has none.
+async function monoOf(src) {
+  const source = sources.get(src);
+  if (source.mono === undefined) {
+    try {
+      source.mono = await toMono(await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await source.file.arrayBuffer()));
+    } catch (error) {
+      console.warn(error);
+      source.mono = null;
+    }
+  }
+  return source.mono;
+}
+async function toMono(buffer) {
+  const context = new OfflineAudioContext(1, Math.ceil(buffer.duration * 16000), 16000);
   const node = context.createBufferSource();
-  node.buffer = voice.buffer;
+  node.buffer = buffer;
   node.connect(context.destination);
   node.start();
   return (await context.startRendering()).getChannelData(0);
 }
 
-async function speechSamples() {
-  const context = new OfflineAudioContext(1, 1, 16000);
-  let decoded;
-  try {
-    decoded = await context.decodeAudioData(await file.arrayBuffer());
-  } catch {
-    throw new Error('Hindi mabasa ang tunog ng video. Baka wala itong audio.');
+// Joins the sound used by the timeline, and returns how to turn its times into timeline times.
+async function timelineSound() {
+  const parts = [];
+  let at = 0;
+  for (const [i, clip] of clips.entries()) {
+    const mono = clip.kind === 'video' && clip.volume > 0 && await monoOf(clip.src);
+    if (!mono) continue;
+    const samples = mono.subarray(Math.round(clip.in * 16000), Math.round(clip.out * 16000));
+    parts.push({ samples, from: at / 16000, start: startOf(clips, i), speed: clip.speed, length: lengthOf(clip) });
+    at += samples.length;
   }
-  // decodeAudioData already resamples to 16 kHz; mix the channels to mono.
-  const mono = new Float32Array(decoded.length);
-  for (let c = 0; c < decoded.numberOfChannels; c++) {
-    const data = decoded.getChannelData(c);
-    for (let i = 0; i < mono.length; i++) mono[i] += data[i] / decoded.numberOfChannels;
-  }
-  return mono;
+  if (!parts.length) throw new Error('Walang tunog ang mga clip na ito.');
+  const joined = new Float32Array(at);
+  for (const p of parts) joined.set(p.samples, Math.round(p.from * 16000));
+  const toTimeline = (start, end) => {
+    // Choose the clip by the middle of the word, because word edges can spill over a cut.
+    const p = parts.findLast((x) => (start + end) / 2 >= x.from) || parts[0];
+    const map = (t) => p.start + Math.min(p.length, Math.max(0, (t - p.from) / p.speed));
+    return [map(start), Math.max(map(end), map(start) + 0.02)];
+  };
+  return { samples: joined, toTimeline };
 }
 
 $('transcribe').addEventListener('click', async () => {
   if (!await passwordReady()) return;
-  video.pause();
-  setBusy(true);
-  $('export').disabled = true;
-  try {
+  await working(async () => {
     status('Kinukuha ang tunog…');
     const fromVoice = voice && $('source').value === 'voice';
-    const samples = await (fromVoice ? voiceSamples() : speechSamples());
+    const { samples, toTimeline } = fromVoice
+      ? { samples: await toMono(voice.buffer), toTimeline: (a, b) => [a + voice.start, b + voice.start] }
+      : await timelineSound();
     const cuts = splitPoints(samples, 16000);
     const words = [];
     for (let i = 0; i < cuts.length - 1; i++) {
       status(`Ginagawang text ang boses… (${i + 1} sa ${cuts.length - 1})`);
       const response = await api(`transcribe?language=${$('language').value}`, 'audio/wav',
         encodeWav(samples.subarray(cuts[i], cuts[i + 1]), 16000));
-      const result = await response.json();
-      const offset = cuts[i] / 16000 + (fromVoice ? voice.start : 0);
-      for (const w of result.words) {
+      const offset = cuts[i] / 16000;
+      for (const w of (await response.json()).words) {
         const word = w.word.trim();
-        if (word) words.push({ word, start: w.start + offset, end: w.end + offset });
+        if (!word) continue;
+        const [start, end] = toTimeline(w.start + offset, w.end + offset);
+        const last = words.at(-1);
+        if (last && last.end > start) last.end = Math.max(last.start + 0.02, start);
+        words.push({ word, start, end });
       }
     }
     if (!words.length) throw new Error('Walang narinig na salita.');
     captions = groupWords(words, Number($('max').value));
+    captionsFrom = fromVoice ? 'voice' : 'video';
     commit();
     status(`Tapos na: ${captions.length} caption. I-check ang mga pangalan at spelling.`);
-  } catch (error) {
-    showError(error);
-  } finally {
-    setBusy(false);
-    $('export').disabled = false;
-  }
+  });
 });
 
 /* ---------- export ---------- */
@@ -662,9 +1045,9 @@ $('transcribe').addEventListener('click', async () => {
 function clearDownload() {
   if (downloadUrl) URL.revokeObjectURL(downloadUrl);
   downloadUrl = null;
+  exported = null;
   $('download').hidden = true;
   $('share').hidden = true;
-  exported = null;
 }
 
 function finishExport() {
@@ -684,24 +1067,20 @@ function cleanUpExport(stream, destination) {
 $('export').addEventListener('click', async () => {
   if (recorder) {
     recorder.cancelled = true;
-    video.pause();
+    player.pause();
     return finishExport();
   }
   if (busy) return;
   if (!window.MediaRecorder || !canvas.captureStream) return status('Hindi kaya ng browser na ito ang export. Gumamit ng bagong Chrome o Safari.', true);
-  if (trimEnd() - trimStart() < 0.2) return status('Dapat mas malaki ang katapusan kaysa simula ng trim.', true);
 
   setBusy(true);
   clearDownload();
-  video.pause();
+  player.pause();
+  status('Inihahanda ang export…');
   await setupAudio();
-  const target = trimStart();
-  if (Math.abs(video.currentTime - target) > 0.01) {
-    await new Promise((resolve) => {
-      video.addEventListener('seeked', resolve, { once: true });
-      video.currentTime = target;
-    });
-  }
+  player.seek(0);
+  await player.ready();
+  await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }); // draw the first frame
 
   const destination = audio.context.createMediaStreamDestination();
   audio.limiter.connect(destination);
@@ -715,7 +1094,7 @@ $('export').addEventListener('click', async () => {
     recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: Number($('quality').value) * 1e6, audioBitsPerSecond: 192_000 });
     const active = recorder;
     active.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-    active.onerror = () => { active.failed = true; video.pause(); finishExport(); };
+    active.onerror = () => { active.failed = true; player.pause(); finishExport(); };
     active.onstop = () => {
       clearInterval(active.timer);
       cleanUpExport(stream, destination);
@@ -725,7 +1104,7 @@ $('export').addEventListener('click', async () => {
       const blob = new Blob(chunks, { type: active.mimeType });
       downloadUrl = URL.createObjectURL(blob);
       $('download').href = downloadUrl;
-      $('download').download = `${file.name.replace(/\.[^.]+$/, '')}-captions.${extension}`;
+      $('download').download = `${baseName()}-edited.${extension}`;
       $('download').textContent = `I-download (${extension.toUpperCase()}, ${(blob.size / 1e6).toFixed(1)} MB)`;
       $('download').hidden = false;
       exported = new File([blob], $('download').download, { type: blob.type.split(';')[0] });
@@ -735,10 +1114,9 @@ $('export').addEventListener('click', async () => {
     $('export').textContent = 'Itigil ang export';
     $('progress').hidden = false;
     active.start(1000);
-    await video.play();
+    await player.play();
     const progress = () => {
-      const done = (video.currentTime - target) / (trimEnd() - target);
-      const part = Math.min(1, Math.max(0, done));
+      const part = Math.min(1, player.time / player.duration);
       $('progress').value = part;
       if (active.state === 'recording') status(`Ini-export… ${Math.round(part * 100)}%`);
     };
@@ -751,15 +1129,25 @@ $('export').addEventListener('click', async () => {
   }
 });
 
+// A pause during export that nobody asked for (a phone call, for example) must not record a frozen picture.
+player.addEventListener('pause', () => {
+  if (!recorder || recorder.cancelled || recorder.failed || document.hidden) return;
+  if (player.time < player.duration - 0.05 && recorder.state === 'recording') {
+    recorder.failed = true;
+    finishExport();
+  }
+});
 // Browsers stop drawing hidden pages, so pause instead of recording frozen frames.
-document.addEventListener('visibilitychange', () => {
+document.addEventListener('visibilitychange', async () => {
   if (!recorder) return;
   if (document.hidden) {
-    video.pause();
     if (recorder.state === 'recording') recorder.pause();
+    player.pause();
   } else if (recorder.state === 'paused') {
-    recorder.resume();
-    video.play();
+    const active = recorder;
+    await audio.context.resume();
+    await player.play();
+    if (active.state === 'paused') active.resume();
   }
 });
 
