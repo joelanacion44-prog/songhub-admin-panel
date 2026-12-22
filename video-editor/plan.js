@@ -1,5 +1,5 @@
 // Turns the edit plan of the AI into keyframes, transitions and sounds.
-import { locate, splitAt, startOf } from './timeline.js';
+import { locate, poseAt, splitAt, startOf } from './timeline.js';
 import { SOUNDS } from './sfx.js';
 import { CATALOG, palettes } from './styles.js';
 import { TRANSITIONS } from './transitions.js';
@@ -53,6 +53,7 @@ export function applyPlan(plan, clips, captions, newId) {
   }
 
   const moments = [];
+  const effects = new Map(); // clip -> its new keyframes
   let free = 0;
   for (const m of real(plan.moments)) {
     const at = startsAt(m);
@@ -63,12 +64,23 @@ export function applyPlan(plan, clips, captions, newId) {
     const seconds = Math.min(end - at, m.move === 'zoomIn' ? 3.5 : 2.5, Math.max(1, caption.at(-1).end - at));
     if (seconds < 0.8) continue;
     const keys = pointsOf(m.move, seconds).map(([t, pose]) => ({ t: source + t * clip.speed, ...STILL, ...pose }));
-    next = next.map((c, i) => (i === index ? { ...c, keys: [...(c.keys || []), ...keys] } : c));
+    effects.set(clip, [...(effects.get(clip) || []), ...keys]);
     if (m.sound !== 'none') add(m.sound, at, 0.45);
     moments.push(m);
     free = at + Math.max(seconds + 0.1, 2.5);
   }
+  next = next.map((c) => (effects.has(c) ? { ...c, keys: joined(c, effects.get(c)) } : c));
   return { clips: next, sounds: sounds.sort((a, b) => a.start - b.start), moments };
+}
+
+// Puts new moves on top of where the picture already is, for example when it follows a person.
+function joined(clip, keys) {
+  const times = [...new Set([...(clip.keys || []), ...keys].map((k) => k.t))].sort((a, b) => a - b);
+  const side = (n) => Math.max(-100, Math.min(100, n));
+  return times.map((t) => {
+    const [base, move] = [poseAt(clip, t), poseAt({ keys }, t)];
+    return { t, zoom: base.zoom * move.zoom, x: side(base.x + move.x), y: side(base.y + move.y), angle: base.angle + move.angle, opacity: base.opacity * move.opacity };
+  });
 }
 
 // A plan by plain rules, for when the free AI is used up: a move about every five seconds and the first words as hook.

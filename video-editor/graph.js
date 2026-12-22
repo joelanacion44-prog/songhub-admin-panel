@@ -15,8 +15,9 @@ export const TYPES = {
   translate: { name: 'Salin', about: 'Isinasalin ang captions', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['to', 'Isalin sa', LANGUAGES, 'en']] },
   effects: { name: 'Effects', about: 'Galaw, transition, tunog at design ng captions', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['look', 'Istilo', [['', 'Pipiliin ng AI'], ['masigla', 'Masigla'], ['malinis', 'Malinis'], ['kuwento', 'Pangkuwento']], '']] },
   music: { name: 'Musika', about: 'Background music', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['track', 'Tugtog', [['ai', 'Bagay sa kuwento'], ['masaya', 'Masaya'], ['chill', 'Chill'], ['suspense', 'Suspense'], ['malungkot', 'Malungkot'], ['epic', 'Epic'], ['hiphop', 'Hip-hop'], ['sayaw', 'Sayaw'], ['relax', 'Relax'], ['nakakatawa', 'Nakakatawa'], ['kuwento', 'Kuwento']], 'ai']] },
-  shape: { name: 'Hugis', about: 'Sukat ng video para sa bawat app', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['shape', 'Hugis', SHAPES, '9:16']] },
+  shape: { name: 'Hugis', about: 'Sukat ng video para sa bawat app', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['shape', 'Hugis', SHAPES, '9:16'], ['follow', 'Kapag napuputol ang gilid', [['1', 'Sundan ang tao'], ['', 'Gitna lang']], '1']] },
   short: { name: 'Short clip', about: 'Pinipili ng AI ang magandang bahagi ng mahabang video', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['seconds', 'Haba', [['15', '15 segundo'], ['30', '30 segundo'], ['60', '60 segundo']], '30'], ['rank', 'Alin?', [['1', 'Pinakamaganda'], ['2', 'Pangalawa'], ['3', 'Pangatlo']], '1']] },
+  clean: { name: 'Linis tunog', about: 'Nililinis ang boses, tinatakpan ang mura', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['what', 'Ano ang gagawin?', [['voice', 'Linisin ang boses'], ['bleep', 'Takpan ang mura'], ['both', 'Pareho']], 'voice']] },
   brand: { name: 'Tatak', about: 'Logo at pangalan mo sa buong video', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['name', 'Pangalan (kanang itaas)', 'text', ''], ['logo', 'Logo', 'image', ''], ['corner', 'Puwesto ng logo', [['top-left', 'Kaliwang itaas'], ['bottom-left', 'Kaliwang ibaba'], ['bottom-right', 'Kanang ibaba']], 'top-left']] },
   revise: { name: 'Utos mo', about: 'Isulat ang gusto mong baguhin ng AI', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['wish', 'Ano ang babaguhin?', 'text', '']] },
   thumb: { name: 'Thumbnail', about: 'Larawan para sa post', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [] },
@@ -74,6 +75,7 @@ export function problems(graph) {
     if (n.type === 'idea' && !n.values.topic.trim() && childrenOf(graph, n.id).length) return [{ id: n.id, text: 'Isulat muna ang ideya.' }];
     if (n.type === 'revise' && !n.values.wish.trim()) return [{ id: n.id, text: 'Isulat muna ang gusto mong baguhin.' }];
     if (n.type === 'brand' && !n.values.name.trim() && !n.values.logo) return [{ id: n.id, text: 'Isulat ang pangalan o pumili ng logo.' }];
+    if (n.type === 'clean' && n.values.what !== 'voice' && !before.includes('captions') && !before.includes('toon')) return [{ id: n.id, text: 'Maglagay ng Captions bago takpan ang mura.' }];
     if (TYPES[n.type].words && !before.includes('captions') && !before.includes('toon')) return [{ id: n.id, text: `Maglagay ng Captions bago ang ${TYPES[n.type].name}.` }];
     return [];
   });

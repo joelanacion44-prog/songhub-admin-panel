@@ -56,6 +56,8 @@ const TOOLS = [
       captions: flag('Captions from the speech. Default true. Effects, translation, thumbnail, title and instruction need captions.'),
       look, music, post_language: post,
       short_clips: { type: 'object', properties: { count: { type: 'integer', enum: [1, 2, 3], description: 'How many' }, seconds: { type: 'integer', enum: [15, 30, 60], description: 'Length of each' } }, required: ['count', 'seconds'], additionalProperties: false, description: 'Cut the best parts of a long video into separate short clips. Needs captions.' },
+      clean_voice: flag('Reduce noise and even out the loudness of the speech.'),
+      bleep_swearing: flag('Put a beep over swear words. Needs captions.'),
       brand_name: string('Name or @username shown at the top right of the whole video', 40),
       instruction: string('One extra change for the editor\'s AI, in plain words', 500),
       shapes: { type: 'array', maxItems: 4, items: choice(options('shape', 'shape')), description: 'Leave out to keep the original shape.' },
@@ -97,6 +99,8 @@ export function planOf(name, a) {
   let at = add('files', 0);
   if (a.cut_silence !== false) at = add('cut', at);
   if (words) at = add('captions', at);
+  const bleep = words && a.bleep_swearing;
+  if (a.clean_voice || bleep) at = add('clean', at, { what: a.clean_voice && bleep ? 'both' : bleep ? 'bleep' : 'voice' });
   const shapes = a.shapes?.length ? [...new Set(a.shapes)] : [''];
   const languages = words && a.languages?.length ? [...new Set(a.languages)] : ['original'];
   let first = true;

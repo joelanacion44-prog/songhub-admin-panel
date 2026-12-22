@@ -2,7 +2,7 @@ import {
   groupWords, setText, setRange, encodeWav, splitPoints, splitScript, sentences, textOf, toSrt,
 } from './captions.js';
 import { findBeat, onBeat } from './beats.js';
-import { loadPerson } from './cutout.js';
+import { findPerson, loadPerson } from './cutout.js';
 import { compose, MOOD_NAMES, RATE as MUSIC_RATE, trackName } from './music.js';
 import { hit, OverlayPlayer } from './overlays.js';
 import { createPipeline } from './pipeline.js';
@@ -20,6 +20,8 @@ import { checkPost, PLATFORMS, postFor } from './seo.js';
 import { LAYOUTS, TEMPLATES } from './templates.js';
 import { TRANSITIONS } from './transitions.js';
 import { changeVoice, VOICE_EFFECTS } from './voicefx.js';
+import { followClip, shiftFor } from './follow.js';
+import { beepOver, evenLoudness, resound, starred, swearWords } from './resound.js';
 import { partsOf, shortsFrom } from './shorts.js';
 import { duckPoints, freezeAt, keepFades, lengthOf, locate, poseAt, rampClip, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf, withKey } from './timeline.js';
 import * as store from './store.js';
@@ -693,6 +695,8 @@ const MOVES = {
     return Array.from({ length: count }, (_, i) => [i / (count - 1), { zoom: 1.12, x: ((i * 47) % 100) * 2 - 100, y: ((i * 71) % 100) * 2 - 100 }]);
   },
 };
+// Whether a clip has moves of its own; only following a person does not count.
+const moves = (clip) => Boolean(clip.keys?.some((k) => k.zoom !== 1 || k.angle || k.opacity !== 1));
 function moveKeys(clip, move) {
   const still = { zoom: 1, x: 0, y: 0, angle: 0, opacity: 1 };
   return move(lengthOf(clip)).map(([p, pose]) => ({ t: clip.in + p * (clip.out - clip.in), ...still, ...pose }));
@@ -828,6 +832,103 @@ async function cutSilence() {
   status(`Natanggal ang ${saved.toFixed(1)} segundong patlang. Puwede itong i-undo.`);
 }
 $('autoCut').addEventListener('click', () => working(cutSilence));
+
+/* ---------- following the person ---------- */
+
+async function followPerson() {
+  const cropped = clips.some((c) => { const s = sources.get(c.src); const turned = (c.rotate || 0) % 180 !== 0; return Math.abs((turned ? s.h / s.w : s.w / s.h) - canvas.width / canvas.height) > 0.02 && c.fit !== 'blur'; });
+  if (!cropped) return status('Walang napuputol sa gilid ng video, kaya hindi kailangang sundan ang tao.');
+  status('Binubuksan ang AI na humahanap ng tao…');
+  await loadPerson().catch(() => { throw new Error('Hindi mabuksan ang AI na humahanap ng tao. I-check ang internet at subukan ulit.'); });
+  const step = Math.max(0.5, player.duration / 600);
+  const next = [];
+  let found = 0;
+  await withPictures(async (mediaAt) => {
+    for (const [i, clip] of clips.entries()) {
+      const from = startOf(clips, i);
+      const length = lengthOf(clip);
+      const samples = [];
+      for (let t = Math.min(0.05, length / 2); t < length; t += clip.kind === 'image' ? Infinity : step) {
+        status(`Hinahanap ang tao… ${Math.round(((from + t) / player.duration) * 100)}%`);
+        const m = await mediaAt(from + t);
+        const spot = findPerson(m.el, clip.rotate || 0);
+        const source = clip.in + t * clip.speed;
+        if (!spot) { samples.push({ t: source, x: null, y: null }); continue; }
+        found++;
+        const [w, h] = (clip.rotate || 0) % 180 !== 0 ? [m.h, m.w] : [m.w, m.h];
+        const scale = Math.max(canvas.width / w, canvas.height / h) * poseAt(clip, source).zoom;
+        const wide = w * scale - canvas.width > h * scale - canvas.height;
+        const now = poseAt(clip, source);
+        samples.push({ t: source, x: wide ? shiftFor(clip.flip ? 1 - spot.x : spot.x, w * scale, canvas.width) : now.x, y: wide ? now.y : shiftFor(spot.y + 0.12, h * scale, canvas.height) });
+      }
+      next.push(clip.fit === 'blur' ? clip : followClip(clip, samples));
+    }
+  });
+  if (!found) return status('Walang nakitang tao sa video, kaya walang binago.');
+  setClips(next);
+  return status('Nasa gitna na ang tao. Mababawi ito sa I-undo.');
+}
+$('followPerson').addEventListener('click', () => working(followPerson));
+
+/* ---------- cleaning the sound of clips ---------- */
+
+// change(buffer, src) returns the new sound of a source, or null. Returns how many files changed.
+async function changeSound(change, say) {
+  const used = [...new Set(clips.filter((c) => c.kind === 'video').map((c) => c.src))];
+  const swapped = new Map();
+  for (const [i, src] of used.entries()) {
+    status(used.length > 1 ? `${say} (${i + 1} sa ${used.length})` : say);
+    const old = sources.get(src);
+    const file = await resound(old.file, (buffer) => change(buffer, src));
+    if (!file) continue;
+    const id = newId();
+    sources.set(id, await loadSource(file, old.name, 'video'));
+    await keep(`src:${id}`, file);
+    swapped.set(src, id);
+  }
+  if (swapped.size) {
+    clips = clips.map((c) => (swapped.has(c.src) ? { ...c, src: swapped.get(c.src) } : c));
+    player.setClips(clips, player.time);
+  }
+  return swapped.size;
+}
+async function cleanSound() {
+  const count = await changeSound(async (buffer) => {
+    const clean = await changeVoice(buffer, 'clean');
+    clean.copyToChannel(evenLoudness(clean.getChannelData(0)), 0);
+    return clean;
+  }, 'Nililinis ang boses…');
+  commit();
+  status(count ? 'Malinis na ang boses. Mababawi ito sa I-undo.' : 'Walang tunog na lilinisin sa mga clip.');
+}
+$('cleanSound').addEventListener('click', () => working(cleanSound));
+
+async function bleep() {
+  if (!captions.length) throw new Error('Gumawa muna ng captions para malaman kung nasaan ang mga salita.');
+  const words = captions.flat();
+  const bad = swearWords(words.map((w) => w.word), $('moreWords').value.split(',').flatMap((p) => p.trim().split(/\s+/)));
+  if (!bad.size) return status('Walang nakitang salitang dapat takpan.');
+  if (captionsFrom === 'video') {
+    const ranges = new Map(); // source -> [[start, end]] in its own seconds
+    for (const i of bad) {
+      const { start, end } = words[i];
+      const { index, start: from } = locate(clips, (start + end) / 2);
+      const clip = clips[index];
+      const at = (t) => Math.min(clip.out, Math.max(clip.in, clip.in + (t - from) * clip.speed));
+      ranges.set(clip.src, [...(ranges.get(clip.src) || []), [at(start - 0.04), at(end + 0.04)]]);
+    }
+    await changeSound((buffer, src) => {
+      if (!ranges.has(src)) return null;
+      beepOver(Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)), ranges.get(src), buffer.sampleRate);
+      return buffer;
+    }, 'Tinatakpan ang mga salita…');
+  }
+  let i = -1;
+  captions = captions.map((line) => line.map((w) => { i++; return bad.has(i) ? { ...w, word: starred(w.word) } : w; }));
+  commit();
+  return status(`${bad.size} salita ang tinakpan${captionsFrom === 'video' ? '. Pakinggan muna bago i-post.' : ' sa captions. Hindi nababago ang tunog ng voiceover.'}`);
+}
+$('bleep').addEventListener('click', () => working(bleep));
 
 /* ---------- history ---------- */
 
@@ -2712,7 +2813,7 @@ $('runFlow').addEventListener('click', async () => {
     if (to) steps.push(['Isalin ang captions', () => translate(to), keep]);
   }
   if ($('flowEffects').checked) {
-    const edited = (sounds.length > 0 || clips.some((c) => c.keys?.length)) && 'may effects na';
+    const edited = (sounds.length > 0 || clips.some(moves)) && 'may effects na';
     steps.push(['Maglagay ng effects, galaw at tunog', autoEdit, edited]);
   }
   const track = $('flowMusic').value;
@@ -2829,7 +2930,7 @@ renderPipeline = (() => {
       turn: () => (captions.length ? 'Ikaw naman: basahin at i-OK ang captions.' : 'Gawing captions ang boses.'),
     },
     {
-      id: 'effects', name: 'Effects at galaw', ...skipping('effects'), done: () => passed.effects === 'done' || clips.some((c) => c.keys?.length),
+      id: 'effects', name: 'Effects at galaw', ...skipping('effects'), done: () => passed.effects === 'done' || clips.some(moves),
       action: () => ['Lagyan', () => press('autoEdit')], turn: () => 'AI ang maglalagay ng zoom, transition at tunog. Kailangan ng captions.',
     },
     {

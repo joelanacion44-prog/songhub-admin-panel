@@ -49,6 +49,13 @@ async function backstage(signal, work) {
 }
 const idle = (page) => !page.getElementById('editor').hidden && !page.querySelector('.tools').disabled;
 const take = async (link) => (link.getAttribute('href') ? (await fetch(link.href)).blob() : null);
+// Keeps the person in the picture after a change of shape. Without the AI model the person just stays where the crop puts them.
+async function followPerson(page, $, until) {
+  $('status').textContent = '';
+  $('followPerson').click();
+  await until(() => idle(page) && /^(Walang n|Nasa gitna)/.test($('status').textContent)).catch((error) => { if (error.stopped || !error.message.startsWith('Hindi mabuksan')) throw error; });
+  $('status').classList.remove('bad');
+}
 const SAVED = 900; // ms; the editor saves the project a moment after the last change
 
 // onStep({ bots, text, detail, part }) is called whenever something changes.
@@ -77,6 +84,12 @@ export const editVideo = (list, { password, music, texts, cut, look, aspect, sto
     if (typeof value === 'boolean') $(id).checked = value; else $(id).value = value;
   }
   $('aspect').dispatchEvent(new view.Event('change', { bubbles: true }));
+  if (aspect && aspect !== 'original') {
+    await followPerson(page, $, (ready) => until(() => {
+      onStep({ bots: ['editor'], text: 'Sinusundan ang tao sa video', part: 0, view: $('canvas'), say: $('status').textContent });
+      return ready();
+    }));
+  }
   $('runFlow').click();
   await until(() => {
     const rows = [...$('flowSteps').children].map((li) => li.textContent);
@@ -169,10 +182,23 @@ export const onBench = (source, password, onView, signal, work) => backstage(sig
       $(to === 'en' ? 'toEnglish' : 'toTagalog').click();
       await until(() => idle(page) && $('status').textContent.startsWith('Naisalin na'));
     },
-    async shape({ shape }) {
+    async clean({ what }) {
+      const run = async (id, end) => {
+        $('status').textContent = '';
+        $(id).click();
+        await until(() => idle(page) && end.test($('status').textContent));
+        return $('status').textContent;
+      };
+      const said = [];
+      if (what !== 'voice') said.push(await run('bleep', /tinakpan|^Walang nakitang/));
+      if (what !== 'bleep') said.push(await run('cleanSound', /^Malinis na|^Walang tunog/));
+      return said.every((s) => s.startsWith('Walang')) ? 'walang binago sa tunog' : '';
+    },
+    async shape({ shape, follow }) {
       $('aspect').value = shape;
       $('aspect').dispatchEvent(new view.Event('change', { bubbles: true }));
       await until(() => idle(page));
+      if (follow) await followPerson(page, $, until);
     },
     // Returns why it was skipped, or nothing.
     async short({ seconds, rank }) {

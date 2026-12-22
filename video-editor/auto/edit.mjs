@@ -80,6 +80,15 @@ async function edit(page, video) {
     }
   };
   const idle = () => !document.getElementById('editor').hidden && !document.querySelector('.tools').disabled;
+  // Keeps the person in the picture when the sides are cut off. The edit goes on without it when the AI model cannot be loaded.
+  const follow = async () => {
+    if (aspect === 'original') return;
+    await press('followPerson');
+    await until(() => !document.querySelector('.tools').disabled && /^(Walang n|Nasa gitna)/.test(document.getElementById('status').textContent)).catch(async (error) => {
+      if (!error.message.startsWith('Hindi mabuksan')) throw error;
+      await page.evaluate(() => document.getElementById('status').classList.remove('bad'));
+    });
+  };
   const exported = () => !document.getElementById('download').hidden;
   const press = (id) => page.evaluate((x) => { document.getElementById('status').textContent = ''; document.getElementById(x).click(); }, id);
   const save = async (id, target) => {
@@ -111,6 +120,7 @@ async function edit(page, video) {
   }
   if (!clips) { // the whole video
     await set({ ...usual, ...(shorts && { flowCut: false, flowCaptions: false }) });
+    await follow();
     await press('runFlow');
     await until(exported);
     await finish('-edited');
@@ -133,6 +143,7 @@ async function edit(page, video) {
         await page.waitForFunction((k) => document.querySelectorAll('#shorts li').length >= k && !document.querySelector('.tools').disabled, n, { timeout: 90000 });
         await page.evaluate((k) => document.querySelector(`#shorts li:nth-child(${k}) button:last-child`).click(), n);
         await until(() => document.getElementById('status').textContent.startsWith('Short clip na') && !document.querySelector('.tools').disabled);
+        await follow();
         await press('runFlow');
         await until(exported);
         await finish(n === 1 ? '-edited' : `-short-${n}`);

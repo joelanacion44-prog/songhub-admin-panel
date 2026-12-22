@@ -5,7 +5,7 @@ const LONGEST_SIDE = 1920;
 export async function reverseVideo(file, from, to, { onProgress, cancelled = () => false }) {
   if (!('VideoEncoder' in window) || !('VideoDecoder' in window)) throw new Error('Hindi kaya ng browser na ito ang pabaliktad. Subukan ang Chrome.');
   const mb = await import('./vendor/mediabunny.js');
-  const input = new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(file) });
+  const input = new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(new Blob([file])) });
   let output = null;
   try {
     const track = await input.getPrimaryVideoTrack();

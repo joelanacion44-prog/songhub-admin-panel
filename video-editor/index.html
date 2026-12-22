@@ -283,6 +283,8 @@
             <label>Tagal ng transition <input id="transitionSeconds" data-save type="range" min="0.2" max="1.5" step="0.1" value="0.5"></label>
             <label>Transition papasok sa clip na ito <select id="clipTransition"></select></label>
             <button id="autoEdit" type="button">AI: maglagay ng effects, galaw at tunog</button>
+            <button id="followPerson" type="button">Sundan ang tao</button>
+            <p class="hint">Hinahanap ang nagsasalita at inilalagay siya sa gitna kapag pinutol ang gilid, hal. mula 16:9 papuntang 9:16. Piliin muna ang sukat ng video.</p>
             <button id="autoCut" type="button">Tanggalin ang mga patlang</button>
             <p class="hint">Pinuputol ang mga bahaging tahimik nang higit sa 0.6 segundo. Hindi ito gagana kung may musika na sa video.</p>
             <label>Bawat clip ay tatagal ng
@@ -539,6 +541,11 @@
             <h2>Tunog ng mga clip</h2>
             <label>Lakas <output id="volumeText">100%</output>
               <input id="volume" type="range" min="0" max="300" step="5" value="100"></label>
+            <button id="cleanSound" type="button">Linisin ang boses</button>
+            <p class="hint">Binabawasan ang ugong at ingay, at pinapantay ang lakas. Pinakamaganda sa video na boses lang ang laman.</p>
+            <label>Iba pang salitang tatakpan <input id="moreWords" data-save type="text" maxlength="300" placeholder="Hal. pangalan, address"></label>
+            <button id="bleep" type="button">Takpan ng beep ang mura</button>
+            <p class="hint">Kailangan muna ng captions. Lalagyan din ng bituin ang salita sa captions.</p>
           </section>
         </fieldset>
       </div>

@@ -18,6 +18,78 @@ export function shiftPitch(samples, pitch, rate) {
   return stretch([quick], quick.length / samples.length, rate)[0];
 }
 
+/* ---------- noise ---------- */
+const SIZE = 1024;
+
+// In-place Fourier transform of SIZE points.
+function fourier(re, im) {
+  for (let i = 1, j = 0; i < SIZE; i++) {
+    let bit = SIZE >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+  }
+  for (let len = 2; len <= SIZE; len <<= 1) {
+    const half = len >> 1;
+    for (let k = 0; k < half; k++) {
+      const c = Math.cos((-2 * Math.PI * k) / len);
+      const s = Math.sin((-2 * Math.PI * k) / len);
+      for (let a = k; a < SIZE; a += len) {
+        const b = a + half;
+        const x = re[b] * c - im[b] * s;
+        const y = re[b] * s + im[b] * c;
+        re[b] = re[a] - x; im[b] = im[a] - y;
+        re[a] += x; im[a] += y;
+      }
+    }
+  }
+}
+
+// Learns the hiss and hum from the quietest moments and takes it out of every moment, also from under the voice.
+export async function denoise(samples) {
+  const hop = SIZE / 2;
+  const frames = Math.floor(samples.length / hop) + 1;
+  const loud = new Float32Array(frames);
+  for (let f = 0; f < frames; f++) {
+    let sum = 0;
+    for (let i = f * hop; i < Math.min(samples.length, f * hop + hop); i++) sum += samples[i] ** 2;
+    loud[f] = Math.sqrt(sum / hop);
+  }
+  const sorted = loud.filter((x) => x > 1e-5).sort(); // digital silence teaches nothing
+  const quiet = sorted[Math.floor(sorted.length * 0.12)] || 0;
+  if (!quiet || sorted[Math.floor(sorted.length * 0.95)] < quiet * 3) return samples.slice(); // no pauses to learn from
+  const window = Float32Array.from({ length: SIZE }, (_, i) => Math.sin((Math.PI * (i + 0.5)) / SIZE));
+  const re = new Float32Array(SIZE);
+  const im = new Float32Array(SIZE);
+  const load = (f) => { for (let i = 0; i < SIZE; i++) { re[i] = (samples[(f - 1) * hop + i] || 0) * window[i]; im[i] = 0; } fourier(re, im); };
+  const noise = new Float32Array(hop + 1);
+  const calm = [];
+  for (let f = 1; f < frames; f++) if (loud[f] > 1e-5 && loud[f] <= quiet && loud[f - 1] <= quiet * 1.3) calm.push(f);
+  if (!calm.length) return samples.slice();
+  const step = Math.ceil(calm.length / 400);
+  let used = 0;
+  for (let k = 0; k < calm.length; k += step) { load(calm[k]); used++; for (let i = 0; i <= hop; i++) noise[i] += re[i] ** 2 + im[i] ** 2; }
+  for (let i = 0; i <= hop; i++) noise[i] = (noise[i] / used) * 2.5;
+  const out = new Float32Array(samples.length);
+  const gain = new Float32Array(hop + 1).fill(0.1);
+  const raw = new Float32Array(hop + 1);
+  for (let f = 0; f <= frames; f++) {
+    if (f % 1500 === 1499) await new Promise((done) => { setTimeout(done); }); // keeps the page alive
+    load(f);
+    for (let i = 0; i <= hop; i++) raw[i] = Math.max(0.1, 1 - noise[i] / (re[i] ** 2 + im[i] ** 2 + 1e-12));
+    for (let i = 0; i <= hop; i++) {
+      const wanted = (raw[Math.max(0, i - 1)] + 2 * raw[i] + raw[Math.min(hop, i + 1)]) / 4;
+      gain[i] += (wanted - gain[i]) * (wanted > gain[i] ? 0.8 : 0.35);
+      re[i] *= gain[i]; im[i] *= gain[i];
+      if (i && i < hop) { re[SIZE - i] = re[i]; im[SIZE - i] = -im[i]; }
+    }
+    for (let i = 0; i < SIZE; i++) im[i] = -im[i]; // the way back is the same transform, mirrored
+    fourier(re, im);
+    for (let i = 0; i < SIZE; i++) { const at = (f - 1) * hop + i; if (at >= 0 && at < out.length) out[at] += (re[i] / SIZE) * window[i]; }
+  }
+  return out;
+}
+
 // Turns down everything that is not much louder than the quietest part of the recording.
 export function gate(samples, rate) {
   const size = Math.round(rate * 0.02);
@@ -49,7 +121,7 @@ export async function changeVoice(buffer, effect) {
   const { sampleRate: rate, length } = buffer;
   let samples = buffer.getChannelData(0);
   if (PITCH[effect]) samples = shiftPitch(samples, PITCH[effect], rate);
-  if (effect === 'clean') samples = gate(samples, rate);
+  if (effect === 'clean') samples = gate(await denoise(samples), rate);
   const context = new OfflineAudioContext(1, length, rate);
   const input = context.createBuffer(1, length, rate);
   input.copyToChannel(samples, 0);

@@ -97,3 +97,37 @@ export function cutOut(m) {
   entry.key = key;
   return ctx.canvas;
 }
+
+// Where the person is in a picture, as { x, y } from 0 to 1 after turning it by rotate degrees, or null. y is near the head. loadPerson() comes first.
+export function findPerson(el, rotate = 0) {
+  input ??= surface();
+  input.canvas.width = input.canvas.height = SIZE;
+  input.save();
+  input.translate(SIZE / 2, SIZE / 2);
+  input.rotate((rotate * Math.PI) / 180);
+  input.drawImage(el, -SIZE / 2, -SIZE / 2, SIZE, SIZE);
+  input.restore();
+  const result = segmenter.segment(input.canvas);
+  const found = result.confidenceMasks[0];
+  const { width, height } = found;
+  const values = found.getAsFloat32Array();
+  const columns = new Float64Array(width);
+  const rows = new Float64Array(height);
+  let all = 0;
+  for (let i = 0; i < values.length; i++) if (values[i] > 0.6) { columns[i % width]++; rows[Math.floor(i / width)]++; all++; }
+  result.close();
+  if (all < values.length * 0.012) return null;
+  // Of several people the widest group counts: columns next to each other with somebody in them.
+  let best = { sum: 0, at: 0 };
+  let group = { sum: 0, at: 0 };
+  for (let i = 0; i < width; i++) {
+    if (columns[i] < height * 0.02) { group = { sum: 0, at: 0 }; continue; }
+    group.sum += columns[i];
+    group.at += columns[i] * (i + 0.5);
+    if (group.sum > best.sum) best = { ...group };
+  }
+  if (!best.sum) return null;
+  let above = 0;
+  const top = rows.findIndex((n) => { above += n; return above > all * 0.12; }); // about the face
+  return { x: best.at / best.sum / width, y: top / height };
+}
