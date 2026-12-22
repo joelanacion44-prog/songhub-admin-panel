@@ -27,8 +27,11 @@
             <button id="makePlan" class="dark" type="button">Gumawa ng plano</button>
           </div>
         </div>
-        <div class="desks" aria-hidden="true"><span class="bot" data-bot="research"></span><span class="bot" data-bot="broll"></span><span class="bot boss" data-bot="manager"></span><span class="bot" data-bot="music"></span><span class="bot" data-bot="revise"></span></div>
       </div>
+    </section>
+    <section class="inner" id="building" aria-label="Opisina">
+      <div id="floor"></div>
+      <p class="hint">Pindutin ang isang bot para bigyan ng gawain o makita ang gawa niya. Umiilaw ang laptop kapag gumagawa siya.</p>
     </section>
     <section class="inner" id="planPart">
       <div id="planInfo" hidden>
@@ -39,7 +42,10 @@
       </div>
     </section>
     <section class="inner">
-      <div id="bots"></div>
+      <details>
+        <summary>Listahan ng lahat ng bot</summary>
+        <div id="bots"></div>
+      </details>
     </section>
     <section id="posts" class="inner">
       <div>
@@ -74,6 +80,15 @@
       <button id="deskRun" class="primary" type="button">Gawin</button>
       <p id="deskStatus" role="status"></p>
       <div id="deskParts"></div>
+    </dialog>
+    <dialog id="who" aria-labelledby="whoName">
+      <span id="whoBot" class="bot"></span>
+      <h2 id="whoName"></h2>
+      <p id="whoAbout"></p>
+      <div class="actions">
+        <a id="whoOpen" class="button primary"></a>
+        <button id="whoClose" type="button">Isara</button>
+      </div>
     </dialog>
     <dialog id="passwordDialog" aria-labelledby="passwordTitle">
       <form method="dialog">

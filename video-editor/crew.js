@@ -44,14 +44,15 @@ const HATS = {
   night: '<path d="M24 32C34 4 74 0 104 26l-6 6c-24-10-50-8-74 0z" fill="#8fd0ff"/><path d="M22 28c26-9 52-9 76 0v9c-24-9-50-9-76 0z" fill="#fff"/><circle cx="105" cy="30" r="7" fill="#fff"/>',
 };
 
-export function robot(id) {
+// whole: with legs, for a robot that can walk.
+export function robot(id, whole = false) {
   const [[base, shade], eyes] = LOOKS[id];
   const antenna = HATS[id] && id !== 'manager' ? '' : `<path d="M60 24V12" stroke="${shade}" stroke-width="5"/><circle cx="60" cy="10" r="6" fill="${base}"/>`;
-  return `<svg viewBox="0 0 120 120" aria-hidden="true">${antenna}
+  return `<svg viewBox="0 0 120 ${whole ? 152 : 120}" aria-hidden="true">${antenna}${whole ? `<g class="leg"><path d="M42 116h12v28H42z" fill="${shade}"/><path d="M36 142h20v10H36z" fill="${INK}"/></g><g class="leg two"><path d="M66 116h12v28H66z" fill="${shade}"/><path d="M64 142h20v10H64z" fill="${INK}"/></g>` : ''}
     <rect x="50" y="74" width="20" height="14" fill="${shade}"/><path d="M26 120v-14a20 20 0 0 1 20-20h28a20 20 0 0 1 20 20v14z" fill="${base}"/><path d="M72 86h2a20 20 0 0 1 20 20v14H78c4-14 1-26-6-34z" fill="${shade}"/>
     <rect x="13" y="42" width="12" height="20" rx="5" fill="${shade}"/><rect x="95" y="42" width="12" height="20" rx="5" fill="${shade}"/>
     <rect x="20" y="22" width="80" height="58" rx="19" fill="${base}"/><path d="M80 22h1a19 19 0 0 1 19 19v20a19 19 0 0 1-19 19h-6c9-16 11-40 5-58z" fill="${shade}"/><path d="M27 42c0-8 5-13 13-13h20" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".65"/>
-    <rect x="31" y="34" width="58" height="34" rx="13" fill="${INK}"/>${EYES[eyes](base)}${HATS[id] || ''}
+    <rect x="31" y="34" width="58" height="34" rx="13" fill="${INK}"/><g class="eyes">${EYES[eyes](base)}</g>${HATS[id] || ''}
     <g transform="translate(74 76)">${PROPS[id]}</g></svg>`;
 }
 for (const place of document.querySelectorAll('[data-bot]')) place.innerHTML = robot(place.dataset.bot);

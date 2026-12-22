@@ -1,16 +1,20 @@
 // The office: what every bot has done for the current project, and the posts that are planned.
 import { BOTS, EDITOR_BOTS } from './bots.js';
 import { robot } from './crew.js';
+import { createOffice } from './floor.js';
 import { PLATFORMS } from './seo.js';
 import { addPost, calendarFile, calendarLink, fieldTime, isDone, loadPosts, savePosts, soon } from './schedule.js';
 import * as store from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
+let statusTimer;
 function status(message, bad = false) {
   $('status').hidden = !message;
   $('status').textContent = message;
   $('status').classList.toggle('bad', bad);
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => { $('status').hidden = true; }, bad ? 12000 : 6000);
 }
 
 const project = await store.read('project').catch(() => null);
@@ -66,10 +70,18 @@ async function askBot(values) {
   const { error } = await response.json().catch(() => ({}));
   throw Object.assign(new Error(error || `Nagka-error ang server (${response.status}).`), { status: response.status });
 }
+const working = new Map(); // bot -> what its bubble says
 async function doTask(bot, task, video, earlier = '') {
-  const { parts } = await askBot({ bot, task, video, earlier });
-  office.results[bot] = { task, parts, at: Date.now() };
-  save();
+  working.set(bot, 'Ginagawa…');
+  showFloor();
+  try {
+    const { parts } = await askBot({ bot, task, video, earlier });
+    office.results[bot] = { task, parts, at: Date.now() };
+    save();
+  } finally {
+    working.delete(bot);
+    showFloor();
+  }
 }
 
 let desk = null;
@@ -150,14 +162,20 @@ $('makePlan').addEventListener('click', async () => {
   if (busy || !await passwordReady()) return;
   busy = $('makePlan').disabled = $('runPlan').disabled = true;
   status('Nagpaplano ang Manager…');
+  working.set('manager', 'Nagpaplano…');
+  showFloor();
+  floor.look('manager');
   try {
     const { steps } = await askBot({ bot: 'manager', task: goal, video: transcript.slice(0, 200) });
     Object.assign(office, { goal, plan: steps });
     progress.clear();
     save();
     renderPlan();
+    steps.forEach(({ bot }, i) => floor.pass('manager', bot, i * 250));
     status('Handa na ang plano. Basahin muna bago patakbuhin.');
   } catch (error) { status(error.message, true); }
+  working.delete('manager');
+  showFloor();
   busy = $('makePlan').disabled = $('runPlan').disabled = false;
 });
 $('runPlan').addEventListener('click', async () => {
@@ -165,20 +183,26 @@ $('runPlan').addEventListener('click', async () => {
   busy = $('makePlan').disabled = $('runPlan').disabled = true;
   let failed = 0;
   let earlier = '';
+  let last = 'manager';
   for (const { bot, task } of office.plan) {
     if (!Object.hasOwn(BOTS, bot)) continue;
     const wantsVideo = BOTS[bot].needs === 'video';
     if (wantsVideo && !transcript) { mark(bot, 'Nilaktawan: wala pang captions ang video'); continue; }
     for (let attempt = 1; ; attempt++) {
       mark(bot, 'Ginagawa…');
+      floor.look(bot);
+      floor.pass(last, bot);
       try {
         await doTask(bot, task, wantsVideo ? transcript : '', earlier);
         earlier = `${BOTS[bot].name}: ${office.results[bot].parts.map((p) => `${p.title}: ${p.text}`).join('\n')}`.slice(0, 1500);
         mark(bot, 'Tapos na');
+        last = bot;
         break;
       } catch (error) {
         if (error.status === 429 && attempt < 3) { // the free AI has a limit per minute
           mark(bot, 'Naabot ang limit ng libreng AI. Magpapatuloy pagkalipas ng isang minuto…');
+          working.set(bot, 'Sandali, pahinga muna');
+          showFloor();
           await pause(61000);
           continue;
         }
@@ -194,7 +218,43 @@ $('runPlan').addEventListener('click', async () => {
   renderBots();
 });
 renderPlan();
+let nightWorks = false; // a video is being edited in the cloud right now
 let cloud = 'Nag-e-edit kahit patay ang phone. Dito ipinapadala ang video.';
+
+// Everyone in the office: id -> [id, name, about, href, done, alert]
+let crew = new Map();
+const EDITING = ['edit', 'caption', 'revise', 'broll', 'music', 'sfx', 'translate'];
+const nameOf = (id) => (BOTS[id]?.name || EDITOR_BOTS[id][0]).replace(/ bot$/, '');
+const floor = createOffice($('floor'), [
+  { kind: 'boss', name: 'Manager', bots: [['manager', 'Manager']] },
+  { kind: 'write', name: 'Nagsusulat', bots: Object.keys(BOTS).map((id) => [id, nameOf(id)]) },
+  { kind: 'cut', name: 'Nag-e-edit', bots: EDITING.map((id) => [id, nameOf(id)]) },
+  { kind: 'send', name: 'Nagpo-post', bots: [['seo', 'SEO'], ['schedule', 'Schedule'], ['posting', 'Posting']] },
+  { kind: 'dark', name: '24/7', bots: [['night', '24/7']] },
+], (id) => {
+  if (id === 'manager') return $('goal').focus();
+  if (Object.hasOwn(BOTS, id)) return openDesk(id);
+  const [, name, about, href] = crew.get(id);
+  $('whoBot').innerHTML = robot(id);
+  $('whoName').textContent = name;
+  $('whoAbout').textContent = office.plan.find((s) => s.bot === id)?.task || about;
+  $('whoOpen').href = EDITING.includes(id) || id === 'seo' ? open(id, office.plan.find((s) => s.bot === id)?.task) : href;
+  $('whoOpen').textContent = href[0] === '#' ? 'Tingnan ang schedule' : href === 'box.html' ? 'Buksan ang 24/7' : 'Buksan sa Editor';
+  return $('who').showModal();
+});
+$('whoClose').addEventListener('click', () => $('who').close());
+$('whoOpen').addEventListener('click', () => $('who').close());
+function showFloor() {
+  floor.set('manager', working.has('manager') ? 'working' : office.plan.length ? 'ready' : '', working.get('manager'));
+  for (const [id, , , , done, alert] of crew.values()) {
+    const task = office.plan.find((s) => s.bot === id)?.task;
+    const waiting = task !== undefined && (Object.hasOwn(BOTS, id) ? office.results[id]?.task !== task : !done);
+    if (working.has(id)) floor.set(id, 'working', working.get(id));
+    else if (alert) floor.set(id, 'alert', id === 'night' ? '' : 'Oras na!');
+    else floor.set(id, waiting ? 'todo' : done ? 'ready' : '');
+  }
+  if (nightWorks) floor.set('night', 'working', 'Nag-e-edit…');
+}
 
 function renderBots() {
   const posts = loadPosts();
@@ -211,13 +271,15 @@ function renderBots() {
   const inEditor = (...ids) => ids.map((id) => [id, EDITOR_BOTS[id][0], state[id]?.[0] || EDITOR_BOTS[id][1], id === 'schedule' && !has ? '#manual' : open(id), Boolean(state[id])]);
   const groups = [
     ['Nagsusulat', 'write', text],
-    ['Nag-e-edit', 'cut', inEditor('edit', 'caption', 'revise', 'broll', 'music', 'sfx', 'translate')],
+    ['Nag-e-edit', 'cut', inEditor(...EDITING)],
     ['Nagpo-post', 'send', [
       ...inEditor('seo', 'schedule'),
       ['posting', 'Posting bot', due ? `${due} dapat nang i-post ngayon.` : 'Kinokopya ang text at binubuksan ang upload page.', '#posts', false, due > 0],
       ['night', '24/7 bot', cloud, 'box.html'],
     ]],
   ];
+  crew = new Map(groups.flatMap(([, , bots]) => bots).map((b) => [b[0], b]));
+  showFloor();
   $('bots').replaceChildren(...groups.map(([title, kind, bots]) => {
     const group = make('div', '', `group ${kind}`);
     const list = make('ol', '');
@@ -328,6 +390,7 @@ if (password) {
       if (!r.ok) return;
       const { jobs } = await r.json();
       const count = (...names) => jobs.filter((j) => names.includes(j.status)).length;
+      nightWorks = count('working') > 0;
       cloud = `${count('waiting', 'working')} nakapila, ${count('done')} tapos na.`;
       renderBots();
     })
