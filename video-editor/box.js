@@ -1,7 +1,7 @@
 // Page for the unattended editor: sends videos to private storage and shows the results.
 import { TYPES } from './graph.js';
 import { preset } from './mine.js';
-import { openPublish } from './publish.js';
+import { askBox, openPublish } from './publish.js';
 import { upload } from './studio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,23 +18,10 @@ function show(inside) {
 }
 
 async function box(action, values = {}) {
-  let response;
-  try {
-    response = await fetch('/api/box', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(KEY) || '') },
-      body: JSON.stringify({ action, ...values }),
-    });
-  } catch {
-    throw new Error('Hindi maabot ang server. I-check ang internet.');
+  try { return await askBox({ action, ...values }); } catch (error) {
+    if (!sessionStorage.getItem(KEY)) show(false); // it was the wrong one
+    throw error;
   }
-  const result = await response.json().catch(() => ({}));
-  if (response.status === 401) {
-    sessionStorage.removeItem(KEY);
-    show(false);
-  }
-  if (!response.ok) throw new Error(result.error || `Nagka-error ang server (${response.status}).`);
-  return result;
 }
 
 const STATUS = {

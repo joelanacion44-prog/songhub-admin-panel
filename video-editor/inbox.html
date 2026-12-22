@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="tl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#151417">
+  <title>Inbox</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff7352'/%3E%3Cpath d='M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z' fill='%231d1a20'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="setup settings inbox">
+  <header>
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff7352"/><path d="M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z" fill="#1d1a20"/></svg>
+    <h1>Inbox</h1>
+    <button class="menu" type="button" popovertarget="site"><span>Inbox</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
+    <nav id="site" class="site" popover aria-label="Mga page">
+        <a href="./"><strong>Editor</strong><small>Ikaw ang mag-e-edit ng video</small></a>
+        <a href="live.html"><strong>Live editor</strong><small>Panoorin ang 9 na bot habang nag-e-edit</small></a>
+        <a href="office.html"><strong>Mga bot</strong><small>Opisina ng mga AI na gumagawa para sa iyo</small></a>
+        <a href="nodes.html"><strong>Nodes</strong><small>Pagkabitin ang mga hakbang ng video</small></a>
+        <a href="box.html"><strong>24/7</strong><small>Nag-e-edit kahit patay ang phone</small></a>
+        <a href="inbox.html" aria-current="page"><strong>Inbox</strong><small>Sumasagot sa comment at chat, nagpo-post ng video at larawan</small></a>
+        <a href="settings.html"><strong>Settings</strong><small>Auto pilot, mga account at karaniwang ayos</small></a>
+        <a href="setup.html"><strong>Setup</strong><small>Phone, computer at mga koneksiyon</small></a>
+    </nav>
+  </header>
+  <main>
+    <section class="field">
+      <div class="inner">
+        <div>
+          <h2>Ang bot ang sumasagot</h2>
+          <p id="summary">Mga comment sa Facebook at YouTube, chat sa Messenger, at pag-post ng video at larawan.</p>
+          <div class="actions" id="switches" hidden><button id="look" type="button">Tingnan ang bago</button><button id="stop" type="button">Itigil ang bot</button><a class="button" href="#posting">Mag-post</a></div>
+        </div>
+      </div>
+    </section>
+    <section class="inner">
+      <form id="login" class="panel" hidden>
+        <h2>Ilagay ang password</h2>
+        <label>Password ng editor <input id="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></label>
+        <button class="primary" type="submit">Buksan</button>
+        <p id="loginNote" role="status"></p>
+      </form>
+    </section>
+    <div class="inner desk-pair" id="work" hidden>
+      <section class="panel" id="messages" aria-labelledby="messagesTitle">
+        <h2 id="messagesTitle">Mga mensahe</h2>
+        <div class="filters" role="group" aria-label="Aling mga mensahe"><button type="button" data-show="wait" aria-pressed="true">Naghihintay</button><button type="button" data-show="sent" aria-pressed="false">Nasagot</button><button type="button" data-show="other" aria-pressed="false">Spam at nilaktawan</button></div>
+        <ul id="problems"></ul>
+        <ol id="list"></ol>
+        <p id="nothing"></p>
+        <p id="listNote" role="status"></p>
+      </section>
+      <div>
+        <form id="rules" class="panel">
+          <h2>Paano sasagot</h2>
+          <label>Comment sa Facebook <select data-way="facebook"><option value="off">Naka-off</option><option value="ask">Magsusulat, ako ang magpapadala</option><option value="auto">Kusang sasagot</option></select></label>
+          <label>Chat sa Messenger <select data-way="messenger"><option value="off">Naka-off</option><option value="ask">Magsusulat, ako ang magpapadala</option><option value="auto">Kusang sasagot</option></select></label>
+          <label>Comment sa YouTube <select data-way="youtube"><option value="off">Naka-off</option><option value="ask">Magsusulat, ako ang magpapadala</option><option value="auto">Kusang sasagot</option></select></label>
+          <p id="missing" hidden></p>
+          <label>Impormasyon na puwede niyang gamitin <textarea id="facts" rows="7" maxlength="4000" placeholder="Hal. Nag-eedit kami ng video. ₱500 bawat video, 2 araw bago matapos. Bukas 9 AM hanggang 6 PM. Mag-order sa Messenger."></textarea></label>
+          <p>Ito lang ang puwede niyang sabihing presyo, numero at link. Kapag wala rito ang sagot, ikaw ang tatanungin.</p>
+          <label>Paano siya magsalita? <input id="tone" maxlength="200" autocomplete="off" placeholder="Hal. masayahin, may po at opo"></label>
+          <label>Pinakamaraming kusang sagot bawat araw <select id="perDay"><option value="10">10</option><option value="20">20</option><option value="40">40</option><option value="100">100</option></select></label>
+          <button class="primary" type="submit">I-save</button>
+          <p id="rulesNote" role="status"></p>
+        </form>
+        <form id="posting" class="panel">
+          <h2>Mag-post</h2>
+          <button id="pick" type="button">Pumili ng video o mga larawan</button>
+          <input id="files" type="file" accept="video/*,image/*" multiple hidden>
+          <div id="shown"></div>
+          <label>Title <input id="title" maxlength="100" autocomplete="off"></label>
+          <label>Caption <textarea id="text" rows="4" maxlength="5000"></textarea></label>
+          <fieldset class="posts">
+            <legend>Saan ipo-post?</legend>
+            <label class="check"><input id="toFacebook" type="checkbox"> Facebook</label>
+            <label class="check"><input id="toYoutube" type="checkbox"> YouTube</label>
+            <label id="privacyPart" hidden>Sino ang makakakita sa YouTube? <select id="privacy"><option value="public">Lahat</option><option value="unlisted">May link lang</option><option value="private">Ako lang</option></select></label>
+            <p id="photoHint" hidden>Hindi tumatanggap ang YouTube ng larawan mula sa ibang site. Gagawin munang maikling video ang mga larawan mo.</p>
+          </fieldset>
+          <div class="actions"><button id="post" class="primary" type="submit">I-post ngayon</button><button id="postStop" type="button" hidden>Itigil</button></div>
+          <p id="postNote" role="status"></p>
+          <ul id="posted"></ul>
+        </form>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="inbox.js"></script>
+</body>
+</html>

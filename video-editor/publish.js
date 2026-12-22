@@ -12,15 +12,50 @@ const APPS = {
   tiktok: { name: 'TikTok', url: 'https://www.tiktok.com/upload', most: 2200 },
   share: { name: 'ibang app', most: 5000 },
 };
+// Asks for the six numbers of the authenticator app. Resolves to whether the owner got in.
+let proving = null;
+const prove = () => (proving ??= new Promise((resolve) => {
+  const box = Object.assign(make('dialog'), { id: 'secondDialog' });
+  const form = make('form');
+  const code = Object.assign(make('input'), { name: 'code', inputMode: 'text', autocomplete: 'one-time-code', maxLength: 20, required: true, autocapitalize: 'characters', spellcheck: false });
+  const label = make('label', '6 na numero mula sa authenticator app, o isang recovery code');
+  label.append(code);
+  const remember = Object.assign(make('input'), { type: 'checkbox' });
+  const keep = make('label', '', 'check');
+  keep.append(remember, ' Tandaan ang device na ito nang 30 araw');
+  const say = make('p', '', 'say bad');
+  say.setAttribute('role', 'alert');
+  const go = make('button', 'Pumasok', 'primary');
+  const actions = make('div', '', 'actions');
+  actions.append(go, button('Huwag muna', '', () => box.close()));
+  const title = make('h2', 'Ikaw ba ito?');
+  title.id = 'secondTitle';
+  box.setAttribute('aria-labelledby', title.id);
+  form.append(title, label, keep, say, actions);
+  box.append(form);
+  document.body.append(box);
+  let inside = false;
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    go.disabled = true;
+    say.textContent = '';
+    try { await askBox({ action: 'guardIn', code: code.value, remember: remember.checked }); inside = true; box.close(); } catch (error) { say.textContent = error.message; code.select(); }
+    go.disabled = false;
+  });
+  box.addEventListener('close', () => { box.remove(); proving = null; resolve(inside); });
+  box.showModal();
+  code.focus();
+}));
 export async function askBox(values, signal) {
-  const response = await fetch('/api/box', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD) || '') }, body: JSON.stringify(values) }).catch(() => { throw new Error('Hindi maabot ang server. I-check ang internet.'); });
+  const response = await fetch('/api/box', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD) || '') }, body: JSON.stringify(values) }).catch((error) => { throw error.name === 'AbortError' ? error : new Error('Hindi maabot ang server. I-check ang internet.'); });
   if (response.status === 401) sessionStorage.removeItem(PASSWORD);
   const body = await response.json().catch(() => ({}));
+  if (body.second && await prove()) return askBox(values, signal);
   if (!response.ok) throw new Error(body.error || `Nagka-error ang server (${response.status}).`);
   return body;
 }
 // from: { job, file } for a video of the cloud. Another one is sent up first and then has an id of its own.
-async function place(video, from, onSay) {
+export async function place(video, from, onSay = () => {}) {
   if (from) return from;
   const { id, url } = await askBox({ action: 'sendPost', size: video.size });
   await upload(url, new Blob([video], { type: 'video/mp4' }), (part) => onSay(`Ipinapadala ang video, ${Math.round(part * 100)}%`, part));

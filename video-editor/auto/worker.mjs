@@ -75,6 +75,9 @@ async function edit(job, folder) {
   return {};
 }
 
+// Comments and chat first, because they do not take long and people are waiting.
+await box('answerNow').then(({ sent, fresh, problems }) => { if (fresh || problems.length) console.log(`Mga sagot: ${fresh} bago, ${sent} naipadala.`, ...problems); }, (error) => console.error(`Mga sagot: ${error.message}`));
+
 let edited = 0;
 let failed = 0;
 for (let i = 0; i < Number(LIMIT); i++) {

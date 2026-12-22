@@ -1,6 +1,7 @@
 // The main settings: first values for every page, auto pilot, and the accounts for posting.
 import { readMine, saveMine } from './mine.js';
 import { askBox } from './publish.js';
+import { qrcode } from './vendor/qrcode.js';
 
 const $ = (id) => document.getElementById(id);
 const PASSWORD = 'editor-password';
@@ -88,20 +89,39 @@ let accounts = {};
 function showAccounts(now) {
   accounts = now;
   const state = (id, names) => { $(id).textContent = names.length ? `Nakakonekta: ${names.join(', ')}` : 'Hindi pa nakakonekta.'; $(id).classList.toggle('on', names.length > 0); };
-  state('youtubeState', now.youtube ? [now.youtube.name] : []);
-  state('metaState', [now.facebook && `Facebook (${now.facebook.name})`, now.instagram && `Instagram (${now.instagram.name})`].filter(Boolean));
+  const CAN = { post: 'mag-post', comments: 'sumagot sa comment', chat: 'sumagot sa Messenger' };
+  const may = (account) => { const list = account.can.map((c) => CAN[c]).filter(Boolean); return `${account.name}${list.length ? `: puwedeng ${list.join(', ')}` : ''}`; };
+  state('youtubeState', now.youtube ? [may(now.youtube)] : []);
+  state('metaState', [now.facebook && `Facebook (${may(now.facebook)})`, now.instagram && `Instagram (${now.instagram.name})`].filter(Boolean));
   for (const id of ['youtube', 'facebook', 'instagram']) $(`${id}End`).hidden = !now[id];
+  $('choicePart').hidden = !now.pages;
+  if (now.pages) $('choice').replaceChildren(...now.pages.map((p) => new Option(p.name, p.id)));
 }
 const loadAccounts = async () => showAccounts(await askBox({ action: 'accounts' }));
 const needPassword = () => { if (inside()) return false; $('login').hidden = false; $('login').scrollIntoView({ block: 'center' }); $('password').focus(); return true; };
-$('youtubeBack').value = `${location.origin}/oauth/youtube`;
-for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', () => { const field = $(b.dataset.copy); navigator.clipboard.writeText(field.value).then(() => tell('accountsNote', 'Nakopya na.'), () => field.select()); });
+for (const name of ['youtube', 'facebook']) $(`${name}Back`).value = `${location.origin}/oauth/${name}`;
+for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', () => { const field = $(b.dataset.copy); navigator.clipboard.writeText(field.value).then(() => { b.textContent = 'Nakopya na'; setTimeout(() => { b.textContent = 'Kopyahin'; }, 2000); }, () => field.select()); });
 $('youtubeGo').addEventListener('click', async () => {
   if (needPassword()) return;
   tell('accountsNote', 'Binubuksan ang Google…');
   try {
     const { url } = await askBox({ action: 'connectYoutube', id: $('youtubeId').value.trim(), key: $('youtubeKey').value.trim() });
     location.href = url;
+  } catch (error) { tell('accountsNote', error.message, true); }
+});
+$('facebookGo').addEventListener('click', async () => {
+  if (needPassword()) return;
+  tell('accountsNote', 'Binubuksan ang Facebook…');
+  try {
+    const { url } = await askBox({ action: 'connectFacebook', app: $('metaApp').value.trim(), key: $('metaKey').value.trim(), want: [...document.querySelectorAll('[data-allow]:checked')].map((b) => b.dataset.allow) });
+    location.href = url;
+  } catch (error) { tell('accountsNote', error.message, true); }
+});
+$('choiceGo').addEventListener('click', async () => {
+  try {
+    const { facebook } = await askBox({ action: 'choosePage', page: $('choice').value });
+    await loadAccounts();
+    tell('accountsNote', `Nakakonekta na ang ${facebook}. Buksan ang Inbox para ayusin ang pagsagot.`);
   } catch (error) { tell('accountsNote', error.message, true); }
 });
 $('metaGo').addEventListener('click', async () => {
@@ -130,6 +150,56 @@ for (const [id, name] of [['youtube', 'YouTube'], ['facebook', 'Facebook'], ['in
   });
 }
 
+/* ---------- security ---------- */
+
+let pending = '';
+async function showGuard() {
+  const { on, inside: proven, codes, log } = await askBox({ action: 'guardState' });
+  $('guardState').textContent = !on ? 'Naka-off. I-on ito bago ka mag-connect ng Facebook o YouTube.' : proven ? `Naka-on. ${codes} recovery code pa ang natitira.` : 'Naka-on. Hindi pa napapatunayan ang device na ito.';
+  $('guardState').classList.toggle('on', on);
+  $('guardStart').hidden = on || !$('guardSetup').hidden || !$('guardCodes').hidden;
+  $('guardEnter').hidden = !on || proven;
+  $('guardEnd').hidden = $('guardStop').hidden = !on || !proven;
+  $('guardLog').hidden = !log.length;
+  $('guardLog').querySelector('ul').replaceChildren(...log.map(({ at, text }) => Object.assign(document.createElement('li'), { textContent: `${new Date(at).toLocaleString('fil-PH', { dateStyle: 'medium', timeStyle: 'short' })}: ${text}` })));
+}
+const guard = (id, work) => $(id).addEventListener(id === 'guardSetup' ? 'submit' : 'click', async (event) => {
+  event.preventDefault();
+  tell('guardNote', '');
+  try { await work(); await showGuard(); } catch (error) { tell('guardNote', error.message, true); }
+});
+guard('guardStart', async () => {
+  const { secret, link, pending: given } = await askBox({ action: 'guardStart' });
+  pending = given;
+  const qr = qrcode(0, 'M');
+  qr.addData(link);
+  qr.make();
+  $('guardPicture').src = qr.createDataURL(6, 24);
+  $('guardLink').href = link;
+  $('guardKey').value = secret.match(/.{4}/g).join(' ');
+  $('guardSetup').hidden = false;
+  $('guardCode').value = '';
+});
+guard('guardSetup', async () => {
+  const { codes } = await askBox({ action: 'guardOn', code: $('guardCode').value, pending });
+  $('guardSetup').hidden = true;
+  $('guardPicture').removeAttribute('src');
+  $('guardKey').value = '';
+  $('guardList').textContent = codes.join('\n');
+  $('guardSave').href = URL.createObjectURL(new Blob([`Recovery codes ng Video Editor\n\n${codes.join('\n')}\n`], { type: 'text/plain' }));
+  $('guardCodes').hidden = false;
+  tell('guardNote', 'Naka-on na ang 2-step verification.');
+});
+$('guardCopy').addEventListener('click', () => navigator.clipboard.writeText($('guardList').textContent).then(() => tell('guardNote', 'Nakopya na ang mga code.'), () => tell('guardNote', 'Hindi makopya. I-download na lang.', true)));
+$('guardDone').addEventListener('click', () => { $('guardCodes').hidden = true; $('guardList').textContent = ''; URL.revokeObjectURL($('guardSave').href); tell('guardNote', ''); });
+// Asking for something that needs the second step opens the window for the code.
+guard('guardEnter', () => askBox({ action: 'replies' }));
+guard('guardEnd', async () => { if (confirm('I-logout ang lahat ng device, pati ito?')) { await askBox({ action: 'guardEnd' }); tell('guardNote', 'Naka-logout na ang lahat.'); } });
+guard('guardStop', async () => {
+  const code = prompt('Para i-off, ilagay ang 6 na numero o isang recovery code.');
+  if (code) { await askBox({ action: 'guardOff', code }); tell('guardNote', 'Naka-off na ang 2-step verification.'); }
+});
+
 /* ---------- password and state ---------- */
 
 async function loadHealth() {
@@ -147,7 +217,7 @@ async function open() {
     if (inside()) tell('pilotNote', error.message, true); else tell('loginNote', error.message, true);
     return;
   }
-  await Promise.all([loadAccounts().catch((error) => tell('accountsNote', error.message, true)), loadHealth().catch(() => {})]);
+  await Promise.all([loadAccounts().catch((error) => tell('accountsNote', error.message, true)), loadHealth().catch(() => {}), showGuard().catch((error) => tell('guardNote', error.message, true))]);
 }
 $('login').addEventListener('submit', (event) => {
   event.preventDefault();
@@ -157,5 +227,12 @@ $('login').addEventListener('submit', (event) => {
 });
 $('logout').addEventListener('click', () => { sessionStorage.removeItem(PASSWORD); location.hash = ''; location.reload(); });
 if (inside()) await open(); else $('login').hidden = false;
-const back = { '#youtube-ok': ['Nakakonekta na ang YouTube.', false], '#youtube-hindi': ['Hindi natuloy ang pag-connect sa YouTube. Tingnan ang Client ID, secret at redirect URI.', true] }[location.hash];
-if (back) { tell('accountsNote', ...back); $('accounts').scrollIntoView(); }
+const back = {
+  '#youtube-ok': ['Nakakonekta na ang YouTube.', false],
+  '#youtube-hindi': ['Hindi natuloy ang pag-connect sa YouTube. Tingnan ang Client ID, secret at redirect URI.', true],
+  '#facebook-ok': ['Nakakonekta na ang Facebook. Buksan ang Inbox para ayusin ang pagsagot.', false],
+  '#facebook-page': ['Marami kang Page. Pumili ng isa sa itaas.', false],
+  '#facebook-walang-page': ['Walang nakitang Facebook Page sa account na iyon. Dapat ikaw ang admin ng Page, at piliin mo ito habang nagla-login.', true],
+  '#facebook-hindi': ['Hindi natuloy ang login sa Facebook. Tingnan ang App ID, App secret at redirect URI.', true],
+}[location.hash];
+if (back) { tell('accountsNote', ...back); $(location.hash.startsWith('#facebook') ? 'metaPart' : 'accounts').scrollIntoView(); }

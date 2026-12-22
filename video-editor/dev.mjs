@@ -16,6 +16,9 @@ import { POST as motion } from './api/motion.js';
 
 const api = { '/api/transcribe': transcribe, '/api/speak': speak, '/api/translate': translate, '/api/post': post, '/api/edit': edit, '/api/pick': pick, '/api/box': box, '/mcp': box, '/api/story': story, '/api/picture': picture, '/api/voice': voice, '/api/motion': motion, '/api/script': script };
 
+// The same security headers as on Vercel, so that a page that breaks them breaks here too.
+const rules = JSON.parse(await readFile(new URL('vercel.json', import.meta.url))).headers.map(({ source, headers }) => [new RegExp(`^${source}$`), Object.fromEntries(headers.map(({ key, value }) => [key, value]))]);
+const headersFor = (path) => Object.assign({}, ...rules.filter(([source]) => source.test(path)).map(([, headers]) => headers));
 const types = { js: 'text/javascript', css: 'text/css', png: 'image/png', webp: 'image/webp', webmanifest: 'application/manifest+json', tflite: 'application/octet-stream' };
 const port = Number(process.env.PORT) || 3000;
 
@@ -33,7 +36,7 @@ createServer(async (req, res) => {
     const name = url.pathname === '/' ? 'index.html' : url.pathname.match(/^\/((?:(?:vendor|art)\/)?[\w-]+\.(?:html|js|css|png|webp|webmanifest|tflite))$/)?.[1];
     const body = name && await readFile(new URL(name, import.meta.url)).catch(() => null);
     if (!body) return res.writeHead(404).end('Not found');
-    res.writeHead(200, { 'content-type': types[name.split('.').pop()] || 'text/html; charset=utf-8' }).end(body);
+    res.writeHead(200, { ...headersFor(url.pathname), 'content-type': types[name.split('.').pop()] || 'text/html; charset=utf-8' }).end(body);
   } catch (error) {
     console.error(error);
     if (!res.headersSent) res.writeHead(500);

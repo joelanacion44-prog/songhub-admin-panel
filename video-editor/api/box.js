@@ -8,9 +8,11 @@ import { LOOKS } from '../plan.js';
 import { SHORT_LENGTHS } from '../shorts.js';
 import { connectorKey, mcp } from './_mcp.js';
 import { oauth, oauthPart } from './_oauth.js';
+import { guardActions, note, OPEN, unproven } from './_guard.js';
 import { isDue, loadPilot, nextVideo, readPilot, savePilot } from './_pilot.js';
+import { answerNow, clearReplies, replies, replyCount, saveReplies, sendReply, skipReply, stopReplies } from './_reply.js';
 import { denied, fail } from './_shared.js';
-import { accounts, connectMeta, connectYoutube, DIRECT, forget, Problem, publish, youtubeBack } from './_social.js';
+import { accounts, choosePage, connectFacebook, connectMeta, connectYoutube, DIRECT, facebookBack, forget, Problem, publish, publishPhotos, youtubeBack } from './_social.js';
 import { trends } from './_trend.js';
 
 const DAYS = 7;
@@ -102,6 +104,11 @@ function pathOf({ post, job, file = 'video.mp4' }) {
   throw new Problem('Hindi tama ang video.');
 }
 const waiting = (job) => job.in && !job.done && !job.failed;
+
+const MAX_PHOTOS = 10;
+const PHOTO_BYTES = 8 * 1024 * 1024;
+const photoPath = (id, n) => `post/${id}-${n}.jpg`;
+const PRIVATE = { headers: { 'cache-control': 'no-store' } };
 
 const actions = {
   // Phone: asks for a place to send a video to.
@@ -232,13 +239,30 @@ Object.assign(actions, {
   },
   accounts: async () => Response.json(await accounts()),
   connectYoutube: async (values, request) => Response.json(await connectYoutube(request, values)),
-  connectMeta: async (values) => Response.json(await connectMeta(values)),
-  async forget({ platform }) { await forget(platform); return Response.json({}); },
+  connectFacebook: async (values, request) => Response.json(await connectFacebook(request, values)),
+  async connectMeta(values) { const made = await connectMeta(values); if (made.facebook) await note(`Na-connect ang Facebook Page na ${made.facebook}`); return Response.json(made); },
+  async choosePage(values) { const made = await choosePage(values); await note(`Na-connect ang Facebook Page na ${made.facebook}`); return Response.json(made); },
+  async forget({ platform }) {
+    await forget(platform);
+    await Promise.all([note(`Tinanggal ang ${platform}`), clearReplies({ facebook: ['facebook', 'messenger'], youtube: ['youtube'] }[platform] || [])]);
+    return Response.json({});
+  },
   // A video of a page that has to be posted; it stays for two days.
   async sendPost({ size }) {
     if (!Number.isFinite(size) || size <= 0 || size > MAX_BYTES) return fail(413, 'Hanggang 300 MB lang ang puwedeng i-post.');
     const id = randomBytes(9).toString('hex');
     return Response.json({ id, url: await sign('put', `post/${id}.mp4`, { maximumSizeInBytes: MAX_BYTES, allowedContentTypes: ['video/*'], ttlDays: 2 }) });
+  },
+  // Photos of a page, all JPEG; the page makes them small enough and leaves out where they were taken.
+  async sendPhotos({ sizes }) {
+    if (!Array.isArray(sizes) || !sizes.length || sizes.length > MAX_PHOTOS || !sizes.every((n) => Number.isFinite(n) && n > 0 && n <= PHOTO_BYTES)) return fail(413, `Hanggang ${MAX_PHOTOS} larawan lang sa isang post.`);
+    const id = randomBytes(9).toString('hex');
+    return Response.json({ id, urls: await Promise.all(sizes.map((_, n) => sign('put', photoPath(id, n), { maximumSizeInBytes: PHOTO_BYTES, allowedContentTypes: ['image/jpeg'], ttlDays: 2 }))) });
+  },
+  async postPhotos({ post, count, text }) {
+    if (!PLAN.test(post) || !Number.isInteger(count) || count < 1 || count > MAX_PHOTOS) return fail(400, 'Hindi tama ang mga larawan.');
+    const links = await Promise.all(Array.from({ length: count }, (_, n) => sign('get', photoPath(post, n))));
+    return Response.json(await publishPhotos({ links, text }));
   },
   link: async (from) => Response.json({ url: await sign('get', pathOf(from)) }),
   async post({ platform, title, text, privacy, draft, again, ...from }) {
@@ -251,20 +275,39 @@ Object.assign(actions, {
   },
 });
 
+Object.assign(actions, guardActions, {
+  /* ---------- comments and chat ---------- */
+  replies: async () => Response.json(await replies(), PRIVATE),
+  replyRun: async (_, request) => { const { problems } = await answerNow(request); return Response.json({ ...await replies(), problems }, PRIVATE); },
+  // Worker and office: only numbers, no messages.
+  answerNow: async (_, request) => Response.json(await answerNow(request)),
+  replyCount: async () => Response.json(await replyCount()),
+  async replySave(values) {
+    const turned = await saveReplies(values);
+    if (turned.length) await note(`Kusang sasagot sa ${turned.join(', ')}`);
+    return Response.json(await replies(), PRIVATE);
+  },
+  async replyStop({ stop }) { await stopReplies(stop === true); await note(stop === true ? 'Itinigil ang bot sa mga comment at chat' : 'Pinatuloy ang bot sa mga comment at chat'); return Response.json(await replies(), PRIVATE); },
+  async replySend(values) { await sendReply(values); return Response.json({}); },
+  async replySkip(values) { await skipReply(values); return Response.json({}); },
+  async replyClear() { await clearReplies(); return Response.json(await replies(), PRIVATE); },
+});
+
 const forChat = {
   savePlan: (id, plan) => put(`plan/${id}.json`, JSON.stringify(plan), { access: 'private', contentType: 'application/json', ttlDays: DAYS }),
   videos: async () => (await (await actions.list()).json()).jobs,
 };
 
+const BACK = { youtube: youtubeBack, facebook: facebookBack };
 // The sign-in for chat apps shares this function, because Vercel's free plan allows 12.
 export function GET(request) {
   const part = oauthPart(new URL(request.url));
-  if (part === 'youtube') return youtubeBack(request);
+  if (Object.hasOwn(BACK, part)) return BACK[part](request);
   return part ? oauth(request, part) : new Response(null, { status: 405, headers: { allow: 'POST' } });
 }
 export async function POST(request) {
   const part = oauthPart(new URL(request.url));
-  if (part === 'youtube') return new Response(null, { status: 405, headers: { allow: 'GET' } });
+  if (Object.hasOwn(BACK, part)) return new Response(null, { status: 405, headers: { allow: 'GET' } });
   if (part) return oauth(request, part);
   if (new URL(request.url).searchParams.has('mcp') || new URL(request.url).pathname === '/mcp') return mcp(request, forChat);
   const refusal = denied(request);
@@ -272,9 +315,11 @@ export async function POST(request) {
   const body = await request.json().catch(() => null) ?? {};
   if (!Object.hasOwn(actions, body.action)) return fail(400, 'Hindi tama ang hiling.');
   try {
-    return await actions[body.action](body, request);
+    const missing = OPEN.has(body.action) ? null : await unproven(request);
+    return missing || await actions[body.action](body, request);
   } catch (error) {
     if (error instanceof Problem) return fail(422, error.message);
+    if (error?.name === 'TimeoutError') return fail(504, 'Matagal sumagot ang kabila. Subukan ulit.');
     console.error('Box error', body.action, error);
     return fail(502, 'May problema sa lalagyan ng video. Subukan ulit.');
   }

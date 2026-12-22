@@ -8,6 +8,7 @@ import { BOT_OF, listen } from './live.js';
 import { createGenerator } from './generator.js';
 import { preset } from './mine.js';
 import { PLATFORMS, postFor } from './seo.js';
+import { askBox } from './publish.js';
 import { addPost, calendarFile, calendarLink, fieldTime, isDone, loadPosts, savePosts, soon } from './schedule.js';
 import * as store from './store.js';
 import { editVideo, reviseVideo, upload } from './studio.js';
@@ -744,18 +745,7 @@ $('sendNight').addEventListener('click', async () => {
   if (!problem) refreshNight();
   return undefined;
 });
-async function askBox(values) {
-  const response = await fetch('/api/box', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD) || '') },
-    body: JSON.stringify(values),
-  }).catch(() => { throw new Error('Hindi maabot ang server. I-check ang internet.'); });
-  const result = await response.json().catch(() => ({}));
-  if (response.status === 401) sessionStorage.removeItem(PASSWORD);
-  if (!response.ok) throw new Error(result.error || `Nagka-error ang server (${response.status}).`);
-  return result;
-}
-
+let inbox = null; // of the bots that answer: { comment, dm, today, on }
 function renderBots() {
   const posts = loadPosts();
   const waiting = posts.filter((p) => !isDone(p));
@@ -768,7 +758,8 @@ function renderBots() {
     ...Object.fromEntries(['seo', 'broll'].filter((id) => office.results[id]).map((id) => [id, [`Huling gawa: ${when(office.results[id].at)}`, true]])),
     schedule: waiting.length > 0 && [`${waiting.length} naghihintay. Susunod: ${when(waiting[0].at)}`, true],
   };
-  const text = Object.entries(WRITERS).map(([id, b]) => [id, b.name, office.results[id] ? `Huling gawa: ${when(office.results[id].at)}` : b.about, `#${id}`, Boolean(office.results[id])]);
+  const answering = (id) => inbox?.on && Object.hasOwn(inbox, id) && [id, WRITERS[id].name, inbox[id] ? `${inbox[id]} naghihintay ng OK mo` : `Nakabantay. ${inbox.today} nasagot ngayong araw.`, 'inbox.html', true];
+  const text = Object.entries(WRITERS).map(([id, b]) => answering(id) || [id, b.name, office.results[id] ? `Huling gawa: ${when(office.results[id].at)}` : b.about, `#${id}`, Boolean(office.results[id])]);
   const inEditor = (...ids) => ids.map((id) => [id, EDITOR_BOTS[id][0], state[id]?.[0] || EDITOR_BOTS[id][1], id === 'schedule' && !has ? '#manual' : open(id), Boolean(state[id])]);
   const groups = [
     ['Nagsusulat', 'write', text],
@@ -887,6 +878,7 @@ setInterval(() => { if (!document.hidden && !$('queue').contains(document.active
 
 async function refreshNight() {
   if (!sessionStorage.getItem(PASSWORD)) return;
+  inbox = await askBox({ action: 'replyCount' }).catch(() => inbox);
   const { jobs } = await askBox({ action: 'list' }).catch(() => ({}));
   if (!jobs) return;
   const count = (...names) => jobs.filter((j) => names.includes(j.status)).length;
@@ -898,7 +890,7 @@ async function refreshNight() {
   renderBots();
 }
 refreshNight();
-setInterval(() => { if (waitingNight && !document.hidden) refreshNight(); }, 90000);
+setInterval(() => { if ((waitingNight || inbox?.on) && !document.hidden) refreshNight(); }, 90000);
 
 /* ---------- the node page at work ---------- */
 

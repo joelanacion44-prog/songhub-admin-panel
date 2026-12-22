@@ -3,6 +3,20 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 const digest = (s) => createHash('sha256').update(s).digest();
 export const fail = (status, error) => Response.json({ error }, { status });
 
+// Guessing the password is slowed down: after ten wrong ones an address has to wait. Every copy of the server counts for itself.
+const WRONG = new Map();
+const TRIES = 10;
+const PAUSE = 10 * 60e3;
+function guessing(request, wrong) {
+  const from = request.headers.get('x-real-ip') || request.headers.get('x-forwarded-for')?.split(',')[0].trim();
+  if (!from) return false;
+  const now = Date.now();
+  for (const [ip, { until }] of WRONG) if (until < now) WRONG.delete(ip);
+  const { count = 0 } = WRONG.get(from) || {};
+  if (wrong) WRONG.set(from, { count: count + 1, until: now + PAUSE });
+  return count >= TRIES;
+}
+
 // Returns an error response, or null when the request may continue.
 // Without this check anyone who finds the site could spend the owner's Groq quota.
 export function denied(request) {
@@ -12,7 +26,9 @@ export function denied(request) {
   }
   const wanted = EDITOR_PASSWORD.trim();
   const { given, scheme } = passwordIn(request.headers);
+  if (guessing(request)) return fail(429, 'Maraming maling password. Maghintay ng 10 minuto.');
   if (timingSafeEqual(digest(given), digest(wanted))) return null;
+  guessing(request, true);
   // Says what kind of mismatch it is, never the password itself.
   if (scheme !== 'browser') console.warn('Worker login refused', JSON.stringify({ scheme, empty: !given, placeholder: given === 'proxy-injected', onlyCaseDiffers: given.toLowerCase() === wanted.toLowerCase(), ...hints(given, wanted) }));
   return fail(401, 'Mali ang password.');

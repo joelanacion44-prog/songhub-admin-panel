@@ -22,6 +22,7 @@
         <a href="office.html"><strong>Mga bot</strong><small>Opisina ng mga AI na gumagawa para sa iyo</small></a>
         <a href="nodes.html"><strong>Nodes</strong><small>Pagkabitin ang mga hakbang ng video</small></a>
         <a href="box.html"><strong>24/7</strong><small>Nag-e-edit kahit patay ang phone</small></a>
+        <a href="inbox.html"><strong>Inbox</strong><small>Sumasagot sa comment at chat, nagpo-post ng video at larawan</small></a>
         <a href="settings.html" aria-current="page"><strong>Settings</strong><small>Auto pilot, mga account at karaniwang ayos</small></a>
         <a href="setup.html"><strong>Setup</strong><small>Phone, computer at mga koneksiyon</small></a>
     </nav>
@@ -31,7 +32,7 @@
       <div class="inner">
         <h2>Isang lugar para sa lahat ng ayos</h2>
         <p>Dito ang auto pilot, mga account mo, at ang karaniwang gusto mo sa bawat video.</p>
-        <nav class="jump" aria-label="Mga bahagi"><a href="#mine">Karaniwang ayos</a><a href="#pilot">Auto pilot</a><a href="#accounts">Mga account</a><a href="#device">Device at koneksiyon</a></nav>
+        <nav class="jump" aria-label="Mga bahagi"><a href="#mine">Karaniwang ayos</a><a href="#pilot">Auto pilot</a><a href="#accounts">Mga account</a><a href="#security">Seguridad</a><a href="#device">Device at koneksiyon</a></nav>
       </div>
     </section>
     <section class="inner">
@@ -110,31 +111,69 @@
             <h3>YouTube, diretso</h3>
             <p class="state" id="youtubeState">Ilagay muna ang password.</p>
             <details><summary>Paano i-connect</summary>
-              <ol><li>Sa <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud</a>, gumawa ng project at i-on ang <b>YouTube Data API v3</b>.</li><li>Gumawa ng <b>OAuth client</b> na <b>Web application</b>.</li><li>I-paste ito sa <b>Authorized redirect URIs</b>: <input id="youtubeBack" readonly aria-label="Redirect URI"><button type="button" data-copy="youtubeBack">Kopyahin</button></li><li>Sa <b>Audience</b>, idagdag ang email mo sa <b>Test users</b>.</li><li>I-paste dito ang Client ID at Client secret.</li></ol>
+              <ol><li>Sa <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud</a>, gumawa ng project at i-on ang <b>YouTube Data API v3</b>.</li><li>Gumawa ng <b>OAuth client</b> na <b>Web application</b>.</li><li>I-paste ito sa <b>Authorized redirect URIs</b>: <input id="youtubeBack" readonly aria-label="Redirect URI"><button type="button" data-copy="youtubeBack">Kopyahin</button></li><li>Sa <b>Audience</b>, pindutin ang <b>Publish app</b>. Kung Testing lang ito, paso ang login pagkalipas ng 7 araw.</li><li>I-paste dito ang Client ID at Client secret.</li></ol>
               <label>Client ID <input id="youtubeId" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
               <label>Client secret <input id="youtubeKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
               <button id="youtubeGo" class="primary" type="button">Mag-login sa Google</button>
-              <p>Hangga't hindi nasusuri ng Google ang project mo, <b>private</b> ang lahat ng video na dadaan dito, at paso ang login pagkalipas ng 7 araw. Mas mabuti muna ang paraan ni Claude.</p>
+              <p>Lalabas ang “Google hasn’t verified this app” dahil ikaw ang gumawa ng app. Hangga't hindi ito nasusuri ng Google, <b>private</b> ang lahat ng video na ia-upload dito. Gumagana pa rin ang pagsagot sa comment.</p>
             </details>
             <button id="youtubeEnd" type="button" hidden>Tanggalin ang YouTube</button>
           </div>
           <div id="metaPart">
             <h3>Facebook at Instagram, diretso</h3>
             <p class="state" id="metaState">Ilagay muna ang password.</p>
-            <details><summary>Paano i-connect</summary>
-              <ol><li>Kailangan ng Facebook <b>Page</b>. Para sa Instagram, dapat professional account ito na naka-link sa Page.</li><li>Gumawa ng app sa <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">Meta for Developers</a>.</li><li>Sa <a href="https://developers.facebook.com/tools/explorer" target="_blank" rel="noopener">Graph API Explorer</a>, piliin ang app at idagdag ang <b>pages_show_list</b>, <b>pages_read_engagement</b>, <b>pages_manage_posts</b>, <b>instagram_basic</b> at <b>instagram_content_publish</b>.</li><li>Pindutin ang <b>Generate Access Token</b> at i-paste dito.</li></ol>
-              <label>Access token <input id="metaToken" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+            <label id="choicePart" hidden>Aling Page ang gagamitin? <select id="choice"></select><button id="choiceGo" class="primary" type="button">Gamitin ang Page na ito</button></label>
+            <details id="metaHow"><summary>Paano mag-login</summary>
+              <p>Kailangan mo ng Facebook <b>Page</b> na ikaw ang admin. Hindi puwede ang personal na profile.</p>
+              <ol>
+                <li>Buksan ang <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">Meta for Developers</a>, mag-login, at gumawa ng app. Piliin ang tungkol sa <b>Page</b> at <b>Messenger</b>.</li>
+                <li>Sa <b>Facebook Login</b>, <b>Settings</b>, i-paste ito sa <b>Valid OAuth Redirect URIs</b>: <input id="facebookBack" readonly aria-label="Redirect URI ng Facebook"><button type="button" data-copy="facebookBack">Kopyahin</button></li>
+                <li>Sa <b>App settings</b>, <b>Basic</b>, kopyahin ang <b>App ID</b> at <b>App secret</b> at i-paste dito.</li>
+              </ol>
               <label>App ID <input id="metaApp" inputmode="numeric" autocomplete="off"></label>
               <label>App secret <input id="metaKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-              <label id="metaPages" hidden>Aling Page? <select id="metaPage"></select></label>
-              <button id="metaGo" class="primary" type="button">I-connect</button>
-              <p>Kapag walang App ID at App secret, ilang oras lang gagana ang token.</p>
+              <fieldset class="allow">
+                <legend>Ano ang papayagan mo?</legend>
+                <label class="check"><input type="checkbox" data-allow="post" checked> Mag-post ng video at larawan</label>
+                <label class="check"><input type="checkbox" data-allow="comments" checked> Sumagot sa mga comment</label>
+                <label class="check"><input type="checkbox" data-allow="chat" checked> Sumagot sa Messenger</label>
+                <label class="check"><input type="checkbox" data-allow="instagram"> Mag-post sa Instagram</label>
+              </fieldset>
+              <button id="facebookGo" class="primary" type="button">Mag-login sa Facebook</button>
+              <p>Sa Facebook ka mismo magla-login. Hindi nakikita ng site na ito ang password mo sa Facebook.</p>
+              <details><summary>Ayaw gumana? Gumamit ng token</summary>
+                <ol><li>Buksan ang <a href="https://developers.facebook.com/tools/explorer" target="_blank" rel="noopener">Graph API Explorer</a> at piliin ang app mo.</li><li>Idagdag ang <b>pages_show_list</b>, <b>pages_read_engagement</b>, <b>pages_manage_posts</b>, <b>pages_read_user_content</b>, <b>pages_manage_engagement</b> at <b>pages_messaging</b>.</li><li>Pindutin ang <b>Generate Access Token</b> at i-paste dito. Ilagay din ang App ID at App secret sa itaas, kundi ilang oras lang ito gagana.</li></ol>
+                <label>Access token <input id="metaToken" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+                <label id="metaPages" hidden>Aling Page? <select id="metaPage"></select></label>
+                <button id="metaGo" type="button">I-connect ang token</button>
+              </details>
             </details>
             <div class="actions"><button id="facebookEnd" type="button" hidden>Tanggalin ang Facebook</button><button id="instagramEnd" type="button" hidden>Tanggalin ang Instagram</button></div>
           </div>
         </div>
         <p id="accountsNote" role="status"></p>
         <p>Naka-encrypt ang mga token sa pribadong storage mo. Kapag pinalitan mo ang password ng editor, i-connect ulit ang mga ito.</p>
+        <p>Ang mga sagot sa comment at chat ay nasa <a href="inbox.html">Inbox</a>.</p>
+      </div>
+      <div id="security" class="panel">
+        <h2>Seguridad</h2>
+        <p>Sa 2-step verification, hindi sapat ang password para makapag-post, makasagot, makabasa ng chat o makagalaw ng account. Kailangan din ang 6 na numero sa phone mo.</p>
+        <p class="state" id="guardState">Ilagay muna ang password.</p>
+        <div class="actions"><button id="guardStart" class="primary" type="button" hidden>I-on ang 2-step verification</button><button id="guardEnter" type="button" hidden>Ilagay ang code</button><button id="guardEnd" type="button" hidden>I-logout ang lahat ng device</button><button id="guardStop" type="button" hidden>I-off</button></div>
+        <form id="guardSetup" hidden>
+          <ol><li>Mag-install ng <b>Google Authenticator</b> o ibang authenticator app sa phone.</li><li>I-scan ang QR code. Kung nasa phone ka na, pindutin ang <a id="guardLink">Buksan sa authenticator</a>, o i-type ang key: <input id="guardKey" readonly aria-label="Key para sa authenticator"><button type="button" data-copy="guardKey">Kopyahin</button></li><li>I-type ang 6 na numerong lalabas sa app.</li></ol>
+          <img id="guardPicture" alt="QR code para sa authenticator app" width="220" height="220">
+          <label>6 na numero <input id="guardCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
+          <button class="primary" type="submit">Tapusin</button>
+        </form>
+        <div id="guardCodes" hidden>
+          <h3>Itago ang mga recovery code</h3>
+          <p>Gamitin ang isa kapag nawala ang phone mo. Isang beses lang gagana ang bawat isa, at ngayon lang ito ipapakita.</p>
+          <pre id="guardList"></pre>
+          <div class="actions"><button id="guardCopy" type="button">Kopyahin</button><a id="guardSave" class="button" download="recovery-codes.txt">I-download</a><button id="guardDone" class="primary" type="button">Naitago ko na</button></div>
+        </div>
+        <p id="guardNote" role="status"></p>
+        <details id="guardLog" hidden><summary>Mga huling nangyari</summary><ul></ul></details>
       </div>
       <div id="device" class="panel">
         <h2>Device at koneksiyon</h2>

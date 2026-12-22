@@ -7,7 +7,7 @@ const MINUTE = 60;
 const LIFE = { code: 2 * MINUTE, access: 60 * MINUTE, refresh: 60 * 24 * 60 * MINUTE, state: 15 * MINUTE };
 // Only these places may receive a code, so that a link made by somebody else cannot catch one.
 const APPS = { 'chatgpt.com': 'ChatGPT', 'chat.openai.com': 'ChatGPT', 'claude.ai': 'Claude', 'claude.com': 'Claude' };
-const PATHS = { 'oauth-protected-resource': 'resource', 'oauth-authorization-server': 'server', register: 'register', authorize: 'authorize', token: 'token', youtube: 'youtube' };
+const PATHS = { 'oauth-protected-resource': 'resource', 'oauth-authorization-server': 'server', register: 'register', authorize: 'authorize', token: 'token', youtube: 'youtube', facebook: 'facebook' };
 
 const mark = (text) => createHmac('sha256', process.env.EDITOR_PASSWORD.trim()).update(`oauth-1.${text}`).digest('base64url');
 const now = () => Math.floor(Date.now() / 1000);
@@ -22,9 +22,9 @@ function unseal(kind, given) {
   return data.kind === kind && !(data.exp < now()) ? data : null;
 }
 export const validToken = (given) => Boolean(unseal('access', given));
-// Goes to Google and back, to know that the owner started it here.
-export const sealState = () => seal('state');
-export const validState = (given) => Boolean(unseal('state', given));
+// Goes to Google or Facebook and back, to know that the owner started it here.
+export const sealState = (to) => seal('state', { to });
+export const validState = (given, to) => unseal('state', given)?.to === to;
 export const originOf = (request) => (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : new URL(request.url).origin);
 // Which part of the sign-in a request is for; the rewrites in vercel.json give the name.
 export function oauthPart(url) {
