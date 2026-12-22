@@ -1,4 +1,4 @@
-import { groupWords, setText, setRange, captionAt, encodeWav, splitPoints } from './captions.js';
+import { groupWords, setText, setRange, captionAt, encodeWav, splitPoints, splitScript } from './captions.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('canvas');
@@ -11,6 +11,8 @@ let file = null;
 let captions = [];
 let audio = null;
 let recorder = null;
+let voice = null; // { buffer, start }
+let voiceNode = null;
 let busy = false;
 let current = -1;
 let downloadUrl = null;
@@ -119,8 +121,11 @@ function setupAudio() {
     limiter.attack.value = 0.002;
     const speakers = context.createGain();
     context.createMediaElementSource(video).connect(gain).connect(limiter).connect(speakers).connect(context.destination);
-    audio = { context, gain, limiter, speakers };
+    const voiceGain = context.createGain();
+    voiceGain.connect(limiter);
+    audio = { context, gain, limiter, speakers, voiceGain };
   }
+  audio.voiceGain.gain.value = Number($('voiceVolume').value) / 100;
   audio.gain.gain.value = Number($('volume').value) / 100;
   return audio.context.resume();
 }
@@ -145,6 +150,7 @@ video.addEventListener('loadedmetadata', () => {
   $('from').value = 0;
   $('to').value = video.duration.toFixed(1);
   resizeCanvas();
+  removeVoice();
   captions = [];
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey()) || '[]');
@@ -166,9 +172,205 @@ $('play').addEventListener('click', async () => {
 });
 $('seek').addEventListener('input', () => { video.currentTime = Number($('seek').value); });
 $('aspect').addEventListener('change', resizeCanvas);
-$('volume').addEventListener('input', () => {
-  $('volumeText').textContent = `${$('volume').value}%`;
-  if (audio) audio.gain.gain.value = Number($('volume').value) / 100;
+function setVolume(percent) {
+  $('volume').value = percent;
+  $('volumeText').textContent = `${percent}%`;
+  if (audio) audio.gain.gain.value = percent / 100;
+}
+$('volume').addEventListener('input', () => setVolume(Number($('volume').value)));
+
+/* ---------- server ---------- */
+
+function passwordReady() {
+  if ($('password').value) return true;
+  $('password').focus();
+  status('Ilagay muna ang password ng editor.', true);
+  return false;
+}
+
+async function api(path, type, body) {
+  const response = await fetch(`/api/${path}`, {
+    method: 'POST',
+    headers: { 'content-type': type, 'x-editor-password': encodeURIComponent($('password').value) },
+    body,
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(result.error || `Nagka-error ang server (${response.status}).`);
+  }
+  sessionStorage.setItem('editor-password', $('password').value);
+  return response;
+}
+
+function showError(error) {
+  console.warn(error);
+  status(error instanceof TypeError ? 'Hindi maabot ang server. I-check ang internet.' : error.message, true);
+}
+
+/* ---------- voiceover ---------- */
+
+function stopVoice() {
+  voiceNode?.stop();
+  voiceNode?.disconnect();
+  voiceNode = null;
+}
+
+// Audio nodes cannot be paused, so start a new one at the right offset on every play or seek.
+function startVoice() {
+  stopVoice();
+  if (!voice || !audio || video.paused) return;
+  const offset = video.currentTime - voice.start;
+  if (offset >= voice.buffer.duration) return;
+  voiceNode = audio.context.createBufferSource();
+  voiceNode.buffer = voice.buffer;
+  voiceNode.connect(audio.voiceGain);
+  voiceNode.start(audio.context.currentTime + Math.max(0, -offset), Math.max(0, offset));
+}
+video.addEventListener('playing', startVoice);
+video.addEventListener('seeked', startVoice);
+for (const type of ['pause', 'seeking', 'waiting']) video.addEventListener(type, stopVoice);
+
+function setVoice(buffer, start, name) {
+  // Lower the original once so the voiceover is easy to hear; the slider still overrides it.
+  if (!voice) setVolume(20);
+  voice = { buffer, start };
+  $('voiceName').textContent = `${name} (${buffer.duration.toFixed(1)} segundo)`;
+  $('voiceStart').value = Number(start.toFixed(2));
+  $('voiceInfo').hidden = false;
+  $('source').options[1].disabled = false;
+  $('source').value = 'voice';
+  startVoice();
+  const extra = start + buffer.duration - video.duration;
+  status(extra > 0.3
+    ? `Naidagdag ang voiceover, pero sobra ito ng ${extra.toFixed(1)} segundo sa video at mapuputol sa dulo.`
+    : 'Naidagdag ang voiceover. Hininaan ang original na tunog; puwede itong baguhin sa "Trim at volume".');
+}
+
+function removeVoice() {
+  stopVoice();
+  if (voice) setVolume(100);
+  voice = null;
+  $('voiceInfo').hidden = true;
+  $('source').value = 'video';
+  $('source').options[1].disabled = true;
+}
+
+$('removeVoice').addEventListener('click', () => { removeVoice(); status('Inalis ang voiceover.'); });
+$('voiceStart').addEventListener('change', () => {
+  voice.start = Math.max(0, Number($('voiceStart').value) || 0);
+  $('voiceStart').value = voice.start;
+  startVoice();
+});
+$('voiceVolume').addEventListener('input', () => {
+  $('voiceVolumeText').textContent = `${$('voiceVolume').value}%`;
+  if (audio) audio.voiceGain.gain.value = Number($('voiceVolume').value) / 100;
+});
+
+$('uploadVoice').addEventListener('click', () => $('voiceFile').click());
+$('voiceFile').addEventListener('change', async () => {
+  const picked = $('voiceFile').files[0];
+  $('voiceFile').value = '';
+  if (!picked || busy) return;
+  video.pause();
+  setBusy(true);
+  $('export').disabled = true;
+  try {
+    await setupAudio();
+    const buffer = await audio.context.decodeAudioData(await picked.arrayBuffer());
+    setVoice(buffer, trimStart(), picked.name);
+  } catch (error) {
+    console.warn(error);
+    status('Hindi mabasa ang audio file na ito. Subukan ang MP3, M4A o WAV.', true);
+  } finally {
+    setBusy(false);
+    $('export').disabled = false;
+  }
+});
+
+$('record').addEventListener('click', async () => {
+  if (busy) return;
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return status('Hindi kaya ng browser na ito ang mag-record.', true);
+  video.pause();
+  setBusy(true);
+  $('export').disabled = true;
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    await setupAudio();
+    if (video.currentTime < trimStart() || video.currentTime >= trimEnd() - 0.2) {
+      await new Promise((resolve) => {
+        video.addEventListener('seeked', resolve, { once: true });
+        video.currentTime = trimStart();
+      });
+    }
+    // Silence the speakers so the microphone does not pick up the video.
+    audio.speakers.gain.value = 0;
+    const start = video.currentTime;
+    const chunks = [];
+    const mic = new MediaRecorder(stream);
+    mic.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    const stopped = new Promise((resolve) => { mic.onstop = resolve; });
+    const stop = () => { if (mic.state !== 'inactive') mic.stop(); };
+    video.addEventListener('pause', stop, { once: true });
+    $('stopRecord').hidden = false;
+    $('play').hidden = true;
+    mic.start();
+    try {
+      await video.play();
+      status('Nagre-record… Magsalita na.');
+      await stopped;
+    } finally {
+      video.removeEventListener('pause', stop);
+      stop();
+    }
+    const buffer = await audio.context.decodeAudioData(await new Blob(chunks, { type: mic.mimeType }).arrayBuffer());
+    setVoice(buffer, start, 'Recording');
+  } catch (error) {
+    console.warn(error);
+    status(error.name === 'NotAllowedError'
+      ? 'Hindi pinayagan ang mikropono. Payagan ito sa settings ng browser.'
+      : 'Hindi natuloy ang recording. I-check ang mikropono at subukan ulit.', true);
+  } finally {
+    stream?.getTracks().forEach((t) => t.stop());
+    if (audio) audio.speakers.gain.value = 1;
+    $('stopRecord').hidden = true;
+    $('play').hidden = false;
+    setBusy(false);
+    $('export').disabled = false;
+  }
+});
+$('stopRecord').addEventListener('click', () => video.pause());
+
+$('speak').addEventListener('click', async () => {
+  const pieces = splitScript($('script').value);
+  if (!pieces.length) return status('Isulat muna ang script ng AI voice.', true);
+  if (!passwordReady()) return;
+  video.pause();
+  setBusy(true);
+  $('export').disabled = true;
+  try {
+    await setupAudio();
+    const parts = [];
+    for (const [i, text] of pieces.entries()) {
+      status(`Ginagawa ang AI voice… (${i + 1} sa ${pieces.length})`);
+      const response = await api('speak', 'application/json', JSON.stringify({ text, voice: $('voice').value }));
+      parts.push(await audio.context.decodeAudioData(await response.arrayBuffer()));
+    }
+    const { sampleRate } = audio.context;
+    const pause = Math.round(sampleRate * 0.15);
+    const joined = audio.context.createBuffer(1, parts.reduce((n, p) => n + p.length + pause, 0), sampleRate);
+    let at = 0;
+    for (const part of parts) {
+      joined.copyToChannel(part.getChannelData(0), 0, at);
+      at += part.length + pause;
+    }
+    setVoice(joined, trimStart(), 'AI voice');
+  } catch (error) {
+    showError(error);
+  } finally {
+    setBusy(false);
+    $('export').disabled = false;
+  }
 });
 
 /* ---------- captions ---------- */
@@ -214,6 +416,15 @@ $('max').addEventListener('change', () => {
   renderList();
 });
 
+async function voiceSamples() {
+  const context = new OfflineAudioContext(1, Math.ceil(voice.buffer.duration * 16000), 16000);
+  const node = context.createBufferSource();
+  node.buffer = voice.buffer;
+  node.connect(context.destination);
+  node.start();
+  return (await context.startRendering()).getChannelData(0);
+}
+
 async function speechSamples() {
   const context = new OfflineAudioContext(1, 1, 16000);
   let decoded;
@@ -239,42 +450,35 @@ function setBusy(value) {
 }
 
 $('transcribe').addEventListener('click', async () => {
-  if (!$('password').value) {
-    $('password').focus();
-    return status('Ilagay muna ang password ng editor.', true);
-  }
+  if (!passwordReady()) return;
   if (captions.length && !confirm('Papalitan nito ang captions mo ngayon. Ituloy?')) return;
   video.pause();
   setBusy(true);
   $('export').disabled = true;
   try {
     status('Kinukuha ang tunog…');
-    const samples = await speechSamples();
+    const fromVoice = voice && $('source').value === 'voice';
+    const samples = await (fromVoice ? voiceSamples() : speechSamples());
     const cuts = splitPoints(samples, 16000);
     const words = [];
     for (let i = 0; i < cuts.length - 1; i++) {
       status(`Ginagawang text ang boses… (${i + 1} sa ${cuts.length - 1})`);
-      const response = await fetch(`/api/transcribe?language=${$('language').value}`, {
-        method: 'POST',
-        headers: { 'content-type': 'audio/wav', 'x-editor-password': encodeURIComponent($('password').value) },
-        body: encodeWav(samples.subarray(cuts[i], cuts[i + 1]), 16000),
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || `Nagka-error ang server (${response.status}).`);
-      const offset = cuts[i] / 16000;
+      const response = await api(`transcribe?language=${$('language').value}`, 'audio/wav',
+        encodeWav(samples.subarray(cuts[i], cuts[i + 1]), 16000));
+      const result = await response.json();
+      const offset = cuts[i] / 16000 + (fromVoice ? voice.start : 0);
       for (const w of result.words) {
         const word = w.word.trim();
         if (word) words.push({ word, start: w.start + offset, end: w.end + offset });
       }
     }
-    sessionStorage.setItem('editor-password', $('password').value);
     if (!words.length) throw new Error('Walang narinig na salita sa video.');
     captions = groupWords(words, Number($('max').value));
     save();
     renderList();
     status(`Tapos na: ${captions.length} caption. I-check ang mga pangalan at spelling.`);
   } catch (error) {
-    status(error instanceof TypeError ? 'Hindi maabot ang server. I-check ang internet.' : error.message, true);
+    showError(error);
   } finally {
     setBusy(false);
     $('export').disabled = false;

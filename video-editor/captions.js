@@ -81,3 +81,23 @@ export function splitPoints(samples, rate, maxSeconds = 100, searchSeconds = 8) 
   }
   return [...cuts, samples.length];
 }
+
+// Split a script into pieces the voice model accepts, at sentence ends when possible.
+export function splitScript(text, max = 200) {
+  const pieces = [];
+  let current = '';
+  const add = (part) => {
+    if (current && current.length + 1 + part.length > max) { pieces.push(current); current = ''; }
+    current = current ? `${current} ${part}` : part;
+  };
+  for (const sentence of text.trim().split(/(?<=[.?!])\s+|\n+/)) {
+    const clean = sentence.trim().replace(/\s+/g, ' ');
+    if (!clean) continue;
+    if (clean.length <= max) { add(clean); continue; }
+    for (const word of clean.split(' ')) {
+      for (let i = 0; i < word.length; i += max) add(word.slice(i, i + max));
+    }
+  }
+  if (current) pieces.push(current);
+  return pieces;
+}

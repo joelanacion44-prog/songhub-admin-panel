@@ -1,7 +1,10 @@
 // Local server: EDITOR_PASSWORD=... GROQ_API_KEY=... npm run dev
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { POST } from './api/transcribe.js';
+import { POST as transcribe } from './api/transcribe.js';
+import { POST as speak } from './api/speak.js';
+
+const api = { '/api/transcribe': transcribe, '/api/speak': speak };
 
 const files = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -14,12 +17,12 @@ const port = Number(process.env.PORT) || 3000;
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://localhost:${port}`);
-    if (url.pathname === '/api/transcribe' && req.method === 'POST') {
+    if (api[url.pathname] && req.method === 'POST') {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
-      const out = await POST(new Request(url, { method: 'POST', headers: req.headers, body: Buffer.concat(chunks) }));
-      res.writeHead(out.status, { 'content-type': 'application/json' });
-      return res.end(await out.text());
+      const out = await api[url.pathname](new Request(url, { method: 'POST', headers: req.headers, body: Buffer.concat(chunks) }));
+      res.writeHead(out.status, { 'content-type': out.headers.get('content-type') });
+      return res.end(Buffer.from(await out.arrayBuffer()));
     }
     const file = files[url.pathname];
     if (!file) return res.writeHead(404).end('Not found');
