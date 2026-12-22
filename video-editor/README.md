@@ -79,3 +79,4 @@ Sa `box.html` nagpapadala ng video sa pribadong Vercel Blob storage (`BLOB_READ_
 - **Video Studio** (`studio.js`): upload sa opisina. Pinapatakbo nito ang tunay na editor sa likod ng page, o ipinapadala ang video sa 24/7. Puwedeng maraming clip, may istilo at sukat, at puwedeng ipabago ang tapos na video.
 - **AI Video** (`generator.js`, `api/_plugins.js`): gumagawa ng mga eksena, nagpapagawa ng clip sa Agnes AI o sa ibang site, at ipinapasa sa Video Editor bot. Tinatanggap ng `sw.js` ang mga video na ni-share sa naka-install na app.
 - **2D animation** (`toon.js`): iginuguhit sa device ang mga eksena bilang MP4, walang key at walang pila.
+- **Nodes** (`nodes.html`, `graph.js`, `nodes.js`): mga node na pinagkakabit ng user. Sumusunod sa linya ang edit at puwedeng magsanga; `onBench` sa `studio.js` ang nagpapatakbo ng bawat hakbang.

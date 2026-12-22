@@ -118,3 +118,85 @@ export const reviseVideo = (wish, password, onStep, signal) => backstage(signal,
   await pause(SAVED);
   return { video, name: $('download').download, did };
 });
+
+// Opens clips, an AI story or the saved project, and lets work(bench) do one step at a time, in any order.
+// source: { files }, { story: true } or { saved: true }. onView({ view, say, part }) shows what the editor is doing.
+export const onBench = (source, password, onView, signal, work) => backstage(signal, async (page, $, wait) => {
+  const view = page.defaultView;
+  const until = (ready) => wait(() => {
+    onView({ view: $('canvas').exporting || $('canvas'), say: $('status').textContent, part: Number($('progress').value) || 0 });
+    return ready();
+  });
+  if (source.saved) {
+    await until(() => !$('resume').hidden);
+    $('resume').click();
+  } else if (source.story) {
+    page.querySelector('[data-story]').click();
+    await until(() => $('story').open && !$('storyDone').disabled);
+    $('storyDone').click();
+  } else {
+    const files = new view.DataTransfer();
+    source.files.forEach((file) => files.items.add(file));
+    $('file').files = files.files;
+    $('file').dispatchEvent(new view.Event('change'));
+  }
+  await until(() => {
+    if (source.story && $('storyStatus').classList.contains('bad')) throw new Error($('storyStatus').textContent);
+    return idle(page);
+  });
+  $('password').value = password;
+
+  const usual = { flowCut: true, flowCaptions: true, flowEffects: true, flowThumbnail: true, flowExport: true, flowTranslate: '', flowPost: 'tl', flowMusic: 'ai', flowLook: '' };
+  const none = { ...usual, flowCut: false, flowCaptions: false, flowEffects: false, flowThumbnail: false, flowExport: false, flowPost: '', flowMusic: '' };
+  const set = (values) => { for (const [id, value] of Object.entries(values)) $(id)[typeof value === 'boolean' ? 'checked' : 'value'] = value; };
+  // One step of the editor's own workflow. Returns why it was skipped, or nothing.
+  const step = async (values) => {
+    set({ ...none, ...values });
+    $('flowSteps').replaceChildren();
+    $('runFlow').click();
+    const rows = () => [...$('flowSteps').children].map((li) => li.textContent);
+    await until(() => rows().length > 0 && rows().every((r) => r.includes(':') && !r.endsWith('hindi natuloy')) && idle(page));
+    set(usual); // the editor saves these with the project
+    return rows()[0].match(/nilaktawan \((.*)\)/)?.[1] || '';
+  };
+  return work({
+    cut: () => step({ flowCut: true }),
+    captions: () => step({ flowCaptions: true }),
+    effects: ({ look }) => step({ flowEffects: true, flowLook: look }),
+    music: ({ track }) => step({ flowMusic: track }),
+    async translate({ to }) {
+      $('status').textContent = '';
+      $(to === 'en' ? 'toEnglish' : 'toTagalog').click();
+      await until(() => idle(page) && $('status').textContent.startsWith('Naisalin na'));
+    },
+    async shape({ shape }) {
+      $('aspect').value = shape;
+      $('aspect').dispatchEvent(new view.Event('change', { bubbles: true }));
+      await until(() => idle(page));
+    },
+    async revise({ wish }) {
+      $('revised').replaceChildren();
+      $('wish').value = wish;
+      $('revise').click();
+      await until(() => idle(page) && $('revised').children.length > 0);
+      return [...$('revised').children].map((li) => li.textContent).join(' ');
+    },
+    async thumb() {
+      await step({ flowThumbnail: true });
+      return take($('thumbDownload'));
+    },
+    async post({ to }) {
+      await step({ flowPost: to });
+      return $('postText').value;
+    },
+    async export() {
+      $('download').hidden = true;
+      $('export').click();
+      await until(() => !$('download').hidden && idle(page));
+      return { video: await take($('download')), name: $('download').download };
+    },
+    silent: () => page.documentElement.dataset.silent === '1',
+    simple: () => page.documentElement.dataset.simple === '1',
+    saved: () => pause(SAVED),
+  });
+});

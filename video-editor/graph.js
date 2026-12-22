@@ -1,0 +1,133 @@
+// What a node graph is and which wires make sense. No page and no network, so it can be tested on its own.
+const LANGUAGES = [['tl', 'Tagalog'], ['en', 'English']];
+const SHAPES = [['9:16', '9:16 (TikTok, Reels)'], ['16:9', '16:9 (YouTube)'], ['1:1', '1:1'], ['4:5', '4:5 (Feed)']];
+
+// out: what comes out; takes: what may go in; ends: nothing follows; words: works only on a video with captions.
+// fields: [name, label, kind or options, first value]
+export const TYPES = {
+  idea: { name: 'Ideya', about: 'Paksa ng video', group: 'Simula', out: 'idea', fields: [['topic', 'Tungkol saan?', 'text', '']] },
+  files: { name: 'Video ko', about: 'Video mula sa device mo', group: 'Simula', out: 'clips', fields: [] },
+  script: { name: 'Script', about: 'Isinusulat ng AI ang mga eksena', group: 'Gawa ng AI', takes: ['idea'], out: 'scenes', fields: [['to', 'Wika', LANGUAGES, 'tl'], ['seconds', 'Haba', [['15', '15 segundo'], ['30', '30 segundo'], ['45', '45 segundo'], ['60', '60 segundo']], '30']] },
+  toon: { name: '2D animation', about: 'Iginuguhit ang mga eksena sa device mo', group: 'Gawa ng AI', takes: ['scenes'], out: 'clips', fields: [['shape', 'Hugis', SHAPES.slice(0, 3), '9:16'], ['who', 'Tauhan', [['', 'Kusa'], ['lalaki', 'Lalaki'], ['babae', 'Babae'], ['bata', 'Bata']], '']] },
+  cut: { name: 'Auto cut', about: 'Inaalis ang mga patlang na walang nagsasalita', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [] },
+  captions: { name: 'Captions', about: 'Ginagawang captions ang boses', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [] },
+  translate: { name: 'Salin', about: 'Isinasalin ang captions', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['to', 'Isalin sa', LANGUAGES, 'en']] },
+  effects: { name: 'Effects', about: 'Galaw, transition, tunog at design ng captions', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['look', 'Istilo', [['', 'Pipiliin ng AI'], ['masigla', 'Masigla'], ['malinis', 'Malinis'], ['kuwento', 'Pangkuwento']], '']] },
+  music: { name: 'Musika', about: 'Background music', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['track', 'Tugtog', [['ai', 'Bagay sa kuwento'], ['masaya', 'Masaya'], ['chill', 'Chill'], ['suspense', 'Suspense'], ['malungkot', 'Malungkot'], ['epic', 'Epic'], ['hiphop', 'Hip-hop'], ['sayaw', 'Sayaw'], ['relax', 'Relax'], ['nakakatawa', 'Nakakatawa'], ['kuwento', 'Kuwento']], 'ai']] },
+  shape: { name: 'Hugis', about: 'Sukat ng video para sa bawat app', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['shape', 'Hugis', SHAPES, '9:16']] },
+  revise: { name: 'Utos mo', about: 'Isulat ang gusto mong baguhin ng AI', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['wish', 'Ano ang babaguhin?', 'text', '']] },
+  thumb: { name: 'Thumbnail', about: 'Larawan para sa post', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [] },
+  post: { name: 'Title at hashtags', about: 'Handa nang i-paste sa post', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [['to', 'Wika', LANGUAGES, 'tl']] },
+  export: { name: 'Export', about: 'Ginagawa ang tapos na video', group: 'Tapos', takes: ['clips', 'edit'], ends: true, fields: [] },
+};
+const ENDS = ['thumb', 'post', 'export']; // the order in which they are made
+
+export const newNode = (id, type, x = 0, y = 0, values = {}) => ({
+  id, type, x, y, values: { ...Object.fromEntries(TYPES[type].fields.map(([name, , , first]) => [name, first])), ...values },
+});
+export const nodeOf = (graph, id) => graph.nodes.find((n) => n.id === id);
+export const parentOf = (graph, id) => nodeOf(graph, graph.wires.find((w) => w.to === id)?.from);
+export const childrenOf = (graph, id) => graph.wires.filter((w) => w.from === id).map((w) => nodeOf(graph, w.to));
+export const ancestors = (graph, id) => {
+  const list = [];
+  for (let n = parentOf(graph, id); n && !list.includes(n); n = parentOf(graph, n.id)) list.push(n);
+  return list;
+};
+
+// Why a wire is not possible; empty when it is.
+export function refusal(graph, from, to) {
+  const [a, b] = [nodeOf(graph, from), nodeOf(graph, to)];
+  if (!a || !b || a === b) return 'Pumili ng ibang node.';
+  if (!TYPES[b.type].takes) return `Simula ang ${TYPES[b.type].name}, kaya walang papasok dito.`;
+  if (!TYPES[a.type].out) return `Dulo na ang ${TYPES[a.type].name}.`;
+  if (!TYPES[b.type].takes.includes(TYPES[a.type].out)) return `Hindi puwedeng ikabit ang ${TYPES[a.type].name} sa ${TYPES[b.type].name}.`;
+  if (ancestors(graph, from).includes(b)) return 'Iikot lang ang linya. Ikabit sa kasunod na node.';
+  return '';
+}
+// One wire goes into a node, any number may leave it.
+export function connect(graph, from, to) {
+  const why = refusal(graph, from, to);
+  if (why) throw new Error(why);
+  graph.wires = [...graph.wires.filter((w) => w.to !== to), { from, to }];
+}
+export function removeNode(graph, id) {
+  const before = parentOf(graph, id);
+  const after = childrenOf(graph, id);
+  graph.nodes = graph.nodes.filter((n) => n.id !== id);
+  graph.wires = graph.wires.filter((w) => w.from !== id && w.to !== id);
+  if (before) for (const next of after) if (!refusal(graph, before.id, next.id)) connect(graph, before.id, next.id); // close the gap
+}
+
+// Has everything it needs, up to a node that starts the line.
+export const isReady = (graph, node) => !TYPES[[node, ...ancestors(graph, node.id)].at(-1).type].takes;
+
+// What has to be repaired before a run: [{ id, text }]. Loose nodes are no problem, they are left out.
+export function problems(graph) {
+  const ready = graph.nodes.filter((n) => isReady(graph, n));
+  if (!ready.some((n) => TYPES[n.type].ends)) return [{ id: '', text: 'Wala pang matatapos. Ikabit ang Export, Thumbnail o Title sa dulo.' }];
+  return ready.flatMap((n) => {
+    const before = ancestors(graph, n.id).map((a) => a.type);
+    if (n.type === 'idea' && !n.values.topic.trim() && childrenOf(graph, n.id).length) return [{ id: n.id, text: 'Isulat muna ang ideya.' }];
+    if (n.type === 'revise' && !n.values.wish.trim()) return [{ id: n.id, text: 'Isulat muna ang gusto mong baguhin.' }];
+    if (TYPES[n.type].words && !before.includes('captions') && !before.includes('toon')) return [{ id: n.id, text: `Maglagay ng Captions bago ang ${TYPES[n.type].name}.` }];
+    return [];
+  });
+}
+
+// The nodes after this one: first the ends in their order, then the lines that go on.
+export const nextOf = (graph, id) => {
+  const all = childrenOf(graph, id);
+  return { ends: ENDS.flatMap((type) => all.filter((n) => n.type === type)), lines: all.filter((n) => !TYPES[n.type].ends) };
+};
+
+// Everything that decides what comes out of a node, to know if an earlier result can be used again.
+export const signOf = (graph, node) => JSON.stringify([node, ...ancestors(graph, node.id)].map((n) => [n.type, n.values]));
+
+// Places the nodes by how far they are from the start. size(id): { w, h }; wide: from left to right, otherwise from top to bottom.
+export function arrange(graph, size, wide) {
+  const gap = { along: wide ? 64 : 44, across: 28 };
+  const ranks = [];
+  const visit = (n) => {
+    (ranks[ancestors(graph, n.id).length] ??= []).push(n);
+    const { ends, lines } = nextOf(graph, n.id);
+    [...lines, ...ends].forEach(visit);
+  };
+  graph.nodes.filter((n) => !parentOf(graph, n.id)).forEach(visit);
+  let along = 0;
+  for (const rank of ranks) {
+    let across = 0;
+    let deep = 0;
+    for (const n of rank) {
+      const { w, h } = size(n.id);
+      Object.assign(n, wide ? { x: along, y: across } : { x: across, y: along });
+      across += (wide ? h : w) + gap.across;
+      deep = Math.max(deep, wide ? w : h);
+    }
+    along += deep + gap.along;
+  }
+}
+
+const chain = (list, wires) => ({ nodes: list.map(([type, values], i) => newNode(`n${i + 1}`, type, 0, 0, values)), wires: wires.map(([a, b]) => ({ from: `n${a}`, to: `n${b}` })) });
+export const EXAMPLES = {
+  ideya: ['Ideya hanggang tapos na video', () => chain([['idea'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
+  akin: ['I-edit ang video ko', () => chain([['files'], ['cut'], ['captions'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
+  hugis: ['Isang video, dalawang hugis', () => chain([['files'], ['captions'], ['effects'], ['shape', { shape: '9:16' }], ['export'], ['shape', { shape: '16:9' }], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [3, 6], [6, 7]])],
+  wika: ['Isang video, dalawang wika', () => chain([['files'], ['captions'], ['effects'], ['export'], ['translate', { to: 'en' }], ['export']], [[1, 2], [2, 3], [3, 4], [3, 5], [5, 6]])],
+};
+
+// A graph from storage; anything that is not usable is left out.
+export function readGraph(saved) {
+  if (!Array.isArray(saved?.nodes) || !Array.isArray(saved.wires)) return null;
+  const graph = { wide: Boolean(saved.wide), nodes: [], wires: [] };
+  for (const n of saved.nodes) {
+    if (typeof n?.id !== 'string' || !Object.hasOwn(TYPES, n.type) || nodeOf(graph, n.id)) continue;
+    const node = newNode(n.id, n.type, Number(n.x) || 0, Number(n.y) || 0);
+    for (const [name, , kind] of TYPES[n.type].fields) {
+      const value = String(n.values?.[name] ?? node.values[name]);
+      if (kind === 'text' || kind.some(([v]) => v === value)) node.values[name] = value;
+    }
+    graph.nodes.push(node);
+  }
+  for (const w of saved.wires) if (w && !refusal(graph, w.from, w.to)) connect(graph, w.from, w.to);
+  return graph.nodes.length ? graph : null;
+}

@@ -1,0 +1,614 @@
+// The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
+import { ancestors, arrange, childrenOf, connect, EXAMPLES, isReady, newNode, nextOf, nodeOf, parentOf, problems, readGraph, refusal, removeNode, signOf, TYPES } from './graph.js';
+import { secondsFor } from './generator.js';
+import * as store from './store.js';
+import { onBench } from './studio.js';
+import { makeToon, planScene } from './toon.js';
+
+const $ = (id) => document.getElementById(id);
+const make = (tag, text = '', className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
+let statusTimer;
+function status(message, bad = false) {
+  $('status').hidden = !message;
+  $('status').textContent = message;
+  $('status').classList.toggle('bad', bad);
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => { $('status').hidden = true; }, bad ? 12000 : 6000);
+}
+
+/* ---------- the graph and what came out of it ---------- */
+
+const KEY = 'editor-nodes';
+const isWide = () => innerWidth >= 700;
+let graph = null;
+let past = []; // earlier graphs, for undo
+let results = {}; // node id -> { sign, scenes | clips | video, name | picture | post, note }
+const files = new Map(); // node id -> the chosen files; too big to keep after the page is closed
+const states = new Map(); // node id -> { kind: 'now' | 'done' | 'bad' | 'skip', say }
+let stop = null; // stops the run
+let held = ''; // the node whose output waits for an input
+
+const saveGraph = () => { try { localStorage.setItem(KEY, JSON.stringify(graph)); } catch { status('Hindi ma-save ang mga node sa browser na ito.', true); } };
+const saveResults = () => {
+  results = Object.fromEntries(Object.entries(results).filter(([id]) => nodeOf(graph, id)));
+  return store.write('nodes', results).catch(() => status('Hindi ma-save ang mga resulta sa browser na ito.', true));
+};
+const remember = () => { past = [...past, JSON.stringify(graph)].slice(-40); $('undo').disabled = false; };
+const free = () => { if (stop) status('Tumatakbo pa. Itigil muna bago baguhin ang mga node.', true); return !stop; };
+const newId = () => { let i = 1; while (nodeOf(graph, `n${i}`)) i++; return `n${i}`; };
+
+/* ---------- looking around ---------- */
+
+const eye = { x: 0, y: 0, scale: 1 };
+function look() {
+  $('world').style.transform = `translate(${eye.x}px,${eye.y}px) scale(${eye.scale})`;
+  $('space').style.backgroundPosition = `${eye.x}px ${eye.y}px`;
+  $('space').style.backgroundSize = `${26 * eye.scale}px ${26 * eye.scale}px`;
+}
+function zoom(factor, cx = $('space').clientWidth / 2, cy = $('space').clientHeight / 2) {
+  const scale = Math.min(1.6, Math.max(0.25, eye.scale * factor));
+  Object.assign(eye, { x: cx - (cx - eye.x) * scale / eye.scale, y: cy - (cy - eye.y) * scale / eye.scale, scale });
+  look();
+}
+const cardOf = (id) => $('world').querySelector(`[data-id="${id}"]`);
+const sizeOf = (id) => ({ w: cardOf(id).offsetWidth, h: cardOf(id).offsetHeight });
+// smallest: how small the nodes may become; what does not fit is then reached by moving the board.
+function fit(smallest = 0.25) {
+  const boxes = graph.nodes.map((n) => ({ ...n, ...sizeOf(n.id) }));
+  const left = Math.min(...boxes.map((b) => b.x));
+  const top = Math.min(...boxes.map((b) => b.y));
+  const w = Math.max(...boxes.map((b) => b.x + b.w)) - left;
+  const h = Math.max(...boxes.map((b) => b.y + b.h)) - top;
+  const [bw, bh] = [$('space').clientWidth, $('space').clientHeight];
+  const scale = Math.min(1, Math.max(smallest, Math.min((bw - 64) / w, (bh - 100) / h)));
+  eye.scale = scale;
+  eye.x = w * scale <= bw - 64 ? (bw - w * scale) / 2 - left * scale : 32 - left * scale;
+  eye.y = h * scale <= bh - 100 ? (bh - 40 - h * scale) / 2 - top * scale : 40 - top * scale;
+  look();
+}
+function goTo(id) {
+  const n = nodeOf(graph, id);
+  const { w, h } = sizeOf(id);
+  eye.scale = Math.max(eye.scale, 0.8);
+  eye.x = $('space').clientWidth / 2 - (n.x + w / 2) * eye.scale;
+  eye.y = $('space').clientHeight / 2 - (n.y + Math.min(h, 300) / 2) * eye.scale;
+  look();
+}
+
+/* ---------- drawing ---------- */
+
+const kindOf = (node) => TYPES[node.type].out || 'end';
+const point = (id, side) => {
+  const n = nodeOf(graph, id);
+  const { w, h } = sizeOf(id);
+  if (graph.wide) return { x: n.x + (side === 'out' ? w : 0), y: n.y + 22 };
+  return { x: n.x + w / 2, y: n.y + (side === 'out' ? h : 0) };
+};
+function curve(a, b) {
+  const bend = Math.max(40, Math.abs(graph.wide ? b.x - a.x : b.y - a.y) / 2);
+  return graph.wide ? `M${a.x} ${a.y}C${a.x + bend} ${a.y} ${b.x - bend} ${b.y} ${b.x} ${b.y}` : `M${a.x} ${a.y}C${a.x} ${a.y + bend} ${b.x} ${b.y - bend} ${b.x} ${b.y}`;
+}
+function drawWires(loose) { // loose: { from, x, y }, a wire that is being pulled
+  const svg = $('wires');
+  const path = (d, name) => {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', d);
+    p.setAttribute('class', name);
+    return p;
+  };
+  const lines = graph.wires.map((w) => path(curve(point(w.from, 'out'), point(w.to, 'in')), `${kindOf(nodeOf(graph, w.from))}${states.get(w.to)?.kind === 'now' ? ' now' : ''}`));
+  if (loose) lines.push(path(curve(point(loose.from, 'out'), loose), kindOf(nodeOf(graph, loose.from))));
+  svg.replaceChildren(...lines);
+  for (const button of $('world').querySelectorAll('.snip')) {
+    const [a, b] = [point(button.dataset.from, 'out'), point(button.dataset.to, 'in')];
+    Object.assign(button.style, { left: `${(a.x + b.x) / 2}px`, top: `${(a.y + b.y) / 2}px` });
+  }
+}
+// A node that grew, because its result is in it now, pushes the ones below it down.
+let heights = new Map();
+function settle() {
+  if (!graph.wide) { // from top to bottom, everything that follows moves along
+    for (const n of graph.nodes) {
+      const more = sizeOf(n.id).h - (heights.get(n.id) ?? sizeOf(n.id).h);
+      if (more) for (const next of graph.nodes) if (ancestors(graph, next.id).includes(n)) next.y += more;
+    }
+  }
+  heights = new Map(graph.nodes.map((n) => [n.id, sizeOf(n.id).h]));
+  const done = [];
+  for (const n of [...graph.nodes].sort((a, b) => a.y - b.y)) {
+    const { w, h } = sizeOf(n.id);
+    for (const d of done) if (n.x < d.x + d.w && d.x < n.x + w && n.y < d.y + d.h + 20 && n.y + 44 > d.y) n.y = d.y + d.h + (graph.wide ? 28 : 44);
+    cardOf(n.id).style.top = `${n.y}px`;
+    done.push({ x: n.x, y: n.y, w, h });
+  }
+}
+let holding = false; // a node is under the finger
+const resized = new ResizeObserver(() => { if (!holding) settle(); drawWires(); });
+let urls = [];
+const linkOf = (blob) => { const url = URL.createObjectURL(blob); urls.push(url); return url; };
+const download = (blob, name, text) => Object.assign(make('a', text, 'button primary'), { href: linkOf(blob), download: name });
+
+function outcome(node) {
+  const r = results[node.id];
+  if (!r) return [];
+  const out = [];
+  if (r.scenes) { const ol = make('ol'); ol.append(...r.scenes.map((s) => make('li', s.say))); out.push(ol); }
+  if (r.clips) out.push(Object.assign(make('video'), { src: linkOf(r.clips[0].video), muted: true, loop: true, autoplay: true, playsInline: true }));
+  if (r.video) out.push(Object.assign(make('video'), { src: linkOf(r.video), controls: true, playsInline: true, preload: 'metadata' }), download(r.video, r.name, 'I-download ang video'));
+  if (r.picture) out.push(Object.assign(make('img'), { src: linkOf(r.picture), alt: 'Thumbnail' }), download(r.picture, 'thumbnail.jpg', 'I-download'));
+  if (r.post) {
+    const copy = Object.assign(make('button', 'Kopyahin'), { type: 'button' });
+    copy.addEventListener('click', () => navigator.clipboard.writeText(r.post).then(() => status('Nakopya na.'), () => status('Hindi makopya.', true)));
+    out.push(make('pre', r.post), copy);
+  }
+  if ((r.scenes || r.clips) && !stop) {
+    const again = Object.assign(make('button', 'Gumawa ng bago'), { type: 'button' });
+    again.addEventListener('click', () => { delete results[node.id]; states.delete(node.id); saveResults(); render(); status('Gagawa ng bago sa susunod na pagsimula.'); });
+    out.push(again);
+  }
+  return out;
+}
+
+function cardFor(node) {
+  const type = TYPES[node.type];
+  const card = make('section', '', `node ${kindOf(node)} ${states.get(node.id)?.kind || ''}${isReady(graph, node) ? '' : ' loose'}`);
+  card.dataset.id = node.id;
+  Object.assign(card.style, { left: `${node.x}px`, top: `${node.y}px` });
+  const header = make('header');
+  const remove = Object.assign(make('button', '×'), { type: 'button', disabled: Boolean(stop) });
+  remove.setAttribute('aria-label', `Alisin ang ${type.name}`);
+  remove.addEventListener('click', () => { if (!free()) return; remember(); removeNode(graph, node.id); files.delete(node.id); changed(); });
+  header.append(make('h2', type.name), remove);
+  header.addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) dragNode(e, node, card); });
+  const inside = make('div', '', 'inside');
+  inside.append(make('p', type.about));
+  if (node.type === 'files') {
+    const chosen = files.get(node.id) || [];
+    const input = Object.assign(make('input'), { type: 'file', accept: 'video/*', multiple: true, hidden: true });
+    const pick = Object.assign(make('button', chosen.length ? 'Palitan ang video' : 'Pumili ng video'), { type: 'button', disabled: Boolean(stop) });
+    pick.addEventListener('click', () => input.click());
+    input.addEventListener('change', () => { if (input.files.length) { files.set(node.id, [...input.files]); states.delete(node.id); render(); } });
+    if (chosen.length) inside.append(make('p', chosen.map((f) => f.name).join(', '), 'line'));
+    inside.append(pick, input);
+  }
+  for (const [name, label, kind] of type.fields) {
+    const field = make(kind === 'text' ? 'textarea' : 'select');
+    if (kind === 'text') field.maxLength = 500; else field.append(...kind.map(([value, text]) => new Option(text, value)));
+    field.value = node.values[name];
+    field.disabled = Boolean(stop);
+    field.dataset.field = name;
+    field.addEventListener('focus', () => { field.before_ = JSON.stringify(graph); });
+    field.addEventListener('input', () => { node.values[name] = field.value; saveGraph(); });
+    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } });
+    const box = make('label', label);
+    box.append(field);
+    inside.append(box);
+  }
+  const say = make('p', states.get(node.id)?.say || results[node.id]?.note || '', 'line state');
+  say.hidden = !say.textContent;
+  inside.append(say, ...outcome(node));
+  card.append(header, inside);
+  if (type.takes) {
+    const port = Object.assign(make('button', '', 'port in'), { type: 'button' });
+    const from = parentOf(graph, node.id);
+    if (from) port.classList.add(kindOf(from));
+    if (from) port.style.setProperty('--dot', 'var(--kind)');
+    if (held && !refusal(graph, held, node.id)) port.classList.add('able');
+    port.setAttribute('aria-label', `Papasok sa ${type.name}`);
+    port.addEventListener('click', () => (held ? join(held, node.id) : status('Pindutin muna ang bilog na labasan ng naunang node.')));
+    card.append(port);
+  }
+  if (type.out) {
+    const port = Object.assign(make('button', '', `port out${held === node.id ? ' held' : ''}`), { type: 'button' });
+    port.style.setProperty('--dot', 'var(--kind)');
+    port.setAttribute('aria-label', `Palabas ng ${type.name}`);
+    port.setAttribute('aria-pressed', String(held === node.id));
+    port.addEventListener('pointerdown', (e) => pullWire(e, node));
+    port.addEventListener('click', () => { if (pulled) { pulled = false; return; } if (free()) hold(held === node.id ? '' : node.id); });
+    card.append(port);
+  }
+  return card;
+}
+function render() {
+  urls.forEach((u) => URL.revokeObjectURL(u));
+  urls = [];
+  resized.disconnect();
+  $('world').classList.toggle('tall', !graph.wide);
+  const cards = graph.nodes.map(cardFor);
+  const snips = graph.wires.map((w) => {
+    const b = Object.assign(make('button', '×', 'snip'), { type: 'button', disabled: Boolean(stop) });
+    Object.assign(b.dataset, w);
+    b.setAttribute('aria-label', `Putulin ang linya ng ${TYPES[nodeOf(graph, w.from).type].name} at ${TYPES[nodeOf(graph, w.to).type].name}`);
+    b.addEventListener('click', () => { if (!free()) return; remember(); graph.wires = graph.wires.filter((x) => x.to !== w.to); changed(); });
+    return b;
+  });
+  $('world').replaceChildren(wires, ...cards, ...snips);
+  cards.forEach((c) => resized.observe(c));
+  settle();
+  drawWires();
+  $('run').textContent = stop ? 'Itigil' : 'Simulan';
+  for (const id of ['add', 'tidy', 'example']) $(id).disabled = Boolean(stop);
+  $('undo').disabled = Boolean(stop) || !past.length;
+}
+const wires = $('wires');
+function changed() { held = ''; $('hint').hidden = true; saveGraph(); render(); }
+function hold(id) {
+  held = id;
+  $('hint').hidden = !id;
+  $('hint').textContent = 'Pindutin ang bilog sa kasunod na node, o ang Magdagdag.';
+  render();
+}
+function join(from, to) {
+  if (!free()) return;
+  const why = refusal(graph, from, to);
+  if (why) { hold(''); status(why, true); return; }
+  remember();
+  connect(graph, from, to);
+  states.delete(to);
+  changed();
+}
+
+/* ---------- fingers and mouse ---------- */
+
+const inWorld = (e) => {
+  const box = $('space').getBoundingClientRect();
+  return { x: (e.clientX - box.left - eye.x) / eye.scale, y: (e.clientY - box.top - eye.y) / eye.scale };
+};
+// Follows one pointer until it is let go. Window listeners, because the element may be drawn again meanwhile.
+function follow(start, move, end) {
+  const onMove = (e) => { if (e.pointerId === start.pointerId) move(e); };
+  const onEnd = (e) => {
+    if (e.pointerId !== start.pointerId) return;
+    removeEventListener('pointermove', onMove);
+    removeEventListener('pointerup', onEnd);
+    removeEventListener('pointercancel', onEnd);
+    end(e);
+  };
+  addEventListener('pointermove', onMove);
+  addEventListener('pointerup', onEnd);
+  addEventListener('pointercancel', onEnd);
+}
+function dragNode(e, node, card) {
+  if (e.button || stop || fingers.size) return;
+  const from = inWorld(e);
+  const [x, y] = [node.x, node.y];
+  let moved = false;
+  e.stopPropagation();
+  e.preventDefault();
+  follow(e, (now) => {
+    const p = inWorld(now);
+    if (!moved && Math.hypot(p.x - from.x, p.y - from.y) < 4) return;
+    if (!moved) { remember(); moved = holding = true; }
+    Object.assign(node, { x: x + p.x - from.x, y: y + p.y - from.y });
+    Object.assign(card.style, { left: `${node.x}px`, top: `${node.y}px` });
+    drawWires();
+  }, () => { holding = false; if (moved) { settle(); drawWires(); saveGraph(); } });
+}
+let pulled = false; // the last press on an output was a pull, not a tap
+function pullWire(e, node) {
+  if (e.button || stop) return;
+  e.stopPropagation();
+  pulled = false;
+  const from = { x: e.clientX, y: e.clientY };
+  if (e.target.hasPointerCapture?.(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
+  follow(e, (now) => {
+    if (!pulled && Math.hypot(now.clientX - from.x, now.clientY - from.y) < 8) return;
+    pulled = true;
+    drawWires({ from: node.id, ...inWorld(now) });
+  }, (last) => {
+    if (!pulled) return;
+    setTimeout(() => { pulled = false; }, 50); // after the click that may follow
+    const target = last.type === 'pointerup' && document.elementFromPoint(last.clientX, last.clientY)?.closest('.node');
+    drawWires();
+    if (target && target.dataset.id !== node.id) join(node.id, target.dataset.id);
+    else if (!target && last.type === 'pointerup') { hold(node.id); openAdd(inWorld(last)); }
+  });
+}
+const fingers = new Map();
+$('space').addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button,input,select,textarea,a,video,ol,pre') || (e.button && e.button !== 1)) return;
+  if (!e.target.closest('.node')) document.activeElement?.blur();
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  $('space').classList.add('panning');
+  follow(e, (now) => {
+    const old = fingers.get(e.pointerId);
+    const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1];
+    if (other) {
+      const box = $('space').getBoundingClientRect();
+      const far = (p) => Math.max(20, Math.hypot(p.x - other.x, p.y - other.y));
+      const next = { x: now.clientX, y: now.clientY };
+      zoom(far(next) / far(old), (next.x + other.x) / 2 - box.left, (next.y + other.y) / 2 - box.top);
+      eye.x += (next.x - old.x) / 2;
+      eye.y += (next.y - old.y) / 2;
+    } else {
+      eye.x += now.clientX - old.x;
+      eye.y += now.clientY - old.y;
+    }
+    Object.assign(old, { x: now.clientX, y: now.clientY });
+    look();
+  }, () => {
+    fingers.delete(e.pointerId);
+    if (!fingers.size) $('space').classList.remove('panning');
+  });
+});
+$('space').addEventListener('wheel', (e) => {
+  if (e.target.closest('ol,pre,textarea') && !e.ctrlKey) return;
+  e.preventDefault();
+  const box = $('space').getBoundingClientRect();
+  if (e.ctrlKey || !e.shiftKey && Math.abs(e.deltaX) < 1) zoom(Math.exp(-Math.max(-80, Math.min(80, e.deltaY)) * 0.0022), e.clientX - box.left, e.clientY - box.top);
+  else { eye.x -= e.deltaX || e.deltaY; look(); }
+}, { passive: false });
+// The browser scrolls the board to a field that gets the focus; the board has its own way of moving.
+$('space').addEventListener('scroll', () => { $('space').scrollLeft = $('space').scrollTop = 0; });
+$('space').addEventListener('focusin', (e) => {
+  const card = e.target.closest('.node');
+  if (!card || !e.target.matches(':focus-visible')) return;
+  const [a, b] = [e.target.getBoundingClientRect(), $('space').getBoundingClientRect()];
+  if (a.left < b.left || a.right > b.right || a.top < b.top || a.bottom > b.bottom) goTo(card.dataset.id);
+});
+$('zoomIn').addEventListener('click', () => zoom(1.25));
+$('zoomOut').addEventListener('click', () => zoom(0.8));
+$('fit').addEventListener('click', () => fit());
+
+/* ---------- the bar ---------- */
+
+function tidy() {
+  heights.clear();
+  graph.wide = isWide();
+  render();
+  arrange(graph, sizeOf, graph.wide);
+  saveGraph();
+  render();
+  fit(graph.wide ? 0.6 : 0.8);
+}
+let place = null; // where the new node goes
+function openAdd(at = null) {
+  place = at;
+  const from = held && nodeOf(graph, held);
+  $('addTitle').textContent = from ? `Ano ang kasunod ng ${TYPES[from.type].name}?` : 'Magdagdag ng node';
+  $('kinds').replaceChildren();
+  let group = '';
+  for (const [type, t] of Object.entries(TYPES)) {
+    if (from && !t.takes?.includes(TYPES[from.type].out)) continue;
+    if (t.group !== group) $('kinds').append(make('h3', group = t.group));
+    const b = Object.assign(make('button', '', t.out || 'end'), { type: 'button' });
+    b.append(make('span', t.name), make('small', t.about));
+    b.addEventListener('click', () => { $('addDialog').close('added'); addNode(type, from); });
+    $('kinds').append(b);
+  }
+  $('addDialog').returnValue = '';
+  $('addDialog').showModal();
+}
+function addNode(type, from) {
+  remember();
+  const id = newId();
+  const board = $('space').getBoundingClientRect();
+  const middle = inWorld({ clientX: board.left + board.width / 2, clientY: board.top + board.height / 2 });
+  const after = from && { x: from.x + (graph.wide ? sizeOf(from.id).w + 64 : 0), y: from.y + (graph.wide ? 0 : sizeOf(from.id).h + 44) };
+  const spot = place ? { x: place.x - (graph.wide ? 0 : 125), y: place.y - (graph.wide ? 22 : 0) } : after || { x: middle.x - 125, y: middle.y - 80 };
+  while (graph.nodes.some((n) => Math.abs(n.x - spot.x) < 40 && Math.abs(n.y - spot.y) < 40)) { if (graph.wide) spot.y += 60; else spot.x += 60; }
+  graph.nodes.push(newNode(id, type, spot.x, spot.y));
+  if (from) connect(graph, from.id, id);
+  changed();
+  goTo(id);
+}
+$('addDialog').addEventListener('close', () => { if ($('addDialog').returnValue !== 'added' && held) hold(''); });
+$('add').addEventListener('click', () => openAdd());
+$('tidy').addEventListener('click', () => { remember(); tidy(); });
+$('undo').addEventListener('click', () => {
+  if (!past.length || !free()) return;
+  graph = JSON.parse(past.pop());
+  heights.clear();
+  states.clear();
+  changed();
+});
+$('example').append(...Object.entries(EXAMPLES).map(([id, [name]]) => new Option(name, id)));
+$('example').addEventListener('change', () => {
+  const id = $('example').value;
+  $('example').value = '';
+  if (!id || !free()) return;
+  remember();
+  graph = EXAMPLES[id][1]();
+  // Other nodes with the same names: nothing of the earlier ones belongs to them.
+  results = {};
+  files.clear();
+  states.clear();
+  saveResults();
+  held = '';
+  $('hint').hidden = true;
+  tidy();
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && held) hold(''); });
+let turn = null;
+addEventListener('resize', () => { clearTimeout(turn); turn = setTimeout(() => { if (!stop && graph.wide !== isWide() && !document.activeElement?.matches('textarea')) tidy(); }, 250); });
+addEventListener('beforeunload', (e) => { if (stop) e.preventDefault(); });
+
+/* ---------- running ---------- */
+
+const PASSWORD = 'editor-password';
+function passwordReady() {
+  if (sessionStorage.getItem(PASSWORD)) return true;
+  const dialog = $('passwordDialog');
+  return new Promise((resolve) => {
+    dialog.returnValue = '';
+    dialog.addEventListener('close', () => {
+      const ok = dialog.returnValue === 'ok' && $('password').value !== '';
+      if (ok) sessionStorage.setItem(PASSWORD, $('password').value);
+      resolve(ok);
+    }, { once: true });
+    dialog.showModal();
+  });
+}
+async function askStory(values, signal) {
+  let response;
+  try {
+    response = await fetch('/api/story', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD)) }, body: JSON.stringify(values) });
+  } catch (error) {
+    if (signal.aborted) throw error;
+    throw new Error('Hindi maabot ang server. I-check ang internet.');
+  }
+  if (response.ok) return response.json();
+  if (response.status === 401) { sessionStorage.removeItem(PASSWORD); $('password').value = ''; }
+  const { error } = await response.json().catch(() => ({}));
+  throw new Error(error || `Nagka-error ang server (${response.status}).`);
+}
+
+function mark(id, kind, say = '') {
+  states.set(id, { kind, say });
+  render();
+  if (kind !== 'now') return;
+  const [card, board] = [cardOf(id).getBoundingClientRect(), $('space').getBoundingClientRect()];
+  if (card.right > board.right || card.left < board.left || card.top < board.top || card.top + 160 > board.bottom) goTo(id);
+}
+// The words and the picture of the node at work, without drawing everything again.
+function showWork(id, say, picture) {
+  const card = cardOf(id);
+  const line = card.querySelector('.state');
+  if (say && line.textContent !== say) { line.hidden = false; line.textContent = say; }
+  if (!picture?.width) return;
+  let canvas = card.querySelector('canvas');
+  const width = 444;
+  const height = Math.round(width * picture.height / picture.width);
+  if (!canvas) line.after(canvas = make('canvas'));
+  if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+  canvas.getContext('2d').drawImage(picture, 0, 0, width, height);
+}
+const keep = async (id, result) => { results[id] = result; mark(id, 'done', result.note || 'Tapos na'); await saveResults(); };
+const old = (node, part) => (results[node.id]?.[part] && results[node.id].sign === signOf(graph, node) ? results[node.id][part] : null);
+
+async function writeScript(node, signal) {
+  if (old(node, 'scenes')) return mark(node.id, 'done', 'Ginamit ulit ang naunang script');
+  mark(node.id, 'now', 'Isinusulat ang mga eksena…');
+  const { scenes } = await askStory({ topic: parentOf(graph, node.id).values.topic.trim(), to: node.values.to, seconds: Number(node.values.seconds) }, signal);
+  return keep(node.id, { sign: signOf(graph, node), scenes, note: `${scenes.length} eksena` });
+}
+async function drawScenes(node, signal) {
+  const { scenes } = results[parentOf(graph, node.id).id];
+  // The words too: a new script from the same settings needs new pictures.
+  const sign = signOf(graph, node) + JSON.stringify(scenes);
+  if (results[node.id]?.clips && results[node.id].sign === sign) return mark(node.id, 'done', 'Ginamit ulit ang naunang animation');
+  mark(node.id, 'now', 'Iginuguhit…');
+  const story = scenes.map((s) => s.picture).join(' ');
+  const clips = [];
+  for (const [i, scene] of scenes.entries()) {
+    const video = await makeToon(planScene(scene, i, scenes.length, story, node.values.who), node.values.shape, secondsFor(scene), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture), () => signal.aborted);
+    if (!video) throw new Error('Itinigil.');
+    clips.push({ ...scene, video });
+  }
+  return keep(node.id, { sign, clips, note: `${clips.length} clip` });
+}
+
+// Edits everything that follows one node with clips. Where the line splits, the project is kept so that every branch starts from the same point.
+async function editFrom(source, signal) {
+  const password = sessionStorage.getItem(PASSWORD);
+  const made = results[source.id]?.clips;
+  const todo = [{ open: made ? { story: true } : { files: files.get(source.id) }, from: source, silent: false }];
+  await store.erase();
+  if (made) await store.write('story', { by: '', why: 'none', shape: source.values.shape, style: 'film', voice: 'babae', scenes: made.map((s, i) => ({ id: `ai${i}`, ...s, job: null })) });
+  while (todo.length) {
+    const job = todo.shift();
+    if (job.saved) await store.restore(job.saved);
+    let now = job.first || nextOf(graph, source.id).ends[0] || nextOf(graph, source.id).lines[0];
+    if (!now) return;
+    let { silent } = job;
+    mark(now.id, 'now', 'Binubuksan ang video…');
+    await onBench(job.open, password, ({ view, say, part }) => showWork(now.id, now.type === 'export' && part ? `Ini-export, ${Math.round(part * 100)}%` : say, view), signal, async (bench) => {
+      const known = !job.saved; // the AI's plan is still in the editor, so a silent video can have a thumbnail
+      if (made && !job.saved) await bench.shape({ shape: source.values.shape });
+      const work = async (node) => {
+        now = node;
+        if (silent && TYPES[node.type].words && !(node.type === 'thumb' && known)) return mark(node.id, 'skip', 'Nilaktawan: walang nagsasalita sa video');
+        mark(node.id, 'now', 'Ginagawa…');
+        const out = await bench[node.type](node.values);
+        const note = bench.simple() && ['effects', 'post', 'thumb'].includes(node.type) ? 'Simple muna dahil ubos ang libreng AI' : '';
+        if (node.type === 'export') return keep(node.id, out);
+        if (node.type === 'thumb') return keep(node.id, { picture: out, note });
+        if (node.type === 'post') return keep(node.id, { post: out, note });
+        if (node.type === 'captions' && bench.silent()) { silent = true; return mark(node.id, 'done', 'Walang nagsasalita, kaya walang captions'); }
+        return mark(node.id, out && node.type !== 'revise' ? 'skip' : 'done', out ? (node.type === 'revise' ? out : `Nilaktawan: ${out}`) : note || 'Tapos na');
+      };
+      let node = job.first;
+      if (node) await work(node); else node = source;
+      for (;;) {
+        const { ends, lines } = nextOf(graph, node.id);
+        for (const end of ends) await work(end);
+        if (!lines.length) break;
+        if (lines.length > 1) {
+          await bench.saved();
+          const saved = await store.snapshot();
+          todo.push(...lines.slice(1).map((first) => ({ open: { saved: true }, saved, first, silent })));
+        }
+        [node] = lines;
+        await work(node);
+      }
+      await bench.saved();
+    });
+  }
+}
+
+async function start() {
+  const wrong = problems(graph);
+  const ready = graph.nodes.filter((n) => isReady(graph, n));
+  const used = (n) => TYPES[n.type].ends || childrenOf(graph, n.id).length > 0;
+  for (const n of ready) if (n.type === 'files' && used(n) && !files.get(n.id)?.length) wrong.push({ id: n.id, text: 'Pumili muna ng video.' });
+  states.clear();
+  if (wrong.length) {
+    for (const { id, text } of wrong) if (id) states.set(id, { kind: 'bad', say: text });
+    render();
+    if (wrong[0].id) goTo(wrong[0].id);
+    return status(wrong[0].text, true);
+  }
+  if (await store.read('project').then((p) => p?.clips?.length, () => 0) && !confirm('Papalitan nito ang project na naka-save sa Editor at ang huling video sa Mga bot. Ituloy?')) return undefined;
+  if (!await passwordReady()) return undefined;
+  const control = new AbortController();
+  stop = () => control.abort();
+  held = '';
+  $('hint').hidden = true;
+  for (const n of graph.nodes) if (TYPES[n.type].ends) delete results[n.id]; // old videos would look like new ones
+  for (const n of graph.nodes) if (!isReady(graph, n)) states.set(n.id, { kind: 'skip', say: 'Hindi kasama: hindi nakakabit sa simula' });
+  render();
+  const lock = await navigator.wakeLock?.request('screen').catch(() => null);
+  const kept = await store.read('story').catch(() => null); // the story the user was writing in the editor
+  if (kept) await store.write('storyKeep', kept);
+  let problem = '';
+  try {
+    for (const n of ready) if (['idea', 'files'].includes(n.type)) states.set(n.id, { kind: 'done', say: '' });
+    for (const n of ready) if (n.type === 'script') await writeScript(n, control.signal);
+    for (const n of ready) if (n.type === 'toon') await drawScenes(n, control.signal);
+    for (const n of ready) if (TYPES[n.type].out === 'clips' && childrenOf(graph, n.id).length) await editFrom(n, control.signal);
+  } catch (error) {
+    if (!control.signal.aborted) console.warn(error);
+    problem = control.signal.aborted ? 'Itinigil.' : error.message;
+    for (const [id, state] of states) if (state.kind === 'now') states.set(id, { kind: control.signal.aborted ? '' : 'bad', say: problem });
+  }
+  await returnStory(kept);
+  lock?.release().catch(() => {});
+  stop = null;
+  render();
+  saveGraph();
+  const film = graph.nodes.find((n) => results[n.id]?.video);
+  if (!problem && film) goTo(film.id);
+  return status(problem || 'Tapos na ang lahat ng node. Panoorin muna ang video bago i-post.', Boolean(problem));
+}
+async function returnStory(story) {
+  await (story ? store.write('story', story) : store.erase('story')).catch(() => {});
+  await store.erase('storyKeep').catch(() => {});
+}
+$('run').addEventListener('click', () => {
+  if (!stop) return start();
+  stop();
+  $('run').textContent = 'Itinitigil…';
+  return undefined;
+});
+
+/* ---------- opening the page ---------- */
+
+const interrupted = await store.read('storyKeep').catch(() => null);
+if (interrupted) await returnStory(interrupted); // the page was closed in the middle of a run
+let saved = null;
+try { saved = readGraph(JSON.parse(localStorage.getItem(KEY))); } catch { /* nothing usable saved */ }
+results = await store.read('nodes').catch(() => null) || {};
+graph = saved || EXAMPLES.ideya[1]();
+await document.fonts.ready;
+if (!saved || saved.wide !== isWide()) tidy();
+else { render(); fit(graph.wide ? 0.6 : 0.8); }
