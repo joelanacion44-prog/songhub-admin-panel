@@ -35,7 +35,7 @@ async function edit(job, folder) {
   const download = await fetch(job.download);
   if (!download.ok) throw new Error(`Hindi makuha ang video (${download.status}).`);
   await pipeline(Readable.fromWeb(download.body), createWriteStream(source));
-  const { ok, output } = await run([fileURLToPath(new URL('edit.mjs', import.meta.url)), folder, source], { SPOKEN: job.spoken, POST: job.texts, MUSIC: job.music || '' });
+  const { ok, output } = await run([fileURLToPath(new URL('edit.mjs', import.meta.url)), folder, source], { SPOKEN: job.spoken, POST: job.texts, MUSIC: job.music || '', LOOK: job.look || '', ASPECT: job.aspect || 'original' });
   if (!ok) {
     if (output.includes('Walang narinig na salita') || output.includes('Walang tunog')) return 'walang-boses';
     throw new Error('Hindi natapos ang edit.');

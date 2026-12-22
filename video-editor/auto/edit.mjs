@@ -1,6 +1,6 @@
 // Edits videos without a phone or a person: node auto/edit.mjs <output folder> <video>...
 // Runs the editor in a headless browser. Needs GROQ_API_KEY, Playwright with Chromium, and ffmpeg.
-// Settings: POST=tl|en (language of the title, hook and thumbnail), SPOKEN=tl|en (guessed when empty), CUT=0 (keep silences), QUALITY=8|4|2, MUSIC=ai or a mood of music.js (none when empty)
+// Settings: POST=tl|en (language of the title, hook and thumbnail), SPOKEN=tl|en (guessed when empty), CUT=0 (keep silences), QUALITY=8|4|2, MUSIC=ai or a mood of music.js (none when empty), LOOK=masigla|malinis|kuwento (chosen by the AI when empty), ASPECT=9:16|4:5|1:1|16:9
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -9,7 +9,7 @@ import { basename, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const { POST: post = 'tl', SPOKEN: language, CUT: cut = '1', QUALITY: quality = '4', MUSIC: music = '', PORT: port = '3190' } = process.env;
+const { POST: post = 'tl', SPOKEN: language, CUT: cut = '1', QUALITY: quality = '4', MUSIC: music = '', LOOK: look = '', ASPECT: aspect = 'original', PORT: port = '3190' } = process.env;
 const [folder, ...videos] = process.argv.slice(2);
 if (!videos.length) throw new Error('Gamit: node auto/edit.mjs <folder ng resulta> <video>...');
 
@@ -59,10 +59,11 @@ async function edit(page, video) {
     for (const [id, value] of Object.entries(values)) {
       const el = document.getElementById(id);
       if (typeof value === 'boolean') el.checked = value; else el.value = value;
+      if (id === 'aspect') el.dispatchEvent(new Event('change'));
     }
   }, {
     password, flowCut: cut !== '0', flowCaptions: true, flowEffects: true, flowThumbnail: true, flowExport: true,
-    flowTranslate: '', flowPost: post, flowMusic: music, quality, ...(language && { language }),
+    flowTranslate: '', flowPost: post, flowMusic: music, flowLook: look, aspect, quality, ...(language && { language }),
   });
   await page.click('#runFlow');
   let last = '';

@@ -9,7 +9,7 @@ import { createPipeline } from './pipeline.js';
 import { startPreview } from './start.js';
 import { createStory, secondsOf, timeWords } from './story.js';
 import { drawFrame, drawSample, drawThumbnail } from './draw.js';
-import { applyPlan, readableStyle, simplePlan } from './plan.js';
+import { applyPlan, dress, readableStyle, simplePlan } from './plan.js';
 import { Player } from './player.js';
 import { RATE as SFX_RATE, soundName, SOUNDS, synth } from './sfx.js';
 import { CATALOG, designs, FONTS, loadFont, palettes, styleOf } from './styles.js';
@@ -2139,7 +2139,7 @@ async function timelineSound() {
     parts.push({ samples, from: at / 16000, start: startOf(clips, i), speed: clip.speed, length: lengthOf(clip) });
     at += samples.length;
   }
-  if (!parts.length) throw new Error('Walang tunog ang mga clip na ito.');
+  if (!parts.length) throw Object.assign(new Error('Walang tunog ang mga clip na ito.'), { silent: true });
   const joined = new Float32Array(at);
   for (const p of parts) joined.set(p.samples, Math.round(p.from * 16000));
   const toTimeline = (start, end) => {
@@ -2173,7 +2173,7 @@ async function makeCaptions() {
       words.push({ word, start, end });
     }
   }
-  if (!words.length) throw new Error('Walang narinig na salita.');
+  if (!words.length) throw Object.assign(new Error('Walang narinig na salita.'), { silent: true });
   captions = groupWords(words, Number($('max').value));
   captionsFrom = fromVoice ? 'voice' : 'video';
   plan = null;
@@ -2468,6 +2468,7 @@ async function makePlan() {
     plan = simplePlan(lines);
     document.documentElement.dataset.simple = '1';
   }
+  plan = dress(plan, $('flowLook').value);
   plan.thumbnail.time = captions[plan.thumbnail.line]?.[0].start ?? player.duration / 3;
 }
 
@@ -2641,13 +2642,23 @@ $('runFlow').addEventListener('click', async () => {
   if (busy) return;
   const to = $('flowTranslate').value;
   const post = $('flowPost').value;
+  let silent = false; // nobody speaks in this video
   const steps = []; // [name, task, reason to skip it]
   if ($('flowCut').checked) {
     steps.push(['Tanggalin ang mga patlang', cutSilence, voice && 'may voiceover na, mawawala ito sa tiyempo']);
   }
   const keep = captions.length > 0 && 'may captions na';
   if ($('flowCaptions').checked) {
-    steps.push(['Gumawa ng captions', makeCaptions, keep]);
+    steps.push(['Gumawa ng captions', async () => {
+      try {
+        await makeCaptions();
+      } catch (error) { // music or scenery: cut, music, thumbnail and export still make sense
+        if (!error.silent) throw error;
+        silent = true;
+        document.documentElement.dataset.silent = '1';
+        plan = { music: 'kuwento', hook: '', moments: [], thumbnail: { line: 0, text: '', time: player.duration / 3 } };
+      }
+    }, keep]);
     if (to) steps.push(['Isalin ang captions', () => translate(to), keep]);
   }
   if ($('flowEffects').checked) {
@@ -2700,6 +2711,7 @@ $('runFlow').addEventListener('click', async () => {
         if (stopped) break;
         row = rows[i];
         if (skip) { mark(row, `nilaktawan (${skip})`); continue; }
+        if (silent && /captions|effects|title/.test(steps[i][0])) { mark(row, 'nilaktawan (walang nagsasalita)'); continue; }
         await task();
         mark(row, 'tapos');
       }

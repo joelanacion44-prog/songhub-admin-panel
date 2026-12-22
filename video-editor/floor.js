@@ -231,6 +231,8 @@ export function createOffice(root, rooms, pick, won) {
     await move(s, 0);
     if (still()) goHome(s);
   }
+  // When the upload screen grows, the desks move and the planned way is no longer right.
+  new ResizeObserver(() => { for (const s of seats.values()) if (s.guest?.parentNode === walkers) goHome(s); }).observe(root);
   let near = false;
   new IntersectionObserver(([e]) => { near = e.isIntersecting; }).observe(root);
   setInterval(() => { if (near) stroll(); }, 3600);

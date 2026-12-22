@@ -83,6 +83,20 @@ export function simplePlan(lines) {
   return { design: 'pop', palette: 'Dilaw', music: 'kuwento', hook: words(0, 6), moments: moments.map(({ start, ...m }) => m), sections: [], thumbnail: { line, text: words(line, 4) } };
 }
 
+// The feeling of the whole edit, chosen by the user. It changes the plan of the AI, so it costs no extra AI.
+export const LOOKS = { '': 'Kusang piliin', masigla: 'Masigla', malinis: 'Malinis', kuwento: 'Pangkuwento' };
+export function dress(plan, look) {
+  if (look === 'masigla') {
+    const moves = ['punch', 'shake', 'zoomIn', 'pulse'];
+    return { ...plan, design: 'comic', moments: plan.moments.map((m, i) => ({ ...m, move: moves[i % 4], sound: m.sound === 'none' ? 'Whoosh' : m.sound })) };
+  }
+  if (look === 'malinis') {
+    return { ...plan, design: 'soft', moments: plan.moments.filter((_, i) => i % 2 === 0).map((m) => ({ ...m, move: 'zoomIn', sound: 'none' })), sections: plan.sections.map((s) => ({ ...s, transition: 'fade' })) };
+  }
+  if (look === 'kuwento') return { ...plan, design: 'karaoke', moments: plan.moments.map((m) => ({ ...m, move: 'zoomIn', sound: 'none' })) };
+  return plan;
+}
+
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 // Returns the wanted style, or the same design in the colour that stands out most when it would blend into the footage.

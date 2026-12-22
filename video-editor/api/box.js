@@ -2,12 +2,14 @@
 // Everything about a job is in the names of its files: job/<id>/in|out|state/<name>. Files delete themselves after a week.
 import { del, issueSignedToken, list, presignUrl, put } from '@vercel/blob';
 import { MOOD_NAMES } from '../music.js';
+import { LOOKS } from '../plan.js';
 import { denied, fail } from './_shared.js';
 
 const DAYS = 7;
 const MAX_BYTES = 300 * 1024 * 1024;
 const MAX_WAITING = 10;
-const ID = /^\d{13}-[a-z0-9]{8}-(auto|tl|en)-(tl|en)(-[a-z]+)?$/; // time, random, spoken language, language of the texts, background music
+const SIZES = ['original', '9:16', '4:5', '1:1', '16:9'];
+const ID = /^\d{13}-[a-z0-9]{8}-(auto|tl|en)-(tl|en)(-[a-z]+(-[a-z]+-[a-z0-9]+)?)?$/; // time, random, spoken language, language of the texts, background music, look, size
 const NOTES = ['walang-boses', 'hindi-natuloy'];
 const OUTPUTS = { 'video.mp4': 'video/mp4', 'thumbnail.jpg': 'image/jpeg', 'post.txt': 'text/plain' };
 const MUSIC = ['ai', ...MOOD_NAMES.map(([id]) => id)];
@@ -41,11 +43,13 @@ const waiting = (job) => job.in && !job.done && !job.failed;
 
 const actions = {
   // Phone: asks for a place to send a video to.
-  async send({ name, size, spoken = 'auto', texts = 'tl', music = '' }) {
+  async send({ name, size, spoken = 'auto', texts = 'tl', music = '', look = '', aspect = 'original' }) {
     if (typeof name !== 'string' || !Number.isFinite(size) || size <= 0) return fail(400, 'Hindi tama ang video.');
     if (size > MAX_BYTES) return fail(413, 'Hanggang 300 MB lang ang bawat video.');
     if ((await jobs()).filter(waiting).length >= MAX_WAITING) return fail(429, 'May 10 video pang naghihintay. Hintayin munang matapos ang ilan.');
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-${spoken || 'auto'}-${texts}${music ? `-${music}` : ''}`;
+    if (!Object.hasOwn(LOOKS, look) || !SIZES.includes(aspect)) return fail(400, 'Hindi tama ang istilo o sukat.');
+    const extra = look || aspect !== 'original' ? `-${look || 'auto'}-${aspect.replace(':', 'x')}` : '';
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-${spoken || 'auto'}-${texts}${extra ? `-${music || 'none'}${extra}` : music ? `-${music}` : ''}`;
     if (music && !MUSIC.includes(music)) return fail(400, 'Hindi tama ang musika.');
     if (!ID.test(id)) return fail(400, 'Hindi tama ang wika.');
     const extension = name.match(/\.(mp4|mov|webm|m4v|mkv)$/i)?.[1].toLowerCase() || 'mp4';
@@ -82,11 +86,11 @@ const actions = {
       if (Date.now() - Math.max(0, ...job.tries) < HOUR) continue;
       if (job.tries.length >= 3) { await mark(job.id, 'failed-hindi-natuloy'); continue; }
       await mark(job.id, `try-${Date.now()}`);
-      const [, , spoken, texts, music = ''] = job.id.split('-');
+      const [, , spoken, texts, music = 'none', look = 'auto', size = 'original'] = job.id.split('-');
       const upload = Object.fromEntries(await Promise.all(Object.entries(OUTPUTS).map(async ([name, type]) => [
         name, await sign('put', `job/${job.id}/out/${name}`, { maximumSizeInBytes: 2 * MAX_BYTES, allowedContentTypes: [type], allowOverwrite: true, ttlDays: DAYS }),
       ])));
-      return Response.json({ job: { id: job.id, name: job.in.name, spoken: spoken === 'auto' ? '' : spoken, texts, music, download: await sign('get', job.in.path), upload } });
+      return Response.json({ job: { id: job.id, name: job.in.name, spoken: spoken === 'auto' ? '' : spoken, texts, music: music === 'none' ? '' : music, look: look === 'auto' ? '' : look, aspect: size.replace('x', ':'), download: await sign('get', job.in.path), upload } });
     }
     return Response.json({ job: null });
   },

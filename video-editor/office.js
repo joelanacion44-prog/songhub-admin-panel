@@ -6,7 +6,7 @@ import { COURTS } from './games.js';
 import { PLATFORMS, postFor } from './seo.js';
 import { addPost, calendarFile, calendarLink, fieldTime, isDone, loadPosts, savePosts, soon } from './schedule.js';
 import * as store from './store.js';
-import { editVideo, upload } from './studio.js';
+import { editVideo, reviseVideo, upload } from './studio.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
@@ -387,58 +387,107 @@ function showScreen(part, error = '') {
   $('screenError').textContent = error;
   showFloor();
 }
-let chosen = null; // the uploaded file
+let chosen = []; // the uploaded files, in the order of the video
 let stopEdit = null;
-function chooseVideo(file) {
-  if (!file || stopEdit) return;
-  if (file.type && !file.type.startsWith('video/')) return showScreen('screenStart', 'Video lang ang puwede rito.');
-  chosen = file;
-  $('videoName').textContent = file.name;
-  showScreen('screenPlan');
+const MOST = 12;
+function chooseVideo(files, more = false) {
+  if (!files.length || stopEdit) return;
+  const good = [...files].filter((f) => !f.type || /^(video|image)\//.test(f.type));
+  const list = more ? [...chosen, ...good] : good;
+  if (!list.length) return showScreen('screenStart', 'Video o larawan lang ang puwede rito.');
+  chosen = list.slice(0, MOST);
+  showClips();
+  showScreen('screenPlan', list.length > MOST ? `Hanggang ${MOST} clip lang. Hindi isinama ang iba.` : good.length < files.length ? 'Hindi isinama ang hindi video o larawan.' : '');
 }
-$('pickVideo').addEventListener('click', () => $('videoFile').click());
-$('otherVideo').addEventListener('click', () => $('videoFile').click());
-$('newVideo').addEventListener('click', () => $('videoFile').click());
-$('videoFile').addEventListener('change', () => { chooseVideo($('videoFile').files[0]); $('videoFile').value = ''; });
+function showClips() {
+  const many = chosen.length > 1;
+  $('videoName').textContent = many ? `${chosen.length} clip, pagdudugtungin` : chosen[0].name;
+  $('clipList').hidden = !many;
+  $('clipList').replaceChildren(...(many ? chosen : []).map((file, i) => {
+    const li = document.createElement('li');
+    const button = (text, label, action) => {
+      const b = Object.assign(make('button', text), { type: 'button' });
+      b.setAttribute('aria-label', `${label} ang ${file.name}`);
+      b.addEventListener('click', () => { action(); showClips(); });
+      return b;
+    };
+    const up = button('↑', 'Iakyat', () => { [chosen[i - 1], chosen[i]] = [chosen[i], chosen[i - 1]]; });
+    up.disabled = i === 0;
+    li.append(make('span', `${i + 1}. ${file.name}`), up, button('×', 'Alisin', () => { chosen.splice(i, 1); }));
+    return li;
+  }));
+  const videos = chosen.filter((f) => !f.type.startsWith('image/'));
+  $('sendNight').disabled = videos.length < chosen.length;
+  $('nightNote').textContent = videos.length < chosen.length ? 'Video lang ang tinatanggap ng 24/7, hindi larawan.'
+    : `Puwedeng patayin ang phone. Gagawin ito sa susunod na oras.${many ? ' Magkakahiwalay na video ang kalalabasan.' : ''}`;
+}
+let adding = false; // the picker adds to the list instead of starting a new one
+const pickFiles = (more) => { adding = more; $('videoFile').click(); };
+$('pickVideo').addEventListener('click', () => pickFiles(false));
+$('otherVideo').addEventListener('click', () => pickFiles(false));
+$('newVideo').addEventListener('click', () => pickFiles(false));
+$('moreClips').addEventListener('click', () => pickFiles(true));
+$('videoFile').addEventListener('change', () => { chooseVideo([...$('videoFile').files], adding); $('videoFile').value = ''; });
 $('screen').addEventListener('dragover', (e) => e.preventDefault());
-$('screen').addEventListener('drop', (e) => { e.preventDefault(); chooseVideo(e.dataTransfer.files[0]); });
+$('screen').addEventListener('drop', (e) => { e.preventDefault(); chooseVideo([...e.dataTransfer.files], !$('screenPlan').hidden); });
 function tapStudio(id) {
   $('screen').scrollIntoView({ block: 'center', behavior: 'smooth' });
-  if (id === 'editor' && !stopEdit && $('screenPlan').hidden) $('videoFile').click();
+  if (id === 'editor' && !stopEdit && $('screenPlan').hidden) pickFiles(false);
   else if (id === 'export') status($('screenDone').hidden ? 'Wala pang tapos na video. Mag-upload muna.' : 'Handa na ang video. Pindutin ang I-download.');
 }
 
 let urls = [];
-function showResult({ video, name, thumbnail, post, simple }) {
+let result = null; // { video, name, thumbnail, post, simple, silent, sources, did }
+let older = null; // { result, project } from before the last change
+const sourcesOf = (p) => (p?.sources || []).map((s) => s.id).join();
+function showResult(next) {
+  result = next;
+  const { video, name, thumbnail, post, simple, silent, did = [] } = result;
   urls.forEach((u) => URL.revokeObjectURL(u));
-  urls = [video, thumbnail].map((b) => URL.createObjectURL(b));
+  urls = [video, thumbnail].filter(Boolean).map((b) => URL.createObjectURL(b));
   $('doneVideo').src = $('getVideo').href = urls[0];
-  $('doneVideo').poster = $('getThumb').href = urls[1];
+  $('doneVideo').poster = $('getThumb').href = urls[1] || '';
+  $('getThumb').hidden = !thumbnail;
+  $('getPost').hidden = !post;
   $('getVideo').download = name;
   $('getThumb').download = name.replace(/(-edited)?\.\w+$/, '-thumbnail.jpg');
-  $('getPost').onclick = () => navigator.clipboard?.writeText(post).then(() => status('Nakopya ang title at hashtags.'), () => status('Hindi makopya ang title.', true));
   $('doneNote').hidden = !simple;
+  $('silentNote').hidden = !silent;
+  $('shareVideo').hidden = !navigator.canShare?.({ files: [new File([video], name, { type: video.type })] });
+  $('reviseBox').hidden = !result.sources || result.sources !== sourcesOf(project); // another project is open in the editor
+  $('didList').replaceChildren(...did.map((text) => make('li', text)));
+  $('undoRevise').hidden = !older;
   showScreen('screenDone');
 }
+const copyPost = () => navigator.clipboard.writeText(result.post);
+$('getPost').addEventListener('click', () => copyPost().then(() => status('Nakopya ang title at hashtags.'), () => status('Hindi makopya ang title.', true)));
+$('shareVideo').addEventListener('click', async () => {
+  const { video, name, post } = result;
+  // Not awaited: the share sheet must open directly from the tap.
+  if (post) copyPost().then(() => status('Nakopya ang title. I-paste sa app na pipiliin mo.'), () => {});
+  try {
+    await navigator.share({ files: [new File([video], name, { type: video.type })] });
+  } catch (error) {
+    if (error.name !== 'AbortError') status('Hindi na-share. Gamitin ang I-download.', true);
+  }
+});
 addEventListener('beforeunload', (e) => { if (stopEdit) e.preventDefault(); });
 
-$('editNow').addEventListener('click', async () => {
-  if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
-  if (has && !confirm('Papalitan nito ang project na naka-save sa Editor. Ituloy?')) return undefined;
-  if (!await passwordReady()) return undefined;
+// Runs work(onStep, signal) while the bots show it. Returns an error message, empty when it went well or was stopped.
+async function onScreen(work) {
   const control = new AbortController();
   stopEdit = () => control.abort();
   busy = true;
   $('doneVideo').pause();
   $('stopWork').hidden = false;
+  $('workText').textContent = $('workDetail').textContent = '';
+  $('workPart').value = 0;
   showScreen('screenWork');
   const lock = await navigator.wakeLock?.request('screen').catch(() => null);
   let last = [];
+  let problem = '';
   try {
-    await store.erase();
-    const result = await editVideo(chosen, {
-      password: sessionStorage.getItem(PASSWORD), music: $('videoMusic').value, texts: $('videoTexts').value, cut: $('videoCut').checked,
-    }, ({ bots, text, detail = '', part }) => {
+    await work(({ bots, text, detail = '', part }) => {
       $('workText').textContent = `${text}…`;
       $('workDetail').textContent = `${detail ? `${detail}. ` : ''}Huwag isara ang page.`;
       $('workPart').value = part;
@@ -449,19 +498,73 @@ $('editNow').addEventListener('click', async () => {
       last = bots;
       showFloor();
     }, control.signal);
-    await store.write('result', result).catch(() => {}); // still here after the page is closed
-    note('export', `Natapos ang video: ${chosen.name}`);
-    showResult(result);
   } catch (error) {
-    showScreen('screenPlan', error.stopped ? '' : error.message);
+    problem = error.stopped ? 'Itinigil.' : error.message;
   }
   last.forEach((id) => working.delete(id));
   lock?.release().catch(() => {});
   stopEdit = null;
   busy = false;
   await loadProject();
+  return problem;
+}
+const keepResult = () => store.write('result', result).catch(() => {}); // still here after the page is closed
+
+$('editNow').addEventListener('click', async () => {
+  if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
+  if (has && !confirm('Papalitan nito ang project na naka-save sa Editor. Ituloy?')) return undefined;
+  if (!await passwordReady()) return undefined;
+  let next;
+  const problem = await onScreen(async (onStep, signal) => {
+    await store.erase();
+    next = await editVideo(chosen, {
+      password: sessionStorage.getItem(PASSWORD), music: $('videoMusic').value, texts: $('videoTexts').value, cut: $('videoCut').checked, look: $('videoLook').value, aspect: $('videoSize').value,
+    }, onStep, signal);
+  });
+  if (problem) showScreen('screenPlan', problem);
+  else {
+    older = null;
+    showResult({ ...next, sources: sourcesOf(project) });
+    keepResult();
+    note('export', `Natapos ang video: ${chosen[0].name}${chosen.length > 1 ? ` at ${chosen.length - 1} pang clip` : ''}`);
+  }
   render();
   return undefined;
+});
+$('reviseVideo').addEventListener('click', async () => {
+  const wish = $('videoWish').value.trim();
+  if (!wish) return status('Isulat muna kung ano ang gusto mong baguhin.', true);
+  if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
+  if (!await passwordReady()) return undefined;
+  const before = { result, project, settings: localStorage.getItem('editor-settings') };
+  let next;
+  const problem = await onScreen(async (onStep, signal) => { next = await reviseVideo(wish, sessionStorage.getItem(PASSWORD), onStep, signal); });
+  if (problem) {
+    await restore(before);
+    $('screenError').hidden = false;
+    $('screenError').textContent = problem;
+  } else {
+    older = before;
+    $('videoWish').value = '';
+    showResult({ ...result, ...next });
+    keepResult();
+    note('revise', `Binago ang video: ${wish.slice(0, 80)}`);
+  }
+  render();
+  return undefined;
+});
+async function restore(before) {
+  await store.write('project', before.project).catch(() => {});
+  if (before.settings) localStorage.setItem('editor-settings', before.settings);
+  await loadProject();
+  showResult(before.result);
+}
+$('undoRevise').addEventListener('click', async () => {
+  const before = older;
+  older = null;
+  await restore(before);
+  keepResult();
+  status('Naibalik ang dating video.');
 });
 $('stopWork').addEventListener('click', () => stopEdit?.());
 
@@ -478,14 +581,20 @@ $('sendNight').addEventListener('click', async () => {
   showScreen('screenWork');
   let problem = '';
   try {
-    const { url } = await askBox({ action: 'send', name: chosen.name, size: chosen.size, spoken: 'auto', texts: $('videoTexts').value, music: $('videoMusic').value });
-    await upload(url, chosen, (part) => { $('workPart').value = part; });
-    note('night', `Tinanggap ang video: ${chosen.name}`);
+    while (chosen.length) { // a file that was sent leaves the list, so trying again does not send it twice
+      const [file] = chosen;
+      if (chosen.length > 1) $('workDetail').textContent = `${chosen.length} pa ang ipapadala. Iwanang bukas ang page.`;
+      const { url } = await askBox({ action: 'send', name: file.name, size: file.size, spoken: 'auto', texts: $('videoTexts').value, music: $('videoMusic').value, look: $('videoLook').value, aspect: $('videoSize').value });
+      await upload(url, file, (part) => { $('workPart').value = part; });
+      note('night', `Tinanggap ang video: ${file.name}`);
+      chosen.shift();
+    }
     status('Naipadala na. Puwede mo nang patayin ang phone. Nasa 24/7 page ang resulta.');
   } catch (error) { problem = error.message; }
   working.delete('night');
   stopEdit = null;
   busy = false;
+  if (problem) showClips();
   showScreen(problem ? 'screenPlan' : 'screenStart', problem);
   if (!problem) refreshNight();
   return undefined;
@@ -641,4 +750,4 @@ async function refreshNight() {
   renderBots();
 }
 refreshNight();
-store.read('result').then((result) => { if (result?.video && !chosen) showResult(result); }).catch(() => {});
+store.read('result').then((saved) => { if (saved?.video && !chosen.length) showResult(saved); }).catch(() => {});

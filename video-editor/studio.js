@@ -22,53 +22,86 @@ const STEPS = [
   ['I-export', ['export'], 'Ini-export ang video'],
 ];
 
-// onStep({ bots, text, detail, part }) is called whenever something changes. Returns { video, name, thumbnail, post, simple }.
-export async function editVideo(file, { password, music, texts, cut }, onStep, signal) {
+// Opens the editor out of sight and lets work(page, $, until) use it.
+async function backstage(signal, work) {
   const frame = Object.assign(document.createElement('iframe'), { className: 'backstage', title: 'Editor', tabIndex: -1, src: './' });
   frame.setAttribute('aria-hidden', 'true');
   const loaded = new Promise((resolve) => { frame.addEventListener('load', resolve, { once: true }); });
   document.body.append(frame);
-  const stopped = () => { if (signal.aborted) throw Object.assign(new Error('Itinigil ang edit.'), { stopped: true }); };
   try {
-    onStep({ bots: ['editor'], text: 'Binubuksan ang video', part: 0 });
     await loaded;
     const page = frame.contentDocument;
     const $ = (id) => page.getElementById(id);
     const until = async (ready) => {
       for (;;) {
-        stopped();
-        if ($('status').classList.contains('bad') && $('status').textContent) throw new Error($('status').textContent);
+        if (signal.aborted) throw Object.assign(new Error('Itinigil ang edit.'), { stopped: true });
+        if ($('status').classList.contains('bad') && $('status').textContent) {
+          throw new Error([$('status').textContent, ...[...$('revised').children].map((li) => li.textContent)].join(' '));
+        }
         if (ready()) return;
         await pause(250);
       }
     };
-    const files = new frame.contentWindow.DataTransfer();
-    files.items.add(file);
-    $('file').files = files.files;
-    $('file').dispatchEvent(new frame.contentWindow.Event('change'));
-    await until(() => !$('editor').hidden && !page.querySelector('.tools').disabled);
-
-    const values = { password, flowCut: cut, flowCaptions: true, flowEffects: true, flowThumbnail: true, flowExport: true, flowTranslate: '', flowPost: texts, flowMusic: music };
-    for (const [id, value] of Object.entries(values)) {
-      if (typeof value === 'boolean') $(id).checked = value; else $(id).value = value;
-    }
-    $('runFlow').click();
-    await until(() => {
-      const rows = [...$('flowSteps').children].map((li) => li.textContent);
-      if (!rows.length) return false;
-      const exporting = rows.at(-1).includes(':');
-      const now = exporting ? rows.length - 1 : rows.findIndex((r) => !r.includes(':'));
-      const [, bots, text] = STEPS.find(([start]) => rows[now].startsWith(start));
-      const inside = exporting ? Number($('progress').value) || 0 : 0;
-      onStep({ bots, text, detail: `Hakbang ${now + 1} sa ${rows.length}`, part: (now + inside) / rows.length });
-      return !$('download').hidden;
-    });
-    const take = async (id) => (await fetch($(id).href)).blob();
-    const [video, thumbnail] = await Promise.all([take('download'), take('thumbDownload')]);
-    const result = { video, name: $('download').download, thumbnail, post: $('postText').value, simple: page.documentElement.dataset.simple === '1' };
-    await pause(700); // the editor saves the project a moment after the last change
-    return result;
+    return await work(page, $, until);
   } finally {
     frame.remove();
   }
 }
+const idle = (page) => !page.getElementById('editor').hidden && !page.querySelector('.tools').disabled;
+const take = async (link) => (link.getAttribute('href') ? (await fetch(link.href)).blob() : null);
+const SAVED = 900; // ms; the editor saves the project a moment after the last change
+
+// onStep({ bots, text, detail, part }) is called whenever something changes.
+// Returns { video, name, thumbnail, post, simple, silent }; without speech there is no post text.
+export const editVideo = (list, { password, music, texts, cut, look, aspect }, onStep, signal) => backstage(signal, async (page, $, until) => {
+  onStep({ bots: ['editor'], text: list.length > 1 ? 'Binubuksan ang mga clip' : 'Binubuksan ang video', part: 0 });
+  const view = page.defaultView;
+  const files = new view.DataTransfer();
+  list.forEach((file) => files.items.add(file));
+  $('file').files = files.files;
+  $('file').dispatchEvent(new view.Event('change'));
+  await until(() => idle(page));
+
+  const values = { password, aspect, flowLook: look, flowCut: cut, flowCaptions: true, flowEffects: true, flowThumbnail: true, flowExport: true, flowTranslate: '', flowPost: texts, flowMusic: music };
+  for (const [id, value] of Object.entries(values)) {
+    if (typeof value === 'boolean') $(id).checked = value; else $(id).value = value;
+  }
+  $('aspect').dispatchEvent(new view.Event('change', { bubbles: true }));
+  $('runFlow').click();
+  await until(() => {
+    const rows = [...$('flowSteps').children].map((li) => li.textContent);
+    if (!rows.length) return false;
+    const exporting = rows.at(-1).includes(':');
+    const now = exporting ? rows.length - 1 : rows.findIndex((r) => !r.includes(':'));
+    const [, bots, text] = STEPS.find(([start]) => rows[now].startsWith(start));
+    const inside = exporting ? Number($('progress').value) || 0 : 0;
+    onStep({ bots, text, detail: `Hakbang ${now + 1} sa ${rows.length}`, part: (now + inside) / rows.length });
+    return !$('download').hidden;
+  });
+  const [video, thumbnail] = await Promise.all([take($('download')), take($('thumbDownload'))]);
+  const { simple, silent } = page.documentElement.dataset;
+  await pause(SAVED);
+  return { video, name: $('download').download, thumbnail, post: $('postText').value, simple: simple === '1', silent: silent === '1' };
+});
+
+// Changes the saved project the way the user asks and exports it again. Returns { video, name, did }; did says what was changed.
+export const reviseVideo = (wish, password, onStep, signal) => backstage(signal, async (page, $, until) => {
+  onStep({ bots: ['editor'], text: 'Binubuksan ang video', detail: 'Hakbang 1 sa 3', part: 0 });
+  await until(() => !$('resume').hidden);
+  $('resume').click();
+  await until(() => idle(page));
+  onStep({ bots: ['revise'], text: 'Ginagawa ang gusto mong baguhin', detail: 'Hakbang 2 sa 3', part: 0.2 });
+  $('password').value = password;
+  $('wish').value = wish;
+  $('revise').click();
+  await until(() => idle(page) && $('revised').children.length > 0);
+  const did = [...$('revised').children].map((li) => li.textContent);
+  $('export').click();
+  await until(() => {
+    onStep({ bots: ['export'], text: 'Ini-export ang video', detail: 'Hakbang 3 sa 3', part: 0.4 + 0.6 * (Number($('progress').value) || 0) });
+    return !$('download').hidden;
+  });
+  const video = await take($('download'));
+  await pause(SAVED);
+  return { video, name: $('download').download, did };
+});

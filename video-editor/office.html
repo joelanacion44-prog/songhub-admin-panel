@@ -46,15 +46,21 @@
         </div>
         <div id="screenPlan" hidden>
           <h4 id="videoName"></h4>
+          <ol id="clipList"></ol>
+          <button id="moreClips" type="button">Magdagdag ng clip</button>
           <div class="pair">
             <label>Musika <select id="videoMusic"><option value="">Huwag</option><option value="ai">Bagay sa kuwento</option><option value="masaya">Masaya</option><option value="chill">Chill</option><option value="suspense">Suspense</option><option value="malungkot">Malungkot</option><option value="epic">Epic</option><option value="hiphop">Hip-hop</option></select></label>
             <label>Title <select id="videoTexts"><option value="tl">Tagalog</option><option value="en">English</option></select></label>
+          </div>
+          <div class="pair">
+            <label>Istilo <select id="videoLook"><option value="">Kusang piliin</option><option value="masigla">Masigla</option><option value="malinis">Malinis</option><option value="kuwento">Pangkuwento</option></select></label>
+            <label>Sukat <select id="videoSize"><option value="original">Gaya ng video</option><option value="9:16">TikTok, Reels</option><option value="16:9">YouTube</option><option value="1:1">Parisukat</option><option value="4:5">Facebook feed</option></select></label>
           </div>
           <label class="check"><input id="videoCut" type="checkbox" checked> Alisin ang mga patlang</label>
           <button id="editNow" class="primary" type="button">I-edit ngayon</button>
           <p>Makikita mo ang mga bot habang gumagawa. Iwanang bukas ang page.</p>
           <button id="sendNight" type="button">Ipadala sa 24/7</button>
-          <p>Puwedeng patayin ang phone. Gagawin ito sa susunod na oras.</p>
+          <p id="nightNote"></p>
           <button id="otherVideo" class="quiet" type="button">Ibang video</button>
         </div>
         <div id="screenWork" hidden>
@@ -66,12 +72,20 @@
         <div id="screenDone" hidden>
           <video id="doneVideo" controls playsinline preload="metadata"></video>
           <p id="doneNote" hidden>Simple muna ang effects o title dahil ubos na ang libreng AI ngayong araw. Puwede itong ulitin mamaya.</p>
+          <p id="silentNote" hidden>Walang narinig na nagsasalita, kaya walang captions, effects at title ang video.</p>
           <a id="getVideo" class="button primary">I-download ang video</a>
-          <div class="pair"><a id="getThumb" class="button">Thumbnail</a><button id="getPost" type="button">Kopyahin ang title</button></div>
+          <button id="shareVideo" type="button" hidden>I-share sa ibang app</button>
+          <div class="pair"><a id="getThumb" class="button">Thumbnail</a><button id="getPost" type="button">Kopya ng title</button></div>
           <div class="pair"><a class="button" href="./#bot=edit">Ayusin sa Editor</a><button id="newVideo" type="button">Bagong video</button></div>
+          <div id="reviseBox">
+            <label>May gusto ka bang baguhin? <textarea id="videoWish" rows="2" maxlength="1000" placeholder="Hal. Lakihan ang captions at gawing masaya ang musika"></textarea></label>
+            <button id="reviseVideo" type="button">Ipabago sa mga bot</button>
+            <ul id="didList" role="status"></ul>
+            <button id="undoRevise" class="quiet" type="button" hidden>Ibalik ang dati</button>
+          </div>
         </div>
         <p id="screenError" role="alert" hidden></p>
-        <input id="videoFile" type="file" accept="video/*" hidden>
+        <input id="videoFile" type="file" accept="video/*,image/*" multiple hidden>
       </div>
       <p class="hint">Pindutin ang isang bot para bigyan ng gawain o makita ang gawa niya. Umiilaw ang laptop kapag gumagawa siya. Pindutin ang Maglaro para magpalaro ng mga bot na walang gawain.</p>
       <p id="wins" class="hint" hidden></p>
