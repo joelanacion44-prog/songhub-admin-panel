@@ -105,3 +105,5 @@ header h1 { margin-right:auto; white-space:nowrap; }
 #flowSteps { margin:12px 0 0; padding-left:22px; }
 #flowSteps li { margin:4px 0; }
 #flowSteps:empty { display:none; }
+
+#thumbPreview { display:block; max-width:100%; max-height:300px; margin-bottom:12px; border-radius:6px; }

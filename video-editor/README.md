@@ -49,3 +49,7 @@ EDITOR_PASSWORD=... GROQ_API_KEY=... npm run dev
 - Nakadepende sa memory ng device ang haba ng video na kaya. Mas mabuti ang maiikling clips sa phone.
 
 Ang AI para sa background ay ang MediaPipe (Apache-2.0): nasa `vendor/` ang modelo, at kinukuha sa jsDelivr ang library sa unang gamit.
+
+## Pag-edit nang walang cellphone
+
+`node auto/edit.mjs <folder ng resulta> <video>...` ang nagpapatakbo ng buong workflow sa cloud: putol ng patlang, captions, effects, tunog, thumbnail, title at export. Kailangan nito ang `GROQ_API_KEY`, Playwright na may Chromium, at ffmpeg. Kapag naabot ang limit ng Groq, naghihintay ito at umuulit. Kailangang may nagsasalita sa video.

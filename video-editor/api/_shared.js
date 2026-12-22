@@ -20,11 +20,17 @@ export function denied(request) {
 export async function groq(path, init) {
   let upstream;
   try {
-    upstream = await fetch(`https://api.groq.com/openai/v1/${path}`, {
-      ...init,
-      method: 'POST',
-      headers: { ...init.headers, Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
-    });
+    for (let attempt = 1; ; attempt++) {
+      upstream = await fetch(`https://api.groq.com/openai/v1/${path}`, {
+        ...init,
+        method: 'POST',
+        headers: { ...init.headers, Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
+      });
+      // The limit is per minute, so a short wait is often enough.
+      const seconds = Number(upstream.headers.get('retry-after')) || 5;
+      if (upstream.status !== 429 || attempt === 3 || seconds > 15) break;
+      await new Promise((resolve) => { setTimeout(resolve, seconds * 1000 + 500); });
+    }
   } catch (error) {
     console.error('Groq unreachable', error);
     return { error: fail(502, 'Hindi maabot ang Groq. Subukan ulit.') };

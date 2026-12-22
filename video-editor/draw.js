@@ -439,3 +439,40 @@ export function drawFrame(ctx, media, s) {
   ctx.restore();
   return index;
 }
+
+// Draws a cover: the picture of the clip, darker towards the bottom, with a few large words.
+export function drawThumbnail(ctx, media, s, text) {
+  const { width, height } = ctx.canvas;
+  drawFrame(ctx, media, { ...s, captions: [], texts: [], introText: '', outroText: '', handle: '', logo: null, effect: 'none', transition: 'none' });
+  if (!text.trim()) return;
+  ctx.save();
+  const shade = ctx.createLinearGradient(0, height * 0.45, 0, height);
+  shade.addColorStop(0, 'rgba(0,0,0,0)');
+  shade.addColorStop(1, 'rgba(0,0,0,.8)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, width, height);
+  const words = text.trim().toUpperCase().split(/\s+/).map((t) => ({ text: t }));
+  let size = Math.min(width, height) * 0.25;
+  let lines;
+  for (;; size *= 0.94) { // the largest size that fits
+    ctx.font = fontOf(s.font, size);
+    lines = wrap(ctx, words, size * 0.26, width * 0.86);
+    if (size < 12 || (lines.length * size * 1.08 < height * 0.42 && lines.every((l) => l.width <= width * 0.86))) break;
+  }
+  const lead = size * 1.08;
+  ctx.translate(width / 2, height * 0.93 - (lines.length * lead) / 2);
+  ctx.rotate(-0.045);
+  ctx.textAlign = 'left';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = size * 0.2;
+  ctx.strokeStyle = INK;
+  for (const outline of [true, false]) {
+    lines.forEach((line, row) => line.items.forEach((w) => {
+      const x = w.x - line.width / 2;
+      const y = (row - (lines.length - 1) / 2) * lead + size * 0.35;
+      ctx.fillStyle = row === lines.length - 1 ? s.highlight : '#ffffff';
+      if (outline) ctx.strokeText(w.text, x, y); else ctx.fillText(w.text, x, y);
+    }));
+  }
+  ctx.restore();
+}

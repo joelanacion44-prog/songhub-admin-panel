@@ -65,6 +65,8 @@
           <fieldset class="tools">
             <label class="check"><input id="flowCut" data-save type="checkbox" checked> Tanggalin ang mga patlang</label>
             <label class="check"><input id="flowCaptions" data-save type="checkbox" checked> Gumawa ng captions</label>
+            <label class="check"><input id="flowEffects" data-save type="checkbox" checked> Maglagay ng effects, galaw at tunog (AI)</label>
+            <label class="check"><input id="flowThumbnail" data-save type="checkbox" checked> Gumawa ng thumbnail (AI)</label>
             <div class="row">
               <label>Isalin ang captions
                 <select id="flowTranslate" data-save><option value="">Huwag</option><option value="tl">Tagalog</option><option value="en">English</option></select>
@@ -164,6 +166,7 @@
             </label>
             <label>Tagal ng transition <input id="transitionSeconds" data-save type="range" min="0.2" max="1.5" step="0.1" value="0.5"></label>
             <label>Transition papasok sa clip na ito <select id="clipTransition"></select></label>
+            <button id="autoEdit" type="button">AI: maglagay ng effects, galaw at tunog</button>
             <button id="autoCut" type="button">Tanggalin ang mga patlang</button>
             <p class="hint">Pinuputol ang mga bahaging tahimik nang higit sa 0.6 segundo. Hindi ito gagana kung may musika na sa video.</p>
             <label>Bawat clip ay tatagal ng
@@ -398,9 +401,14 @@
             <div class="actions">
               <button id="postTagalog" type="button">Title at hashtags (Tagalog)</button>
               <button id="postEnglish" type="button">Title at hashtags (English)</button>
-              <button id="thumbnail" type="button">I-save ang thumbnail</button>
+              <button id="autoThumbnail" type="button">Gumawa ng thumbnail (AI)</button>
+              <button id="thumbnail" type="button">I-save ang nasa preview</button>
             </div>
-            <p class="hint">Galing sa captions ang title at hashtags. Ang thumbnail ay ang nakikita ngayon sa preview.</p>
+            <div id="thumbInfo" class="track" hidden>
+              <img id="thumbPreview" alt="Thumbnail">
+              <a id="thumbDownload" class="button">I-download ang thumbnail</a>
+            </div>
+            <p class="hint">Galing sa captions ang title at hashtags. Kailangan din ng captions ang AI thumbnail.</p>
             <div id="postInfo" class="track" hidden>
               <label>Text para sa post <textarea id="postText" rows="9"></textarea></label>
               <button id="copyPost" type="button">Kopyahin ang text</button>

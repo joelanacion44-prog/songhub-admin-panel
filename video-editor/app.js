@@ -3,7 +3,8 @@ import {
 } from './captions.js';
 import { findBeat, onBeat } from './beats.js';
 import { loadPerson } from './cutout.js';
-import { drawFrame, drawSample } from './draw.js';
+import { drawFrame, drawSample, drawThumbnail } from './draw.js';
+import { applyPlan, readableStyle } from './plan.js';
 import { Player } from './player.js';
 import { RATE as SFX_RATE, soundName, SOUNDS, synth } from './sfx.js';
 import { CATALOG, designs, FONTS, loadFont, palettes, styleOf } from './styles.js';
@@ -160,10 +161,8 @@ try {
 } catch { /* ignore damaged settings */ }
 saved.forEach((el) => el.addEventListener('change', saveSettings));
 $('font').addEventListener('change', () => loadFont($('font').value));
-$('styles').addEventListener('click', (e) => {
-  const button = e.target.closest('button');
-  if (!button) return;
-  style = button.dataset.style;
+function chooseStyle(id) {
+  style = id;
   const look = styleOf(style);
   $('color').value = look.color;
   $('highlight').value = look.highlight;
@@ -172,6 +171,10 @@ $('styles').addEventListener('click', (e) => {
   loadFont(look.font);
   showStyle();
   saveSettings();
+}
+$('styles').addEventListener('click', (e) => {
+  const button = e.target.closest('button');
+  if (button) chooseStyle(button.dataset.style);
 });
 renderStyles();
 loadFont($('font').value);
@@ -1500,6 +1503,7 @@ async function makeCaptions() {
   if (!words.length) throw new Error('Walang narinig na salita.');
   captions = groupWords(words, Number($('max').value));
   captionsFrom = fromVoice ? 'voice' : 'video';
+  plan = null;
   commit();
   status(`Tapos na: ${captions.length} caption. I-check ang mga pangalan at spelling.`);
 }
@@ -1540,6 +1544,177 @@ $('copyPost').addEventListener('click', async () => {
   }
 });
 
+/* ---------- AI editor ---------- */
+
+let plan = null; // the last plan of the AI
+
+async function makePlan() {
+  if (!captions.length) throw new Error('Gumawa muna ng captions para malaman ng AI ang laman ng video.');
+  status('Pinaplano ng AI ang edit…');
+  const lines = captions.slice(0, 600).map((c) => ({ start: c[0].start, text: textOf(c) }));
+  plan = await (await api('edit', 'application/json', JSON.stringify({ lines, to: $('flowPost').value || 'same' }))).json();
+  plan.thumbnail.time = captions[plan.thumbnail.line]?.[0].start ?? player.duration / 3;
+}
+
+async function autoEdit() {
+  await makePlan();
+  const result = applyPlan(plan, clips, captions, newId);
+  const colors = [];
+  await withPictures(async (mediaAt) => {
+    const ctx = smallCanvas();
+    for (let i = 0; i < 8; i++) {
+      const time = ((i + 0.5) / 8) * player.duration;
+      drawThumbnail(ctx, await mediaAt(time), sceneAt(time), '');
+      const { width, height } = ctx.canvas;
+      const { data } = ctx.getImageData(0, Math.round(height * 0.6), width, Math.round(height * 0.25)); // where captions are
+      const sum = [0, 0, 0];
+      for (let j = 0; j < data.length; j += 4) for (let k = 0; k < 3; k++) sum[k] += data[j + k];
+      colors.push(sum.map((n) => n / (data.length / 4)));
+    }
+  });
+  chooseStyle(readableStyle(plan.design, plan.palette, colors));
+  if (plan.hook.trim() && !texts.length && !$('introText').value.trim()) {
+    texts = [{ text: plan.hook.trim(), start: 0, end: Math.min(3, player.duration), y: 20, size: 11, color: '#ffffff' }];
+  }
+  sounds = [...sounds, ...result.sounds].sort((a, b) => a.start - b.start);
+  setClips(result.clips, 0);
+  status(`Naglagay ang AI ng ${result.moments.length} galaw at ${result.sounds.length} sound effect. Puwede itong i-undo.`);
+}
+$('autoEdit').addEventListener('click', async () => { if (await passwordReady()) await working(autoEdit); });
+
+function smallCanvas() {
+  const small = document.createElement('canvas');
+  small.width = 96;
+  small.height = Math.max(1, Math.round((96 * canvas.height) / canvas.width));
+  return small.getContext('2d', { willReadFrequently: true });
+}
+
+// Prefers pictures that are sharp, colourful and full of contrast, not dark or in the middle of a fade.
+function rate(ctx) {
+  const { width, height } = ctx.canvas;
+  const { data } = ctx.getImageData(0, 0, width, height);
+  let light = 0;
+  let color = 0;
+  let detail = 0;
+  let squares = 0;
+  const luma = (i) => 0.3 * data[i] + 0.59 * data[i + 1] + 0.11 * data[i + 2];
+  for (let i = 0; i < data.length - 4; i += 4) {
+    light += luma(i);
+    squares += luma(i) ** 2;
+    color += Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]);
+    detail += Math.abs(luma(i) - luma(i + 4));
+  }
+  const n = data.length / 4;
+  const contrast = Math.sqrt(Math.max(0, squares / n - (light / n) ** 2));
+  return contrast + color / n / 2 + (detail / n) * 3 - Math.abs(light / n - 120) / 3;
+}
+
+// Calls use(mediaAt), where mediaAt(time) gives the picture of the timeline at that time without moving the preview.
+async function withPictures(use) {
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  let loaded = null;
+  const mediaAt = async (time) => {
+    const { index, start, source } = locate(clips, time);
+    const clip = clips[index];
+    const from = sources.get(clip.src);
+    const media = { clip: { ...clip, keys: [] }, zoom: 1, index, elapsed: time - start, left: 9, first: true, last: true, w: from.w, h: from.h };
+    if (clip.kind === 'image') return { ...media, el: from.image, stamp: 0 };
+    const event = (name) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Hindi mabasa ang larawan mula sa video.')), 15000);
+      video.addEventListener(name, () => { clearTimeout(timer); resolve(); }, { once: true });
+    });
+    if (loaded !== clip.src) {
+      const ready = event('loadeddata');
+      video.src = from.url;
+      await ready;
+      loaded = clip.src;
+    }
+    const seeked = event('seeked');
+    video.currentTime = Math.max(0.001, source);
+    await seeked;
+    return { ...media, el: video, stamp: `t${source}`, w: video.videoWidth, h: video.videoHeight };
+  };
+  try {
+    await use(mediaAt);
+  } finally {
+    video.removeAttribute('src');
+    video.load();
+  }
+}
+
+// Lets the AI choose from numbered pictures; without an answer the first one, which has the highest score, is used.
+async function pickPicture(times, mediaAt) {
+  if (times.length < 2) return times[0];
+  const portrait = canvas.height > canvas.width;
+  const w = portrait ? 240 : 400;
+  const h = Math.round((w * canvas.height) / canvas.width);
+  const columns = Math.min(times.length, portrait ? 5 : 3);
+  const sheet = document.createElement('canvas');
+  sheet.width = columns * w;
+  sheet.height = Math.ceil(times.length / columns) * h;
+  const ctx = sheet.getContext('2d');
+  const one = document.createElement('canvas');
+  one.width = w;
+  one.height = h;
+  for (const [i, time] of times.entries()) {
+    drawThumbnail(one.getContext('2d'), await mediaAt(time), sceneAt(time), '');
+    const [x, y] = [(i % columns) * w, Math.floor(i / columns) * h];
+    ctx.drawImage(one, x, y);
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(x, y, 56, 48);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 36px Archivo, sans-serif';
+    ctx.fillText(String(i + 1), x + 14, y + 37);
+  }
+  try {
+    const body = JSON.stringify({ image: sheet.toDataURL('image/jpeg', 0.8), text: plan.thumbnail.text.slice(0, 200), count: times.length });
+    return times[(await (await api('pick', 'application/json', body)).json()).pick - 1];
+  } catch (error) {
+    console.warn(error);
+    return times[0];
+  }
+}
+
+async function makeThumbnail() {
+  if (!plan) await makePlan();
+  status('Gumagawa ng thumbnail…');
+  await loadFont($('font').value);
+  const surface = document.createElement('canvas');
+  surface.width = canvas.width;
+  surface.height = canvas.height;
+  // Look around the line the AI chose and at the other strong moments, but not at the ending.
+  const last = player.duration * 0.85;
+  const near = Array.from({ length: 8 }, (_, i) => plan.thumbnail.time + (i - 1) * 0.5);
+  const strong = plan.moments.flatMap((m) => (captions[m.line] ? [captions[m.line][0].start + 0.5, captions[m.line][0].start + 1.3] : []));
+  const times = [...near, ...strong].map((t) => Math.max(0, t)).filter((t) => t <= last).slice(0, 40);
+  await withPictures(async (mediaAt) => {
+    const ctx = smallCanvas();
+    const rated = [];
+    for (const time of times.length ? times : [player.duration / 3]) {
+      drawThumbnail(ctx, await mediaAt(time), sceneAt(time), '');
+      rated.push({ time, score: rate(ctx) + (near.includes(time) ? 8 : 0) });
+    }
+    // Keep the nine best that are not almost the same moment, and let the AI look at them.
+    const best = [];
+    for (const r of rated.sort((x, y) => y.score - x.score)) {
+      if (best.length < 9 && best.every((b) => Math.abs(b.time - r.time) >= 0.7)) best.push(r);
+    }
+    const time = await pickPicture(best.map((b) => b.time), mediaAt);
+    drawThumbnail(surface.getContext('2d'), await mediaAt(time), sceneAt(time), plan.thumbnail.text);
+  });
+  const blob = await new Promise((resolve) => { surface.toBlob(resolve, 'image/jpeg', 0.92); });
+  if (!blob) throw new Error('Hindi nagawa ang thumbnail. Subukan ulit.');
+  URL.revokeObjectURL($('thumbDownload').href);
+  $('thumbDownload').href = $('thumbPreview').src = URL.createObjectURL(blob);
+  $('thumbDownload').download = `${baseName()}-thumbnail.jpg`;
+  $('thumbInfo').hidden = false;
+  status('Tapos na ang thumbnail.');
+}
+$('autoThumbnail').addEventListener('click', async () => { if (await passwordReady()) { plan = null; await working(makeThumbnail); } });
+
 /* ---------- workflow ---------- */
 
 let stopFlow = null;
@@ -1558,6 +1733,11 @@ $('runFlow').addEventListener('click', async () => {
     steps.push(['Gumawa ng captions', makeCaptions, keep]);
     if (to) steps.push(['Isalin ang captions', () => translate(to), keep]);
   }
+  if ($('flowEffects').checked) {
+    const edited = (sounds.length > 0 || clips.some((c) => c.keys?.length)) && 'may effects na';
+    steps.push(['Maglagay ng effects, galaw at tunog', autoEdit, edited]);
+  }
+  if ($('flowThumbnail').checked) steps.push(['Gumawa ng thumbnail', makeThumbnail]);
   if (post) steps.push(['Gumawa ng title at hashtags', () => makePost(post)]);
   const exporting = $('flowExport').checked;
   if (!steps.length && !exporting) return status('Pumili muna ng kahit isang hakbang.', true);
