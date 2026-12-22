@@ -10,6 +10,7 @@ import { createTeller } from './live.js';
 import { studyVideo } from './mimic.js';
 import { preset } from './mine.js';
 import { MOOD_NAMES } from './music.js';
+import { createNarrator } from './narrator.js';
 import { CREW, ownerOf, runCrew } from './nine.js';
 import { readableStyle } from './plan.js';
 import { openPublish } from './publish.js';
@@ -229,7 +230,7 @@ let origin = null; // the project before the bots, to try another style
 let heard = null; // { clips, captions } just after the captions were made
 let silent = false;
 const LANES = [
-  ['clips', 'Clips'], ['camera', 'Camera'], ['graphics', 'Graphics'], ['captions', 'Captions'], ['effects', 'Effects'], ['sounds', 'Tunog'], ['music', 'Musika'],
+  ['clips', 'Clips'], ['camera', 'Camera'], ['graphics', 'Graphics'], ['captions', 'Captions'], ['effects', 'Effects'], ['voice', 'Narrator'], ['sounds', 'Tunog'], ['music', 'Musika'],
 ];
 const rows = new Map();
 for (const [id, name] of LANES) {
@@ -288,6 +289,7 @@ function renderTimeline() {
     const flashes = clips.flatMap((c) => { const start = from; from += lengthOf(c); return c.fx ? [bar('clips', start, from, EFFECTS[c.fx] || '', c.id, 'fx')] : []; });
     rows.get('effects').replaceChildren(...(look ? [bar('effects', 0, total, look, 'all')] : []), ...flashes);
     rows.get('sounds').replaceChildren(...sounds.map((s) => bar('sounds', s.start, s.start + 0.5, s.name, s.id)));
+    rows.get('voice').replaceChildren(...(ed.voice ? [bar('voice', ed.voice.start, Math.min(total, ed.voice.start + ed.voice.buffer.duration), ed.voice.name, 'voice')] : []));
     rows.get('music').replaceChildren(...(ed.music ? [bar('music', 0, total, ed.music.name, 'music')] : []));
     $('undo').disabled = Boolean(running) || !ed.canUndo;
     $('redo').disabled = Boolean(running) || !ed.canRedo;
@@ -365,7 +367,7 @@ const say = (text) => { $('now').textContent = text; };
 async function letThemWork() {
   running = new AbortController();
   $('stop').hidden = false;
-  $('finish').hidden = $('kit').hidden = $('toKit').hidden = true;
+  $('finish').hidden = $('kit').hidden = $('toKit').hidden = $('narrator').hidden = $('toNarrator').hidden = true;
   $('planList').replaceChildren();
   $('leave').hidden = true;
   follow = true;
@@ -401,7 +403,9 @@ async function letThemWork() {
   running = null;
   rest();
   $('stop').hidden = true;
-  $('finish').hidden = $('kit').hidden = $('toKit').hidden = false;
+  $('finish').hidden = $('kit').hidden = $('toKit').hidden = $('narrator').hidden = $('toNarrator').hidden = false;
+  $('narrateCaptions').checked = !ed.captions.length;
+  narrator.show();
   $('leave').hidden = false;
   renderTimeline();
 }
@@ -515,6 +519,7 @@ $('remove').addEventListener('click', () => {
   else if (lane === 'sounds') ed.put({ sounds: ed.sounds.filter((s) => s.id !== id) });
   else if (lane === 'overlays') ed.put({ overlays: ed.overlays.filter((o) => o.id !== id) });
   else if (lane === 'music') ed.removeMusic();
+  else if (lane === 'voice') { ed.removeVoice(); narrator.show(); }
   else if (lane === 'effects') ed.set(PLAIN);
   choose(null);
   say('Nabura. Mababawi ito sa Undo.');
@@ -628,6 +633,36 @@ $('kitTabs').addEventListener('keydown', (e) => {
 });
 openKit(group);
 $('toKit').addEventListener('click', () => $('kit').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }));
+
+/* ---------- the narrator ---------- */
+
+const narrator = createNarrator({
+  editor: () => ed,
+  ready: passwordReady,
+  async work(name, task) {
+    if (running || !ed || !await passwordReady()) return;
+    running = new AbortController();
+    const { signal } = running;
+    follow = false;
+    ed.player.pause();
+    $('narrator').setAttribute('aria-busy', 'true');
+    $('kit').setAttribute('aria-busy', 'true');
+    $('stop').hidden = false;
+    setState('sfx', 'work', name);
+    let done = null;
+    try { done = await task(signal); } finally {
+      running = null;
+      $('stop').hidden = true;
+      $('narrator').removeAttribute('aria-busy');
+      setState('sfx', 'done', done?.text || 'Nakabantay');
+      rest();
+      renderTimeline();
+    }
+    if (done) { notes.push({ bot: 'sfx', text: done.text, time: done.play }); showLog(); say(done.text); }
+    if (done?.play !== undefined) ed.player.seek(done.play);
+  },
+});
+$('toNarrator').addEventListener('click', () => $('narrator').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }));
 
 async function busily(text, work) {
   if (running) return;

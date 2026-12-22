@@ -8,12 +8,16 @@ import { LOOKS } from '../plan.js';
 import { SHORT_LENGTHS } from '../shorts.js';
 import { connectorKey, mcp } from './_mcp.js';
 import { oauth, oauthPart } from './_oauth.js';
-import { guardActions, note, OPEN, unproven } from './_guard.js';
+import { ask } from './_gateway.js';
+import { dropLocks, guardActions, guardIsOn, HARD, note, OPEN, unproven } from './_guard.js';
+import { checkup } from './_checkup.js';
+import { ownVoiceActions } from './_ownvoice.js';
 import { graphOf, isDue, loadPilot, nextVideo, readPilot, savePilot } from './_pilot.js';
 import { answerNow, clearReplies, replies, replyCount, saveReplies, sendReply, skipReply, stopReplies } from './_reply.js';
 import { denied, fail } from './_shared.js';
 import { accounts, choosePage, connectFacebook, connectMeta, connectYoutube, DIRECT, facebookBack, forget, numbers, Problem, publish, publishPhotos, youtubeBack } from './_social.js';
 import { trends } from './_trend.js';
+import { askAboutPhishing, event, later, newcomer, watchActions, whoIs } from './_watch.js';
 
 const DAYS = 7;
 const MAX_BYTES = 300 * 1024 * 1024;
@@ -212,6 +216,7 @@ const actions = {
     if (note !== undefined) {
       if (!NOTES.includes(note)) return fail(400, 'Hindi tama ang dahilan.');
       await mark(id, `failed-${note}`);
+      later(event('job', `Hindi natuloy ang isang video sa 24/7: ${job.in?.name.replace(GRAPH, '') || 'video'}`, 'warn'));
       return Response.json({});
     }
     if (!job.out.some((o) => o.name === 'video.mp4')) return fail(409, 'Wala pa ang tapos na video.');
@@ -291,7 +296,20 @@ Object.assign(actions, {
   },
 });
 
-Object.assign(actions, guardActions, {
+Object.assign(actions, guardActions, watchActions, ownVoiceActions, {
+  /* ---------- Security bot and IT bot ---------- */
+  phishAsk: ({ text }, request) => askAboutPhishing(request, ask, text),
+  itCheck: async () => Response.json({ checks: await checkup({ jobs: await jobs(), waiting }) }, PRIVATE),
+  // A forgotten PIN: with a code of the authenticator, or by disconnecting the accounts it protects.
+  async lockForget({ code, disconnect }) {
+    if (await guardIsOn()) return guardActions.lockForget({ code });
+    if (disconnect !== true) return fail(400, 'Madidiskonekta ang Facebook at YouTube kapag inalis ang nakalimutang PIN.');
+    for (const platform of DIRECT) await forget(platform); // one after the other: they are in one file
+    await clearReplies();
+    await dropLocks();
+    later(event('lock-off', 'Inalis ang nakalimutang PIN at pattern, at dinisconnect ang Facebook at YouTube', 'warn'));
+    return Response.json({});
+  },
   /* ---------- comments and chat ---------- */
   replies: async () => Response.json(await replies(), PRIVATE),
   replyRun: async (_, request) => { const { problems } = await answerNow(request); return Response.json({ ...await replies(), problems }, PRIVATE); },
@@ -314,11 +332,23 @@ const forChat = {
   videos: async () => (await (await actions.list()).json()).jobs,
 };
 
+const WORKER = new Set(['take', 'at', 'finish', 'answerNow']); // the cloud computer keeps no cookies
+// What the owner hears about when it happens.
+const TELL = {
+  connectMeta: () => 'May nag-connect ng Facebook Page', choosePage: () => 'May pumili ng Facebook Page',
+  forget: ({ platform }) => `Dinisconnect ang ${platform === 'youtube' ? 'YouTube' : 'Facebook'}`,
+  guardEnd: () => 'Pina-logout ang lahat ng device',
+};
 const BACK = { youtube: youtubeBack, facebook: facebookBack };
 // The sign-in for chat apps shares this function, because Vercel's free plan allows 12.
 export function GET(request) {
   const part = oauthPart(new URL(request.url));
-  if (Object.hasOwn(BACK, part)) return BACK[part](request);
+  if (Object.hasOwn(BACK, part)) {
+    return BACK[part](request).then((response) => {
+      if (/-(ok|page)$/.test(response.headers.get('location'))) later(event(`connect-${part}`, `May nag-connect ng ${part === 'youtube' ? 'YouTube' : 'Facebook'}`, 'warn'));
+      return response;
+    });
+  }
   return part ? oauth(request, part) : new Response(null, { status: 405, headers: { allow: 'POST' } });
 }
 export async function POST(request) {
@@ -331,8 +361,15 @@ export async function POST(request) {
   const body = await request.json().catch(() => null) ?? {};
   if (!Object.hasOwn(actions, body.action)) return fail(400, 'Hindi tama ang hiling.');
   try {
-    const missing = OPEN.has(body.action) ? null : await unproven(request);
-    return missing || await actions[body.action](body, request);
+    const missing = OPEN.has(body.action) ? null : await unproven(request, HARD.has(body.action));
+    const response = missing || await actions[body.action](body, request);
+    const card = WORKER.has(body.action) ? '' : newcomer(request);
+    if (card) {
+      later(event('device', `May bagong device na pumasok gamit ang password: ${whoIs(request)}. Ikaw ba ito?`, 'warn'));
+      response.headers.append('set-cookie', card);
+    }
+    if (response.ok && Object.hasOwn(TELL, body.action)) later(event(body.action, TELL[body.action](body), 'warn'));
+    return response;
   } catch (error) {
     if (error instanceof Problem) return fail(422, error.message);
     if (error?.name === 'TimeoutError') return fail(504, 'Matagal sumagot ang kabila. Subukan ulit.');

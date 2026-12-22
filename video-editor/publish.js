@@ -1,4 +1,5 @@
 // The window that brings a finished video to social media: straight to a connected account, with Claude, or with the app on the device.
+import { openLocks } from './locks.js';
 import { upload } from './studio.js';
 
 const PASSWORD = 'editor-password';
@@ -51,6 +52,7 @@ export async function askBox(values, signal) {
   if (response.status === 401) sessionStorage.removeItem(PASSWORD);
   const body = await response.json().catch(() => ({}));
   if (body.second && await prove()) return askBox(values, signal);
+  if (response.status === 403 && body.locks && await openLocks(body.locks, (given) => askBox({ action: 'lockIn', ...given }))) return askBox(values, signal);
   if (!response.ok) throw new Error(body.error || `Nagka-error ang server (${response.status}).`);
   return body;
 }

@@ -504,12 +504,13 @@ let cloud = 'Nag-e-edit kahit patay ang phone. Dito ipinapadala ang video.';
 // Everyone in the office: id -> [id, name, about, href, done, alert]
 let crew = new Map();
 const EDITING = ['edit', 'caption', 'revise', 'broll', 'music', 'sfx', 'translate'];
-const OTHERS = { admin: 'Admin', manager: 'Manager', posting: 'Posting', night: '24/7', editor: 'Video Editor', export: 'Export', gen: 'AI Video' };
+const OTHERS = { admin: 'Admin', security: 'Security', it: 'IT', manager: 'Manager', posting: 'Posting', night: '24/7', editor: 'Video Editor', export: 'Export', gen: 'AI Video' };
 const nameOf = (id) => OTHERS[id] || (BOTS[id]?.name || EDITOR_BOTS[id][0]).replace(/ bot$/, '');
 const seatOf = (id) => [id, nameOf(id), JOBS[id]];
 const FRONT = ['gen', 'editor', 'export', 'edit', 'caption']; // where most of the work can be seen
-const floor = createOffice($('floor'), seatOf('admin'), [seatOf('seo'), seatOf('manager')], [...FRONT, ...[...EDITING, ...Object.keys(WRITERS), 'schedule', 'posting', 'night'].filter((id) => !FRONT.includes(id))].map(seatOf), (id) => {
+const floor = createOffice($('floor'), seatOf('admin'), [seatOf('seo'), seatOf('manager'), seatOf('security'), seatOf('it')], [...FRONT, ...[...EDITING, ...Object.keys(WRITERS), 'schedule', 'posting', 'night'].filter((id) => !FRONT.includes(id))].map(seatOf), (id) => {
   if (['admin', 'manager'].includes(id)) return $('goal').focus();
+  if (id === 'security' || id === 'it') { location.href = `security.html${id === 'it' ? '#checks' : ''}`; return undefined; }
   if (id === 'gen' || id === 'editor' || id === 'export') return tapStudio(id);
   if (Object.hasOwn(BOTS, id)) return openDesk(id);
   return undefined;

@@ -1,7 +1,9 @@
 // Answers comments and chat messages for the owner. The AI writes; what it may send by itself is decided here, not by the AI.
+import { inspect } from '../phish.js';
 import { ask } from './_gateway.js';
 import { openWays, readWay, sendWay, WAYS } from './_social.js';
 import { change, load, Problem } from './_store.js';
+import { event } from './_watch.js';
 
 const FILE = 'settings/replies.json';
 const MINUTE = 60e3;
@@ -77,8 +79,9 @@ function first(s, way, found) {
   const mine = new Set(s.items.filter((i) => i.sentAt).map((i) => i.reply.slice(0, 300)));
   const byOwner = way === 'messenger' && before.some((b) => b.me && b.at > Date.now() - DAY / 2 && !mine.has(b.text));
   const human = way === 'messenger' && HUMAN.test(found.text);
-  const hold = human ? 'Humiling siya ng tao.' : !found.text ? 'Larawan, sticker o boses ang ipinadala.' : RISKY.test(found.text) ? 'Maselan ang paksa, kaya ikaw ang magpasya.' : byOwner ? 'Kausap mo na siya, kaya hindi sumabat ang bot.' : '';
-  return { ...rest, way, id: `${way}:${found.id}`, before, hold, ...(human && { human }) };
+  const trap = inspect(found.text).level;
+  const hold = trap !== 'ok' ? 'Security bot: mukhang phishing o scam. Huwag buksan ang link at huwag magbigay ng code.' : human ? 'Humiling siya ng tao.' : !found.text ? 'Larawan, sticker o boses ang ipinadala.' : RISKY.test(found.text) ? 'Maselan ang paksa, kaya ikaw ang magpasya.' : byOwner ? 'Kausap mo na siya, kaya hindi sumabat ang bot.' : '';
+  return { ...rest, way, id: `${way}:${found.id}`, before, hold, ...(trap !== 'ok' && { trap }), ...(human && { human }) };
 }
 
 /* ---------- looking and sending ---------- */
@@ -117,6 +120,8 @@ export async function answerNow(request) {
   const known = new Set([...s.items.map((i) => i.id), ...s.seen]);
   const settled = new Set(looked.flatMap(({ way, settled: ids }) => ids.map((id) => `${way}:${id}`)));
   let fresh = looked.flatMap(({ way, open }) => open.filter((o) => !known.has(`${way}:${o.id}`)).map((o) => first(s, way, o))).sort((a, b) => a.at - b.at).slice(0, AT_ONCE);
+  const traps = fresh.filter((i) => i.trap === 'danger');
+  if (traps.length) await event('phishing', `${traps.length} mukhang phishing na mensahe sa ${[...new Set(traps.map((i) => WAYS[i.way].name))].join(' at ')}. Hindi ito sinagot ng bot.`, 'alarm');
   if (fresh.length) {
     try { fresh = await write(request, s, fresh); } catch (error) {
       if (!(error instanceof Problem)) throw error;

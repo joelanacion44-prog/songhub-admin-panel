@@ -18,12 +18,12 @@ const COLUMNS = [1.6, 4.9, 13.7, 17, 20.3]; // two desks on the left, three on t
 const AISLES = [7.45, 11.65];
 const LIFTS = [[9.45, 8.8], [9.45, UP + 2.5], [9.45, TOP + 2.1]];
 const TOP_AISLES = [7.95, 11];
-const TOP_DESKS = [[6.3, TOP + 0.45], [12.6, TOP + 0.45]];
+const TOP_DESKS = [[6.3, TOP + 0.45], [12.6, TOP + 0.45], [2.7, TOP + 0.45], [16.2, TOP + 0.45]];
 const HALL = [9.45, 2]; // where the Manager speaks to everybody
 const SPOTS = [[6.9, 4.7], [12.1, 4.7], [7.7, 8.5], [12, 8.6]]; // beside the table with the hologram and at the windows
 const PACE = 420; // ms for one unit
 
-// host: [id, name, job], who stands in the middle of the main office. chiefs: the two with a desk there. bots: everybody in the big room, the front row first.
+// host: [id, name, job], who stands in the middle of the main office. chiefs: the four with a desk there. bots: everybody in the big room, the front row first.
 export function createOffice(root, host, chiefs, bots, pick, won) {
   const seats = new Map();
   const calm = matchMedia('(prefers-reduced-motion:reduce)');

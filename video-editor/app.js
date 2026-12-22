@@ -1232,6 +1232,8 @@ async function loadSource(file, name, kind) {
 
 function showEditor() {
   $('empty').hidden = true;
+  document.querySelector('.menu span').textContent = 'Editor';
+  for (const link of document.querySelectorAll('#site a')) if (link.getAttribute('href') === './#editor') link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   $('editor').hidden = false;
   $('fresh').hidden = false;
   $('undo').hidden = false;
@@ -3231,7 +3233,14 @@ const DESKS = {
   edit: ['tab-clips', 'autoEdit'], caption: ['tab-captions', 'transcribe'], revise: ['tab-clips', 'wish'], broll: ['tab-clips', 'broll'], music: ['tab-sound', 'mood'],
   sfx: ['tab-sound', 'sfxSearch'], translate: ['tab-captions', 'toTagalog'], seo: ['tab-export', 'seo'], schedule: ['tab-export', 'planTitle'],
 };
+// "Editor" in the menu: goes on with the saved project. The start page itself is Home.
+async function openEditor() {
+  if (location.hash !== '#editor' || clips.length) return;
+  if ((await lastProject)?.clips?.length) $('resume').click();
+  else status('Pumili muna ng video para mabuksan ang Editor.');
+}
 async function openDesk() {
+  if (location.hash === '#editor') return openEditor();
   const { bot, task } = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
   if (!Object.hasOwn(DESKS, bot)) return;
   window.history.replaceState(null, '', location.pathname); // a reload should not jump again
@@ -3275,6 +3284,18 @@ window.studio = {
     sounds = [...sounds].sort((a, b) => a.start - b.start);
     commit();
   },
+  // The narrator of the Live editor. captions: made from the words that are read, or null to leave the ones that are there.
+  async narrate(blob, start, name, made) {
+    await setupAudio();
+    setVoice(await decode(blob), start, name, blob);
+    if (!made) return;
+    captions = made;
+    captionsFrom = 'voice';
+    commit();
+  },
+  voiceEffect: setVoiceEffect,
+  moveVoice(start) { $('voiceStart').value = start.toFixed(2); $('voiceStart').dispatchEvent(new Event('change')); },
+  removeVoice: () => $('removeVoice').click(),
   set(values) { // settings of the page, by the id of their field
     for (const [id, value] of Object.entries(values)) {
       if (LEVELS.includes(id)) setLevel(id, value); else setValue($(id), value);

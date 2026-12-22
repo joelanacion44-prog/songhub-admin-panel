@@ -28,6 +28,8 @@ const VIEWS = {
   night: `<circle cx="96" cy="19" r="10" fill="${Y}"/><circle cx="91" cy="16" r="9" fill="#101725"/>${[14, 33, 52].map((y) => `<rect x="10" y="${y}" width="66" height="15" rx="3" fill="#2a3550"/>${bar(30, y + 5, 36, G, 5)}`).join('')}<g class="v-dots" fill="${M}"><circle cx="20" cy="21" r="3.500"/><circle cx="20" cy="40" r="3.500"/><circle cx="20" cy="59" r="3.500"/></g>${text(97, 60, '24/7', 13, W, 'text-anchor="middle" font-weight="900"')}`,
   gen: `<rect x="8" y="8" width="104" height="62" rx="4" fill="#3b2f63"/><path d="M8 66l26-26 18 16 18-24 42 34v4H8z" fill="${M}"/><circle cx="88" cy="24" r="8" fill="${Y}"/><path class="v-spin" d="M34 12l3 8 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#fff"/><path class="v-head" d="M12 8v62" stroke="${P}" stroke-width="3"/>`,
   editor: `<rect x="28" y="6" width="64" height="36" rx="3" fill="${R}"/><path d="M54 15l15 9-15 9z" fill="#fff"/><path d="M8 48h104M8 58h104M8 68h104" stroke="#26314a" stroke-width="8"/><path d="M10 48h40M54 48h54" stroke="${B}" stroke-width="7"/><path d="M22 58h30M66 58h26" stroke="${Y}" stroke-width="7"/><path d="M10 68h98" stroke="${M}" stroke-width="7"/><path class="v-head" d="M12 43v30" stroke="#fff" stroke-width="2"/>`,
+  security: `<path class="v-beat" d="M60 6l28 9v20c0 18-12 30-28 37C44 65 32 53 32 35V15z" fill="#2f6fd0" stroke="${W}" stroke-width="3"/><path class="v-pop" d="M47 38l9 10 18-21" fill="none" stroke="${Y}" stroke-width="6" stroke-linecap="round"/>${bar(8, 20, 16, G)}${bar(8, 34, 16, M)}${bar(96, 20, 16, R)}${bar(96, 34, 16, G)}`,
+  it: `${[10, 30, 50].map((y, i) => `<rect x="8" y="${y}" width="46" height="15" rx="3" fill="#2a3550"/>${bar(24, y + 5, 24, G, 5)}<circle cx="16" cy="${y + 7}" r="3" fill="${[M, M, Y][i]}"/>`).join('')}<path class="v-flow" d="M60 42h10l6-18 8 32 7-20 4 6h17" fill="none" stroke="${M}" stroke-width="3" stroke-dasharray="4 3"/>${bar(62, 62, 48, G, 4)}`,
   export: `<path d="M60 10v26M48 26l12 12 12-12" fill="none" stroke="${M}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" class="v-drop"/>${bar(14, 50, 92, '#2a3550', 9)}<rect class="v-fill" x="14" y="50" width="92" height="9" rx="4.500" fill="${M}"/>${text(60, 72, 'MP4', 10, W, 'text-anchor="middle" font-weight="800"')}`,
 };
 
@@ -36,7 +38,7 @@ export const workplace = (id, kind) => `<img class="table" src="art/desk-${kind 
 export const paintOf = (id) => `--tone:${toneOf(id)}`;
 // What everybody does, in a few words under the desk.
 export const JOBS = {
-  admin: 'Nag-aannounce sa Manager',
+  admin: 'Nag-aannounce sa Manager', security: 'Bantay sa phishing at umaatake', it: 'Tinitingnan kung may sira',
   gen: 'Gumagawa ng AI video', editor: 'Binubuo ang video', export: 'Ginagawang MP4', manager: 'Hinahati ang trabaho', research: 'Naghahanap ng ideya', repurpose: 'Isang video, maraming post', analysis: 'Binabasa ang views at likes',
   comment: 'Sumasagot sa comments', dm: 'Sumasagot sa messages', ads: 'Nagsusulat ng ads', edit: 'Effects at galaw', caption: 'Ginagawang text ang boses', revise: 'Binabago ang sinabi mo', broll: 'Dagdag na clip',
   music: 'Naglalagay ng musika', sfx: 'Naglalagay ng tunog', translate: 'Tagalog at English', seo: 'Title at keywords', schedule: 'Oras ng pag-post', posting: 'Naghahanda ng post', night: 'Edit kahit tulog ka',

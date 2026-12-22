@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { event, later, whoIs } from './_watch.js';
 
 const digest = (s) => createHash('sha256').update(s).digest();
 export const fail = (status, error) => Response.json({ error }, { status });
@@ -13,7 +14,11 @@ function guessing(request, wrong) {
   const now = Date.now();
   for (const [ip, { until }] of WRONG) if (until < now) WRONG.delete(ip);
   const { count = 0 } = WRONG.get(from) || {};
-  if (wrong) WRONG.set(from, { count: count + 1, until: now + PAUSE });
+  if (wrong) {
+    WRONG.set(from, { count: count + 1, until: now + PAUSE });
+    if (count + 1 === TRIES / 2) later(event('password', `May 5 maling password mula sa ${whoIs(request)}. Baka may nanghuhula.`, 'alarm'));
+    if (count + 1 === TRIES) later(event('password-lock', `Hinarang nang 10 minuto ang nanghuhula ng password: ${whoIs(request)}`, 'alarm'));
+  }
   return count >= TRIES;
 }
 

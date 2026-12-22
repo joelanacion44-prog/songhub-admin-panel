@@ -1,7 +1,7 @@
 // The robots of the office, rendered in 3D beforehand: art/<id>-face.webp is a portrait, art/<id>.webp has all the poses side by side.
 // An element with data-bot="<id>" gets its robot when the page loads.
 const TONES = {
-  admin: '#d9a321',
+  admin: '#d9a321', security: '#4a5268', it: '#74b816',
   manager: '#1557ff', gen: '#8a3ffc', editor: '#ff5a36', export: '#ffb300', research: '#0fa36b', repurpose: '#00a7c7', analysis: '#234a86',
   comment: '#ff6fa3', dm: '#2f80ed', ads: '#ff8a00', edit: '#e5383b', caption: '#5b5fef', revise: '#14b8a6', broll: '#7a5538', music: '#d6249f',
   sfx: '#37b24d', translate: '#364fc7', seo: '#0b7285', schedule: '#c2255c', posting: '#1c7ed6', night: '#3b3f8f',

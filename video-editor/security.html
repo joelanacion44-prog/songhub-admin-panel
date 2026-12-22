@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="tl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#151417">
+  <title>Security</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff7352'/%3E%3Cpath d='M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z' fill='%231d1a20'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="setup settings security">
+  <header>
+    <a class="home" href="./" aria-label="Home"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff7352"/><path d="M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z" fill="#1d1a20"/></svg></a>
+    <h1>Security</h1>
+    <button class="menu" type="button" popovertarget="site"><span>Security</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
+    <nav id="site" class="site" popover aria-label="Mga page">
+        <a href="./"><strong>Home</strong><small>Simula, at lahat ng gamit</small></a>
+        <a href="./#editor"><strong>Editor</strong><small>Ikaw ang mag-e-edit ng video</small></a>
+        <a href="live.html"><strong>Live editor</strong><small>Panoorin ang 9 na bot habang nag-e-edit</small></a>
+        <a href="office.html"><strong>Mga bot</strong><small>Opisina ng mga AI na gumagawa para sa iyo</small></a>
+        <a href="nodes.html"><strong>Nodes</strong><small>Pagkabitin ang mga hakbang ng video</small></a>
+        <a href="box.html"><strong>24/7</strong><small>Nag-e-edit kahit patay ang phone</small></a>
+        <a href="inbox.html"><strong>Inbox</strong><small>Sumasagot sa comment at chat, nagpo-post ng video at larawan</small></a>
+        <a href="security.html" aria-current="page"><strong>Security</strong><small>Alarma, mga kandado at bantay sa phishing</small></a>
+        <a href="settings.html"><strong>Settings</strong><small>Auto pilot, mga account at karaniwang ayos</small></a>
+        <a href="setup.html"><strong>Setup</strong><small>Phone, computer at mga koneksiyon</small></a>
+    </nav>
+  </header>
+  <main>
+    <section class="field">
+      <div class="inner guards">
+        <div>
+          <h2 id="verdict">Nakabantay ang Security bot at IT bot</h2>
+          <p id="verdictSay">Ilagay ang password para makita ang nangyayari sa mga account mo.</p>
+          <nav class="jump" aria-label="Mga bahagi"><a href="#alarm">Alarma sa phone</a><a href="#locks">Mga kandado</a><a href="#phish">Phishing</a><a href="#checks">IT bot</a><a href="#events">Mga nangyari</a></nav>
+        </div>
+        <div class="pairbots" aria-hidden="true"><span class="bot" data-bot="security"></span><span class="bot" data-bot="it"></span></div>
+      </div>
+    </section>
+    <section class="inner">
+      <form id="login" class="panel" hidden>
+        <h2>Ilagay ang password</h2>
+        <label>Password ng editor <input id="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></label>
+        <button class="primary" type="submit">Buksan</button>
+        <p id="loginNote" role="status"></p>
+      </form>
+    </section>
+    <div class="inner desk-pair">
+      <section class="panel" id="alarm" aria-labelledby="alarmTitle">
+        <h2 id="alarmTitle">Alarma sa phone</h2>
+        <p>Kusang tutunog at magvi-vibrate ang phone kapag may nanghuhula ng password o PIN, may pumasok na bagong device, o may dumating na phishing. Gumagana kahit nakasara ang site.</p>
+        <p class="state" id="alarmState">Naka-off sa device na ito.</p>
+        <div class="actions"><button id="alarmOn" class="primary" type="button">Buksan ang alarma rito</button><button id="alarmTest" type="button" hidden>Subukan</button></div>
+        <ul id="devices"></ul>
+        <p id="alarmNote" role="status"></p>
+        <details><summary>Hindi tumutunog?</summary><ol><li>Sa Brave: Settings, Privacy and security, buksan ang <b>Use Google services for push messaging</b>, tapos isara at buksan ulit ang Brave.</li><li>Sa phone: Settings, Apps, Brave o Chrome, Notifications. Payagan ang tunog.</li><li>Kapag naka-silent o Do Not Disturb ang phone, vibrate o ilaw lang ang lalabas.</li><li>Kailangan ng internet ang phone.</li></ol></details>
+      </section>
+      <section class="panel" id="locks" aria-labelledby="locksTitle">
+        <h2 id="locksTitle">Mga kandado ng Facebook at YouTube</h2>
+        <p>Kailangan ang mga ito bago mag-connect, mag-post, sumagot o magtanggal ng account dito sa site.</p>
+        <ul id="lockList">
+          <li><span><strong>Password</strong><small id="passwordState">Laging kailangan</small></span></li>
+          <li><span><strong>Google Authenticator</strong><small id="codeState">Tinitingnan…</small></span><a class="button" href="settings.html#security">Ayusin</a></li>
+          <li><span><strong>PIN</strong><small id="pinState">Tinitingnan…</small></span><button id="pinSet" type="button">Ilagay</button><button id="pinOff" type="button" hidden>Alisin</button></li>
+          <li><span><strong>Pattern</strong><small id="patternState">Tinitingnan…</small></span><button id="patternSet" type="button">Ilagay</button><button id="patternOff" type="button" hidden>Alisin</button></li>
+        </ul>
+        <form id="lockForm" hidden></form>
+        <p id="lockNote" role="status"></p>
+        <button id="lockForget" class="quiet" type="button" hidden>Nakalimutan ko ang PIN o pattern</button>
+        <p>Para sa mismong Facebook at Google account mo, buksan din ang 2-step nila: <a href="https://accountscenter.facebook.com/password_and_security/two_factor" target="_blank" rel="noopener">Facebook</a>, <a href="https://myaccount.google.com/signinoptions/two-step-verification" target="_blank" rel="noopener">Google at YouTube</a>.</p>
+      </section>
+      <section class="panel" id="phish" aria-labelledby="phishTitle">
+        <h2 id="phishTitle">Suriin kung phishing</h2>
+        <p>I-paste ang kahina-hinalang link, chat o email. Hindi bubuksan ang link.</p>
+        <form id="phishForm">
+          <label>Mensahe o link <textarea id="phishText" rows="4" maxlength="3000" required placeholder="Hal. Your page will be disabled in 24 hours. Verify here…"></textarea></label>
+          <button class="primary" type="submit">Suriin</button>
+        </form>
+        <div id="phishOut" role="status" hidden><h3></h3><ul></ul><p></p></div>
+        <p>Binabantayan din nito ang mga comment at chat sa <a href="inbox.html">Inbox</a>. Hindi sasagutin ng bot ang mukhang phishing.</p>
+      </section>
+      <section class="panel" id="checks" aria-labelledby="checksTitle">
+        <h2 id="checksTitle">IT bot</h2>
+        <p>Tinitingnan kung gumagana ang bawat bahagi ng site.</p>
+        <ul id="checkList"></ul>
+        <button id="checkNow" type="button">Tingnan ngayon</button>
+        <p id="checkNote" role="status"></p>
+      </section>
+      <section class="panel" id="events" aria-labelledby="eventsTitle">
+        <h2 id="eventsTitle">Mga nangyari</h2>
+        <ul id="eventList"><li>Ilagay muna ang password.</li></ul>
+        <div class="actions"><button id="allOut" type="button" hidden>I-logout ang lahat ng device</button></div>
+        <p id="eventNote" role="status"></p>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="security.js"></script>
+  <script type="module" src="alarm.js"></script>
+</body>
+</html>
