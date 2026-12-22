@@ -39,9 +39,15 @@ window.fetch = async (...given) => {
   return response;
 };
 
+// The menu says how to get in as long as nobody is signed in.
+if (sessionStorage.getItem(PASSWORD) !== OWNER) {
+  const entry = document.querySelector('.site a[href="profile.html"]');
+  if (entry) entry.querySelector('strong').textContent = 'Mag-sign in';
+}
+
 // Beside every question for the password: the other way in.
 if (here) for (const form of document.querySelectorAll('#login, #passwordDialog form')) {
-  const link = Object.assign(document.createElement('a'), { href: 'profile.html', target: '_top', className: 'as-owner', textContent: 'Mag-sign in bilang may-ari' });
+  const link = Object.assign(document.createElement('a'), { href: 'profile.html', target: '_top', className: 'as-owner', textContent: 'Mag-sign in gamit ang User ID' });
   link.addEventListener('click', toProfile);
   form.append(link);
 }

@@ -47,6 +47,18 @@ async function byKey() {
 }
 on('inKey', 'inNote', byKey);
 for (const [id, way] of [['inGoogle', 'google'], ['inFacebook', 'facebook']]) on(id, 'inNote', async () => { location.href = (await askBox({ action: 'ownerGo', way, remember: $('stay').checked })).url; });
+$('idSee').addEventListener('change', () => { $('idPassword').type = $('idSee').checked ? 'text' : 'password'; });
+on('idForm', 'inNote', async () => {
+  const got = await askBox({ action: 'ownerLogin', id: $('idName').value, password: $('idPassword').value, code: $('idCode').value.trim(), remember: $('stay').checked });
+  if (got.needs) {
+    $('idSecond').hidden = false;
+    $('idCode').focus();
+    tell('inNote', 'Tama ang password. Ilagay naman ang code mula sa authenticator app.');
+    return;
+  }
+  $('idPassword').value = $('idCode').value = '';
+  await welcome(got.until);
+});
 on('login', 'inNote', async () => {
   const code = $('code').value.trim();
   sessionStorage.setItem(PASSWORD, $('password').value);
@@ -70,9 +82,13 @@ let face = 'admin';
 const count = (ways) => Object.values(ways).filter(Boolean).length;
 function render() {
   const { ways } = info;
+  $('loginSay').textContent = info.login ? `User ID mo: ${info.login.id}. Ginawa noong ${new Date(info.login.at).toLocaleDateString('fil-PH', { dateStyle: 'medium' })}.` : 'Ang site ang gagawa ng User ID at mahirap hulaang password para sa iyo.';
+  $('loginMake').textContent = info.login ? 'Gumawa ng bago' : 'Gumawa ng User ID at password';
+  $('loginMake').classList.toggle('primary', !info.login);
+  $('loginOff').hidden = !info.login;
   const named = info.name || 'May-ari';
   $('hello').textContent = `Kumusta, ${named}`;
-  $('helloSay').textContent = info.only ? 'Ikaw lang ang makakagamit ng site na ito.' : count(ways) ? 'Puwede ka nang pumasok nang walang password. Buksan ang “May-ari lang” para ikaw lang ang makapasok.' : 'Ilagay ang email mo, tapos pumili ng paraan ng pag-sign in.';
+  $('helloSay').textContent = info.only ? 'Ikaw lang ang makakagamit ng site na ito.' : count(ways) ? 'May sarili ka nang pag-sign in. Buksan ang “May-ari lang” para ikaw lang ang makapasok.' : 'Gumawa ng User ID at password para sa pag-sign in mo.';
   $('photo').src = `art/${info.face}-face.webp`;
   $('name').value = info.name;
   $('email').value = info.email;
@@ -110,10 +126,34 @@ function render() {
   $('outAll').hidden = !info.set;
   $('out').hidden = !info.inside;
 }
-async function drop(what) {
-  tell('waysNote');
-  try { info = await askBox({ action: 'ownerDrop', ...what }); render(); tell('waysNote', 'Natanggal.'); } catch (error) { tell('waysNote', error.message, true); }
+async function drop(what, note = 'waysNote') {
+  tell(note);
+  try { info = await askBox({ action: 'ownerDrop', ...what }); render(); tell(note, 'Natanggal.'); return true; } catch (error) { tell(note, error.message, true); return false; }
 }
+function hideLogin() { $('newId').textContent = $('newPassword').textContent = ''; $('loginNew').hidden = true; $('loginMake').hidden = false; $('loginOff').hidden = !info.login; }
+on('loginMake', 'loginNote', async () => {
+  if (info.login && !confirm('Hindi na gagana ang lumang User ID at password, at masa-sign out ang ibang device. Ituloy?')) return;
+  const made = await askBox({ action: 'ownerLoginNew' });
+  info = made.info;
+  remember(made.until);
+  render();
+  $('newId').textContent = made.id;
+  $('newPassword').textContent = made.password;
+  $('loginNew').hidden = false;
+  $('loginMake').hidden = $('loginOff').hidden = true;
+});
+const pair = () => `User ID: ${$('newId').textContent}\nPassword: ${$('newPassword').textContent}`;
+on('loginCopy', 'loginNote', async () => { await navigator.clipboard.writeText(pair()); tell('loginNote', 'Nakopya. I-paste ito sa ligtas na lugar.'); });
+on('loginFile', 'loginNote', async () => {
+  const link = Object.assign(make('a'), { href: URL.createObjectURL(new Blob([`Video Editor\n${location.origin}\n${pair()}\n`], { type: 'text/plain' })), download: 'video-editor-login.txt' });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10e3);
+  tell('loginNote', 'Nasa Downloads na. Huwag itong ipasa sa iba.');
+});
+on('loginDone', 'loginNote', async () => { hideLogin(); tell('loginNote', 'Sa susunod, ito na ang gamitin mo sa pag-sign in.'); });
+on('loginOff', 'loginNote', async () => {
+  if (confirm('Alisin ang User ID at password?') && await drop({ way: 'login' }, 'loginNote')) hideLogin();
+});
 for (const id of FACES) {
   const b = Object.assign(make('button'), { type: 'button', value: id });
   b.setAttribute('role', 'radio');
@@ -149,7 +189,7 @@ on('googleForm', 'waysNote', async () => {
 });
 $('googleCopy').addEventListener('click', () => navigator.clipboard.writeText($('googleBack').value).then(() => tell('waysNote', 'Nakopya ang link.'), () => $('googleBack').select()));
 on('onlyGo', 'onlyNote', async () => {
-  if (!info.only && !confirm('Pagkatapos nito, hindi na sapat ang password. Papasok ka na gamit ang Google, Facebook, fingerprint o mukha. Ituloy?')) return;
+  if (!info.only && !confirm('Pagkatapos nito, hindi na sapat ang password. Papasok ka na gamit ang User ID, Google, Facebook, fingerprint o mukha. Ituloy?')) return;
   info = await askBox({ action: 'ownerOnly', on: !info.only });
   render();
   tell('onlyNote', info.only ? 'Naka-on. Ikaw lang ang makakapasok. Tuloy pa rin ang 24/7.' : 'Naka-off. Puwede na ulit ang password.');
@@ -165,17 +205,18 @@ async function show() {
   if (state.inside && !(Number(localStorage.getItem('editor-owner')) > Date.now())) remember(Date.now() + MONTH); // back from Google or Facebook; the cookie decides how long it really lasts
   if (!state.inside && sessionStorage.getItem(PASSWORD) === OWNER) remember(0);
   const may = state.inside || (!state.only && Boolean(sessionStorage.getItem(PASSWORD)));
+  $('idForm').hidden = !state.ways.login;
   $('inKey').hidden = !state.ways.passkey || !canKey;
   $('inGoogle').hidden = !state.ways.google;
   $('inFacebook').hidden = !state.ways.facebook;
   $('byPassword').open = !count(state.ways);
-  $('byPasswordSay').textContent = state.only ? 'Password at code ng authenticator' : 'Gamit ang password';
+  $('byPasswordSay').textContent = state.only ? 'Password at code ng authenticator' : 'Gamit ang password ng editor';
   if (may) {
     try { info = await askBox({ action: 'ownerInfo' }); } catch (error) { tell('inNote', error.message, true); info = null; }
   } else info = null;
   $('signIn').hidden = Boolean(info);
   $('mine').hidden = !info;
-  if (info) render(); else { $('hello').textContent = 'Mag-sign in'; $('helloSay').textContent = state.only ? 'May-ari lang ang puwedeng pumasok.' : 'Para sa may-ari ng site na ito.'; }
+  if (info) render(); else { $('hello').textContent = 'Mag-sign in'; $('helloSay').textContent = state.only ? 'May-ari lang ang puwedeng pumasok.' : count(state.ways) ? 'Para sa may-ari ng site na ito.' : 'Unang beses? Ilagay ang password ng editor. Pagkatapos, bibigyan ka ng site ng sarili mong User ID at password.'; }
 }
 const came = location.hash.slice(1);
 if (Object.hasOwn(NOTES, came)) window.history.replaceState(null, '', location.pathname);

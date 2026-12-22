@@ -9,7 +9,7 @@ export const fail = (status, error) => Response.json({ error }, { status });
 const WRONG = new Map();
 const TRIES = 10;
 const PAUSE = 10 * 60e3;
-function guessing(request, wrong) {
+export function guessing(request, wrong) {
   const from = request.headers.get('x-real-ip') || request.headers.get('x-forwarded-for')?.split(',')[0].trim();
   if (!from) return false;
   const now = Date.now();

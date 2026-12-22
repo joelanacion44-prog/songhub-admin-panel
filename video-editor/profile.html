@@ -44,13 +44,20 @@
     <section class="inner" id="signIn" hidden>
       <div class="panel">
         <h2>Paano ka papasok?</h2>
+        <form id="idForm" hidden>
+          <label>User ID <input id="idName" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="60" required></label>
+          <label>Password <input id="idPassword" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="200" required></label>
+          <label class="check"><input id="idSee" type="checkbox"> Ipakita ang password</label>
+          <label id="idSecond" hidden>6 na numero ng authenticator, o recovery code <input id="idCode" type="text" autocomplete="one-time-code" maxlength="20" autocapitalize="characters" spellcheck="false"></label>
+          <button class="primary" type="submit">Mag-sign in</button>
+        </form>
         <div class="ins">
           <button id="inKey" class="primary" type="button" hidden>Fingerprint o mukha</button>
           <button id="inGoogle" type="button" hidden>Mag-sign in gamit ang Google</button>
           <button id="inFacebook" type="button" hidden>Mag-sign in gamit ang Facebook</button>
         </div>
         <label class="check"><input id="stay" type="checkbox" checked> Tandaan ang device na ito nang 30 araw</label>
-        <details id="byPassword"><summary id="byPasswordSay">Gamit ang password</summary>
+        <details id="byPassword"><summary id="byPasswordSay">Gamit ang password ng editor</summary>
           <form id="login">
             <label>Password ng editor <input id="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></label>
             <label>Code ng authenticator, kung naka-on <input id="code" type="text" autocomplete="one-time-code" maxlength="20" autocapitalize="characters" spellcheck="false"></label>
@@ -61,6 +68,17 @@
       </div>
     </section>
     <div class="inner desk-pair" id="mine" hidden>
+      <section class="panel" aria-labelledby="loginTitle">
+        <h2 id="loginTitle">User ID at password</h2>
+        <p id="loginSay"></p>
+        <div id="loginNew" hidden>
+          <p><b>Isang beses lang itong ipapakita.</b> I-save mo muna bago umalis dito.</p>
+          <dl class="given"><dt>User ID</dt><dd id="newId" translate="no"></dd><dt>Password</dt><dd id="newPassword" translate="no"></dd></dl>
+          <div class="actions"><button id="loginCopy" type="button">Kopyahin</button><button id="loginFile" type="button">I-save bilang file</button><button id="loginDone" type="button">Nai-save ko na</button></div>
+        </div>
+        <div class="actions"><button id="loginMake" class="primary" type="button">Gumawa ng User ID at password</button><button id="loginOff" type="button" hidden>Alisin</button></div>
+        <p id="loginNote" role="status"></p>
+      </section>
       <section class="panel" aria-labelledby="aboutTitle">
         <h2 id="aboutTitle">Tungkol sa iyo</h2>
         <form id="aboutForm">

@@ -1,9 +1,11 @@
-// The profile of the owner and the ways to sign in: Google, Facebook, and the fingerprint or face of a device (a passkey).
+// The profile of the owner and the ways to sign in: a user ID with a password, Google, Facebook, and the fingerprint or face of a device (a passkey).
 // Only the e-mail address that the owner saved is let in. It is stored encrypted and is nowhere in this code.
-import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto';
-import { guardCookie, guardIsOn } from './_guard.js';
+import { createHash, createPublicKey, randomBytes, randomInt, scrypt, verify } from 'node:crypto';
+import { promisify } from 'node:util';
+import { guardActions, guardCookie, guardIsOn } from './_guard.js';
 import { originOf } from './_oauth.js';
 import { changeOwner, cookieOf, isOwner, NO_OWNER, ownerCookie, readOwner, same, signOf } from './_session.js';
+import { fail, guessing } from './_shared.js';
 import { ask, clients, form } from './_social.js';
 import { Problem } from './_store.js';
 import { event, later, whoIs } from './_watch.js';
@@ -40,23 +42,33 @@ function unseal(data, kind, given) {
 
 /* ---------- what the page may know ---------- */
 
-const EMPTY = { email: '', name: '', face: 'admin', secret: '', version: 1, only: false, google: {}, facebook: {}, keys: [], used: [] };
+const EMPTY = { email: '', name: '', face: 'admin', secret: '', version: 1, only: false, google: {}, facebook: {}, keys: [], used: [], login: null };
 const shape = (data) => ({ ...EMPTY, ...data });
-const waysOf = (o) => ({ google: Boolean(o.google.sub), facebook: Boolean(o.facebook.user), passkey: o.keys.length > 0 });
+const waysOf = (o) => ({ google: Boolean(o.google.sub), facebook: Boolean(o.facebook.user), passkey: o.keys.length > 0, login: Boolean(o.login) });
 async function shown(request) {
   const o = shape(await readOwner(true));
   const { google, facebook } = await clients();
   return {
-    set: Boolean(o.secret), only: o.only, inside: isOwner(request, o), ways: waysOf(o), email: o.email, name: o.name, face: o.face, guard: await guardIsOn(),
+    set: Boolean(o.email), only: o.only, inside: isOwner(request, o), ways: waysOf(o), login: o.login && { id: o.login.id, at: o.login.at }, email: o.email, name: o.name, face: o.face, guard: await guardIsOn(),
     ready: { google: Boolean(o.google.id || google), facebook: Boolean(facebook) }, googleOwn: Boolean(o.google.id), facebookName: o.facebook.name || '',
     keys: o.keys.map(({ id, name, at }) => ({ id, name, at })), back: { google: `${originOf(request)}/oauth/youtube`, facebook: `${originOf(request)}/oauth/facebook` },
   };
 }
 const mustBeSet = async () => {
   const data = await readOwner(true);
-  if (!data?.secret) throw new Problem('Ilagay muna ang email mo at i-save ang profile.');
+  if (!data?.email) throw new Problem('Ilagay muna ang email mo at i-save ang profile.');
   return shape(data);
 };
+
+/* ---------- user ID and password ---------- */
+
+// Both are made here and shown once. Only a hash is kept, so nobody can read the password back, not even from the storage.
+const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789'; // without the ones that look alike
+const chance = (n) => Array.from({ length: n }, () => LETTERS[randomInt(LETTERS.length)]).join('');
+const slow = promisify(scrypt);
+const bare = (text) => String(text ?? '').slice(0, 200).toLowerCase().replace(/[\s-]/g, '');
+const mangle = async (password, salt) => (await slow(bare(password), Buffer.from(salt, 'base64'), 32)).toString('base64');
+const NOBODY = { id: '', salt: 'AAAAAAAAAAAAAAAAAAAAAA==', hash: '' }; // the same work for an unknown ID, so the time tells nothing
 
 /* ---------- fingerprint and face ---------- */
 
@@ -185,6 +197,25 @@ export const outside = {
     const { exp, cookie } = ownerCookie(o, given.remember === true);
     return answer({ until: exp }, [cookie, await guardCookie(given.remember === true)]); // the device and the finger are two steps already
   },
+  // With the authenticator on, the right ID and password are answered with a question for the code.
+  async ownerLogin({ id, password, code, remember }, request) {
+    if (guessing(request)) return fail(429, 'Maraming maling subok. Maghintay ng 10 minuto.');
+    const o = shape(await readOwner(true));
+    const login = o.login || NOBODY;
+    const hash = await mangle(password, login.salt);
+    if (!o.login || !same(bare(id), bare(login.id)) || !same(hash, login.hash)) {
+      guessing(request, true);
+      throw new Problem('Mali ang User ID o password.');
+    }
+    const cookies = [];
+    if (await guardIsOn()) {
+      if (!String(code ?? '').trim()) return answer({ needs: 'code' });
+      cookies.push(...(await guardActions.guardIn({ code, remember })).headers.getSetCookie());
+    }
+    later(event('owner-in', `Nag-sign in ang may-ari gamit ang User ID: ${whoIs(request)}`));
+    const { exp, cookie } = ownerCookie(o, remember === true);
+    return answer({ until: exp }, [...cookies, cookie]);
+  },
   ownerOut: () => answer({}, [NO_OWNER]),
 };
 
@@ -205,6 +236,20 @@ export const ownerActions = {
     });
     if (turned) later(event('owner-email', 'Inilagay o pinalitan ang email ng may-ari', 'warn'));
     return answer(await shown(request));
+  },
+  // A new pair takes the place of the old one, and whoever was signed in elsewhere is signed out.
+  async ownerLoginNew(_, request) {
+    const password = Array.from({ length: 4 }, () => chance(5)).join('-');
+    const salt = randomBytes(16).toString('base64');
+    const login = { id: `may-ari-${randomInt(1000, 10000)}`, salt, hash: await mangle(password, salt), at: Date.now() };
+    const data = await changeOwner((saved) => {
+      const now = shape(saved);
+      const next = { ...now, secret: now.secret || randomBytes(32).toString('base64url'), version: now.version + (now.login ? 1 : 0), login };
+      return { data: next, result: next };
+    });
+    later(event('owner-way', 'Gumawa ng bagong User ID at password ng may-ari', 'warn'));
+    const { exp, cookie } = ownerCookie(data, true);
+    return answer({ info: { ...await shown(request), inside: true }, id: login.id, password, until: exp }, [cookie]);
   },
   ownerLink: async ({ way }, request) => start(request, await mustBeSet(), way, true, true),
   async ownerKeyNew(_, request) {
@@ -231,7 +276,7 @@ export const ownerActions = {
   async ownerDrop({ way, id }, request) {
     await changeOwner((saved) => {
       const now = shape(saved);
-      const data = { ...now, ...(way === 'google' && { google: { ...now.google, sub: undefined } }), ...(way === 'facebook' && { facebook: {} }), ...(way === 'passkey' && { keys: now.keys.filter((k) => k.id !== id) }) };
+      const data = { ...now, ...(way === 'google' && { google: { ...now.google, sub: undefined } }), ...(way === 'facebook' && { facebook: {} }), ...(way === 'login' && { login: null }), ...(way === 'passkey' && { keys: now.keys.filter((k) => k.id !== id) }) };
       if (now.only && !Object.values(waysOf(data)).some(Boolean)) throw new Problem('Ito na lang ang paraan mo para makapasok. Magdagdag muna ng iba o patayin ang “May-ari lang”.');
       return { data };
     });
@@ -242,7 +287,7 @@ export const ownerActions = {
   async ownerOnly({ on }, request) {
     const o = await mustBeSet();
     if (on === true) {
-      if (!isOwner(request, o)) throw new Problem('Mag-sign in muna gamit ang Google, Facebook, fingerprint o mukha. Saka ito buksan.');
+      if (!isOwner(request, o)) throw new Problem('Mag-sign in muna gamit ang isa sa mga paraan sa itaas. Saka ito buksan.');
       if (!await guardIsOn()) throw new Problem('I-on muna ang Google Authenticator sa Settings. Iyon ang gagamitin mo kung mawala ang phone.');
     }
     await changeOwner((saved) => ({ data: { ...shape(saved), only: on === true } }));

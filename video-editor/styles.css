@@ -810,3 +810,6 @@ body.nodes { height:100dvh; overflow:hidden; display:flex; flex-direction:column
 .add-ways { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:16px 0; } .add-ways button { min-height:84px; padding:12px; text-align:left; font-size:17px; } .add-ways small { display:block; margin-top:3px; color:var(--muted); font-size:14px; font-weight:400; } #addDialog form button { width:100%; }
 @media (max-width:859px) { .live.chosen #crew { display:none; } .live.chosen #now { min-height:0; margin-bottom:12px; font-size:15px; font-weight:500; } }
 @media (max-width:859px) { #tools { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } #tools > * { flex:none; } #tools #play { position:sticky; left:0; z-index:1; box-shadow:0 0 0 10px var(--panel); } #tools #clock { min-width:0; } }
+
+/* the user ID and the password of the owner */
+.given { display:grid; gap:2px; margin:14px 0; padding:14px 16px; border-radius:12px; background:var(--lift); } .given dt { color:var(--muted); font-size:14px; } .given dd { margin:0 0 8px; font-size:20px; font-weight:700; overflow-wrap:anywhere; user-select:all; -webkit-user-select:all; } .profile #idForm:not([hidden]) + .ins { margin-top:22px; } .profile #idForm > .check { display:flex; align-items:center; gap:8px; margin-top:10px; } #loginMake + #loginOff { margin:0; }
