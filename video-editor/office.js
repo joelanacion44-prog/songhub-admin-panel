@@ -1,6 +1,7 @@
 // The office: what every bot has done for the current project, and the posts that are planned.
 import { BOTS as WRITERS, EDITOR_BOTS } from './bots.js';
 import { robot } from './crew.js';
+import { JOBS } from './desk.js';
 import { createOffice } from './floor.js';
 import { COURTS } from './games.js';
 import { createGenerator } from './generator.js';
@@ -313,8 +314,8 @@ const EDITING = ['edit', 'caption', 'revise', 'broll', 'music', 'sfx', 'translat
 const OTHERS = { manager: 'Manager', posting: 'Posting', night: '24/7', editor: 'Video Editor', export: 'Export', gen: 'AI Video' };
 const nameOf = (id) => OTHERS[id] || (BOTS[id]?.name || EDITOR_BOTS[id][0]).replace(/ bot$/, '');
 const floor = createOffice($('floor'), [
-  { kind: 'studio', name: 'Video Studio', bots: ['gen', 'editor', 'export'].map((id) => [id, nameOf(id)]) },
-  { kind: 'desks', name: 'Mga mesa', bots: ['manager', ...Object.keys(WRITERS), ...EDITING, 'seo', 'schedule', 'posting', 'night'].map((id) => [id, nameOf(id)]) },
+  { kind: 'studio', name: 'Video Studio', bots: ['gen', 'editor', 'export'].map((id) => [id, nameOf(id), JOBS[id]]) },
+  { kind: 'desks', name: 'Mga mesa', bots: ['manager', ...Object.keys(WRITERS), ...EDITING, 'seo', 'schedule', 'posting', 'night'].map((id) => [id, nameOf(id), JOBS[id]]) },
   { kind: 'rest', name: 'Pahingahan', bots: [] },
   ...COURTS.map(({ kind, name }) => ({ kind, name, bots: [] })),
 ], (id) => {
@@ -348,12 +349,12 @@ function showFloor() {
   }
   floor.set('gen', working.has('gen') ? 'working' : generator?.active() ? 'todo' : '', working.get('gen'));
   floor.set('manager', working.has('manager') ? 'working' : office.plan.length ? 'ready' : '', working.get('manager'));
-  for (const [id, , , , done, alert] of crew.values()) {
+  for (const [id, , about, , done, alert] of crew.values()) {
     const task = office.plan.find((s) => s.bot === id)?.task;
     const waiting = task !== undefined && (Object.hasOwn(BOTS, id) ? office.results[id]?.task !== task : !done);
     if (working.has(id)) floor.set(id, 'working', working.get(id));
     else if (alert) floor.set(id, 'alert', id === 'night' ? '' : 'Oras na!');
-    else floor.set(id, waiting ? 'todo' : done ? 'ready' : '');
+    else floor.set(id, waiting ? 'todo' : done ? 'ready' : '', !waiting && done ? about : '');
   }
   if (nightWorks) floor.set('night', 'working', 'Nag-e-edit…');
   renderSign();
@@ -528,6 +529,7 @@ async function onScreen(work) {
     if (canvas.width !== width || canvas.height !== Math.round(width * view.height / view.width)) Object.assign(canvas, { width, height: Math.round(width * view.height / view.width) });
     canvas.getContext('2d').drawImage(view, 0, 0, canvas.width, canvas.height);
     $('live').hidden = false;
+    last.forEach((id) => floor.show(id, view));
   }, 150);
   try {
     await work(({ bots, text, detail = '', part, view: picture = null, say = '', steps = [] }) => {

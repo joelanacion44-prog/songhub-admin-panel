@@ -1,33 +1,19 @@
-// The office in 2D: one open floor with a desk for every bot. It only shows what is really happening:
+// The office: one open floor with a desk in 3D for every bot. It only shows what is really happening:
 // office.js says who is working, who has a task and who is done. When idle, the bots walk around and chat.
 import { robot } from './crew.js';
+import { PAINT, paintOf, workplace } from './desk.js';
 import { COURTS, playGame } from './games.js';
 
-const WINDOW = '<svg class="pane" viewBox="0 0 60 44" aria-hidden="true"><rect width="60" height="44" rx="4" fill="#f3eee9"/><rect class="air" x="4" y="4" width="52" height="36" rx="2"/><circle class="orb" cx="42" cy="16" r="7"/><path class="hill" d="M4 40V30l12-7 12 8 12-10 16 12v7z"/><path d="M30 4v36" stroke="#f3eee9" stroke-width="3"/></svg>';
-const DECOR = { // on the long wall
-  boss: '<svg viewBox="0 0 60 44" aria-hidden="true"><rect y="2" width="60" height="38" rx="3" fill="#fff"/><path d="M8 12h26M8 21h36M8 30h20" stroke="#c9c1ba" stroke-width="4" stroke-linecap="round"/><path d="M44 10l4 4 7-8" fill="none" stroke="#3fae7c" stroke-width="4" stroke-linecap="round"/></svg>',
-  write: '<svg viewBox="0 0 60 44" aria-hidden="true"><path d="M0 40h60" stroke="#d79a69" stroke-width="7"/><path d="M6 36V12h8v24z" fill="#8fd0ff"/><path d="M15 36V7h7v29z" fill="#ffd968"/><path d="M23 36V15h9v21z" fill="#ffa9c0"/><path d="M34 36l7-26 8 2-7 24z" fill="#6ddba6"/></svg>',
-  cut: '<svg viewBox="0 0 60 44" aria-hidden="true"><rect x="2" y="2" width="56" height="38" rx="4" fill="#1d1a20"/><rect x="7" y="7" width="46" height="20" fill="#ff7352"/><path d="M26 11l10 6-10 6z" fill="#fff"/><path d="M7 33h18" stroke="#ffd968" stroke-width="4"/><path d="M28 33h10" stroke="#8fd0ff" stroke-width="4"/><path d="M41 33h12" stroke="#6ddba6" stroke-width="4"/></svg>',
-  send: '<svg viewBox="0 0 60 44" aria-hidden="true"><rect x="6" y="2" width="48" height="40" rx="4" fill="#fff"/><path d="M6 6a4 4 0 0 1 4-4h40a4 4 0 0 1 4 4v7H6z" fill="#ff7352"/><path d="M14 20h7M27 20h7M40 20h7M14 28h7M27 28h7M40 28h7M14 36h7" stroke="#c9c1ba" stroke-width="5"/><path d="M27 36h7" stroke="#ff7352" stroke-width="5"/></svg>',
-};
+// One wall of glass with the city behind it.
+const CITY = `<svg class="city" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect class="air" width="1200" height="150"/><circle class="orb" cx="930" cy="42" r="20"/>
+  <path class="far" d="M0 150V84h50V60h44v34h40V44h52v50h62V70h48v28h40V52h56v46h52V76h60v18h46V40h48v54h56V66h60v32h44V50h54v48h50V72h64v24h42V56h50v40h52V78h60v72z"/>
+  <path class="near" d="M0 150v-34h70V88h46v28h70v-18h52v18h90V80h44v36h84v-22h60v22h70V84h50v32h90v-20h56v20h74V78h46v38h84v-24h54v24h60v34z"/>
+  <path class="lit" d="M82 96h8M98 104h8M344 90h8M356 102h8M600 94h8M616 104h8M890 88h8M904 100h8M560 60h7M572 72h7M180 58h7M194 72h7M1040 68h7" stroke-width="5"/>
+  <path d="M0 3h1200M0 147h1200M150 0v150M300 0v150M450 0v150M600 0v150M750 0v150M900 0v150M1050 0v150" stroke="#e8ecf3" stroke-width="6"/></svg>`;
 const PLANT = '<svg class="plant" viewBox="0 0 40 80" aria-hidden="true"><path d="M20 52C4 46 2 28 6 18c10 6 14 18 14 34z" fill="#3fae7c"/><path d="M20 52c16-6 18-26 13-38-11 8-14 22-13 38z" fill="#6ddba6"/><path d="M20 54C14 36 15 14 20 4c6 12 6 32 0 50z" fill="#54c492"/><path d="M8 50h24l-4 28H12z" fill="#f3eee9"/><path d="M24 50h8l-4 28h-7z" fill="#c9c1ba"/></svg>';
 const RACK = '<svg class="rack" viewBox="0 0 44 90" aria-hidden="true"><rect width="44" height="90" rx="4" fill="#0e1230"/><g fill="#26307a"><rect x="5" y="7" width="34" height="14" rx="2"/><rect x="5" y="25" width="34" height="14" rx="2"/><rect x="5" y="43" width="34" height="14" rx="2"/><rect x="5" y="61" width="34" height="14" rx="2"/></g><g class="leds"><circle cx="11" cy="14" r="2.500" fill="#6ddba6"/><circle cx="11" cy="32" r="2.500" fill="#ffd968"/><circle cx="11" cy="50" r="2.500" fill="#6ddba6"/><circle cx="11" cy="68" r="2.500" fill="#8fd0ff"/></g></svg>';
 const KITCHEN = '<svg class="kitchen" viewBox="0 0 150 116" aria-hidden="true"><rect x="2" y="6" width="44" height="110" rx="6" fill="#f3eee9"/><path d="M34 6h6a6 6 0 0 1 6 6v98a6 6 0 0 1-6 6h-6z" fill="#c9c1ba"/><path d="M2 46h44" stroke="#c9c1ba" stroke-width="3"/><path d="M10 28v10M10 54v18" stroke="#1d1a20" stroke-width="4" stroke-linecap="round"/><path d="M52 72h96v44H52z" fill="#a8683f"/><path d="M50 64h100v10H50z" fill="#d79a69"/><path d="M84 78v38M116 78v38" stroke="#8f5532" stroke-width="3"/><path d="M62 24h40v40H62z" fill="#1d1a20"/><path d="M62 24h40v12H62z" fill="#ff7352"/><rect x="76" y="50" width="13" height="13" rx="2" fill="#fff"/><path d="M80 36h5v6h-5z" fill="#c9c1ba"/><path d="M114 50h12v14h-12zM131 50h12v14h-12z" fill="#ffd968"/></svg>';
 const SOFA = '<svg class="sofa" viewBox="0 0 150 70" aria-hidden="true"><rect x="14" y="4" width="122" height="46" rx="12" fill="#5fa6dd"/><rect x="4" y="22" width="142" height="38" rx="10" fill="#8fd0ff"/><path d="M75 26v26" stroke="#5fa6dd" stroke-width="3"/><path d="M126 22h10a10 10 0 0 1 10 10v18a10 10 0 0 1-10 10h-10z" fill="#5fa6dd"/><path d="M18 60v8M132 60v8" stroke="#1d1a20" stroke-width="6" stroke-linecap="round"/></svg>';
-const TABLE = `<svg viewBox="0 0 130 62" aria-hidden="true"><path d="M12 20h106v42H12z" fill="#a8683f"/><path d="M92 20h26v42H92z" fill="#8f5532"/><rect x="2" y="12" width="126" height="10" rx="3" fill="#d79a69"/>
-  <path class="lid" d="M10-14h32a3 3 0 0 1 3 3v21H7v-21a3 3 0 0 1 3-3z" fill="#f3eee9"/><circle class="lamp" cx="26" cy="-1" r="4"/><path d="M4 10h44v3H4z" fill="#c9c1ba"/>
-  <g class="todo"><path d="M98 0h22v12H98z" fill="#fff"/><path d="M102 4h14M102 8h9" stroke="#ff7352" stroke-width="2"/></g>
-  <g class="ready"><path d="M96 8h26v4H96zM98 4h24v4H98zM96 0h25v4H96z" fill="#fff"/><path d="M96 8h26M98 4h24" stroke="#c9c1ba"/><circle cx="109" cy="-5" r="9" fill="#6ddba6"/><path d="M105-5l3 3 5-6" fill="none" stroke="#1d1a20" stroke-width="2.500"/></g></svg>`;
-// What is on the screen of a bot that works.
-const VIEWS = {
-  cut: '<rect class="t" x="8" y="-21" width="48" height="12" fill="#5fa6dd"/><path d="M8-5h20v5H8z" fill="#ffd968"/><path d="M31-5h25v5H31z" fill="#6ddba6"/><path d="M8 3h34v4H8z" fill="#ff7352"/><path class="head" d="M9-23v31" stroke="#fff" stroke-width="2"/>',
-  type: '<g class="lines" fill="none" stroke-width="4"><path d="M9-18h40" stroke="#fff"/><path d="M9-10h46" stroke="#8fd0ff"/><path d="M9-2h30" stroke="#fff"/><path d="M9 6h42" stroke="#ffd968"/></g>',
-  wave: '<g class="bars" fill="#ffa9c0"><path d="M9-20h5V8H9zM17-14h5V8h-5zM25-22h5V8h-5zM33-10h5V8h-5zM41-18h5V8h-5zM49-13h5V8h-5z"/></g>',
-  chart: '<g class="bars" fill="#6ddba6"><path d="M10-4h8V8h-8zM22-12h8V8h-8zM34-8h8V8h-8zM46-20h8V8h-8z"/></g>',
-  send: '<path d="M32-21v14M25-13l7 7 7-7" fill="none" stroke="#ffd968" stroke-width="4"/><path d="M9 3h46" stroke="#4a4550" stroke-width="5"/><path class="fill" d="M9 3h46" stroke="#6ddba6" stroke-width="5"/>',
-  make: '<rect x="8" y="-21" width="48" height="29" fill="#4c3f70"/><path d="M8 8l14-14 10 9 9-12 15 17z" fill="#6ddba6"/><circle cx="46" cy="-13" r="4" fill="#ffd968"/><path class="head" d="M10-22V9" stroke="#fff" stroke-width="3"/>',
-};
-const VIEW_OF = { gen: 'make', broll: 'make', editor: 'cut', edit: 'cut', revise: 'cut', music: 'wave', sfx: 'wave', analysis: 'chart', ads: 'chart', export: 'send', posting: 'send', night: 'send' };
 const CHAT = [['Kumusta?', 'Ayos naman!'], ['Kape muna?', 'Tara!'], ['May bago ba?', 'Wala pa.'], ['Ganda ng gawa mo!', 'Salamat!'], ['Handa ka na?', 'Handa na!']];
 const REST = ['Sarap ng kape!', 'Pahinga muna', 'Kape lang saglit', 'Unat-unat muna'];
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -44,17 +30,19 @@ export function createOffice(root, rooms, pick, won) {
     const wall = document.createElement('div');
     wall.className = 'wall';
     room.setAttribute('aria-label', name);
-    if (kind === 'studio') wall.innerHTML = [DECOR.boss, DECOR.write, DECOR.cut, DECOR.send].map((thing) => WINDOW + thing).join('') + WINDOW;
+    if (kind === 'studio') wall.innerHTML = PAINT + CITY;
     if (kind === 'desks') room.innerHTML = PLANT + PLANT;
     const desks = document.createElement('div');
     desks.className = 'seats';
-    desks.append(...bots.map(([id, title]) => {
+    desks.append(...bots.map(([id, title, job]) => {
       const seat = Object.assign(document.createElement('button'), { type: 'button', className: 'seat' });
       seat.dataset.id = id;
-      seat.innerHTML = `<span class="worker"><span class="bubble"></span><span class="figure">${robot(id, true)}</span></span><span class="table">${TABLE.replace('</svg>', `<g class="view"><rect x="2" y="-28" width="60" height="40" rx="4" fill="#f3eee9"/><rect x="5" y="-25" width="54" height="35" rx="2" fill="#1d1a20"/>${VIEWS[VIEW_OF[id] || 'type']}</g></svg>`)}</span><span class="plate"></span>`;
-      seat.querySelector('.plate').textContent = title;
+seat.style.cssText = paintOf(id);
+      seat.innerHTML = `<span class="place"><span class="chair"></span><span class="worker"><span class="bubble"></span><span class="figure">${robot(id, true, 'none')}</span></span>${workplace(id)}</span><span class="plate"><strong></strong><small></small></span>`;
+      seat.querySelector('.plate strong').textContent = title;
+      seat.querySelector('.plate small').textContent = job;
       seat.addEventListener('click', () => pick(id));
-      seats.set(id, { seat, title, worker: seat.querySelector('.worker'), say: seat.querySelector('.bubble'), state: '', away: false, trip: 0 });
+      seats.set(id, { seat, title, job, line: seat.querySelector('.plate small'), screen: seat.querySelector('.monitor canvas'), worker: seat.querySelector('.worker'), say: seat.querySelector('.bubble'), state: '', away: false, trip: 0 });
       return seat;
     }));
     if (kind === 'rest') desks.innerHTML = KITCHEN + SOFA + PLANT + RACK;
@@ -73,13 +61,17 @@ export function createOffice(root, rooms, pick, won) {
   root.append(walkers);
 
   const LABEL = { working: 'gumagawa', todo: 'may gawain', ready: 'may natapos', alert: 'kailangan ka' };
+  const LINES = { todo: 'May gawain, hindi pa nasisimulan', ready: 'Tapos na. Pindutin para makita', alert: 'Kailangan ka rito' };
   function set(id, state = '', words = '') {
     const s = seats.get(id);
     if (state === 'working' && s.away) goHome(s);
     s.state = state;
     s.words = words;
     s.seat.className = `seat ${state}`;
-    if (!s.away) s.say.textContent = words;
+    if (state === 'alert' && !s.away) s.say.textContent = words;
+    else if (!s.away) s.say.textContent = '';
+    s.line.textContent = words || (state === 'working' ? 'Gumagawa…' : LINES[state] || s.job);
+    if (state !== 'working') s.screen.hidden = true;
     s.seat.setAttribute('aria-label', [s.title, LABEL[state], words].filter(Boolean).join(', '));
   }
 
@@ -105,7 +97,7 @@ export function createOffice(root, rooms, pick, won) {
     s.worker.classList.remove('walking', 'standing');
     s.worker.style.cssText = '';
     s.seat.style.zIndex = '';
-    s.say.textContent = s.words;
+    s.say.textContent = s.state === 'alert' ? s.words : '';
   }
   const free = (s) => s.state !== 'working' && !s.away;
   const any = (list) => list[Math.floor(Math.random() * list.length)];
@@ -236,7 +228,7 @@ export function createOffice(root, rooms, pick, won) {
     if (free(friend)) {
       friend.say.textContent = answer;
       await wait(1500);
-      if (free(friend)) friend.say.textContent = friend.words;
+      if (free(friend)) friend.say.textContent = '';
     }
     if (!still()) return;
     await move(s, 0);
@@ -264,5 +256,17 @@ export function createOffice(root, rooms, pick, won) {
     const { top, bottom } = seats.get(id).seat.getBoundingClientRect();
     if (top < 60 || bottom > innerHeight) seats.get(id).seat.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
   }
-  return { set, pass, look };
+  // Puts the picture that is being made on the screen of a working bot.
+  function show(id, picture) {
+    const { screen, state } = seats.get(id);
+    if (state !== 'working' || !picture?.width) return;
+    if (screen.hidden) Object.assign(screen, { width: 360, height: 234, hidden: false });
+    const scale = Math.min(360 / picture.width, 234 / picture.height);
+    const [w, h] = [picture.width * scale, picture.height * scale];
+    const ctx = screen.getContext('2d');
+    ctx.fillStyle = '#0e0d10';
+    ctx.fillRect(0, 0, 360, 234);
+    ctx.drawImage(picture, (360 - w) / 2, (234 - h) / 2, w, h);
+  }
+  return { set, pass, look, show };
 }

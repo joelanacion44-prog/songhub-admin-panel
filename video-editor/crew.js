@@ -78,6 +78,7 @@ const TOOLS = {
   racket: `<g class="tool"><path d="M10 34L26 8" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><ellipse cx="32" cy="-6" rx="12" ry="16" transform="rotate(30 32 -6)" fill="#fff" fill-opacity=".35" stroke="#ffd968" stroke-width="4"/></g>`,
   paddle: '<g class="tool"><path d="M12 32l8-9" stroke="#d79a69" stroke-width="7" stroke-linecap="round"/><circle cx="28" cy="14" r="13" fill="#ff7352"/><path d="M28 1a13 13 0 0 1 0 26 20 20 0 0 0 0-26z" fill="#d24a2c"/></g>',
 };
+export const toneOf = (id) => LOOKS[id][0][0];
 export function robot(id, whole = false, tool = '') {
   const [[base, shade], eyes] = LOOKS[id];
   const antenna = HATS[id] && !ANTENNA.includes(id) ? '' : `<path d="M60 24V12" stroke="${shade}" stroke-width="5"/><circle cx="60" cy="10" r="6" fill="${base}"/>`;

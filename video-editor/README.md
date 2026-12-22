@@ -19,7 +19,7 @@ Website para i-edit ang maiikling video:
 - 400 sound effect na ginagawa sa device (40 uri, tig-10 bersyon) at sariling tunog; pag-cut ayon sa beat
 - Musikang humihina kapag may nagsasalita
 - Freeze frame, pabaliktad na clip, 6 na speed ramp, at 0.25x hanggang 3x na bilis
-- **Opisina ng mga bot** (`office.html`): 2D na opisina (`floor.js`, `crew.js`) kung saan nakikita ang tunay na lagay ng bawat bot; Manager na gumagawa ng plano, at Research, Repurpose, Analysis, Comment, DMs, Ads, Edit, Caption, Revise, B-roll, Music, SFX, Translate, SEO, Schedule, Posting at 24/7 bot. Draft at paalala lang: walang kusang ipo-post, ipapadala o babayaran
+- **Opisina ng mga bot** (`office.html`): opisina na may 3D na mesa (`floor.js`, `desk.js`, `crew.js`), may sariling screen ang bawat bot, kung saan nakikita ang tunay na lagay ng bawat bot; Manager na gumagawa ng plano, at Research, Repurpose, Analysis, Comment, DMs, Ads, Edit, Caption, Revise, B-roll, Music, SFX, Translate, SEO, Schedule, Posting at 24/7 bot. Draft at paalala lang: walang kusang ipo-post, ipapadala o babayaran
 - 10 one-tap template, 4 na split screen, at text na nahihila sa preview at may sariling font
 - Sariling kulay at filter ng bawat clip, fade in at fade out ng tunog, at progress bar
 - 10 galaw ng text (tina-type, zoom, nanginginig at iba pa) at kulay sa likod ng text
@@ -80,5 +80,6 @@ Kapag may `SHORTS`, hanggang tatlong short clip ang ginagawa ng `auto/edit.mjs`.
 - **AI Video** (`generator.js`, `api/_plugins.js`): gumagawa ng mga eksena, nagpapagawa ng clip sa Agnes AI o sa ibang site, at ipinapasa sa Video Editor bot. Tinatanggap ng `sw.js` ang mga video na ni-share sa naka-install na app.
 - **2D animation** (`toon.js`): iginuguhit sa device ang mga eksena bilang MP4, walang key at walang pila.
 - **Nodes** (`nodes.html`, `graph.js`, `nodes.js`): mga node na pinagkakabit ng user. Sumusunod sa linya ang edit at puwedeng magsanga; `onBench` sa `studio.js` ang nagpapatakbo ng bawat hakbang. Nasa `lines.js` ang pag-aayos ng script at pagre-record ng boses; `api/speak` ang libreng AI na boses (English lang). Ang **Resulta** ang nagtitipon ng mga tapos na video, thumbnail at title; ang mga ayos ng user ay nasa localStorage (`editor-node-sets`). `shorts.js`: pagpili ng short clip mula sa mahabang video.
+- **Gabay sa Nodes** (`guide.js`): sinasabi at itinuturo kung ano ang susunod at kung saan ikakabit ang bawat node (boses ng browser, `speechSynthesis`). Kusang ikinakabit sa tamang puwesto ang bagong node.
 - **Connector ng Claude** (`api/_mcp.js`, address na `/mcp`): MCP server na gumagawa ng plano ng video. May sariling key ito na galing sa `EDITOR_PASSWORD`; nasa Setup ang hakbang. Isang link sa Nodes ang ibinabalik, at sa device ng user ginagawa ang video.
 - `follow.js`: inilalagay sa gitna ang tao kapag napuputol ang gilid (keyframes mula sa `findPerson` sa `cutout.js`). `resound.js`: bagong tunog para sa clip nang hindi ginagalaw ang larawan, para sa paglilinis ng boses at pagtakip ng mura.

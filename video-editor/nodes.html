@@ -41,6 +41,18 @@
         <button id="zoomIn" type="button" aria-label="Palakihin">+</button>
         <button id="fit" type="button">Makita lahat</button>
       </div>
+      <section id="guide" aria-label="Gabay">
+        <button id="guideOpen" type="button" aria-expanded="true" aria-label="Itago o ipakita ang gabay"><span class="bot" data-bot="manager"></span></button>
+        <div id="guideBox">
+          <p id="guideText" role="status"></p>
+          <div class="actions">
+            <button id="guideDo" class="primary" type="button" hidden>Gawin</button>
+            <button id="guideVoice" type="button" aria-pressed="false">Boses: patay</button>
+            <button id="guideTour" type="button">Ipaliwanag</button>
+          </div>
+          <p id="guideNote" hidden></p>
+        </div>
+      </section>
     </div>
     <dialog id="addDialog" aria-labelledby="addTitle">
       <h2 id="addTitle">Magdagdag ng node</h2>

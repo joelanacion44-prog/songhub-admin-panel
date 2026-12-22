@@ -1,5 +1,7 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
 import { ancestors, arrange, childrenOf, connect, EXAMPLES, isReady, newNode, nextOf, nodeOf, parentOf, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES } from './graph.js';
+import { nextStep, pickVoice, tourOf, wireAll, wireIn } from './guide.js';
+import './crew.js';
 import { icon } from './icons.js';
 import { secondsFor } from './generator.js';
 import { editScenes, measure, recordScenes } from './lines.js';
@@ -257,7 +259,7 @@ function cardFor(node) {
     field.dataset.field = name;
     field.addEventListener('focus', () => { field.before_ = JSON.stringify(graph); });
     field.addEventListener('input', () => { node.values[name] = field.value; saveGraph(); });
-    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } });
+    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } renderGuide(); });
     const box = make('label', label);
     box.append(field);
     inside.append(box);
@@ -311,6 +313,7 @@ function render() {
   $('run').textContent = stop ? 'Itigil' : 'Simulan';
   for (const id of ['add', 'tidy', 'example']) $(id).disabled = Boolean(stop);
   $('undo').disabled = Boolean(stop) || !past.length;
+  renderGuide();
 }
 const wires = $('wires');
 function changed() { held = ''; $('hint').hidden = true; saveGraph(); render(); }
@@ -329,6 +332,121 @@ function join(from, to) {
   states.delete(to);
   changed();
 }
+
+/* ---------- the guide: says and shows what comes next ---------- */
+
+const VOICE = 'editor-guide-voice';
+const HIDDEN = 'editor-guide-hidden';
+const speech = window.speechSynthesis;
+const remembered = (key) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
+const noteDown = (key, on) => { try { localStorage.setItem(key, on ? '1' : '0'); } catch { /* only for this visit */ } };
+let talks = remembered(VOICE);
+let step = null;
+let tour = null; // { list, at } while the nodes are explained one by one
+let lastSaid = '';
+function sayAloud(text, done) {
+  if (!speech || !talks) return false;
+  const voice = pickVoice(speech.getVoices());
+  if (!voice) return false;
+  speech.cancel();
+  // Abbreviations are read wrongly by the voices of phones and computers.
+  const words = new SpeechSynthesisUtterance(text.replace(/2D/g, 'tu di').replace(/\bAI\b/g, 'ey ay'));
+  Object.assign(words, { voice, lang: voice.lang, rate: 0.95 });
+  if (done) words.onend = done;
+  speech.speak(words);
+  return true;
+}
+function voiceNote() {
+  const voice = speech && pickVoice(speech.getVoices());
+  const filipino = voice && /^(fil|tl)/i.test(voice.lang);
+  $('guideNote').hidden = !talks || filipino;
+  $('guideNote').textContent = voice ? 'Walang Filipino na boses ang device na ito, kaya iba ang punto ng nagsasalita. Sa computer, may Filipino na boses ang Microsoft Edge.' : 'Walang boses na magagamit sa browser na ito. Basahin na lang ang gabay.';
+}
+function showGuide(text, ids = []) {
+  $('guideText').textContent = text;
+  for (const card of $('world').querySelectorAll('.node')) card.classList.toggle('told', ids.includes(card.dataset.id));
+}
+function renderGuide() {
+  const working = stop && [...states].find(([, s]) => s.kind === 'now')?.[0];
+  if (stop) step = { text: working ? `Ginagawa na ang ${TYPES[nodeOf(graph, working).type].name}. Iwanang bukas ang page.` : 'Sinisimulan na.', id: working };
+  else step = nextStep(graph, (id) => Boolean(files.get(id)?.length), graph.wide);
+  $('guideTour').disabled = Boolean(stop);
+  if (tour) return;
+  $('guideDo').hidden = !step.act;
+  $('run').classList.toggle('told', Boolean(step.ready));
+  showGuide(step.text, [step.id, step.from]);
+  for (const [id, side] of [[step.from, 'out'], [step.act === 'wire' && step.id, 'in']]) if (id) cardOf(id)?.querySelector(`.port.${side}`)?.classList.add('point');
+  // Not before the first tap or key: browsers do not let a page talk by itself.
+  if (step.text !== lastSaid && navigator.userActivation?.hasBeenActive !== false) { lastSaid = step.text; sayAloud(step.text); }
+}
+function endTour() {
+  if (!tour) return;
+  clearTimeout(tour.timer);
+  tour = null;
+  speech?.cancel();
+  $('guideTour').textContent = 'Ipaliwanag';
+  lastSaid = step.text;
+  renderGuide();
+}
+function explain() {
+  if (!tour) return;
+  const now = tour.list[tour.at++];
+  if (!now) { endTour(); return; }
+  if (nodeOf(graph, now.id)) { showGuide(now.text, [now.id]); goTo(now.id); }
+  const mine = tour;
+  const next = () => { if (tour === mine) { clearTimeout(mine.timer); mine.timer = setTimeout(explain, 500); } };
+  // Some voices never tell that they are finished, so there is a longest time too.
+  mine.timer = setTimeout(explain, sayAloud(now.text, next) ? 4000 + now.text.length * 130 : 1800 + now.text.length * 55);
+}
+$('guideTour').addEventListener('click', () => {
+  if (tour) { endTour(); return; }
+  const list = tourOf(graph);
+  if (!list.length) return;
+  $('guideDo').hidden = true;
+  $('guideTour').textContent = 'Itigil';
+  tour = { list, at: 0 };
+  explain();
+});
+function showVoice() {
+  $('guideVoice').setAttribute('aria-pressed', String(talks));
+  $('guideVoice').textContent = talks ? 'Boses: bukas' : 'Boses: patay';
+  voiceNote();
+}
+$('guideVoice').addEventListener('click', () => {
+  talks = !talks;
+  noteDown(VOICE, talks);
+  if (talks) sayAloud($('guideText').textContent); else speech?.cancel();
+  showVoice();
+});
+speech?.addEventListener?.('voiceschanged', voiceNote); // the list comes later than the page
+function openGuide(open) {
+  $('guideOpen').setAttribute('aria-expanded', String(open));
+  $('guideBox').hidden = !open;
+  noteDown(HIDDEN, !open);
+}
+$('guideOpen').addEventListener('click', () => openGuide($('guideBox').hidden));
+$('guideDo').addEventListener('click', () => {
+  if (!free() || !step?.act) return;
+  remember();
+  let id = step.id;
+  if (step.act.startsWith('add:')) {
+    id = newId();
+    graph.nodes.push(newNode(id, step.act.slice(4)));
+    arrived.add(id);
+    if (TYPES[step.act.slice(4)].takes) wireIn(graph, id);
+  }
+  const made = wireAll(graph);
+  states.clear();
+  held = '';
+  tidy();
+  goTo(id);
+  if (made.length > 1) status(`${made.length} node ang ikinabit ko. Puwede itong i-undo.`);
+});
+$('guide').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('guide').addEventListener('wheel', (e) => e.stopPropagation());
+addEventListener('pagehide', () => speech?.cancel());
+showVoice();
+openGuide(!remembered(HIDDEN));
 
 /* ---------- fingers and mouse ---------- */
 
@@ -474,7 +592,10 @@ function addNode(type, from) {
   graph.nodes.push(newNode(id, type, spot.x, spot.y));
   arrived.add(id);
   if (from) connect(graph, from.id, id);
+  // Without a chosen place the node goes where it belongs.
+  const before = !from && TYPES[type].takes && wireIn(graph, id);
   changed();
+  if (before) { tidy(); status(`Ikinabit ko ang ${TYPES[type].name} pagkatapos ng ${TYPES[before.type].name}. Puwede itong i-undo.`); }
   goTo(id);
 }
 $('addDialog').addEventListener('close', () => { if ($('addDialog').returnValue !== 'added' && held) hold(''); });
@@ -792,6 +913,7 @@ async function editFrom(source, signal) {
 }
 
 async function start() {
+  endTour();
   const wrong = problems(graph);
   const ready = graph.nodes.filter((n) => isReady(graph, n));
   const used = (n) => TYPES[n.type].ends || childrenOf(graph, n.id).length > 0;
@@ -835,6 +957,7 @@ async function start() {
   saveGraph();
   const film = graph.nodes.find((n) => results[n.id]?.video);
   if (!problem && film) { goTo(film.id); showOutcome(); }
+  if (!problem) { lastSaid = step.text; sayAloud('Tapos na ang video. Panoorin muna bago i-post.'); }
   return status(problem || 'Tapos na ang lahat ng node. Panoorin muna ang video bago i-post.', Boolean(problem));
 }
 async function returnStory(story) {
