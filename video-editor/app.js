@@ -2652,7 +2652,18 @@ $('runFlow').addEventListener('click', async () => {
     }, music && 'may musika na']);
   }
   if ($('flowThumbnail').checked) steps.push(['Gumawa ng thumbnail', makeThumbnail]);
-  if (post) steps.push(['Gumawa ng title at hashtags', () => makePost(post)]);
+  if (post) {
+    steps.push(['Gumawa ng title at hashtags', async () => {
+      try {
+        await makePost(post);
+      } catch (error) { // out of free AI: a finished video with a simple title is better than no video
+        if (![429, 503].includes(error.status) || !plan) throw error;
+        $('postText').value = `${plan.hook || plan.thumbnail.text}\n\n${captions.slice(0, 4).map(textOf).join(' ')}`;
+        $('postInfo').hidden = false;
+        status('Simpleng title muna ang nilagay dahil ubos na ang libreng AI.');
+      }
+    }]);
+  }
   const exporting = $('flowExport').checked;
   if (!steps.length && !exporting) return status('Pumili muna ng kahit isang hakbang.', true);
   if (steps.some(([name, task, skip]) => task !== cutSilence && !skip && name !== 'Maglagay ng background music') && !await passwordReady()) return;
