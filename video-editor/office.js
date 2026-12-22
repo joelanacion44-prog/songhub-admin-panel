@@ -1,0 +1,316 @@
+// The office: what every bot has done for the current project, and the posts that are planned.
+import { BOTS, EDITOR_BOTS } from './bots.js';
+import { PLATFORMS } from './seo.js';
+import { addPost, calendarFile, calendarLink, fieldTime, isDone, loadPosts, savePosts, soon } from './schedule.js';
+import * as store from './store.js';
+
+const $ = (id) => document.getElementById(id);
+const make = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
+function status(message, bad = false) {
+  $('status').hidden = !message;
+  $('status').textContent = message;
+  $('status').classList.toggle('bad', bad);
+}
+
+const project = await store.read('project').catch(() => null);
+const has = Boolean(project?.clips?.length);
+$('project').textContent = has
+  ? `Kasalukuyang project: ${project.clips.length} clip, ${project.captions?.length || 0} caption.`
+  : 'Wala pang project. Maglagay muna ng video sa Editor.';
+
+const when = (time) => new Date(time).toLocaleString('fil-PH', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const open = (bot, task = '') => (has ? `./#${new URLSearchParams({ bot, ...(task && { task }) })}` : './');
+
+/* ---------- memory of the office ---------- */
+
+const KEY = 'editor-office';
+let office = { goal: '', plan: [], results: {} }; // plan: { bot, task }; results: bot -> { task, parts, at }
+try { office = { ...office, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* nothing usable saved */ }
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(office)); } catch { status('Hindi ma-save ang gawa ng mga bot sa browser na ito.', true); }
+}
+
+/* ---------- text bots ---------- */
+
+const transcript = (project?.captions || []).filter((c) => c.length).map((c) => `${c[0].start.toFixed(1)} ${c.map((w) => w.word).join(' ')}`).join('\n').slice(0, 7000);
+const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+const PASSWORD = 'editor-password';
+function passwordReady() {
+  if (sessionStorage.getItem(PASSWORD)) return true;
+  const dialog = $('passwordDialog');
+  return new Promise((resolve) => {
+    dialog.returnValue = '';
+    dialog.addEventListener('close', () => {
+      const ok = dialog.returnValue === 'ok' && $('password').value !== '';
+      if (ok) sessionStorage.setItem(PASSWORD, $('password').value);
+      resolve(ok);
+    }, { once: true });
+    dialog.showModal();
+  });
+}
+async function askBot(values) {
+  let response;
+  try {
+    response = await fetch('/api/post', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD)) },
+      body: JSON.stringify({ kind: 'bot', to: $('language').value, ...values }),
+    });
+  } catch { throw new Error('Hindi maabot ang server. I-check ang internet.'); }
+  if (response.ok) return response.json();
+  if (response.status === 401) {
+    sessionStorage.removeItem(PASSWORD);
+    $('password').value = '';
+  }
+  const { error } = await response.json().catch(() => ({}));
+  throw Object.assign(new Error(error || `Nagka-error ang server (${response.status}).`), { status: response.status });
+}
+async function doTask(bot, task, video, earlier = '') {
+  const { parts } = await askBot({ bot, task, video, earlier });
+  office.results[bot] = { task, parts, at: Date.now() };
+  save();
+}
+
+let desk = null;
+let busy = false;
+function sayDesk(message, bad = false) {
+  $('deskStatus').textContent = message;
+  $('deskStatus').classList.toggle('bad', bad);
+}
+function renderParts() {
+  $('deskParts').replaceChildren(...(office.results[desk]?.parts || []).map(({ title, text }) => {
+    const part = make('article', '');
+    const copy = Object.assign(make('button', 'Kopyahin'), { type: 'button' });
+    copy.addEventListener('click', () => navigator.clipboard?.writeText(text).then(() => { copy.textContent = 'Nakopya ✓'; }, () => sayDesk('Hindi makopya. Piliin ang text at kopyahin.', true)));
+    part.append(make('h3', title), make('p', text), copy);
+    return part;
+  }));
+}
+function openDesk(bot) {
+  desk = bot;
+  const { name, input, example, needs, warn = '' } = BOTS[bot];
+  $('deskName').textContent = name;
+  $('deskLabel').textContent = input;
+  $('deskInput').placeholder = example;
+  $('deskInput').value = office.results[bot]?.task || office.plan.find((s) => s.bot === bot)?.task || '';
+  $('deskWarn').textContent = warn;
+  $('deskVideo').hidden = !transcript;
+  $('useVideo').checked = needs === 'video' && Boolean(transcript);
+  sayDesk(needs === 'video' && !transcript ? 'Wala pang captions ang project. Gumawa muna sa Caption bot.' : '');
+  renderParts();
+  $('desk').showModal();
+}
+$('deskClose').addEventListener('click', () => $('desk').close());
+$('desk').addEventListener('close', render);
+$('deskRun').addEventListener('click', async () => {
+  const bot = desk;
+  const task = $('deskInput').value.trim();
+  const video = $('useVideo').checked ? transcript : '';
+  if (busy) return sayDesk('Tapusin muna ang ginagawa.', true);
+  if (BOTS[bot].needs === 'video' ? !video : !task) return sayDesk(BOTS[bot].needs === 'video' ? 'Kailangan ng video na may captions.' : 'Isulat muna ang kailangan ng bot.', true);
+  if (!await passwordReady()) return;
+  busy = true;
+  $('deskRun').disabled = true;
+  sayDesk('Ginagawa…');
+  try {
+    await doTask(bot, task, video);
+    if (desk === bot) { renderParts(); sayDesk('Tapos na. Basahin muna bago gamitin.'); }
+  } catch (error) { sayDesk(error.message, true); }
+  busy = false;
+  $('deskRun').disabled = false;
+});
+
+/* ---------- manager ---------- */
+
+const progress = new Map(); // bot -> what is happening in this run
+function renderPlan() {
+  $('planInfo').hidden = !office.plan.length;
+  $('runPlan').hidden = !office.plan.some((s) => Object.hasOwn(BOTS, s.bot));
+  $('plan').replaceChildren(...office.plan.map(({ bot, task }) => {
+    const own = Object.hasOwn(BOTS, bot);
+    const li = make('li', '', progress.get(bot) === 'Tapos na' ? 'done' : '');
+    const text = make('div', '');
+    text.append(make('strong', own ? BOTS[bot].name : EDITOR_BOTS[bot][0]), make('p', task));
+    if (progress.has(bot)) text.append(make('small', progress.get(bot)));
+    const link = Object.assign(make('a', own ? 'Tingnan' : 'Buksan', 'button'), { href: own ? `#${bot}` : open(bot, task) });
+    if (own) link.addEventListener('click', (e) => { e.preventDefault(); openDesk(bot); });
+    li.append(text, link);
+    return li;
+  }));
+}
+const mark = (bot, text) => { progress.set(bot, text); renderPlan(); };
+$('goal').value = office.goal;
+$('makePlan').addEventListener('click', async () => {
+  const goal = $('goal').value.trim();
+  if (!goal) return status('Isulat muna ang gusto mong mangyari.', true);
+  if (busy || !await passwordReady()) return;
+  busy = $('makePlan').disabled = $('runPlan').disabled = true;
+  status('Nagpaplano ang Manager…');
+  try {
+    const { steps } = await askBot({ bot: 'manager', task: goal, video: transcript.slice(0, 200) });
+    Object.assign(office, { goal, plan: steps });
+    progress.clear();
+    save();
+    renderPlan();
+    status('Handa na ang plano. Basahin muna bago patakbuhin.');
+  } catch (error) { status(error.message, true); }
+  busy = $('makePlan').disabled = $('runPlan').disabled = false;
+});
+$('runPlan').addEventListener('click', async () => {
+  if (busy || !await passwordReady()) return;
+  busy = $('makePlan').disabled = $('runPlan').disabled = true;
+  let failed = 0;
+  let earlier = '';
+  for (const { bot, task } of office.plan) {
+    if (!Object.hasOwn(BOTS, bot)) continue;
+    const wantsVideo = BOTS[bot].needs === 'video';
+    if (wantsVideo && !transcript) { mark(bot, 'Nilaktawan: wala pang captions ang video'); continue; }
+    for (let attempt = 1; ; attempt++) {
+      mark(bot, 'Ginagawa…');
+      try {
+        await doTask(bot, task, wantsVideo ? transcript : '', earlier);
+        earlier = `${BOTS[bot].name}: ${office.results[bot].parts.map((p) => `${p.title}: ${p.text}`).join('\n')}`.slice(0, 1500);
+        mark(bot, 'Tapos na');
+        break;
+      } catch (error) {
+        if (error.status === 429 && attempt < 3) { // the free AI has a limit per minute
+          mark(bot, 'Naabot ang limit ng libreng AI. Magpapatuloy pagkalipas ng isang minuto…');
+          await pause(61000);
+          continue;
+        }
+        failed++;
+        mark(bot, `Hindi natuloy: ${error.message}`);
+        break;
+      }
+    }
+    if (!sessionStorage.getItem(PASSWORD)) break; // wrong password: the others would fail too
+  }
+  status(failed ? 'May bot na hindi natapos. Tingnan ang plano.' : 'Tapos na ang mga text bot. Pindutin ang Tingnan para basahin.', failed > 0);
+  busy = $('makePlan').disabled = $('runPlan').disabled = false;
+  renderBots();
+});
+renderPlan();
+let cloud = 'Nag-e-edit kahit patay ang phone. Dito ipinapadala ang video.';
+
+function renderBots() {
+  const posts = loadPosts();
+  const waiting = posts.filter((p) => !isDone(p));
+  const due = waiting.filter((p) => p.at <= Date.now()).length;
+  const captions = project?.captions?.length;
+  const effects = project?.passed?.effects === 'done';
+  const state = { // what an editor bot has already done: [text, finished]
+    edit: effects && ['Tapos na ang effects ng project na ito.', true],
+    caption: captions > 0 && [`${captions} caption ang nagawa.`, true],
+    schedule: waiting.length > 0 && [`${waiting.length} naghihintay. Susunod: ${when(waiting[0].at)}`, true],
+  };
+  const bots = [
+    ...Object.entries(BOTS).map(([id, b]) => [b.name, office.results[id] ? `Huling gawa: ${when(office.results[id].at)}` : b.about, `#${id}`, Boolean(office.results[id])]),
+    ...Object.entries(EDITOR_BOTS).map(([id, [name, about]]) => [name, state[id]?.[0] || about, id === 'schedule' && !has ? '#manual' : open(id), Boolean(state[id])]),
+    ['Posting bot', due ? `${due} dapat nang i-post ngayon.` : 'Kinokopya ang text at binubuksan ang upload page.', '#posts', false, due > 0],
+    ['24/7 bot', cloud, 'box.html'],
+  ];
+  $('bots').replaceChildren(...bots.map(([name, about, href, done, alert]) => {
+    const li = make('li', '', alert ? 'alert' : done ? 'done' : '');
+    const text = make('div', '');
+    text.append(make('strong', name), make('p', about));
+    const link = Object.assign(make('a', 'Buksan', 'button'), { href });
+    link.setAttribute('aria-label', `Buksan ang ${name}`);
+    const id = href.slice(1);
+    if (href[0] === '#' && Object.hasOwn(BOTS, id)) link.addEventListener('click', (e) => { e.preventDefault(); openDesk(id); });
+    if (href === '#manual') link.addEventListener('click', () => { $('manual').open = true; });
+    li.append(text, link);
+    return li;
+  }));
+}
+
+function change(id, update) {
+  savePosts(loadPosts().flatMap((p) => (p.id === id ? update(p) : [p])));
+  render();
+}
+
+function row(post) {
+  const due = post.at <= Date.now() && !isDone(post);
+  const li = make('li', '', due ? 'alert' : isDone(post) ? 'done' : '');
+  const time = Object.assign(make('input', ''), { type: 'datetime-local', value: fieldTime(post.at) });
+  time.addEventListener('change', () => { if (time.value) change(post.id, (p) => [{ ...p, at: new Date(time.value).getTime() }]); });
+  const label = make('label', due ? 'Oras na! ' : 'Oras ');
+  label.append(time);
+  li.append(make('h3', post.title), label);
+  for (const id of post.platforms) {
+    const { name, url } = PLATFORMS.find((p) => p.id === id);
+    const line = make('div', '', 'line');
+    const go = Object.assign(make('a', `Kopyahin at buksan ang ${name}`, 'button'), { href: url, target: '_blank', rel: 'noopener' });
+    go.addEventListener('click', () => {
+      navigator.clipboard?.writeText(post.text).then(() => status('Nakopya ang text. Piliin ang video at i-paste ito.'), () => status('Hindi nakopya ang text. Buksan ang "Text ng post" at kopyahin.', true));
+    });
+    const box = Object.assign(make('input', ''), { type: 'checkbox', checked: post.posted.includes(id) });
+    box.addEventListener('change', () => change(post.id, (p) => [{ ...p, posted: box.checked ? [...p.posted, id] : p.posted.filter((x) => x !== id) }]));
+    const check = make('label', '', 'check');
+    check.append(box, ` Na-post na sa ${name}`);
+    line.append(go, check);
+    li.append(line);
+  }
+  const more = make('details', '');
+  const text = Object.assign(make('textarea', ''), { rows: 6, value: post.text });
+  text.setAttribute('aria-label', 'Text ng post');
+  text.addEventListener('change', () => change(post.id, (p) => [{ ...p, text: text.value }]));
+  const buttons = make('div', '', 'actions');
+  const remove = Object.assign(make('button', 'Burahin'), { type: 'button' });
+  remove.addEventListener('click', () => { if (confirm(`Burahin sa schedule ang "${post.title}"?`)) change(post.id, () => []); });
+  buttons.append(Object.assign(make('a', 'Ilagay sa Google Calendar', 'button'), { href: calendarLink(post), target: '_blank', rel: 'noopener' }), remove);
+  more.append(make('summary', 'Text ng post at calendar'), text, buttons);
+  li.append(more);
+  return li;
+}
+
+function render() {
+  const posts = loadPosts();
+  $('noPosts').hidden = posts.length > 0;
+  $('calendar').hidden = !posts.some((p) => !isDone(p));
+  $('queue').replaceChildren(...[...posts.filter((p) => !isDone(p)), ...posts.filter(isDone)].map(row));
+  renderBots();
+}
+
+$('calendar').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([calendarFile(loadPosts().filter((p) => !isDone(p)))], { type: 'text/calendar' }));
+  link.download = 'mga-post.ics';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  status('Na-download ang calendar file. Buksan ito para mailagay sa calendar ng phone.');
+});
+
+$('where').append(...PLATFORMS.map(({ id, name }) => {
+  const label = make('label', '', 'check');
+  label.append(Object.assign(make('input', ''), { type: 'checkbox', value: id }), ` ${name}`);
+  return label;
+}));
+$('at').value = fieldTime(soon(1, 19));
+$('add').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const platforms = [...$('where').querySelectorAll('input:checked')].map((i) => i.value);
+  if (!platforms.length) return status('Pumili ng kahit isang platform.', true);
+  addPost({ title: $('title').value.trim(), text: $('text').value.trim(), platforms, at: new Date($('at').value).getTime() });
+  $('add').reset();
+  $('at').value = fieldTime(soon(1, 19));
+  $('manual').open = false;
+  render();
+  status('Naka-schedule na.');
+});
+
+render();
+// A post becomes due while the page is open.
+setInterval(() => { if (!document.hidden && !$('queue').contains(document.activeElement)) render(); }, 60000);
+
+const password = sessionStorage.getItem(PASSWORD);
+if (password) {
+  fetch('/api/box', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(password) }, body: '{"action":"list"}' })
+    .then(async (r) => {
+      if (!r.ok) return;
+      const { jobs } = await r.json();
+      const count = (...names) => jobs.filter((j) => names.includes(j.status)).length;
+      cloud = `${count('waiting', 'working')} nakapila, ${count('done')} tapos na.`;
+      renderBots();
+    })
+    .catch(() => {});
+}

@@ -13,7 +13,10 @@ import { applyPlan, readableStyle } from './plan.js';
 import { Player } from './player.js';
 import { RATE as SFX_RATE, soundName, SOUNDS, synth } from './sfx.js';
 import { CATALOG, designs, FONTS, loadFont, palettes, styleOf } from './styles.js';
+import { checkSteps, fixWords } from './revise.js';
 import { reverseVideo } from './reverse.js';
+import { addPost, fieldTime, soon } from './schedule.js';
+import { checkPost, PLATFORMS, postFor } from './seo.js';
 import { LAYOUTS, TEMPLATES } from './templates.js';
 import { TRANSITIONS } from './transitions.js';
 import { changeVoice, VOICE_EFFECTS } from './voicefx.js';
@@ -230,8 +233,21 @@ $('templates').append(...TEMPLATES.map((t) => {
 markTemplate(null);
 const valueOf = (el) => (el.type === 'checkbox' ? el.checked : el.value);
 const setValue = (el, value) => { if (el.type === 'checkbox') el.checked = value; else el.value = value; };
+// Settings are not part of undo, so what is about to change is remembered here.
+const rememberLook = (ids) => ({ style, fields: ids.map((id) => [id, valueOf($(id))]), music });
+function restoreLook(before) {
+  chooseStyle(before.style);
+  for (const [id, value] of before.fields) if (LEVELS.includes(id)) setLevel(id, Number(value)); else setValue($(id), value);
+  loadFont($('font').value);
+  saveSettings();
+  if (music !== before.music && (!music || music.made)) { // music the user added since then stays
+    if (before.music) setMusic(before.music.buffer, before.music.name, null, before.music.made); else removeMusic();
+  }
+  resizeCanvas();
+  scheduleSave();
+}
 async function applyTemplate(t) {
-  beforeTemplate ??= { style, fields: TEMPLATE_FIELDS.map((id) => valueOf($(id))), music: music?.made || null, own: Boolean(music && !music.made) };
+  beforeTemplate ??= rememberLook(TEMPLATE_FIELDS);
   chooseStyle(t.style);
   const [brightness, contrast, saturate] = t.tones || [100, 100, 100];
   const plain = $('filterField').hidden; // this browser cannot draw filters
@@ -258,15 +274,7 @@ function forgetTemplate() {
   $('templateUndo').hidden = true;
 }
 $('templateUndo').addEventListener('click', () => working(async () => {
-  const before = beforeTemplate;
-  chooseStyle(before.style);
-  TEMPLATE_FIELDS.forEach((id, i) => setValue($(id), before.fields[i]));
-  loadFont($('font').value);
-  saveSettings();
-  if (!before.own && music?.made && music.made !== before.music) {
-    if (before.music) makeMusic(before.music); else removeMusic();
-  }
-  scheduleSave();
+  restoreLook(beforeTemplate);
   forgetTemplate();
   status('Naibalik ang dating itsura.');
 }));
@@ -1829,8 +1837,8 @@ function placeOverlay(picked, look = {}) {
       id: newId(), src, kind, start, end, in: 0, x: 50, y: 35, size: 45, angle: 0, opacity: 1, shape: 'none', border: false, enter: 'pop', volume: 0, cut: 'none', ...look,
     })];
     commit();
-    player.seek(Math.min(start + 0.5, end - 0.05));
-    status('Naidagdag ang overlay. Hilahin ito sa preview para ilipat.');
+    player.seek(Math.min((look.start ?? start) + 0.5, player.duration - 0.05));
+    status(look.tall ? 'Naidagdag ang B-roll.' : 'Naidagdag ang overlay. Hilahin ito sa preview para ilipat.');
   });
 }
 
@@ -2208,6 +2216,235 @@ $('copyPost').addEventListener('click', async () => {
     $('postText').select();
     status('Pindutin nang matagal ang text at piliin ang Copy.');
   }
+});
+
+/* SEO bot */
+let seo = null;
+fillSelect('seoPlatform', PLATFORMS.map((p) => [p.id, p.name]));
+function showChecks() {
+  if (!seo) return;
+  $('seoChecks').replaceChildren(...checkPost($('seoPlatform').value, $('postText').value, seo.keywords).map(([ok, text]) => {
+    const li = document.createElement('li');
+    li.className = ok ? 'ok' : '';
+    li.textContent = text;
+    return li;
+  }));
+}
+function writePost() {
+  $('postText').value = postFor($('seoPlatform').value, seo, $('seoTitle').value);
+  $('postInfo').hidden = false;
+  $('seoTitle').parentElement.hidden = $('seoPlatform').value !== 'youtube';
+  showChecks();
+}
+for (const id of ['seoTitle', 'seoPlatform']) $(id).addEventListener('change', writePost);
+$('postText').addEventListener('input', showChecks);
+$('seo').addEventListener('click', async () => {
+  if (captions.length && !await passwordReady()) return;
+  await working(async () => {
+    const text = captions.map(textOf).join(' ').slice(0, 12000);
+    if (!text.trim()) throw new Error('Gumawa muna ng captions para malaman ng AI ang laman ng video.');
+    status('Naghahanap ng keywords at gumagawa ng titles…');
+    seo = await (await api('post', 'application/json', JSON.stringify({ kind: 'seo', text, to: $('seoLanguage').value }))).json();
+    $('seoTitle').replaceChildren(...seo.titles.map((t) => new Option(t, t)));
+    $('seoWords').textContent = seo.keywords.join(', ');
+    $('seoInfo').hidden = false;
+    $('planTitle').value ||= seo.titles[0].slice(0, 100);
+    writePost();
+    status('Tapos na ang SEO. Basahin muna bago i-post.');
+  });
+});
+$('copyWords').addEventListener('click', () => {
+  navigator.clipboard?.writeText(seo.keywords.join(', ')).then(() => status('Nakopya ang keywords.'), () => status('Hindi makopya. Piliin ang keywords at kopyahin.', true));
+});
+
+/* schedule bot */
+$('planWhere').append(...PLATFORMS.map(({ id, name }) => {
+  const label = document.createElement('label');
+  label.className = 'check';
+  label.append(Object.assign(document.createElement('input'), { type: 'checkbox', value: id }), ` ${name}`);
+  return label;
+}));
+$('planAt').value = fieldTime(soon(1, 19));
+for (const [id, days, hour] of [['planTonight', 0, 19], ['planNoon', 1, 12], ['planEvening', 1, 19]]) {
+  $(id).addEventListener('click', () => { $('planAt').value = fieldTime(soon(days, hour)); });
+}
+$('planAdd').addEventListener('click', () => {
+  const platforms = [...$('planWhere').querySelectorAll('input:checked')].map((i) => i.value);
+  const title = $('planTitle').value.trim();
+  const at = new Date($('planAt').value).getTime();
+  if (!title) return status('Lagyan ng pamagat ang post.', true);
+  if (!platforms.length) return status('Pumili ng kahit isang platform.', true);
+  if (!(at > Date.now())) return status('Pumili ng oras na hindi pa lumilipas.', true);
+  try {
+    // Every platform gets its own text when the SEO bot made one.
+    if (seo) for (const p of platforms) addPost({ title, platforms: [p], at, text: p === $('seoPlatform').value ? $('postText').value.trim() : postFor(p, seo, $('seoTitle').value) });
+    else addPost({ title, platforms, at, text: $('postText').value.trim() });
+  } catch { return status('Hindi ma-save ang schedule sa browser na ito.', true); }
+  status('Naka-schedule na. Makikita ito sa Opisina ng mga bot. I-download din ang video bago ang oras na iyon.');
+});
+
+/* revise bot */
+const REVISE_FIELDS = [...TEMPLATE_FIELDS, 'size', 'position', 'aspect', 'introText', 'outroText', 'volume', 'musicVolume'];
+let beforeRevise = null;
+const stateNow = () => ({
+  seconds: Number(player.duration.toFixed(1)),
+  clips: clips.length,
+  ...Object.fromEntries(['size', 'position', ...TONES, 'musicVolume', 'volume'].map((id) => [id === 'size' ? 'captionSize' : id === 'position' ? 'captionPosition' : id === 'volume' ? 'clipVolume' : id, Number($(id).value)])),
+  ...Object.fromEntries(['filter', 'effect', 'transition', 'bar', 'aspect', 'introText', 'outroText'].map((id) => [id, $(id).value])),
+  captionStyle: styleOf(style).name,
+  music: music?.name || 'none',
+  texts: texts.map((t) => t.text).slice(0, 20),
+  soundEffects: sounds.length,
+  captions: captions.map((c) => [Number(c[0].start.toFixed(1)), textOf(c)]).slice(0, 250),
+});
+// Every action returns what it did, in words for the user.
+const REVISE = {
+  template: async ({ text }) => { const t = TEMPLATES.find((x) => x.id === text); await applyTemplate(t); return `Template: ${t.name}`; },
+  captionStyle: ({ text, find }) => { chooseStyle(readableStyle(text, find, [])); return `Estilo ng captions: ${styleOf(style).name}`; },
+  captionSize: ({ number }) => { $('size').value = number; return `Laki ng captions: ${number}`; },
+  captionPosition: ({ number }) => { $('position').value = number; return `Puwesto ng captions: ${number}`; },
+  fixCaption: ({ find, text }) => {
+    const fixed = fixWords(captions, find, text);
+    captions = fixed.captions;
+    return fixed.count ? `"${find}" → "${text}" (${fixed.count})` : `Walang nakitang "${find}" sa captions`;
+  },
+  removeCaptions: () => { captions = []; return 'Inalis ang captions'; },
+  music: async ({ text }) => {
+    if (text === 'none') { if (music) removeMusic(); return 'Inalis ang musika'; }
+    await setupAudio();
+    makeMusic(`${text}-0`);
+    return `Musika: ${music.name}`;
+  },
+  musicVolume: ({ number }) => { setLevel('musicVolume', number); return `Lakas ng musika: ${number}%`; },
+  clipVolume: ({ number }) => { setLevel('volume', number); return `Lakas ng clips: ${number}%`; },
+  speed: ({ number }) => { setClips(clips.map((c) => (c.kind === 'image' ? c : { ...c, speed: number })), 0); return `Bilis: ${number}x`; },
+  cut: ({ from, to }) => {
+    let next = splitAt(clips, to, newId());
+    next = splitAt(next, from, newId());
+    const kept = next.filter((c, i) => { const middle = startOf(next, i) + lengthOf(c) / 2; return middle < from || middle > to; });
+    if (!kept.length || kept.length === next.length) return `Hindi naputol ang ${from.toFixed(1)}s hanggang ${to.toFixed(1)}s`;
+    setClips(kept, 0);
+    return `Pinutol ang ${from.toFixed(1)}s hanggang ${to.toFixed(1)}s`;
+  },
+  cutSilence: async () => { await cutSilence(); return 'Tinanggal ang mga patlang'; },
+  addText: ({ text, from, to, number }) => {
+    texts = [...texts, { text: text.trim().slice(0, 120), start: from, end: to, y: Math.min(95, Math.max(5, number || 25)), size: 10, color: '#ffffff' }];
+    return `Idinagdag ang text: ${text.trim()}`;
+  },
+  intro: ({ text }) => { $('introText').value = text.trim().slice(0, 80); return text.trim() ? `Pamagat sa simula: ${text.trim()}` : 'Inalis ang pamagat sa simula'; },
+  outro: ({ text }) => { $('outroText').value = text.trim().slice(0, 80); return text.trim() ? `Text sa dulo: ${text.trim()}` : 'Inalis ang text sa dulo'; },
+  removeTexts: () => { texts = []; return 'Inalis ang mga text'; },
+  removeSounds: () => { sounds = []; return 'Inalis ang mga sound effect'; },
+};
+const SETTING_NAMES = { filter: 'Filter', effect: 'Effect', brightness: 'Liwanag', contrast: 'Contrast', saturate: 'Tingkad', transition: 'Transition', bar: 'Progress bar', aspect: 'Hugis' };
+for (const [id, name] of Object.entries(SETTING_NAMES)) {
+  REVISE[id] = ({ text, number }) => {
+    if ($(id).tagName === 'SELECT') $(id).value = text; else $(id).value = number;
+    return `${name}: ${$(id).tagName === 'SELECT' ? $(id).selectedOptions[0].textContent : number}`;
+  };
+}
+$('revise').addEventListener('click', async () => {
+  const wish = $('wish').value.trim();
+  if (!wish) return status('Isulat muna kung ano ang gusto mong baguhin.', true);
+  if (!await passwordReady()) return;
+  await working(async () => {
+    player.pause();
+    status('Iniisip ng Revise bot ang gagawin…');
+    const { steps, cannot } = await (await api('edit', 'application/json', JSON.stringify({ wish, now: stateNow() }))).json();
+    const before = { look: rememberLook(REVISE_FIELDS), snapshot };
+    const todo = checkSteps(steps, player.duration);
+    const did = [];
+    try {
+      for (const step of todo) {
+        did.push(await REVISE[step.action](step));
+        commit(); // the next step may move what this one changed
+      }
+    } finally {
+      if (did.length) {
+        beforeRevise = before;
+        $('reviseUndo').hidden = false;
+        saveSettings();
+        resizeCanvas();
+        scheduleSave();
+      }
+    }
+    if (cannot.trim()) did.push(`Hindi ko nagawa: ${cannot.trim()}`);
+    $('revised').replaceChildren(...did.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+    if (!todo.length) return status(cannot.trim() ? 'Hindi pa kaya ng Revise bot ang hiling na ito. Tingnan ang paliwanag.' : 'Walang nabago. Linawin ang gusto mong baguhin.', true);
+    $('wish').value = '';
+    status('Tapos na ang revise. I-play para makita.');
+  });
+});
+$('reviseUndo').addEventListener('click', () => working(async () => {
+  const { look, snapshot: old } = beforeRevise;
+  player.pause();
+  if (snapshot !== old) {
+    history.push(snapshot);
+    future = [];
+    snapshot = old;
+    ({ clips, captions, captionsFrom, texts, sounds, overlays = [], passed = {} } = JSON.parse(old));
+    player.setClips(clips, 0);
+  }
+  restoreLook(look);
+  refresh();
+  beforeRevise = null;
+  $('reviseUndo').hidden = true;
+  $('revised').replaceChildren();
+  status('Naibalik ang video bago ang revise.');
+}));
+
+/* b-roll bot */
+let shot = null; // the moment that gets the file being picked
+const placeShot = (file, s) => placeOverlay(file, {
+  start: s.start, end: Math.min(player.duration, s.start + s.seconds), y: 50, size: 100, tall: 100, enter: 'fade',
+});
+$('broll').addEventListener('click', async () => {
+  if (!captions.length) return status('Gumawa muna ng captions para malaman ng bot ang laman ng video.', true);
+  if (!await passwordReady()) return;
+  await working(async () => {
+    status('Naghahanap ng lugar para sa B-roll…');
+    const video = captions.map((c) => `${c[0].start.toFixed(1)} ${textOf(c)}`).join('\n').slice(0, 7000);
+    const { shots, freePictures } = await (await api('post', 'application/json', JSON.stringify({ kind: 'bot', bot: 'broll', to: 'tl', video }))).json();
+    const good = shots.filter((s) => s.start >= 0 && s.start < player.duration - 0.5).map((s) => ({ ...s, seconds: Math.min(6, Math.max(1, s.seconds)) }));
+    $('shots').replaceChildren(...good.map((s) => {
+      const li = document.createElement('li');
+      const about = document.createElement('p');
+      about.textContent = `${clock(s.start)}, ${s.seconds} segundo: ${s.why}`;
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const button = (text, action) => {
+        const el = Object.assign(document.createElement('button'), { type: 'button', textContent: text });
+        el.addEventListener('click', action);
+        actions.append(el);
+      };
+      button('Tingnan', () => { player.pause(); player.seek(s.start); });
+      button('Pumili ng file', () => { shot = s; $('shotFile').click(); });
+      if (freePictures) {
+        button('Gawin ng AI (libre)', async () => {
+          if (!await passwordReady()) return;
+          let blob;
+          await working(async () => {
+            status('Ginagawa ang larawan…');
+            const shape = canvas.width > canvas.height ? '16:9' : canvas.width === canvas.height ? '1:1' : '9:16';
+            blob = await (await api('picture', 'application/json', JSON.stringify({ prompt: s.picture, style: 'photo', shape }))).blob();
+          });
+          if (blob) await placeShot(new File([blob], `B-roll: ${s.find}`, { type: blob.type }), s);
+        });
+      }
+      const search = Object.assign(document.createElement('a'), {
+        className: 'button', textContent: 'Hanapin sa Pexels', target: '_blank', rel: 'noopener', href: `https://www.pexels.com/search/${encodeURIComponent(s.find)}/`,
+      });
+      actions.append(search);
+      li.append(about, actions);
+      return li;
+    }));
+    status(good.length ? `${good.length} lugar ang nahanap para sa B-roll.` : 'Walang nahanap na bagay na lugar.');
+  });
+});
+$('shotFile').addEventListener('change', () => {
+  const file = $('shotFile').files[0];
+  $('shotFile').value = '';
+  if (file) placeShot(file, shot);
 });
 
 /* ---------- AI editor ---------- */
@@ -2744,3 +2981,25 @@ $('share').addEventListener('click', async () => {
     if (error.name !== 'AbortError') status('Hindi na-share. Gamitin ang I-download.', true);
   }
 });
+
+/* ---------- opened from the office ---------- */
+
+const DESKS = {
+  edit: ['tab-clips', 'autoEdit'], caption: ['tab-captions', 'transcribe'], revise: ['tab-clips', 'wish'], broll: ['tab-clips', 'broll'], music: ['tab-sound', 'mood'],
+  sfx: ['tab-sound', 'sfxSearch'], translate: ['tab-captions', 'toTagalog'], seo: ['tab-export', 'seo'], schedule: ['tab-export', 'planTitle'],
+};
+async function openDesk() {
+  const { bot, task } = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+  if (!Object.hasOwn(DESKS, bot)) return;
+  window.history.replaceState(null, '', location.pathname); // a reload should not jump again
+  if (!clips.length) {
+    if (!(await lastProject)?.clips?.length) return status('Maglagay muna ng video, tapos buksan ulit ang bot.');
+    $('resume').click();
+    while (busy) await new Promise((resolve) => { setTimeout(resolve, 100); });
+    if (!clips.length) return;
+  }
+  if (bot === 'revise' && task) $('wish').value = task.slice(0, 1000);
+  show(...DESKS[bot]);
+}
+openDesk();
+window.addEventListener('hashchange', openDesk);

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10141f">
+  <title>Opisina ng mga bot</title>
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="box office">
+  <header>
+    <h1>Opisina ng mga bot</h1>
+    <a class="button" href="./">Editor</a>
+  </header>
+  <main>
+    <section>
+      <h2>Manager bot</h2>
+      <p id="project" class="hint"></p>
+      <label>Ano ang gusto mong mangyari? <textarea id="goal" rows="3" maxlength="2000" placeholder="Hal. Ihanda ang Episode 5: ideya, ads at post para sa TikTok at YouTube"></textarea></label>
+      <label>Wika <select id="language"><option value="tl">Tagalog</option><option value="en">English</option></select></label>
+      <button id="makePlan" class="primary" type="button">Gumawa ng plano</button>
+      <div id="planInfo" hidden>
+        <ol id="plan"></ol>
+        <button id="runPlan" class="primary" type="button">Patakbuhin ang mga text bot</button>
+        <p class="hint">Ang mga bot na pang-edit ay bubuksan mo sa Editor. Walang ipo-post, ipapadala o babayaran nang kusa.</p>
+      </div>
+    </section>
+    <section>
+      <h2>Mga bot</h2>
+      <ol id="bots"></ol>
+    </section>
+    <section id="posts">
+      <h2>Mga naka-schedule</h2>
+      <p id="noPosts" class="hint">Wala pang naka-schedule na post.</p>
+      <ul id="queue"></ul>
+      <button id="calendar" type="button" hidden>I-save lahat sa calendar (.ics)</button>
+      <details id="manual">
+        <summary>Magdagdag ng post</summary>
+        <form id="add">
+          <label>Pamagat <input id="title" type="text" maxlength="100" required></label>
+          <label>Text ng post <textarea id="text" rows="5" maxlength="5000"></textarea></label>
+          <div id="where" class="checks"></div>
+          <label>Araw at oras <input id="at" type="datetime-local" required></label>
+          <button class="primary" type="submit">I-schedule</button>
+        </form>
+      </details>
+      <p class="hint">Paalala ang schedule: ikaw pa rin ang pipindot ng Post. Nasa browser na ito lang naka-save ang listahan, kaya ilagay din sa calendar para tumunog ang phone mo.</p>
+    </section>
+    <dialog id="desk" aria-labelledby="deskName">
+      <div class="desk-head">
+        <h2 id="deskName"></h2>
+        <button id="deskClose" type="button">Isara</button>
+      </div>
+      <p id="deskWarn" class="hint"></p>
+      <label><span id="deskLabel"></span> <textarea id="deskInput" rows="5" maxlength="4000"></textarea></label>
+      <label id="deskVideo" class="check"><input id="useVideo" type="checkbox"> Gamitin ang captions ng video ko</label>
+      <button id="deskRun" class="primary" type="button">Gawin</button>
+      <p id="deskStatus" role="status"></p>
+      <div id="deskParts"></div>
+    </dialog>
+    <dialog id="passwordDialog" aria-labelledby="passwordTitle">
+      <form method="dialog">
+        <h2 id="passwordTitle">Password ng editor</h2>
+        <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+        <div class="actions">
+          <button class="primary" value="ok">Ituloy</button>
+          <button value="cancel" formnovalidate>Kanselahin</button>
+        </div>
+      </form>
+    </dialog>
+    <p id="status" role="status" hidden></p>
+  </main>
+  <script type="module" src="office.js"></script>
+</body>
+</html>
