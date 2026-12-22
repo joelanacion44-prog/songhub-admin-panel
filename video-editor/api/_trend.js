@@ -21,6 +21,9 @@ async function feed(url) {
     return await response.text();
   } catch (error) { console.error('Feed failed', new URL(url).hostname, error.message); return ''; }
 }
+// The AI is told to leave these out too, but does not always listen, and the auto pilot has nobody who looks.
+const UNFIT = /\b(lotto|lottery|jackpot|casino|gambl\w*|betting|sabong|e-?sabong|sugal|dies|died|dead|death|deaths|kill(s|ed|ing)?|murder\w*|patay|namatay|pinatay|suicide|rape\w*|shooting|stabb\w*|scandal|sex\w*|porn\w*|nude\w*|arrest\w*|election\w*|senator|impeach\w*)\b/i;
+export const isFit = ({ title, news = '' }) => !UNFIT.test(`${title} ${news}`);
 // 0 to 10: how many people search for it, or how new the article is.
 export const heatOf = (found, now = Date.now()) => (found.searches ? Math.min(10, 2 * Math.log10(found.searches)) : Math.max(1, 7 - (now - found.at) / (12 * HOUR)));
 
@@ -40,7 +43,7 @@ export async function trends(request, { niche = '', place = 'PH', angle = '', to
     feed(`https://trends.google.com/trending/rss?geo=${place}`),
     feed(topic ? `https://news.google.com/rss/search?q=${encodeURIComponent(`${topic} when:7d`)}&${news}` : `https://news.google.com/rss?${news}`),
   ]);
-  const found = [...readTrends(searched).slice(0, 20), ...readNews(written).slice(0, 15)].filter((f) => f.title);
+  const found = [...readTrends(searched).slice(0, 20), ...readNews(written).slice(0, 15)].filter((f) => f.title && isFit(f));
   if (!found.length) return { error: fail(502, 'Hindi makuha ngayon ang mga trend. Subukan ulit mamaya, o isulat ang ideya sa node na Ideya.') };
   const { data, error } = await ask(request, {
     temperature: 0.6,
