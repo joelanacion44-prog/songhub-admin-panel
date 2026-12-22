@@ -11,6 +11,8 @@ Website para i-edit ang maiikling video:
 - Keyframe, mga handang galaw, mask, pagtanggal ng background (AI para sa tao, o isang kulay)
 - 31 transition, 14 filter, 5 effect
 - 500 estilo ng captions (20 disenyo sa 25 kulay), 45 font at sariling font
+- Pipeline na may 9 na hakbang, mula video hanggang title at hashtags
+- AI na sumusulat ng script ng voiceover mula sa paksa
 - Overlay na video o larawan (hugis, gilid, paglabas, tanggal background), nahihila sa preview
 - 50 background music na ginagawa sa device (10 uri, tig-5 bersyon)
 - 400 sound effect na ginagawa sa device (40 uri, tig-10 bersyon) at sariling tunog; pag-cut ayon sa beat

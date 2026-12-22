@@ -158,3 +158,33 @@ header h1 { margin-right:auto; white-space:nowrap; }
 .badge.working { color:var(--accent); }
 .badge.failed { color:var(--bad); }
 #jobs .actions { grid-column:1/-1; margin-top:8px; }
+
+.pipe { padding:18px 14px; border:1px solid var(--line); border-radius:18px; background:#151a28; }
+.pipe-head { display:flex; justify-content:space-between; align-items:baseline; padding:0 4px; }
+.pipe-head h2 { margin:0; }
+.pipe-count { color:var(--muted); font-variant-numeric:tabular-nums; }
+.pipe-bar { appearance:none; height:6px; margin:12px 0; border:0; border-radius:3px; overflow:hidden; background:var(--line); }
+.pipe-bar::-webkit-progress-bar { background:var(--line); }
+.pipe-bar::-webkit-progress-value { background:var(--leaf); transition:width .3s; }
+.pipe-bar::-moz-progress-bar { background:var(--leaf); }
+.pipe-turn { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px 14px; border:1px solid var(--line); border-radius:14px; background:var(--bg); }
+.pipe-turn p { flex:1 1 100%; margin:0; }
+.pipe-turn .primary { flex:1; }
+.pipe-turn.finished { border-color:var(--leaf); }
+.pipe-steps { display:grid; gap:4px; margin-top:12px; }
+.pipe-steps li { display:grid; grid-template-columns:32px minmax(0,1fr) auto; align-items:center; gap:12px; padding:8px; border:1px solid transparent; border-radius:12px; }
+.pipe-steps li.now { border-color:var(--line); background:var(--panel); }
+.pipe-mark { display:grid; place-items:center; width:32px; height:32px; border:2px solid var(--line); border-radius:50%; color:var(--muted); font-size:14px; font-weight:900; }
+.now .pipe-mark { border-color:var(--text); color:var(--text); }
+.done .pipe-mark { border-color:var(--leaf); background:var(--leaf); color:#0c1f17; font-size:17px; }
+.pipe-name { font-weight:600; color:var(--muted); line-height:1.25; }
+.now .pipe-name,.done .pipe-name { color:var(--text); }
+.pipe-name small { display:block; font-weight:400; font-size:13px; color:var(--muted); }
+.pipe-name small:empty { display:none; }
+.pipe-steps button { padding:8px 14px; font-size:14px; }
+.gets { display:grid; gap:8px; margin-top:14px; }
+.gets h3 { margin:0 4px 4px; font-size:16px; font-weight:600; }
+.gets button { display:flex; gap:10px; text-align:left; }
+.gets button::before { content:'✓'; color:var(--leaf); }
+.gets button:disabled::before { content:'·'; color:var(--muted); }
+#approveCaptions { width:100%; margin-top:12px; }

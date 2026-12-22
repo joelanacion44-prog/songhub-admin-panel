@@ -5,6 +5,7 @@ import { findBeat, onBeat } from './beats.js';
 import { loadPerson } from './cutout.js';
 import { compose, MOOD_NAMES, RATE as MUSIC_RATE, trackName } from './music.js';
 import { hit, OverlayPlayer } from './overlays.js';
+import { createPipeline } from './pipeline.js';
 import { startPreview } from './start.js';
 import { drawFrame, drawSample, drawThumbnail } from './draw.js';
 import { applyPlan, readableStyle } from './plan.js';
@@ -31,6 +32,7 @@ let history = [];
 let future = []; // undone versions, for redo
 let style = 'classic-0';
 let overlays = []; // see overlays.js
+let passed = {}; // steps of the pipeline: { cut, voice, captions, … } -> 'done' or 'skip'
 let sounds = []; // { id, key, name, start, end, volume }; key is a built-in sound or an uploaded file
 const soundBuffers = new Map(); // key -> AudioBuffer
 let backdrop = null; // { image, name }
@@ -48,6 +50,8 @@ let current = -1;
 let shownClip = null;
 let downloadUrl = null;
 let exported = null;
+let exportedKey = null; // what the project looked like at the last export
+let renderPipeline = null; // set once the steps are defined
 let statusTimer = 0;
 let saveTimer = 0;
 let saveFailed = false;
@@ -650,7 +654,11 @@ async function cutSilence() {
     ranges.forEach(([a, b], i) => next.push({ ...clip, id: i ? newId() : clip.id, transition: i ? undefined : clip.transition, in: clip.in + a, out: Math.min(clip.out, clip.in + b) }));
   }
   const saved = before - totalOf(next);
-  if (saved < 0.3) return status('Walang nakitang patlang na puwedeng tanggalin.');
+  passed = { ...passed, cut: 'done' };
+  if (saved < 0.3) {
+    commit();
+    return status('Walang nakitang patlang na puwedeng tanggalin.');
+  }
   setClips(next, 0);
   status(`Natanggal ang ${saved.toFixed(1)} segundong patlang. Puwede itong i-undo.`);
 }
@@ -660,7 +668,7 @@ $('autoCut').addEventListener('click', () => working(cutSilence));
 
 // Remembers the previous version for undo, then redraws and saves.
 function commit() {
-  const next = JSON.stringify({ clips, captions, captionsFrom, texts, sounds, overlays });
+  const next = JSON.stringify({ clips, captions, captionsFrom, texts, sounds, overlays, passed });
   if (next !== snapshot) {
     if (snapshot) history.push(snapshot);
     if (history.length > 50) history.shift();
@@ -689,7 +697,7 @@ function travel(from, to) {
   player.pause();
   to.push(snapshot);
   snapshot = from.pop();
-  ({ clips, captions, captionsFrom, texts, sounds, overlays = [] } = JSON.parse(snapshot));
+  ({ clips, captions, captionsFrom, texts, sounds, overlays = [], passed = {} } = JSON.parse(snapshot));
   player.setClips(clips);
   refresh();
 }
@@ -703,6 +711,7 @@ const LEVELS = ['volume', 'voiceVolume', 'musicVolume', 'sfxVolume'];
 
 function scheduleSave() {
   renderLanes();
+  renderPipeline?.();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     if (!clips.length) return;
@@ -760,7 +769,7 @@ $('resume').addEventListener('click', () => working(async () => {
   }
   for (const id of FIELDS) if (id in project.fields) $(id).value = project.fields[id];
   for (const id of LEVELS) setLevel(id, Number(project.fields[id] ?? $(id).value));
-  ({ clips, captions, captionsFrom, texts, sounds = [], overlays = [] } = project);
+  ({ clips, captions, captionsFrom, texts, sounds = [], overlays = [], passed = {} } = project);
   history = [];
   snapshot = '';
   showEditor();
@@ -1016,6 +1025,7 @@ function setBusy(value) {
   for (const el of document.querySelectorAll('.tools')) el.disabled = value;
   for (const id of ['play', 'seek', 'fresh', 'pick', 'resume']) $(id).disabled = value;
   showHistory();
+  renderPipeline?.(value);
 }
 
 /* ---------- sliders on touch screens ---------- */
@@ -1235,6 +1245,20 @@ $('record').addEventListener('click', () => {
   });
 });
 $('stopRecord').addEventListener('click', () => player.pause());
+
+$('writeScript').addEventListener('click', async () => {
+  const topic = $('topic').value.trim();
+  if (!topic) return status('Isulat muna ang paksa ng video.', true);
+  if ($('script').value.trim() && !confirm('Papalitan ang script na nakasulat na. Ituloy?')) return;
+  if (!await passwordReady()) return;
+  await working(async () => {
+    status('Isinusulat ng AI ang script…');
+    const { text } = await (await api('script', 'application/json', JSON.stringify({ topic, to: $('scriptLanguage').value, seconds: Number($('scriptSeconds').value) }))).json();
+    $('script').value = text;
+    scheduleSave();
+    status('Tapos na ang script. Basahin at ayusin, tapos i-record o gawing AI voice.');
+  });
+});
 
 $('speak').addEventListener('click', async () => {
   const pieces = splitScript($('script').value);
@@ -1796,6 +1820,7 @@ async function makeCaptions() {
   captions = groupWords(words, Number($('max').value));
   captionsFrom = fromVoice ? 'voice' : 'video';
   plan = null;
+  passed = { ...passed, captions: undefined }; // new captions have to be read again
   commit();
   status(`Tapos na: ${captions.length} caption. I-check ang mga pangalan at spelling.`);
 }
@@ -1869,6 +1894,7 @@ async function autoEdit() {
     texts = [{ text: plan.hook.trim(), start: 0, end: Math.min(3, player.duration), y: 20, size: 11, color: '#ffffff' }];
   }
   sounds = [...sounds, ...result.sounds].sort((a, b) => a.start - b.start);
+  passed = { ...passed, effects: 'done' };
   setClips(result.clips, 0);
   status(`Naglagay ang AI ng ${result.moments.length} galaw at ${result.sounds.length} sound effect. Puwede itong i-undo.`);
 }
@@ -2083,6 +2109,88 @@ $('runFlow').addEventListener('click', async () => {
   $('export').click();
 });
 
+/* ---------- pipeline ---------- */
+
+// Everything that changes how the exported video looks or sounds.
+function projectKey() {
+  return JSON.stringify([
+    clips, captions, texts, sounds, overlays, style,
+    [...FIELDS, ...LEVELS].filter((id) => id !== 'script').map((id) => $(id).value),
+    saved.filter((el) => !/^(flow|language$)/.test(el.id)).map((el) => (el.type === 'checkbox' ? el.checked : el.value)),
+    voice && [voice.name, voice.start, voice.buffer.duration], music && [music.name, music.buffer.duration], logo?.name, backdrop?.name,
+  ]);
+}
+const pass = (id, how) => { passed = { ...passed, [id]: how }; commit(); };
+function show(tab, id) {
+  openTab($(tab));
+  const place = $(id).closest('section') || $(id);
+  place.scrollIntoView({ block: 'start' });
+}
+const press = (id) => $(id).click();
+const hasPost = () => $('postText').value.trim() !== '';
+const isExported = () => Boolean(exported) && exportedKey === projectKey();
+const skipping = (id) => ({ skipped: () => passed[id] === 'skip', skip: () => pass(id, 'skip') });
+const read = () => show('tab-captions', 'captions');
+const approve = () => {
+  pass('captions', 'done');
+  show('tab-clips', 'pipeline');
+  status('Inaprubahan ang captions.');
+};
+$('approveCaptions').addEventListener('click', approve);
+
+renderPipeline = (() => {
+  const render = createPipeline($('pipeline'), [
+    { id: 'video', name: 'Video', done: () => clips.length > 0, action: () => ['Magdagdag', () => press('addClips')], turn: () => 'Pumili ng video o larawan.' },
+    {
+      id: 'cut', name: 'Patlang', ...skipping('cut'), done: () => passed.cut === 'done',
+      action: () => ['Putulin', () => press('autoCut')], turn: () => 'Tanggalin ang mga bahaging walang nagsasalita.',
+    },
+    {
+      id: 'voice', name: 'Script at voiceover', ...skipping('voice'), done: () => Boolean(voice),
+      action: () => [voice ? 'Palitan' : 'Buksan', () => show('tab-sound', 'record')], turn: () => 'Kailangan ba ng voiceover? Laktawan kung may boses na ang video.',
+    },
+    {
+      id: 'captions', name: 'Captions', ...skipping('captions'), done: () => captions.length > 0 && passed.captions === 'done',
+      action: () => (captions.length ? ['Basahin', read] : ['Gumawa', () => press('transcribe')]),
+      go: () => (captions.length ? 'Basahin at i-OK' : 'Gumawa'),
+      turn: () => (captions.length ? 'Ikaw naman: basahin at i-OK ang captions.' : 'Gawing captions ang boses.'),
+    },
+    {
+      id: 'effects', name: 'Effects at galaw', ...skipping('effects'), done: () => passed.effects === 'done' || clips.some((c) => c.keys?.length),
+      action: () => ['Lagyan', () => press('autoEdit')], turn: () => 'AI ang maglalagay ng zoom, transition at tunog. Kailangan ng captions.',
+    },
+    {
+      id: 'sound', name: 'Musika', ...skipping('sound'), done: () => Boolean(music),
+      action: () => [music ? 'Palitan' : 'Pumili', () => show('tab-sound', 'mood')], turn: () => 'Pumili ng musika. Laktawan kung may musika na ang video.',
+    },
+    {
+      id: 'export', name: 'Na-export na video', done: isExported,
+      action: () => ['I-export', () => { openTab($('tab-export')); press('export'); }],
+      turn: () => (exported ? 'May binago ka pagkatapos ng huling export. I-export ulit.' : 'Handa nang i-export ang video.'),
+    },
+    {
+      id: 'thumbnail', name: 'Thumbnail', ...skipping('thumbnail'), done: () => !$('thumbInfo').hidden,
+      action: () => [$('thumbInfo').hidden ? 'Gumawa' : 'Ulitin', () => press('autoThumbnail')], turn: () => 'AI ang pipili ng larawan at text. Kailangan ng captions.',
+    },
+    {
+      id: 'post', name: 'Title at hashtags', ...skipping('post'), done: hasPost,
+      action: () => (hasPost() ? ['Buksan', () => show('tab-export', 'postText')] : ['Isulat', () => press($('flowPost').value === 'en' ? 'postEnglish' : 'postTagalog')]),
+      turn: () => 'AI ang susulat mula sa captions.',
+    },
+  ]);
+  return (value) => {
+    render(value);
+    $('approveCaptions').hidden = !captions.length || passed.captions === 'done';
+    $('getVideo').disabled = !isExported();
+    $('getSrt').disabled = !captions.length;
+    $('getThumbnail').disabled = $('thumbInfo').hidden;
+    $('getPost').disabled = !hasPost();
+  };
+})();
+renderPipeline();
+for (const [id, target] of [['getVideo', 'download'], ['getSrt', 'srt'], ['getThumbnail', 'thumbDownload'], ['getPost', 'copyPost']]) $(id).addEventListener('click', () => press(target));
+for (const el of [...saved, $('postText')]) el.addEventListener('change', () => renderPipeline());
+
 /* ---------- export ---------- */
 
 function clearDownload() {
@@ -2105,6 +2213,7 @@ function offerDownload(blob) {
   exported = new File([blob], name, { type: blob.type.split(';')[0] });
   $('share').hidden = !navigator.canShare?.({ files: [exported] });
   $('upload').hidden = false;
+  renderPipeline();
   $('download').scrollIntoView({ block: 'nearest' });
   status('Tapos na ang export. Pindutin ang I-download.');
 }
@@ -2186,6 +2295,7 @@ $('export').addEventListener('click', async () => {
   if (busy) return;
   setBusy(true);
   clearDownload();
+  exportedKey = projectKey();
   player.pause();
   status('Inihahanda ang export…');
   try {

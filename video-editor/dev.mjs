@@ -7,9 +7,10 @@ import { POST as translate } from './api/translate.js';
 import { POST as post } from './api/post.js';
 import { POST as edit } from './api/edit.js';
 import { POST as pick } from './api/pick.js';
+import { POST as script } from './api/script.js';
 import { POST as box } from './api/box.js';
 
-const api = { '/api/transcribe': transcribe, '/api/speak': speak, '/api/translate': translate, '/api/post': post, '/api/edit': edit, '/api/pick': pick, '/api/box': box };
+const api = { '/api/transcribe': transcribe, '/api/speak': speak, '/api/translate': translate, '/api/post': post, '/api/edit': edit, '/api/pick': pick, '/api/box': box, '/api/script': script };
 
 const types = { js: 'text/javascript', css: 'text/css', png: 'image/png', webmanifest: 'application/manifest+json', tflite: 'application/octet-stream' };
 const port = Number(process.env.PORT) || 3000;

@@ -64,13 +64,23 @@
       <div role="tabpanel" id="panel-clips" aria-labelledby="tab-clips">
         <fieldset class="tools">
           <section>
+            <div id="pipeline" class="pipe"></div>
+            <div class="pipe gets">
+              <h3>Makukuha mo</h3>
+              <button id="getVideo" type="button" disabled>Video (MP4)</button>
+              <button id="getSrt" type="button" disabled>Captions (.srt)</button>
+              <button id="getThumbnail" type="button" disabled>Thumbnail (JPG)</button>
+              <button id="getPost" type="button" disabled>Kopyahin ang title at hashtags</button>
+            </div>
+          </section>
+          <section>
             <div class="actions">
               <button id="addClips" type="button">Magdagdag ng clip</button>
             </div>
           </section>
         </fieldset>
         <section>
-          <h2>Workflow</h2>
+          <h2 data-short="Gawin lahat">Workflow: gawin lahat nang sunod-sunod</h2>
           <fieldset class="tools">
             <label class="check"><input id="flowCut" data-save type="checkbox" checked> Tanggalin ang mga patlang</label>
             <label class="check"><input id="flowCaptions" data-save type="checkbox" checked> Gumawa ng captions</label>
@@ -224,6 +234,7 @@
               <button id="srt" type="button">I-save bilang SRT</button>
             </div>
             <p id="noCaptions" class="hint">Wala pang captions. Pindutin ang "Gumawa ng captions", o magdagdag nang mano-mano.</p>
+            <button id="approveCaptions" class="primary" type="button" hidden>OK na ang captions</button>
             <ol id="captions"></ol>
           </section>
         </fieldset>
@@ -344,6 +355,16 @@
         <fieldset class="tools">
           <section>
             <h2>Voiceover</h2>
+            <details>
+              <summary>Magpasulat ng script sa AI</summary>
+              <label>Paksa <textarea id="topic" rows="2" maxlength="500" placeholder="Hal. Tatlong tipid tips sa pamamalengke"></textarea></label>
+              <div class="row">
+                <label>Wika <select id="scriptLanguage"><option value="tl">Tagalog</option><option value="en">English</option></select></label>
+                <label>Haba <select id="scriptSeconds"><option value="15">15 segundo</option><option value="30" selected>30 segundo</option><option value="60">1 minuto</option><option value="90">1 minuto at 30</option></select></label>
+              </div>
+              <button id="writeScript" type="button">Isulat ang script</button>
+            </details>
+            <label class="gap">Script <textarea id="script" rows="5" maxlength="3000" placeholder="Basahin ito habang nagre-record, o gawing AI voice"></textarea></label>
             <div class="actions">
               <button id="record" type="button">Mag-record</button>
               <button id="uploadVoice" type="button">Mag-upload ng audio</button>
@@ -351,8 +372,7 @@
             </div>
             <p class="hint">Magpe-play ang video habang nagre-record, mula sa kasalukuyang posisyon.</p>
             <details>
-              <summary>AI voice mula sa text (English)</summary>
-              <label>Script <textarea id="script" rows="5" maxlength="3000"></textarea></label>
+              <summary>AI voice mula sa script (English lang)</summary>
               <label>Boses
                 <select id="voice">
                   <option value="hannah">Hannah (babae)</option>
