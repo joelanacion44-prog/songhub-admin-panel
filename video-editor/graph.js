@@ -136,6 +136,7 @@ export function readGraph(saved) {
       const value = String(n.values?.[name] ?? node.values[name]);
       if (kind === 'image') { if (LOGO.test(value) && value.length <= 200000) node.values[name] = value; } else if (kind === 'text' || kind.some(([v]) => v === value)) node.values[name] = value;
     }
+    if (n.small) node.small = true; // folded on the page; no part of the result
     graph.nodes.push(node);
   }
   for (const w of saved.wires) if (w && !refusal(graph, w.from, w.to)) connect(graph, w.from, w.to);

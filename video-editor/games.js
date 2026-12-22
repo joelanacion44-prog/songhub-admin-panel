@@ -2,18 +2,17 @@
 // floor.js brings the players in; here they play until one of them wins or is called to work.
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-const HOOP = '<svg class="hoop" viewBox="0 0 64 150" aria-hidden="true"><path d="M54 30v120" stroke="#1d1a20" stroke-width="7"/><path d="M42 34h14" stroke="#1d1a20" stroke-width="5"/><rect x="38" y="2" width="8" height="46" rx="2" fill="#fff"/><path d="M42 2h2a2 2 0 0 1 2 2v42a2 2 0 0 1-2 2h-2z" fill="#c9c1ba"/><g class="net"><path d="M8 42l5 26h16l5-26M15 42l5 26M27 42l-5 26M10 52h22M12 60h18" fill="none" stroke="#fff" stroke-width="2"/></g><path d="M5 40h33" stroke="#ff7352" stroke-width="5" stroke-linecap="round"/></svg>';
-const NET = '<svg class="fence" viewBox="0 0 20 100" preserveAspectRatio="none" aria-hidden="true"><path d="M10 0v100" stroke="#1d1a20" stroke-width="7"/><path d="M10 0v52" stroke="#fff" stroke-width="9"/><path d="M6 10h8M6 20h8M6 30h8M6 40h8" stroke="#c9c1ba" stroke-width="2"/></svg>';
-const PING = '<svg class="pong" viewBox="0 0 160 66" aria-hidden="true"><path d="M26 22v44M134 22v44" stroke="#1d1a20" stroke-width="7"/><rect y="14" width="160" height="12" rx="3" fill="#5fa6dd"/><path d="M0 16h160" stroke="#fff" stroke-width="3"/><path d="M80 0v16" stroke="#fff" stroke-width="4"/></svg>';
+// The courts are pictures; the hoop is only the place of the ring in one of them.
+const court = (kind) => `<img class="ground" src="art/${kind}.webp" width="1000" height="480" alt="">`;
 const BALLS = {
   hoops: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ff8d4d"/><path d="M12 1v22M1 12h22M4 4c6 5 6 11 0 16M20 4c-6 5-6 11 0 16" fill="none" stroke="#1d1a20" stroke-width="1.500"/></svg>',
   badminton: '<svg viewBox="0 0 24 24"><path d="M3 3h18l-6 13H9z" fill="#fff"/><path d="M9 3l2 13M15 3l-2 13" stroke="#c9c1ba" stroke-width="1.500"/><circle cx="12" cy="18" r="4.500" fill="#ff7352"/></svg>',
   pingpong: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="#fff"/></svg>',
 };
 export const COURTS = [
-  { kind: 'hoops', name: 'Basketball', things: HOOP, spots: [0.14, 0.42], tool: 'none' },
-  { kind: 'badminton', name: 'Badminton', things: NET, spots: [0.16, 0.84], tool: 'racket' },
-  { kind: 'pingpong', name: 'Table tennis', things: PING, spots: [0.14, 0.86], tool: 'paddle' },
+  { kind: 'hoops', name: 'Basketball', things: `${court('hoops')}<i class="hoop"></i>`, spots: [0.14, 0.42], tool: 'none' },
+  { kind: 'badminton', name: 'Badminton', things: court('badminton'), spots: [0.16, 0.84], tool: 'racket' },
+  { kind: 'pingpong', name: 'Table tennis', things: court('pingpong'), spots: [0.14, 0.86], tool: 'paddle' },
 ];
 const GOAL = 3; // points to win
 
@@ -27,7 +26,7 @@ export async function playGame({ kind, field, score }, players) {
   const box = field.getBoundingClientRect();
   const size = players[0].guest.offsetWidth;
   const at = (x, y) => `translate(${x - 11}px,${-y}px)`;
-  const hand = (i) => ({ x: players[i].x + (i ? -1 : 1) * size * 0.42, y: 22 + size * 0.62 });
+  const hand = (i) => ({ x: players[i].x + (i ? -1 : 1) * size * 0.36, y: size * 0.62 });
   // Flies in an arc; y counts up from the bottom of the room.
   async function fly(from, to, height, ms) {
     const steps = Array.from({ length: 13 }, (_, i) => i / 12);
@@ -45,22 +44,21 @@ export async function playGame({ kind, field, score }, players) {
 
   async function basketball() {
     const rim = field.querySelector('.hoop').getBoundingClientRect();
-    const ring = { x: rim.left - box.left + rim.width * 0.33, y: box.bottom - rim.top - rim.height * 0.27 };
+    const ring = { x: rim.left - box.left, y: box.bottom - rim.top };
     for (let turn = 0; together() && Math.max(...points) < GOAL; turn = 1 - turn) {
-      const from = { x: hand(0).x + players[turn].x - players[0].x, y: 22 + size * 0.95 };
+      const from = { x: hand(0).x + players[turn].x - players[0].x, y: size * 1.05 };
       const good = Math.random() < 0.6;
       jump(turn);
       await fly(from, good ? { ...ring, y: ring.y + 4 } : { x: ring.x - 14, y: ring.y + 6 }, size * 0.42, 800);
       if (good) {
-        field.querySelector('.net').animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(1.300)' }, { transform: 'scaleY(1)' }], 350);
         points[turn]++;
         show();
         cheer(turn, 'Pasok!');
       }
-      const down = { x: ring.x - (good ? 0 : 34), y: 16 };
+      const down = { x: ring.x - (good ? 0 : 34), y: size * 0.24 };
       await fly(good ? ring : { x: ring.x - 14, y: ring.y + 6 }, down, good ? 0 : 12, 420);
       if (!together()) return;
-      const next = { x: hand(0).x + players[1 - turn].x - players[0].x, y: 22 + size * 0.5 };
+      const next = { x: hand(0).x + players[1 - turn].x - players[0].x, y: size * 0.5 };
       await fly(down, next, 14, 520);
       await wait(260);
     }
@@ -78,7 +76,7 @@ export async function playGame({ kind, field, score }, players) {
       if (!together()) return;
       swing(side);
       const lost = 1 - side; // the other one misses this shot
-      await fly(hand(side), { x: players[lost].x + (lost ? 1 : -1) * size * 0.2, y: 16 }, high, ms);
+      await fly(hand(side), { x: players[lost].x + (lost ? 1 : -1) * size * 0.2, y: size * 0.24 }, high, ms);
       points[side]++;
       show();
       cheer(side, table ? 'Puntos!' : 'Smash!');

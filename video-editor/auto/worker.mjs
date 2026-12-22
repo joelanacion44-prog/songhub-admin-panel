@@ -30,7 +30,27 @@ const run = (args, env) => new Promise((resolve, reject) => {
   child.on('close', (code) => resolve({ ok: code === 0, output }));
 });
 
+// A graph of the node page: the page itself runs it in a headless browser.
+async function runNodes(job, folder) {
+  const save = async (url, path) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Hindi makuha ang ${path} (${response.status}).`);
+    await pipeline(Readable.fromWeb(response.body), createWriteStream(join(folder, path)));
+  };
+  await save(job.plan, 'nodes.json');
+  for (const file of job.files) await save(file.url, file.name);
+  const { makeNodes } = await import('./nodes.mjs');
+  await makeNodes(folder, job.files, (step) => box('at', { id: job.id, step }).catch(() => {}));
+  const made = await readdir(join(folder, 'out'));
+  for (const [name, type] of [['video-2.mp4', 'video/mp4'], ['video-3.mp4', 'video/mp4'], ['video.mp4', 'video/mp4'], ['thumbnail.jpg', 'image/jpeg'], ['post.txt', 'text/plain']]) {
+    if (!made.includes(name)) continue;
+    const sent = await fetch(job.upload[name], { method: 'PUT', body: await readFile(join(folder, 'out', name)), headers: { 'content-type': type } });
+    if (!sent.ok) throw new Error(`Hindi naipadala ang ${name} (${sent.status}).`);
+  }
+}
+
 async function edit(job, folder) {
+  if (job.kind === 'nodes') return runNodes(job, folder);
   const source = join(folder, `source.${job.name.split('.').pop()}`);
   const download = await fetch(job.download);
   if (!download.ok) throw new Error(`Hindi makuha ang video (${download.status}).`);

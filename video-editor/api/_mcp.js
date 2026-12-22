@@ -150,6 +150,8 @@ export function mismatch(schema, value, at = 'arguments') {
   return '';
 }
 
+// Words that nearly every Tagalog sentence has and no English one.
+const TAGALOG = /\b(ang|mga|ng|ay|nang|hindi|ito|natin|kung|yung)\b/i;
 const text = (value, isError = false) => ({ content: [{ type: 'text', text: value }], isError });
 
 // box: { savePlan(id, plan), videos() }
@@ -162,6 +164,8 @@ async function call(name, given, origin, box) {
     return text(jobs.length ? JSON.stringify(jobs.map((j) => ({ name: j.name, sent: new Date(j.sent).toISOString(), status: j.status, files: Object.fromEntries(Object.entries(j.files).map(([file, { url }]) => [file, url])) }))) : 'Walang video sa 24/7 ngayon.');
   }
   if (name === 'make_animated_video' && (!given.title.trim() || given.scenes.some((s) => !s.say.trim()))) return text('title and every say need words', true);
+  const foreign = name === 'make_animated_video' && given.voice?.startsWith('english_') ? given.scenes.findIndex((s) => TAGALOG.test(s.say)) : -1;
+  if (foreign >= 0) return text(`Scene ${foreign + 1} is in Tagalog, but the AI voices speak only English. Call the tool again with voice "none", or "own" if the user wants to record the lines, and tell the user why.`, true);
   const id = randomBytes(9).toString('hex');
   await box.savePlan(id, planOf(name, given));
   const next = name === 'edit_my_video' ? 'Piliin ang video sa node na Video ko, tapos pindutin ang Simulan.' : 'Pindutin ang Simulan at iwanang bukas ang page hanggang matapos.';

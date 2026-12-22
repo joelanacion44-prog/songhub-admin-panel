@@ -29,8 +29,11 @@
       <button id="add" type="button">Magdagdag</button>
       <label><span>Mga ayos</span> <select id="example"><option value="">Pumili ng ayos</option></select></label>
       <button id="tidy" type="button">Ihanay</button>
+      <button id="fold" type="button">Liitan lahat</button>
       <button id="undo" type="button" disabled>I-undo</button>
       <button id="showOutcome" type="button" hidden>Resulta</button>
+      <button id="cloud" type="button">Gawin sa 24/7</button>
+      <button id="mini" type="button" hidden>I-minimize</button>
       <button id="run" class="primary" type="button">Simulan</button>
     </div>
     <div id="space" tabindex="-1">
@@ -54,6 +57,24 @@
         </div>
       </section>
     </div>
+    <section id="tray" aria-label="Tumatakbong Nodes" hidden>
+      <iframe id="trayOffice" title="Opisina ng mga bot"></iframe>
+      <div class="tray">
+        <i id="trayPart"></i>
+        <p><strong id="trayName"></strong> <span id="traySay"></span></p>
+        <button id="trayOpen" class="primary" type="button">Buksan ang Nodes</button>
+      </div>
+    </section>
+    <dialog id="cloudDialog" aria-labelledby="cloudTitle">
+      <form method="dialog">
+        <h2 id="cloudTitle">Gawin sa 24/7</h2>
+        <p>Gagawin ito sa cloud, kaya puwede mong patayin ang phone. Nagsisimula ito isang beses bawat oras.</p>
+        <p id="cloudFiles" hidden></p>
+        <progress id="cloudPart" max="1" value="0" hidden></progress>
+        <p id="cloudNote" role="status"></p>
+        <div class="actions"><button id="cloudSend" class="primary" type="button">Ipadala</button><a id="cloudOpen" class="button primary" href="box.html" hidden>Tingnan sa 24/7</a><button id="cloudClose">Isara</button></div>
+      </form>
+    </dialog>
     <dialog id="addDialog" aria-labelledby="addTitle">
       <h2 id="addTitle">Magdagdag ng node</h2>
       <div id="kinds"></div>

@@ -31,18 +31,8 @@ const VIEWS = {
   export: `<path d="M60 10v26M48 26l12 12 12-12" fill="none" stroke="${M}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" class="v-drop"/>${bar(14, 50, 92, '#2a3550', 9)}<rect class="v-fill" x="14" y="50" width="92" height="9" rx="4.500" fill="${M}"/>${text(60, 72, 'MP4', 10, W, 'text-anchor="middle" font-weight="800"')}`,
 };
 
-// The table seen a little from above: its top, front edge, side and a lit strip under the edge.
-const TABLE = `<svg class="table" viewBox="0 0 220 104" aria-hidden="true"><ellipse cx="110" cy="96" rx="106" ry="8" fill="#0b0e16" opacity=".5"/>
-  <path d="M26 44h150v50H26z" fill="url(#deskFront)"/><path d="M176 44h20v44l-20 6z" fill="#1a2030"/>
-  <path d="M26 6h168l22 34H4z" fill="url(#deskTop)"/><path d="M4 40h212v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#b4bccb"/><path d="M196 40h20v7a4 4 0 0 1-4 4h-16z" fill="#8f99ad"/>
-  <path class="led" d="M12 54h196" stroke-width="3" stroke-linecap="round"/>
-  <path d="M28 24h54l-5 11H20z" fill="#3a4358"/><path class="keys" d="M31 27h48M28 31h48" stroke="#8d98b0" stroke-width="2" stroke-dasharray="4 2"/>
-  <ellipse cx="142" cy="28" rx="23" ry="5" fill="#77829a"/>
-  <g class="todo"><path d="M88 20h22l5 13H86z" fill="#fff"/><path d="M92 25h14M91 29h11" stroke="#ff7352" stroke-width="2"/></g>
-  <g class="ready"><path d="M86 25h28l4 9H83z" fill="#fff"/><circle cx="101" cy="22" r="9" fill="#6ddba6"/><path d="M97 22l3 3 5-6" fill="none" stroke="#1d1a20" stroke-width="2.500"/></g></svg>`;
-export const PAINT = `<svg class="paint" width="0" height="0" aria-hidden="true"><linearGradient id="deskTop" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f4f6fa"/><stop offset=".55" stop-color="#dfe4ed"/><stop offset="1" stop-color="#c3cbd9"/></linearGradient><linearGradient id="deskFront" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2c3548"/><stop offset="1" stop-color="#1f2636"/></linearGradient></svg>`;
-
-export const workplace = (id) => `${TABLE}<span class="stand"></span><span class="monitor"><svg viewBox="0 0 120 78" aria-hidden="true">${VIEWS[id]}</svg><canvas hidden></canvas></span>`;
+// The desk is a picture; its screen shows what the bot does. todo and ready are small signs above the screen.
+export const workplace = (id, kind) => `<img class="table" src="art/desk-${kind % 4}.webp" width="420" height="343" alt=""><span class="monitor"><svg viewBox="0 0 120 78" preserveAspectRatio="none" aria-hidden="true">${VIEWS[id]}</svg><canvas hidden></canvas></span><svg class="flag todo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#ffb300"/><path d="M7 8h10M7 12h10M7 16h6" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/></svg><svg class="flag ready" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1f9d63"/><path d="M6.500 12.500l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 export const paintOf = (id) => `--tone:${toneOf(id)}`;
 // What everybody does, in a few words under the desk.
 export const JOBS = {

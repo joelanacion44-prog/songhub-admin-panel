@@ -4,9 +4,10 @@ import { nextStep, pickVoice, tourOf, wireAll, wireIn } from './guide.js';
 import './crew.js';
 import { icon } from './icons.js';
 import { secondsFor } from './generator.js';
+import { createTeller } from './live.js';
 import { editScenes, measure, recordScenes } from './lines.js';
 import * as store from './store.js';
-import { onBench } from './studio.js';
+import { onBench, upload } from './studio.js';
 import { drawToon, makeToon, planScene } from './toon.js';
 
 const $ = (id) => document.getElementById(id);
@@ -226,7 +227,7 @@ const arrived = new Set(); // nodes that were added just now
 const finished = new Set(); // nodes that got ready just now
 function cardFor(node) {
   const type = TYPES[node.type];
-  const card = make('section', '', `node ${kindOf(node)} ${states.get(node.id)?.kind || ''}${isReady(graph, node) ? '' : ' loose'}`);
+  const card = make('section', '', `node ${kindOf(node)} ${states.get(node.id)?.kind || ''}${isReady(graph, node) ? '' : ' loose'}${node.small ? ' small' : ''}`);
   card.dataset.id = node.id;
   Object.assign(card.style, { left: `${node.x}px`, top: `${node.y}px` });
   if (arrived.delete(node.id)) card.classList.add('new');
@@ -237,7 +238,11 @@ function cardFor(node) {
   const remove = Object.assign(make('button', '×'), { type: 'button', disabled: Boolean(stop) });
   remove.setAttribute('aria-label', `Alisin ang ${type.name}`);
   remove.addEventListener('click', () => { if (!free()) return; remember(); removeNode(graph, node.id); files.delete(node.id); changed(); });
-  header.append(badge, make('h2', type.name), make('span', '', 'tick'), remove);
+  const fold = Object.assign(make('button', node.small ? '+' : '−', 'fold'), { type: 'button' });
+  fold.setAttribute('aria-label', `${node.small ? 'Ibuka' : 'Liitan'} ang ${type.name}`);
+  fold.setAttribute('aria-expanded', String(!node.small));
+  fold.addEventListener('click', () => { node.small = !node.small; saveGraph(); render(); cardOf(node.id).querySelector('.fold').focus(); });
+  header.append(badge, make('h2', type.name), make('span', '', 'tick'), fold, remove);
   header.addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) dragNode(e, node, card); });
   const inside = make('div', '', 'inside');
   inside.append(make('p', type.about));
@@ -329,6 +334,9 @@ function render() {
   drawWires();
   $('run').textContent = stop ? 'Itigil' : 'Simulan';
   for (const id of ['add', 'tidy', 'example']) $(id).disabled = Boolean(stop);
+  $('cloud').hidden = Boolean(stop);
+  $('mini').hidden = !stop;
+  $('fold').textContent = graph.nodes.every((x) => x.small) ? 'Ibuka lahat' : 'Liitan lahat';
   $('undo').disabled = Boolean(stop) || !past.length;
   renderGuide();
 }
@@ -758,6 +766,13 @@ function startOver(next) {
   graph.nodes.forEach((n) => arrived.add(n.id));
   tidy();
 }
+$('fold').addEventListener('click', () => {
+  const small = !graph.nodes.every((n) => n.small);
+  for (const n of graph.nodes) n.small = small;
+  saveGraph();
+  render();
+  if (!stop) tidy();
+});
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && held) hold(''); });
 let turn = null;
 addEventListener('resize', () => { clearTimeout(turn); turn = setTimeout(() => { if (!stop && graph.wide !== isWide() && !document.activeElement?.matches('textarea')) tidy(); }, 250); });
@@ -793,8 +808,12 @@ async function askStory(values, signal) {
   throw new Error(error || `Nagka-error ang server (${response.status}).`);
 }
 
+const teller = createTeller();
 function mark(id, kind, say = '') {
   states.set(id, { kind, say });
+  const { type } = nodeOf(graph, id);
+  if (kind === 'now') { teller.work(type, say); showTray(type, say); }
+  if (kind === 'done') teller.done(type, say);
   if (kind === 'done') finished.add(id);
   render();
   if (kind !== 'now') return;
@@ -807,6 +826,9 @@ function showWork(id, say, picture, part = 0) {
   card.querySelector('.meter').classList.toggle('known', part > 0);
   card.querySelector('.meter i').style.width = part > 0 ? `${Math.round(part * 100)}%` : '';
   const line = card.querySelector('.state');
+  const { type } = nodeOf(graph, id);
+  teller.work(type, say || line.textContent, part, picture);
+  showTray(type, say || line.textContent, part);
   if (say && line.textContent !== say) { line.hidden = false; line.textContent = say; }
   if (!picture?.width) return;
   let canvas = card.querySelector('canvas');
@@ -929,19 +951,122 @@ async function editFrom(source, signal) {
   }
 }
 
-async function start() {
-  endTour();
+/* ---------- minimized: the run goes on behind the office ---------- */
+
+function showTray(type, say, part = 0) {
+  $('trayName').textContent = TYPES[type].name;
+  $('traySay').textContent = say;
+  $('trayPart').style.width = `${Math.round(part * 100)}%`;
+}
+function closeTray() {
+  if ($('tray').hidden) return;
+  $('tray').hidden = true;
+  $('trayOffice').removeAttribute('src');
+  $('trayOffice').contentWindow.location.replace('about:blank');
+  fit(graph.wide ? 0.6 : 0.8);
+}
+$('mini').addEventListener('click', () => {
+  $('trayOffice').contentWindow.location.replace('office.html');
+  $('tray').hidden = false;
+  $('trayOpen').focus();
+});
+$('trayOpen').addEventListener('click', closeTray);
+addEventListener('nodes-open', closeTray); // from a link inside the office
+
+// Why the graph cannot run yet; also puts the reason on the node. Empty when it can.
+function whyNot(ready) {
   const wrong = problems(graph);
-  const ready = graph.nodes.filter((n) => isReady(graph, n));
   const used = (n) => TYPES[n.type].ends || childrenOf(graph, n.id).length > 0;
   for (const n of ready) if (n.type === 'files' && used(n) && !files.get(n.id)?.length) wrong.push({ id: n.id, text: 'Pumili muna ng video.' });
   states.clear();
-  if (wrong.length) {
-    for (const { id, text } of wrong) if (id) states.set(id, { kind: 'bad', say: text });
-    render();
-    if (wrong[0].id) goTo(wrong[0].id);
-    return status(wrong[0].text, true);
+  if (!wrong.length) return '';
+  for (const { id, text } of wrong) if (id) states.set(id, { kind: 'bad', say: text });
+  render();
+  if (wrong[0].id) goTo(wrong[0].id);
+  return wrong[0].text;
+}
+
+/* ---------- 24/7: the cloud does the whole graph ---------- */
+
+const askBox = async (values) => {
+  const response = await fetch('/api/box', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD)) }, body: JSON.stringify(values) }).catch(() => { throw new Error('Hindi maabot ang server. I-check ang internet.'); });
+  if (response.status === 401) { sessionStorage.removeItem(PASSWORD); $('password').value = ''; }
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || `Nagka-error ang server (${response.status}).`);
+  return body;
+};
+const dataOf = (blob) => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(r.error); r.readAsDataURL(blob); });
+const cloudFiles = () => graph.nodes.filter((n) => n.type === 'files' && isReady(graph, n) && childrenOf(graph, n.id).length).flatMap((n) => (files.get(n.id) || []).map((file) => ({ node: n.id, file })));
+$('cloud').addEventListener('click', () => {
+  if (!free()) return;
+  endTour();
+  const ready = graph.nodes.filter((n) => isReady(graph, n));
+  const exports = ready.filter((n) => n.type === 'export').length;
+  const why = whyNot(ready) || (!exports ? 'Maglagay ng Export para may video na babalik mula sa 24/7.' : exports > 3 ? 'Hanggang 3 Export lang ang kaya ng 24/7 sa isang padala.' : '');
+  if (why) { status(why, true); return; }
+  render();
+  const list = cloudFiles();
+  $('cloudFiles').hidden = !list.length;
+  $('cloudFiles').textContent = `Ipapadala rin ang ${list.length} video (${Math.ceil(list.reduce((sum, { file }) => sum + file.size, 0) / 1048576)} MB). Mas mabuti kung naka-Wi-Fi.`;
+  $('cloudNote').textContent = '';
+  $('cloudNote').classList.remove('bad');
+  $('cloudPart').hidden = $('cloudOpen').hidden = true;
+  $('cloudSend').hidden = false;
+  $('cloudDialog').showModal();
+});
+$('cloudDialog').addEventListener('cancel', (e) => { if (stop) e.preventDefault(); });
+$('cloudSend').addEventListener('click', async () => {
+  if (!await passwordReady()) return;
+  const say = (text) => { $('cloudNote').textContent = text; };
+  const control = new AbortController();
+  stop = () => control.abort(); // nothing may change while it is being sent
+  $('cloudSend').disabled = $('cloudClose').disabled = true;
+  $('cloudNote').classList.remove('bad');
+  render();
+  const lock = await navigator.wakeLock?.request('screen').catch(() => null);
+  try {
+    // The script and the user's own voice are made here, so that they can be read and recorded now.
+    const ready = graph.nodes.filter((n) => isReady(graph, n));
+    say('Inihahanda ang script…');
+    for (const n of ready) if (n.type === 'script') await writeScript(n, control.signal);
+    const voices = ready.filter((n) => n.type === 'voice' && n.values.who === 'ako' && parentOf(graph, n.id).type === 'script');
+    if (voices.length) $('cloudDialog').close();
+    for (const n of voices) await makeVoices(n, control.signal);
+    if (voices.length) $('cloudDialog').showModal();
+    const parts = {};
+    for (const n of ready) {
+      const { clips, video, picture, ...r } = results[n.id] || {};
+      if (['script', 'voice'].includes(n.type) && r.scenes) parts[n.id] = { ...r, scenes: await Promise.all(r.scenes.map(async (s) => ({ ...s, audio: s.audio ? await dataOf(s.audio) : null }))) };
+    }
+    const list = cloudFiles();
+    const topic = ready.find((n) => n.type === 'idea')?.values.topic || list[0]?.file.name.replace(/\.[^.]*$/, '') || 'video';
+    const body = new Blob([JSON.stringify({ graph, results: parts })], { type: 'application/json' });
+    const { videos, plan } = await askBox({ action: 'sendNodes', topic: topic.slice(0, 80), size: body.size, files: list.map(({ node, file }) => ({ node, name: file.name, size: file.size })) });
+    $('cloudPart').hidden = false;
+    for (const [i, { file }] of list.entries()) await upload(videos[i], file, (part) => { $('cloudPart').value = (i + part) / (list.length + 1); say(`Ipinapadala ang video ${i + 1} sa ${list.length}, ${Math.round(part * 100)}%`); });
+    await upload(plan, body, () => {}); // the last one: from now on the cloud can take the job
+    $('cloudPart').value = 1;
+    say('Naipadala na. Puwede mo nang patayin ang phone. Lalabas ang tapos na video sa 24/7 page.');
+    $('cloudSend').hidden = true;
+    $('cloudOpen').hidden = false;
+  } catch (error) {
+    if (!$('cloudDialog').open) $('cloudDialog').showModal();
+    say(control.signal.aborted ? 'Itinigil.' : error.message);
+    $('cloudNote').classList.add('bad');
+    $('cloudPart').hidden = true;
   }
+  lock?.release().catch(() => {});
+  stop = null;
+  teller.end();
+  $('cloudSend').disabled = $('cloudClose').disabled = false;
+  render();
+});
+
+async function start() {
+  endTour();
+  const ready = graph.nodes.filter((n) => isReady(graph, n));
+  const why = whyNot(ready);
+  if (why) return status(why, true);
   if (await store.read('project').then((p) => p?.clips?.length, () => 0) && !confirm('Papalitan nito ang project na naka-save sa Editor at ang huling video sa Mga bot. Ituloy?')) return undefined;
   if (!await passwordReady()) return undefined;
   const control = new AbortController();
@@ -970,6 +1095,8 @@ async function start() {
   await returnStory(kept);
   lock?.release().catch(() => {});
   stop = null;
+  teller.end(problem);
+  closeTray();
   render();
   saveGraph();
   const film = graph.nodes.find((n) => results[n.id]?.video);

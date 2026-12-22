@@ -1,0 +1,40 @@
+// What the node page tells the office: which node is at work, with its words and picture. Both pages are open in the same browser.
+const NAME = 'nodes-work';
+// The bot that does the work of a node.
+export const BOT_OF = {
+  idea: 'manager', files: 'editor', script: 'research', voice: 'comment', toon: 'gen', cut: 'edit', captions: 'caption', translate: 'translate', effects: 'edit', music: 'music', shape: 'editor',
+  short: 'repurpose', clean: 'sfx', brand: 'ads', revise: 'revise', thumb: 'broll', post: 'seo', export: 'export',
+};
+
+export function createTeller() {
+  const line = new BroadcastChannel(NAME);
+  let now = null; // { type, say, part }
+  let heard = false; // an office is open
+  let sent = 0;
+  const tell = (message) => line.postMessage(message);
+  line.onmessage = ({ data }) => { if (data.kind === 'hello') { heard = true; if (now) tell({ kind: 'now', ...now }); } };
+  // The office forgets a run that has been silent, because the page may have been closed.
+  setInterval(() => { if (now) tell({ kind: 'now', ...now }); }, 2000);
+  return {
+    work(type, say, part = 0, picture = null) {
+      const next = !now || now.type !== type;
+      now = { type, say, part };
+      if (next) tell({ kind: 'now', ...now });
+      if (!heard || !picture?.width || Date.now() - sent < 160) return;
+      sent = Date.now();
+      const scale = Math.min(1, 360 / picture.width);
+      createImageBitmap(picture, { resizeWidth: Math.round(picture.width * scale), resizeHeight: Math.round(picture.height * scale) }).then((small) => { if (now) tell({ kind: 'picture', type, say, part, small }); small.close(); }, () => {});
+    },
+    done(type, say) { tell({ kind: 'done', type, say }); },
+    end(problem = '') { if (now) tell({ kind: 'end', problem }); now = null; },
+  };
+}
+
+// on: { now(message), picture(message), done(message), end(message) }
+export function listen(on) {
+  const line = new BroadcastChannel(NAME);
+  let last = 0;
+  line.onmessage = ({ data }) => { if (data.kind !== 'hello') { last = data.kind === 'end' ? 0 : Date.now(); on[data.kind](data); } };
+  setInterval(() => { if (last && Date.now() - last > 90000) { last = 0; on.end({ problem: '' }); } }, 5000); // a hidden page may speak only once a minute
+  line.postMessage({ kind: 'hello' });
+}

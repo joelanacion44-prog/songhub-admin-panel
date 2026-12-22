@@ -4,6 +4,8 @@ import { robot } from './crew.js';
 import { JOBS } from './desk.js';
 import { createOffice } from './floor.js';
 import { COURTS } from './games.js';
+import { TYPES } from './graph.js';
+import { BOT_OF, listen } from './live.js';
 import { createGenerator } from './generator.js';
 import { PLATFORMS, postFor } from './seo.js';
 import { addPost, calendarFile, calendarLink, fieldTime, isDone, loadPosts, savePosts, soon } from './schedule.js';
@@ -98,6 +100,11 @@ async function askBot(values) {
 }
 let generator; // the AI Video bot, made below
 const working = new Map(); // bot -> what its bubble says
+let waitingNight = false; // something is in the queue of the cloud
+const nodeWork = new Map(); // the same for the node page, here or in the cloud
+let nodesHere = false; // the node page runs in this browser and uses the saved project
+const NODES_BUSY = 'Tumatakbo ang Nodes. Hintayin munang matapos.';
+const atWork = () => new Map([...nodeWork, ...working]);
 const stamp = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 async function answer(bot, task, video, earlier) {
   if (bot === 'broll') {
@@ -246,6 +253,7 @@ $('goal').value = office.goal;
 $('makePlan').addEventListener('click', async () => {
   const goal = $('goal').value.trim();
   if (!goal) return status('Isulat muna ang gusto mong mangyari.', true);
+  if (nodesHere) return void status(NODES_BUSY, true);
   if (busy || !await passwordReady()) return;
   busy = $('makePlan').disabled = $('runPlan').disabled = true;
   status('Nagpaplano ang Manager…');
@@ -267,6 +275,7 @@ $('makePlan').addEventListener('click', async () => {
   busy = $('makePlan').disabled = $('runPlan').disabled = false;
 });
 $('runPlan').addEventListener('click', async () => {
+  if (nodesHere) return void status(NODES_BUSY, true);
   if (busy || !await passwordReady()) return;
   busy = $('makePlan').disabled = $('runPlan').disabled = true;
   let failed = 0;
@@ -317,9 +326,9 @@ const EDITING = ['edit', 'caption', 'revise', 'broll', 'music', 'sfx', 'translat
 const OTHERS = { manager: 'Manager', posting: 'Posting', night: '24/7', editor: 'Video Editor', export: 'Export', gen: 'AI Video' };
 const nameOf = (id) => OTHERS[id] || (BOTS[id]?.name || EDITOR_BOTS[id][0]).replace(/ bot$/, '');
 const floor = createOffice($('floor'), [
+  { kind: 'hall', name: 'Bulwagan', bots: [['manager', nameOf('manager'), JOBS.manager]] },
   { kind: 'studio', name: 'Video Studio', bots: ['gen', 'editor', 'export'].map((id) => [id, nameOf(id), JOBS[id]]) },
-  { kind: 'desks', name: 'Mga mesa', bots: ['manager', ...Object.keys(WRITERS), ...EDITING, 'seo', 'schedule', 'posting', 'night'].map((id) => [id, nameOf(id), JOBS[id]]) },
-  { kind: 'rest', name: 'Pahingahan', bots: [] },
+  { kind: 'desks', name: 'Mga mesa', bots: [...Object.keys(WRITERS), ...EDITING, 'seo', 'schedule', 'posting', 'night'].map((id) => [id, nameOf(id), JOBS[id]]) },
   ...COURTS.map(({ kind, name }) => ({ kind, name, bots: [] })),
 ], (id) => {
   if (id === 'manager') return $('goal').focus();
@@ -346,26 +355,27 @@ renderWins();
 $('whoClose').addEventListener('click', () => $('who').close());
 $('whoOpen').addEventListener('click', () => $('who').close());
 function showFloor() {
+  const now = atWork();
   for (const id of ['editor', 'export']) {
     const finished = !$('screenDone').hidden;
-    floor.set(id, working.has(id) ? 'working' : finished ? 'ready' : id === 'editor' && !$('screenPlan').hidden ? 'todo' : '', working.get(id));
+    floor.set(id, now.has(id) ? 'working' : finished ? 'ready' : id === 'editor' && !$('screenPlan').hidden ? 'todo' : '', now.get(id));
   }
-  floor.set('gen', working.has('gen') ? 'working' : generator?.active() ? 'todo' : '', working.get('gen'));
-  floor.set('manager', working.has('manager') ? 'working' : office.plan.length ? 'ready' : '', working.get('manager'));
+  floor.set('gen', now.has('gen') ? 'working' : generator?.active() ? 'todo' : '', now.get('gen'));
+  floor.set('manager', now.has('manager') ? 'working' : office.plan.length ? 'ready' : '', now.get('manager'));
   for (const [id, , about, , done, alert] of crew.values()) {
     const task = office.plan.find((s) => s.bot === id)?.task;
     const waiting = task !== undefined && (Object.hasOwn(BOTS, id) ? office.results[id]?.task !== task : !done);
-    if (working.has(id)) floor.set(id, 'working', working.get(id));
+    if (now.has(id)) floor.set(id, 'working', now.get(id));
     else if (alert) floor.set(id, 'alert', id === 'night' ? '' : 'Oras na!');
     else floor.set(id, waiting ? 'todo' : done ? 'ready' : '', !waiting && done ? about : '');
   }
-  if (nightWorks) floor.set('night', 'working', 'Nag-e-edit…');
+  if (nightWorks) floor.set('night', 'working', nightWorks);
   renderSign();
 }
 const since = new Map(); // bot -> when its present work began
 function renderBoard() {
-  const now = new Map(working);
-  if (nightWorks) now.set('night', 'Nag-e-edit ng video sa cloud');
+  const now = atWork();
+  if (nightWorks) now.set('night', nightWorks);
   for (const id of since.keys()) if (!now.has(id)) since.delete(id);
   const line = (bot, text, side) => {
     const li = make('li', '');
@@ -385,12 +395,12 @@ function renderBoard() {
   $('boardLast').hidden = !last.length;
   $('boardDone').replaceChildren(...last.map(({ bot, text, at }) => line(bot, text, new Date(at).toLocaleTimeString('fil-PH', { hour: 'numeric', minute: '2-digit' }))));
 }
-setInterval(() => { if (!document.hidden && (working.size || nightWorks)) renderBoard(); }, 1000);
+setInterval(() => { if (!document.hidden && (atWork().size || nightWorks)) renderBoard(); }, 1000);
 function renderSign() {
   renderBoard();
   const tasks = office.plan.filter((s) => Object.hasOwn(BOTS, s.bot));
   const finished = tasks.filter((s) => office.results[s.bot]?.task === s.task).length;
-  const busyNow = working.size + (nightWorks ? 1 : 0);
+  const busyNow = atWork().size + (nightWorks ? 1 : 0);
   $('count').textContent = [busyNow ? `${busyNow} gumagawa ngayon` : 'Walang gumagawa ngayon', tasks.length > 0 && `${finished} sa ${tasks.length} gawain ang tapos`].filter(Boolean).join(', ');
   $('clock').textContent = new Date().toLocaleTimeString('fil-PH', { hour: 'numeric', minute: '2-digit' });
 }
@@ -575,6 +585,7 @@ $('editNow').addEventListener('click', () => {
 });
 // made: { scenes, shape } from the AI Video bot, in place of the chosen files.
 async function editChosen(made) {
+  if (nodesHere) return status(NODES_BUSY, true);
   if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
   if (has && !confirm('Papalitan nito ang project na naka-save sa Editor. Ituloy?')) return undefined;
   if (!await passwordReady()) return undefined;
@@ -615,7 +626,7 @@ async function returnStory(old) {
 /* ---------- AI video bot ---------- */
 
 generator = createGenerator({
-  $, make, status, ready: passwordReady, show: showScreen, note: (text) => note('gen', text), isBusy: () => busy || Boolean(stopEdit),
+  $, make, status, ready: passwordReady, show: showScreen, note: (text) => note('gen', text), isBusy: () => busy || nodesHere || Boolean(stopEdit),
   working: (words) => { if (words) working.set('gen', words); else working.delete('gen'); showFloor(); },
   edit: (scenes, shape) => editChosen({ scenes, shape }),
   async ask(path, body, headers = {}) {
@@ -649,6 +660,7 @@ addEventListener('hashchange', () => { if (location.hash === '#shared') takeShar
 $('reviseVideo').addEventListener('click', async () => {
   const wish = $('videoWish').value.trim();
   if (!wish) return status('Isulat muna kung ano ang gusto mong baguhin.', true);
+  if (nodesHere) return status(NODES_BUSY, true);
   if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
   if (!await passwordReady()) return undefined;
   const before = { result, project, settings: localStorage.getItem('editor-settings') };
@@ -860,11 +872,52 @@ async function refreshNight() {
   const { jobs } = await askBox({ action: 'list' }).catch(() => ({}));
   if (!jobs) return;
   const count = (...names) => jobs.filter((j) => names.includes(j.status)).length;
-  nightWorks = count('working') > 0;
+  const { step, nodes } = jobs.find((j) => j.status === 'working') || {};
+  nightWorks = count('working') > 0 && (nodes ? 'Ginagawa ang Nodes mo sa cloud' : 'Nag-e-edit ng video sa cloud');
+  if (!nodesHere) { nodeWork.clear(); if (step) nodeWork.set(BOT_OF[step], `${TYPES[step].name}, sa cloud`); }
+  waitingNight = count('working', 'waiting') > 0;
   cloud = `${count('waiting', 'working')} nakapila, ${count('done')} tapos na.`;
   renderBots();
 }
 refreshNight();
+setInterval(() => { if (waitingNight && !document.hidden) refreshNight(); }, 90000);
+
+/* ---------- the node page at work ---------- */
+
+const embedded = window.parent !== window; // the minimized node page shows the office
+document.body.classList.toggle('embedded', embedded);
+listen({
+  now({ type, say, part }) {
+    const bot = BOT_OF[type];
+    const text = `${TYPES[type].name}: ${say}${part > 0 && !say.includes('%') ? ` ${Math.round(part * 100)}%` : ''}`;
+    if (nodeWork.get(bot) === text) return;
+    const next = !nodesHere || !nodeWork.has(bot);
+    nodesHere = true;
+    nodeWork.clear();
+    nodeWork.set(bot, text);
+    if (next) { showFloor(); if (embedded) floor.look(bot); } else { floor.set(bot, 'working', text); renderBoard(); }
+  },
+  picture(message) {
+    this.now(message);
+    floor.show(BOT_OF[message.type], message.small);
+    message.small.close();
+  },
+  done({ type, say }) { note(BOT_OF[type], `Nodes, ${TYPES[type].name}: ${say}`); },
+  end({ problem }) {
+    nodesHere = false;
+    nodeWork.clear();
+    if (problem) note('manager', `Nodes: ${problem}`);
+    showFloor();
+  },
+});
+if (embedded) { // its links must not open inside the small window
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href]');
+    if (!link || link.target || link.download || link.getAttribute('href')[0] === '#' || e.defaultPrevented) return;
+    e.preventDefault();
+    if (new URL(link.href).pathname.endsWith('/nodes.html')) window.parent.dispatchEvent(new Event('nodes-open')); else window.parent.location.href = link.href;
+  });
+}
 const kept = await store.read('storyKeep').catch(() => null);
 if (kept) await returnStory(kept); // the page was closed in the middle of an edit
 const unfinished = await generator.restore();

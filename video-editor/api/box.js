@@ -2,6 +2,7 @@
 // Everything about a job is in the names of its files: job/<id>/in|out|state/<name>. Files delete themselves after a week.
 import { del, get, issueSignedToken, list, presignUrl, put } from '@vercel/blob';
 import { MOOD_NAMES } from '../music.js';
+import { TYPES } from '../graph.js';
 import { LOOKS } from '../plan.js';
 import { SHORT_LENGTHS } from '../shorts.js';
 import { connectorKey, mcp } from './_mcp.js';
@@ -12,12 +13,14 @@ const DAYS = 7;
 const MAX_BYTES = 300 * 1024 * 1024;
 const MAX_WAITING = 10;
 const SIZES = ['original', '9:16', '4:5', '1:1', '16:9'];
-const ID = /^\d{13}-[a-z0-9]{8}-(auto|tl|en)-(tl|en)(-[a-z]+(-[a-z]+-[a-z0-9]+(-s\d\d)?)?)?$/; // time, random, spoken language, language of the texts, background music, look, size, short clips of so many seconds
+const ID = /^\d{13}-[a-z0-9]{8}-(auto|tl|en)-(tl|en)(-[a-z]+(-[a-z]+-[a-z0-9]+(-s\d\d)?)?)?$|^\d{13}-[a-z0-9]{8}-nodes$/; // time, random, spoken language, language of the texts, background music, look, size, short clips of so many seconds; or a graph of the node page, with its videos beside it
 const NOTES = ['walang-boses', 'hindi-natuloy'];
 const OUTPUTS = { 'video.mp4': 'video/mp4', 'thumbnail.jpg': 'image/jpeg', 'post.txt': 'text/plain' };
 const MORE = { 'video-2.mp4': 'video/mp4', 'video-3.mp4': 'video/mp4' }; // only when a long video becomes short clips
 const MUSIC = ['ai', ...MOOD_NAMES.map(([id]) => id)];
 const HOUR = 3600e3;
+const NODE = /^[A-Za-z0-9]{1,12}$/;
+const GRAPH = '.nodes.json';
 const PLAN = /^[0-9a-f]{18}$/;
 
 async function sign(operation, pathname, options = {}) {
@@ -30,20 +33,26 @@ async function sign(operation, pathname, options = {}) {
 async function jobs() {
   const { blobs } = await list({ prefix: 'job/', limit: 1000 });
   const found = new Map();
+  const steps = [];
   for (const blob of blobs) {
     const [, id, folder, name] = blob.pathname.split('/');
     if (!ID.test(id) || !name) continue;
-    if (!found.has(id)) found.set(id, { id, sent: Number(id.slice(0, 13)), in: null, out: [], tries: [], done: false, failed: null });
+    if (!found.has(id)) found.set(id, { id, sent: Number(id.slice(0, 13)), in: null, parts: [], step: '', out: [], tries: [], done: false, failed: null });
     const job = found.get(id);
-    if (folder === 'in') job.in = { path: blob.pathname, name, size: blob.size };
+    if (folder === 'in' && id.endsWith('-nodes') && !name.endsWith(GRAPH)) job.parts.push({ path: blob.pathname, name });
+    else if (folder === 'in') job.in = { path: blob.pathname, name, size: blob.size };
+    if (folder === 'state' && name.startsWith('at-')) steps.push([Number(name.split('-')[2]), job, name.split('-')[1]]);
     if (folder === 'out') job.out.push({ path: blob.pathname, name, size: blob.size });
     if (folder === 'state' && name.startsWith('try-')) job.tries.push(Number(name.slice(4)));
     if (folder === 'state' && name === 'done') job.done = true;
     if (folder === 'state' && name.startsWith('failed-')) job.failed = name.slice(7);
   }
+  for (const [, job, step] of steps.sort((a, b) => a[0] - b[0])) job.step = step; // the last one counts
   return [...found.values()].sort((a, b) => a.sent - b.sent);
 }
 const mark = (id, name) => put(`job/${id}/state/${name}`, '1', { access: 'private', allowOverwrite: true, contentType: 'text/plain', ttlDays: DAYS });
+const slug = (name) => name.normalize('NFKD').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'video';
+const kindOf = (name) => name.match(/\.(mp4|mov|webm|m4v|mkv)$/i)?.[1].toLowerCase() || 'mp4';
 const waiting = (job) => job.in && !job.done && !job.failed;
 
 const actions = {
@@ -58,10 +67,25 @@ const actions = {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-${spoken || 'auto'}-${texts}${extra ? `-${music || 'none'}${extra}` : music ? `-${music}` : ''}`;
     if (music && !MUSIC.includes(music)) return fail(400, 'Hindi tama ang musika.');
     if (!ID.test(id)) return fail(400, 'Hindi tama ang wika.');
-    const extension = name.match(/\.(mp4|mov|webm|m4v|mkv)$/i)?.[1].toLowerCase() || 'mp4';
-    const base = name.replace(/\.[^.]*$/, '').normalize('NFKD').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'video';
-    const url = await sign('put', `job/${id}/in/${base}.${extension}`, { maximumSizeInBytes: MAX_BYTES, allowedContentTypes: ['video/*'], ttlDays: DAYS });
+    const url = await sign('put', `job/${id}/in/${slug(name.replace(/\.[^.]*$/, ''))}.${kindOf(name)}`, { maximumSizeInBytes: MAX_BYTES, allowedContentTypes: ['video/*'], ttlDays: DAYS });
     return Response.json({ id, url });
+  },
+
+  // Phone: a graph of the node page. The page sends the videos first and the graph last; without the graph there is no job.
+  async sendNodes({ topic, size, files = [] }) {
+    if (typeof topic !== 'string' || !Number.isFinite(size) || size <= 0 || size > 30 * 1024 * 1024) return fail(400, 'Masyadong malaki ang mga node. Paikliin ang mga ni-record na boses.');
+    if (!Array.isArray(files) || files.length > 12 || files.some((f) => typeof f?.name !== 'string' || !NODE.test(f.node) || !Number.isFinite(f.size) || f.size <= 0)) return fail(400, 'Hindi tama ang mga video.');
+    if (files.reduce((sum, f) => sum + f.size, 0) > MAX_BYTES) return fail(413, 'Hanggang 300 MB lang ang lahat ng video sa isang padala.');
+    if ((await jobs()).filter(waiting).length >= MAX_WAITING) return fail(429, 'May 10 video pang naghihintay. Hintayin munang matapos ang ilan.');
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-nodes`;
+    const videos = await Promise.all(files.map((f, i) => sign('put', `job/${id}/in/${f.node}-${i}.${kindOf(f.name)}`, { maximumSizeInBytes: MAX_BYTES, allowedContentTypes: ['video/*'], ttlDays: DAYS })));
+    return Response.json({ id, videos, plan: await sign('put', `job/${id}/in/${slug(topic)}${GRAPH}`, { maximumSizeInBytes: 30 * 1024 * 1024, allowedContentTypes: ['application/json'], ttlDays: DAYS }) });
+  },
+  // Worker: which node it is at, so that the office can show it.
+  async at({ id, step }) {
+    if (!ID.test(id) || !id.endsWith('-nodes') || !Object.hasOwn(TYPES, step)) return fail(400, 'Hindi tama ang hakbang.');
+    await mark(id, `at-${step}-${Date.now()}`);
+    return Response.json({});
   },
 
   // Phone: the videos and their results.
@@ -71,7 +95,8 @@ const actions = {
       jobs: await Promise.all(all.map(async (j) => ({
         id: j.id,
         sent: j.sent,
-        name: j.in?.name || 'video',
+        name: j.in?.name.replace(GRAPH, '') || 'video',
+        ...(j.id.endsWith('-nodes') && { nodes: true, step: j.step }),
         status: j.done ? 'done' : j.failed ? 'failed' : Date.now() - Math.max(0, ...j.tries) < HOUR ? 'working' : 'waiting',
         note: j.failed,
         files: j.done ? Object.fromEntries(await Promise.all(j.out.map(async (o) => [o.name, { size: o.size, url: await sign('get', o.path) }]))) : {},
@@ -103,6 +128,11 @@ const actions = {
       if (Date.now() - Math.max(0, ...job.tries) < HOUR) continue;
       if (job.tries.length >= 3) { await mark(job.id, 'failed-hindi-natuloy'); continue; }
       await mark(job.id, `try-${Date.now()}`);
+      if (job.id.endsWith('-nodes')) {
+        const upload = Object.fromEntries(await Promise.all(Object.entries({ ...OUTPUTS, ...MORE }).map(async ([name, type]) => [name, await sign('put', `job/${job.id}/out/${name}`, { maximumSizeInBytes: 2 * MAX_BYTES, allowedContentTypes: [type], allowOverwrite: true, ttlDays: DAYS })])));
+        const files = await Promise.all(job.parts.sort((a, b) => Number(a.name.split('-')[1].split('.')[0]) - Number(b.name.split('-')[1].split('.')[0])).map(async (p) => ({ node: p.name.split('-')[0], name: p.name, url: await sign('get', p.path) })));
+        return Response.json({ job: { id: job.id, kind: 'nodes', name: job.in.name.replace(GRAPH, ''), plan: await sign('get', job.in.path), files, upload } });
+      }
       const [, , spoken, texts, music = 'none', look = 'auto', size = 'original', short = ''] = job.id.split('-');
       const upload = Object.fromEntries(await Promise.all(Object.entries({ ...OUTPUTS, ...(short && MORE) }).map(async ([name, type]) => [
         name, await sign('put', `job/${job.id}/out/${name}`, { maximumSizeInBytes: 2 * MAX_BYTES, allowedContentTypes: [type], allowOverwrite: true, ttlDays: DAYS }),
@@ -123,7 +153,8 @@ const actions = {
     }
     if (!job.out.some((o) => o.name === 'video.mp4')) return fail(409, 'Wala pa ang tapos na video.');
     await mark(id, 'done');
-    if (job.in) await del(job.in.path);
+    const sent = id.endsWith('-nodes') ? job.parts : [job.in].filter(Boolean); // a graph is small and keeps the name in the list
+    if (sent.length) await del(sent.map((f) => f.path));
     return Response.json({});
   },
 };

@@ -5,5 +5,6 @@
     { "source": "/.well-known/:part(oauth-protected-resource|oauth-authorization-server)/:rest*", "destination": "/api/box?oauth=:part" },
     { "source": "/oauth/:part(register|authorize|token)", "destination": "/api/box?oauth=:part" }
   ],
+  "headers": [{ "source": "/art/(.*)", "headers": [{ "key": "cache-control", "value": "public, max-age=604800" }] }],
   "functions": { "api/*.js": { "maxDuration": 60 } }
 }

@@ -1,4 +1,5 @@
 // Page for the unattended editor: sends videos to private storage and shows the results.
+import { TYPES } from './graph.js';
 import { upload } from './studio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -47,10 +48,10 @@ function row(job) {
   const li = document.createElement('li');
   const name = document.createElement('p');
   name.className = 'job';
-  name.textContent = job.name;
+  name.textContent = job.nodes ? `Nodes: ${job.name.replaceAll('-', ' ')}` : job.name;
   const badge = document.createElement('span');
   badge.className = `job badge ${job.status}`;
-  badge.textContent = STATUS[job.status];
+  badge.textContent = job.nodes && job.status === 'working' ? `Ginagawa: ${TYPES[job.step]?.name || 'Nodes'}` : STATUS[job.status];
   const state = document.createElement('p');
   state.className = 'job hint';
   state.textContent = `${new Date(job.sent).toLocaleString('fil-PH', { dateStyle: 'medium', timeStyle: 'short' })}${job.note ? `. ${NOTES[job.note] || ''}` : ''}`;
@@ -63,7 +64,7 @@ function row(job) {
     link.href = `${job.files[file].url}${file.startsWith('video') ? '&download=1' : ''}`;
     link.target = '_blank';
     link.rel = 'noopener';
-    link.textContent = file === 'video.mp4' && job.files['video-2.mp4'] ? 'Short 1' : label;
+    link.textContent = job.files['video-2.mp4'] && file.startsWith('video') ? `${job.nodes ? 'Video' : 'Short'} ${file.match(/-(\d)/)?.[1] || 1}` : label;
     actions.append(link);
   }
   const remove = document.createElement('button');

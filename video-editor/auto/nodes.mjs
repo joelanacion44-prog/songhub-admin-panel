@@ -1,0 +1,86 @@
+// Runs a graph of the node page without a phone or a person: the page itself does the work in a headless browser.
+import { execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const LONGEST = 45 * 60 * 1000;
+
+// folder holds nodes.json ({ graph, results }) and the files, each { node, name }. What is made goes in folder/out: video.mp4, video-2.mp4, video-3.mp4, thumbnail.jpg, post.txt. onStep gets the type of each node when its work starts.
+export async function makeNodes(folder, files, onStep) {
+  const { chromium } = createRequire(import.meta.url)('playwright');
+  const { NODES_PORT: port = '3191' } = process.env;
+  const plan = JSON.parse(await readFile(join(folder, 'nodes.json'), 'utf8'));
+  const out = join(folder, 'out');
+  await mkdir(out, { recursive: true });
+  const password = randomBytes(12).toString('hex');
+  const server = spawn(process.execPath, [fileURLToPath(new URL('../dev.mjs', import.meta.url))], { env: { ...process.env, EDITOR_PASSWORD: password, PORT: port }, stdio: ['ignore', 'pipe', 'inherit'] });
+  let browser;
+  try {
+    await new Promise((ok, bad) => { server.stdout.once('data', ok); server.once('exit', () => bad(new Error('Hindi nagsimula ang server.'))); });
+    browser = await chromium.launch();
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    page.on('pageerror', (e) => console.error('page:', e.message));
+    page.on('dialog', (d) => d.accept());
+    await page.goto(`http://localhost:${port}/setup.html`); // a page of the site that does not touch the graph
+    await page.evaluate(async ({ graph, results, secret }) => {
+      const blob = async (data) => (typeof data === 'string' && data.startsWith('data:audio/') ? (await fetch(data)).blob() : null);
+      for (const r of Object.values(results)) for (const s of r.scenes) s.audio = await blob(s.audio);
+      localStorage.setItem('editor-nodes', JSON.stringify(graph));
+      sessionStorage.setItem('editor-password', secret);
+      await (await import('./store.js')).write('nodes', results);
+    }, { ...plan, secret: password });
+    await page.goto(`http://localhost:${port}/nodes.html`);
+    await page.waitForSelector('.node');
+    for (const node of new Set(files.map((f) => f.node))) await page.setInputFiles(`.node[data-id="${node}"] input[type=file]`, files.filter((f) => f.node === node).map((f) => join(folder, f.name)));
+    const limit = Date.now() + LONGEST;
+    for (let tries = 1; ; tries++) {
+      await page.evaluate(() => { document.getElementById('status').textContent = ''; document.getElementById('run').click(); });
+      const end = await follow(page, limit, onStep);
+      if (!end.bad) break;
+      if (!/limit ng Groq/.test(end.text) || tries >= 4) throw new Error(end.text);
+      console.log('Naabot ang limit ng Groq, uulitin pagkalipas ng isang minuto.'); // what is done stays done
+      await page.waitForTimeout(60000);
+    }
+    const made = await page.evaluate(async () => {
+      const text = (blob) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(';base64,') + 8)); r.readAsDataURL(blob); });
+      const all = Object.values(await (await import('./store.js')).read('nodes'));
+      return { videos: await Promise.all(all.filter((r) => r.video).map((r) => text(r.video))), picture: await Promise.all(all.filter((r) => r.picture).slice(0, 1).map((r) => text(r.picture))), posts: all.filter((r) => r.post).map((r) => r.post) };
+    });
+    if (!made.videos.length) throw new Error('Walang nagawang video.');
+    for (const [i, video] of made.videos.slice(0, 3).entries()) {
+      const raw = join(folder, `raw-${i}`);
+      await writeFile(raw, Buffer.from(video, 'base64'));
+      // Chromium writes Opus sound; phones and social media expect AAC. The picture is copied as it is.
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', join(out, i ? `video-${i + 1}.mp4` : 'video.mp4')]);
+    }
+    if (made.picture.length) await writeFile(join(out, 'thumbnail.jpg'), Buffer.from(made.picture[0], 'base64'));
+    if (made.posts.length) await writeFile(join(out, 'post.txt'), `${made.posts.join('\n\n')}\n`);
+  } finally {
+    await browser?.close();
+    server.kill();
+  }
+}
+
+// Waits until the page has finished its run.
+async function follow(page, limit, onStep) {
+  let last = '';
+  for (;;) {
+    await page.waitForTimeout(1000);
+    const now = await page.evaluate(() => {
+      const node = document.querySelector('.node.now');
+      const status = document.getElementById('status');
+      return { id: node?.dataset.id, running: document.getElementById('run').textContent !== 'Simulan', text: status.textContent, bad: status.classList.contains('bad') };
+    });
+    if (now.id && now.id !== last) {
+      last = now.id;
+      const type = await page.evaluate((id) => JSON.parse(localStorage.getItem('editor-nodes')).nodes.find((n) => n.id === id)?.type, now.id);
+      if (type) { console.log(`Node: ${type}`); await onStep(type); }
+    }
+    if (!now.running && now.text) return now;
+    if (Date.now() > limit) throw new Error('Masyadong matagal.');
+  }
+}
