@@ -7,14 +7,29 @@ export const fail = (status, error) => Response.json({ error }, { status });
 // Without this check anyone who finds the site could spend the owner's Groq quota.
 export function denied(request) {
   const { EDITOR_PASSWORD, GROQ_API_KEY } = process.env;
-  if (!EDITOR_PASSWORD || !GROQ_API_KEY) {
+  if (!EDITOR_PASSWORD?.trim() || !GROQ_API_KEY) {
     return fail(500, 'Kulang ang EDITOR_PASSWORD o GROQ_API_KEY sa settings ng site.');
   }
-  // The browser percent-encodes it because headers cannot carry every character.
-  // The cloud worker sends it as a bearer token instead.
-  let given = request.headers.get('authorization')?.replace(/^Bearer /i, '') || '';
-  if (request.headers.has('x-editor-password')) try { given = decodeURIComponent(request.headers.get('x-editor-password') || ''); } catch { given = ''; }
-  return timingSafeEqual(digest(given), digest(EDITOR_PASSWORD)) ? null : fail(401, 'Mali ang password.');
+  const wanted = EDITOR_PASSWORD.trim();
+  const { given, scheme } = passwordIn(request.headers);
+  if (timingSafeEqual(digest(given), digest(wanted))) return null;
+  // Says what kind of mismatch it is, never the password itself.
+  if (scheme !== 'browser') console.warn('Worker login refused', JSON.stringify({ scheme, empty: !given, placeholder: given === 'proxy-injected', onlyCaseDiffers: given.toLowerCase() === wanted.toLowerCase() }));
+  return fail(401, 'Mali ang password.');
+}
+
+// The browser percent-encodes the password because headers cannot carry every character.
+// The cloud worker sends it in the authorization header, as a token or as "name:password".
+function passwordIn(headers) {
+  if (headers.has('x-editor-password')) {
+    let given = '';
+    try { given = decodeURIComponent(headers.get('x-editor-password')); } catch { /* stays empty, so it is refused */ }
+    return { given: given.trim(), scheme: 'browser' };
+  }
+  const [, scheme = '', value = ''] = /^(?:(Bearer|Basic)\s+)?(.*)$/i.exec((headers.get('authorization') || '').trim()) || [];
+  if (scheme.toLowerCase() !== 'basic') return { given: value.trim(), scheme: scheme.toLowerCase() || 'none' };
+  const pair = Buffer.from(value, 'base64').toString();
+  return { given: pair.slice(pair.indexOf(':') + 1).trim(), scheme: 'basic' };
 }
 
 // Calls Groq and returns { ok: Response } or { error: Response } ready for the browser.
