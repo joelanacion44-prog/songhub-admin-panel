@@ -1,0 +1,27 @@
+// Line icons of the nodes, 24 by 24.
+const PATHS = {
+  idea: 'M9 18h6M10 21h4M8.5 14.5A6 6 0 1 1 15.500 14.500c-.7.6-1 1.200-1 2h-5c0-.8-.3-1.400-1-2z',
+  files: 'M4 6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM15 10l5-3v10l-5-3',
+  script: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h4',
+  toon: 'M4 5h16v14H4zM4 15l4.500-4 4 4 2.500-2 5 4M15.500 8.500h.01',
+  cut: 'M6 9a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM6 20a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 8l12 9M8 16l12-9',
+  captions: 'M3 6h18v12H3zM7 11h4M13 11h4M7 14.500h7M16.500 14.500h.5',
+  translate: 'M4 6h9M8.500 4v2M11 6c-.8 3.500-3 6-6.500 7.500M6 9c1.200 2.200 3 3.600 5.500 4.500M12.500 20l4-9 4 9M14 17h5',
+  effects: 'M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800zM18.500 16v4M16.500 18h4M5 16.500v3M3.500 18h3',
+  music: 'M9 18V6l11-2v12M9 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM20 16a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z',
+  shape: 'M7 3h7v18H7zM14 9h7v8h-7M3 7v10',
+  revise: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3M13 20h7',
+  thumb: 'M4 5h16v14H4zM10 9l5 3-5 3z',
+  post: 'M9 4L7 20M17 4l-2 16M4.500 9H20M4 15h15.500',
+  export: 'M12 3v11M8 10.500l4 4 4-4M4 16v4h16v-4',
+};
+const SVG = 'http://www.w3.org/2000/svg';
+export function icon(name) {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('d', PATHS[name]);
+  svg.append(path);
+  return svg;
+}

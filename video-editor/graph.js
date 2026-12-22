@@ -85,7 +85,7 @@ export const signOf = (graph, node) => JSON.stringify([node, ...ancestors(graph,
 
 // Places the nodes by how far they are from the start. size(id): { w, h }; wide: from left to right, otherwise from top to bottom.
 export function arrange(graph, size, wide) {
-  const gap = { along: wide ? 64 : 44, across: 28 };
+  const gap = { along: wide ? 92 : 64, across: 28 };
   const ranks = [];
   const visit = (n) => {
     (ranks[ancestors(graph, n.id).length] ??= []).push(n);
@@ -107,7 +107,7 @@ export function arrange(graph, size, wide) {
   }
 }
 
-const chain = (list, wires) => ({ nodes: list.map(([type, values], i) => newNode(`n${i + 1}`, type, 0, 0, values)), wires: wires.map(([a, b]) => ({ from: `n${a}`, to: `n${b}` })) });
+export const chain = (list, wires) => ({ nodes: list.map(([type, values], i) => newNode(`n${i + 1}`, type, 0, 0, values)), wires: wires.map(([a, b]) => ({ from: `n${a}`, to: `n${b}` })) });
 export const EXAMPLES = {
   ideya: ['Ideya hanggang tapos na video', () => chain([['idea'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
   akin: ['I-edit ang video ko', () => chain([['files'], ['cut'], ['captions'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
@@ -130,4 +130,16 @@ export function readGraph(saved) {
   }
   for (const w of saved.wires) if (w && !refusal(graph, w.from, w.to)) connect(graph, w.from, w.to);
   return graph.nodes.length ? graph : null;
+}
+
+// A plan made by Claude: a graph with the scenes for its script. Everything is checked, because it comes from outside.
+export function readPlan(saved) {
+  const graph = readGraph(saved);
+  if (!graph) return null;
+  const line = (value, most) => (typeof value === 'string' ? value.slice(0, most) : '');
+  const scenes = (Array.isArray(saved.scenes) ? saved.scenes : []).slice(0, 12).map((s) => ({
+    say: line(s?.say, 300), picture: line(s?.picture, 800), motion: line(s?.motion, 200),
+    set: { place: line(s?.set?.place, 20), layout: line(s?.set?.layout, 20), things: (Array.isArray(s?.set?.things) ? s.set.things : []).slice(0, 3).map((t) => line(t, 20)) },
+  })).filter((s) => s.say);
+  return { ...graph, scenes };
 }

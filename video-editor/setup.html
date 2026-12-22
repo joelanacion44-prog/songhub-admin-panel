@@ -53,8 +53,20 @@
       </div>
     </section>
     <section class="inner">
-      <h2>I-connect si Claude</h2>
+      <h2 id="claude">I-connect si Claude</h2>
       <div class="cards">
+        <div>
+          <h3>Connector: utusan si Claude na gumawa ng video</h3>
+          <ol><li>Pindutin ang <b>Ipakita ang connector key</b> sa ibaba.</li><li>Buksan ang <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Connectors ng Claude</a> sa browser. Pindutin ang <b>Add</b>, tapos <b>Add custom connector</b>.</li><li>I-paste ang address, tapos pindutin ang <b>Continue</b>.</li><li>Sa <b>Sign-in method</b>, piliin ang <b>API key</b>. I-paste ang key at piliin ang <b>Bearer</b> sa Send as.</li><li>Pindutin ang <b>Add</b>. Sa chat, pindutin ang <b>+</b>, <b>Connectors</b>, at i-on ang Video Editor.</li></ol>
+          <p>Subukan: “Gumawa ka ng 30 segundong animated na video tungkol sa pag-iipon.” Magbibigay si Claude ng link na bubukas sa Nodes.</p>
+          <div id="connector" class="copies" hidden>
+            <label>Address <input id="connectorUrl" readonly></label><button type="button" data-copy="connectorUrl">Kopyahin ang address</button>
+            <label>Connector key <input id="connectorKey" readonly autocomplete="off"></label><button type="button" data-copy="connectorKey">Kopyahin ang key</button>
+          </div>
+          <button id="showKey" class="primary" type="button">Ipakita ang connector key</button>
+          <p id="keyStatus" role="status"></p>
+          <p>Isang custom connector lang ang puwede sa libreng Claude. Kay Claude mo lang ibigay ang key.</p>
+        </div>
         <div>
           <h3>Libre: gamit ang Claude app mo</h3>
           <ol><li>Pumunta sa <a href="office.html">Mga bot</a> at pindutin ang isang bot na nagsusulat.</li><li>Isulat ang gawain.</li><li>Buksan ang <b>Ipagawa kay Claude nang libre</b>.</li><li>Ipadala ang utos kay Claude, kopyahin ang sagot, at i-paste pabalik.</li></ol>

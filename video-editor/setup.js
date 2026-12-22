@@ -36,3 +36,32 @@ $('connect').addEventListener('submit', async (event) => {
     return say(`${claude ? 'May Claude API key na. Subukan ang isang bot: lalabas ang “gawa ni Claude” kapag gumagana ito.' : 'Wala pang Claude API key.'} ${groq ? 'Nakakonekta ang libreng AI (Groq).' : 'Wala pang Groq API key.'}`);
   } catch { return say('Hindi maabot ang server. I-check ang internet.'); }
 });
+
+/* The connector for Claude */
+$('showKey').addEventListener('click', async () => {
+  const say = (text) => { $('keyStatus').textContent = text; };
+  const password = sessionStorage.getItem(PASSWORD) || $('password').value;
+  if (!password) { say('Ilagay muna ang password sa ibaba.'); $('passwordPart').hidden = false; return $('password').focus(); }
+  say('Kinukuha…');
+  try {
+    const response = await fetch('api/box', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(password) }, body: JSON.stringify({ action: 'key' }) });
+    if (response.status === 401) {
+      sessionStorage.removeItem(PASSWORD);
+      $('passwordPart').hidden = false;
+      return say('Mali ang password.');
+    }
+    if (!response.ok) throw new Error();
+    $('connectorKey').value = (await response.json()).key;
+    sessionStorage.setItem(PASSWORD, password);
+    $('connectorUrl').value = `${location.origin}/mcp`;
+    $('connector').hidden = false;
+    $('showKey').hidden = true;
+    return say('');
+  } catch { return say('Hindi maabot ang server. I-check ang internet.'); }
+});
+for (const button of document.querySelectorAll('[data-copy]')) {
+  button.addEventListener('click', () => {
+    const field = $(button.dataset.copy);
+    navigator.clipboard.writeText(field.value).then(() => { $('keyStatus').textContent = 'Nakopya na.'; }, () => { field.select(); $('keyStatus').textContent = 'Pindutin nang matagal ang text at piliin ang Copy.'; });
+  });
+}

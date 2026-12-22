@@ -80,3 +80,4 @@ Sa `box.html` nagpapadala ng video sa pribadong Vercel Blob storage (`BLOB_READ_
 - **AI Video** (`generator.js`, `api/_plugins.js`): gumagawa ng mga eksena, nagpapagawa ng clip sa Agnes AI o sa ibang site, at ipinapasa sa Video Editor bot. Tinatanggap ng `sw.js` ang mga video na ni-share sa naka-install na app.
 - **2D animation** (`toon.js`): iginuguhit sa device ang mga eksena bilang MP4, walang key at walang pila.
 - **Nodes** (`nodes.html`, `graph.js`, `nodes.js`): mga node na pinagkakabit ng user. Sumusunod sa linya ang edit at puwedeng magsanga; `onBench` sa `studio.js` ang nagpapatakbo ng bawat hakbang.
+- **Connector ng Claude** (`api/_mcp.js`, address na `/mcp`): MCP server na gumagawa ng plano ng video. May sariling key ito na galing sa `EDITOR_PASSWORD`; nasa Setup ang hakbang. Isang link sa Nodes ang ibinabalik, at sa device ng user ginagawa ang video.

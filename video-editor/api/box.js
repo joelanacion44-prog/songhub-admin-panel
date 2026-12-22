@@ -1,8 +1,9 @@
 // The inbox of the unattended editor. Videos wait in private storage until the cloud worker (auto/worker.mjs) edits them.
 // Everything about a job is in the names of its files: job/<id>/in|out|state/<name>. Files delete themselves after a week.
-import { del, issueSignedToken, list, presignUrl, put } from '@vercel/blob';
+import { del, get, issueSignedToken, list, presignUrl, put } from '@vercel/blob';
 import { MOOD_NAMES } from '../music.js';
 import { LOOKS } from '../plan.js';
+import { connectorKey, mcp } from './_mcp.js';
 import { denied, fail } from './_shared.js';
 
 const DAYS = 7;
@@ -14,6 +15,7 @@ const NOTES = ['walang-boses', 'hindi-natuloy'];
 const OUTPUTS = { 'video.mp4': 'video/mp4', 'thumbnail.jpg': 'image/jpeg', 'post.txt': 'text/plain' };
 const MUSIC = ['ai', ...MOOD_NAMES.map(([id]) => id)];
 const HOUR = 3600e3;
+const PLAN = /^[0-9a-f]{18}$/;
 
 async function sign(operation, pathname, options = {}) {
   const validUntil = Date.now() + (operation === 'put' ? 3 : 6) * HOUR;
@@ -73,6 +75,17 @@ const actions = {
     });
   },
 
+  // The key that lets Claude use the connector.
+  key: () => Response.json({ key: connectorKey() }),
+
+  // A plan that Claude made, for the node page.
+  async plan({ id }) {
+    if (!PLAN.test(id)) return fail(400, 'Hindi tama ang link ng plano.');
+    const found = await get(`plan/${id}.json`, { access: 'private' });
+    if (!found?.stream) return fail(404, 'Wala na ang planong ito. Humingi ng bagong link kay Claude.');
+    return Response.json(await new Response(found.stream).json());
+  },
+
   async remove({ id }) {
     if (!ID.test(id)) return fail(400, 'Hindi tama ang video.');
     const { blobs } = await list({ prefix: `job/${id}/`, limit: 100 });
@@ -111,7 +124,13 @@ const actions = {
   },
 };
 
+const forClaude = {
+  savePlan: (id, plan) => put(`plan/${id}.json`, JSON.stringify(plan), { access: 'private', contentType: 'application/json', ttlDays: DAYS }),
+  videos: async () => (await (await actions.list()).json()).jobs,
+};
+
 export async function POST(request) {
+  if (new URL(request.url).searchParams.has('mcp') || new URL(request.url).pathname === '/mcp') return mcp(request, forClaude);
   const refusal = denied(request);
   if (refusal) return refusal;
   const body = await request.json().catch(() => null) ?? {};

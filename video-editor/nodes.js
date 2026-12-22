@@ -1,5 +1,6 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
-import { ancestors, arrange, childrenOf, connect, EXAMPLES, isReady, newNode, nextOf, nodeOf, parentOf, problems, readGraph, refusal, removeNode, signOf, TYPES } from './graph.js';
+import { ancestors, arrange, childrenOf, connect, EXAMPLES, isReady, newNode, nextOf, nodeOf, parentOf, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES } from './graph.js';
+import { icon } from './icons.js';
 import { secondsFor } from './generator.js';
 import * as store from './store.js';
 import { onBench } from './studio.js';
@@ -81,24 +82,54 @@ const kindOf = (node) => TYPES[node.type].out || 'end';
 const point = (id, side) => {
   const n = nodeOf(graph, id);
   const { w, h } = sizeOf(id);
-  if (graph.wide) return { x: n.x + (side === 'out' ? w : 0), y: n.y + 22 };
+  if (graph.wide) return { x: n.x + (side === 'out' ? w : 0), y: n.y + 26 };
   return { x: n.x + w / 2, y: n.y + (side === 'out' ? h : 0) };
 };
 function curve(a, b) {
   const bend = Math.max(40, Math.abs(graph.wide ? b.x - a.x : b.y - a.y) / 2);
   return graph.wide ? `M${a.x} ${a.y}C${a.x + bend} ${a.y} ${b.x - bend} ${b.y} ${b.x} ${b.y}` : `M${a.x} ${a.y}C${a.x} ${a.y + bend} ${b.x} ${b.y - bend} ${b.x} ${b.y}`;
 }
+const SVG = 'http://www.w3.org/2000/svg';
+const shape = (tag, values = {}, ...inside) => {
+  const el = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(values)) el.setAttribute(name, value);
+  el.append(...inside);
+  return el;
+};
+// Every wire keeps its elements while it exists, so that the light on it goes on when a node is moved or drawn again.
+const cables = new Map(); // 'from>to' -> { group, paths, fade }
+let quiet = true; // the first drawing of a graph comes without the entrance of new wires
+function cable(key, from, to) {
+  const fade = shape('linearGradient', { id: `fade-${key.replace('>', '-')}`, gradientUnits: 'userSpaceOnUse' }, shape('stop', { offset: 0, class: from }), shape('stop', { offset: 1, class: to }));
+  const paths = ['case', 'glow', 'core', 'light'].map((name) => shape('path', { class: name, ...(name === 'light' ? {} : { pathLength: 1 }) }));
+  paths[1].style.stroke = paths[2].style.stroke = `url(#${fade.id})`;
+  const group = shape('g', {}, fade, ...paths);
+  return { group, paths, fade };
+}
 function drawWires(loose) { // loose: { from, x, y }, a wire that is being pulled
-  const svg = $('wires');
-  const path = (d, name) => {
-    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    p.setAttribute('d', d);
-    p.setAttribute('class', name);
-    return p;
-  };
-  const lines = graph.wires.map((w) => path(curve(point(w.from, 'out'), point(w.to, 'in')), `${kindOf(nodeOf(graph, w.from))}${states.get(w.to)?.kind === 'now' ? ' now' : ''}`));
-  if (loose) lines.push(path(curve(point(loose.from, 'out'), loose), kindOf(nodeOf(graph, loose.from))));
-  svg.replaceChildren(...lines);
+  const lines = graph.wires.map((w) => ({ key: `${w.from}>${w.to}`, a: point(w.from, 'out'), b: point(w.to, 'in'), from: kindOf(nodeOf(graph, w.from)), to: kindOf(nodeOf(graph, w.to)), node: nodeOf(graph, w.to), before: nodeOf(graph, w.from) }));
+  if (loose) lines.push({ key: `${loose.from}>loose`, a: point(loose.from, 'out'), b: loose, from: kindOf(nodeOf(graph, loose.from)), to: kindOf(nodeOf(graph, loose.from)) });
+  for (const [key, { group }] of cables) if (!lines.some((l) => l.key === key)) { group.remove(); cables.delete(key); }
+  for (const { key, a, b, from, to, node, before } of lines) {
+    let c = cables.get(key);
+    if (!c) {
+      c = cable(key, from, to);
+      c.fresh = node && !quiet;
+      cables.set(key, c);
+      wires.append(c.group);
+      if (c.fresh) setTimeout(() => { c.fresh = false; c.group.classList.remove('fresh'); }, 700);
+    }
+    const d = curve(a, b);
+    if (c.d !== d) {
+      c.d = d;
+      c.paths.forEach((p) => p.setAttribute('d', d));
+      // A gradient over a line without width or height is not drawn, so its ends are never on one line exactly.
+      for (const [name, value] of Object.entries({ x1: a.x, y1: a.y, x2: b.x + 0.1, y2: b.y + 0.1 })) c.fade.setAttribute(name, value);
+    }
+    const state = !node ? 'pulled' : states.get(node.id)?.kind === 'now' ? 'now' : !isReady(graph, before) ? 'off' : states.get(node.id)?.kind === 'done' ? 'done' : '';
+    c.group.setAttribute('class', `${state}${c.fresh ? ' fresh' : ''}`);
+  }
+  quiet = false;
   for (const button of $('world').querySelectorAll('.snip')) {
     const [a, b] = [point(button.dataset.from, 'out'), point(button.dataset.to, 'in')];
     Object.assign(button.style, { left: `${(a.x + b.x) / 2}px`, top: `${(a.y + b.y) / 2}px` });
@@ -149,16 +180,22 @@ function outcome(node) {
   return out;
 }
 
+const arrived = new Set(); // nodes that were added just now
+const finished = new Set(); // nodes that got ready just now
 function cardFor(node) {
   const type = TYPES[node.type];
   const card = make('section', '', `node ${kindOf(node)} ${states.get(node.id)?.kind || ''}${isReady(graph, node) ? '' : ' loose'}`);
   card.dataset.id = node.id;
   Object.assign(card.style, { left: `${node.x}px`, top: `${node.y}px` });
+  if (arrived.delete(node.id)) card.classList.add('new');
+  if (finished.delete(node.id)) card.classList.add('fresh');
   const header = make('header');
+  const badge = make('span', '', 'glyph');
+  badge.append(icon(node.type));
   const remove = Object.assign(make('button', '×'), { type: 'button', disabled: Boolean(stop) });
   remove.setAttribute('aria-label', `Alisin ang ${type.name}`);
   remove.addEventListener('click', () => { if (!free()) return; remember(); removeNode(graph, node.id); files.delete(node.id); changed(); });
-  header.append(make('h2', type.name), remove);
+  header.append(badge, make('h2', type.name), make('span', '', 'tick'), remove);
   header.addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) dragNode(e, node, card); });
   const inside = make('div', '', 'inside');
   inside.append(make('p', type.about));
@@ -187,7 +224,9 @@ function cardFor(node) {
   const say = make('p', states.get(node.id)?.say || results[node.id]?.note || '', 'line state');
   say.hidden = !say.textContent;
   inside.append(say, ...outcome(node));
-  card.append(header, inside);
+  const meter = make('div', '', 'meter');
+  meter.append(make('i'));
+  card.append(header, meter, inside);
   if (type.takes) {
     const port = Object.assign(make('button', '', 'port in'), { type: 'button' });
     const from = parentOf(graph, node.id);
@@ -214,6 +253,7 @@ function render() {
   urls = [];
   resized.disconnect();
   $('world').classList.toggle('tall', !graph.wide);
+  $('world').classList.toggle('running', Boolean(stop));
   const cards = graph.nodes.map(cardFor);
   const snips = graph.wires.map((w) => {
     const b = Object.assign(make('button', '×', 'snip'), { type: 'button', disabled: Boolean(stop) });
@@ -372,7 +412,9 @@ function openAdd(at = null) {
     if (from && !t.takes?.includes(TYPES[from.type].out)) continue;
     if (t.group !== group) $('kinds').append(make('h3', group = t.group));
     const b = Object.assign(make('button', '', t.out || 'end'), { type: 'button' });
-    b.append(make('span', t.name), make('small', t.about));
+    const badge = make('span', '', 'glyph');
+    badge.append(icon(type));
+    b.append(badge, make('strong', t.name), make('small', t.about));
     b.addEventListener('click', () => { $('addDialog').close('added'); addNode(type, from); });
     $('kinds').append(b);
   }
@@ -384,10 +426,11 @@ function addNode(type, from) {
   const id = newId();
   const board = $('space').getBoundingClientRect();
   const middle = inWorld({ clientX: board.left + board.width / 2, clientY: board.top + board.height / 2 });
-  const after = from && { x: from.x + (graph.wide ? sizeOf(from.id).w + 64 : 0), y: from.y + (graph.wide ? 0 : sizeOf(from.id).h + 44) };
-  const spot = place ? { x: place.x - (graph.wide ? 0 : 125), y: place.y - (graph.wide ? 22 : 0) } : after || { x: middle.x - 125, y: middle.y - 80 };
+  const after = from && { x: from.x + (graph.wide ? sizeOf(from.id).w + 92 : 0), y: from.y + (graph.wide ? 0 : sizeOf(from.id).h + 64) };
+  const spot = place ? { x: place.x - (graph.wide ? 0 : 125), y: place.y - (graph.wide ? 26 : 0) } : after || { x: middle.x - 125, y: middle.y - 80 };
   while (graph.nodes.some((n) => Math.abs(n.x - spot.x) < 40 && Math.abs(n.y - spot.y) < 40)) { if (graph.wide) spot.y += 60; else spot.x += 60; }
   graph.nodes.push(newNode(id, type, spot.x, spot.y));
+  arrived.add(id);
   if (from) connect(graph, from.id, id);
   changed();
   goTo(id);
@@ -398,6 +441,7 @@ $('tidy').addEventListener('click', () => { remember(); tidy(); });
 $('undo').addEventListener('click', () => {
   if (!past.length || !free()) return;
   graph = JSON.parse(past.pop());
+  quiet = true;
   heights.clear();
   states.clear();
   changed();
@@ -408,16 +452,23 @@ $('example').addEventListener('change', () => {
   $('example').value = '';
   if (!id || !free()) return;
   remember();
-  graph = EXAMPLES[id][1]();
-  // Other nodes with the same names: nothing of the earlier ones belongs to them.
+  startOver(EXAMPLES[id][1]());
+});
+// Other nodes with the same names: nothing of the earlier ones belongs to them.
+function startOver(next) {
+  graph = next;
   results = {};
+  cables.forEach(({ group }) => group.remove());
+  cables.clear();
+  quiet = true;
   files.clear();
   states.clear();
   saveResults();
   held = '';
   $('hint').hidden = true;
+  graph.nodes.forEach((n) => arrived.add(n.id));
   tidy();
-});
+}
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && held) hold(''); });
 let turn = null;
 addEventListener('resize', () => { clearTimeout(turn); turn = setTimeout(() => { if (!stop && graph.wide !== isWide() && !document.activeElement?.matches('textarea')) tidy(); }, 250); });
@@ -455,14 +506,17 @@ async function askStory(values, signal) {
 
 function mark(id, kind, say = '') {
   states.set(id, { kind, say });
+  if (kind === 'done') finished.add(id);
   render();
   if (kind !== 'now') return;
   const [card, board] = [cardOf(id).getBoundingClientRect(), $('space').getBoundingClientRect()];
   if (card.right > board.right || card.left < board.left || card.top < board.top || card.top + 160 > board.bottom) goTo(id);
 }
 // The words and the picture of the node at work, without drawing everything again.
-function showWork(id, say, picture) {
+function showWork(id, say, picture, part = 0) {
   const card = cardOf(id);
+  card.querySelector('.meter').classList.toggle('known', part > 0);
+  card.querySelector('.meter i').style.width = part > 0 ? `${Math.round(part * 100)}%` : '';
   const line = card.querySelector('.state');
   if (say && line.textContent !== say) { line.hidden = false; line.textContent = say; }
   if (!picture?.width) return;
@@ -491,7 +545,7 @@ async function drawScenes(node, signal) {
   const story = scenes.map((s) => s.picture).join(' ');
   const clips = [];
   for (const [i, scene] of scenes.entries()) {
-    const video = await makeToon(planScene(scene, i, scenes.length, story, node.values.who), node.values.shape, secondsFor(scene), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture), () => signal.aborted);
+    const video = await makeToon(planScene(scene, i, scenes.length, story, node.values.who), node.values.shape, secondsFor(scene), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
     if (!video) throw new Error('Itinigil.');
     clips.push({ ...scene, video });
   }
@@ -512,7 +566,7 @@ async function editFrom(source, signal) {
     if (!now) return;
     let { silent } = job;
     mark(now.id, 'now', 'Binubuksan ang video…');
-    await onBench(job.open, password, ({ view, say, part }) => showWork(now.id, now.type === 'export' && part ? `Ini-export, ${Math.round(part * 100)}%` : say, view), signal, async (bench) => {
+    await onBench(job.open, password, ({ view, say, part }) => showWork(now.id, now.type === 'export' && part ? `Ini-export, ${Math.round(part * 100)}%` : say, view, now.type === 'export' ? part : 0), signal, async (bench) => {
       const known = !job.saved; // the AI's plan is still in the editor, so a silent video can have a thumbnail
       if (made && !job.saved) await bench.shape({ shape: source.values.shape });
       const work = async (node) => {
@@ -562,6 +616,7 @@ async function start() {
   if (!await passwordReady()) return undefined;
   const control = new AbortController();
   stop = () => control.abort();
+  status('');
   held = '';
   $('hint').hidden = true;
   for (const n of graph.nodes) if (TYPES[n.type].ends) delete results[n.id]; // old videos would look like new ones
@@ -612,3 +667,33 @@ graph = saved || EXAMPLES.ideya[1]();
 await document.fonts.ready;
 if (!saved || saved.wide !== isWide()) tidy();
 else { render(); fit(graph.wide ? 0.6 : 0.8); }
+
+/* ---------- a plan from Claude ---------- */
+
+async function takePlan() {
+  const id = location.hash.match(/^#plan=([0-9a-f]{18})$/)?.[1];
+  if (!id || stop) return;
+  history.replaceState(null, '', location.pathname);
+  if (!await passwordReady()) { status('Kailangan ang password para mabuksan ang plano. Buksan ulit ang link.', true); return; }
+  try {
+    const response = await fetch('/api/box', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD)) }, body: JSON.stringify({ action: 'plan', id }) });
+    if (response.status === 401) { sessionStorage.removeItem(PASSWORD); $('password').value = ''; }
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error);
+    const plan = readPlan(body);
+    if (!plan) throw new Error('Hindi mabasa ang plano. Humingi ng bagong link kay Claude.');
+    if (Object.values(results).some((r) => r.video) && !confirm('Papalitan ng plano ni Claude ang mga node at ang mga natapos na video rito. Ituloy?')) return;
+    remember();
+    const { scenes, ...next } = plan;
+    startOver(next);
+    const script = graph.nodes.find((n) => n.type === 'script');
+    if (script && scenes.length) {
+      results[script.id] = { sign: signOf(graph, script), scenes, note: `${scenes.length} eksena mula kay Claude` };
+      await saveResults();
+      tidy();
+    }
+    status(script ? 'Handa na ang plano ni Claude. Basahin ang script, tapos pindutin ang Simulan.' : 'Handa na ang plano ni Claude. Piliin ang video mo, tapos pindutin ang Simulan.');
+  } catch (error) { status(error instanceof TypeError ? 'Hindi maabot ang server. I-check ang internet.' : error.message, true); }
+}
+addEventListener('hashchange', takePlan);
+await takePlan();
