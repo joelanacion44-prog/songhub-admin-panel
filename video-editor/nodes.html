@@ -46,6 +46,22 @@
       <div id="kinds"></div>
       <form method="dialog"><button>Isara</button></form>
     </dialog>
+    <dialog id="scriptDialog" aria-labelledby="scriptTitle">
+      <form method="dialog">
+        <h2 id="scriptTitle">Ayusin ang script</h2>
+        <ol id="scriptLines"></ol>
+        <button id="scriptAdd" type="button">Magdagdag ng eksena</button>
+        <div class="actions"><button class="primary" value="ok">I-save</button><button value="cancel" formnovalidate>Kanselahin</button></div>
+      </form>
+    </dialog>
+    <dialog id="voiceDialog" aria-labelledby="voiceTitle">
+      <h2 id="voiceTitle"></h2>
+      <p id="voiceLine"></p>
+      <p id="voiceNote" role="status"></p>
+      <audio id="voicePlay" controls hidden></audio>
+      <div class="actions"><button id="voiceRecord" type="button">I-record</button><button id="voiceNext" type="button">Laktawan</button></div>
+      <form method="dialog" class="actions"><button id="voiceBack" type="button">Bumalik</button><button value="stop">Itigil</button></form>
+    </dialog>
     <dialog id="passwordDialog" aria-labelledby="passwordTitle">
       <form method="dialog">
         <h2 id="passwordTitle">Password ng editor</h2>

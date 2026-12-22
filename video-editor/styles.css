@@ -636,3 +636,9 @@ body.nodes { height:100dvh; overflow:hidden; display:flex; flex-direction:column
 @media (max-width:600px) { .nodes .nodebar { padding:8px 12px; } .nodes .nodebar > * { flex:1 1 0; padding-inline:8px; } .nodes .nodebar label { flex:1 1 55%; padding:0; } .nodes .nodebar select { width:100%; } .nodes #run { flex-grow:1.6; min-width:0; margin:0; } }
 @media (prefers-reduced-motion:reduce) { #wires *,.node,.node *,.port::after { animation:none !important; } #wires .light { display:none; } }
 .copies { display:grid; gap:8px; margin:12px 0; } .copies label { margin:0; }
+#scriptDialog { width:min(560px,calc(100vw - 24px)); max-height:92dvh; overflow-y:auto; } #scriptLines { display:grid; gap:14px; margin:0 0 14px; padding:0; list-style:none; counter-reset:scene; }
+#scriptLines li { padding:14px; border-radius:12px; background:var(--lift); counter-increment:scene; } #scriptLines li::before { content:'Eksena ' counter(scene); font-weight:750; } #scriptLines li button { background:var(--panel); }
+#scriptLines .pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 10px; } #scriptLines label { margin:8px 0; } #scriptDialog .actions { position:sticky; bottom:-22px; margin:14px -22px -22px; padding:14px 22px 22px; background:var(--panel); }
+#voiceDialog { width:min(620px,calc(100vw - 24px)); } #voiceLine { min-height:4.2em; margin:0 0 14px; font-size:clamp(24px,6.5vw,34px); font-weight:700; line-height:1.3; } #voiceNote { color:var(--muted); } #voicePlay { width:100%; margin-bottom:14px; } #voiceDialog form.actions { margin-top:10px; }
+#voiceDialog.recording { box-shadow:0 0 0 4px var(--accent); } #voiceDialog.recording #voiceNote { color:var(--accent); font-weight:650; }
+.node audio { width:100%; height:40px; }

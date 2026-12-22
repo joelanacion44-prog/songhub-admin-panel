@@ -8,6 +8,7 @@ export const TYPES = {
   idea: { name: 'Ideya', about: 'Paksa ng video', group: 'Simula', out: 'idea', fields: [['topic', 'Tungkol saan?', 'text', '']] },
   files: { name: 'Video ko', about: 'Video mula sa device mo', group: 'Simula', out: 'clips', fields: [] },
   script: { name: 'Script', about: 'Isinusulat ng AI ang mga eksena', group: 'Gawa ng AI', takes: ['idea'], out: 'scenes', fields: [['to', 'Wika', LANGUAGES, 'tl'], ['seconds', 'Haba', [['15', '15 segundo'], ['30', '30 segundo'], ['45', '45 segundo'], ['60', '60 segundo']], '30']] },
+  voice: { name: 'Boses', about: 'Boses para sa bawat eksena', group: 'Gawa ng AI', takes: ['scenes'], out: 'scenes', fields: [['who', 'Kaninong boses?', [['ako', 'Boses ko (ire-record)'], ['hannah', 'AI na babae, English lang'], ['troy', 'AI na lalaki, English lang']], 'ako']] },
   toon: { name: '2D animation', about: 'Iginuguhit ang mga eksena sa device mo', group: 'Gawa ng AI', takes: ['scenes'], out: 'clips', fields: [['shape', 'Hugis', SHAPES.slice(0, 3), '9:16'], ['who', 'Tauhan', [['', 'Kusa'], ['lalaki', 'Lalaki'], ['babae', 'Babae'], ['bata', 'Bata']], '']] },
   cut: { name: 'Auto cut', about: 'Inaalis ang mga patlang na walang nagsasalita', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [] },
   captions: { name: 'Captions', about: 'Ginagawang captions ang boses', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [] },
@@ -110,6 +111,7 @@ export function arrange(graph, size, wide) {
 export const chain = (list, wires) => ({ nodes: list.map(([type, values], i) => newNode(`n${i + 1}`, type, 0, 0, values)), wires: wires.map(([a, b]) => ({ from: `n${a}`, to: `n${b}` })) });
 export const EXAMPLES = {
   ideya: ['Ideya hanggang tapos na video', () => chain([['idea'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
+  boses: ['Ideya, may boses ko', () => chain([['idea'], ['script'], ['voice'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [6, 8], [6, 9]])],
   akin: ['I-edit ang video ko', () => chain([['files'], ['cut'], ['captions'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
   hugis: ['Isang video, dalawang hugis', () => chain([['files'], ['captions'], ['effects'], ['shape', { shape: '9:16' }], ['export'], ['shape', { shape: '16:9' }], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [3, 6], [6, 7]])],
   wika: ['Isang video, dalawang wika', () => chain([['files'], ['captions'], ['effects'], ['export'], ['translate', { to: 'en' }], ['export']], [[1, 2], [2, 3], [3, 4], [3, 5], [5, 6]])],

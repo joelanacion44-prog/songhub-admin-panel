@@ -28,11 +28,12 @@ const TOOLS = [
     name: 'make_animated_video',
     title: 'Gumawa ng 2D animated na video',
     description: 'Prepares a short 2D cartoon video from scenes that you write, and returns a link. The user opens the link and presses Simulan; their device draws the scenes, adds captions, effects, music, thumbnail and title, and exports an MP4. '
-      + 'Write the scenes yourself. There is no voice-over: what is said appears as captions. Give the link to the user exactly as returned.',
+      + 'Write the scenes yourself. What is said appears as captions; voice adds sound. Give the link to the user exactly as returned.',
     inputSchema: object({
       title: string('Topic of the video, shown to the user', 200),
       shape: choice(options('toon', 'shape'), 'Default 9:16 (TikTok, Reels).'),
       character: choice(options('toon', 'who'), 'The person in every scene: lalaki is a man, babae a woman, bata a child. Leave out to choose from the words.'),
+      voice: choice(['none', 'own', 'english_woman', 'english_man'], 'none: only captions (default). own: the user reads each line aloud and records it. The two AI voices speak only English, so use them only when every line is English and at most 200 characters.'),
       look, music, post_language: post,
       scenes: {
         type: 'array', minItems: 1, maxItems: 12, description: 'In order. 3 to 8 scenes are best.',
@@ -81,7 +82,9 @@ export function planOf(name, a) {
   };
   const track = a.music || 'ai';
   if (name === 'make_animated_video') {
-    let at = add('toon', add('script', add('idea', 0, { topic: a.title })), { shape: a.shape || '9:16', who: a.character || '' });
+    const script = add('script', add('idea', 0, { topic: a.title }));
+    const spoken = { own: 'ako', english_woman: 'hannah', english_man: 'troy' }[a.voice];
+    let at = add('toon', spoken ? add('voice', script, { who: spoken }) : script, { shape: a.shape || '9:16', who: a.character || '' });
     at = add('effects', at, { look: a.look || '' });
     if (track !== 'none') at = add('music', at, { track });
     ends(at, true);

@@ -2,6 +2,7 @@
 import { ancestors, arrange, childrenOf, connect, EXAMPLES, isReady, newNode, nextOf, nodeOf, parentOf, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES } from './graph.js';
 import { icon } from './icons.js';
 import { secondsFor } from './generator.js';
+import { editScenes, measure, recordScenes } from './lines.js';
 import * as store from './store.js';
 import { onBench } from './studio.js';
 import { makeToon, planScene } from './toon.js';
@@ -163,7 +164,7 @@ function outcome(node) {
   const r = results[node.id];
   if (!r) return [];
   const out = [];
-  if (r.scenes) { const ol = make('ol'); ol.append(...r.scenes.map((s) => make('li', s.say))); out.push(ol); }
+  if (r.scenes && node.type === 'script') { const ol = make('ol'); ol.append(...r.scenes.map((s) => make('li', s.say))); out.push(ol); }
   if (r.clips) out.push(Object.assign(make('video'), { src: linkOf(r.clips[0].video), muted: true, loop: true, autoplay: true, playsInline: true }));
   if (r.video) out.push(Object.assign(make('video'), { src: linkOf(r.video), controls: true, playsInline: true, preload: 'metadata' }), download(r.video, r.name, 'I-download ang video'));
   if (r.picture) out.push(Object.assign(make('img'), { src: linkOf(r.picture), alt: 'Thumbnail' }), download(r.picture, 'thumbnail.jpg', 'I-download'));
@@ -172,8 +173,21 @@ function outcome(node) {
     copy.addEventListener('click', () => navigator.clipboard.writeText(r.post).then(() => status('Nakopya na.'), () => status('Hindi makopya.', true)));
     out.push(make('pre', r.post), copy);
   }
+  if (node.type === 'script' && r.scenes && !stop) {
+    const change = Object.assign(make('button', 'Ayusin ang script'), { type: 'button' });
+    change.addEventListener('click', async () => {
+      const next = await editScenes(r.scenes);
+      if (!next) return;
+      results[node.id] = { ...r, sign: signOf(graph, node), scenes: next, note: `${next.length} eksena, inayos mo` };
+      states.clear();
+      saveResults();
+      render();
+    });
+    out.push(change);
+  }
+  if (node.type === 'voice' && r.scenes) out.push(...r.scenes.filter((s) => s.audio).map((s) => Object.assign(make('audio'), { src: linkOf(s.audio), controls: true, preload: 'metadata', title: s.say })));
   if ((r.scenes || r.clips) && !stop) {
-    const again = Object.assign(make('button', 'Gumawa ng bago'), { type: 'button' });
+    const again = Object.assign(make('button', node.type === 'voice' ? 'Ulitin ang mga boses' : 'Gumawa ng bago'), { type: 'button' });
     again.addEventListener('click', () => { delete results[node.id]; states.delete(node.id); saveResults(); render(); status('Gagawa ng bago sa susunod na pagsimula.'); });
     out.push(again);
   }
@@ -346,7 +360,7 @@ function pullWire(e, node) {
 }
 const fingers = new Map();
 $('space').addEventListener('pointerdown', (e) => {
-  if (e.target.closest('button,input,select,textarea,a,video,ol,pre') || (e.button && e.button !== 1)) return;
+  if (e.target.closest('button,input,select,textarea,a,video,audio,ol,pre') || (e.button && e.button !== 1)) return;
   if (!e.target.closest('.node')) document.activeElement?.blur();
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   $('space').classList.add('panning');
@@ -536,16 +550,56 @@ async function writeScript(node, signal) {
   const { scenes } = await askStory({ topic: parentOf(graph, node.id).values.topic.trim(), to: node.values.to, seconds: Number(node.values.seconds) }, signal);
   return keep(node.id, { sign: signOf(graph, node), scenes, note: `${scenes.length} eksena` });
 }
+async function speak(line, voice, signal) {
+  let response;
+  try {
+    response = await fetch('/api/speak', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD)) }, body: JSON.stringify({ text: line, voice }) });
+  } catch (error) {
+    if (signal.aborted) throw error;
+    throw new Error('Hindi maabot ang server. I-check ang internet.');
+  }
+  if (response.ok) return response.blob();
+  throw new Error((await response.json().catch(() => ({}))).error || `Hindi nagawa ang boses (${response.status}).`);
+}
+async function makeVoices(node, signal) {
+  const { who } = node.values;
+  const { scenes } = results[parentOf(graph, node.id).id];
+  const before = results[node.id]?.who === who ? results[node.id].scenes : [];
+  // Lines that did not change keep their sound.
+  const next = scenes.map((s) => {
+    const same = before.find((b) => b.audio && b.say === s.say);
+    return { ...s, audio: same?.audio ?? null, voiceSeconds: same?.voiceSeconds ?? 0, own: who === 'ako', take: same?.take ?? 0 };
+  });
+  const save = (list) => { const n = list.filter((s) => s.audio).length; return keep(node.id, { who, scenes: list, note: `${n} sa ${list.length} eksena ang may boses` }); };
+  if (next.every((s) => s.audio)) return save(next);
+  if (who === 'ako') {
+    mark(node.id, 'now', 'Hinihintay ang boses mo…');
+    const done = await recordScenes(next, signal);
+    if (!done) { stop(); throw new Error('Itinigil.'); }
+    return save(done);
+  }
+  const long = next.findIndex((s) => s.say.length > 200);
+  if (long >= 0) throw new Error(`Masyadong mahaba ang eksena ${long + 1} para sa AI na boses. Hanggang 200 letra lang.`);
+  mark(node.id, 'now', 'Ginagawa ang boses…');
+  for (const [i, scene] of next.entries()) {
+    if (scene.audio) continue;
+    showWork(node.id, `Boses ${i + 1} sa ${next.length}`, null, (i + 0.5) / next.length);
+    const audio = await speak(scene.say, who, signal);
+    Object.assign(scene, { audio, voiceSeconds: await measure(audio), take: Date.now() });
+    results[node.id] = { who, scenes: next.filter((s) => s.audio) }; // what is done stays when a later one fails
+  }
+  return save(next);
+}
 async function drawScenes(node, signal) {
   const { scenes } = results[parentOf(graph, node.id).id];
   // The words too: a new script from the same settings needs new pictures.
-  const sign = signOf(graph, node) + JSON.stringify(scenes);
+  const sign = signOf(graph, node) + JSON.stringify(scenes); // a sound is told apart by its take
   if (results[node.id]?.clips && results[node.id].sign === sign) return mark(node.id, 'done', 'Ginamit ulit ang naunang animation');
   mark(node.id, 'now', 'Iginuguhit…');
   const story = scenes.map((s) => s.picture).join(' ');
   const clips = [];
   for (const [i, scene] of scenes.entries()) {
-    const video = await makeToon(planScene(scene, i, scenes.length, story, node.values.who), node.values.shape, secondsFor(scene), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
+    const video = await makeToon(planScene(scene, i, scenes.length, story, node.values.who), node.values.shape, secondsFor(scene, 26), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
     if (!video) throw new Error('Itinigil.');
     clips.push({ ...scene, video });
   }
@@ -629,6 +683,7 @@ async function start() {
   try {
     for (const n of ready) if (['idea', 'files'].includes(n.type)) states.set(n.id, { kind: 'done', say: '' });
     for (const n of ready) if (n.type === 'script') await writeScript(n, control.signal);
+    for (const n of ready.filter((x) => x.type === 'voice').sort((a, b) => ancestors(graph, a.id).length - ancestors(graph, b.id).length)) await makeVoices(n, control.signal);
     for (const n of ready) if (n.type === 'toon') await drawScenes(n, control.signal);
     for (const n of ready) if (TYPES[n.type].out === 'clips' && childrenOf(graph, n.id).length) await editFrom(n, control.signal);
   } catch (error) {
