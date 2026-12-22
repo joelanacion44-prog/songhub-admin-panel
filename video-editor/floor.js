@@ -8,13 +8,20 @@ const DECOR = {
   write: '<svg viewBox="0 0 60 44" aria-hidden="true"><path d="M0 40h60" stroke="#d79a69" stroke-width="7"/><path d="M6 36V12h8v24z" fill="#8fd0ff"/><path d="M15 36V7h7v29z" fill="#ffd968"/><path d="M23 36V15h9v21z" fill="#ffa9c0"/><path d="M34 36l7-26 8 2-7 24z" fill="#6ddba6"/></svg>',
   cut: '<svg viewBox="0 0 60 44" aria-hidden="true"><rect x="2" y="2" width="56" height="38" rx="4" fill="#1d1a20"/><rect x="7" y="7" width="46" height="20" fill="#ff7352"/><path d="M26 11l10 6-10 6z" fill="#fff"/><path d="M7 33h18" stroke="#ffd968" stroke-width="4"/><path d="M28 33h10" stroke="#8fd0ff" stroke-width="4"/><path d="M41 33h12" stroke="#6ddba6" stroke-width="4"/></svg>',
   send: '<svg viewBox="0 0 60 44" aria-hidden="true"><rect x="6" y="2" width="48" height="40" rx="4" fill="#fff"/><path d="M6 6a4 4 0 0 1 4-4h40a4 4 0 0 1 4 4v7H6z" fill="#ff7352"/><path d="M14 20h7M27 20h7M40 20h7M14 28h7M27 28h7M40 28h7M14 36h7" stroke="#c9c1ba" stroke-width="5"/><path d="M27 36h7" stroke="#ff7352" stroke-width="5"/></svg>',
-  dark: '',
+  late: '',
+  rest: '<svg viewBox="0 0 60 44" aria-hidden="true"><rect x="2" y="4" width="56" height="34" rx="4" fill="#fff"/><path d="M18 14h18v10a6 6 0 0 1-6 6h-6a6 6 0 0 1-6-6zM36 17h4a4 4 0 0 1 0 8h-4" fill="none" stroke="#1d1a20" stroke-width="3"/></svg>',
 };
+const PLANT = '<svg class="plant" viewBox="0 0 40 80" aria-hidden="true"><path d="M20 52C4 46 2 28 6 18c10 6 14 18 14 34z" fill="#3fae7c"/><path d="M20 52c16-6 18-26 13-38-11 8-14 22-13 38z" fill="#6ddba6"/><path d="M20 54C14 36 15 14 20 4c6 12 6 32 0 50z" fill="#54c492"/><path d="M8 50h24l-4 28H12z" fill="#f3eee9"/><path d="M24 50h8l-4 28h-7z" fill="#c9c1ba"/></svg>';
+const RACK = '<svg class="rack" viewBox="0 0 44 90" aria-hidden="true"><rect width="44" height="90" rx="4" fill="#0e1230"/><g fill="#26307a"><rect x="5" y="7" width="34" height="14" rx="2"/><rect x="5" y="25" width="34" height="14" rx="2"/><rect x="5" y="43" width="34" height="14" rx="2"/><rect x="5" y="61" width="34" height="14" rx="2"/></g><g class="leds"><circle cx="11" cy="14" r="2.500" fill="#6ddba6"/><circle cx="11" cy="32" r="2.500" fill="#ffd968"/><circle cx="11" cy="50" r="2.500" fill="#6ddba6"/><circle cx="11" cy="68" r="2.500" fill="#8fd0ff"/></g></svg>';
+const KITCHEN = '<svg class="kitchen" viewBox="0 0 150 116" aria-hidden="true"><rect x="2" y="6" width="44" height="110" rx="6" fill="#f3eee9"/><path d="M34 6h6a6 6 0 0 1 6 6v98a6 6 0 0 1-6 6h-6z" fill="#c9c1ba"/><path d="M2 46h44" stroke="#c9c1ba" stroke-width="3"/><path d="M10 28v10M10 54v18" stroke="#1d1a20" stroke-width="4" stroke-linecap="round"/><path d="M52 72h96v44H52z" fill="#a8683f"/><path d="M50 64h100v10H50z" fill="#d79a69"/><path d="M84 78v38M116 78v38" stroke="#8f5532" stroke-width="3"/><path d="M62 24h40v40H62z" fill="#1d1a20"/><path d="M62 24h40v12H62z" fill="#ff7352"/><rect x="76" y="50" width="13" height="13" rx="2" fill="#fff"/><path d="M80 36h5v6h-5z" fill="#c9c1ba"/><path d="M114 50h12v14h-12zM131 50h12v14h-12z" fill="#ffd968"/></svg>';
+const SOFA = '<svg class="sofa" viewBox="0 0 150 70" aria-hidden="true"><rect x="14" y="4" width="122" height="46" rx="12" fill="#5fa6dd"/><rect x="4" y="22" width="142" height="38" rx="10" fill="#8fd0ff"/><path d="M75 26v26" stroke="#5fa6dd" stroke-width="3"/><path d="M126 22h10a10 10 0 0 1 10 10v18a10 10 0 0 1-10 10h-10z" fill="#5fa6dd"/><path d="M18 60v8M132 60v8" stroke="#1d1a20" stroke-width="6" stroke-linecap="round"/></svg>';
+const LAMP = '<svg class="light" viewBox="0 0 40 26" aria-hidden="true"><path d="M20 0v10" stroke="#1d1a20" stroke-width="2"/><path d="M12 10h16l8 11H4z" fill="#1d1a20"/><ellipse class="bulb" cx="20" cy="21" rx="9" ry="4"/></svg>';
 const TABLE = `<svg viewBox="0 0 130 62" aria-hidden="true"><path d="M12 20h106v42H12z" fill="#a8683f"/><path d="M92 20h26v42H92z" fill="#8f5532"/><rect x="2" y="12" width="126" height="10" rx="3" fill="#d79a69"/>
   <path class="lid" d="M10-14h32a3 3 0 0 1 3 3v21H7v-21a3 3 0 0 1 3-3z" fill="#f3eee9"/><circle class="lamp" cx="26" cy="-1" r="4"/><path d="M4 10h44v3H4z" fill="#c9c1ba"/>
   <g class="todo"><path d="M98 0h22v12H98z" fill="#fff"/><path d="M102 4h14M102 8h9" stroke="#ff7352" stroke-width="2"/></g>
   <g class="ready"><path d="M96 8h26v4H96zM98 4h24v4H98zM96 0h25v4H96z" fill="#fff"/><path d="M96 8h26M98 4h24" stroke="#c9c1ba"/><circle cx="109" cy="-5" r="9" fill="#6ddba6"/><path d="M105-5l3 3 5-6" fill="none" stroke="#1d1a20" stroke-width="2.500"/></g></svg>`;
 const CHAT = [['Kumusta?', 'Ayos naman!'], ['Kape muna?', 'Tara!'], ['May bago ba?', 'Wala pa.'], ['Ganda ng gawa mo!', 'Salamat!'], ['Handa ka na?', 'Handa na!']];
+const REST = ['Sarap ng kape!', 'Pahinga muna', 'Kape lang saglit', 'Unat-unat muna'];
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 // rooms: [{ kind, name, bots: [[id, name]] }]
@@ -35,12 +42,15 @@ export function createOffice(root, rooms, pick) {
     desks.append(...bots.map(([id, title]) => {
       const seat = Object.assign(document.createElement('button'), { type: 'button', className: 'seat' });
       seat.dataset.id = id;
-      seat.innerHTML = `<span class="worker"><span class="bubble"></span><span class="figure">${robot(id, true)}</span></span><span class="table">${TABLE}</span><span class="plate"></span>`;
+      seat.innerHTML = `${LAMP}<span class="worker"><span class="bubble"></span><span class="figure">${robot(id, true)}</span></span><span class="table">${TABLE}</span><span class="plate"></span>`;
       seat.querySelector('.plate').textContent = title;
       seat.addEventListener('click', () => pick(id));
       seats.set(id, { seat, title, worker: seat.querySelector('.worker'), say: seat.querySelector('.bubble'), state: '', away: false });
       return seat;
     }));
+    if (kind === 'boss') desks.insertAdjacentHTML('beforeend', PLANT + PLANT);
+    if (kind === 'late') desks.insertAdjacentHTML('beforeend', RACK + RACK);
+    if (kind === 'rest') desks.innerHTML = KITCHEN + SOFA + PLANT;
     room.append(wall, desks);
     return room;
   }));
@@ -56,6 +66,9 @@ export function createOffice(root, rooms, pick) {
     s.seat.setAttribute('aria-label', [s.title, LABEL[state], words].filter(Boolean).join(', '));
   }
 
+  const lounge = root.querySelector('.rest .seats');
+  const SPOTS = [0.42, 0.58, 0.78]; // places to stand in the lounge
+  const guests = new Map(); // place -> who is there
   function move(s, x) {
     const from = s.x || 0;
     s.x = x;
@@ -65,6 +78,10 @@ export function createOffice(root, rooms, pick) {
     return wait(Math.abs(x - from) * 9);
   }
   function goHome(s) {
+    s.guest?.remove();
+    for (const [place, who] of guests) if (who === s) guests.delete(place);
+    s.guest = null;
+    s.worker.hidden = false;
     s.away = false;
     s.x = 0;
     s.worker.classList.remove('walking', 'standing');
@@ -73,8 +90,52 @@ export function createOffice(root, rooms, pick) {
     s.say.textContent = s.words;
   }
   const free = (s) => s.state !== 'working' && !s.away;
-  async function stroll() {
-    if (document.hidden || calm.matches) return;
+  // Out of the room, a coffee in the lounge, and back. Work calls the bot home at once.
+  async function rest() {
+    const idle = [...seats.values()].filter((s) => free(s) && s.state !== 'alert');
+    const s = idle[Math.floor(Math.random() * idle.length)];
+    const place = SPOTS.find((p) => !guests.has(p));
+    if (!s) return;
+    guests.set(place, s);
+    const still = () => s.away && s.state !== 'working';
+    const { offsetLeft: left, offsetWidth: width, parentNode: row } = s.seat;
+    const middle = left - row.offsetLeft + width / 2;
+    const out = middle < row.offsetWidth / 2 ? -middle - width / 2 : row.offsetWidth - middle + width / 2;
+    s.away = true;
+    s.say.textContent = '';
+    s.seat.style.zIndex = 1;
+    await move(s, out);
+    if (!still()) return;
+    s.worker.hidden = true;
+    const guest = Object.assign(document.createElement('span'), { className: 'worker guest walking', innerHTML: s.worker.innerHTML });
+    guest.style.transform = `translateX(${lounge.offsetWidth + 60}px)`;
+    lounge.append(guest);
+    s.guest = guest;
+    const visitor = { worker: guest, x: lounge.offsetWidth + 60 };
+    guest.getBoundingClientRect(); // the start position must count before the walk begins
+    await move(visitor, lounge.offsetWidth * place);
+    if (!still()) return;
+    guest.classList.replace('walking', 'standing');
+    const words = guest.querySelector('.bubble');
+    words.textContent = REST[Math.floor(Math.random() * REST.length)];
+    await wait(2600);
+    words.textContent = '';
+    await wait(4000);
+    if (!still()) return;
+    guest.classList.replace('standing', 'walking');
+    await move(visitor, lounge.offsetWidth + 60);
+    if (!still()) return;
+    guest.remove();
+    s.guest = null;
+    s.worker.hidden = false;
+    await move(s, 0);
+    if (still()) goHome(s);
+  }
+  function stroll() {
+    if (document.hidden || calm.matches) return undefined;
+    return Math.random() < 0.45 && guests.size < SPOTS.length ? rest() : visit();
+  }
+  async function visit() {
     const idle = [...seats.values()].filter(free);
     const s = idle[Math.floor(Math.random() * idle.length)];
     const next = idle.filter((o) => o !== s && o.seat.parentNode === s.seat.parentNode && o.seat.offsetTop === s.seat.offsetTop);
@@ -104,7 +165,7 @@ export function createOffice(root, rooms, pick) {
   }
   let near = false;
   new IntersectionObserver(([e]) => { near = e.isIntersecting; }).observe(root);
-  setInterval(() => { if (near) stroll(); }, 4200);
+  setInterval(() => { if (near) stroll(); }, 3600);
 
   // A sheet of paper goes from one desk to another.
   function pass(from, to, delay = 0) {

@@ -30,6 +30,11 @@
       </div>
     </section>
     <section class="inner" id="building" aria-label="Opisina">
+      <div class="roof">
+        <input id="sign" type="text" maxlength="28" aria-label="Pangalan ng opisina" placeholder="Pangalan ng opisina mo" autocomplete="off">
+        <p id="count" role="status"></p>
+        <time id="clock"></time>
+      </div>
       <div id="floor"></div>
       <p class="hint">Pindutin ang isang bot para bigyan ng gawain o makita ang gawa niya. Umiilaw ang laptop kapag gumagawa siya.</p>
     </section>
@@ -40,6 +45,10 @@
         <button id="runPlan" class="primary" type="button">Patakbuhin ang mga text bot</button>
         <p class="hint">Ang mga bot na pang-edit ay bubuksan mo sa Editor. Walang ipo-post, ipapadala o babayaran nang kusa.</p>
       </div>
+    </section>
+    <section class="inner" id="diary" hidden>
+      <h2>Talaan ng opisina</h2>
+      <ol id="log"></ol>
     </section>
     <section class="inner">
       <details>
@@ -78,6 +87,7 @@
       <label><span id="deskLabel"></span> <textarea id="deskInput" rows="5" maxlength="4000"></textarea></label>
       <label id="deskVideo" class="check"><input id="useVideo" type="checkbox"> Gamitin ang captions ng video ko</label>
       <button id="deskRun" class="primary" type="button">Gawin</button>
+      <a id="deskEditor" class="button" hidden>Buksan sa Editor</a>
       <p id="deskStatus" role="status"></p>
       <div id="deskParts"></div>
     </dialog>

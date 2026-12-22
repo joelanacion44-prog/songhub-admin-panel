@@ -67,6 +67,11 @@ export async function groq(path, init) {
   if (detail.includes('model_terms_required')) {
     return { error: fail(403, 'Tanggapin muna ang terms ng AI voice sa console.groq.com (Playground, piliin ang orpheus-v1-english).') };
   }
+  if (upstream.status === 429 && detail.includes('per day')) { // 503, not 429: waiting a minute does not help
+    const [, hours, minutes] = detail.match(/try again in (?:(\d+)h)?(?:(\d+)m)?/) || [];
+    const wait = [hours && `${hours} oras`, minutes && `${Number(minutes) + 1} minuto`].filter(Boolean).join(' at ') || 'ilang minuto';
+    return { error: fail(503, `Ubos na ang libreng AI ngayong araw. Subukan ulit pagkalipas ng ${wait}.`) };
+  }
   return {
     error: upstream.status === 429
       ? fail(429, 'Naabot ang limit ng Groq. Maghintay ng isang minuto at subukan ulit.')

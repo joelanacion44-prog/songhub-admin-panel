@@ -1,8 +1,8 @@
 // The office: what every bot has done for the current project, and the posts that are planned.
-import { BOTS, EDITOR_BOTS } from './bots.js';
+import { BOTS as WRITERS, EDITOR_BOTS } from './bots.js';
 import { robot } from './crew.js';
 import { createOffice } from './floor.js';
-import { PLATFORMS } from './seo.js';
+import { PLATFORMS, postFor } from './seo.js';
 import { addPost, calendarFile, calendarLink, fieldTime, isDone, loadPosts, savePosts, soon } from './schedule.js';
 import * as store from './store.js';
 
@@ -17,6 +17,12 @@ function status(message, bad = false) {
   statusTimer = setTimeout(() => { $('status').hidden = true; }, bad ? 12000 : 6000);
 }
 
+// Everyone who can finish work here. SEO and B-roll only read the captions, so they need no typed task.
+const BOTS = {
+  ...WRITERS,
+  broll: { name: EDITOR_BOTS.broll[0], needs: 'video', reads: true, warn: 'Babasahin ng bot ang captions at sasabihin kung saan bagay ang dagdag na larawan o video. Sa Editor mo ito ilalagay.' },
+  seo: { name: EDITOR_BOTS.seo[0], needs: 'video', reads: true, warn: 'Babasahin ng bot ang captions. Hula ng AI ang mga keyword at hindi ito garantiya ng views.' },
+};
 const project = await store.read('project').catch(() => null);
 const has = Boolean(project?.clips?.length);
 $('project').textContent = has
@@ -29,7 +35,7 @@ const open = (bot, task = '') => (has ? `./#${new URLSearchParams({ bot, ...(tas
 /* ---------- memory of the office ---------- */
 
 const KEY = 'editor-office';
-let office = { goal: '', plan: [], results: {} }; // plan: { bot, task }; results: bot -> { task, parts, at }
+let office = { goal: '', plan: [], results: {}, log: [], sign: '' }; // plan: { bot, task }; results: bot -> { task, parts, at }
 try { office = { ...office, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* nothing usable saved */ }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(office)); } catch { status('Hindi ma-save ang gawa ng mga bot sa browser na ito.', true); }
@@ -53,6 +59,11 @@ function passwordReady() {
     dialog.showModal();
   });
 }
+function note(bot, text) {
+  office.log = [{ bot, text, at: Date.now() }, ...office.log].slice(0, 30);
+  save();
+  renderLog();
+}
 async function askBot(values) {
   let response;
   try {
@@ -71,13 +82,29 @@ async function askBot(values) {
   throw Object.assign(new Error(error || `Nagka-error ang server (${response.status}).`), { status: response.status });
 }
 const working = new Map(); // bot -> what its bubble says
+const stamp = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+async function answer(bot, task, video, earlier) {
+  if (bot === 'broll') {
+    const { shots } = await askBot({ bot, video });
+    return shots.map((s) => ({ title: `${stamp(s.start)}, ${s.seconds} segundo`, text: `${s.why}\nHanapin sa Pexels: ${s.find}` }));
+  }
+  if (bot === 'seo') {
+    const seo = await askBot({ kind: 'seo', text: video.replace(/^[\d.]+ /gm, '') });
+    return [
+      { title: 'Mga title', text: seo.titles.join('\n') },
+      { title: 'Mga keyword', text: seo.keywords.join(', ') },
+      ...PLATFORMS.map((p) => ({ title: `Post sa ${p.name}`, text: postFor(p.id, seo, seo.titles[0]) })),
+    ];
+  }
+  return (await askBot({ bot, task, video, earlier })).parts;
+}
 async function doTask(bot, task, video, earlier = '') {
   working.set(bot, 'Ginagawa…');
   showFloor();
   try {
-    const { parts } = await askBot({ bot, task, video, earlier });
+    const parts = await answer(bot, task, video, earlier);
     office.results[bot] = { task, parts, at: Date.now() };
-    save();
+    note(bot, task ? `Natapos: ${task}` : 'Natapos ang gawa.');
   } finally {
     working.delete(bot);
     showFloor();
@@ -101,14 +128,17 @@ function renderParts() {
 }
 function openDesk(bot) {
   desk = bot;
-  const { name, input, example, needs, warn = '' } = BOTS[bot];
+  const { name, input = '', example = '', needs, reads = false, warn = '' } = BOTS[bot];
   $('deskBot').innerHTML = robot(bot);
   $('deskName').textContent = name;
   $('deskLabel').textContent = input;
   $('deskInput').placeholder = example;
   $('deskInput').value = office.results[bot]?.task || office.plan.find((s) => s.bot === bot)?.task || '';
   $('deskWarn').textContent = warn;
-  $('deskVideo').hidden = !transcript;
+  $('deskInput').parentElement.hidden = reads;
+  $('deskEditor').hidden = !reads;
+  $('deskEditor').href = open(bot);
+  $('deskVideo').hidden = !transcript || reads;
   $('useVideo').checked = needs === 'video' && Boolean(transcript);
   sayDesk(needs === 'video' && !transcript ? 'Wala pang captions ang project. Gumawa muna sa Caption bot.' : '');
   renderParts();
@@ -171,6 +201,7 @@ $('makePlan').addEventListener('click', async () => {
     progress.clear();
     save();
     renderPlan();
+    note('manager', `Nagbigay ng ${steps.length} gawain para sa: ${goal}`);
     steps.forEach(({ bot }, i) => floor.pass('manager', bot, i * 250));
     status('Handa na ang plano. Basahin muna bago patakbuhin.');
   } catch (error) { status(error.message, true); }
@@ -184,6 +215,7 @@ $('runPlan').addEventListener('click', async () => {
   let failed = 0;
   let earlier = '';
   let last = 'manager';
+  let empty = false;
   for (const { bot, task } of office.plan) {
     if (!Object.hasOwn(BOTS, bot)) continue;
     const wantsVideo = BOTS[bot].needs === 'video';
@@ -208,10 +240,11 @@ $('runPlan').addEventListener('click', async () => {
         }
         failed++;
         mark(bot, `Hindi natuloy: ${error.message}`);
+        empty = error.status === 503; // the free AI is used up for today
         break;
       }
     }
-    if (!sessionStorage.getItem(PASSWORD)) break; // wrong password: the others would fail too
+    if (empty || !sessionStorage.getItem(PASSWORD)) break; // wrong password: the others would fail too
   }
   status(failed ? 'May bot na hindi natapos. Tingnan ang plano.' : 'Tapos na ang mga text bot. Pindutin ang Tingnan para basahin.', failed > 0);
   busy = $('makePlan').disabled = $('runPlan').disabled = false;
@@ -227,10 +260,11 @@ const EDITING = ['edit', 'caption', 'revise', 'broll', 'music', 'sfx', 'translat
 const nameOf = (id) => (BOTS[id]?.name || EDITOR_BOTS[id][0]).replace(/ bot$/, '');
 const floor = createOffice($('floor'), [
   { kind: 'boss', name: 'Manager', bots: [['manager', 'Manager']] },
-  { kind: 'write', name: 'Nagsusulat', bots: Object.keys(BOTS).map((id) => [id, nameOf(id)]) },
+  { kind: 'write', name: 'Nagsusulat', bots: Object.keys(WRITERS).map((id) => [id, nameOf(id)]) },
   { kind: 'cut', name: 'Nag-e-edit', bots: EDITING.map((id) => [id, nameOf(id)]) },
   { kind: 'send', name: 'Nagpo-post', bots: [['seo', 'SEO'], ['schedule', 'Schedule'], ['posting', 'Posting']] },
-  { kind: 'dark', name: '24/7', bots: [['night', '24/7']] },
+  { kind: 'late', name: '24/7', bots: [['night', '24/7']] },
+  { kind: 'rest', name: 'Pahingahan', bots: [] },
 ], (id) => {
   if (id === 'manager') return $('goal').focus();
   if (Object.hasOwn(BOTS, id)) return openDesk(id);
@@ -238,7 +272,7 @@ const floor = createOffice($('floor'), [
   $('whoBot').innerHTML = robot(id);
   $('whoName').textContent = name;
   $('whoAbout').textContent = office.plan.find((s) => s.bot === id)?.task || about;
-  $('whoOpen').href = EDITING.includes(id) || id === 'seo' ? open(id, office.plan.find((s) => s.bot === id)?.task) : href;
+  $('whoOpen').href = EDITING.includes(id) ? open(id, office.plan.find((s) => s.bot === id)?.task) : href;
   $('whoOpen').textContent = href[0] === '#' ? 'Tingnan ang schedule' : href === 'box.html' ? 'Buksan ang 24/7' : 'Buksan sa Editor';
   return $('who').showModal();
 });
@@ -254,7 +288,30 @@ function showFloor() {
     else floor.set(id, waiting ? 'todo' : done ? 'ready' : '');
   }
   if (nightWorks) floor.set('night', 'working', 'Nag-e-edit…');
+  renderSign();
 }
+function renderSign() {
+  const tasks = office.plan.filter((s) => Object.hasOwn(BOTS, s.bot));
+  const finished = tasks.filter((s) => office.results[s.bot]?.task === s.task).length;
+  const busyNow = working.size + (nightWorks ? 1 : 0);
+  $('count').textContent = [busyNow ? `${busyNow} gumagawa ngayon` : 'Walang gumagawa ngayon', tasks.length > 0 && `${finished} sa ${tasks.length} gawain ang tapos`].filter(Boolean).join(', ');
+  $('clock').textContent = new Date().toLocaleTimeString('fil-PH', { hour: 'numeric', minute: '2-digit' });
+}
+function renderLog() {
+  $('diary').hidden = !office.log.length;
+  $('log').replaceChildren(...office.log.slice(0, 8).map(({ bot, text, at }) => {
+    const li = make('li', '');
+    const face = make('span', '', 'bot');
+    face.innerHTML = robot(bot);
+    const words = make('div', '');
+    words.append(make('strong', bot === 'manager' ? 'Manager' : nameOf(bot)), make('small', when(at)), make('p', text));
+    li.append(face, words);
+    return li;
+  }));
+}
+$('sign').value = office.sign;
+$('sign').addEventListener('change', () => { office.sign = $('sign').value.trim(); save(); });
+setInterval(renderSign, 15000);
 
 function renderBots() {
   const posts = loadPosts();
@@ -265,9 +322,10 @@ function renderBots() {
   const state = { // what an editor bot has already done: [text, finished]
     edit: effects && ['Tapos na ang effects ng project na ito.', true],
     caption: captions > 0 && [`${captions} caption ang nagawa.`, true],
+    ...Object.fromEntries(['seo', 'broll'].filter((id) => office.results[id]).map((id) => [id, [`Huling gawa: ${when(office.results[id].at)}`, true]])),
     schedule: waiting.length > 0 && [`${waiting.length} naghihintay. Susunod: ${when(waiting[0].at)}`, true],
   };
-  const text = Object.entries(BOTS).map(([id, b]) => [id, b.name, office.results[id] ? `Huling gawa: ${when(office.results[id].at)}` : b.about, `#${id}`, Boolean(office.results[id])]);
+  const text = Object.entries(WRITERS).map(([id, b]) => [id, b.name, office.results[id] ? `Huling gawa: ${when(office.results[id].at)}` : b.about, `#${id}`, Boolean(office.results[id])]);
   const inEditor = (...ids) => ids.map((id) => [id, EDITOR_BOTS[id][0], state[id]?.[0] || EDITOR_BOTS[id][1], id === 'schedule' && !has ? '#manual' : open(id), Boolean(state[id])]);
   const groups = [
     ['Nagsusulat', 'write', text],
@@ -380,6 +438,7 @@ $('add').addEventListener('submit', (e) => {
 });
 
 render();
+renderLog();
 // A post becomes due while the page is open.
 setInterval(() => { if (!document.hidden && !$('queue').contains(document.activeElement)) render(); }, 60000);
 
