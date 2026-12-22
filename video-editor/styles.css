@@ -63,7 +63,9 @@ progress { display:block; width:100%; height:10px; margin-top:12px; accent-color
 #sfxList li { display:flex; gap:6px; padding:3px; }
 #sfxList button:first-child { flex:1; text-align:left; border-color:transparent; }
 .gap { margin-top:16px; }
-#sounds li { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; margin-bottom:12px; padding:14px; border:1px solid var(--line); border-radius:6px; }
+#sounds li,#overlays li { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; margin-bottom:12px; padding:14px; border:1px solid var(--line); border-radius:6px; }
+#overlays { margin-top:16px; }
+#overlays p,#overlays .check,#overlays .actions { grid-column:1/-1; margin:0 0 8px; overflow-wrap:anywhere; }
 #sounds p,#sounds button { grid-column:1/-1; margin:0 0 8px; }
 .strip button b { position:absolute; top:4px; width:8px; height:8px; margin-left:-4px; background:var(--accent); box-shadow:0 0 0 1px #000; transform:rotate(45deg); }
 

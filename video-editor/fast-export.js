@@ -1,4 +1,5 @@
 import { duckPoints, lengthOf, startOf, totalOf } from './timeline.js';
+import { isOn } from './overlays.js';
 import { stretch } from './stretch.js';
 
 const RATE = 48000;
@@ -7,7 +8,7 @@ const MAX_SOURCE_SECONDS = 20 * 60; // decoded sound is kept in memory
 
 export class Unsupported extends Error {}
 
-async function renderSound({ clips, sources, voice, music, sounds, levels, talk }) {
+async function renderSound({ clips, sources, voice, music, sounds, overlays, levels, talk }) {
   const total = totalOf(clips);
   const context = new OfflineAudioContext(2, Math.ceil(total * RATE), RATE);
   const limiter = context.createDynamicsCompressor(); // same settings as the preview
@@ -51,6 +52,12 @@ async function renderSound({ clips, sources, voice, music, sounds, levels, talk 
     changed.forEach((data, c) => piece.copyToChannel(data, c));
     play(piece, output).start(startOf(clips, i));
   }
+  for (const o of overlays) {
+    if (o.kind === 'image' || !o.volume || o.start >= total || levels.volume === 0) continue;
+    if (!decoded.has(o.src)) decoded.set(o.src, await context.decodeAudioData(await sources.get(o.src).file.arrayBuffer()).catch(() => null));
+    const buffer = decoded.get(o.src);
+    if (buffer) play(buffer, gain(o.volume, channel)).start(o.start, o.in, o.end - o.start);
+  }
   if (voice && voice.start < total) play(voice.buffer, gain(levels.voiceVolume, limiter)).start(voice.start);
   const effects = gain(levels.sfxVolume, limiter);
   for (const { buffer, start, volume } of sounds) if (start < total) play(buffer, gain(volume, effects)).start(start);
@@ -69,10 +76,10 @@ async function renderSound({ clips, sources, voice, music, sounds, levels, talk 
 
 // Renders the timeline as fast as the device allows and returns an MP4 blob, or null when cancelled.
 // Throws Unsupported when this browser or one of the files needs the real-time export instead.
-export async function fastExport({ clips, sources, voice, music, sounds, levels, talk, canvas, paint, bitrate, onProgress, cancelled }) {
+export async function fastExport({ clips, sources, voice, music, sounds, overlays, levels, talk, canvas, paint, bitrate, onProgress, cancelled }) {
   if (!('VideoEncoder' in window) || !('VideoDecoder' in window)) throw new Unsupported('WebCodecs');
   const mb = await import('./vendor/mediabunny.js');
-  const used = [...new Set(clips.map((c) => c.src))].map((id) => [id, sources.get(id)]);
+  const used = [...new Set([...clips, ...overlays].map((c) => c.src))].map((id) => [id, sources.get(id)]);
   const seconds = used.reduce((n, [, s]) => n + (s.kind === 'video' ? s.duration : 0), 0);
   if (seconds > MAX_SOURCE_SECONDS) throw new Unsupported('too long');
   const { width, height } = canvas;
@@ -82,6 +89,7 @@ export async function fastExport({ clips, sources, voice, music, sounds, levels,
   if (audioCodec === 'opus' && !await mb.canEncodeAudio('opus', sound)) throw new Unsupported('audio');
 
   const inputs = [];
+  const layers = []; // overlay videos: { o, frames, last }
   let output = null;
   try {
     const sinks = new Map();
@@ -91,9 +99,9 @@ export async function fastExport({ clips, sources, voice, music, sounds, levels,
       inputs.push(input);
       const track = await input.getPrimaryVideoTrack().catch(() => null);
       if (!track || !await track.canDecode()) throw new Unsupported('source codec');
-      sinks.set(id, { sink: new mb.CanvasSink(track, { poolSize: 2 }), first: await track.getFirstTimestamp() });
+      sinks.set(id, { track, sink: new mb.CanvasSink(track, { poolSize: 2 }), first: await track.getFirstTimestamp() });
     }
-    const audio = await renderSound({ clips, sources, voice, music, sounds, levels, talk });
+    const audio = await renderSound({ clips, sources, voice, music, sounds, overlays, levels, talk });
     if (cancelled()) return null;
 
     const target = new mb.BufferTarget();
@@ -117,6 +125,30 @@ export async function fastExport({ clips, sources, voice, music, sounds, levels,
     };
 
     const frames = Math.max(1, Math.round(totalOf(clips) * FPS));
+    for (const o of overlays) {
+      if (o.kind === 'image') { layers.push({ o, picture: sources.get(o.src) }); continue; }
+      const { track: from, first } = sinks.get(o.src);
+      const wanted = [];
+      for (let k = 0; k < frames; k++) {
+        if (isOn(o, k / FPS)) wanted.push(Math.max(first, Math.min(sources.get(o.src).duration - 0.001, o.in + k / FPS - o.start)));
+      }
+      layers.push({ o, frames: new mb.CanvasSink(from, { poolSize: 2 }).canvasesAtTimestamps(wanted), last: null });
+    }
+    const overlaysAt = async (time) => {
+      const shown = [];
+      for (const layer of layers) {
+        if (!isOn(layer.o, time)) continue;
+        if (layer.picture) {
+          const { image, w, h } = layer.picture;
+          shown.push({ ...layer.o, el: image, w, h, stamp: 0 });
+          continue;
+        }
+        const { value } = await layer.frames.next();
+        layer.last = value || layer.last;
+        if (layer.last) shown.push({ ...layer.o, el: layer.last.canvas, w: layer.last.canvas.width, h: layer.last.canvas.height, stamp: `x${time}` });
+      }
+      return shown;
+    };
     let n = 0;
     for (const [i, clip] of clips.entries()) {
       const start = startOf(clips, i);
@@ -137,7 +169,7 @@ export async function fastExport({ clips, sources, voice, music, sounds, levels,
         last: i === clips.length - 1,
       });
       const write = async (time, media) => {
-        paint(media, time);
+        paint(media, time, await overlaysAt(time));
         await video.add(time, 1 / FPS);
         await addSoundUntil(time + 1);
         onProgress((time * FPS + 1) / frames);
@@ -165,6 +197,7 @@ export async function fastExport({ clips, sources, voice, music, sounds, levels,
     output = null;
     return new Blob([target.buffer], { type: 'video/mp4' });
   } finally {
+    for (const layer of layers) await layer.frames?.return().catch(() => {});
     if (output && output.state !== 'finalized') await output.cancel().catch(() => {});
     for (const input of inputs) input.dispose();
   }

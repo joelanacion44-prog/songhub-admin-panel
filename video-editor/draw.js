@@ -1,6 +1,7 @@
 import { captionAt } from './captions.js';
 import { cutOut } from './cutout.js';
 import { fontOf } from './styles.js';
+import { boxOf } from './overlays.js';
 import { poseAt } from './timeline.js';
 import { drawTransition, TRANSITIONS } from './transitions.js';
 
@@ -326,6 +327,42 @@ function rememberEnding(ctx, m) {
   entry.canvas.getContext('2d').drawImage(ctx.canvas, 0, 0);
 }
 
+function drawOverlay(ctx, o, time) {
+  const { width, height } = ctx.canvas;
+  const { cx, cy, bw, bh } = boxOf(o, width, height, o.w, o.h);
+  const el = o.cut && o.cut !== 'none' ? cutOut({ clip: o, el: o.el, w: o.w, h: o.h, stamp: o.stamp }) : o.el;
+  const p = o.enter === 'none' ? 1 : Math.min(1, Math.max(0.02, (time - o.start) / 0.35));
+  const q = o.enter === 'none' ? 1 : Math.min(1, Math.max(0, (o.end - time) / 0.25));
+  const ease = 1 - (1 - p) ** 3;
+  ctx.save();
+  ctx.globalAlpha = o.opacity * q * (o.enter === 'slide' ? 1 : p);
+  ctx.translate(cx + (o.enter === 'slide' ? (1 - ease) * (o.x < 50 ? -1 : 1) * width * 0.7 : 0), cy);
+  ctx.rotate((o.angle * Math.PI) / 180);
+  if (o.enter === 'pop') {
+    const grow = p < 1 ? 0.4 + 0.6 * Math.sin(p * 2) / Math.sin(2) : 1;
+    ctx.scale(grow, grow);
+  }
+  const shape = () => {
+    ctx.beginPath();
+    if (o.shape === 'circle') ctx.arc(0, 0, bw / 2, 0, 7);
+    else if (o.shape === 'rounded' && ctx.roundRect) ctx.roundRect(-bw / 2, -bh / 2, bw, bh, Math.min(bw, bh) * 0.12);
+    else ctx.rect(-bw / 2, -bh / 2, bw, bh);
+  };
+  ctx.save();
+  if (o.shape !== 'none') { shape(); ctx.clip(); }
+  // A circle shows the middle of the picture; the other shapes show all of it.
+  const scale = o.shape === 'circle' ? Math.max(bw / o.w, bh / o.h) : bw / o.w;
+  ctx.drawImage(el, (-o.w * scale) / 2, (-o.h * scale) / 2, o.w * scale, o.h * scale);
+  ctx.restore();
+  if (o.border) {
+    ctx.lineWidth = width * 0.012;
+    ctx.strokeStyle = o.borderColor || '#ffffff';
+    shape();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawEffect(ctx, name, time) {
   const { width, height } = ctx.canvas;
   if (name === 'vignette') {
@@ -392,6 +429,7 @@ export function drawFrame(ctx, media, s) {
     rememberEnding(ctx, media);
   }
   drawEffect(ctx, s.effect, s.time);
+  for (const o of s.overlays || []) drawOverlay(ctx, o, s.time);
 
   const base = Math.min(width, height);
   const ending = s.outroText.trim() && s.time >= s.total - s.outroSeconds;
@@ -443,7 +481,7 @@ export function drawFrame(ctx, media, s) {
 // Draws a cover: the picture of the clip, darker towards the bottom, with a few large words.
 export function drawThumbnail(ctx, media, s, text) {
   const { width, height } = ctx.canvas;
-  drawFrame(ctx, media, { ...s, captions: [], texts: [], introText: '', outroText: '', handle: '', logo: null, effect: 'none', transition: 'none' });
+  drawFrame(ctx, media, { ...s, captions: [], texts: [], overlays: [], introText: '', outroText: '', handle: '', logo: null, effect: 'none', transition: 'none' });
   if (!text.trim()) return;
   ctx.save();
   const shade = ctx.createLinearGradient(0, height * 0.45, 0, height);

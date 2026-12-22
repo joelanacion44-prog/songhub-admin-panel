@@ -77,6 +77,7 @@
                 <select id="flowPost" data-save><option value="">Huwag</option><option value="tl" selected>Tagalog</option><option value="en">English</option></select>
               </label>
             </div>
+            <label>Background music <select id="flowMusic" data-save><option value="">Huwag</option><option value="ai">Bagay sa kuwento (AI)</option><option value="masaya">Masaya</option><option value="chill">Chill</option><option value="suspense">Suspense</option><option value="malungkot">Malungkot</option><option value="epic">Epic</option><option value="hiphop">Hip-hop</option><option value="sayaw">Sayaw</option><option value="relax">Relax</option><option value="nakakatawa">Nakakatawa</option><option value="kuwento">Kuwento</option></select></label>
             <label class="check"><input id="flowExport" data-save type="checkbox" checked> I-export ang video</label>
           </fieldset>
           <button id="runFlow" class="primary" type="button">Simulan ang workflow</button>
@@ -111,6 +112,13 @@
             </div>
             <label id="clipVolumeField">Lakas ng clip <output id="clipVolumeText">100%</output>
               <input id="clipVolume" type="range" min="0" max="200" step="5" value="100"></label>
+          </section>
+          <section>
+            <h2>Overlay (nasa ibabaw ng video)</h2>
+            <button id="addOverlay" type="button">Magdagdag ng video o larawan</button>
+            <input id="overlayFile" type="file" accept="video/*,image/*" hidden>
+            <p class="hint">Lalabas ito mula sa kasalukuyang oras. Hilahin sa preview para ilipat.</p>
+            <ol id="overlays"></ol>
           </section>
           <section>
             <h2>Galaw at keyframe</h2>
@@ -360,9 +368,17 @@
           </section>
           <section>
             <h2>Background music</h2>
-            <button id="uploadMusic" type="button">Pumili ng musika</button>
+            <div class="row">
+              <label>Uri ng musika <select id="mood"></select></label>
+              <label>Bersyon <select id="moodVersion"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option></select></label>
+            </div>
+            <div class="actions">
+              <button id="hearMusic" type="button">▶ Pakinggan</button>
+              <button id="useMusic" type="button">Gamitin</button>
+            </div>
+            <button id="uploadMusic" type="button">Sariling musika mula sa phone</button>
             <input id="musicFile" type="file" accept="audio/*" hidden>
-            <p class="hint">Uulit ang musika kung maikli, at hihina sa dulo. Gumamit ng musikang may pahintulot ka.</p>
+            <p class="hint">Uulit ang musika kung maikli, at hihina sa dulo. Ginawa ng app ang mga musika sa listahan. Kung sariling file, gumamit ng may pahintulot ka.</p>
             <div id="musicInfo" class="track" hidden>
               <p id="musicName"></p>
               <label>Lakas <output id="musicVolumeText">15%</output>
