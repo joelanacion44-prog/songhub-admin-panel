@@ -27,7 +27,10 @@ export function splitAt(clips, time, newId, min = 0.1) {
   if (!at) return clips;
   const c = clips[at.index];
   if (at.source - c.in < min || c.out - at.source < min) return clips;
-  const right = c.kind === 'image' ? { ...c, id: newId, out: c.out - at.source } : { ...c, id: newId, in: at.source };
+  const right = c.kind === 'image'
+    ? { ...c, id: newId, out: c.out - at.source, ...(c.keys && { keys: c.keys.map((k) => ({ ...k, t: k.t - at.source })) }) }
+    : { ...c, id: newId, in: at.source };
+  if (right.transition) delete right.transition; // it belongs to the start of the original clip
   return [...clips.slice(0, at.index), { ...c, out: at.source }, right, ...clips.slice(at.index + 1)];
 }
 
@@ -147,4 +150,26 @@ export function duckPoints(ranges, from) {
   const [t0, l0] = points[next - 1] || [from, 1];
   const now = t1 > t0 ? l0 + ((l1 - l0) * (from - t0)) / (t1 - t0) : l1;
   return [[from, next ? now : 1], ...points.slice(next)];
+}
+
+const POSE = { zoom: 1, x: 0, y: 0, angle: 0, opacity: 1 };
+
+// Position, zoom, angle and opacity of a clip at a time in its source. Keyframes ({ t, ...pose }) are eased in between.
+export function poseAt(clip, source) {
+  const keys = clip.keys || [];
+  if (!keys.length) return Object.fromEntries(Object.entries(POSE).map(([k, v]) => [k, clip[k] ?? v]));
+  const next = keys.findIndex((k) => k.t > source);
+  if (next === 0) return { ...POSE, ...keys[0] };
+  if (next < 0) return { ...POSE, ...keys.at(-1) };
+  const [a, b] = [keys[next - 1], keys[next]];
+  const p = (source - a.t) / (b.t - a.t);
+  const e = p * p * (3 - 2 * p);
+  return Object.fromEntries(Object.keys(POSE).map((k) => [k, a[k] + (b[k] - a[k]) * e]));
+}
+
+// Adds a keyframe, or replaces the one that is already at that time.
+export function withKey(clip, source, pose) {
+  const { zoom, x, y, angle, opacity } = pose;
+  const others = (clip.keys || []).filter((k) => Math.abs(k.t - source) > 0.05);
+  return { ...clip, keys: [...others, { t: source, zoom, x, y, angle, opacity }].sort((a, b) => a.t - b.t) };
 }

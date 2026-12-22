@@ -8,7 +8,10 @@ Website para i-edit ang maiikling video:
 - Background music, volume, fade-out
 - Pamagat, text sa dulo, username, filter, hugis ng video
 - Workflow: sunod-sunod na patlang, captions, salin, title at export sa isang pindot
-- Zoom, puwesto, ikot at baligtad ng clip; liwanag, contrast at kulay
+- Keyframe, mga handang galaw, mask, pagtanggal ng background (AI para sa tao, o isang kulay)
+- 31 transition, 14 filter, 5 effect
+- 500 estilo ng captions (20 disenyo sa 25 kulay), 45 font at sariling font
+- 400 sound effect na ginagawa sa device (40 uri, tig-10 bersyon) at sariling tunog; pag-cut ayon sa beat
 - Musikang humihina kapag may nagsasalita
 - AI na title, description at hashtags; pag-save ng thumbnail
 - Text at logo sa ibabaw ng video, export at share
@@ -44,3 +47,5 @@ EDITOR_PASSWORD=... GROQ_API_KEY=... npm run dev
 - Isang project lang ang naka-save, at nasa browser lang ng device na ginamit. Mawawala ito kapag binura ang data ng site.
 - MP4 ang export kung kaya ng browser; WebM kung hindi.
 - Nakadepende sa memory ng device ang haba ng video na kaya. Mas mabuti ang maiikling clips sa phone.
+
+Ang AI para sa background ay ang MediaPipe (Apache-2.0): nasa `vendor/` ang modelo, at kinukuha sa jsDelivr ang library sa unang gamit.

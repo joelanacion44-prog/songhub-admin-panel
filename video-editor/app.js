@@ -1,9 +1,14 @@
 import {
   groupWords, setText, setRange, encodeWav, splitPoints, splitScript, sentences, textOf, toSrt,
 } from './captions.js';
-import { drawFrame, fontOf, PRESETS } from './draw.js';
+import { findBeat, onBeat } from './beats.js';
+import { loadPerson } from './cutout.js';
+import { drawFrame, drawSample } from './draw.js';
 import { Player } from './player.js';
-import { duckPoints, lengthOf, locate, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf } from './timeline.js';
+import { RATE as SFX_RATE, soundName, SOUNDS, synth } from './sfx.js';
+import { CATALOG, designs, FONTS, loadFont, palettes, styleOf } from './styles.js';
+import { TRANSITIONS } from './transitions.js';
+import { duckPoints, lengthOf, locate, poseAt, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf, withKey } from './timeline.js';
 import * as store from './store.js';
 import { fastExport, Unsupported } from './fast-export.js';
 
@@ -20,7 +25,11 @@ let texts = []; // { text, start, end, y, size, color }
 let snapshot = '';
 let history = [];
 let future = []; // undone versions, for redo
-let style = 'classic';
+let style = 'classic-0';
+let sounds = []; // { id, key, name, start, end, volume }; key is a built-in sound or an uploaded file
+const soundBuffers = new Map(); // key -> AudioBuffer
+let backdrop = null; // { image, name }
+let ownFont = null; // name of the uploaded font file
 let audio = null;
 let recorder = null;
 let voice = null; // { buffer, start, name }
@@ -95,12 +104,49 @@ function saveSettings() {
   const values = Object.fromEntries(saved.map((el) => [el.id, el.type === 'checkbox' ? el.checked : el.value]));
   try { localStorage.setItem('editor-settings', JSON.stringify({ ...values, style })); } catch { /* storage full or blocked */ }
 }
+function fillSelect(id, options) {
+  $(id).append(...options.map(([value, label]) => new Option(label, value)));
+}
+fillSelect('font', Object.keys(FONTS).map((f) => [f, f]));
+fillSelect('styleDesign', designs);
+fillSelect('stylePalette', palettes);
+const transitionNames = Object.entries(TRANSITIONS).map(([id, [name]]) => [id, name]);
+fillSelect('transition', [['none', 'Wala'], ['mix', 'Iba-iba'], ...transitionNames]);
+fillSelect('clipTransition', [['', 'Gaya ng buong video'], ['none', 'Wala'], ...transitionNames]);
+
+// Draws a sample only when it scrolls into view; 500 at once would be slow.
+const sampler = new IntersectionObserver((entries) => {
+  for (const { isIntersecting, target } of entries) {
+    if (!isIntersecting) continue;
+    sampler.unobserve(target);
+    const look = styleOf(target.dataset.style);
+    loadFont(look.font).then(() => drawSample(target.querySelector('canvas').getContext('2d'), look));
+  }
+}, { root: $('styles'), rootMargin: '120px' });
+
 function showStyle() {
   for (const b of $('styles').children) b.setAttribute('aria-pressed', b.dataset.style === style);
 }
-function loadFont() {
-  document.fonts.load(fontOf($('font').value, 80)).catch(() => {});
+function renderStyles() {
+  const [design, palette] = [$('styleDesign').value, $('stylePalette').value];
+  const found = CATALOG.filter((s) => (!design || s.design === design) && (!palette || String(s.palette) === palette));
+  sampler.disconnect();
+  $('styles').replaceChildren(...found.map((s) => {
+    const button = document.createElement('button');
+    const canvas = document.createElement('canvas');
+    canvas.width = 200;
+    canvas.height = 96;
+    button.type = 'button';
+    button.dataset.style = s.id;
+    button.append(canvas, s.name);
+    sampler.observe(button);
+    return button;
+  }));
+  $('styleCount').textContent = `${found.length} estilo`;
+  showStyle();
 }
+$('styleDesign').addEventListener('change', renderStyles);
+$('stylePalette').addEventListener('change', renderStyles);
 try {
   const values = JSON.parse(localStorage.getItem('editor-settings') || '{}');
   for (const el of saved) {
@@ -110,22 +156,25 @@ try {
     el.value = values[el.id];
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.value = before;
   }
-  if (Object.hasOwn(PRESETS, values.style)) style = values.style;
+  style = styleOf(values.style).id;
 } catch { /* ignore damaged settings */ }
 saved.forEach((el) => el.addEventListener('change', saveSettings));
-$('font').addEventListener('change', loadFont);
+$('font').addEventListener('change', () => loadFont($('font').value));
 $('styles').addEventListener('click', (e) => {
   const button = e.target.closest('button');
   if (!button) return;
   style = button.dataset.style;
-  $('color').value = PRESETS[style].color;
-  $('highlight').value = PRESETS[style].highlight;
-  $('upper').checked = PRESETS[style].upper;
+  const look = styleOf(style);
+  $('color').value = look.color;
+  $('highlight').value = look.highlight;
+  $('upper').checked = look.upper;
+  $('font').value = look.font;
+  loadFont(look.font);
   showStyle();
   saveSettings();
 });
-showStyle();
-loadFont();
+renderStyles();
+loadFont($('font').value);
 const TONES = ['brightness', 'contrast', 'saturate'];
 function resetTones() { for (const id of TONES) $(id).value = 100; }
 $('resetTones').addEventListener('click', () => { resetTones(); saveSettings(); });
@@ -157,7 +206,7 @@ function sceneAt(time) {
   return {
     captions,
     texts,
-    style,
+    look: styleOf(style),
     time,
     total: player.duration,
     font: $('font').value,
@@ -171,6 +220,9 @@ function sceneAt(time) {
     contrast: Number($('contrast').value),
     saturate: Number($('saturate').value),
     transition: $('transition').value,
+    transitionSeconds: Number($('transitionSeconds').value),
+    effect: $('effect').value,
+    backdrop: backdrop?.image,
     introText: $('introText').value,
     introSeconds: Number($('introSeconds').value) || 3,
     outroText: $('outroText').value,
@@ -215,7 +267,11 @@ function renderStrip() {
     button.style.backgroundImage = `url("${sources.get(clip.src).thumb}")`;
     button.setAttribute('aria-label', `Clip ${i + 1}, ${lengthOf(clip).toFixed(1)} segundo`);
     label.textContent = `${i + 1} · ${lengthOf(clip).toFixed(1)}s`;
-    button.append(label);
+    button.append(label, ...(clip.keys || []).filter((k) => k.t >= clip.in && k.t <= clip.out).map((k) => {
+      const mark = document.createElement('b');
+      mark.style.left = `${((k.t - clip.in) / (clip.out - clip.in)) * 100}%`;
+      return mark;
+    }));
     button.addEventListener('click', (e) => {
       if (busy) return;
       const box = button.getBoundingClientRect();
@@ -235,6 +291,7 @@ function showPlayhead() {
   playhead.style.transform = `translateX(${x - 1}px)`;
   if (player.playing) $('strip').scrollLeft = x - $('strip').clientWidth / 2;
   if (shownClip !== clip) showClip(clip, button);
+  else if (clip.keys?.length) showPose(clip);
 }
 
 function showClip(clip, button) {
@@ -254,17 +311,37 @@ function showClip(clip, button) {
   $('clipFit').value = clip.fit;
   $('clipVolume').value = Math.round(clip.volume * 100);
   $('clipVolumeText').textContent = `${$('clipVolume').value}%`;
-  $('clipZoom').value = Math.round((clip.zoom || 1) * 100);
-  $('clipX').value = clip.x || 0;
-  $('clipY').value = clip.y || 0;
+  showPose(clip);
+  $('clipTransition').value = clip.transition || '';
+  $('clipTransition').disabled = player.index === 0;
+  $('mask').value = clip.mask || 'none';
+  $('maskSize').value = clip.maskSize ?? 80;
+  $('maskSoft').value = clip.maskSoft ?? 0;
+  $('maskOptions').hidden = !clip.mask || clip.mask === 'none';
+  $('cut').value = clip.cut || 'none';
+  $('keyColor').value = clip.keyColor || '#00ff00';
+  $('keyRange').value = clip.keyRange ?? 60;
+  $('greenOptions').hidden = clip.cut !== 'green';
+  $('fill').value = clip.fill || (clip.fit === 'blur' ? 'blur' : 'black');
+  $('fillColor').value = clip.fillColor || '#5b2be0';
+  $('fillColorField').hidden = $('fill').value !== 'color';
   $('moveLeft').disabled = player.index === 0;
   $('moveRight').disabled = player.index === clips.length - 1;
+}
+
+function showPose(clip) {
+  const pose = poseAt(clip, clip.in + (player.time - startOf(clips, player.index)) * clip.speed);
+  for (const [id, key, unit] of POSE_SLIDERS) {
+    const value = String(Math.round(pose[key] * unit));
+    if ($(id).value !== value) $(id).value = value;
+  }
 }
 
 // Every timeline edit goes through here, so captions always follow the footage.
 function setClips(next, time = player.time) {
   if (captionsFrom === 'video') captions = remap(clips, next, captions);
   texts = remapTexts(clips, next, texts);
+  sounds = remapTexts(clips, next, sounds);
   clips = next;
   player.setClips(clips, time);
   commit();
@@ -316,19 +393,161 @@ $('removeClip').addEventListener('click', () => {
 });
 $('clipSpeed').addEventListener('change', () => change({ speed: Number($('clipSpeed').value) }));
 $('clipFit').addEventListener('change', () => change({ fit: $('clipFit').value }, player.time));
-for (const [id, key, unit] of [['clipZoom', 'zoom', 100], ['clipX', 'x', 1], ['clipY', 'y', 1]]) {
-  // Shows the result while dragging; only the final value goes into the undo history.
+const POSE_SLIDERS = [['clipZoom', 'zoom', 100], ['clipX', 'x', 1], ['clipY', 'y', 1], ['clipAngle', 'angle', 1], ['clipOpacity', 'opacity', 100]];
+
+// Changes a clip while a slider is dragged; the final value goes into the undo history on 'change'.
+function preview(update) {
+  if (player.playing) player.pause();
+  const { index, source } = here();
+  clips = replaceClip(index, update(clips[index], source));
+  player.clips = clips;
+  shownClip = clips[index];
+}
+for (const [id, key, unit] of POSE_SLIDERS) {
   $(id).addEventListener('input', () => {
-    const { index } = here();
-    clips = replaceClip(index, { ...clips[index], [key]: Number($(id).value) / unit });
-    player.clips = clips;
-    shownClip = clips[index];
+    const value = Number($(id).value) / unit;
+    preview((clip, source) => (clip.keys?.length ? withKey(clip, source, { ...poseAt(clip, source), [key]: value }) : { ...clip, [key]: value }));
   });
   $(id).addEventListener('change', commit);
 }
+
+/* keyframes */
+$('addKey').addEventListener('click', () => {
+  preview((clip, source) => withKey(clip, source, poseAt(clip, source)));
+  commit();
+  status('May keyframe na rito. Lumipat sa ibang oras at galawin ang zoom o puwesto para sa susunod.');
+});
+for (const [id, step] of [['prevKey', -1], ['nextKey', 1]]) {
+  $(id).addEventListener('click', () => {
+    player.pause();
+    const { index, source, start } = here();
+    const clip = clips[index];
+    const inside = (clip.keys || []).filter((k) => k.t >= clip.in && k.t <= clip.out);
+    const key = step < 0 ? inside.findLast((k) => k.t < source - 0.03) : inside.find((k) => k.t > source + 0.03);
+    if (!key) return status('Wala nang keyframe sa direksiyong iyon.');
+    player.seek(Math.min(start + (key.t - clip.in) / clip.speed, start + lengthOf(clip) - 0.01));
+  });
+}
+$('removeKey').addEventListener('click', () => {
+  const { index, source } = here();
+  const keys = (clips[index].keys || []).filter((k) => Math.abs(k.t - source) > 0.1);
+  if (keys.length === (clips[index].keys || []).length) return status('Walang keyframe sa posisyong ito.', true);
+  change({ keys }, player.time);
+});
+$('clearKeys').addEventListener('click', () => change({ keys: [] }, player.time));
+
+const MOVES = {
+  zoomIn: () => [[0, {}], [1, { zoom: 1.35 }]],
+  zoomOut: () => [[0, { zoom: 1.35 }], [1, {}]],
+  panLeft: () => [[0, { zoom: 1.3, x: 100 }], [1, { zoom: 1.3, x: -100 }]],
+  panRight: () => [[0, { zoom: 1.3, x: -100 }], [1, { zoom: 1.3, x: 100 }]],
+  popIn: (seconds) => [[0, { zoom: 0.3, opacity: 0 }], [Math.min(0.9, 0.35 / seconds), {}]],
+  spinIn: (seconds) => [[0, { zoom: 0.3, angle: -180, opacity: 0 }], [Math.min(0.9, 0.5 / seconds), {}]],
+  fadeInOut: (seconds) => [[0, { opacity: 0 }], [Math.min(0.4, 0.5 / seconds), {}], [Math.max(0.6, 1 - 0.5 / seconds), {}], [1, { opacity: 0 }]],
+  pulse: (seconds) => Array.from({ length: Math.max(3, Math.round(seconds) * 2 + 1) }, (_, i, all) => [i / (all.length - 1), { zoom: i % 2 ? 1.15 : 1 }]),
+  shake: (seconds) => {
+    const count = Math.min(120, Math.max(4, Math.round(seconds * 12)));
+    return Array.from({ length: count }, (_, i) => [i / (count - 1), { zoom: 1.12, x: ((i * 47) % 100) * 2 - 100, y: ((i * 71) % 100) * 2 - 100 }]);
+  },
+};
+$('move').addEventListener('change', () => {
+  const move = MOVES[$('move').value];
+  $('move').value = '';
+  if (!move) return;
+  const { index, start } = here();
+  const clip = clips[index];
+  const still = { zoom: 1, x: 0, y: 0, angle: 0, opacity: 1 };
+  const keys = move(lengthOf(clip)).map(([p, pose]) => ({ t: clip.in + p * (clip.out - clip.in), ...still, ...pose }));
+  change({ keys }, start + 0.001);
+  watch(start, Math.min(3, lengthOf(clip)));
+});
+
+// Plays a short part so a new effect can be seen right away.
+async function watch(from, seconds) {
+  try {
+    await setupAudio();
+    player.seek(from);
+    await player.play();
+    const stop = Math.min(player.duration, from + seconds);
+    const timer = setInterval(() => {
+      if (player.playing && player.time < stop) return;
+      clearInterval(timer);
+      player.pause();
+    }, 50);
+  } catch (error) { console.warn(error); }
+}
+function watchTransition(index) {
+  if (index < 1 || index >= clips.length) return;
+  const cut = startOf(clips, index);
+  watch(Math.max(0, cut - 0.7), 1 + Number($('transitionSeconds').value));
+}
+$('transition').addEventListener('change', () => watchTransition(Math.max(1, here().index)));
+$('clipTransition').addEventListener('change', () => {
+  const { index } = here();
+  change({ transition: $('clipTransition').value || undefined }, player.time);
+  watchTransition(index);
+});
+
+/* mask and background */
+$('mask').addEventListener('change', () => change({ mask: $('mask').value }, player.time));
+for (const id of ['maskSize', 'maskSoft', 'keyRange', 'keyColor', 'fillColor']) {
+  $(id).addEventListener('input', () => preview((clip) => ({ ...clip, [id]: $(id).type === 'color' ? $(id).value : Number($(id).value) })));
+  $(id).addEventListener('change', commit);
+}
+$('cut').addEventListener('change', async () => {
+  const cut = $('cut').value;
+  if (cut !== 'person') return change({ cut }, player.time);
+  await working(async () => {
+    status('Kinukuha ang AI para sa background (mga 10 MB, sa unang gamit lang)…');
+    try {
+      await loadPerson();
+    } catch (error) {
+      console.warn(error);
+      shownClip = null; // puts the old choice back
+      throw new Error('Hindi makuha ang AI para sa background. I-check ang internet at subukan ulit.');
+    }
+    change({ cut }, player.time);
+    status('Tinanggal ang background. Pumili ng ipapalit sa ibaba.');
+  });
+});
+$('fill').addEventListener('change', () => {
+  if ($('fill').value === 'image' && !backdrop) $('backdropFile').click();
+  change({ fill: $('fill').value }, player.time);
+});
+async function setBackdrop(blob, name) {
+  backdrop = { image: await pictureOf(blob), name };
+}
+$('uploadBackdrop').addEventListener('click', () => $('backdropFile').click());
+$('backdropFile').addEventListener('change', () => {
+  const picked = $('backdropFile').files[0];
+  $('backdropFile').value = '';
+  if (!picked) return;
+  working(async () => {
+    try {
+      await setBackdrop(picked, picked.name);
+    } catch {
+      throw new Error('Hindi mabasa ang larawang ito. Subukan ang PNG o JPG.');
+    }
+    await keep('backdrop', picked);
+    change({ fill: 'image' }, player.time);
+    status('Naidagdag ang background.');
+  });
+});
+
+/* cut to the beat */
+$('beatCut').addEventListener('click', () => working(async () => {
+  if (!music) throw new Error('Magdagdag muna ng musika sa Tunog tab.');
+  if (clips.length < 2) throw new Error('Kailangan ng dalawa o higit pang clip.');
+  status('Hinahanap ang beat…');
+  const beat = findBeat(await toMono(music.buffer), 16000);
+  if (!beat) throw new Error('Walang malinaw na beat sa musikang ito.');
+  setClips(onBeat(clips, beat, Number($('beats').value)), 0);
+  status(`Nakasabay na sa beat (${Math.round(60 / beat.period)} BPM). Puwede itong i-undo.`);
+}));
+
 $('rotate').addEventListener('click', () => change({ rotate: ((clips[here().index].rotate || 0) + 90) % 360 }, player.time));
 $('flip').addEventListener('click', () => change({ flip: !clips[here().index].flip }, player.time));
-$('resetLook').addEventListener('click', () => change({ zoom: 1, x: 0, y: 0, rotate: 0, flip: false }, player.time));
+$('resetLook').addEventListener('click', () => change({ zoom: 1, x: 0, y: 0, angle: 0, opacity: 1, rotate: 0, flip: false, keys: [] }, player.time));
 $('clipVolume').addEventListener('input', () => { $('clipVolumeText').textContent = `${$('clipVolume').value}%`; });
 $('clipVolume').addEventListener('change', () => change({ volume: Number($('clipVolume').value) / 100 }, player.time));
 $('clipSeconds').addEventListener('change', () => change({ out: Math.min(60, Math.max(0.3, Number($('clipSeconds').value) || 3)) }));
@@ -352,7 +571,7 @@ async function cutSilence() {
     const mono = clip.kind === 'video' && await monoOf(clip.src);
     const ranges = mono && soundRanges(mono.subarray(Math.round(clip.in * 16000), Math.round(clip.out * 16000)), 16000);
     if (!ranges) { next.push(clip); continue; }
-    ranges.forEach(([a, b], i) => next.push({ ...clip, id: i ? newId() : clip.id, in: clip.in + a, out: Math.min(clip.out, clip.in + b) }));
+    ranges.forEach(([a, b], i) => next.push({ ...clip, id: i ? newId() : clip.id, transition: i ? undefined : clip.transition, in: clip.in + a, out: Math.min(clip.out, clip.in + b) }));
   }
   const saved = before - totalOf(next);
   if (saved < 0.3) return status('Walang nakitang patlang na puwedeng tanggalin.');
@@ -365,7 +584,7 @@ $('autoCut').addEventListener('click', () => working(cutSilence));
 
 // Remembers the previous version for undo, then redraws and saves.
 function commit() {
-  const next = JSON.stringify({ clips, captions, captionsFrom, texts });
+  const next = JSON.stringify({ clips, captions, captionsFrom, texts, sounds });
   if (next !== snapshot) {
     if (snapshot) history.push(snapshot);
     if (history.length > 50) history.shift();
@@ -385,6 +604,7 @@ function refresh() {
   renderStrip();
   renderList();
   renderTexts();
+  renderSounds();
   scheduleSave();
 }
 function travel(from, to) {
@@ -392,7 +612,7 @@ function travel(from, to) {
   player.pause();
   to.push(snapshot);
   snapshot = from.pop();
-  ({ clips, captions, captionsFrom, texts } = JSON.parse(snapshot));
+  ({ clips, captions, captionsFrom, texts, sounds } = JSON.parse(snapshot));
   player.setClips(clips);
   refresh();
 }
@@ -402,7 +622,7 @@ $('redo').addEventListener('click', () => travel(future, history));
 /* ---------- saved project ---------- */
 
 const FIELDS = ['introText', 'introSeconds', 'outroText', 'outroSeconds', 'script', 'logoCorner', 'logoSize', 'logoOpacity'];
-const LEVELS = ['volume', 'voiceVolume', 'musicVolume'];
+const LEVELS = ['volume', 'voiceVolume', 'musicVolume', 'sfxVolume'];
 
 function scheduleSave() {
   clearTimeout(saveTimer);
@@ -415,6 +635,8 @@ function scheduleSave() {
       voice: voice && { start: voice.start, name: voice.name },
       music: music && { name: music.name },
       logo: logo && { name: logo.name },
+      backdrop: backdrop && { name: backdrop.name },
+      font: ownFont && { name: ownFont, used: $('font').value === OWN_FONT },
     });
   }, 400);
 }
@@ -443,6 +665,11 @@ $('resume').addEventListener('click', () => working(async () => {
     }
     await setupAudio();
     if (project.voice) setVoice(await decode(await store.read('voice')), project.voice.start, project.voice.name);
+    if (project.backdrop) await setBackdrop(await store.read('backdrop'), project.backdrop.name);
+    if (project.font) await setOwnFont(await store.read('font'), project.font.name, project.font.used);
+    for (const { key } of project.sounds || []) {
+      if (key.startsWith('own:') && !soundBuffers.has(key)) soundBuffers.set(key, await decode(await store.read(key)));
+    }
     if (project.logo) await setLogo(await store.read('logo'), project.logo.name);
     if (project.music) setMusic(await decode(await store.read('music')), project.music.name);
   } catch (error) {
@@ -453,8 +680,8 @@ $('resume').addEventListener('click', () => working(async () => {
     }
   }
   for (const id of FIELDS) if (id in project.fields) $(id).value = project.fields[id];
-  for (const id of LEVELS) setLevel(id, Number(project.fields[id]));
-  ({ clips, captions, captionsFrom, texts } = project);
+  for (const id of LEVELS) setLevel(id, Number(project.fields[id] ?? $(id).value));
+  ({ clips, captions, captionsFrom, texts, sounds = [] } = project);
   history = [];
   snapshot = '';
   showEditor();
@@ -485,7 +712,7 @@ function setupAudio() {
     const speakers = context.createGain();
     limiter.connect(speakers).connect(context.destination);
     const channel = () => { const g = context.createGain(); g.connect(limiter); return g; };
-    audio = { context, limiter, speakers, volume: channel(), voiceVolume: channel(), musicVolume: channel() };
+    audio = { context, limiter, speakers, volume: channel(), voiceVolume: channel(), musicVolume: channel(), sfxVolume: channel() };
     player.connect(context, audio.volume);
   }
   for (const id of LEVELS) audio[id].gain.value = level(id);
@@ -537,6 +764,14 @@ function startTracks() {
   if (voice) {
     const offset = player.time - voice.start;
     if (offset < voice.buffer.duration) play(voice.buffer, audio.voiceVolume).start(now + Math.max(0, -offset), Math.max(0, offset));
+  }
+  for (const { buffer, start, volume } of mixedSounds()) {
+    const offset = player.time - start;
+    if (offset >= buffer.duration) continue;
+    const gain = context.createGain();
+    gain.gain.value = volume;
+    gain.connect(audio.sfxVolume);
+    play(buffer, gain).start(now + Math.max(0, -offset), Math.max(0, offset));
   }
   if (music) {
     const fade = context.createGain();
@@ -890,6 +1125,137 @@ $('speak').addEventListener('click', async () => {
   }
 });
 
+/* ---------- sound effects ---------- */
+
+function bufferOf(key) {
+  if (!soundBuffers.has(key) && soundName(key)) {
+    const samples = synth(key);
+    const buffer = new AudioBuffer({ length: samples.length, sampleRate: SFX_RATE });
+    buffer.copyToChannel(samples, 0);
+    soundBuffers.set(key, buffer);
+  }
+  return soundBuffers.get(key);
+}
+const mixedSounds = () => sounds.map((s) => ({ ...s, buffer: bufferOf(s.key) })).filter((s) => s.buffer);
+
+// A sound only has a starting point; the short end lets it follow the footage like a text does.
+const soundAt = (key, name, start) => ({ id: newId(), key, name, start, end: start + 0.05, volume: 1 });
+
+function addSound(key, name) {
+  player.pause();
+  const start = Math.min(player.time, Math.max(0, player.duration - 0.1));
+  sounds = [...sounds, soundAt(key, name, start)].sort((a, b) => a.start - b.start);
+  commit();
+  status(`Nailagay ang ${name} sa ${start.toFixed(1)} segundo.`);
+}
+
+let sample = null;
+async function hear(key) {
+  await setupAudio();
+  sample?.stop();
+  sample = audio.context.createBufferSource();
+  sample.buffer = bufferOf(key);
+  sample.connect(audio.sfxVolume);
+  sample.start();
+}
+
+function renderLibrary() {
+  const group = $('sfxGroup').value;
+  const search = $('sfxSearch').value.trim().toLowerCase();
+  const found = SOUNDS.filter((s) => (!group || s.group === group) && s.name.toLowerCase().includes(search));
+  $('sfxCount').textContent = `${found.length} tunog`;
+  $('sfxList').replaceChildren(...found.map((s) => {
+    const li = document.createElement('li');
+    const button = (text, label, action) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.textContent = text;
+      el.setAttribute('aria-label', `${label} ${s.name}`);
+      el.addEventListener('click', action);
+      return el;
+    };
+    li.append(button(`▶ ${s.name}`, 'Pakinggan ang', () => hear(s.id)), button('Ilagay', 'Ilagay ang', () => addSound(s.id, s.name)));
+    return li;
+  }));
+}
+fillSelect('sfxGroup', [...new Set(SOUNDS.map((s) => s.group))].map((g) => [g, g]));
+$('sfxGroup').addEventListener('change', renderLibrary);
+$('sfxSearch').addEventListener('input', renderLibrary);
+renderLibrary();
+
+function renderSounds() {
+  $('sounds').replaceChildren(...sounds.map((s, i) => {
+    const li = document.createElement('li');
+    const name = document.createElement('p');
+    name.textContent = s.name;
+    const update = (values) => { sounds = sounds.map((x, n) => (n === i ? { ...x, ...values } : x)).sort((a, b) => a.start - b.start); };
+    const start = document.createElement('label');
+    start.append('Simula (segundo)', field('number', Number(s.start.toFixed(2)), `Simula ng ${s.name}`, (v) => {
+      const at = Math.max(0, Number(v) || 0);
+      update({ start: at, end: at + 0.05 });
+    }));
+    const volume = document.createElement('label');
+    const slider = field('range', 100, `Lakas ng ${s.name}`, (v) => update({ volume: Number(v) / 100 }));
+    slider.min = 0;
+    slider.max = 200;
+    slider.value = s.volume * 100;
+    volume.append('Lakas', slider);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Burahin ang tunog';
+    remove.addEventListener('click', () => { sounds = sounds.filter((_, n) => n !== i); commit(); });
+    li.append(name, start, volume, remove);
+    return li;
+  }));
+}
+onAudioFile('uploadSfx', 'sfxFile', (buffer, file) => {
+  const key = `own:${newId()}`;
+  soundBuffers.set(key, buffer);
+  keep(key, file);
+  addSound(key, file.name);
+});
+$('sfxOnCuts').addEventListener('click', () => {
+  if (clips.length < 2) return status('Kailangan ng dalawa o higit pang clip.', true);
+  const swooshes = SOUNDS.filter((s) => /^(Whoosh|Swoosh) /.test(s.name));
+  const added = clips.slice(1).map((_, i) => {
+    const pick = swooshes[(i * 7) % swooshes.length];
+    return soundAt(pick.id, pick.name, Math.max(0, startOf(clips, i + 1) - 0.1));
+  });
+  sounds = [...sounds, ...added].sort((a, b) => a.start - b.start);
+  commit();
+  status(`Nilagyan ng tunog ang ${added.length} transition. Puwede itong i-undo.`);
+});
+
+/* ---------- own font ---------- */
+
+const OWN_FONT = 'Sariling font';
+async function setOwnFont(blob, name, use = true) {
+  const face = new FontFace(OWN_FONT, await blob.arrayBuffer());
+  await face.load();
+  for (const old of document.fonts) if (old.family.replaceAll('"', '') === OWN_FONT && old !== face) document.fonts.delete(old);
+  document.fonts.add(face);
+  if (!ownFont) $('font').prepend(new Option('', OWN_FONT));
+  ownFont = name;
+  $('font').options[0].textContent = `Sariling font: ${name}`;
+  if (use) $('font').value = OWN_FONT;
+}
+$('uploadFont').addEventListener('click', () => $('fontFile').click());
+$('fontFile').addEventListener('change', () => {
+  const picked = $('fontFile').files[0];
+  $('fontFile').value = '';
+  if (!picked) return;
+  working(async () => {
+    try {
+      await setOwnFont(picked, picked.name);
+    } catch {
+      throw new Error('Hindi mabasa ang font na ito. Subukan ang TTF, OTF o WOFF2.');
+    }
+    await keep('font', picked);
+    scheduleSave();
+    status('Naidagdag ang font mo.');
+  });
+});
+
 /* ---------- texts ---------- */
 
 function renderTexts() {
@@ -940,12 +1306,18 @@ $('addText').addEventListener('click', () => {
   input.select();
 });
 
-/* ---------- logo ---------- */
-
-async function setLogo(blob, name) {
+// Reads an image file; throws when it is not an image.
+async function pictureOf(blob) {
   const image = new Image();
   image.src = URL.createObjectURL(blob);
   await image.decode();
+  return image;
+}
+
+/* ---------- logo ---------- */
+
+async function setLogo(blob, name) {
+  const image = await pictureOf(blob);
   logo = { image, name };
   $('logoName').textContent = name;
   $('logoInfo').hidden = false;
@@ -1281,6 +1653,7 @@ async function exportFast() {
       sources,
       voice,
       music,
+      sounds: mixedSounds(),
       talk: talking(),
       levels: Object.fromEntries(LEVELS.map((id) => [id, level(id)])),
       canvas: surface,
@@ -1333,6 +1706,14 @@ $('export').addEventListener('click', async () => {
   clearDownload();
   player.pause();
   status('Inihahanda ang export…');
+  try {
+    await loadFont($('font').value);
+    if (clips.some((c) => c.cut === 'person')) await loadPerson();
+  } catch (error) {
+    console.warn(error);
+    setBusy(false);
+    return status('Hindi makuha ang AI para sa background. I-check ang internet at subukan ulit.', true);
+  }
   if (await exportFast()) return setBusy(false);
   if (!window.MediaRecorder || !canvas.captureStream) {
     setBusy(false);

@@ -166,13 +166,15 @@ export class Player extends EventTarget {
     const elapsed = this.time - start;
     const shared = {
       clip,
+      index: this.index,
+      previous: this.clips[this.index - 1]?.id,
       elapsed,
       left: lengthOf(clip) - elapsed,
       first: this.index === 0,
       last: this.index === this.clips.length - 1,
     };
-    if (clip.kind === 'image') return { el: source.image, w: source.w, h: source.h, zoom: 1 + 0.08 * (elapsed / lengthOf(clip)), ...shared };
+    if (clip.kind === 'image') return { el: source.image, stamp: 0, w: source.w, h: source.h, zoom: 1 + 0.08 * (elapsed / lengthOf(clip)), ...shared };
     const el = this.live.get(clip.id)?.el;
-    return el && el.readyState >= 2 ? { el, w: el.videoWidth, h: el.videoHeight, zoom: 1, ...shared } : null;
+    return el && el.readyState >= 2 ? { el, stamp: el.currentTime, w: el.videoWidth, h: el.videoHeight, zoom: 1, ...shared } : null;
   }
 }

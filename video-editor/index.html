@@ -10,7 +10,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffd73c'/%3E%3Cpath d='M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z' fill='%2315181b'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;900&family=Bangers&family=Poppins:wght@800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;900&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -109,23 +109,67 @@
               <input id="clipVolume" type="range" min="0" max="200" step="5" value="100"></label>
           </section>
           <section>
-            <h2>Kuha ng clip</h2>
-            <label>Zoom <input id="clipZoom" type="range" min="100" max="300" value="100"></label>
+            <h2>Galaw at keyframe</h2>
+            <label>Handang galaw
+              <select id="move"><option value="">Pumili…</option><option value="zoomIn">Dahan-dahang zoom in</option><option value="zoomOut">Dahan-dahang zoom out</option><option value="panLeft">Pan pakaliwa</option><option value="panRight">Pan pakanan</option><option value="popIn">Biglang litaw</option><option value="spinIn">Ikot papasok</option><option value="fadeInOut">Fade in at fade out</option><option value="pulse">Pintig</option><option value="shake">Yanig</option></select>
+            </label>
+            <label>Zoom <input id="clipZoom" type="range" min="20" max="300" value="100"></label>
             <label>Pakaliwa o pakanan <input id="clipX" type="range" min="-100" max="100" value="0"></label>
             <label>Pataas o pababa <input id="clipY" type="range" min="-100" max="100" value="0"></label>
+            <label>Anggulo <input id="clipAngle" type="range" min="-180" max="180" value="0"></label>
+            <label>Linaw <input id="clipOpacity" type="range" min="0" max="100" value="100"></label>
             <div class="actions">
-              <button id="rotate" type="button">Ikutin</button>
+              <button id="addKey" type="button">◆ Maglagay ng keyframe</button>
+              <button id="prevKey" type="button" aria-label="Nakaraang keyframe">◀◆</button>
+              <button id="nextKey" type="button" aria-label="Susunod na keyframe">◆▶</button>
+              <button id="removeKey" type="button">Burahin ang keyframe</button>
+              <button id="clearKeys" type="button">Burahin lahat</button>
+              <button id="rotate" type="button">Ikutin nang 90°</button>
               <button id="flip" type="button">Baligtarin</button>
               <button id="resetLook" type="button">Ibalik sa dati</button>
             </div>
+            <p class="hint">Maglagay ng keyframe, lumipat sa ibang oras, tapos galawin ang mga slider. Kusang gagalaw ang clip sa pagitan ng mga ito.</p>
+          </section>
+          <section>
+            <h2>Mask</h2>
+            <label>Hugis
+              <select id="mask"><option value="none">Wala</option><option value="circle">Bilog</option><option value="square">Parisukat</option><option value="rounded">Bilugang kanto</option><option value="heart">Puso</option><option value="star">Bituin</option><option value="diamond">Diyamante</option><option value="triangle">Tatsulok</option><option value="hexagon">Heksagono</option><option value="wide">Pahalang na guhit</option><option value="tall">Patayong guhit</option></select>
+            </label>
+            <div id="maskOptions" hidden>
+              <label>Laki ng mask <input id="maskSize" type="range" min="10" max="150" value="80"></label>
+              <label>Lambot ng gilid <input id="maskSoft" type="range" min="0" max="100" value="0"></label>
+            </div>
+          </section>
+          <section>
+            <h2>Background ng clip</h2>
+            <label>Tanggalin ang background
+              <select id="cut"><option value="none">Huwag</option><option value="person">Tao lang ang itira (AI)</option><option value="green">Tanggalin ang isang kulay (green screen)</option></select>
+            </label>
+            <div id="greenOptions" hidden>
+              <label>Kulay na tatanggalin <input id="keyColor" type="color" value="#00ff00"></label>
+              <label>Lawak ng kulay <input id="keyRange" type="range" min="10" max="140" value="60"></label>
+            </div>
+            <label>Ipapalit sa likod
+              <select id="fill"><option value="black">Itim</option><option value="blur">Malabong video</option><option value="color">Isang kulay</option><option value="image">Larawan</option></select>
+            </label>
+            <label id="fillColorField" hidden>Kulay ng background <input id="fillColor" type="color" value="#5b2be0"></label>
+            <button id="uploadBackdrop" type="button">Pumili ng larawan sa likod</button>
+            <input id="backdropFile" type="file" accept="image/*" hidden>
+            <p class="hint">Sa device mo ginagawa ang pagtanggal. Pinakamalinis kapag maliwanag at malinaw ang tao.</p>
           </section>
           <section>
             <h2>Buong video</h2>
             <label>Transition sa pagitan ng mga clip
-              <select id="transition" data-save><option value="none">Wala</option><option value="fade">Dumilim</option><option value="flash">Puting flash</option><option value="zoom">Zoom</option><option value="slide">Slide</option></select>
+              <select id="transition" data-save></select>
             </label>
+            <label>Tagal ng transition <input id="transitionSeconds" data-save type="range" min="0.2" max="1.5" step="0.1" value="0.5"></label>
+            <label>Transition papasok sa clip na ito <select id="clipTransition"></select></label>
             <button id="autoCut" type="button">Tanggalin ang mga patlang</button>
             <p class="hint">Pinuputol ang mga bahaging tahimik nang higit sa 0.6 segundo. Hindi ito gagana kung may musika na sa video.</p>
+            <label>Bawat clip ay tatagal ng
+              <select id="beats"><option value="1">1 beat</option><option value="2">2 beat</option><option value="4" selected>4 beat</option><option value="8">8 beat</option></select>
+            </label>
+            <button id="beatCut" type="button">I-cut ayon sa beat ng musika</button>
           </section>
         </fieldset>
       </div>
@@ -169,22 +213,23 @@
         <fieldset class="tools">
           <section>
             <h2>Estilo ng captions</h2>
-            <div class="styles" id="styles" role="group" aria-label="Estilo ng captions">
-              <button type="button" data-style="classic"><b class="s-classic">Ito <i>ang</i></b>Classic</button>
-              <button type="button" data-style="pop"><b class="s-pop">Ito <i>ang</i></b>Pop</button>
-              <button type="button" data-style="pill"><b class="s-pill">Ito <i>ang</i></b>Pill</button>
-              <button type="button" data-style="box"><b class="s-box">Ito <i>ang</i></b>Box</button>
-              <button type="button" data-style="clean"><b class="s-clean">Ito ang</b>Simple</button>
+            <div class="row">
+              <label>Disenyo <select id="styleDesign"><option value="">Lahat</option></select></label>
+              <label>Kulay <select id="stylePalette"><option value="">Lahat</option></select></label>
             </div>
+            <p class="hint" id="styleCount" role="status"></p>
+            <div class="styles" id="styles" role="group" aria-label="Estilo ng captions" tabindex="0"></div>
             <div class="row">
               <label>Font
-                <select id="font" data-save><option>Archivo</option><option>Poppins</option><option>Anton</option><option>Bangers</option></select>
+                <select id="font" data-save></select>
               </label>
               <label>Salita bawat caption
                 <select id="max" data-save><option>2</option><option>3</option><option selected>4</option><option>6</option></select>
               </label>
             </div>
-            <label>Laki <input id="size" data-save type="range" min="4" max="13" step="0.5" value="8"></label>
+            <button id="uploadFont" type="button">Gamitin ang sariling font</button>
+            <input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2,font/*" hidden>
+            <label class="gap">Laki <input id="size" data-save type="range" min="4" max="13" step="0.5" value="8"></label>
             <label>Taas o baba <input id="position" data-save type="range" min="10" max="95" value="77"></label>
             <div class="row">
               <label>Kulay ng text <input id="color" data-save type="color" value="#ffffff"></label>
@@ -212,9 +257,20 @@
                   <option value="warm">Mainit</option>
                   <option value="cool">Malamig</option>
                   <option value="mono">Black and white</option>
+                  <option value="noir">Noir</option>
+                  <option value="sepia">Lumang litrato</option>
+                  <option value="faded">Kupas</option>
+                  <option value="dream">Panaginip</option>
+                  <option value="sunset">Takipsilim</option>
+                  <option value="night">Gabi</option>
+                  <option value="punch">Matapang</option>
+                  <option value="negative">Negatibo</option>
                 </select>
               </label>
             </div>
+            <label>Effect
+              <select id="effect" data-save><option value="none">Wala</option><option value="vignette">Madilim na gilid</option><option value="cinema">Itim na guhit (sine)</option><option value="scan">Lumang TV</option><option value="grain">Butil ng pelikula</option><option value="light">Tagas ng ilaw</option></select>
+            </label>
             <div id="tones">
               <label>Liwanag <input id="brightness" data-save type="range" min="50" max="150" value="100"></label>
               <label>Contrast <input id="contrast" data-save type="range" min="50" max="150" value="100"></label>
@@ -309,6 +365,23 @@
               <label class="check"><input id="duck" data-save type="checkbox" checked> Hinaan kapag may nagsasalita</label>
               <button id="removeMusic" type="button">Alisin ang musika</button>
             </div>
+          </section>
+          <section>
+            <h2>Sound effects</h2>
+            <div class="row">
+              <label>Uri <select id="sfxGroup"><option value="">Lahat</option></select></label>
+              <label>Hanapin <input id="sfxSearch" type="search" placeholder="Hal. boom"></label>
+            </div>
+            <p class="hint" id="sfxCount" role="status"></p>
+            <ul id="sfxList" aria-label="Mga sound effect" tabindex="0"></ul>
+            <div class="actions">
+              <button id="uploadSfx" type="button">Sariling tunog</button>
+              <input id="sfxFile" type="file" accept="audio/*" hidden>
+              <button id="sfxOnCuts" type="button">Lagyan ng whoosh ang bawat cut</button>
+            </div>
+            <label class="gap">Lakas ng lahat ng effect <output id="sfxVolumeText">100%</output>
+              <input id="sfxVolume" type="range" min="0" max="200" step="5" value="100"></label>
+            <ol id="sounds"></ol>
           </section>
           <section>
             <h2>Tunog ng mga clip</h2>
