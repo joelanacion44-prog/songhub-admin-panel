@@ -77,3 +77,4 @@ Sa `box.html` nagpapadala ng video sa pribadong Vercel Blob storage (`BLOB_READ_
 - **Palaruan** (`games.js`): basketball, badminton at table tennis ng mga bot na walang gawain.
 - **Setup** (`setup.html`): pag-install sa phone at computer, at pag-connect kay Claude. Kapag may `ANTHROPIC_API_KEY`, diretso kay Claude ang mga tanong; kung wala o hindi ito gumana, sa Groq.
 - **Video Studio** (`studio.js`): upload sa opisina. Pinapatakbo nito ang tunay na editor sa likod ng page, o ipinapadala ang video sa 24/7. Puwedeng maraming clip, may istilo at sukat, at puwedeng ipabago ang tapos na video.
+- **AI Video** (`generator.js`, `api/_plugins.js`): gumagawa ng mga eksena, nagpapagawa ng clip sa Agnes AI o sa ibang site, at ipinapasa sa Video Editor bot. Tinatanggap ng `sw.js` ang mga video na ni-share sa naka-install na app.

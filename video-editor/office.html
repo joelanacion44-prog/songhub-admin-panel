@@ -43,6 +43,7 @@
           <h4>Mag-upload ng video</h4>
           <p>Ang Video Editor bot ang mag-e-edit. Ang Export bot ang maghahanda ng tapos na file.</p>
           <button id="pickVideo" class="primary" type="button">Pumili ng video</button>
+          <button id="openGen" type="button">Gumawa ng AI video</button>
         </div>
         <div id="screenPlan" hidden>
           <h4 id="videoName"></h4>
@@ -63,6 +64,39 @@
           <p id="nightNote"></p>
           <button id="otherVideo" class="quiet" type="button">Ibang video</button>
         </div>
+        <div id="screenGen" hidden>
+          <h4>Gumawa ng AI video</h4>
+          <label>Ideya ng video <textarea id="genIdea" rows="3" maxlength="500" placeholder="Hal. Batang mangingisda na nakahuli ng higanteng isda sa bagyo"></textarea></label>
+          <label>Plugin <select id="genPlugin"></select></label>
+          <p id="genAbout"></p>
+          <div id="genKeyPart">
+            <label>API key ng Agnes AI <input id="genKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+            <p><a id="genKeySite" target="_blank" rel="noopener">Gumawa ng key sa Agnes AI</a>. Sa device na ito lang naka-save ang key.</p>
+          </div>
+          <button id="genKeyChange" class="quiet" type="button" hidden>Palitan ang API key</button>
+          <div class="pair">
+            <label>Haba <select id="genSeconds"><option value="15">15 segundo</option><option value="30">30 segundo</option><option value="60">1 minuto</option></select></label>
+            <label>Sukat <select id="genShape"><option value="9:16">TikTok, Reels</option><option value="16:9">YouTube</option><option value="1:1">Parisukat</option></select></label>
+          </div>
+          <label>Wika <select id="genLanguage"><option value="tl">Tagalog</option><option value="en">English</option></select></label>
+          <label class="check"><input id="genAuto" type="checkbox" checked> I-edit agad kapag kumpleto</label>
+          <label class="check"><input id="genKeep" type="checkbox"> I-download din ang bawat clip</label>
+          <button id="genStart" class="primary" type="button">Simulan</button>
+          <button id="genBack" class="quiet" type="button">Bumalik</button>
+        </div>
+        <div id="screenShots" hidden>
+          <h4 id="shotsTitle"></h4>
+          <progress id="shotsPart" max="1" value="0" aria-label="Mga clip na handa"></progress>
+          <p id="shotsNote"></p>
+          <ol id="shots"></ol>
+          <button id="shotsEdit" class="primary" type="button">I-edit na</button>
+          <button id="shotsGo" type="button">Ituloy</button>
+          <button id="shotsPick" type="button">Kunin sa file manager</button>
+          <button id="shotsFolder" type="button">Bantayan ang folder ng downloads</button>
+          <p id="shotsShare">Kung naka-install ang app, puwede ring pindutin ang Share sa Gallery at piliin ang Video Editor.</p>
+          <div class="pair"><button id="shotsNew" type="button">Bagong ideya</button><button id="shotsBack" type="button">Mag-upload</button></div>
+          <input id="shotsFile" type="file" accept="video/*" multiple hidden>
+        </div>
         <div id="screenWork" hidden>
           <h4 id="workText"></h4>
           <progress id="workPart" max="1" value="0" aria-label="Progreso ng edit"></progress>
@@ -77,6 +111,7 @@
           <button id="shareVideo" type="button" hidden>I-share sa ibang app</button>
           <div class="pair"><a id="getThumb" class="button">Thumbnail</a><button id="getPost" type="button">Kopya ng title</button></div>
           <div class="pair"><a class="button" href="./#bot=edit">Ayusin sa Editor</a><button id="newVideo" type="button">Bagong video</button></div>
+          <button id="openGen2" type="button">Gumawa ng AI video</button>
           <div id="reviseBox">
             <label>May gusto ka bang baguhin? <textarea id="videoWish" rows="2" maxlength="1000" placeholder="Hal. Lakihan ang captions at gawing masaya ang musika"></textarea></label>
             <button id="reviseVideo" type="button">Ipabago sa mga bot</button>

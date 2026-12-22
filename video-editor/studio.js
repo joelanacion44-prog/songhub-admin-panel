@@ -53,14 +53,24 @@ const SAVED = 900; // ms; the editor saves the project a moment after the last c
 
 // onStep({ bots, text, detail, part }) is called whenever something changes.
 // Returns { video, name, thumbnail, post, simple, silent }; without speech there is no post text.
-export const editVideo = (list, { password, music, texts, cut, look, aspect }, onStep, signal) => backstage(signal, async (page, $, until) => {
+// story: { scenes, shape }, clips made by AI with their lines; they become captions.
+export const editVideo = (list, { password, music, texts, cut, look, aspect, story }, onStep, signal) => backstage(signal, async (page, $, until) => {
   onStep({ bots: ['editor'], text: list.length > 1 ? 'Binubuksan ang mga clip' : 'Binubuksan ang video', part: 0 });
   const view = page.defaultView;
-  const files = new view.DataTransfer();
-  list.forEach((file) => files.items.add(file));
-  $('file').files = files.files;
-  $('file').dispatchEvent(new view.Event('change'));
-  await until(() => idle(page));
+  if (story) {
+    page.querySelector('[data-story]').click();
+    await until(() => $('story').open && !$('storyDone').disabled);
+    $('storyDone').click();
+  } else {
+    const files = new view.DataTransfer();
+    list.forEach((file) => files.items.add(file));
+    $('file').files = files.files;
+    $('file').dispatchEvent(new view.Event('change'));
+  }
+  await until(() => {
+    if (story && $('storyStatus').classList.contains('bad')) throw new Error($('storyStatus').textContent);
+    return idle(page);
+  });
 
   const values = { password, aspect, flowLook: look, flowCut: cut, flowCaptions: true, flowEffects: true, flowThumbnail: true, flowExport: true, flowTranslate: '', flowPost: texts, flowMusic: music };
   for (const [id, value] of Object.entries(values)) {

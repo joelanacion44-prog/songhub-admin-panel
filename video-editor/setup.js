@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const PASSWORD = 'editor-password'; // the same place as the other pages use
 
+navigator.serviceWorker?.register('sw.js', { type: 'module' }).catch((error) => console.warn(error)); // lets the installed app receive shared videos
 let offer = null;
 addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();

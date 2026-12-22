@@ -23,9 +23,11 @@ async function run(mode, action) {
 
 export const read = (key) => run('readonly', (s) => s.get(key));
 export const write = (key, value) => run('readwrite', (s) => s.put(value, key));
-// Without a key: everything of the project. The AI story is kept, because its pictures and videos cost credit.
+// Without a key: everything of the project. The AI story and the AI clips are kept, because they cost credit or a long wait.
+const KEPT = ['gen', 'story', 'storyKeep']; // sorted
 export const erase = (key) => run('readwrite', (s) => {
   if (key) return s.delete(key);
-  s.delete(IDBKeyRange.upperBound('story', true));
-  return s.delete(IDBKeyRange.lowerBound('story', true));
+  s.delete(IDBKeyRange.upperBound(KEPT[0], true));
+  KEPT.slice(1).forEach((next, i) => s.delete(IDBKeyRange.bound(KEPT[i], next, true, true)));
+  return s.delete(IDBKeyRange.lowerBound(KEPT.at(-1), true));
 });

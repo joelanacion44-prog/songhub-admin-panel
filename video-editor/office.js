@@ -3,6 +3,7 @@ import { BOTS as WRITERS, EDITOR_BOTS } from './bots.js';
 import { robot } from './crew.js';
 import { createOffice } from './floor.js';
 import { COURTS } from './games.js';
+import { createGenerator } from './generator.js';
 import { PLATFORMS, postFor } from './seo.js';
 import { addPost, calendarFile, calendarLink, fieldTime, isDone, loadPosts, savePosts, soon } from './schedule.js';
 import * as store from './store.js';
@@ -93,6 +94,7 @@ async function askBot(values) {
   const { error } = await response.json().catch(() => ({}));
   throw Object.assign(new Error(error || `Nagka-error ang server (${response.status}).`), { status: response.status });
 }
+let generator; // the AI Video bot, made below
 const working = new Map(); // bot -> what its bubble says
 const stamp = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 async function answer(bot, task, video, earlier) {
@@ -307,16 +309,16 @@ let cloud = 'Nag-e-edit kahit patay ang phone. Dito ipinapadala ang video.';
 // Everyone in the office: id -> [id, name, about, href, done, alert]
 let crew = new Map();
 const EDITING = ['edit', 'caption', 'revise', 'broll', 'music', 'sfx', 'translate'];
-const OTHERS = { manager: 'Manager', posting: 'Posting', night: '24/7', editor: 'Video Editor', export: 'Export' };
+const OTHERS = { manager: 'Manager', posting: 'Posting', night: '24/7', editor: 'Video Editor', export: 'Export', gen: 'AI Video' };
 const nameOf = (id) => OTHERS[id] || (BOTS[id]?.name || EDITOR_BOTS[id][0]).replace(/ bot$/, '');
 const floor = createOffice($('floor'), [
-  { kind: 'studio', name: 'Video Studio', bots: [['editor', 'Video Editor'], ['export', 'Export']] },
+  { kind: 'studio', name: 'Video Studio', bots: ['gen', 'editor', 'export'].map((id) => [id, nameOf(id)]) },
   { kind: 'desks', name: 'Mga mesa', bots: ['manager', ...Object.keys(WRITERS), ...EDITING, 'seo', 'schedule', 'posting', 'night'].map((id) => [id, nameOf(id)]) },
   { kind: 'rest', name: 'Pahingahan', bots: [] },
   ...COURTS.map(({ kind, name }) => ({ kind, name, bots: [] })),
 ], (id) => {
   if (id === 'manager') return $('goal').focus();
-  if (id === 'editor' || id === 'export') return tapStudio(id);
+  if (id === 'gen' || id === 'editor' || id === 'export') return tapStudio(id);
   if (Object.hasOwn(BOTS, id)) return openDesk(id);
   const [, name, about, href] = crew.get(id);
   $('whoBot').innerHTML = robot(id);
@@ -343,6 +345,7 @@ function showFloor() {
     const finished = !$('screenDone').hidden;
     floor.set(id, working.has(id) ? 'working' : finished ? 'ready' : id === 'editor' && !$('screenPlan').hidden ? 'todo' : '', working.get(id));
   }
+  floor.set('gen', working.has('gen') ? 'working' : generator?.active() ? 'todo' : '', working.get('gen'));
   floor.set('manager', working.has('manager') ? 'working' : office.plan.length ? 'ready' : '', working.get('manager'));
   for (const [id, , , , done, alert] of crew.values()) {
     const task = office.plan.find((s) => s.bot === id)?.task;
@@ -380,7 +383,7 @@ setInterval(renderSign, 15000);
 /* ---------- video studio ---------- */
 
 document.querySelector('.studio .seats').append($('screen'));
-const PARTS = ['screenStart', 'screenPlan', 'screenWork', 'screenDone'];
+const PARTS = ['screenStart', 'screenGen', 'screenShots', 'screenPlan', 'screenWork', 'screenDone'];
 function showScreen(part, error = '') {
   for (const id of PARTS) $(id).hidden = id !== part;
   $('screenError').hidden = !error;
@@ -431,6 +434,7 @@ $('videoFile').addEventListener('change', () => { chooseVideo([...$('videoFile')
 $('screen').addEventListener('dragover', (e) => e.preventDefault());
 $('screen').addEventListener('drop', (e) => { e.preventDefault(); chooseVideo([...e.dataTransfer.files], !$('screenPlan').hidden); });
 function tapStudio(id) {
+  if (id === 'gen' && !stopEdit) generator.open();
   $('screen').scrollIntoView({ block: 'center', behavior: 'smooth' });
   if (id === 'editor' && !stopEdit && $('screenPlan').hidden) pickFiles(false);
   else if (id === 'export') status($('screenDone').hidden ? 'Wala pang tapos na video. Mag-upload muna.' : 'Handa na ang video. Pindutin ang I-download.');
@@ -510,27 +514,81 @@ async function onScreen(work) {
 }
 const keepResult = () => store.write('result', result).catch(() => {}); // still here after the page is closed
 
-$('editNow').addEventListener('click', async () => {
+$('editNow').addEventListener('click', () => {
+  editChosen();
+});
+// made: { scenes, shape } from the AI Video bot, in place of the chosen files.
+async function editChosen(made) {
   if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
   if (has && !confirm('Papalitan nito ang project na naka-save sa Editor. Ituloy?')) return undefined;
   if (!await passwordReady()) return undefined;
   let next;
+  const old = made && await store.read('story').catch(() => null); // the story the user was writing in the editor
   const problem = await onScreen(async (onStep, signal) => {
     await store.erase();
-    next = await editVideo(chosen, {
-      password: sessionStorage.getItem(PASSWORD), music: $('videoMusic').value, texts: $('videoTexts').value, cut: $('videoCut').checked, look: $('videoLook').value, aspect: $('videoSize').value,
-    }, onStep, signal);
+    const password = sessionStorage.getItem(PASSWORD);
+    if (made) {
+      if (old) await store.write('storyKeep', old);
+      await store.write('story', { by: '', why: 'none', shape: made.shape, style: 'film', voice: 'babae', scenes: made.scenes.map((s, i) => ({ id: `ai${i}`, ...s, job: null })) });
+    }
+    next = await editVideo(chosen, made
+      ? { password, music: 'ai', texts: $('genLanguage').value, cut: false, look: '', aspect: made.shape, story: made }
+      : { password, music: $('videoMusic').value, texts: $('videoTexts').value, cut: $('videoCut').checked, look: $('videoLook').value, aspect: $('videoSize').value }, onStep, signal);
   });
-  if (problem) showScreen('screenPlan', problem);
-  else {
+  if (made) {
+    await returnStory(old);
+    await generator.ended(!problem);
+  }
+  if (problem) {
+    if (made) generator.open();
+    showScreen(made ? 'screenShots' : 'screenPlan', problem);
+  } else {
     older = null;
     showResult({ ...next, sources: sourcesOf(project) });
     keepResult();
-    note('export', `Natapos ang video: ${chosen[0].name}${chosen.length > 1 ? ` at ${chosen.length - 1} pang clip` : ''}`);
+    note('export', `Natapos ang video: ${made ? `${made.scenes.length} AI clip` : `${chosen[0].name}${chosen.length > 1 ? ` at ${chosen.length - 1} pang clip` : ''}`}`);
   }
   render();
   return undefined;
+}
+async function returnStory(old) {
+  await (old ? store.write('story', old) : store.erase('story')).catch(() => {});
+  await store.erase('storyKeep').catch(() => {});
+}
+
+/* ---------- AI video bot ---------- */
+
+generator = createGenerator({
+  $, make, status, ready: passwordReady, show: showScreen, note: (text) => note('gen', text), isBusy: () => busy || Boolean(stopEdit),
+  working: (words) => { if (words) working.set('gen', words); else working.delete('gen'); showFloor(); },
+  edit: (scenes, shape) => editChosen({ scenes, shape }),
+  async ask(path, body, headers = {}) {
+    const response = await fetch(`api/${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD) || ''), ...headers },
+      body: JSON.stringify(body),
+    }).catch(() => { throw new Error('Hindi maabot ang server. I-check ang internet.'); });
+    if (response.ok) return response;
+    if (response.status === 401) sessionStorage.removeItem(PASSWORD);
+    const { error } = await response.json().catch(() => ({}));
+    throw Object.assign(new Error(error || `Nagka-error ang server (${response.status}).`), { status: response.status });
+  },
 });
+for (const id of ['openGen', 'openGen2']) $(id).addEventListener('click', () => generator.open());
+for (const id of ['genBack', 'shotsBack']) $(id).addEventListener('click', () => showScreen(result ? 'screenDone' : 'screenStart'));
+
+// Videos shared to the installed app: clips the AI Video bot waits for, or a new edit.
+async function takeShared() {
+  const files = await store.read('shared').catch(() => null);
+  if (!files?.length) return false;
+  await store.erase('shared');
+  if (generator.wants()) await generator.receive(files);
+  else chooseVideo(files);
+  $('screen').scrollIntoView({ block: 'center' });
+  return true;
+}
+navigator.serviceWorker?.register('sw.js', { type: 'module' }).catch((error) => console.warn(error));
+addEventListener('hashchange', () => { if (location.hash === '#shared') takeShared(); });
 $('reviseVideo').addEventListener('click', async () => {
   const wish = $('videoWish').value.trim();
   if (!wish) return status('Isulat muna kung ano ang gusto mong baguhin.', true);
@@ -750,4 +808,11 @@ async function refreshNight() {
   renderBots();
 }
 refreshNight();
-store.read('result').then((saved) => { if (saved?.video && !chosen.length) showResult(saved); }).catch(() => {});
+const kept = await store.read('storyKeep').catch(() => null);
+if (kept) await returnStory(kept); // the page was closed in the middle of an edit
+const unfinished = await generator.restore();
+if (!await takeShared()) {
+  const saved = await store.read('result').catch(() => null);
+  if (unfinished) generator.open();
+  else if (saved?.video && !chosen.length) showResult(saved);
+}

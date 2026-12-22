@@ -1,5 +1,6 @@
 import { experimental_getVideoStatus as videoStatus, experimental_startVideo as startVideo } from 'ai';
 import { connect, explain } from './_gateway.js';
+import { agnes } from './_plugins.js';
 import { denied, fail } from './_shared.js';
 
 const MODEL = 'klingai/kling-4.0-flash';
@@ -9,7 +10,9 @@ export async function POST(request) {
   const refusal = denied(request);
   if (refusal) return refusal;
 
-  const { job, image, motion, seconds, shape } = await request.json().catch(() => ({})) ?? {};
+  const body = await request.json().catch(() => ({})) ?? {};
+  if (body.plugin === 'agnes') return agnes(request, body);
+  const { job, image, motion, seconds, shape } = body;
   const starting = job === undefined;
   if (starting && (typeof image !== 'string' || !/^[A-Za-z0-9+/]+=*$/.test(image) || image.length > 280000
     || typeof motion !== 'string' || motion.length > 300 || !Number.isInteger(seconds) || seconds < 3 || seconds > 10
