@@ -1,4 +1,6 @@
 // Page for the unattended editor: sends videos to private storage and shows the results.
+import { upload } from './studio.js';
+
 const $ = (id) => document.getElementById(id);
 const KEY = 'editor-password'; // shared with the editor page, for this tab only
 
@@ -96,16 +98,6 @@ async function refresh() {
   $('jobs').replaceChildren(...jobs.map(row));
   if (!jobs.length) $('jobs').textContent = 'Wala pang video.';
 }
-
-// XMLHttpRequest, because fetch cannot report how much was sent.
-const upload = (url, file, onProgress) => new Promise((resolve, reject) => {
-  const request = new XMLHttpRequest();
-  request.open('PUT', url);
-  request.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
-  request.onload = () => (request.status < 300 ? resolve() : reject(new Error(`Hindi natanggap ang video (${request.status}). Subukan ulit.`)));
-  request.onerror = () => reject(new Error('Naputol ang pagpapadala. I-check ang internet at subukan ulit.'));
-  request.send(file);
-});
 
 let sending = false;
 addEventListener('beforeunload', (e) => { if (sending) e.preventDefault(); });

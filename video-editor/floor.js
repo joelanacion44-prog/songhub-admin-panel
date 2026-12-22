@@ -197,7 +197,7 @@ export function createOffice(root, rooms, pick, won) {
     return chance < 0.7 && guests.size < SPOTS.length ? rest() : visit();
   }
   async function visit() {
-    const idle = [...seats.values()].filter(free);
+    const idle = [...seats.values()].filter((o) => free(o) && !o.seat.closest('.studio')); // the big screen is in the way there
     const s = any(idle);
     const next = idle.filter((o) => o !== s && o.seat.parentNode === s.seat.parentNode && o.seat.offsetTop === s.seat.offsetTop);
     if (!next.length) return;

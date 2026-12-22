@@ -6,6 +6,7 @@ import { COURTS } from './games.js';
 import { PLATFORMS, postFor } from './seo.js';
 import { addPost, calendarFile, calendarLink, fieldTime, isDone, loadPosts, savePosts, soon } from './schedule.js';
 import * as store from './store.js';
+import { editVideo, upload } from './studio.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
@@ -28,11 +29,18 @@ const READ_ASKS = {
   broll: 'Pumili ng 3 hanggang 6 na lugar sa video kung saan makakatulong ang ibang larawan o video (B-roll). Para sa bawat isa: ang segundo kung kailan lalabas, gaano katagal (2 hanggang 4 segundo), ano ang ipapakita, at 2 hanggang 4 na English na salitang hahanapin sa Pexels.',
   seo: 'Ihanda ang video na ito para sa search sa social media: 6 hanggang 10 keyword, 3 title na 25 hanggang 70 letra, tig-isang maikling caption para sa YouTube, TikTok, Facebook at Instagram, at 6 na hashtag.',
 };
-const project = await store.read('project').catch(() => null);
-const has = Boolean(project?.clips?.length);
-$('project').textContent = has
-  ? `Kasalukuyang project: ${project.clips.length} clip, ${project.captions?.length || 0} caption.`
-  : 'Wala pang project. Maglagay muna ng video sa Editor.';
+let project = null; // the project in the editor
+let has = false;
+let transcript = '';
+async function loadProject() {
+  project = await store.read('project').catch(() => null);
+  has = Boolean(project?.clips?.length);
+  transcript = (project?.captions || []).filter((c) => c.length).map((c) => `${c[0].start.toFixed(1)} ${c.map((w) => w.word).join(' ')}`).join('\n').slice(0, 7000);
+  $('project').textContent = has
+    ? `Kasalukuyang project: ${project.clips.length} clip, ${project.captions?.length || 0} caption.`
+    : 'Wala pang project. Mag-upload ng video sa Video Studio sa ibaba.';
+}
+await loadProject();
 
 const when = (time) => new Date(time).toLocaleString('fil-PH', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const open = (bot, task = '') => (has ? `./#${new URLSearchParams({ bot, ...(task && { task }) })}` : './');
@@ -48,7 +56,6 @@ function save() {
 
 /* ---------- text bots ---------- */
 
-const transcript = (project?.captions || []).filter((c) => c.length).map((c) => `${c[0].start.toFixed(1)} ${c.map((w) => w.word).join(' ')}`).join('\n').slice(0, 7000);
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const PASSWORD = 'editor-password';
 function passwordReady() {
@@ -300,8 +307,10 @@ let cloud = 'Nag-e-edit kahit patay ang phone. Dito ipinapadala ang video.';
 // Everyone in the office: id -> [id, name, about, href, done, alert]
 let crew = new Map();
 const EDITING = ['edit', 'caption', 'revise', 'broll', 'music', 'sfx', 'translate'];
-const nameOf = (id) => (BOTS[id]?.name || EDITOR_BOTS[id][0]).replace(/ bot$/, '');
+const OTHERS = { manager: 'Manager', posting: 'Posting', night: '24/7', editor: 'Video Editor', export: 'Export' };
+const nameOf = (id) => OTHERS[id] || (BOTS[id]?.name || EDITOR_BOTS[id][0]).replace(/ bot$/, '');
 const floor = createOffice($('floor'), [
+  { kind: 'studio', name: 'Video Studio', bots: [['editor', 'Video Editor'], ['export', 'Export']] },
   { kind: 'boss', name: 'Manager', bots: [['manager', 'Manager']] },
   { kind: 'write', name: 'Nagsusulat', bots: Object.keys(WRITERS).map((id) => [id, nameOf(id)]) },
   { kind: 'cut', name: 'Nag-e-edit', bots: EDITING.map((id) => [id, nameOf(id)]) },
@@ -311,6 +320,7 @@ const floor = createOffice($('floor'), [
   ...COURTS.map(({ kind, name }) => ({ kind, name, bots: [] })),
 ], (id) => {
   if (id === 'manager') return $('goal').focus();
+  if (id === 'editor' || id === 'export') return tapStudio(id);
   if (Object.hasOwn(BOTS, id)) return openDesk(id);
   const [, name, about, href] = crew.get(id);
   $('whoBot').innerHTML = robot(id);
@@ -327,12 +337,16 @@ const floor = createOffice($('floor'), [
 function renderWins() {
   const best = Object.entries(office.wins).sort((a, b) => b[1] - a[1]).slice(0, 3);
   $('wins').hidden = !best.length;
-  $('wins').textContent = `Pinakamaraming panalo sa laro: ${best.map(([id, n]) => `${{ manager: 'Manager', schedule: 'Schedule', posting: 'Posting', night: '24/7' }[id] || nameOf(id)} (${n})`).join(', ')}`;
+  $('wins').textContent = `Pinakamaraming panalo sa laro: ${best.map(([id, n]) => `${nameOf(id)} (${n})`).join(', ')}`;
 }
 renderWins();
 $('whoClose').addEventListener('click', () => $('who').close());
 $('whoOpen').addEventListener('click', () => $('who').close());
 function showFloor() {
+  for (const id of ['editor', 'export']) {
+    const finished = !$('screenDone').hidden;
+    floor.set(id, working.has(id) ? 'working' : finished ? 'ready' : id === 'editor' && !$('screenPlan').hidden ? 'todo' : '', working.get(id));
+  }
   floor.set('manager', working.has('manager') ? 'working' : office.plan.length ? 'ready' : '', working.get('manager'));
   for (const [id, , , , done, alert] of crew.values()) {
     const task = office.plan.find((s) => s.bot === id)?.task;
@@ -358,7 +372,7 @@ function renderLog() {
     const face = make('span', '', 'bot');
     face.innerHTML = robot(bot);
     const words = make('div', '');
-    words.append(make('strong', bot === 'manager' ? 'Manager' : nameOf(bot)), make('small', when(at)), make('p', text));
+    words.append(make('strong', nameOf(bot)), make('small', when(at)), make('p', text));
     li.append(face, words);
     return li;
   }));
@@ -366,6 +380,131 @@ function renderLog() {
 $('sign').value = office.sign;
 $('sign').addEventListener('change', () => { office.sign = $('sign').value.trim(); save(); });
 setInterval(renderSign, 15000);
+
+/* ---------- video studio ---------- */
+
+document.querySelector('.studio .seats').append($('screen'));
+const PARTS = ['screenStart', 'screenPlan', 'screenWork', 'screenDone'];
+function showScreen(part, error = '') {
+  for (const id of PARTS) $(id).hidden = id !== part;
+  $('screenError').hidden = !error;
+  $('screenError').textContent = error;
+  showFloor();
+}
+let chosen = null; // the uploaded file
+let stopEdit = null;
+function chooseVideo(file) {
+  if (!file || stopEdit) return;
+  if (file.type && !file.type.startsWith('video/')) return showScreen('screenStart', 'Video lang ang puwede rito.');
+  chosen = file;
+  $('videoName').textContent = file.name;
+  showScreen('screenPlan');
+}
+$('pickVideo').addEventListener('click', () => $('videoFile').click());
+$('otherVideo').addEventListener('click', () => $('videoFile').click());
+$('newVideo').addEventListener('click', () => $('videoFile').click());
+$('videoFile').addEventListener('change', () => { chooseVideo($('videoFile').files[0]); $('videoFile').value = ''; });
+$('screen').addEventListener('dragover', (e) => e.preventDefault());
+$('screen').addEventListener('drop', (e) => { e.preventDefault(); chooseVideo(e.dataTransfer.files[0]); });
+function tapStudio(id) {
+  $('screen').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (id === 'editor' && !stopEdit && $('screenPlan').hidden) $('videoFile').click();
+  else if (id === 'export') status($('screenDone').hidden ? 'Wala pang tapos na video. Mag-upload muna.' : 'Handa na ang video. Pindutin ang I-download.');
+}
+
+let urls = [];
+function showResult({ video, name, thumbnail, post, simple }) {
+  urls.forEach((u) => URL.revokeObjectURL(u));
+  urls = [video, thumbnail].map((b) => URL.createObjectURL(b));
+  $('doneVideo').src = $('getVideo').href = urls[0];
+  $('doneVideo').poster = $('getThumb').href = urls[1];
+  $('getVideo').download = name;
+  $('getThumb').download = name.replace(/(-edited)?\.\w+$/, '-thumbnail.jpg');
+  $('getPost').onclick = () => navigator.clipboard?.writeText(post).then(() => status('Nakopya ang title at hashtags.'), () => status('Hindi makopya ang title.', true));
+  $('doneNote').hidden = !simple;
+  showScreen('screenDone');
+}
+addEventListener('beforeunload', (e) => { if (stopEdit) e.preventDefault(); });
+
+$('editNow').addEventListener('click', async () => {
+  if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
+  if (has && !confirm('Papalitan nito ang project na naka-save sa Editor. Ituloy?')) return undefined;
+  if (!await passwordReady()) return undefined;
+  const control = new AbortController();
+  stopEdit = () => control.abort();
+  busy = true;
+  $('doneVideo').pause();
+  $('stopWork').hidden = false;
+  showScreen('screenWork');
+  const lock = await navigator.wakeLock?.request('screen').catch(() => null);
+  let last = [];
+  try {
+    await store.erase();
+    const result = await editVideo(chosen, {
+      password: sessionStorage.getItem(PASSWORD), music: $('videoMusic').value, texts: $('videoTexts').value, cut: $('videoCut').checked,
+    }, ({ bots, text, detail = '', part }) => {
+      $('workText').textContent = `${text}…`;
+      $('workDetail').textContent = `${detail ? `${detail}. ` : ''}Huwag isara ang page.`;
+      $('workPart').value = part;
+      if (bots.join() === last.join()) return;
+      if (last.length) floor.pass(last[0], bots[0]);
+      last.forEach((id) => working.delete(id));
+      bots.forEach((id) => working.set(id, 'Ginagawa…'));
+      last = bots;
+      showFloor();
+    }, control.signal);
+    await store.write('result', result).catch(() => {}); // still here after the page is closed
+    note('export', `Natapos ang video: ${chosen.name}`);
+    showResult(result);
+  } catch (error) {
+    showScreen('screenPlan', error.stopped ? '' : error.message);
+  }
+  last.forEach((id) => working.delete(id));
+  lock?.release().catch(() => {});
+  stopEdit = null;
+  busy = false;
+  await loadProject();
+  render();
+  return undefined;
+});
+$('stopWork').addEventListener('click', () => stopEdit?.());
+
+$('sendNight').addEventListener('click', async () => {
+  if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
+  if (!await passwordReady()) return undefined;
+  busy = true;
+  stopEdit = () => {};
+  $('stopWork').hidden = true;
+  working.set('night', 'Tinatanggap…');
+  $('workText').textContent = 'Ipinapadala sa 24/7 bot…';
+  $('workDetail').textContent = 'Iwanang bukas ang page hanggang matapos.';
+  $('workPart').value = 0;
+  showScreen('screenWork');
+  let problem = '';
+  try {
+    const { url } = await askBox({ action: 'send', name: chosen.name, size: chosen.size, spoken: 'auto', texts: $('videoTexts').value, music: $('videoMusic').value });
+    await upload(url, chosen, (part) => { $('workPart').value = part; });
+    note('night', `Tinanggap ang video: ${chosen.name}`);
+    status('Naipadala na. Puwede mo nang patayin ang phone. Nasa 24/7 page ang resulta.');
+  } catch (error) { problem = error.message; }
+  working.delete('night');
+  stopEdit = null;
+  busy = false;
+  showScreen(problem ? 'screenPlan' : 'screenStart', problem);
+  if (!problem) refreshNight();
+  return undefined;
+});
+async function askBox(values) {
+  const response = await fetch('/api/box', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD) || '') },
+    body: JSON.stringify(values),
+  }).catch(() => { throw new Error('Hindi maabot ang server. I-check ang internet.'); });
+  const result = await response.json().catch(() => ({}));
+  if (response.status === 401) sessionStorage.removeItem(PASSWORD);
+  if (!response.ok) throw new Error(result.error || `Nagka-error ang server (${response.status}).`);
+  return result;
+}
 
 function renderBots() {
   const posts = loadPosts();
@@ -496,16 +635,14 @@ renderLog();
 // A post becomes due while the page is open.
 setInterval(() => { if (!document.hidden && !$('queue').contains(document.activeElement)) render(); }, 60000);
 
-const password = sessionStorage.getItem(PASSWORD);
-if (password) {
-  fetch('/api/box', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(password) }, body: '{"action":"list"}' })
-    .then(async (r) => {
-      if (!r.ok) return;
-      const { jobs } = await r.json();
-      const count = (...names) => jobs.filter((j) => names.includes(j.status)).length;
-      nightWorks = count('working') > 0;
-      cloud = `${count('waiting', 'working')} nakapila, ${count('done')} tapos na.`;
-      renderBots();
-    })
-    .catch(() => {});
+async function refreshNight() {
+  if (!sessionStorage.getItem(PASSWORD)) return;
+  const { jobs } = await askBox({ action: 'list' }).catch(() => ({}));
+  if (!jobs) return;
+  const count = (...names) => jobs.filter((j) => names.includes(j.status)).length;
+  nightWorks = count('working') > 0;
+  cloud = `${count('waiting', 'working')} nakapila, ${count('done')} tapos na.`;
+  renderBots();
 }
+refreshNight();
+store.read('result').then((result) => { if (result?.video && !chosen) showResult(result); }).catch(() => {});

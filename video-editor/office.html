@@ -33,11 +33,46 @@
     </section>
     <section class="inner" id="building" aria-label="Opisina">
       <div class="roof">
-        <input id="sign" type="text" maxlength="28" aria-label="Pangalan ng opisina" placeholder="Pangalan ng opisina mo" autocomplete="off">
+        <input id="sign" type="text" maxlength="28" aria-label="Pangalan ng opisina" placeholder="Opisina ko" autocomplete="off">
         <p id="count" role="status"></p>
         <time id="clock"></time>
       </div>
       <div id="floor"></div>
+      <div id="screen">
+        <div id="screenStart">
+          <h4>Mag-upload ng video</h4>
+          <p>Ang Video Editor bot ang mag-e-edit. Ang Export bot ang maghahanda ng tapos na file.</p>
+          <button id="pickVideo" class="primary" type="button">Pumili ng video</button>
+        </div>
+        <div id="screenPlan" hidden>
+          <h4 id="videoName"></h4>
+          <div class="pair">
+            <label>Musika <select id="videoMusic"><option value="">Huwag</option><option value="ai">Bagay sa kuwento</option><option value="masaya">Masaya</option><option value="chill">Chill</option><option value="suspense">Suspense</option><option value="malungkot">Malungkot</option><option value="epic">Epic</option><option value="hiphop">Hip-hop</option></select></label>
+            <label>Title <select id="videoTexts"><option value="tl">Tagalog</option><option value="en">English</option></select></label>
+          </div>
+          <label class="check"><input id="videoCut" type="checkbox" checked> Alisin ang mga patlang</label>
+          <button id="editNow" class="primary" type="button">I-edit ngayon</button>
+          <p>Makikita mo ang mga bot habang gumagawa. Iwanang bukas ang page.</p>
+          <button id="sendNight" type="button">Ipadala sa 24/7</button>
+          <p>Puwedeng patayin ang phone. Gagawin ito sa susunod na oras.</p>
+          <button id="otherVideo" class="quiet" type="button">Ibang video</button>
+        </div>
+        <div id="screenWork" hidden>
+          <h4 id="workText"></h4>
+          <progress id="workPart" max="1" value="0" aria-label="Progreso ng edit"></progress>
+          <p id="workDetail"></p>
+          <button id="stopWork" type="button">Itigil</button>
+        </div>
+        <div id="screenDone" hidden>
+          <video id="doneVideo" controls playsinline preload="metadata"></video>
+          <p id="doneNote" hidden>Simple muna ang effects o title dahil ubos na ang libreng AI ngayong araw. Puwede itong ulitin mamaya.</p>
+          <a id="getVideo" class="button primary">I-download ang video</a>
+          <div class="pair"><a id="getThumb" class="button">Thumbnail</a><button id="getPost" type="button">Kopyahin ang title</button></div>
+          <div class="pair"><a class="button" href="./#bot=edit">Ayusin sa Editor</a><button id="newVideo" type="button">Bagong video</button></div>
+        </div>
+        <p id="screenError" role="alert" hidden></p>
+        <input id="videoFile" type="file" accept="video/*" hidden>
+      </div>
       <p class="hint">Pindutin ang isang bot para bigyan ng gawain o makita ang gawa niya. Umiilaw ang laptop kapag gumagawa siya. Pindutin ang Maglaro para magpalaro ng mga bot na walang gawain.</p>
       <p id="wins" class="hint" hidden></p>
     </section>

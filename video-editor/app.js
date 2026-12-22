@@ -9,7 +9,7 @@ import { createPipeline } from './pipeline.js';
 import { startPreview } from './start.js';
 import { createStory, secondsOf, timeWords } from './story.js';
 import { drawFrame, drawSample, drawThumbnail } from './draw.js';
-import { applyPlan, readableStyle } from './plan.js';
+import { applyPlan, readableStyle, simplePlan } from './plan.js';
 import { Player } from './player.js';
 import { RATE as SFX_RATE, soundName, SOUNDS, synth } from './sfx.js';
 import { CATALOG, designs, FONTS, loadFont, palettes, styleOf } from './styles.js';
@@ -2455,7 +2455,19 @@ async function makePlan() {
   if (!captions.length) throw new Error('Gumawa muna ng captions para malaman ng AI ang laman ng video.');
   status('Pinaplano ng AI ang edit…');
   const lines = captions.slice(0, 600).map((c) => ({ start: c[0].start, text: textOf(c) }));
-  plan = await (await api('edit', 'application/json', JSON.stringify({ lines, to: $('flowPost').value || 'same' }))).json();
+  const ask = async () => (await api('edit', 'application/json', JSON.stringify({ lines, to: $('flowPost').value || 'same' }))).json();
+  try {
+    plan = await ask().catch(async (error) => {
+      if (error.status !== 429) throw error;
+      status('Naabot ang limit ng libreng AI. Magpapatuloy pagkalipas ng isang minuto…');
+      await new Promise((resolve) => { setTimeout(resolve, 61000); });
+      return ask();
+    });
+  } catch (error) { // no free AI left: plain rules still make a good edit
+    if (![429, 503].includes(error.status)) throw error;
+    plan = simplePlan(lines);
+    document.documentElement.dataset.simple = '1';
+  }
   plan.thumbnail.time = captions[plan.thumbnail.line]?.[0].start ?? player.duration / 3;
 }
 
@@ -2660,6 +2672,7 @@ $('runFlow').addEventListener('click', async () => {
         if (![429, 503].includes(error.status) || !plan) throw error;
         $('postText').value = `${plan.hook || plan.thumbnail.text}\n\n${captions.slice(0, 4).map(textOf).join(' ')}`;
         $('postInfo').hidden = false;
+        document.documentElement.dataset.simple = '1';
         status('Simpleng title muna ang nilagay dahil ubos na ang libreng AI.');
       }
     }]);

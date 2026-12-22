@@ -71,6 +71,18 @@ export function applyPlan(plan, clips, captions, newId) {
   return { clips: next, sounds: sounds.sort((a, b) => a.start - b.start), moments };
 }
 
+// A plan by plain rules, for when the free AI is used up: a move about every five seconds and the first words as hook.
+export function simplePlan(lines) {
+  const moments = [];
+  for (const [line, { start }] of lines.entries()) {
+    if (start - (moments.at(-1)?.start ?? -5) < 5) continue;
+    moments.push({ line, start, move: moments.length % 2 ? 'zoomIn' : 'punch', sound: moments.length % 2 ? 'none' : 'Whoosh' });
+  }
+  const words = (line, count) => lines[line].text.split(/\s+/).slice(0, count).join(' ').replace(/[,.;:]+$/, '');
+  const line = Math.floor(lines.length / 4);
+  return { design: 'pop', palette: 'Dilaw', music: 'kuwento', hook: words(0, 6), moments: moments.map(({ start, ...m }) => m), sections: [], thumbnail: { line, text: words(line, 4) } };
+}
+
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 // Returns the wanted style, or the same design in the colour that stands out most when it would blend into the footage.

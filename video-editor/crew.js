@@ -16,6 +16,8 @@ const PROPS = {
   comment: '<path d="M7 5h30a5 5 0 0 1 5 5v16a5 5 0 0 1-5 5H21L10 41V31H7a5 5 0 0 1-5-5V10a5 5 0 0 1 5-5z" fill="#fff"/><path d="M22 26c-7-4-9-7-9-10 0-5 7-6 9-2 2-4 9-3 9 2 0 3-2 6-9 10z" fill="#ff7352"/>',
   dm: '<rect x="2" y="9" width="40" height="28" rx="4" fill="#fff"/><path d="M4 12l18 14 18-14" fill="none" stroke="#5fa6dd" stroke-width="3.500" stroke-linejoin="round"/><circle cx="39" cy="9" r="6" fill="#ff7352"/>',
   ads: '<path d="M6 17l24-12v28L6 25z" fill="#fff"/><path d="M30 5c7 3 7 25 0 28z" fill="#ff7352"/><path d="M10 26l4 14h7l-4-12z" fill="#c9c1ba"/><path d="M39 12l4-3M40 20h4M39 27l4 3" stroke="#ffd968" stroke-width="3" stroke-linecap="round"/>',
+  editor: `<rect x="0" y="14" width="31" height="25" rx="5" fill="${INK}"/><path d="M31 22l12-7v23l-12-7z" fill="#ffd968"/><circle cx="9" cy="8" r="7" fill="#fff"/><circle cx="24" cy="7" r="8" fill="#fff"/><circle cx="9" cy="8" r="2.500" fill="${INK}"/><circle cx="24" cy="7" r="3" fill="${INK}"/><circle cx="8" cy="22" r="3" fill="#ff7352"/>`,
+  export: '<path d="M3 20h38v21H3z" fill="#d79a69"/><path d="M31 20h10v21H31z" fill="#a8683f"/><path d="M3 20l5-8h28l5 8z" fill="#efc08f"/><path d="M22 0v22M14 14l8 9 8-9" fill="none" stroke="#fff" stroke-width="5.500" stroke-linecap="round" stroke-linejoin="round"/>',
   edit: `<rect x="3" y="16" width="38" height="25" rx="3" fill="#fff"/><path d="M3 16l2-11 36 6v5z" fill="${INK}"/><path d="M10 6l5 7M20 8l5 6M30 10l4 5" stroke="#fff" stroke-width="4"/><path d="M18 22l10 6-10 6z" fill="#ff7352"/>`,
   caption: `<rect x="0" y="12" width="44" height="23" rx="5" fill="${INK}"/><path d="M6 20h12M31 20h7M9 28h8M22 28h13" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M22 20h5" stroke="#ffd968" stroke-width="4" stroke-linecap="round"/>`,
   revise: `<path d="M31 3l9 9-25 25-12 4 4-12z" fill="#ffd968"/><path d="M31 3l9 9-4 4-9-9z" fill="#ffa9c0"/><path d="M7 29l8 8-12 4z" fill="#f3eee9"/><path d="M4.500 36.500l3 3L3 41z" fill="${INK}"/>`,
@@ -35,12 +37,13 @@ const EYES = {
 };
 const LOOKS = {
   manager: [BONE, 'look'], research: [RED, 'open'], repurpose: [ROSE, 'happy'], analysis: [RED, 'look'], comment: [BLUE, 'happy'], dm: [MINT, 'open'], ads: [ROSE, 'open'],
-  edit: [BLUE, 'look'], caption: [SUN, 'happy'], revise: [MINT, 'look'], broll: [BONE, 'open'], music: [ROSE, 'happy'], sfx: [RED, 'open'], translate: [MINT, 'happy'],
+  editor: [SUN, 'look'], export: [BLUE, 'happy'], edit: [BLUE, 'look'], caption: [SUN, 'happy'], revise: [MINT, 'look'], broll: [BONE, 'open'], music: [ROSE, 'happy'], sfx: [RED, 'open'], translate: [MINT, 'happy'],
   seo: [BLUE, 'open'], schedule: [SUN, 'happy'], posting: [RED, 'look'], night: [SUN, 'open'],
 };
 const HATS = {
   manager: '<path d="M60 88l-6 6 4 26h4l4-26z" fill="#ff7352"/>',
   music: `<path d="M20 52C16 6 104 6 100 52" fill="none" stroke="${INK}" stroke-width="6"/><rect x="12" y="42" width="14" height="26" rx="6" fill="${INK}"/><rect x="94" y="42" width="14" height="26" rx="6" fill="${INK}"/>`,
+  editor: '<path d="M22 34C24 8 96 8 98 34z" fill="#ff7352"/><path d="M78 15c12 4 19 10 20 19H82c1-7 0-13-4-19z" fill="#d24a2c"/><path d="M18 32h66v7H12c0-4 2-7 6-7z" fill="#d24a2c"/>',
   night: '<path d="M24 32C34 4 74 0 104 26l-6 6c-24-10-50-8-74 0z" fill="#8fd0ff"/><path d="M22 28c26-9 52-9 76 0v9c-24-9-50-9-76 0z" fill="#fff"/><circle cx="105" cy="30" r="7" fill="#fff"/>',
 };
 
