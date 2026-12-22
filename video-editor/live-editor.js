@@ -1,11 +1,13 @@
 // The live editor: the video, its timeline and nine cursors that show what the bots are changing. The project itself is in the real editor,
 // which runs out of sight (studio.js); this page draws what is in it and passes on what is asked.
-import { setText, textOf } from './captions.js';
+import { textOf } from './captions.js';
 import { robot, toneOf } from './crew.js';
 import { drawFrame } from './draw.js';
 import { EXTRA } from './effects.js';
+import { createGrab } from './grab.js';
 import { splitPost } from './graph.js';
 import { canPull, createHands, MOVES, paste, place, spanOf, take } from './hands.js';
+import { createInspector } from './inspect.js';
 import { KIT, use } from './kit.js';
 import { createTeller } from './live.js';
 import { studyVideo } from './mimic.js';
@@ -22,6 +24,7 @@ import * as store from './store.js';
 import { onLive } from './studio.js';
 import { loadFont, styleOf } from './styles.js';
 import { lengthOf, locate, remap, splitAt, startOf, totalOf } from './timeline.js';
+import { peaksOf, wave } from './wave.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -237,7 +240,7 @@ let origin = null; // the project before the bots, to try another style
 let heard = null; // { clips, captions } just after the captions were made
 let silent = false;
 const LANES = [
-  ['clips', 'Clips'], ['camera', 'Camera'], ['graphics', 'Graphics'], ['captions', 'Captions'], ['effects', 'Effects'], ['voice', 'Narrator'], ['sounds', 'Tunog'], ['music', 'Musika'],
+  ['clips', 'Clips'], ['camera', 'Camera'], ['graphics', 'Graphics'], ['overlays', 'Larawan'], ['captions', 'Captions'], ['effects', 'Effects'], ['voice', 'Narrator'], ['sounds', 'Tunog'], ['music', 'Musika'],
 ];
 const rows = new Map();
 for (const [id, name] of LANES) {
@@ -289,11 +292,14 @@ function renderTimeline() {
       const keys = (c.keys || []).filter((k) => k.t >= c.in && k.t <= c.out && (k.zoom > 1.01 || k.angle));
       if (keys.length) camera.push(bar('camera', start + (keys[0].t - c.in) / c.speed, start + (keys.at(-1).t - c.in) / c.speed + 0.15, '', c.id));
       else if (c.zoom > 1) camera.push(bar('camera', start, end, '', c.id, 'soft'));
+      const sound = c.volume > 0 && peaks.get(c.src);
+      if (sound) el.prepend(wave(sound, c.in, c.out, (end - start) * scale, 16, '#fffc'));
       if (c.speed !== 1) el.prepend(`${Number(c.speed.toFixed(1))}x`);
       return el;
     }));
     rows.get('camera').replaceChildren(...camera);
-    rows.get('graphics').replaceChildren(...texts.map((t, i) => bar('graphics', t.start, t.end, t.text.split('\n').join(' '), i, t.behind ? 'behind' : '')), ...overlays.map((o) => bar('overlays', o.start, o.end, 'Larawan', o.id)));
+    rows.get('graphics').replaceChildren(...texts.map((t, i) => bar('graphics', t.start, t.end, t.text.split('\n').join(' '), i, t.behind ? 'behind' : '')));
+    rows.get('overlays').replaceChildren(...overlays.map((o) => bar('overlays', o.start, o.end, ed.sources.get(o.src).name, o.id)));
     rows.get('captions').replaceChildren(...captions.map((c, i) => bar('captions', c[0].start, c.at(-1).end, textOf(c), i)));
     const look = [EFFECTS[ed.value('effect')], ed.value('filter') !== 'none' && 'Filter', ed.value('brightness') !== '100' && 'Liwanag'].filter(Boolean).join(', ');
     from = 0;
@@ -302,11 +308,14 @@ function renderTimeline() {
     rows.get('sounds').replaceChildren(...sounds.map((s) => bar('sounds', s.start, s.start + 0.5, s.name, s.id)));
     rows.get('voice').replaceChildren(...(ed.voice ? [bar('voice', ed.voice.start, Math.min(total, ed.voice.start + ed.voice.buffer.duration), ed.voice.name, 'voice')] : []));
     rows.get('music').replaceChildren(...(ed.music ? [bar('music', 0, total, ed.music.name, 'music')] : []));
+    for (const [lane, on] of [['voice', ed.voice], ['music', ed.music]]) if (on) waveOf(lane, on.buffer, rows.get(lane).firstChild, total);
+    for (const [lane, track] of rows) track.parentElement.classList.toggle('empty', !running && lane !== 'clips' && !track.childElementCount); // the bots need all lanes, the owner only what is used
     $('undo').disabled = Boolean(running) || !ed.canUndo;
     $('redo').disabled = Boolean(running) || !ed.canRedo;
     $('double').disabled = Boolean(running) || !chosen || !take(ed, chosen.lane, chosen.id);
     showKit();
     reader.show();
+    inspector.show();
   });
 }
 addEventListener('resize', renderTimeline);
@@ -325,6 +334,7 @@ function mirror() {
   const x = xOf(time);
   needle.style.transform = `translateX(${x}px)`;
   reader.follow(time);
+  grab.draw();
   if (playing) { const box = $('time'); if (x < box.scrollLeft + LABEL + 20 || x > box.scrollLeft + box.clientWidth - 40) box.scrollLeft = x - box.clientWidth / 2; }
 }
 requestAnimationFrame(mirror);
@@ -338,7 +348,8 @@ function spotOf(place) {
     const box = $('time');
     const x = xOf(place.time || 0);
     if (x < box.scrollLeft + LABEL || x > box.scrollLeft + box.clientWidth - 30) box.scrollLeft = x - box.clientWidth / 2;
-    const row = rows.get(place.lane).getBoundingClientRect();
+    const lane = rows.get(place.lane);
+    const row = (lane.offsetParent ? lane : rows.get('clips')).getBoundingClientRect(); // an empty lane is not shown
     return [box.getBoundingClientRect().left - home.left + x - box.scrollLeft + 4, row.top - home.top + row.height * 0.55];
   }
   const view = picture.canvas.getBoundingClientRect(); // the picture is in the middle of it, as large as it fits
@@ -416,12 +427,13 @@ async function letThemWork() {
   teller.end(result ? '' : 'Hindi natapos ang Live editor.');
   yours();
 }
-const AFTER = ['finish', 'kit', 'toKit', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
+const AFTER = ['adder', 'finish', 'kit', 'toKit', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
 function yours() { // the project is in the hands of the owner
   running = null;
   rest();
   $('stop').hidden = true;
   for (const id of AFTER) $(id).hidden = false;
+  listen();
   $('narrateCaptions').checked = !ed.captions.length;
   narrator.show();
   $('leave').hidden = false;
@@ -498,9 +510,6 @@ $('play').addEventListener('click', async () => {
 function choose(lane, id) {
   chosen = lane ? { lane, id } : null;
   $('remove').disabled = !chosen || Boolean(running) || ['effects', 'camera'].includes(lane) && id === 'all';
-  const text = lane === 'graphics' ? ed.texts[id]?.text : lane === 'captions' && ed.captions[id] ? textOf(ed.captions[id]) : null;
-  $('words').hidden = text === null || text === undefined || Boolean(running);
-  if (!$('words').hidden) $('words').value = text.split('\n').join(' | ');
   renderTimeline();
 }
 $('time').addEventListener('click', (e) => {
@@ -542,14 +551,6 @@ $('remove').addEventListener('click', () => {
   else if (lane === 'effects') ed.set(PLAIN);
   choose(null);
   say('Nabura. Mababawi ito sa Undo.');
-});
-$('words').addEventListener('change', () => {
-  const value = $('words').value.trim();
-  if (!chosen || !value) return;
-  const i = Number(chosen.id);
-  if (chosen.lane === 'graphics') ed.put({ texts: ed.texts.map((t, n) => (n === i ? { ...t, text: value.split('|').map((l) => l.trim()).join('\n') } : t)) });
-  else ed.put({ captions: ed.captions.map((c, n) => (n === i ? setText(c, value) : c)) });
-  say('Napalitan ang text.');
 });
 $('undo').addEventListener('click', () => { ed.undo(); choose(null); });
 $('redo').addEventListener('click', () => { ed.redo(); choose(null); });
@@ -609,6 +610,113 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   act();
 });
+
+/* ---------- the settings of what is chosen, and moving it on the picture ---------- */
+
+let swapping = null; // the clip that gets another file
+const inspector = createInspector({
+  root: $('inspect'), tell: say, view: () => ({ ed, desk, chosen, busy: Boolean(running) }),
+  swap(id) { swapping = id; askFile('swap'); },
+});
+$('inspectClose').addEventListener('click', () => choose(null));
+const editWords = () => requestAnimationFrame(() => requestAnimationFrame(() => { // after the panel is there
+  const field = document.getElementById('inspectWords');
+  if (!field) return;
+  field.focus();
+  field.select();
+}));
+const grab = createGrab({
+  canvas: $('picture'), home: $('view'), choose: (...what) => { follow = false; choose(...what); }, edit: editWords,
+  view: () => ({ ed, busy: Boolean(running) || Boolean(ed?.canvas.exporting), chosen }),
+  done: (text) => say(`${text}. Mababawi ito sa Undo.`),
+});
+
+/* ---------- the sound on the timeline ---------- */
+
+const peaks = new Map(); // file -> the shape of its sound, or null
+const BIG = 250e6; // the whole file has to be in memory to read its sound
+let listening = false;
+async function listen() { // one file at a time, while nothing else is going on
+  if (listening) return;
+  listening = true;
+  for (;;) {
+    const next = ed.clips.find((c) => c.kind === 'video' && !peaks.has(c.src));
+    if (!next || running) break;
+    peaks.set(next.src, null);
+    if (ed.sources.get(next.src).file.size > BIG) continue;
+    const samples = await ed.monoOf(next.src).catch(() => null);
+    if (samples) { peaks.set(next.src, peaksOf(samples, 16000)); renderTimeline(); }
+  }
+  listening = false;
+}
+const shapes = new WeakMap(); // buffer -> its shape
+function waveOf(lane, buffer, el, total) {
+  if (!shapes.has(buffer)) shapes.set(buffer, peaksOf(buffer.getChannelData(0), buffer.sampleRate));
+  const long = lane === 'music' ? total : Math.min(total - ed.voice.start, buffer.duration);
+  if (long > 0) el.prepend(wave(shapes.get(buffer), 0, Math.min(long, buffer.duration), Math.min(long, buffer.duration) * scale, 16, '#0005'));
+}
+
+/* ---------- adding ---------- */
+
+const KINDS = { clips: 'video/*,image/*', over: 'video/*,image/*', swap: 'video/*,image/*', music: 'audio/*', sound: 'audio/*', logo: 'image/*' };
+let adding = '';
+function askFile(what) {
+  adding = what;
+  $('addFile').accept = KINDS[what];
+  $('addFile').multiple = what === 'clips';
+  $('addFile').click();
+}
+$('adder').addEventListener('click', () => { if (running) return; ed.player.pause(); $('addDialog').showModal(); });
+$('addDialog').addEventListener('click', (e) => {
+  const what = e.target.closest('[data-add]')?.dataset.add;
+  if (!what) return;
+  if (what !== 'text') { askFile(what); return; }
+  $('addDialog').close();
+  const start = Math.min(ed.player.time, Math.max(0, ed.player.duration - 1));
+  ed.put({ texts: [...ed.texts, { text: 'TEXT MO', start, end: Math.min(ed.player.duration, start + 3), x: 50, y: 35, size: 12, color: '#ffffff', enter: 'pop' }] });
+  ed.player.seek(Math.min(start + 0.6, ed.player.duration - 0.05));
+  choose('graphics', String(ed.texts.length - 1));
+  editWords();
+});
+$('addFile').addEventListener('change', () => {
+  const files = [...$('addFile').files];
+  $('addFile').value = '';
+  if ($('addDialog').open) $('addDialog').close();
+  if (files.length) busily('Binubuksan ang file', () => add(adding, files)).then(() => { choose(chosen?.lane, chosen?.id); listen(); });
+});
+async function add(what, files) {
+  follow = false;
+  if (what === 'music') { await desk.give('musicFile', files[0]); return say('Naidagdag ang musika.'); }
+  if (what === 'sound') { await desk.give('sfxFile', files[0]); return say('Naidagdag ang tunog sa linya.'); }
+  if (what === 'logo') { await desk.give('logoFile', files[0]); return say('Naidagdag ang logo.'); }
+  const { index, clip } = underLine();
+  const made = [];
+  for (const file of files) made.push(await ed.openFile(file));
+  if (what === 'over') {
+    const [{ src, kind, source }] = made;
+    const start = Math.min(ed.player.time, Math.max(0, ed.player.duration - 0.5));
+    const id = ed.newId();
+    ed.put({ overlays: [...ed.overlays, { id, src, kind, start, end: Math.min(ed.player.duration, start + (kind === 'image' ? 3 : source.duration)), in: 0, x: 50, y: 35, size: 45, angle: 0, opacity: 1, shape: 'none', border: false, enter: 'pop', volume: 0, cut: 'none' }] });
+    ed.player.seek(Math.min(start + 0.5, ed.player.duration - 0.05));
+    choose('overlays', id);
+    return say('Naidagdag. Hilahin ito sa video, at gamitin ang dalawang daliri para sa laki.');
+  }
+  if (what === 'swap') { // the new file takes the place and the length of the old one
+    const [{ src, kind, source }] = made;
+    const old = ed.clips.find((c) => c.id === swapping);
+    if (!old) return undefined;
+    const long = lengthOf(old);
+    const fresh = { ...old, src, kind, in: 0, out: kind === 'image' ? long : Math.min(source.duration, long * old.speed), speed: kind === 'image' ? 1 : old.speed, keys: [] };
+    ed.swapClip(old.id, fresh);
+    choose('clips', old.id);
+    return say(lengthOf(fresh) < long - 0.05 ? 'Napalitan. Mas maikli ang bagong video, kaya umikli ang clip.' : 'Napalitan ang video. Nanatili ang haba.');
+  }
+  const added = made.map(({ src, kind, source }) => ({ id: ed.newId(), src, kind, in: 0, out: kind === 'image' ? 3 : source.duration, speed: 1, volume: 1, fit: clip?.fit || 'cover' }));
+  const next = [...ed.clips.slice(0, index + 1), ...added, ...ed.clips.slice(index + 1)];
+  ed.setClips(next, startOf(next, index + 1) + 0.001);
+  choose('clips', added[0].id);
+  return say(`${added.length} clip ang naidagdag.`);
+}
 
 /* ---------- by text ---------- */
 
@@ -728,7 +836,7 @@ async function useTool(tool, option, home = KIT.find((g) => g.tools.includes(too
   running = null;
   rest();
   if (tool.words && chosen) choose(chosen.lane, chosen.id); else renderTimeline();
-  if (tool.words && played === null) { $('words').focus(); $('words').select(); }
+  if (tool.words && played === null) editWords();
   if (played !== null) ed.watch(played, Math.min(3, ed.player.duration - played));
 }
 for (const g of KIT) {

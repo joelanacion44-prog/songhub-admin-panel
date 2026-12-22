@@ -21,7 +21,7 @@ export function spanOf(ed, lane, id) {
     return c && { start: c[0].start, end: c.at(-1).end, from: ed.captions[id - 1]?.at(-1).end ?? 0, to: ed.captions[Number(id) + 1]?.[0].start ?? total };
   }
   if (lane === 'voice') return ed.voice && { start: ed.voice.start, end: ed.voice.start + ed.voice.buffer.duration, from: 0, to: Infinity, last: total - SHORTEST };
-  const part = lane === 'graphics' ? ed.texts[id] : ed[lane].find((p) => p.id === id);
+  const part = lane === 'graphics' ? ed.texts[id] : ed[lane]?.find?.((p) => p.id === id);
   if (!part) return null;
   return lane === 'sounds' ? { start: part.start, end: part.start + 0.5, from: 0, to: Infinity, last: total - 0.05 } : { start: part.start, end: part.end, from: 0, to: total };
 }
@@ -84,7 +84,7 @@ export function slotOf(clips, index, time) {
 export function take(ed, lane, id) {
   const span = spanOf(ed, lane, id);
   if (!span || !['clips', 'graphics', 'sounds', 'overlays'].includes(lane)) return null;
-  const part = lane === 'clips' ? ed.clips[span.i] : lane === 'graphics' ? ed.texts[id] : ed[lane].find((p) => p.id === id);
+  const part = lane === 'clips' ? ed.clips[span.i] : lane === 'graphics' ? ed.texts[id] : ed[lane]?.find?.((p) => p.id === id);
   return { lane, part: structuredClone(part) };
 }
 // A clip goes after the one under the line; the rest goes to the line itself. Returns the id of the new part.

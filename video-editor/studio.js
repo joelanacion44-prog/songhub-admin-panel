@@ -260,6 +260,15 @@ export const onLive = (source, password, signal, work) => backstage(signal, asyn
       return $('status').textContent.replace(/ (Puwede|Mababawi) .*/, '');
     },
     async sticker(emoji) { $('ownSticker').value = emoji; await this.press('addSticker'); },
+    // Gives a file to one of the editor's own inputs and waits until it is in the project.
+    async give(id, file) {
+      fresh();
+      const files = new view.DataTransfer();
+      files.items.add(file);
+      $(id).files = files.files;
+      $(id).dispatchEvent(new view.Event('change'));
+      await until(() => idle(page));
+    },
     async revise(wish) {
       fresh();
       $('revised').replaceChildren();

@@ -3296,6 +3296,31 @@ window.studio = {
   get plan() { return plan; },
   set plan(value) { plan = value; },
   get style() { return styleOf(style); },
+  get styleId() { return style; },
+  get shownOverlays() { return shownOverlays; },
+  spots: textSpots,
+  textMoves: TEXT_MOVES,
+  // Shows a change without a step to undo, while a finger is still moving; commit() keeps it.
+  sketch(values) {
+    ({ clips, texts, sounds, overlays } = { clips, texts, sounds, overlays, ...values });
+    if (values.clips) player.clips = clips;
+  },
+  commit,
+  openFile: overlaySource,
+  // Another file in the place of a clip. What lies on top stays; only the words that were spoken in the old one go.
+  swapClip(id, fresh) {
+    const index = clips.findIndex((c) => c.id === id);
+    const start = startOf(clips, index);
+    const end = start + lengthOf(clips[index]);
+    const cut = replaceClip(index, { ...clips[index], out: clips[index].in + lengthOf(fresh) * clips[index].speed });
+    if (captionsFrom === 'video') captions = remap(clips, cut, captions.map((c) => c.filter((w) => w.end <= start + 0.01 || w.start >= end - 0.01)).filter((c) => c.length));
+    texts = remapTexts(clips, cut, texts);
+    sounds = remapTexts(clips, cut, sounds);
+    overlays = remapTexts(clips, cut, overlays).map(clampOverlay);
+    clips = replaceClip(index, fresh);
+    player.setClips(clips, start + 0.001);
+    commit();
+  },
   get canUndo() { return history.length > 0; },
   get canRedo() { return future.length > 0; },
   changed: null, // called after every change

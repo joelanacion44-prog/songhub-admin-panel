@@ -68,6 +68,11 @@
       <div id="view"><canvas id="picture" role="img" aria-label="Preview ng video"></canvas></div>
       <aside id="notes">
         <h2 id="now" role="status">Binubuksan ang video</h2>
+        <section id="inspect" hidden aria-labelledby="inspectTitle">
+          <div class="inspect-head"><h3 id="inspectTitle"></h3><button id="inspectClose" type="button">Isara</button></div>
+          <div id="inspectFields"></div>
+          <div id="inspectButtons" class="actions"></div>
+        </section>
         <ul id="planList"></ul>
         <div id="finish" hidden>
           <button id="export" class="primary" type="button">I-export ang video</button>
@@ -138,16 +143,29 @@
         <button id="remove" type="button" disabled>Burahin</button>
         <button id="double" type="button" disabled>Doblehin</button>
         <span class="nearer"><button id="zoomOut" type="button" aria-label="Paliitin ang timeline">−</button><button id="zoomFit" type="button">Kasya</button><button id="zoomIn" type="button" aria-label="Palakihin ang timeline">+</button></span>
+        <button id="adder" type="button" hidden>Magdagdag</button>
         <button id="toKit" type="button" hidden>Mga gamit</button>
         <button id="toReader" type="button" hidden>Text</button>
         <button id="toNarrator" type="button" hidden>Narrator</button>
-        <input id="words" type="text" maxlength="200" aria-label="Text ng napili" hidden>
         <button id="stop" type="button" hidden>Itigil ang mga bot</button>
       </div>
       <div id="time" tabindex="0" aria-label="Timeline"><div id="lanes"></div></div>
       <ul id="crew" aria-label="Ang siyam na bot"></ul>
       <div id="cursors" aria-hidden="true"></div>
     </section>
+    <dialog id="addDialog" aria-labelledby="addTitle">
+      <h2 id="addTitle">Ano ang idaragdag?</h2>
+      <div class="add-ways">
+        <button type="button" data-add="clips">Clip o larawan<small>Kasunod ng clip na nasa linya</small></button>
+        <button type="button" data-add="over">Sa ibabaw ng video<small>Larawan, logo o B-roll</small></button>
+        <button type="button" data-add="text">Text<small>Isulat at hilahin sa video</small></button>
+        <button type="button" data-add="music">Musika<small>Sariling MP3 o M4A</small></button>
+        <button type="button" data-add="sound">Tunog<small>Sariling sound effect</small></button>
+        <button type="button" data-add="logo">Logo<small>Nasa sulok ng buong video</small></button>
+      </div>
+      <form method="dialog"><button>Isara</button></form>
+      <input id="addFile" type="file" hidden>
+    </dialog>
     <dialog id="doneDialog" aria-labelledby="doneTitle">
       <h2 id="doneTitle">Tapos na ang video</h2>
       <video id="doneVideo" controls playsinline preload="metadata"></video>
