@@ -20,6 +20,7 @@
     <nav id="site" class="site" popover aria-label="Mga page">
         <a href="./"><strong>Home</strong><small>Simula, at lahat ng gamit</small></a>
         <a href="./#editor"><strong>Editor</strong><small>Ikaw ang mag-e-edit ng video</small></a>
+        <a href="projects.html"><strong>Mga project</strong><small>Lahat ng na-edit mo, naka-save dito</small></a>
         <a href="live.html" aria-current="page"><strong>Live editor</strong><small>Panoorin ang 9 na bot habang nag-e-edit</small></a>
         <a href="office.html"><strong>Mga bot</strong><small>Opisina ng mga AI na gumagawa para sa iyo</small></a>
         <a href="nodes.html"><strong>Nodes</strong><small>Pagkabitin ang mga hakbang ng video</small></a>
@@ -38,6 +39,7 @@
         <div class="begin-files">
           <button id="pick" class="primary" type="button">Pumili ng video</button>
           <button id="resume" type="button" hidden>Ituloy ang huling project</button>
+          <a class="button" href="projects.html">Mga project</a>
           <ol id="picked"></ol>
           <input id="file" type="file" accept="video/*,image/*" multiple hidden>
         </div>
@@ -58,7 +60,7 @@
         <label>Pamagat (opsyonal) <input id="title" type="text" maxlength="60" placeholder="AI ang susulat"></label>
         <input id="backFile" type="file" accept="image/*" hidden>
       </div>
-      <button id="go" class="primary" type="button" disabled>Simulan ang 9 na bot</button>
+      <div class="starts"><button id="go" class="primary" type="button" disabled>Simulan ang 9 na bot</button><button id="alone" type="button" disabled>Ako muna ang mag-e-edit</button></div>
       <p id="beginSay" role="alert"></p>
     </section>
 
@@ -85,6 +87,18 @@
           <div id="kitOptions" hidden></div>
           <p id="kitSay" role="status">Pindutin ang timeline para piliin ang bahagi, tapos pumili ng gamit.</p>
         </div>
+        <section id="reader" hidden aria-labelledby="readerTitle">
+          <h3 id="readerTitle">I-edit gamit ang text</h3>
+          <p id="readSay"></p>
+          <button id="readMake" type="button">Gumawa ng captions</button>
+          <div id="readWords"></div>
+          <div id="readBar" hidden>
+            <button id="readCut" class="primary" type="button" disabled>Burahin sa video</button>
+            <button id="readKeep" type="button" disabled>Ito lang ang itira</button>
+            <button id="readNone" type="button" hidden>Alisin ang pili</button>
+            <button id="readSlips" type="button" hidden></button>
+          </div>
+        </section>
         <section id="narrator" hidden aria-labelledby="narratorTitle">
           <h3 id="narratorTitle">Narrator</h3>
           <div class="pair"><label>Tungkol saan? <input id="narrateTopic" type="text" maxlength="180" placeholder="Hal. murang ulam"></label>
@@ -109,6 +123,9 @@
             <div class="actions"><button id="narrateMove" type="button">Ilipat sa linya</button><button id="narrateRemove" type="button">Alisin</button></div>
           </div>
         </section>
+        <details id="keysHelp"><summary>Mga shortcut sa keyboard</summary>
+          <dl><dt>Space</dt><dd>I-play o itigil</dd><dt>S</dt><dd>Hatiin</dd><dt>Delete</dt><dd>Burahin ang napili</dd><dt>D</dt><dd>Doblehin</dd><dt>Ctrl C, Ctrl V</dt><dd>Kopyahin at i-paste sa linya</dd><dt>Ctrl Z, Ctrl Y</dt><dd>Undo at redo</dd><dt>Alt ← →</dt><dd>Igalaw ang napili</dd><dt>← →</dt><dd>Ilipat ang linya</dd><dt>+ −</dt><dd>Laki ng timeline</dd></dl>
+        </details>
         <h3>Talaan</h3>
         <ol id="log"></ol>
       </aside>
@@ -119,7 +136,10 @@
         <button id="redo" type="button">Redo</button>
         <button id="split" type="button">Hatiin</button>
         <button id="remove" type="button" disabled>Burahin</button>
+        <button id="double" type="button" disabled>Doblehin</button>
+        <span class="nearer"><button id="zoomOut" type="button" aria-label="Paliitin ang timeline">−</button><button id="zoomFit" type="button">Kasya</button><button id="zoomIn" type="button" aria-label="Palakihin ang timeline">+</button></span>
         <button id="toKit" type="button" hidden>Mga gamit</button>
+        <button id="toReader" type="button" hidden>Text</button>
         <button id="toNarrator" type="button" hidden>Narrator</button>
         <input id="words" type="text" maxlength="200" aria-label="Text ng napili" hidden>
         <button id="stop" type="button" hidden>Itigil ang mga bot</button>

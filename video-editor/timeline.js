@@ -138,6 +138,7 @@ export function soundRanges(samples, rate, minSilence = 0.6, pad = 0.15) {
 export function remapTexts(before, after, texts) {
   const place = placer(before, after);
   const step = 0.05;
+  const total = totalOf(after);
   return texts.flatMap((t) => {
     let start = null;
     let seconds = 0;
@@ -149,7 +150,7 @@ export function remapTexts(before, after, texts) {
     }
     if (start === null) return [];
     const same = Math.abs(start - t.start) < 0.01 && Math.abs(seconds - (t.end - t.start)) < 0.01;
-    return [same ? t : { ...t, start, end: start + seconds }];
+    return [same ? t : { ...t, start, end: Math.min(start + seconds, Math.max(total, start + 0.1)) }];
   });
 }
 

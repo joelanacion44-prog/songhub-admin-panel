@@ -10,6 +10,7 @@ import { preset } from './mine.js';
 import { PLATFORMS, postFor } from './seo.js';
 import { askBox, openPublish } from './publish.js';
 import { addPost, calendarFile, calendarLink, fieldTime, isDone, loadPosts, savePosts, soon, timeOf } from './schedule.js';
+import { makeRoom } from './projects.js';
 import * as store from './store.js';
 import { editVideo, onBench, upload } from './studio.js';
 import { DOING, EDIT_ORDER, workOn } from './team.js';
@@ -759,7 +760,7 @@ $('editNow').addEventListener('click', () => {
 async function editChosen(made) {
   if (nodesHere) return status(NODES_BUSY, true);
   if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
-  if (has && !confirm('Papalitan nito ang project na naka-save sa Editor. Ituloy?')) return undefined;
+  if (has && !await makeRoom()) return undefined;
   if (!await passwordReady()) return undefined;
   let next;
   const old = made && await store.read('story').catch(() => null); // the story the user was writing in the editor

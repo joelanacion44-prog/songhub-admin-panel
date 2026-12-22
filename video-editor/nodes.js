@@ -8,6 +8,7 @@ import { createTeller } from './live.js';
 import { editScenes, measure, recordScenes } from './lines.js';
 import { applyMine } from './mine.js';
 import { openPublish, postNow } from './publish.js';
+import { makeRoom } from './projects.js';
 import * as store from './store.js';
 import { onBench, upload } from './studio.js';
 import { drawToon, makeToon, planScene } from './toon.js';
@@ -1141,7 +1142,7 @@ async function start() {
   if (why) return status(why, true);
   const own = ready.filter((n) => n.values.when === 'now').map((n) => TYPES[n.type].name);
   if (own.length && !sessionStorage.getItem('editor-cloud') && !confirm(`Kusang ipo-post ang video sa ${own.join(', ')} kapag natapos, nang hindi mo muna napapanood. Ituloy?`)) return undefined;
-  if (await store.read('project').then((p) => p?.clips?.length, () => 0) && !confirm('Papalitan nito ang project na naka-save sa Editor at ang huling video sa Mga bot. Ituloy?')) return undefined;
+  if (await store.read('project').then((p) => p?.clips?.length, () => 0) && !await makeRoom()) return undefined;
   if (!await passwordReady()) return undefined;
   const control = new AbortController();
   stop = () => control.abort();

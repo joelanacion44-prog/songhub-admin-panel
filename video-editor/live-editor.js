@@ -5,6 +5,7 @@ import { robot, toneOf } from './crew.js';
 import { drawFrame } from './draw.js';
 import { EXTRA } from './effects.js';
 import { splitPost } from './graph.js';
+import { canPull, createHands, MOVES, paste, place, spanOf, take } from './hands.js';
 import { KIT, use } from './kit.js';
 import { createTeller } from './live.js';
 import { studyVideo } from './mimic.js';
@@ -13,7 +14,9 @@ import { MOOD_NAMES } from './music.js';
 import { createNarrator } from './narrator.js';
 import { CREW, ownerOf, runCrew } from './nine.js';
 import { readableStyle } from './plan.js';
+import { makeRoom } from './projects.js';
 import { openPublish } from './publish.js';
+import { createReader } from './reader.js';
 import { RECIPES } from './recipes.js';
 import * as store from './store.js';
 import { onLive } from './studio.js';
@@ -41,7 +44,7 @@ preset($('aspect'), 'shape');
 
 function showPicked() {
   $('picked').replaceChildren(...(saved ? ['Ang huling project'] : files.map((f) => f.name)).map((name) => make('li', '', name)));
-  $('go').disabled = !saved && !files.length;
+  $('go').disabled = $('alone').disabled = !saved && !files.length;
   $('pick').className = $('go').disabled ? 'primary' : '';
   $('beginSay').textContent = '';
 }
@@ -52,6 +55,10 @@ $('file').addEventListener('change', () => {
   showPicked();
 });
 $('resume').addEventListener('click', () => { saved = true; files = []; showPicked(); });
+if (location.hash === '#huling') { // from the page of projects
+  history.replaceState(null, '', location.pathname);
+  hasSaved.then((there) => { if (there) $('resume').click(); });
+}
 document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => {
   e.preventDefault();
@@ -244,6 +251,7 @@ const needle = make('i', 'needle');
 $('lanes').append(needle);
 const LABEL = 78;
 let scale = 20; // pixels for a second
+let zoomed = 1; // 1: the whole video fits
 const xOf = (time) => LABEL + time * scale;
 
 function bar(lane, start, end, text, id, className = '') {
@@ -252,7 +260,10 @@ function bar(lane, start, end, text, id, className = '') {
   el.style.width = `${Math.max(5, (end - start) * scale - 2)}px`;
   el.dataset.id = id;
   el.dataset.lane = lane;
-  if (chosen?.lane === lane && chosen.id === String(id)) el.setAttribute('aria-pressed', 'true');
+  if (chosen?.lane === lane && chosen.id === String(id)) {
+    el.setAttribute('aria-pressed', 'true');
+    if (canPull(lane) && !running && !className.includes('fx')) for (const side of ['left', 'right']) { const grip = make('i', 'grip'); grip.dataset.pull = side; el.append(grip); }
+  }
   return el;
 }
 const EFFECTS = { vignette: 'Madilim na gilid', cinema: 'Pang-sine', scan: 'Lumang TV', grain: 'Butil', light: 'Tagas ng ilaw', glitch: 'Glitch', vhs: 'VHS', echo: 'Bakas', ...Object.fromEntries(EXTRA) };
@@ -262,10 +273,10 @@ function renderTimeline() {
   queued = true;
   requestAnimationFrame(() => {
     queued = false;
-    if (!ed) return;
+    if (!ed || hands.holding) return;
     const { clips, captions, texts, sounds, overlays } = ed;
     const total = totalOf(clips);
-    scale = Math.max(9, ($('time').clientWidth - LABEL - 8) / Math.max(1, total));
+    scale = Math.min(MOST, Math.max(9, ($('time').clientWidth - LABEL - 8) / Math.max(1, total)) * zoomed);
     $('lanes').style.width = `${LABEL + total * scale + 8}px`;
     let from = 0;
     const camera = [];
@@ -278,7 +289,7 @@ function renderTimeline() {
       const keys = (c.keys || []).filter((k) => k.t >= c.in && k.t <= c.out && (k.zoom > 1.01 || k.angle));
       if (keys.length) camera.push(bar('camera', start + (keys[0].t - c.in) / c.speed, start + (keys.at(-1).t - c.in) / c.speed + 0.15, '', c.id));
       else if (c.zoom > 1) camera.push(bar('camera', start, end, '', c.id, 'soft'));
-      if (c.speed !== 1) el.textContent = `${Number(c.speed.toFixed(1))}x`;
+      if (c.speed !== 1) el.prepend(`${Number(c.speed.toFixed(1))}x`);
       return el;
     }));
     rows.get('camera').replaceChildren(...camera);
@@ -293,7 +304,9 @@ function renderTimeline() {
     rows.get('music').replaceChildren(...(ed.music ? [bar('music', 0, total, ed.music.name, 'music')] : []));
     $('undo').disabled = Boolean(running) || !ed.canUndo;
     $('redo').disabled = Boolean(running) || !ed.canRedo;
+    $('double').disabled = Boolean(running) || !chosen || !take(ed, chosen.lane, chosen.id);
     showKit();
+    reader.show();
   });
 }
 addEventListener('resize', renderTimeline);
@@ -311,6 +324,7 @@ function mirror() {
   $('play').textContent = playing ? '❚❚' : '▶';
   const x = xOf(time);
   needle.style.transform = `translateX(${x}px)`;
+  reader.follow(time);
   if (playing) { const box = $('time'); if (x < box.scrollLeft + LABEL + 20 || x > box.scrollLeft + box.clientWidth - 40) box.scrollLeft = x - box.clientWidth / 2; }
 }
 requestAnimationFrame(mirror);
@@ -367,7 +381,7 @@ const say = (text) => { $('now').textContent = text; };
 async function letThemWork() {
   running = new AbortController();
   $('stop').hidden = false;
-  $('finish').hidden = $('kit').hidden = $('toKit').hidden = $('narrator').hidden = $('toNarrator').hidden = true;
+  for (const id of AFTER) $(id).hidden = true;
   $('planList').replaceChildren();
   $('leave').hidden = true;
   follow = true;
@@ -400,10 +414,14 @@ async function letThemWork() {
   }
   ed.signal = null;
   teller.end(result ? '' : 'Hindi natapos ang Live editor.');
+  yours();
+}
+const AFTER = ['finish', 'kit', 'toKit', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
+function yours() { // the project is in the hands of the owner
   running = null;
   rest();
   $('stop').hidden = true;
-  $('finish').hidden = $('kit').hidden = $('toKit').hidden = $('narrator').hidden = $('toNarrator').hidden = false;
+  for (const id of AFTER) $(id).hidden = false;
   $('narrateCaptions').checked = !ed.captions.length;
   narrator.show();
   $('leave').hidden = false;
@@ -411,15 +429,15 @@ async function letThemWork() {
 }
 $('stop').addEventListener('click', () => running?.abort());
 
-$('go').addEventListener('click', async () => {
-  if (!await passwordReady()) return;
-  if (!saved && await hasSaved && !confirm('May naka-save kang project sa Editor. Mapapalitan iyon ng video na ito. Ituloy?')) return;
+for (const id of ['go', 'alone']) $(id).addEventListener('click', async () => {
+  if (id === 'go' && !await passwordReady()) return;
+  if (!saved && await hasSaved && !await makeRoom()) return; // the old project goes to the projects
   if (!saved) await store.erase().catch(() => {});
   $('begin').hidden = true;
   stage.hidden = false;
   document.body.classList.add('working');
   scrollTo(0, 0);
-  for (const { id } of CREW) setState(id, 'wait', 'Naghihintay');
+  for (const bot of CREW) setState(bot.id, 'wait', id === 'go' ? 'Naghihintay' : 'Nakabantay');
   rest();
   const session = new AbortController();
   try {
@@ -429,7 +447,8 @@ $('go').addEventListener('click', async () => {
       ed.changed = renderTimeline;
       origin = { clips: ed.clips, captions: ed.captions, texts: ed.texts, sounds: ed.sounds, overlays: ed.overlays };
       renderTimeline();
-      await letThemWork();
+      if (id === 'go') await letThemWork();
+      else { yours(); say('Ikaw ang mag-e-edit. Pindutin ang bahagi sa timeline, tapos hilahin.'); }
       await new Promise(() => {}); // the editor stays open until the page is left
     });
   } catch (error) {
@@ -445,7 +464,7 @@ $('again').addEventListener('click', () => {
   $('begin').hidden = false;
   stage.hidden = true;
   document.body.classList.remove('working');
-  $('go').hidden = true;
+  $('go').hidden = $('alone').hidden = true;
   $('redoStyle')?.remove();
   const start = Object.assign(make('button', 'primary', 'Gamitin ang istilong ito'), { id: 'redoStyle', type: 'button' });
   document.querySelector('.begin-head').hidden = true;
@@ -488,14 +507,14 @@ $('time').addEventListener('click', (e) => {
   if (!ed) return;
   follow = false;
   const box = $('lanes').getBoundingClientRect();
-  if (e.clientX - $('time').getBoundingClientRect().left > LABEL) { ed.player.pause(); ed.player.seek(Math.max(0, (e.clientX - box.left - LABEL) / scale)); }
+  if (e.clientX - $('time').getBoundingClientRect().left > LABEL && !(chosen && e.target.closest('[aria-pressed=true]') && e.target.dataset.pull)) { ed.player.pause(); ed.player.seek(Math.max(0, (e.clientX - box.left - LABEL) / scale)); }
   const hit = e.target.closest('[data-lane]');
   choose(hit?.dataset.lane, hit?.dataset.id);
   if (!running && [...shown.keys()].some((b) => b.querySelector('canvas'))) setTimeout(() => { const at = $('kitTools').scrollTop; findTools(); $('kitTools').scrollTop = at; }, 400); // the small pictures follow the line
 });
 $('time').addEventListener('keydown', (e) => {
   const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-  if (!step || !ed) return;
+  if (!step || !ed || e.altKey) return;
   e.preventDefault();
   follow = false;
   ed.player.seek(ed.player.time + step * (e.shiftKey ? 5 : 0.5));
@@ -534,6 +553,77 @@ $('words').addEventListener('change', () => {
 });
 $('undo').addEventListener('click', () => { ed.undo(); choose(null); });
 $('redo').addEventListener('click', () => { ed.redo(); choose(null); });
+
+/* ---------- by hand ---------- */
+
+const MOST = 1200; // pixels for a second, at the closest
+function zoom(times, clientX) {
+  if (!ed) return;
+  const box = $('time');
+  const x = clientX === undefined ? box.clientWidth / 2 : clientX - box.getBoundingClientRect().left;
+  const time = clientX === undefined ? ed.player.time : (box.scrollLeft + x - LABEL) / scale;
+  const fits = Math.max(9, (box.clientWidth - LABEL - 8) / Math.max(1, totalOf(ed.clips)));
+  zoomed = times ? Math.min(MOST / fits, Math.max(1, zoomed * times)) : 1;
+  renderTimeline();
+  requestAnimationFrame(() => requestAnimationFrame(() => { box.scrollLeft = LABEL + time * scale - x; }));
+}
+$('zoomIn').addEventListener('click', () => zoom(1.6));
+$('zoomOut').addEventListener('click', () => zoom(1 / 1.6));
+$('zoomFit').addEventListener('click', () => zoom(0));
+const SAID = { move: 'Nailipat', left: 'Nabago ang simula', right: 'Nabago ang dulo' };
+const hands = createHands({
+  box: $('time'), lanes: $('lanes'), choose, zoom, draw: renderTimeline,
+  view: () => ({ ed, scale, label: LABEL, busy: Boolean(running), chosen }),
+  done: (lane, how) => { follow = false; if (lane === 'voice') narrator.show(); say(`${SAID[how]}. Mababawi ito sa Undo.`); },
+});
+let copy = null;
+function insert(what, time = ed.player.time) {
+  if (!what || running) return;
+  const id = paste(ed, what, time, underLine().index);
+  choose(what.lane, id);
+  say('Naidagdag ang kopya.');
+}
+function double() { // the copy comes right after it
+  if (!chosen || running) return;
+  const span = spanOf(ed, chosen.lane, chosen.id);
+  const what = take(ed, chosen.lane, chosen.id);
+  if (!what) return;
+  if (chosen.lane === 'clips') { const id = paste(ed, what, 0, span.i); choose('clips', id); say('Nadoble ang clip.'); } else insert(what, span.end);
+}
+$('double').addEventListener('click', double);
+document.addEventListener('keydown', (e) => {
+  if (!ed || stage.hidden || e.defaultPrevented || document.querySelector('dialog[open]') || e.target.closest('input,textarea,select,summary,#kitTabs')) return;
+  const key = e.key.toLowerCase();
+  const command = e.ctrlKey || e.metaKey;
+  const can = chosen && !running;
+  const press = (id) => { if (!$(id).disabled) $(id).click(); };
+  const step = { arrowleft: -0.1, arrowright: 0.1 }[key];
+  let act = null;
+  if (command) act = { z: () => press(e.shiftKey ? 'redo' : 'undo'), y: () => press('redo'), c: can && !String(getSelection()) && (() => { const what = take(ed, chosen.lane, chosen.id); if (what) { copy = what; say('Nakopya. Pindutin ang Ctrl V kung saan ito ilalagay.'); } }), v: copy && (() => insert(copy)) }[key];
+  else if (e.altKey) {
+    if (step && can && MOVES.has(chosen.lane) && chosen.lane !== 'clips') act = () => { place(ed, chosen.lane, chosen.id, 'move', step); choose(chosen.lane, chosen.id); };
+    else if (step && can && chosen.lane === 'clips') act = () => { const { i } = spanOf(ed, 'clips', chosen.id); const to = i + Math.sign(step); if (to >= 0 && to < ed.clips.length) { place(ed, 'clips', chosen.id, 'move', 0, to); choose('clips', chosen.id); } };
+  } else if (key === ' ') act = e.target.closest('button,a') && !e.target.closest('#time') ? null : () => press('play');
+  else act = { s: () => press('split'), d: double, delete: () => press('remove'), backspace: () => press('remove'), '+': () => zoom(1.6), '=': () => zoom(1.6), '-': () => zoom(1 / 1.6), home: () => ed.player.seek(0), end: () => ed.player.seek(Math.max(0, ed.player.duration - 0.05)) }[key];
+  if (!act) return;
+  e.preventDefault();
+  act();
+});
+
+/* ---------- by text ---------- */
+
+const reader = createReader({
+  root: $('reader'), editor: () => ed, tell: say,
+  free: () => { if (running) say('Hintayin munang matapos ang ginagawa.'); follow = false; chosen = null; return !running; },
+  async captions() {
+    if (!await passwordReady()) return;
+    await busily('Ginagawang captions ang boses', async () => {
+      await ed.makeCaptions();
+      say('May captions na. Puwede ka nang mag-edit gamit ang text.');
+    });
+  },
+});
+$('toReader').addEventListener('click', () => $('reader').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }));
 
 /* ---------- the 240 tools ---------- */
 

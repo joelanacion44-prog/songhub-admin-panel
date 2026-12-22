@@ -28,6 +28,7 @@ import { followClip, shiftFor } from './follow.js';
 import { beepOver, evenLoudness, resound, starred, swearWords } from './resound.js';
 import { partsOf, shortsFrom } from './shorts.js';
 import { duckPoints, freezeAt, keepFades, lengthOf, locate, poseAt, RAMP_NAMES, rampClip, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf, withKey } from './timeline.js';
+import { makeRoom } from './projects.js';
 import * as store from './store.js';
 import { fastExport, Unsupported } from './fast-export.js';
 
@@ -1004,19 +1005,28 @@ function scheduleSave() {
   renderPipeline?.();
   window.studio?.changed?.();
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    if (!clips.length) return;
-    keep('project', {
-      ...JSON.parse(snapshot),
-      sources: [...sources].map(([id, { name, kind }]) => ({ id, name, kind })),
-      fields: Object.fromEntries([...FIELDS, ...LEVELS].map((id) => [id, $(id).value])),
-      voice: voice && { start: voice.start, name: voice.name, effect: voice.effect },
-      music: music && { name: music.name, made: music.made },
-      logo: logo && { name: logo.name },
-      backdrop: backdrop && { name: backdrop.name },
-      font: ownFont && { name: ownFont, used: $('font').value === OWN_FONT },
-    });
-  }, 400);
+  saveTimer = setTimeout(saveNow, 400);
+}
+function stillOf() { // the picture that is shown now, for the page of projects
+  if (!canvas.width || canvas.exporting) return '';
+  const small = Object.assign(document.createElement('canvas'), { height: 260, width: Math.round((260 * canvas.width) / canvas.height) });
+  small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height);
+  try { return small.toDataURL('image/jpeg', 0.7); } catch { return ''; }
+}
+async function saveNow() {
+  clearTimeout(saveTimer);
+  if (!clips.length) return;
+  await keep('project', {
+    ...JSON.parse(snapshot),
+    sources: [...sources].map(([id, { name, kind }]) => ({ id, name, kind })),
+    fields: Object.fromEntries([...FIELDS, ...LEVELS].map((id) => [id, $(id).value])),
+    voice: voice && { start: voice.start, name: voice.name, effect: voice.effect },
+    music: music && { name: music.name, made: music.made },
+    logo: logo && { name: logo.name },
+    backdrop: backdrop && { name: backdrop.name },
+    font: ownFont && { name: ownFont, used: $('font').value === OWN_FONT },
+    thumb: stillOf() || sources.get(clips[0].src)?.thumb || '',
+  });
 }
 async function keep(key, value) {
   try {
@@ -1073,9 +1083,10 @@ $('resume').addEventListener('click', () => working(async () => {
 }));
 
 $('fresh').addEventListener('click', async () => {
-  if (!confirm('Magsimula ng bagong project? Mabubura ang kasalukuyan.')) return;
+  if (!confirm('Magsimula ng bagong project? Itatabi ang kasalukuyan sa Mga project.')) return;
   player.pause();
-  clearTimeout(saveTimer);
+  await saveNow();
+  if (!await makeRoom()) return;
   await store.erase().catch(() => {});
   forgetTemplate();
   location.reload();
@@ -1251,7 +1262,7 @@ async function addFiles(files) {
   if (!picked.length) return files.length ? status('Video o larawan lang ang puwede rito.', true) : undefined;
   if (busy) return status('Tapusin muna ang ginagawa.', true);
   if (!clips.length && !$('resume').hidden) {
-    if (!confirm('May naka-save kang project. Mabubura iyon kapag nagsimula ng bago. Ituloy?')) return;
+    if (!await makeRoom()) return; // the old one goes to the projects
     await store.erase().catch(() => {});
     forgetTemplate();
     $('resume').hidden = true;
@@ -1616,7 +1627,7 @@ async function placeStory(scenes, shape) {
   if (busy) throw new Error('Tapusin muna ang ginagawa sa editor.');
   if (clips.length && !confirm('Papalitan nito ang mga clip, captions at voiceover sa editor. Ituloy?')) return false;
   if (!clips.length && !$('resume').hidden) {
-    if (!confirm('May naka-save kang project. Mabubura iyon kapag nagsimula ng bago. Ituloy?')) return false;
+    if (!await makeRoom()) return false;
     await store.erase().catch(() => {});
     forgetTemplate();
     $('resume').hidden = true;
@@ -3246,6 +3257,11 @@ async function openEditor() {
   else status('Pumili muna ng video para mabuksan ang Editor.');
 }
 async function openDesk() {
+  if (location.hash === '#huling') { // from the page of projects
+    window.history.replaceState(null, '', location.pathname);
+    if (!clips.length && (await lastProject)?.clips?.length) $('resume').click();
+    return undefined;
+  }
   if (location.hash === '#editor') return openEditor();
   const { bot, task } = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
   if (!Object.hasOwn(DESKS, bot)) return;
@@ -3270,6 +3286,7 @@ window.studio = {
   canvas, sources, player, newId, clock,
   get clips() { return clips; },
   get captions() { return captions; },
+  get captionsFrom() { return captionsFrom; },
   get texts() { return texts; },
   get sounds() { return sounds; },
   get overlays() { return overlays; },
