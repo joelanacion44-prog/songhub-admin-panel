@@ -7,6 +7,9 @@ Website para i-edit ang maiikling video:
 - Voiceover: record, upload, o AI voice
 - Background music, volume, fade-out
 - Pamagat, text sa dulo, username, filter, hugis ng video
+- Zoom, puwesto, ikot at baligtad ng clip; liwanag, contrast at kulay
+- Musikang humihina kapag may nagsasalita
+- AI na title, description at hashtags; pag-save ng thumbnail
 - Text at logo sa ibabaw ng video, export at share
 - Mabilis na export (WebCodecs, gamit ang Mediabunny sa `vendor/`, MPL-2.0); kapag hindi kaya ng browser, nire-record ang video habang pine-play
 - Autosave ng project sa browser

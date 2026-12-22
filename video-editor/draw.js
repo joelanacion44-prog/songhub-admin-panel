@@ -112,23 +112,45 @@ const fade = (elapsed, left) => Math.max(0, Math.min(1, elapsed / 0.3, left / 0.
 const tiny = document.createElement('canvas');
 const tinyCtx = tiny.getContext('2d');
 
+// Draws the clip centred, with its own zoom, position, rotation and mirroring.
+function place(ctx, w, h, m, fill, zoom, { x = 0, y = 0, rotate = 0, flip = false }) {
+  const side = rotate % 180 !== 0;
+  const mw = side ? m.h : m.w;
+  const mh = side ? m.w : m.h;
+  const scale = (fill ? Math.max(w / mw, h / mh) : Math.min(w / mw, h / mh)) * zoom;
+  ctx.save();
+  // 100 moves the picture exactly to the edge, so no empty strip can appear.
+  ctx.translate(
+    w / 2 + ((x / 100) * Math.abs(mw * scale - w)) / 2,
+    h / 2 + ((y / 100) * Math.abs(mh * scale - h)) / 2,
+  );
+  if (flip) ctx.scale(-1, 1);
+  ctx.rotate((rotate * Math.PI) / 180);
+  ctx.drawImage(m.el, (-m.w * scale) / 2, (-m.h * scale) / 2, m.w * scale, m.h * scale);
+  ctx.restore();
+}
+
 function drawMedia(ctx, m) {
   const { width, height } = ctx.canvas;
-  const cover = (target, w, h, zoom) => {
-    const scale = Math.max(w / m.w, h / m.h) * zoom;
-    target.drawImage(m.el, (w - m.w * scale) / 2, (h - m.h * scale) / 2, m.w * scale, m.h * scale);
-  };
-  if (m.fit !== 'blur') return cover(ctx, width, height, m.zoom);
+  const { clip } = m;
+  const zoom = m.zoom * (clip.zoom || 1);
+  if (clip.fit !== 'blur') return place(ctx, width, height, m, true, zoom, clip);
   // Shrinking and enlarging blurs cheaply and works in browsers without canvas filters.
   tiny.width = 40;
   tiny.height = Math.max(1, Math.round((40 * height) / width));
-  cover(tinyCtx, tiny.width, tiny.height, 1.1);
+  place(tinyCtx, tiny.width, tiny.height, m, true, 1.1, { rotate: clip.rotate, flip: clip.flip });
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(tiny, 0, 0, width, height);
   ctx.fillStyle = 'rgba(0,0,0,.35)';
   ctx.fillRect(0, 0, width, height);
-  const scale = Math.min(width / m.w, height / m.h);
-  ctx.drawImage(m.el, (width - m.w * scale) / 2, (height - m.h * scale) / 2, m.w * scale, m.h * scale);
+  place(ctx, width, height, m, false, zoom, clip);
+}
+
+function filterOf(s) {
+  const parts = [];
+  if (s.filter !== 'none' && FILTERS[s.filter]) parts.push(FILTERS[s.filter]);
+  for (const key of ['brightness', 'contrast', 'saturate']) if (s[key] !== 100) parts.push(`${key}(${s[key] / 100})`);
+  return parts.join(' ');
 }
 
 const TRANSITIONS = { fade: '#000000', flash: '#ffffff' };
@@ -139,12 +161,31 @@ export function drawFrame(ctx, media, s) {
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.textBaseline = 'alphabetic';
-  if (s.filter !== 'none') ctx.filter = FILTERS[s.filter] || 'none';
+  const near = (seconds) => Math.max(0, 1 - seconds / 0.25);
+  const entering = media.first ? 0 : near(media.elapsed);
+  const leaving = media.last ? 0 : near(media.left);
+  const cover = Math.max(entering, leaving);
+  const filter = filterOf(s);
+  if (filter) ctx.filter = filter;
+  ctx.save();
+  if (cover > 0 && s.transition === 'zoom') {
+    const scale = 1 + 0.6 * cover ** 2;
+    ctx.translate(width / 2, height / 2);
+    ctx.scale(scale, scale);
+    ctx.translate(-width / 2, -height / 2);
+  }
+  if (cover > 0 && s.transition === 'slide') {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, width, height);
+    ctx.translate((entering ** 2 - leaving ** 2) * width, 0);
+    ctx.beginPath(); // a zoomed clip must not spill outside its own frame
+    ctx.rect(0, 0, width, height);
+    ctx.clip();
+  }
   drawMedia(ctx, media);
-  if (s.filter !== 'none') ctx.filter = 'none';
+  ctx.restore();
+  if (filter) ctx.filter = 'none';
   if (TRANSITIONS[s.transition]) {
-    const near = (seconds) => Math.max(0, 1 - seconds / 0.25);
-    const cover = Math.max(media.first ? 0 : near(media.elapsed), media.last ? 0 : near(media.left));
     if (cover > 0) {
       ctx.globalAlpha = cover;
       ctx.fillStyle = TRANSITIONS[s.transition];

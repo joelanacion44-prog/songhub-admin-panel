@@ -4,8 +4,9 @@ import { readFile } from 'node:fs/promises';
 import { POST as transcribe } from './api/transcribe.js';
 import { POST as speak } from './api/speak.js';
 import { POST as translate } from './api/translate.js';
+import { POST as post } from './api/post.js';
 
-const api = { '/api/transcribe': transcribe, '/api/speak': speak, '/api/translate': translate };
+const api = { '/api/transcribe': transcribe, '/api/speak': speak, '/api/translate': translate, '/api/post': post };
 
 const types = { js: 'text/javascript', css: 'text/css', png: 'image/png', webmanifest: 'application/manifest+json' };
 const port = Number(process.env.PORT) || 3000;

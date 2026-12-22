@@ -3,7 +3,7 @@ import {
 } from './captions.js';
 import { drawFrame, fontOf, PRESETS } from './draw.js';
 import { Player } from './player.js';
-import { lengthOf, locate, remap, remapTexts, soundRanges, splitAt, startOf, totalOf } from './timeline.js';
+import { duckPoints, lengthOf, locate, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf } from './timeline.js';
 import * as store from './store.js';
 import { fastExport, Unsupported } from './fast-export.js';
 
@@ -19,6 +19,7 @@ let captionsFrom = 'video'; // captions of a voiceover stay in place when clips 
 let texts = []; // { text, start, end, y, size, color }
 let snapshot = '';
 let history = [];
+let future = []; // undone versions, for redo
 let style = 'classic';
 let audio = null;
 let recorder = null;
@@ -125,7 +126,15 @@ $('styles').addEventListener('click', (e) => {
 });
 showStyle();
 loadFont();
-if (!('filter' in ctx)) { $('filterField').hidden = true; $('filter').value = 'none'; }
+const TONES = ['brightness', 'contrast', 'saturate'];
+function resetTones() { for (const id of TONES) $(id).value = 100; }
+$('resetTones').addEventListener('click', () => { resetTones(); saveSettings(); });
+if (!('filter' in ctx)) { // older Safari
+  $('filterField').hidden = true;
+  $('tones').hidden = true;
+  $('filter').value = 'none';
+  resetTones();
+}
 $('password').value = sessionStorage.getItem('editor-password') || '';
 
 /* ---------- drawing ---------- */
@@ -133,7 +142,8 @@ $('password').value = sessionStorage.getItem('editor-password') || '';
 function resizeCanvas() {
   const first = sources.get(clips[0]?.src);
   if (!first) return;
-  const [w, h] = $('aspect').value === 'original' ? [first.w, first.h] : $('aspect').value.split(':').map(Number);
+  const own = (clips[0].rotate || 0) % 180 ? [first.h, first.w] : [first.w, first.h];
+  const [w, h] = $('aspect').value === 'original' ? own : $('aspect').value.split(':').map(Number);
   // Aim for 1080 on the short side; cap the long side for very wide originals.
   const fit = Math.min(1080 / Math.min(w, h), 1920 / Math.max(w, h));
   const width = Math.round((w * fit) / 2) * 2; // encoders need even sizes
@@ -157,6 +167,9 @@ function sceneAt(time) {
     highlight: $('highlight').value,
     upper: $('upper').checked,
     filter: $('filter').value,
+    brightness: Number($('brightness').value),
+    contrast: Number($('contrast').value),
+    saturate: Number($('saturate').value),
     transition: $('transition').value,
     introText: $('introText').value,
     introSeconds: Number($('introSeconds').value) || 3,
@@ -241,6 +254,9 @@ function showClip(clip, button) {
   $('clipFit').value = clip.fit;
   $('clipVolume').value = Math.round(clip.volume * 100);
   $('clipVolumeText').textContent = `${$('clipVolume').value}%`;
+  $('clipZoom').value = Math.round((clip.zoom || 1) * 100);
+  $('clipX').value = clip.x || 0;
+  $('clipY').value = clip.y || 0;
   $('moveLeft').disabled = player.index === 0;
   $('moveRight').disabled = player.index === clips.length - 1;
 }
@@ -300,6 +316,19 @@ $('removeClip').addEventListener('click', () => {
 });
 $('clipSpeed').addEventListener('change', () => change({ speed: Number($('clipSpeed').value) }));
 $('clipFit').addEventListener('change', () => change({ fit: $('clipFit').value }, player.time));
+for (const [id, key, unit] of [['clipZoom', 'zoom', 100], ['clipX', 'x', 1], ['clipY', 'y', 1]]) {
+  // Shows the result while dragging; only the final value goes into the undo history.
+  $(id).addEventListener('input', () => {
+    const { index } = here();
+    clips = replaceClip(index, { ...clips[index], [key]: Number($(id).value) / unit });
+    player.clips = clips;
+    shownClip = clips[index];
+  });
+  $(id).addEventListener('change', commit);
+}
+$('rotate').addEventListener('click', () => change({ rotate: ((clips[here().index].rotate || 0) + 90) % 360 }, player.time));
+$('flip').addEventListener('click', () => change({ flip: !clips[here().index].flip }, player.time));
+$('resetLook').addEventListener('click', () => change({ zoom: 1, x: 0, y: 0, rotate: 0, flip: false }, player.time));
 $('clipVolume').addEventListener('input', () => { $('clipVolumeText').textContent = `${$('clipVolume').value}%`; });
 $('clipVolume').addEventListener('change', () => change({ volume: Number($('clipVolume').value) / 100 }, player.time));
 $('clipSeconds').addEventListener('change', () => change({ out: Math.min(60, Math.max(0.3, Number($('clipSeconds').value) || 3)) }));
@@ -340,11 +369,16 @@ function commit() {
     if (snapshot) history.push(snapshot);
     if (history.length > 50) history.shift();
     snapshot = next;
+    future = [];
   }
   refresh();
 }
+function showHistory() {
+  $('undo').disabled = busy || !history.length;
+  $('redo').disabled = busy || !future.length;
+}
 function refresh() {
-  $('undo').disabled = !history.length;
+  showHistory();
   $('seek').max = player.duration;
   resizeCanvas();
   renderStrip();
@@ -352,13 +386,17 @@ function refresh() {
   renderTexts();
   scheduleSave();
 }
-$('undo').addEventListener('click', () => {
+function travel(from, to) {
+  if (!from.length || busy) return;
   player.pause();
-  snapshot = history.pop();
+  to.push(snapshot);
+  snapshot = from.pop();
   ({ clips, captions, captionsFrom, texts } = JSON.parse(snapshot));
   player.setClips(clips);
   refresh();
-});
+}
+$('undo').addEventListener('click', () => travel(history, future));
+$('redo').addEventListener('click', () => travel(future, history));
 
 /* ---------- saved project ---------- */
 
@@ -469,6 +507,18 @@ function stopTracks() {
   trackSync = null;
 }
 
+// When someone talks: the captions, plus the sound of the voiceover.
+function talking() {
+  if (!$('duck').checked) return [];
+  const ranges = captions.flat().map((w) => [w.start, w.end]);
+  if (voice) {
+    const { buffer, start } = voice;
+    voice.speech ??= soundRanges(buffer.getChannelData(0), buffer.sampleRate) || [[0, buffer.duration]];
+    ranges.push(...voice.speech.map(([a, b]) => [a + start, b + start]));
+  }
+  return talkRanges(ranges);
+}
+
 // Audio nodes cannot be paused, so start new ones at the right offset on every play or seek.
 function startTracks() {
   stopTracks();
@@ -489,7 +539,12 @@ function startTracks() {
   }
   if (music) {
     const fade = context.createGain();
-    fade.connect(audio.musicVolume);
+    const duck = context.createGain();
+    fade.connect(duck).connect(audio.musicVolume);
+    duckPoints(talking(), player.time).forEach(([time, value], i) => {
+      const at = now + time - player.time;
+      if (i) duck.gain.linearRampToValueAtTime(value, at); else duck.gain.setValueAtTime(value, at);
+    });
     const left = player.duration - player.time;
     const length = 1.5;
     fade.gain.setValueAtTime(Math.min(1, Math.max(0, left / length)), now);
@@ -506,6 +561,7 @@ function keepTracksInSync() {
   const passed = audio.context.currentTime - trackSync.context;
   if (passed > 1 && Math.abs(trackSync.time + passed - player.time) > 0.25) startTracks();
 }
+$('duck').addEventListener('change', startTracks);
 player.addEventListener('play', startTracks);
 player.addEventListener('seeked', startTracks);
 player.addEventListener('pause', stopTracks);
@@ -565,6 +621,8 @@ function showEditor() {
   $('empty').hidden = true;
   $('editor').hidden = false;
   $('fresh').hidden = false;
+  $('undo').hidden = false;
+  $('redo').hidden = false;
 }
 
 async function addFiles(files) {
@@ -599,7 +657,7 @@ async function addFiles(files) {
       showEditor();
       setClips([...clips, ...added], first ? 0 : time + 0.001);
       if (first) history = [];
-      $('undo').disabled = !history.length;
+      showHistory();
     }
     if (failed.length) status(`Hindi mabuksan: ${failed.join(', ')}. Subukan ang MP4 (H.264), JPG o PNG.`, true);
     else if (!saveFailed) status('');
@@ -642,6 +700,7 @@ function setBusy(value) {
   busy = value;
   for (const el of document.querySelectorAll('.tools')) el.disabled = value;
   for (const id of ['play', 'seek', 'fresh', 'pick', 'resume']) $(id).disabled = value;
+  showHistory();
 }
 
 /* ---------- server ---------- */
@@ -1085,6 +1144,41 @@ $('transcribe').addEventListener('click', async () => {
   });
 });
 
+/* ---------- posting ---------- */
+
+$('thumbnail').addEventListener('click', () => {
+  player.pause();
+  canvas.toBlob((blob) => {
+    if (!blob) return status('Hindi ma-save ang larawan. Subukan ulit.', true);
+    saveAs(blob, `${baseName()}-thumbnail.jpg`);
+    status('Na-save ang larawan.');
+  }, 'image/jpeg', 0.92);
+});
+
+async function makePost(to) {
+  const text = captions.map(textOf).join(' ').slice(0, 12000);
+  if (!text.trim()) return status('Gumawa muna ng captions para malaman ng AI ang laman ng video.', true);
+  if (!await passwordReady()) return;
+  await working(async () => {
+    status('Gumagawa ng title at hashtags…');
+    const { titles, description, hashtags } = await (await api('post', 'application/json', JSON.stringify({ text, to }))).json();
+    $('postText').value = `${titles.join('\n')}\n\n${description}\n\n${hashtags.join(' ')}`;
+    $('postInfo').hidden = false;
+    status('Tapos na. Pumili ng isang title at basahin muna bago i-post.');
+  });
+}
+$('postTagalog').addEventListener('click', () => makePost('tl'));
+$('postEnglish').addEventListener('click', () => makePost('en'));
+$('copyPost').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('postText').value);
+    status('Nakopya na.');
+  } catch {
+    $('postText').select();
+    status('Pindutin nang matagal ang text at piliin ang Copy.');
+  }
+});
+
 /* ---------- export ---------- */
 
 function clearDownload() {
@@ -1133,6 +1227,7 @@ async function exportFast() {
       sources,
       voice,
       music,
+      talk: talking(),
       levels: Object.fromEntries(LEVELS.map((id) => [id, level(id)])),
       canvas: surface,
       paint: (media, time) => drawFrame(surfaceCtx, media, sceneAt(time)),

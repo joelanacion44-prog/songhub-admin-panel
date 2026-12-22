@@ -1,4 +1,4 @@
-import { lengthOf, startOf, totalOf } from './timeline.js';
+import { duckPoints, lengthOf, startOf, totalOf } from './timeline.js';
 import { stretch } from './stretch.js';
 
 const RATE = 48000;
@@ -7,7 +7,7 @@ const MAX_SOURCE_SECONDS = 20 * 60; // decoded sound is kept in memory
 
 export class Unsupported extends Error {}
 
-async function renderSound({ clips, sources, voice, music, levels }) {
+async function renderSound({ clips, sources, voice, music, levels, talk }) {
   const total = totalOf(clips);
   const context = new OfflineAudioContext(2, Math.ceil(total * RATE), RATE);
   const limiter = context.createDynamicsCompressor(); // same settings as the preview
@@ -53,7 +53,9 @@ async function renderSound({ clips, sources, voice, music, levels }) {
   }
   if (voice && voice.start < total) play(voice.buffer, gain(levels.voiceVolume, limiter)).start(voice.start);
   if (music) {
-    const fade = gain(1, gain(levels.musicVolume, limiter));
+    const duck = gain(1, gain(levels.musicVolume, limiter));
+    for (const [time, value] of duckPoints(talk, 0)) duck.gain.linearRampToValueAtTime(value, Math.max(0, time));
+    const fade = gain(1, duck);
     fade.gain.setValueAtTime(1, Math.max(0, total - 1.5));
     fade.gain.linearRampToValueAtTime(0, total);
     const node = play(music.buffer, fade);
@@ -65,7 +67,7 @@ async function renderSound({ clips, sources, voice, music, levels }) {
 
 // Renders the timeline as fast as the device allows and returns an MP4 blob, or null when cancelled.
 // Throws Unsupported when this browser or one of the files needs the real-time export instead.
-export async function fastExport({ clips, sources, voice, music, levels, canvas, paint, bitrate, onProgress, cancelled }) {
+export async function fastExport({ clips, sources, voice, music, levels, talk, canvas, paint, bitrate, onProgress, cancelled }) {
   if (!('VideoEncoder' in window) || !('VideoDecoder' in window)) throw new Unsupported('WebCodecs');
   const mb = await import('./vendor/mediabunny.js');
   const used = [...new Set(clips.map((c) => c.src))].map((id) => [id, sources.get(id)]);
@@ -89,7 +91,7 @@ export async function fastExport({ clips, sources, voice, music, levels, canvas,
       if (!track || !await track.canDecode()) throw new Unsupported('source codec');
       sinks.set(id, { sink: new mb.CanvasSink(track, { poolSize: 2 }), first: await track.getFirstTimestamp() });
     }
-    const audio = await renderSound({ clips, sources, voice, music, levels });
+    const audio = await renderSound({ clips, sources, voice, music, levels, talk });
     if (cancelled()) return null;
 
     const target = new mb.BufferTarget();
@@ -123,7 +125,7 @@ export async function fastExport({ clips, sources, voice, music, levels, canvas,
       const info = (time, el, w, h) => ({
         el, w, h,
         zoom: clip.kind === 'image' ? 1 + 0.08 * ((time - start) / lengthOf(clip)) : 1,
-        fit: clip.fit,
+        clip,
         elapsed: time - start,
         left: end - time,
         first: i === 0,

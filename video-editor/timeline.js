@@ -124,3 +124,27 @@ export function remapTexts(before, after, texts) {
     return [same ? t : { ...t, start, end: start + seconds }];
   });
 }
+
+const DUCKED = 0.3;
+
+// Joins the times when someone talks into the stretches where the music should be quieter.
+export function talkRanges(ranges) {
+  const out = [];
+  for (const [start, end] of [...ranges].sort((a, b) => a[0] - b[0])) {
+    const last = out.at(-1);
+    if (last && start - last[1] < 1) last[1] = Math.max(last[1], end);
+    else out.push([start, end]);
+  }
+  return out;
+}
+
+// Returns [time, level] points for the music, from `from` to the end. Levels change linearly in between.
+export function duckPoints(ranges, from) {
+  const points = ranges.flatMap(([a, b]) => [[a - 0.25, 1], [a, DUCKED], [b, DUCKED], [b + 0.5, 1]]);
+  const next = points.findIndex(([time]) => time > from);
+  if (next < 0) return [[from, 1]];
+  const [t1, l1] = points[next];
+  const [t0, l0] = points[next - 1] || [from, 1];
+  const now = t1 > t0 ? l0 + ((l1 - l0) * (from - t0)) / (t1 - t0) : l1;
+  return [[from, next ? now : 1], ...points.slice(next)];
+}

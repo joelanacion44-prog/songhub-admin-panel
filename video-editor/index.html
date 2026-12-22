@@ -16,7 +16,9 @@
 <body>
   <header>
     <h1>Video Editor</h1>
-    <button id="fresh" type="button" hidden>Bagong project</button>
+    <button id="undo" class="icon" type="button" aria-label="I-undo" title="I-undo" hidden disabled>↶</button>
+    <button id="redo" class="icon" type="button" aria-label="I-redo" title="I-redo" hidden disabled>↷</button>
+    <button id="fresh" type="button" aria-label="Bagong project" hidden>Bago</button>
   </header>
   <input id="file" type="file" accept="video/*,image/*" multiple hidden>
 
@@ -55,7 +57,6 @@
           <section>
             <div class="actions">
               <button id="addClips" class="primary" type="button">Magdagdag ng clip</button>
-              <button id="undo" type="button" disabled>I-undo</button>
             </div>
           </section>
           <section>
@@ -87,9 +88,20 @@
               <input id="clipVolume" type="range" min="0" max="200" step="5" value="100"></label>
           </section>
           <section>
+            <h2>Kuha ng clip</h2>
+            <label>Zoom <input id="clipZoom" type="range" min="100" max="300" value="100"></label>
+            <label>Pakaliwa o pakanan <input id="clipX" type="range" min="-100" max="100" value="0"></label>
+            <label>Pataas o pababa <input id="clipY" type="range" min="-100" max="100" value="0"></label>
+            <div class="actions">
+              <button id="rotate" type="button">Ikutin</button>
+              <button id="flip" type="button">Baligtarin</button>
+              <button id="resetLook" type="button">Ibalik sa dati</button>
+            </div>
+          </section>
+          <section>
             <h2>Buong video</h2>
             <label>Transition sa pagitan ng mga clip
-              <select id="transition" data-save><option value="none">Wala</option><option value="fade">Dumilim</option><option value="flash">Puting flash</option></select>
+              <select id="transition" data-save><option value="none">Wala</option><option value="fade">Dumilim</option><option value="flash">Puting flash</option><option value="zoom">Zoom</option><option value="slide">Slide</option></select>
             </label>
             <button id="autoCut" type="button">Tanggalin ang mga patlang</button>
             <p class="hint">Pinuputol ang mga bahaging tahimik nang higit sa 0.6 segundo. Hindi ito gagana kung may musika na sa video.</p>
@@ -182,6 +194,12 @@
                 </select>
               </label>
             </div>
+            <div id="tones">
+              <label>Liwanag <input id="brightness" data-save type="range" min="50" max="150" value="100"></label>
+              <label>Contrast <input id="contrast" data-save type="range" min="50" max="150" value="100"></label>
+              <label>Tingkad ng kulay <input id="saturate" data-save type="range" min="0" max="200" value="100"></label>
+              <button id="resetTones" type="button">Ibalik ang kulay</button>
+            </div>
           </section>
         </fieldset>
       </div>
@@ -267,6 +285,7 @@
               <p id="musicName"></p>
               <label>Lakas <output id="musicVolumeText">15%</output>
                 <input id="musicVolume" type="range" min="0" max="100" step="1" value="15"></label>
+              <label class="check"><input id="duck" data-save type="checkbox" checked> Hinaan kapag may nagsasalita</label>
               <button id="removeMusic" type="button">Alisin ang musika</button>
             </div>
           </section>
@@ -280,6 +299,19 @@
 
       <div role="tabpanel" id="panel-export" aria-labelledby="tab-export" hidden>
         <fieldset class="tools">
+          <section>
+            <h2>Para sa pag-post</h2>
+            <div class="actions">
+              <button id="postTagalog" type="button">Title at hashtags (Tagalog)</button>
+              <button id="postEnglish" type="button">Title at hashtags (English)</button>
+              <button id="thumbnail" type="button">I-save ang thumbnail</button>
+            </div>
+            <p class="hint">Galing sa captions ang title at hashtags. Ang thumbnail ay ang nakikita ngayon sa preview.</p>
+            <div id="postInfo" class="track" hidden>
+              <label>Text para sa post <textarea id="postText" rows="9"></textarea></label>
+              <button id="copyPost" type="button">Kopyahin ang text</button>
+            </div>
+          </section>
           <section>
             <h2>Kalidad</h2>
             <label>Laki ng file

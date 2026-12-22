@@ -165,7 +165,7 @@ export class Player extends EventTarget {
     const start = startOf(this.clips, this.index);
     const elapsed = this.time - start;
     const shared = {
-      fit: clip.fit,
+      clip,
       elapsed,
       left: lengthOf(clip) - elapsed,
       first: this.index === 0,
