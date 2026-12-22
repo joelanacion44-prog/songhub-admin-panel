@@ -7,7 +7,7 @@ import { secondsFor } from './generator.js';
 import { editScenes, measure, recordScenes } from './lines.js';
 import * as store from './store.js';
 import { onBench } from './studio.js';
-import { makeToon, planScene } from './toon.js';
+import { drawToon, makeToon, planScene } from './toon.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text = '', className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
@@ -250,6 +250,7 @@ function cardFor(node) {
     if (chosen.length) inside.append(make('p', chosen.map((f) => f.name).join(', '), 'line'));
     inside.append(pick, input);
   }
+  if (node.type === 'toon') inside.append(sample(node));
   for (const [name, label, kind] of type.fields) {
     if (kind === 'image') { inside.append(logoField(node, name, label)); continue; }
     const field = make(kind === 'text' ? 'textarea' : 'select');
@@ -259,7 +260,7 @@ function cardFor(node) {
     field.dataset.field = name;
     field.addEventListener('focus', () => { field.before_ = JSON.stringify(graph); });
     field.addEventListener('input', () => { node.values[name] = field.value; saveGraph(); });
-    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } renderGuide(); });
+    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } if (node.type === 'toon') inside.querySelector('.sample').replaceWith(sample(node)); renderGuide(); });
     const box = make('label', label);
     box.append(field);
     inside.append(box);
@@ -290,6 +291,22 @@ function cardFor(node) {
     card.append(port);
   }
   return card;
+}
+// What the chosen style looks like. Every picture is drawn once.
+const samples = new Map();
+function sample(node) {
+  const { style, who } = node.values;
+  const key = `${style} ${who}`;
+  const canvas = Object.assign(make('canvas', '', 'sample'), { width: 480, height: 300 });
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', 'Halimbawa ng style');
+  if (!samples.has(key)) {
+    const big = Object.assign(make('canvas'), { width: 960, height: 600 });
+    try { drawToon(big.getContext('2d'), 960, 600, 2.3, 5, planScene({ set: { place: 'city', layout: 'side', things: ['car', 'heart'] } }, 1, 5, 'halimbawa', who, style)); } catch (error) { console.warn(error); canvas.hidden = true; return canvas; }
+    samples.set(key, big);
+  }
+  canvas.getContext('2d').drawImage(samples.get(key), 0, 0, 480, 300);
+  return canvas;
 }
 function render() {
   urls.forEach((u) => URL.revokeObjectURL(u));
@@ -857,7 +874,7 @@ async function drawScenes(node, signal) {
   const story = scenes.map((s) => s.picture).join(' ');
   const clips = [];
   for (const [i, scene] of scenes.entries()) {
-    const video = await makeToon(planScene(scene, i, scenes.length, story, node.values.who), node.values.shape, secondsFor(scene, 26), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
+    const video = await makeToon(planScene(scene, i, scenes.length, story, node.values.who, node.values.style), node.values.shape, secondsFor(scene, 26), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
     if (!video) throw new Error('Itinigil.');
     clips.push({ ...scene, video });
   }
@@ -983,7 +1000,7 @@ await document.fonts.ready;
 if (!saved || saved.wide !== isWide()) tidy();
 else { render(); fit(graph.wide ? 0.6 : 0.8); }
 
-/* ---------- a plan from Claude ---------- */
+/* ---------- a plan from a chat app ---------- */
 
 async function takePlan() {
   const id = location.hash.match(/^#plan=([0-9a-f]{18})$/)?.[1];
@@ -996,18 +1013,18 @@ async function takePlan() {
     const body = await response.json();
     if (!response.ok) throw new Error(body.error);
     const plan = readPlan(body);
-    if (!plan) throw new Error('Hindi mabasa ang plano. Humingi ng bagong link kay Claude.');
-    if (Object.values(results).some((r) => r.video) && !confirm('Papalitan ng plano ni Claude ang mga node at ang mga natapos na video rito. Ituloy?')) return;
+    if (!plan) throw new Error('Hindi mabasa ang plano. Humingi ng bagong link sa AI chat.');
+    if (Object.values(results).some((r) => r.video) && !confirm('Papalitan ng plano ng AI chat ang mga node at ang mga natapos na video rito. Ituloy?')) return;
     remember();
     const { scenes, ...next } = plan;
     startOver(next);
     const script = graph.nodes.find((n) => n.type === 'script');
     if (script && scenes.length) {
-      results[script.id] = { sign: signOf(graph, script), scenes, note: `${scenes.length} eksena mula kay Claude` };
+      results[script.id] = { sign: signOf(graph, script), scenes, note: `${scenes.length} eksena mula sa AI chat` };
       await saveResults();
       tidy();
     }
-    status(script ? 'Handa na ang plano ni Claude. Basahin ang script, tapos pindutin ang Simulan.' : 'Handa na ang plano ni Claude. Piliin ang video mo, tapos pindutin ang Simulan.');
+    status(script ? 'Handa na ang plano mo. Basahin ang script, tapos pindutin ang Simulan.' : 'Handa na ang plano mo. Piliin ang video mo, tapos pindutin ang Simulan.');
   } catch (error) { status(error instanceof TypeError ? 'Hindi maabot ang server. I-check ang internet.' : error.message, true); }
 }
 addEventListener('hashchange', takePlan);

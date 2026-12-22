@@ -1,8 +1,9 @@
-// The connector for Claude (Model Context Protocol, streamable HTTP without sessions). It shares the box function, because Vercel's free plan allows 12.
-// Claude writes the plan of a video; the user opens the link and the node page makes it on their own device. Nothing is posted or paid here.
+// The connector for Claude and ChatGPT (Model Context Protocol, streamable HTTP without sessions). It shares the box function, because Vercel's free plan allows 12.
+// The chat app writes the plan of a video; the user opens the link and the node page makes it on their own device. Nothing is posted or paid here.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chain, readPlan, TYPES } from '../graph.js';
 import { LAYOUT_NAMES, PLACE_NAMES, THING_NAMES } from '../toon.js';
+import { originOf, validToken } from './_oauth.js';
 import { denied } from './_shared.js';
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
@@ -11,7 +12,7 @@ const digest = (s) => createHash('sha256').update(s).digest();
 export const connectorKey = () => `ved_${createHmac('sha256', process.env.EDITOR_PASSWORD.trim()).update('claude-connector-1').digest('base64url')}`;
 function allowed(request) {
   const given = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim() || (request.headers.get('x-api-key') || '').trim();
-  return Boolean(process.env.EDITOR_PASSWORD?.trim()) && timingSafeEqual(digest(given), digest(connectorKey()));
+  return Boolean(process.env.EDITOR_PASSWORD?.trim()) && (timingSafeEqual(digest(given), digest(connectorKey())) || validToken(given));
 }
 
 const options = (type, name) => TYPES[type].fields.find(([n]) => n === name)[2].map(([value]) => value).filter(Boolean);
@@ -26,12 +27,13 @@ const post = choice(['tl', 'en', 'none'], 'Language of the title and hashtags. D
 const TOOLS = [
   {
     name: 'make_animated_video',
-    title: 'Gumawa ng 2D animated na video',
-    description: 'Prepares a short 2D cartoon video from scenes that you write, and returns a link. The user opens the link and presses Simulan; their device draws the scenes, adds captions, effects, music, thumbnail and title, and exports an MP4. '
+    title: 'Gumawa ng animated na video',
+    description: 'Prepares a short animated video from scenes that you write, and returns a link. The user opens the link and presses Simulan; their device draws the scenes, adds captions, effects, music, thumbnail and title, and exports an MP4. '
       + 'Write the scenes yourself. What is said appears as captions; voice adds sound. Give the link to the user exactly as returned.',
     inputSchema: object({
       title: string('Topic of the video, shown to the user', 200),
       shape: choice(options('toon', 'shape'), 'Default 9:16 (TikTok, Reels).'),
+      style: choice(options('toon', 'style'), 'How it is drawn. block: 3D world of cubes with sunlight; craft: cut paper theatre; stick: hand drawn stickman. Leave out for flat 2D.'),
       character: choice(options('toon', 'who'), 'The person in every scene: lalaki is a man, babae a woman, bata a child. Leave out to choose from the words.'),
       voice: choice(['none', 'own', 'english_woman', 'english_man'], 'none: only captions (default). own: the user reads each line aloud and records it. The two AI voices speak only English, so use them only when every line is English and at most 200 characters.'),
       look, music, post_language: post,
@@ -88,7 +90,7 @@ export function planOf(name, a) {
   if (name === 'make_animated_video') {
     const script = add('script', add('idea', 0, { topic: a.title }));
     const spoken = { own: 'ako', english_woman: 'hannah', english_man: 'troy' }[a.voice];
-    let at = add('toon', spoken ? add('voice', script, { who: spoken }) : script, { shape: a.shape || '9:16', who: a.character || '' });
+    let at = add('toon', spoken ? add('voice', script, { who: spoken }) : script, { shape: a.shape || '9:16', style: a.style || '', who: a.character || '' });
     at = add('effects', at, { look: a.look || '' });
     if (track !== 'none') at = add('music', at, { track });
     ends(at, true);
@@ -167,7 +169,7 @@ async function call(name, given, origin, box) {
 }
 
 export async function mcp(request, box) {
-  if (!allowed(request) && denied(request)) return Response.json({ error: 'Mali o wala ang connector key. Kunin ito sa Setup ng Video Editor.' }, { status: 401, headers: { 'www-authenticate': 'Bearer' } });
+  if (!allowed(request) && denied(request)) return Response.json({ error: 'Mali o wala ang connector key. Kunin ito sa Setup ng Video Editor.' }, { status: 401, headers: { 'www-authenticate': `Bearer resource_metadata="${originOf(request)}/.well-known/oauth-protected-resource"` } });
   const message = await request.json().catch(() => null);
   const { id = null, method, params = {} } = message ?? {};
   const answer = (body, status = 200) => Response.json({ jsonrpc: '2.0', id, ...body }, { status });
@@ -190,7 +192,7 @@ export async function mcp(request, box) {
   if (method === 'tools/call') {
     if (!TOOLS.some((t) => t.name === params?.name)) return wrong(-32602, 'Unknown tool');
     try {
-      return answer({ result: await call(params.name, params.arguments ?? {}, process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : new URL(request.url).origin, box) });
+      return answer({ result: await call(params.name, params.arguments ?? {}, originOf(request), box) });
     } catch (error) {
       console.error('Connector error', params.name, error);
       return answer({ result: text('May problema sa server ng Video Editor. Subukan ulit mamaya.', true) });

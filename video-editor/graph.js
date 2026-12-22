@@ -9,7 +9,7 @@ export const TYPES = {
   files: { name: 'Video ko', about: 'Video mula sa device mo', group: 'Simula', out: 'clips', fields: [] },
   script: { name: 'Script', about: 'Isinusulat ng AI ang mga eksena', group: 'Gawa ng AI', takes: ['idea'], out: 'scenes', fields: [['to', 'Wika', LANGUAGES, 'tl'], ['seconds', 'Haba', [['15', '15 segundo'], ['30', '30 segundo'], ['45', '45 segundo'], ['60', '60 segundo']], '30']] },
   voice: { name: 'Boses', about: 'Boses para sa bawat eksena', group: 'Gawa ng AI', takes: ['scenes'], out: 'scenes', fields: [['who', 'Kaninong boses?', [['ako', 'Boses ko (ire-record)'], ['hannah', 'AI na babae, English lang'], ['troy', 'AI na lalaki, English lang']], 'ako']] },
-  toon: { name: '2D animation', about: 'Iginuguhit ang mga eksena sa device mo', group: 'Gawa ng AI', takes: ['scenes'], out: 'clips', fields: [['shape', 'Hugis', SHAPES.slice(0, 3), '9:16'], ['who', 'Tauhan', [['', 'Kusa'], ['lalaki', 'Lalaki'], ['babae', 'Babae'], ['bata', 'Bata']], '']] },
+  toon: { name: 'Animation', about: 'Iginuguhit ang mga eksena sa device mo', group: 'Gawa ng AI', takes: ['scenes'], out: 'clips', fields: [['shape', 'Hugis', SHAPES.slice(0, 3), '9:16'], ['style', 'Style', [['', 'Flat 2D'], ['block', 'Cinematic block'], ['craft', 'Cinematic craft'], ['stick', 'Stickman v3']], ''], ['who', 'Tauhan', [['', 'Kusa'], ['lalaki', 'Lalaki'], ['babae', 'Babae'], ['bata', 'Bata']], '']] },
   cut: { name: 'Auto cut', about: 'Inaalis ang mga patlang na walang nagsasalita', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [] },
   captions: { name: 'Captions', about: 'Ginagawang captions ang boses', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [] },
   translate: { name: 'Salin', about: 'Isinasalin ang captions', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['to', 'Isalin sa', LANGUAGES, 'en']] },
@@ -142,7 +142,7 @@ export function readGraph(saved) {
   return graph.nodes.length ? graph : null;
 }
 
-// A plan made by Claude: a graph with the scenes for its script. Everything is checked, because it comes from outside.
+// A plan made by a chat app: a graph with the scenes for its script. Everything is checked, because it comes from outside.
 export function readPlan(saved) {
   const graph = readGraph(saved);
   if (!graph) return null;

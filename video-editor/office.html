@@ -92,6 +92,7 @@
             <label>Sukat <select id="genShape"><option value="9:16">TikTok, Reels</option><option value="16:9">YouTube</option><option value="1:1">Parisukat</option></select></label>
           </div>
           <label>Wika <select id="genLanguage"><option value="tl">Tagalog</option><option value="en">English</option></select></label>
+          <label>Style ng animation <select id="genStyle"><option value="">Flat 2D</option><option value="block">Cinematic block</option><option value="craft">Cinematic craft</option><option value="stick">Stickman v3</option></select></label>
           <label>Tauhan sa animation <select id="genWho"><option value="">Kusa</option><option value="lalaki">Lalaki</option><option value="babae">Babae</option><option value="bata">Bata</option></select></label>
           <label class="check"><input id="genReview" type="checkbox"> Babasahin ko muna ang script</label>
           <label class="check"><input id="genVoice" type="checkbox"> Ako ang magbo-boses sa mga eksena</label>
@@ -202,13 +203,13 @@
       <a id="deskEditor" class="button" hidden>Buksan sa Editor</a>
       <p id="deskStatus" role="status"></p>
       <details id="claude">
-        <summary>Ipagawa kay Claude nang libre</summary>
+        <summary>Ipagawa kay Claude o ChatGPT nang libre</summary>
         <ol>
-          <li>Pindutin ang Buksan si Claude at ipadala ang utos doon.</li>
+          <li>Buksan si Claude o ang ChatGPT at ipadala ang utos doon.</li>
           <li>Kopyahin ang sagot, bumalik dito at i-paste sa ibaba.</li>
         </ol>
-        <button id="claudeOpen" type="button">Buksan si Claude</button>
-        <label>Sagot ni Claude <textarea id="claudeAnswer" rows="4" maxlength="20000"></textarea></label>
+        <div class="actions"><button id="claudeOpen" type="button" data-chat="Claude">Buksan si Claude</button><button id="chatgptOpen" type="button" data-chat="ChatGPT">Buksan ang ChatGPT</button></div>
+        <label>Sagot ng AI <textarea id="claudeAnswer" rows="4" maxlength="20000"></textarea></label>
         <button id="claudeSave" type="button">I-save ang sagot</button>
       </details>
       <div id="deskParts"></div>
@@ -234,6 +235,7 @@
             <label>Bagay 1 <select id="sceneThing1"></select></label>
             <label>Bagay 2 <select id="sceneThing2"></select></label>
             <label>Bagay 3 <select id="sceneThing3"></select></label>
+            <label>Style (lahat) <select id="sceneStyle"><option value="">Flat 2D</option><option value="block">Cinematic block</option><option value="craft">Cinematic craft</option><option value="stick">Stickman v3</option></select></label>
             <label>Tauhan (lahat) <select id="sceneWho"><option value="">Kusa</option><option value="lalaki">Lalaki</option><option value="babae">Babae</option><option value="bata">Bata</option></select></label>
           </div>
         </div>

@@ -8,7 +8,7 @@ import { POST as post } from './api/post.js';
 import { POST as edit } from './api/edit.js';
 import { POST as pick } from './api/pick.js';
 import { POST as script } from './api/script.js';
-import { POST as box } from './api/box.js';
+import { GET as boxGet, POST as box } from './api/box.js';
 import { POST as story } from './api/story.js';
 import { POST as picture } from './api/picture.js';
 import { POST as voice } from './api/voice.js';
@@ -22,10 +22,11 @@ const port = Number(process.env.PORT) || 3000;
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://localhost:${port}`);
-    if (api[url.pathname] && req.method === 'POST') {
+    const signIn = /^\/(\.well-known|oauth)\//.test(url.pathname);
+    if ((api[url.pathname] && req.method === 'POST') || signIn) {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
-      const out = await api[url.pathname](new Request(url, { method: 'POST', headers: req.headers, body: Buffer.concat(chunks) }));
+      const out = req.method === 'POST' ? await (signIn ? box : api[url.pathname])(new Request(url, { method: 'POST', headers: req.headers, body: Buffer.concat(chunks) })) : await boxGet(new Request(url));
       res.writeHead(out.status, Object.fromEntries(out.headers));
       return res.end(Buffer.from(await out.arrayBuffer()));
     }

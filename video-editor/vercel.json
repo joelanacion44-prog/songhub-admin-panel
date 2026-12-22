@@ -1,5 +1,9 @@
 {
   "git": { "deploymentEnabled": { "claude/tender-wozniak-gjduhe": false } },
-  "rewrites": [{ "source": "/mcp", "destination": "/api/box?mcp=1" }],
+  "rewrites": [
+    { "source": "/mcp", "destination": "/api/box?mcp=1" },
+    { "source": "/.well-known/:part(oauth-protected-resource|oauth-authorization-server)/:rest*", "destination": "/api/box?oauth=:part" },
+    { "source": "/oauth/:part(register|authorize|token)", "destination": "/api/box?oauth=:part" }
+  ],
   "functions": { "api/*.js": { "maxDuration": 60 } }
 }

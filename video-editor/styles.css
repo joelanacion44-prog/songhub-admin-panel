@@ -643,6 +643,7 @@ body.nodes { height:100dvh; overflow:hidden; display:flex; flex-direction:column
 .running .snip { display:none; } @media (hover:hover) { .snip { opacity:0; transform:scale(.7); } .snip:hover,.snip:focus-visible { opacity:1; transform:none; } }
 .snip::after { content:''; position:absolute; inset:-8px; }
 #hint { position:absolute; left:50%; top:12px; width:max-content; max-width:calc(100% - 24px); margin:0; padding:8px 14px; transform:translateX(-50%); border-radius:12px; background:var(--text); color:var(--ink); font-weight:600; pointer-events:none; }
+.node .sample { display:block; width:100%; height:auto; margin:0 0 10px; border-radius:10px; } .node .sample[hidden] { display:none; }
 .zoom { position:absolute; right:12px; bottom:12px; display:flex; gap:6px; }
 #guide { position:absolute; left:12px; bottom:12px; z-index:2; display:flex; align-items:flex-end; gap:10px; max-width:min(560px,calc(100% - 250px)); cursor:auto; touch-action:auto; pointer-events:none; }
 #guide > * { pointer-events:auto; } #guideOpen { flex:none; width:64px; height:64px; padding:6px 6px 0; border-radius:18px; background:var(--lift); overflow:hidden; } #guideOpen .bot { width:100%; }

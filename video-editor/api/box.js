@@ -5,6 +5,7 @@ import { MOOD_NAMES } from '../music.js';
 import { LOOKS } from '../plan.js';
 import { SHORT_LENGTHS } from '../shorts.js';
 import { connectorKey, mcp } from './_mcp.js';
+import { oauth, oauthPart } from './_oauth.js';
 import { denied, fail } from './_shared.js';
 
 const DAYS = 7;
@@ -78,14 +79,14 @@ const actions = {
     });
   },
 
-  // The key that lets Claude use the connector.
+  // The key that lets Claude use the connector; ChatGPT signs in instead.
   key: () => Response.json({ key: connectorKey() }),
 
-  // A plan that Claude made, for the node page.
+  // A plan from a chat app, for the node page.
   async plan({ id }) {
     if (!PLAN.test(id)) return fail(400, 'Hindi tama ang link ng plano.');
     const found = await get(`plan/${id}.json`, { access: 'private' });
-    if (!found?.stream) return fail(404, 'Wala na ang planong ito. Humingi ng bagong link kay Claude.');
+    if (!found?.stream) return fail(404, 'Wala na ang planong ito. Humingi ng bagong link sa AI chat.');
     return Response.json(await new Response(found.stream).json());
   },
 
@@ -127,13 +128,20 @@ const actions = {
   },
 };
 
-const forClaude = {
+const forChat = {
   savePlan: (id, plan) => put(`plan/${id}.json`, JSON.stringify(plan), { access: 'private', contentType: 'application/json', ttlDays: DAYS }),
   videos: async () => (await (await actions.list()).json()).jobs,
 };
 
+// The sign-in for chat apps shares this function, because Vercel's free plan allows 12.
+export function GET(request) {
+  const part = oauthPart(new URL(request.url));
+  return part ? oauth(request, part) : new Response(null, { status: 405, headers: { allow: 'POST' } });
+}
 export async function POST(request) {
-  if (new URL(request.url).searchParams.has('mcp') || new URL(request.url).pathname === '/mcp') return mcp(request, forClaude);
+  const part = oauthPart(new URL(request.url));
+  if (part) return oauth(request, part);
+  if (new URL(request.url).searchParams.has('mcp') || new URL(request.url).pathname === '/mcp') return mcp(request, forChat);
   const refusal = denied(request);
   if (refusal) return refusal;
   const body = await request.json().catch(() => null) ?? {};

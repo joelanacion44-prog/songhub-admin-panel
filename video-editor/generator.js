@@ -209,6 +209,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     $('sceneLayout').value = scene.set?.layout || '';
     PICKS.forEach((id, i) => { $(id).value = scene.set?.things?.[i] || ''; });
     $('sceneWho').value = gen.who || '';
+    $('sceneStyle').value = gen.style || '';
     $('sceneToon').hidden = !local();
     $('sceneOrder').hidden = local();
     $('sceneAgain').parentElement.hidden = local() || !scene.video;
@@ -236,11 +237,12 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     if (say !== scene.say) Object.assign(scene, { audio: null, voiceSeconds: 0 });
     const set = { place: $('scenePlace').value, layout: $('sceneLayout').value, things: PICKS.map((id) => $(id).value).filter(Boolean) };
     const who = $('sceneWho').value;
+    const style = $('sceneStyle').value;
     const looks = JSON.stringify([say, picture, set]) !== JSON.stringify([scene.say, scene.picture, scene.set || { place: '', layout: '', things: [] }]);
-    if (who !== (gen.who || '')) redraw(gen.scenes);
+    if (who !== (gen.who || '') || style !== (gen.style || '')) redraw(gen.scenes);
     else if (looks) redraw([scene]);
     Object.assign(scene, { say, picture, set, error: '' });
-    gen.who = who;
+    Object.assign(gen, { who, style });
     if (!gen.scenes.includes(scene)) { redraw(gen.scenes.slice(-1)); gen.scenes.push(scene); }
     if ($('sceneAgain').checked) Object.assign(scene, { video: null, job: null });
     $('sceneDialog').close();
@@ -324,7 +326,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
         drawing = { scene, canvas, part: 0 };
         working(`Iginuguhit ang eksena ${i + 1}`);
         render();
-        const video = await makeToon(planScene(scene, i, mine.scenes.length, story, mine.who), mine.shape, seconds, (picture, part) => {
+        const video = await makeToon(planScene(scene, i, mine.scenes.length, story, mine.who, mine.style), mine.shape, seconds, (picture, part) => {
           const scale = Math.max(168 / picture.width, 224 / picture.height);
           small.drawImage(picture, (168 - picture.width * scale) / 2, (224 - picture.height * scale) / 2, picture.width * scale, picture.height * scale);
           if (drawing?.scene === scene) drawing.part = part;
@@ -497,7 +499,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
       }
       running = false;
       stopWatching();
-      gen = { topic, shape: $('genShape').value, plugin, auto: $('genAuto').checked, keep: $('genKeep').checked, voiced: $('genVoice').checked, who: $('genWho').value, scenes };
+      gen = { topic, shape: $('genShape').value, plugin, auto: $('genAuto').checked, keep: $('genKeep').checked, voiced: $('genVoice').checked, who: $('genWho').value, style: $('genStyle').value, scenes };
       const review = $('genReview').checked;
       if (review) { Object.assign(gen, { auto: false, hold: true }); halt = 'Basahin at ayusin muna ang script. Pindutin ang Gawin ang mga clip kapag ayos na.'; } else halt = '';
       localStorage.setItem('gen-plugin', plugin);
