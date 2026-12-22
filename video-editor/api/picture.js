@@ -1,4 +1,5 @@
 import { generateImage } from 'ai';
+import { freePicture, hasCloudflare } from './_cloudflare.js';
 import { connect, explain } from './_gateway.js';
 import { denied, fail } from './_shared.js';
 
@@ -19,12 +20,14 @@ export async function POST(request) {
   if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 800 || !Object.hasOwn(STYLES, style) || !['9:16', '16:9', '1:1'].includes(shape)) {
     return fail(400, 'Ilarawan muna ang larawan.');
   }
+  const full = `${prompt}\n${STYLES[style]} No text, letters or logos.`;
+  if (hasCloudflare) return freePicture(full, shape);
   const { gateway, error } = connect(request);
   if (error) return error;
   try {
     const { image } = await generateImage({
       model: gateway.image('spacexai/grok-imagine-image'),
-      prompt: `${prompt}\n${STYLES[style]} No text, letters or logos.`,
+      prompt: full,
       aspectRatio: shape,
       maxRetries: 0, // a retry could be charged twice
       abortSignal: AbortSignal.timeout(55000),

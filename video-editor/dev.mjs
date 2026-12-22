@@ -26,7 +26,7 @@ createServer(async (req, res) => {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       const out = await api[url.pathname](new Request(url, { method: 'POST', headers: req.headers, body: Buffer.concat(chunks) }));
-      res.writeHead(out.status, { 'content-type': out.headers.get('content-type') });
+      res.writeHead(out.status, Object.fromEntries(out.headers));
       return res.end(Buffer.from(await out.arrayBuffer()));
     }
     const name = url.pathname === '/' ? 'index.html' : url.pathname.match(/^\/((?:vendor\/)?[\w-]+\.(?:html|js|css|png|webmanifest|tflite))$/)?.[1];

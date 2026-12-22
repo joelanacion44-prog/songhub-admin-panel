@@ -1,3 +1,4 @@
+import { hasCloudflare } from './_cloudflare.js';
 import { ask } from './_gateway.js';
 import { denied, fail } from './_shared.js';
 
@@ -45,5 +46,5 @@ export async function POST(request) {
     .map(({ say, picture, motion }) => ({ say: String(say).trim().slice(0, 300), picture: String(picture).trim().slice(0, 800), motion: String(motion).trim().slice(0, 300) }))
     .filter((s) => s.say && s.picture)
     .slice(0, 20);
-  return scenes.length ? Response.json({ by, why, scenes }) : fail(502, 'Hindi nakagawa ng mga eksena. Subukan ulit.');
+  return scenes.length ? Response.json({ by, why, scenes, freePictures: hasCloudflare }) : fail(502, 'Hindi nakagawa ng mga eksena. Subukan ulit.');
 }

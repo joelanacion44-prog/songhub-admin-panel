@@ -1324,7 +1324,7 @@ async function placeStory(scenes, shape) {
     const clip = { id: newId(), src, kind, in: 0, out: kind === 'image' ? seconds : Math.min(source.duration, seconds), speed: 1, volume: 1, fit: 'cover' };
     // A video shorter than its scene is slowed down, so picture and voice stay together.
     if (kind === 'video') clip.speed = Math.min(1, clip.out / seconds);
-    else clip.keys = moveKeys(clip, MOVES[MOTIONS[i % MOTIONS.length]]);
+    else if (scene.move !== 'still') clip.keys = moveKeys(clip, MOVES[scene.move || MOTIONS[i % MOTIONS.length]]);
     added.push(clip);
     if (scene.audio) spoken.push({ start, buffer: await decode(scene.audio) });
     if (scene.say) words.push(...timeWords(scene.say, start, scene.voiceSeconds || seconds - 0.2));
@@ -1345,7 +1345,7 @@ async function placeStory(scenes, shape) {
   if (spoken.length) {
     const joined = audio.context.createBuffer(1, Math.ceil(start * sampleRate), sampleRate);
     for (const { start: at, buffer } of spoken) joined.copyToChannel(buffer.getChannelData(0), 0, Math.round(at * sampleRate));
-    setVoice(joined, 0, 'AI voice', new Blob([encodeWav(joined.getChannelData(0), sampleRate)], { type: 'audio/wav' }));
+    setVoice(joined, 0, 'Boses ng mga eksena', new Blob([encodeWav(joined.getChannelData(0), sampleRate)], { type: 'audio/wav' }));
   }
   openTab($('tab-clips'));
   status('Nasa editor na ang video. I-play, ayusin, tapos i-export.');

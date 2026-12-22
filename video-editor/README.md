@@ -43,6 +43,8 @@ Sa browser nangyayari ang editing at export. Audio lang (para sa captions) at te
 
 Dumadaan ang mga ito sa [Vercel AI Gateway](https://vercel.com/docs/ai-gateway), kaya walang dagdag na API key: ang token ng Vercel ang gamit (puwede ring `AI_GATEWAY_API_KEY`). Kailangan ng card sa AI Gateway para magamit ang libreng credit, at ng biniling credit para kay Claude. Habang wala pa, Groq ang sumusulat ng script, title at plano ng edit, at sariling larawan ang magagamit sa mga eksena. Nasa `api/_gateway.js` ang koneksyon at nasa itaas ng `story.js` ang mga presyong ipinapakita bago gumastos.
 
+**Libreng larawan na walang card:** ilagay sa Vercel ang `CLOUDFLARE_ACCOUNT_ID` at `CLOUDFLARE_API_TOKEN` (token na may pahintulot sa Workers AI). May libreng 10,000 neurons bawat araw ang Cloudflare. Kapag nakakabit ito, dito gagawin ang lahat ng larawan (`api/_cloudflare.js`).
+
 ## Patakbuhin sa computer
 
 ```

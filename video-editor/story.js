@@ -18,6 +18,10 @@ export const costOf = {
   voice: (scene) => scene.say.length * PRICE.letter,
   video: (scene) => videoSeconds(scene) * PRICE.videoSecond,
 };
+// Without a card in Vercel only the free tools work, so the others are not shown.
+const canPay = (story) => !['card', 'none'].includes(story.why);
+const CAMERA = [['', 'Kusa'], ['zoomIn', 'Palapit'], ['zoomOut', 'Palayo'], ['panLeft', 'Pakaliwa'], ['panRight', 'Pakanan'], ['still', 'Walang galaw']];
+
 const total = (scenes, kind) => scenes.reduce((n, s) => n + costOf[kind](s), 0);
 const money = (n) => `$${Math.max(0.01, n).toFixed(2)}`;
 
@@ -55,6 +59,7 @@ export function createStory({ api, passwordReady, store, newId, measure, place }
   let story = null; // { by, why, shape, style, voice, scenes }
   let task = ''; // what is being made now; only one thing at a time
   let polling = false;
+  let recording = null; // { scene, recorder }
   let target = null; // the scene that gets the picture being picked
   const urls = new WeakMap();
   const urlOf = (blob) => {
@@ -105,14 +110,51 @@ export function createStory({ api, passwordReady, store, newId, measure, place }
   /* ---------- making ---------- */
 
   async function makePicture(scene) {
-    const blob = await (await post('picture', { prompt: scene.picture, style: story.style, shape: story.shape })).blob();
+    const response = await post('picture', { prompt: scene.picture, style: story.style, shape: story.shape });
+    const blob = await response.blob();
+    story.freePictures = response.headers.has('x-free');
     Object.assign(scene, { image: blob, video: null, job: null });
   }
   async function makeVoice(scene) {
     const text = scene.say;
     const blob = await (await post('voice', { text, voice: story.voice })).blob();
     const seconds = await measure(blob);
-    if (scene.say === text) Object.assign(scene, { audio: blob, voiceSeconds: seconds });
+    if (scene.say === text) Object.assign(scene, { audio: blob, voiceSeconds: seconds, own: false });
+  }
+  // The owner's own voice, one scene at a time. It is free and sets how long the scene is shown.
+  async function record(scene) {
+    if (recording) return recording.recorder.stop();
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (error) {
+      console.warn(error);
+      return say('Hindi mabuksan ang mikropono. Payagan ito sa settings ng browser.', true);
+    }
+    const recorder = new MediaRecorder(stream);
+    const chunks = [];
+    recorder.ondataavailable = (e) => chunks.push(e.data);
+    recorder.onstop = async () => {
+      for (const track of stream.getTracks()) track.stop();
+      try {
+        const audio = new Blob(chunks, { type: recorder.mimeType });
+        const voiceSeconds = await measure(audio);
+        Object.assign(scene, { audio, voiceSeconds, own: true });
+        await save();
+        say(`Na-record ang boses (${voiceSeconds.toFixed(1)} segundo).`);
+      } catch (error) {
+        console.warn(error);
+        say('Walang na-record. Subukan ulit.', true);
+      }
+      recording = null;
+      task = '';
+      render();
+    };
+    recording = { scene, recorder };
+    task = 'Nagre-record';
+    recorder.start();
+    say('Nagre-record. Basahin ang script ng eksena, tapos pindutin ang Itigil.');
+    render();
   }
   async function startVideo(scene) {
     const image = await firstFrame(scene.image, story.shape);
@@ -177,18 +219,24 @@ export function createStory({ api, passwordReady, store, newId, measure, place }
       if (!polling) actions.append(button('Tingnan ulit', async () => { if (await passwordReady()) { poll(); render(); } }));
     } else {
       actions.append(
-        button(`${scene.image ? 'Ibang larawan' : 'Gumawa ng larawan'} (${money(PRICE.picture)})`, () => {
+        button(`${scene.image ? 'Ibang larawan' : 'Gumawa ng larawan'}${story.freePictures ? '' : ` (${money(PRICE.picture)})`}`, () => {
           if (scene.video && !confirm('Mawawala ang AI video ng eksenang ito. Ituloy?')) return;
           each([scene], 'Ginagawa ang larawan…', makePicture, 'Tapos na ang larawan.');
         }, locked || !scene.picture),
         button('Sariling larawan', () => { target = scene; $('storyFile').click(); }, locked),
       );
-      if (scene.image) {
+      if (scene.image && canPay(story)) {
         actions.append(button(`${scene.video ? 'Ulitin ang AI video' : 'Pagalawin'} (${money(costOf.video(scene))})`, () => {
           if (agree('Gagawing AI video ang larawan', costOf.video(scene))) each([scene], 'Ipinapadala ang larawan…', startVideo, 'Ginagawa na ang AI video. Ilang minuto ito; puwede kang magpatuloy.');
         }, locked));
       }
     }
+    const isRecording = recording?.scene === scene;
+    actions.append(button(isRecording ? 'Itigil ang recording' : scene.audio ? 'I-record ulit ang boses' : 'I-record ang boses', () => record(scene), locked && !isRecording));
+    if (isRecording) actions.lastChild.className = 'primary';
+    if (scene.audio && !isRecording) actions.append(make('audio', { src: urlOf(scene.audio), controls: true }));
+    const camera = make('select', { onchange: () => { scene.move = camera.value; save(); } },
+      ...CAMERA.map(([value, name]) => new Option(name, value, false, value === (scene.move || ''))));
     const details = make('details', { open: Boolean(scene.open) },
       make('summary', { textContent: 'Paglalarawan (English)' }),
       field(scene, 'picture', 'Ano ang nasa larawan', 800),
@@ -205,8 +253,8 @@ export function createStory({ api, passwordReady, store, newId, measure, place }
       make('div', {},
         make('h3', { textContent: `Eksena ${index + 1}` }),
         make('p', { className: 'hint', textContent: state }),
-        field(scene, 'say', 'Sasabihin', 300, () => Object.assign(scene, { audio: null, voiceSeconds: 0 }))),
-      make('div', { className: 'scene-more' }, actions, details));
+        field(scene, 'say', 'Sasabihin', 300, () => { if (!scene.own) Object.assign(scene, { audio: null, voiceSeconds: 0 }); })),
+      make('div', { className: 'scene-more' }, actions, ...(scene.video ? [] : [make('label', { className: 'camera' }, 'Galaw ng camera ', camera)]), details));
   }
 
   function render() {
@@ -223,11 +271,16 @@ export function createStory({ api, passwordReady, store, newId, measure, place }
       $(id).textContent = list.length ? `${text} (${list.length}, mga ${money(total(list, kind))})` : `${text} ✓`;
     };
     bulk('allPictures', noPicture, 'Mga larawan', 'picture');
+    if (story.freePictures && noPicture.length) $('allPictures').textContent = `Gawin ang ${noPicture.length} larawan (libre)`;
+    const pay = canPay(story);
+    for (const id of ['allVoices', 'allVideos']) $(id).hidden = !pay;
+    $('storyVoice').parentElement.hidden = !pay;
     bulk('allVoices', noVoice, 'Boses', 'voice');
     bulk('allVideos', still, 'Pagalawin lahat', 'video');
     if (!still.length && !scenes.every((s) => s.video)) $('allVideos').textContent = 'Pagalawin lahat';
     $('storyBy').textContent = story.by === 'Claude' ? 'Isinulat ni Claude.' : 'Isinulat ng Groq.';
-    $('storyHelp').hidden = story.by === 'Claude';
+    $('storyFree').hidden = pay;
+    $('storyHelp').hidden = !pay || story.by === 'Claude';
     $('storyVoice').value = story.voice;
     $('storyVoice').disabled = Boolean(task);
     $('storyDone').disabled = Boolean(task) || !scenes.some((s) => s.image || s.video);
@@ -240,24 +293,24 @@ export function createStory({ api, passwordReady, store, newId, measure, place }
     const topic = $('storyTopic').value.trim();
     if (!topic) return say('Isulat muna ang paksa ng video.', true);
     run('Isinusulat ng AI ang script at mga eksena…', async () => {
-      const { by, why, scenes } = await (await post('story', { topic, to: $('storyLanguage').value, seconds: Number($('storySeconds').value) })).json();
-      story = { by, why, shape: $('storyShape').value, style: $('storyStyle').value, voice: 'babae', scenes: scenes.map((s) => ({ id: newId(), ...s })) };
+      const { by, why, scenes, freePictures } = await (await post('story', { topic, to: $('storyLanguage').value, seconds: Number($('storySeconds').value) })).json();
+      story = { by, why, freePictures, shape: $('storyShape').value, style: $('storyStyle').value, voice: 'babae', scenes: scenes.map((s) => ({ id: newId(), ...s })) };
       await save();
       say('Tapos na ang script. Basahin at ayusin muna, tapos gawin ang mga larawan.');
     });
   });
   const bulkButton = (id, list, kind, what, label, work, done) => $(id).addEventListener('click', () => {
     const scenes = story.scenes.filter(list);
-    if (agree(`${what}: ${scenes.length}`, total(scenes, kind))) each(scenes, label, work, done);
+    if ((kind === 'picture' && story.freePictures) || agree(`${what}: ${scenes.length}`, total(scenes, kind))) each(scenes, label, work, done);
   });
   bulkButton('allPictures', (s) => !s.image && s.picture, 'picture', 'Mga larawang gagawin', 'Ginagawa ang larawan…', makePicture, 'Tapos na ang mga larawan.');
   bulkButton('allVoices', (s) => !s.audio && s.say, 'voice', 'Mga boses na gagawin', 'Ginagawa ang boses…', makeVoice, 'Tapos na ang boses.');
   bulkButton('allVideos', (s) => s.image && !s.video && !s.job, 'video', 'Mga AI video na gagawin', 'Ipinapadala ang larawan…', startVideo, 'Ginagawa na ang mga AI video. Ilang minuto ito.');
 
   $('storyVoice').addEventListener('change', () => {
-    if (story.scenes.some((s) => s.audio) && !confirm('Mabubura ang mga boses na nagawa na. Ituloy?')) { $('storyVoice').value = story.voice; return; }
+    if (story.scenes.some((s) => s.audio && !s.own) && !confirm('Mabubura ang mga AI voice na nagawa na. Ituloy?')) { $('storyVoice').value = story.voice; return; }
     story.voice = $('storyVoice').value;
-    for (const s of story.scenes) Object.assign(s, { audio: null, voiceSeconds: 0 });
+    for (const s of story.scenes) if (!s.own) Object.assign(s, { audio: null, voiceSeconds: 0 });
     save();
     render();
   });
@@ -307,6 +360,7 @@ export function createStory({ api, passwordReady, store, newId, measure, place }
     }
   });
   $('storyClose').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => recording?.recorder.stop());
 
   return async function open() {
     if (!story && !task) {
