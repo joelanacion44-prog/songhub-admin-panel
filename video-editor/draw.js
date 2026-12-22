@@ -157,16 +157,65 @@ export function drawSample(ctx, look, line) {
   ctx.restore();
 }
 
-function drawBlock(ctx, s, text, size, centerY, alpha, color = s.highlight) {
+// Draws one timed text with its own way of appearing.
+function drawText(ctx, s, t) {
+  const { width, height } = ctx.canvas;
+  const size = (Math.min(width, height) * t.size) / 100;
+  const y = (height * t.y) / 100;
+  const since = s.time - t.start;
+  const p = Math.min(1, since / 0.4);
+  const ease = 1 - (1 - p) ** 3;
+  const leaving = Math.max(0, Math.min(1, (t.end - s.time) / 0.3));
+  let { text } = t;
+  let alpha = fade(since + 0.05, t.end - s.time);
+  let [dx, dy, grow, turn] = [0, 0, 1, 0];
+  if (t.enter === 'none') alpha = 1;
+  else if (t.enter === 'pop') grow = p < 1 ? 0.3 + 0.7 * (Math.sin(p * 2.2) / Math.sin(2.2)) : 1;
+  else if (t.enter === 'left') [dx, alpha] = [(ease - 1) * width, leaving];
+  else if (t.enter === 'right') [dx, alpha] = [(1 - ease) * width, leaving];
+  else if (t.enter === 'up') dy = (1 - ease) * height * 0.15;
+  else if (t.enter === 'zoom') grow = 1 + (1 - ease) * 1.5;
+  else if (t.enter === 'pulse') grow = 1 + 0.06 * Math.sin(since * 7);
+  else if (t.enter === 'swing') turn = 0.07 * Math.sin(since * 4);
+  else if (t.enter === 'shake') [dx, dy] = [Math.sin(since * 47) * size * 0.05, Math.cos(since * 61) * size * 0.05];
+  else if (t.enter === 'type') {
+    const letters = [...text.trim()];
+    // All letters are out before two thirds of the time, so the text can still be read.
+    text = letters.slice(0, Math.ceil(letters.length * Math.min(1, (since + 0.02) / Math.min(letters.length * 0.06, (t.end - t.start) * 0.66)))).join('');
+    alpha = leaving;
+  }
+  ctx.save();
+  ctx.translate(width / 2 + dx, y + dy);
+  ctx.rotate(turn);
+  ctx.scale(grow, grow);
+  ctx.translate(-width / 2, -y);
+  drawBlock(ctx, s, text, size, y, alpha, t.color, t.back ? t.backColor || INK : null, t.text);
+  ctx.restore();
+}
+
+// `full` is the finished text: it sets the lines, so words do not jump while they are being typed.
+function drawBlock(ctx, s, text, size, centerY, alpha, color = s.highlight, back = null, full = text) {
   ctx.globalAlpha = alpha;
   ctx.font = fontOf(s.font, size);
   ctx.textAlign = 'left';
   ctx.lineWidth = size * 0.2;
   ctx.strokeStyle = INK;
-  const items = text.trim().split(/\s+/).map((t) => ({ text: t }));
+  let left = [...text.trim().replace(/\s+/g, ' ')].length;
+  const items = full.trim().split(/\s+/).map((t) => ({ text: t }));
   const lines = wrap(ctx, items, size * 0.28, ctx.canvas.width * 0.84);
   const top = centerY - ((lines.length - 1) * size * 1.15) / 2 + size * 0.35;
-  for (const outline of [true, false]) {
+  for (const w of lines.flatMap((line) => line.items)) {
+    const letters = [...w.text];
+    w.text = letters.slice(0, Math.max(0, left)).join('');
+    left -= letters.length + 1;
+  }
+  if (back) {
+    const wide = Math.max(...lines.map((line) => line.width)) + size * 0.7;
+    const high = lines.length * size * 1.15 + size * 0.35;
+    ctx.fillStyle = back;
+    box(ctx, (ctx.canvas.width - wide) / 2, centerY - high / 2, wide, high, size * 0.22);
+  }
+  for (const outline of back ? [false] : [true, false]) {
     lines.forEach((line, row) => line.items.forEach((w) => {
       const x = (ctx.canvas.width - line.width) / 2 + w.x;
       const y = top + row * size * 1.15;
@@ -182,6 +231,17 @@ const surface = () => document.createElement('canvas').getContext('2d');
 const tiny = surface();
 const layer = surface();
 const mask = surface();
+
+// The colours of one clip; the filter in Itsura goes over the whole video.
+function colourOf({ look, light = 100, contrast = 100, color = 100, warm = 0 }) {
+  const parts = FILTERS[look] && look !== 'none' ? [FILTERS[look]] : [];
+  if (light !== 100) parts.push(`brightness(${light / 100})`);
+  if (contrast !== 100) parts.push(`contrast(${contrast / 100})`);
+  if (warm > 0) parts.push(`sepia(${warm / 200}) saturate(${1 + warm / 200})`);
+  if (warm < 0) parts.push(`hue-rotate(${warm / 5}deg) saturate(${1 + warm / 400})`);
+  if (color !== 100) parts.push(`saturate(${color / 100})`);
+  return parts.join(' ');
+}
 
 // Draws the clip centred, with its own zoom, position, rotation and mirroring.
 function place(ctx, el, m, fill, { zoom, x = 0, y = 0, angle = 0 }) {
@@ -200,6 +260,8 @@ function place(ctx, el, m, fill, { zoom, x = 0, y = 0, angle = 0 }) {
   ctx.rotate((angle * Math.PI) / 180);
   if (flip) ctx.scale(-1, 1);
   ctx.rotate((rotate * Math.PI) / 180);
+  const colour = colourOf(m.clip);
+  if (colour) ctx.filter = colour;
   ctx.drawImage(el, (-m.w * scale) / 2, (-m.h * scale) / 2, m.w * scale, m.h * scale);
   ctx.restore();
 }
@@ -451,8 +513,7 @@ export function drawFrame(ctx, media, s) {
   }
   for (const t of s.texts) {
     if (!t.text.trim() || s.time < t.start || s.time >= t.end) continue;
-    drawBlock(ctx, s, t.text, (base * t.size) / 100, (height * t.y) / 100, fade(s.time - t.start + 0.05, t.end - s.time), t.color);
-    ctx.globalAlpha = 1;
+    drawText(ctx, s, t);
   }
   if (s.logo) {
     const w = (base * s.logo.size) / 100;
@@ -478,6 +539,14 @@ export function drawFrame(ctx, media, s) {
     ctx.shadowBlur = 0;
   }
   const index = drawCaption(ctx, s);
+  if (s.bar && s.bar !== 'none' && s.total) {
+    const thick = Math.round(base * 0.014);
+    const y = s.bar === 'top' ? 0 : height - thick;
+    ctx.fillStyle = 'rgba(0,0,0,.4)';
+    ctx.fillRect(0, y, width, thick);
+    ctx.fillStyle = s.barColor;
+    ctx.fillRect(0, y, width * Math.min(1, s.time / s.total), thick);
+  }
   ctx.restore();
   return index;
 }
@@ -485,7 +554,7 @@ export function drawFrame(ctx, media, s) {
 // Draws a cover: the picture of the clip, darker towards the bottom, with a few large words.
 export function drawThumbnail(ctx, media, s, text) {
   const { width, height } = ctx.canvas;
-  drawFrame(ctx, media, { ...s, captions: [], texts: [], overlays: [], introText: '', outroText: '', handle: '', logo: null, effect: 'none', transition: 'none' });
+  drawFrame(ctx, media, { ...s, captions: [], texts: [], overlays: [], introText: '', outroText: '', handle: '', logo: null, effect: 'none', transition: 'none', bar: 'none' });
   if (!text.trim()) return;
   ctx.save();
   const shade = ctx.createLinearGradient(0, height * 0.45, 0, height);

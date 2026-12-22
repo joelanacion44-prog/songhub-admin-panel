@@ -1,4 +1,4 @@
-import { duckPoints, lengthOf, startOf, totalOf } from './timeline.js';
+import { duckPoints, fadesOf, lengthOf, startOf, totalOf } from './timeline.js';
 import { isOn } from './overlays.js';
 import { stretch } from './stretch.js';
 
@@ -40,6 +40,17 @@ async function renderSound({ clips, sources, voice, music, sounds, overlays, lev
     const buffer = decoded.get(clip.src);
     if (!buffer) continue;
     const output = gain(clip.volume, channel);
+    const [fadeIn, fadeOut] = fadesOf(clip);
+    const from = startOf(clips, i);
+    const end = from + lengthOf(clip);
+    if (fadeIn) {
+      output.gain.setValueAtTime(0, from);
+      output.gain.linearRampToValueAtTime(clip.volume, from + fadeIn);
+    }
+    if (fadeOut) {
+      output.gain.setValueAtTime(clip.volume, end - fadeOut);
+      output.gain.linearRampToValueAtTime(0, end);
+    }
     if (clip.speed === 1) {
       play(buffer, output).start(startOf(clips, i), clip.in, clip.out - clip.in);
       continue;

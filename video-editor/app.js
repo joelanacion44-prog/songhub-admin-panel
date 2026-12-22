@@ -16,7 +16,7 @@ import { CATALOG, designs, FONTS, loadFont, palettes, styleOf } from './styles.j
 import { reverseVideo } from './reverse.js';
 import { TRANSITIONS } from './transitions.js';
 import { changeVoice, VOICE_EFFECTS } from './voicefx.js';
-import { duckPoints, freezeAt, lengthOf, locate, poseAt, rampClip, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf, withKey } from './timeline.js';
+import { duckPoints, freezeAt, keepFades, lengthOf, locate, poseAt, rampClip, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf, withKey } from './timeline.js';
 import * as store from './store.js';
 import { fastExport, Unsupported } from './fast-export.js';
 
@@ -214,6 +214,7 @@ $('resetTones').addEventListener('click', () => { resetTones(); saveSettings(); 
 if (!('filter' in ctx)) { // older Safari
   $('filterField').hidden = true;
   $('tones').hidden = true;
+  $('clipColour').hidden = true;
   $('filter').value = 'none';
   resetTones();
 }
@@ -235,6 +236,8 @@ function resizeCanvas() {
 }
 
 const overlayPlayer = new OverlayPlayer(sources);
+const COLOURS = [['light', 'light', 100], ['clipContrast', 'contrast', 100], ['clipColor', 'color', 100], ['warm', 'warm', 0]]; // slider, key in the clip, normal value
+$('look').append(...[...$('filter').options].map((o) => new Option(o.textContent, o.value)));
 let shownOverlays = []; // the overlays on screen, with their pictures
 
 // Everything except the footage that is needed to draw one moment.
@@ -259,6 +262,8 @@ function sceneAt(time) {
     transition: $('transition').value,
     transitionSeconds: Number($('transitionSeconds').value),
     effect: $('effect').value,
+    bar: $('bar').value,
+    barColor: $('barColor').value,
     backdrop: backdrop?.image,
     introText: $('introText').value,
     introSeconds: Number($('introSeconds').value) || 3,
@@ -378,6 +383,7 @@ function showClip(clip, button) {
   $('clipSpeedField').hidden = image;
   $('clipVideoOnly').hidden = image;
   $('clipVolumeField').hidden = image;
+  $('clipFades').hidden = image;
   $('clipSecondsField').hidden = !image;
   $('clipIn').value = Number(clip.in.toFixed(2));
   $('clipOut').value = Number(clip.out.toFixed(2));
@@ -389,6 +395,12 @@ function showClip(clip, button) {
   showPose(clip);
   $('clipTransition').value = clip.transition || '';
   $('clipTransition').disabled = player.index === 0;
+  for (const id of ['fadeIn', 'fadeOut']) {
+    $(id).value = clip[id] || 0;
+    $(`${id}Text`).textContent = `${$(id).value}s`;
+  }
+  $('look').value = clip.look || 'none';
+  for (const [id, key, normal] of COLOURS) $(id).value = clip[key] ?? normal;
   $('mask').value = clip.mask || 'none';
   $('maskSize').value = clip.maskSize ?? 80;
   $('maskSoft').value = clip.maskSoft ?? 0;
@@ -525,6 +537,27 @@ $('reverse').addEventListener('click', () => {
   });
 });
 $('clipFit').addEventListener('change', () => change({ fit: $('clipFit').value }, player.time));
+for (const id of ['fadeIn', 'fadeOut']) {
+  $(id).addEventListener('input', () => {
+    preview((clip) => ({ ...clip, [id]: Number($(id).value) }));
+    $(`${id}Text`).textContent = `${$(id).value}s`;
+  });
+  $(id).addEventListener('change', commit);
+}
+
+/* colours of one clip */
+for (const [id, key] of COLOURS) {
+  $(id).addEventListener('input', () => preview((clip) => ({ ...clip, [key]: Number($(id).value) })));
+  $(id).addEventListener('change', commit);
+}
+$('look').addEventListener('change', () => change({ look: $('look').value }, player.time));
+$('colourReset').addEventListener('click', () => change({ look: 'none', ...Object.fromEntries(COLOURS.map(([, key, normal]) => [key, normal])) }, player.time));
+$('colourAll').addEventListener('click', () => {
+  const { look, ...from } = clips[here().index];
+  const colours = { look: look || 'none', ...Object.fromEntries(COLOURS.map(([, key, normal]) => [key, from[key] ?? normal])) };
+  setClips(clips.map((c) => ({ ...c, ...colours })), player.time);
+  status('Pare-pareho na ang kulay ng lahat ng clip.');
+});
 const POSE_SLIDERS = [['clipZoom', 'zoom', 100], ['clipX', 'x', 1], ['clipY', 'y', 1], ['clipAngle', 'angle', 1], ['clipOpacity', 'opacity', 100]];
 
 // Changes a clip while a slider is dragged; the final value goes into the undo history on 'change'.
@@ -711,7 +744,7 @@ async function cutSilence() {
     const mono = clip.kind === 'video' && await monoOf(clip.src);
     const ranges = mono && soundRanges(mono.subarray(Math.round(clip.in * 16000), Math.round(clip.out * 16000)), 16000);
     if (!ranges) { next.push(clip); continue; }
-    ranges.forEach(([a, b], i) => next.push({ ...clip, id: i ? newId() : clip.id, transition: i ? undefined : clip.transition, in: clip.in + a, out: Math.min(clip.out, clip.in + b) }));
+    next.push(...keepFades(clip, ranges.map(([a, b], i) => ({ ...clip, id: i ? newId() : clip.id, transition: i ? undefined : clip.transition, in: clip.in + a, out: Math.min(clip.out, clip.in + b) }))));
   }
   const saved = before - totalOf(next);
   passed = { ...passed, cut: 'done' };
@@ -1746,6 +1779,8 @@ $('fontFile').addEventListener('change', () => {
 
 /* ---------- texts ---------- */
 
+const TEXT_MOVES = [['fade', 'Dahan-dahan'], ['pop', 'Biglang litaw'], ['type', 'Tina-type'], ['left', 'Mula sa kaliwa'], ['right', 'Mula sa kanan'], ['up', 'Paakyat'], ['zoom', 'Zoom'], ['pulse', 'Pumipintig'], ['swing', 'Umuugoy'], ['shake', 'Nanginginig'], ['none', 'Wala']];
+
 function renderTexts() {
   $('texts').replaceChildren(...texts.map((t, i) => {
     const li = document.createElement('li');
@@ -1768,6 +1803,22 @@ function renderTexts() {
       input.value = t[key]; // set again now that the limits allow it
       return label(name, input);
     };
+    const move = document.createElement('select');
+    move.append(...TEXT_MOVES.map(([value, name]) => new Option(name, value)));
+    move.value = t.enter || 'fade';
+    move.setAttribute('aria-label', `Galaw ng text ${i + 1}`);
+    move.addEventListener('change', () => {
+      update('enter', move.value);
+      commit();
+      watch(t.start, Math.min(2, t.end - t.start));
+    });
+    const back = document.createElement('input');
+    back.type = 'checkbox';
+    back.checked = Boolean(t.back);
+    back.addEventListener('change', () => { update('back', back.checked); commit(); });
+    const check = document.createElement('label');
+    check.className = 'check';
+    check.append(back, ' May kulay sa likod');
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.textContent = 'Burahin ang text';
@@ -1779,6 +1830,9 @@ function renderTexts() {
       range('Taas o baba', 'y', 5, 95),
       range('Laki', 'size', 4, 20),
       label('Kulay', field('color', t.color, `Kulay ng text ${i + 1}`, (v) => update('color', v))),
+      label('Galaw', move),
+      check,
+      ...(t.back ? [label('Kulay sa likod', field('color', t.backColor || '#140a20', `Kulay sa likod ng text ${i + 1}`, (v) => update('backColor', v)))] : []),
       remove,
     );
     return li;

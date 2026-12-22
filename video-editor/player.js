@@ -1,4 +1,4 @@
-import { lengthOf, locate, startOf, totalOf } from './timeline.js';
+import { fadeAt, lengthOf, locate, startOf, totalOf } from './timeline.js';
 
 // Plays a list of clips as one video. Only the current and next clip keep a <video> element,
 // so the next one is already loaded and in position when the current one ends.
@@ -59,7 +59,7 @@ export class Player extends EventTarget {
     entry.el.defaultPlaybackRate = clip.speed;
     entry.el.playbackRate = clip.speed;
     entry.volume = clip.volume;
-    if (entry.gain) entry.gain.gain.value = clip.volume;
+    if (entry.gain && clip !== this.clips[this.index]) entry.gain.gain.value = clip.volume * fadeAt(clip, 0);
     return entry;
   }
 
@@ -133,6 +133,7 @@ export class Player extends EventTarget {
     const clip = this.clips[this.index];
     const start = startOf(this.clips, this.index);
     const entry = this.live.get(clip.id);
+    if (entry?.gain) entry.gain.gain.value = clip.volume * fadeAt(clip, this.time - start);
     let done;
     if (entry) {
       const { el } = entry;

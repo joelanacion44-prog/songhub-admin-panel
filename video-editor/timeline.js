@@ -31,7 +31,7 @@ export function splitAt(clips, time, newId, min = 0.1) {
     ? { ...c, id: newId, out: c.out - at.source, ...(c.keys && { keys: c.keys.map((k) => ({ ...k, t: k.t - at.source })) }) }
     : { ...c, id: newId, in: at.source };
   if (right.transition) delete right.transition; // it belongs to the start of the original clip
-  return [...clips.slice(0, at.index), { ...c, out: at.source }, right, ...clips.slice(at.index + 1)];
+  return [...clips.slice(0, at.index), ...keepFades(c, [{ ...c, out: at.source }, right]), ...clips.slice(at.index + 1)];
 }
 
 // Returns a function that finds where a moment of the old timeline ended up, or null when it was cut.
@@ -186,13 +186,13 @@ export const RAMPS = {
 export function rampClip(clip, name, newId) {
   const speeds = RAMPS[name];
   const part = (clip.out - clip.in) / speeds.length;
-  return speeds.map((speed, i) => ({
+  return keepFades(clip, speeds.map((speed, i) => ({
     ...clip,
     speed,
     in: clip.in + i * part,
     out: i === speeds.length - 1 ? clip.out : clip.in + (i + 1) * part,
     ...(i && { id: newId(), transition: 'none' }), // the parts are one shot, so nothing happens between them
-  }));
+  })));
 }
 
 // Puts a still picture into the timeline at a moment, cutting the clip there when needed.
@@ -204,4 +204,21 @@ export function freezeAt(clips, time, still, newId) {
   const late = at.source > (clip.in + clip.out) / 2;
   const place = at.index + (late ? 1 : 0);
   return [...clips.slice(0, place), late ? still : { ...still, transition: clip.transition }, ...clips.slice(place).map((c, i) => (i || late ? c : { ...c, transition: 'none' }))];
+}
+
+// When a clip is cut up, only its first piece fades in and only its last one fades out.
+export function keepFades(clip, pieces) {
+  if (!clip.fadeIn && !clip.fadeOut) return pieces;
+  return pieces.map((p, i) => ({ ...p, fadeIn: i ? 0 : clip.fadeIn, fadeOut: i < pieces.length - 1 ? 0 : clip.fadeOut }));
+}
+
+// How long the sound of a clip fades, in timeline seconds. The two fades never overlap.
+export function fadesOf(clip) {
+  const half = lengthOf(clip) / 2;
+  return [Math.min(clip.fadeIn || 0, half), Math.min(clip.fadeOut || 0, half)];
+}
+export function fadeAt(clip, elapsed) {
+  const [start, end] = fadesOf(clip);
+  const left = lengthOf(clip) - elapsed;
+  return Math.max(0, Math.min(1, start ? elapsed / start : 1, end ? left / end : 1));
 }
