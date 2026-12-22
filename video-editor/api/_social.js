@@ -19,7 +19,7 @@ const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const load = async () => (await read(FILE)).data || {};
 const save = (accounts) => write(FILE, accounts);
 
-async function ask(url, init, from) {
+export async function ask(url, init, from) {
   let response;
   try { response = await fetch(url, { ...init, signal: AbortSignal.timeout(50000) }); } catch { throw new Problem(`Hindi maabot ang ${from}. Subukan ulit.`); }
   const body = await response.json().catch(() => ({}));
@@ -29,7 +29,7 @@ async function ask(url, init, from) {
   if (body.error?.code === 190 || body.error === 'invalid_grant') throw new Problem(`Paso na ang koneksiyon sa ${from}. I-connect ulit sa Settings.`);
   throw new Problem(`Ayaw ng ${from}: ${String(detail).slice(0, 200)}`);
 }
-const form = (values) => ({ method: 'POST', body: new URLSearchParams(values) });
+export const form = (values) => ({ method: 'POST', body: new URLSearchParams(values) });
 const meta = (path, values) => `${META}/${path}?${new URLSearchParams(values)}`;
 // With the app secret as proof, a token that leaked is of no use without the secret.
 const proof = (token, key) => ({ access_token: token, ...(key && { appsecret_proof: createHmac('sha256', key).update(token).digest('hex') }) });
@@ -63,6 +63,12 @@ export async function forget(platform) {
   await save(rest);
   // Google also forgets the site; when that fails, the token is gone from here anyway.
   if (gone?.refresh) await fetch('https://oauth2.googleapis.com/revoke', { ...form({ token: gone.refresh }), signal: AbortSignal.timeout(8000) }).catch(() => {});
+}
+// The apps that the owner made at Google and Meta; the sign-in of the owner uses the same ones.
+export async function clients() {
+  const { youtube, facebook, login } = await load();
+  const meta_ = [login, facebook].find((a) => a?.app && a.key);
+  return { google: youtube?.id ? { id: youtube.id, key: youtube.key } : null, facebook: meta_ ? { id: meta_.app, key: meta_.key } : null };
 }
 const backOf = (request, name) => `${originOf(request)}/oauth/${name}`;
 const back = (note) => new Response(null, { status: 303, headers: { location: `/settings.html#${note}`, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });

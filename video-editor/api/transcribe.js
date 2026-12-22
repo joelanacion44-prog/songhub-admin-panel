@@ -4,7 +4,7 @@ const MAX_BYTES = 4 * 1024 * 1024; // Vercel rejects bodies over 4.5 MB
 const LANGUAGES = new Set(['en', 'tl']);
 
 export async function POST(request) {
-  const refusal = denied(request);
+  const refusal = await denied(request);
   if (refusal) return refusal;
 
   const audio = await request.arrayBuffer();

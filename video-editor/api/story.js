@@ -19,7 +19,7 @@ const SCHEMA = {
 
 // Writes a video as scenes: what is said, what the picture shows, and how it moves.
 export async function POST(request) {
-  const refusal = denied(request);
+  const refusal = await denied(request);
   if (refusal) return refusal;
 
   const { topic, to, seconds } = await request.json().catch(() => ({})) ?? {};

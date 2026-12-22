@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { isOwner, OWNER, readOwner } from './_session.js';
 import { event, later, whoIs } from './_watch.js';
 
 const digest = (s) => createHash('sha256').update(s).digest();
@@ -24,20 +25,34 @@ function guessing(request, wrong) {
 
 // Returns an error response, or null when the request may continue.
 // Without this check anyone who finds the site could spend the owner's Groq quota.
-export function denied(request) {
+// worker: the request is one that the cloud computer makes, which has nothing but the password.
+// sure: without the storage nobody gets in. Making captions and the like goes on with the password, because it touches no account.
+export async function denied(request, { worker = false, sure = false, alone = false } = {}) {
   const { EDITOR_PASSWORD, GROQ_API_KEY } = process.env;
   if (!EDITOR_PASSWORD?.trim() || !GROQ_API_KEY) {
     return fail(500, 'Kulang ang EDITOR_PASSWORD o GROQ_API_KEY sa settings ng site.');
   }
   const wanted = EDITOR_PASSWORD.trim();
   const { given, scheme } = passwordIn(request.headers);
+  let owner = null;
+  try { owner = await readOwner(); } catch (error) {
+    console.error('Owner unknown', error.message);
+    if (sure || given === OWNER) return fail(503, 'Hindi maabot ang lalagyan ng mga settings. Subukan ulit mamaya.');
+  }
+  if (scheme === 'browser' && given === OWNER) return isOwner(request, owner) ? null : ownerFirst('Tapos na ang pag-sign in mo. Mag-sign in ulit sa Profile.');
   if (guessing(request)) return fail(429, 'Maraming maling password. Maghintay ng 10 minuto.');
-  if (timingSafeEqual(digest(given), digest(wanted))) return null;
+  if (timingSafeEqual(digest(given), digest(wanted))) {
+    if (!owner?.only || alone || (worker && scheme !== 'browser')) return null;
+    if (scheme === 'browser') later(event('owner-only', `May gumamit ng tamang password, pero may-ari lang ang puwede: ${whoIs(request)}`, 'warn'));
+    return ownerFirst('Para sa may-ari lang ang site na ito. Mag-sign in sa Profile.');
+  }
   guessing(request, true);
   // Says what kind of mismatch it is, never the password itself.
   if (scheme !== 'browser') console.warn('Worker login refused', JSON.stringify({ scheme, empty: !given, placeholder: given === 'proxy-injected', onlyCaseDiffers: given.toLowerCase() === wanted.toLowerCase(), ...hints(given, wanted) }));
   return fail(401, 'Mali ang password.');
 }
+
+const ownerFirst = (error) => Response.json({ error, owner: true }, { status: 401, headers: { 'x-owner-only': '1' } });
 
 // Usual mistakes, as yes or no: a Groq key in the wrong field, extra quotes or a name in front, a part missing.
 const hints = (given, wanted) => ({

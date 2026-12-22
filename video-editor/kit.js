@@ -1,10 +1,16 @@
-// The forty tools of the live editor. Each one changes the clip under the line, or every clip, and shows itself on the timeline.
+// The 240 tools of the live editor. Each one changes the clip under the line, or every clip, and shows itself on the timeline.
 // tool: { id, name, bot, run(k) } or { ..., on(clip), values(clip) } for a setting of a clip that can be switched off again.
 // k: { ed, desk, clip, index, start, end, source, time, all, pick }. run returns what was done, in words.
-import { EXTRA } from './effects.js';
+import { drawExtra, EXTRA } from './effects.js';
+import { ENTER_NAMES, FILTERS, maskPath } from './draw.js';
+import { drawGraphic, GRAPHICS } from './graphics.js';
+import { LOOKS_MORE } from './looks.js';
 import { lookOf, meanLook } from './mimic.js';
+import { MOVES_MORE } from './moves.js';
+import { MOOD_NAMES } from './music.js';
 import { soundOf } from './plan.js';
-import { lengthOf, rampClip, splitAt, startOf } from './timeline.js';
+import { lengthOf, RAMP_NAMES, rampClip, splitAt, startOf } from './timeline.js';
+import { NEWER, TRANSITIONS } from './transitions.js';
 
 const stop = (text) => { throw new Error(text); };
 const swap = (list, index, ...now) => [...list.slice(0, index), ...now, ...list.slice(index + 1)];
@@ -36,6 +42,93 @@ export function balance({ light, contrast, colour, warm }) {
     warm: Math.abs(warm - 10) < 18 ? 0 : near((10 - warm) * 0.7, -40, 30),
   };
 }
+// Changes the clip under the line, or every clip; to(clip) gives the pieces that take its place.
+const cutting = (id, name, to, more) => ({ id, name, many: true, run: ({ ed, clip, all, time }) => {
+  const fits = (c) => (all || c.id === clip.id) && lengthOf(c) >= 0.9;
+  if (!ed.clips.some(fits)) stop('Masyadong maikli ang clip para rito.');
+  ed.setClips(ed.clips.flatMap((c) => (fits(c) ? to(c, ed.newId) : [c])), time);
+  return `Nagawa: ${name}`;
+}, ...more });
+const pieces = (count) => (c, newId) => Array.from({ length: count }, (_, i) => {
+  const part = (c.out - c.in) / count;
+  return { ...c, id: i ? newId() : c.id, in: c.in + part * i, out: c.in + part * (i + 1), fadeIn: i ? 0 : c.fadeIn || 0, fadeOut: i < count - 1 ? 0 : c.fadeOut || 0, ...(i && { transition: 'none' }) };
+});
+const EDITS = [
+  cutting('half', 'Hatiin sa dalawa', pieces(2)), cutting('third', 'Hatiin sa tatlo', pieces(3)),
+  cutting('startOff', 'Bawas 0.5s sa simula', (c) => [{ ...c, in: c.in + 0.5 * c.speed }]), cutting('endOff', 'Bawas 0.5s sa dulo', (c) => [{ ...c, out: c.out - 0.5 * c.speed }]),
+  { id: 'shuffle', name: 'Haluin ang ayos', run: ({ ed }) => {
+    const { clips } = ed;
+    if (clips.length < 2) stop('Kailangan ng dalawa o higit pang clip.');
+    const mixed = [...clips.filter((_, i) => i % 2), ...clips.filter((_, i) => i % 2 === 0)];
+    ed.setClips(mixed, 0);
+    return 'Hinalo ang ayos ng mga clip';
+  } },
+  setting('mute', 'Walang tunog ang clip', (c) => c.volume === 0, { volume: 0 }, { volume: 1 }, { footage: true, bot: 'sfx' }),
+  setting('fades', 'Hina ang tunog sa dulo', (c) => c.fadeIn > 0 && c.fadeOut > 0, { fadeIn: 0.5, fadeOut: 0.5 }, { fadeIn: 0, fadeOut: 0 }, { footage: true, bot: 'sfx' }),
+  { id: 'turn', name: 'Ikutin nang 90°', many: true, run: ({ ed, clip, all }) => { ed.setClips(ed.clips.map((c) => (all || c.id === clip.id ? { ...c, rotate: ((c.rotate || 0) + 90) % 360 } : c))); return 'Inikot ang clip'; } },
+];
+// A transition is between two clips, so on the first clip it goes to the cut after it.
+const transition = (id) => {
+  const [name] = TRANSITIONS[id];
+  const place = (clips, index) => (index ? index : 1);
+  return { id, name, many: true, run: ({ ed, index, all }) => {
+    if (ed.clips.length < 2) stop('Kailangan ng dalawang clip. Hatiin muna ang clip sa Hiwa.');
+    const at = place(ed.clips, index);
+    const off = !all && ed.clips[at].transition === id;
+    ed.setClips(ed.clips.map((c, i) => (i && (all || i === at) ? { ...c, transition: off ? 'none' : id } : c)));
+    return { text: off ? `Inalis: ${name}` : `Transition: ${name}`, play: off ? undefined : Math.max(0, startOf(ed.clips, at) - 0.8) };
+  } };
+};
+const spanOf = (ed, time, seconds) => { const start = Math.min(time, Math.max(0, ed.player.duration - 1)); return { start, end: Math.min(ed.player.duration, start + seconds) }; };
+const WORDS = {
+  subscribe: 'Subscribe\nNaka-subscribe', likes: '10,000 likes', timer: 'Abangan', progress: 'Tapos na 75%', stamp: 'APPROVED', price: '₱199\n₱399', versus: 'Ikaw\nAko',
+  chat: 'Kumain ka na?\nHindi pa\nTara, kain tayo', notice: 'Paalala\nMay bago kang video', rating: '4.5 sa 5', ticker: 'BALITA\nIsulat ang balita mo rito\nAt ang kasunod', search: 'paano magluto ng munggo',
+};
+const PLACE = { subscribe: 78, timer: 24, stamp: 30, price: 28, notice: 14, ticker: 90, search: 22, progress: 80, rating: 26, likes: 52, versus: 30, chat: 40 };
+const NEW_GRAPHICS = GRAPHICS.filter(([id]) => WORDS[id]);
+const graphic = ([id, name]) => ({ id, name, words: true, run: ({ ed, time, pick }) => {
+  ed.put({ texts: [...ed.texts, { kind: id, text: WORDS[id], ...spanOf(ed, time, 4), x: 50, y: PLACE[id], size: 9, color: '#ffffff' }] });
+  pick('graphics', ed.texts.length - 1);
+  return `Naglagay ng ${name}. Isulat ang gusto mo sa itaas ng timeline`;
+} });
+const entrance = ([id, name]) => ({ id, name, many: true, words: true, run: ({ ed, time, all, pick }) => {
+  const plain = (t) => !t.kind && (all || (time >= t.start - 0.01 && time < t.end));
+  const old = ed.texts.findIndex(plain);
+  const { start } = old < 0 ? spanOf(ed, time, 3) : ed.texts[old];
+  if (old < 0) ed.put({ texts: [...ed.texts, { text: 'TEXT MO', ...spanOf(ed, time, 3), x: 50, y: 30, size: 12, color: '#ffffff', enter: id }] });
+  else ed.put({ texts: ed.texts.map((t) => (plain(t) ? { ...t, enter: id } : t)) });
+  pick('graphics', old < 0 ? ed.texts.length - 1 : old);
+  return { text: old < 0 ? `Naglagay ng text: ${name}` : `Galaw ng text: ${name}`, play: start };
+} });
+const SHAPES = [['circle', 'Bilog'], ['square', 'Parisukat'], ['rounded', 'Bilugang kanto'], ['heart', 'Puso'], ['star', 'Bituin'], ['diamond', 'Diyamante'], ['triangle', 'Tatsulok'], ['hexagon', 'Heksagono'], ['wide', 'Malapad'], ['tall', 'Makitid']];
+const music = ([id, name]) => ({ id, name, slow: true, run: async ({ ed }) => {
+  const now = Number(ed.music?.made?.match(new RegExp(`^${id}-(\\d)`))?.[1] ?? -1); // pressing it again gives the next version
+  const version = (now + 1) % 5;
+  await ed.makeMusic(`${id}-${version}`);
+  return { text: `Musika: ${name}, bersiyon ${version + 1}. Pindutin ulit para sa iba`, play: 0 };
+} });
+
+// Small pictures for the buttons. ctx already has the picture that is shown now.
+const preview = {
+  look: (ctx, id, from) => { ctx.filter = FILTERS[id]; ctx.drawImage(from, 0, 0, ctx.canvas.width, ctx.canvas.height); ctx.filter = 'none'; },
+  transition: (ctx, id) => {
+    const { width, height } = ctx.canvas;
+    const other = (paint) => { const c = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d'); paint(c); return c.canvas; };
+    const a = other((c) => c.drawImage(ctx.canvas, 0, 0));
+    const b = other((c) => { const g = c.createLinearGradient(0, 0, width, height); g.addColorStop(0, '#ff7352'); g.addColorStop(1, '#ffd968'); c.fillStyle = g; c.fillRect(0, 0, width, height); });
+    ctx.clearRect(0, 0, width, height);
+    TRANSITIONS[id][1](ctx, a, b, ['heart', 'star'].includes(id) ? 0.24 : ['cross', 'corners', 'tv', 'flip', 'flipUp'].includes(id) ? 0.33 : 0.45, width, height);
+  },
+  shape: (ctx, id) => {
+    const { width, height } = ctx.canvas;
+    ctx.save(); ctx.globalCompositeOperation = 'destination-in'; ctx.translate(width / 2, height / 2); maskPath(ctx, id, width, height, 0.8); ctx.restore();
+    ctx.globalCompositeOperation = 'destination-over'; ctx.fillStyle = '#0c0a0d'; ctx.fillRect(0, 0, width, height); ctx.globalCompositeOperation = 'source-over';
+  },
+  graphic: (ctx, id) => {
+    ctx.fillStyle = 'rgba(12,8,18,.45)'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    drawGraphic(ctx, { time: 1.9, font: 'Archivo', highlight: '#ffd968' }, { kind: id, text: WORDS[id], start: 0, end: 4, x: 50, y: 50, size: 11, color: '#ffffff' });
+  },
+};
 const TONES = { look: 'none', light: 100, contrast: 100, color: 100, warm: 0 };
 
 export const KIT = [
@@ -66,18 +159,21 @@ export const KIT = [
       ed.setClips([...cut.slice(0, index + 1), again, ...cut.slice(index + 1).map((c, i) => (i || cut === ed.clips ? c : { ...c, transition: 'none' }))], time + 0.001);
       return 'Inulit nang mabagal ang eksena';
     } },
-    press('beat', 'I-cut sa beat', 'beatCut'),
+    press('beat', 'I-cut sa beat', 'beatCut'), ...EDITS,
   ] },
   { name: 'Bilis', bot: 'cut', lane: 'clips', tools: [
     speed('slow', 'Mabagal 0.5x', 0.5), speed('quick', 'Mabilis 2x', 2), ramp('hero', 'Hero ramp'), ramp('bullet', 'Bullet time'),
     press('freeze', 'I-freeze', 'freeze'), press('reverse', 'Pabaliktad', 'reverse'),
+    speed('slowest', 'Napakabagal 0.25x', 0.25), speed('lazy', 'Bahagyang bagal 0.75x', 0.75), speed('brisk', 'Bahagyang bilis 1.5x', 1.5), speed('triple', 'Mabilis 3x', 3), speed('rush', 'Timelapse 4x', 4),
+    ...RAMP_NAMES.map(([id, name]) => ramp(id, name)),
   ] },
   { name: 'Galaw', bot: 'camera', lane: 'camera', tools: [
     move('zoomIn', 'Zoom in'), move('zoomOut', 'Zoom out'), move('shake', 'Yugyog'), move('pulse', 'Pintig'), move('spinIn', 'Ikot papasok'),
     setting('flip', 'Baligtarin', (c) => Boolean(c.flip), { flip: true }, { flip: false }),
     press('follow', 'Sundan ang tao', 'followPerson'),
+    ...Object.entries(MOVES_MORE).map(([id, [name]]) => move(id, name)),
   ] },
-  { name: 'Effects', bot: 'colour', lane: 'effects', pictures: true, tools: EXTRA.map(([id, name]) => setting(id, name, (c) => c.fx === id, { fx: id }, { fx: '' }, { watch: true })) },
+  { name: 'Effects', bot: 'colour', lane: 'effects', picture: (ctx, id) => drawExtra(ctx, id, 1.3), tools: EXTRA.map(([id, name]) => setting(id, name, (c) => c.fx === id, { fx: id }, { fx: '' }, { watch: true })) },
   { name: 'Kulay at likod', bot: 'back', lane: 'clips', tools: [
     { id: 'auto', name: 'Ayusin ang kulay', many: true, slow: true, run: async ({ ed, clip, all }) => {
       const found = new Map();
@@ -105,7 +201,7 @@ export const KIT = [
     setting('three', 'Tatlong kopya', (c) => c.cut === 'person' && Boolean(c.clones), { cut: 'person', fill: 'blur', rim: '', clones: 2 }, { cut: 'none', fill: '', clones: 0 }, { person: true }),
   ] },
   { name: 'Text at tunog', bot: 'motion', lane: 'graphics', tools: [
-    { id: 'title', name: 'Malaking text', run: ({ ed, time, pick }) => {
+    { id: 'title', name: 'Malaking text', words: true, run: ({ ed, time, pick }) => {
       const start = Math.min(time, Math.max(0, ed.player.duration - 1));
       ed.put({ texts: [...ed.texts, { kind: 'big', text: 'TEXT MO', start, end: Math.min(ed.player.duration, start + 2.5), x: 50, y: 28, size: 17, color: '#ffffff' }] });
       pick('graphics', ed.texts.length - 1);
@@ -121,13 +217,19 @@ export const KIT = [
     press('clean', 'Linisin ang boses', 'cleanSound', { bot: 'sfx', lane: 'sounds' }),
     press('bleep', 'Takpan ang mura', 'bleep', { bot: 'sfx', lane: 'sounds' }),
   ] },
+  { name: 'Filter', bot: 'colour', lane: 'clips', picture: preview.look, tools: LOOKS_MORE.map(([id, name]) => setting(id, name, (c) => c.look === id, { look: id }, { look: 'none' })) },
+  { name: 'Transition', bot: 'cut', lane: 'clips', picture: preview.transition, tools: NEWER.map(transition) },
+  { name: 'Hugis', bot: 'back', lane: 'clips', picture: preview.shape, tools: SHAPES.map(([id, name]) => setting(id, name, (c) => c.mask === id, { mask: id, maskSize: 80 }, { mask: 'none' })) },
+  { name: 'Galaw ng text', bot: 'motion', lane: 'graphics', tools: ENTER_NAMES.map(entrance) },
+  { name: 'Graphics', bot: 'motion', lane: 'graphics', picture: preview.graphic, tools: NEW_GRAPHICS.map(graphic) },
+  { name: 'Musika', bot: 'sfx', lane: 'music', tools: MOOD_NAMES.map(music) },
 ];
 export const TOOLS = KIT.flatMap((g) => g.tools);
 
 // Uses a tool. Returns { text, watch }: what was done and whether it is worth playing.
 export async function use(tool, k, option) {
   const { ed, clip, all } = k;
-  if (!tool.values) return { text: await tool.run(k, option), watch: tool.watch };
+  if (!tool.values) { const done = await tool.run(k, option); return { text: done.text ?? done, play: done.play, watch: tool.watch }; }
   if (tool.footage && !all) video(k);
   if (tool.person) await ed.loadPerson().catch(() => stop('Hindi mabuksan ang AI na humahanap ng tao. I-check ang internet at subukan ulit.'));
   const off = tool.on(clip);

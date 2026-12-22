@@ -1,6 +1,7 @@
 // Sign-in for chat apps that cannot send a key, such as ChatGPT: OAuth 2.1 with PKCE. Nothing is stored; every code and token is signed.
 // The owner signs in with the password of the editor, on this site. A new password ends all connections.
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { isOwner, readOwner } from './_session.js';
 
 const digest = (s) => createHash('sha256').update(s).digest();
 const MINUTE = 60;
@@ -55,7 +56,7 @@ function page(values, app, problem = '', status = 200) {
   });
 }
 
-function authorize(values, password) {
+async function authorize(values, password, request) {
   const client = unseal('client', values.client_id);
   // Without a known place to go back to, the problem stays on this page.
   if (!client?.redirects.includes(values.redirect_uri)) return page(values, '', 'Hindi kilala ang app na ito. I-connect ulit mula sa ChatGPT.', 400);
@@ -63,6 +64,8 @@ function authorize(values, password) {
   const app = appOf(values.redirect_uri);
   if (password === null) return page(values, app);
   if (!timingSafeEqual(digest(password.trim()), digest(process.env.EDITOR_PASSWORD.trim()))) return page(values, app, 'Mali ang password.', 401);
+  const owner = await readOwner(true);
+  if (owner?.only && !isOwner(request, owner)) return page(values, app, 'May-ari lang ang puwedeng pumayag. Mag-sign in muna sa <a href="/profile.html" target="_blank" rel="noopener">Profile</a> sa browser na ito, tapos pindutin ulit ang button.', 401);
   const back = new URL(values.redirect_uri);
   back.searchParams.set('code', seal('code', { client: values.client_id, redirect: values.redirect_uri, challenge: values.code_challenge }));
   if (values.state) back.searchParams.set('state', values.state);
@@ -96,7 +99,7 @@ export async function oauth(request, part) {
   if (part === 'authorize') {
     const given = post ? await request.formData().catch(() => new FormData()) : new URL(request.url).searchParams;
     const values = Object.fromEntries(ASKED.map((k) => [k, String(given.get(k) ?? '').slice(0, 4000)]));
-    return authorize(values, post ? String(given.get('password') ?? '') : null);
+    return authorize(values, post ? String(given.get('password') ?? '') : null, request);
   }
   if (!post) return new Response(null, { status: 405, headers: { allow: 'POST' } });
   if (part === 'token') return token(await request.formData().catch(() => new FormData()));

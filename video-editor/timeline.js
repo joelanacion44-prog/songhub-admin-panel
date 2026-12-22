@@ -200,6 +200,9 @@ export function withKey(clip, source, pose) {
 }
 
 // Speed ramps: the clip is cut into equal parts, each with its own speed.
+export const RAMP_NAMES = [
+  ['launch', 'Lipad'], ['brake', 'Preno'], ['heart', 'Tibok'], ['stairs', 'Hagdan pabilis'], ['valley', 'Lambak'], ['peak', 'Tuktok'], ['stutter', 'Utal'], ['late', 'Bagal sa huli'], ['early', 'Bagal sa simula'], ['action', 'Aksiyon'],
+];
 export const RAMPS = {
   montage: [2, 2, 0.5, 0.5, 2, 2],
   hero: [2, 1, 0.4, 0.4, 1, 2],
@@ -207,6 +210,8 @@ export const RAMPS = {
   slowEnd: [1.5, 1.2, 0.9, 0.6, 0.4],
   fastEnd: [0.5, 0.7, 1, 1.6, 2.5],
   jump: [0.5, 2.5, 0.5, 2.5, 0.5, 2.5],
+  launch: [0.4, 0.4, 1, 3, 3], brake: [3, 3, 1, 0.4, 0.4], heart: [1, 0.5, 1, 0.5, 1, 0.5], stairs: [0.5, 0.8, 1.2, 1.8, 2.6, 3.5], valley: [2, 1.2, 0.5, 0.35, 0.5, 1.2, 2],
+  peak: [0.6, 1, 2, 3, 2, 1, 0.6], stutter: [3, 0.4, 3, 0.4, 3, 0.4, 3, 0.4], late: [1, 1, 1, 0.35, 0.35], early: [0.35, 0.35, 1, 1, 1], action: [2.5, 0.35, 2.5, 1, 2.5, 0.35],
 };
 export function rampClip(clip, name, newId) {
   const speeds = RAMPS[name];

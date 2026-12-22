@@ -173,7 +173,7 @@ async function call(name, given, origin, box) {
 }
 
 export async function mcp(request, box) {
-  if (!allowed(request) && denied(request)) return Response.json({ error: 'Mali o wala ang connector key. Kunin ito sa Setup ng Video Editor.' }, { status: 401, headers: { 'www-authenticate': `Bearer resource_metadata="${originOf(request)}/.well-known/oauth-protected-resource"` } });
+  if (!allowed(request) && await denied(request)) return Response.json({ error: 'Mali o wala ang connector key. Kunin ito sa Setup ng Video Editor.' }, { status: 401, headers: { 'www-authenticate': `Bearer resource_metadata="${originOf(request)}/.well-known/oauth-protected-resource"` } });
   const message = await request.json().catch(() => null);
   const { id = null, method, params = {} } = message ?? {};
   const answer = (body, status = 200) => Response.json({ jsonrpc: '2.0', id, ...body }, { status });

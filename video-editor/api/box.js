@@ -14,6 +14,7 @@ import { checkup } from './_checkup.js';
 import { ownVoiceActions } from './_ownvoice.js';
 import { graphOf, isDue, loadPilot, nextVideo, readPilot, savePilot } from './_pilot.js';
 import { answerNow, clearReplies, replies, replyCount, saveReplies, sendReply, skipReply, stopReplies } from './_reply.js';
+import { onlyOwner, outside, ownerActions, ownerBack, ownerByCode } from './_owner.js';
 import { denied, fail } from './_shared.js';
 import { accounts, choosePage, connectFacebook, connectMeta, connectYoutube, DIRECT, facebookBack, forget, numbers, Problem, publish, publishPhotos, youtubeBack } from './_social.js';
 import { trends } from './_trend.js';
@@ -297,6 +298,7 @@ Object.assign(actions, {
 });
 
 Object.assign(actions, guardActions, watchActions, ownVoiceActions, {
+  ...ownerActions,
   /* ---------- Security bot and IT bot ---------- */
   phishAsk: ({ text }, request) => askAboutPhishing(request, ask, text),
   itCheck: async () => Response.json({ checks: await checkup({ jobs: await jobs(), waiting }) }, PRIVATE),
@@ -344,7 +346,7 @@ const BACK = { youtube: youtubeBack, facebook: facebookBack };
 export function GET(request) {
   const part = oauthPart(new URL(request.url));
   if (Object.hasOwn(BACK, part)) {
-    return BACK[part](request).then((response) => {
+    return ownerBack(request).then((signed) => signed || BACK[part](request)).then((response) => {
       if (/-(ok|page)$/.test(response.headers.get('location'))) later(event(`connect-${part}`, `May nag-connect ng ${part === 'youtube' ? 'YouTube' : 'Facebook'}`, 'warn'));
       return response;
     });
@@ -356,11 +358,15 @@ export async function POST(request) {
   if (Object.hasOwn(BACK, part)) return new Response(null, { status: 405, headers: { allow: 'GET' } });
   if (part) return oauth(request, part);
   if (new URL(request.url).searchParams.has('mcp') || new URL(request.url).pathname === '/mcp') return mcp(request, forChat);
-  const refusal = denied(request);
-  if (refusal) return refusal;
   const body = await request.json().catch(() => null) ?? {};
-  if (!Object.hasOwn(actions, body.action)) return fail(400, 'Hindi tama ang hiling.');
   try {
+    if (Object.hasOwn(outside, body.action)) return await outside[body.action](body, request);
+    const refusal = await denied(request, { worker: WORKER.has(body.action), sure: true, alone: body.action === 'ownerCode' });
+    if (refusal) return refusal;
+    // The way in when the phone, Google or Facebook cannot be used: the password together with the authenticator or a recovery code.
+    if (body.action === 'ownerCode') return await ownerByCode(await guardActions.guardIn(body), body.remember === true);
+    if (!Object.hasOwn(actions, body.action)) return fail(400, 'Hindi tama ang hiling.');
+    if (body.action === 'guardOff' && await onlyOwner()) throw new Problem('Patayin muna ang “May-ari lang” sa Profile. Ang authenticator ang paraan mo kung mawala ang phone.');
     const missing = OPEN.has(body.action) ? null : await unproven(request, HARD.has(body.action));
     const response = missing || await actions[body.action](body, request);
     const card = WORKER.has(body.action) ? '' : newcomer(request);

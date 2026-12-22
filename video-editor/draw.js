@@ -3,6 +3,7 @@ import { cutOut } from './cutout.js';
 import { drawExtra } from './effects.js';
 import { drawGraphic, isGraphic } from './graphics.js';
 import { fontOf } from './styles.js';
+import { LOOKS_MORE } from './looks.js';
 import { boxOf } from './overlays.js';
 import { poseAt } from './timeline.js';
 import { drawTransition, TRANSITIONS } from './transitions.js';
@@ -22,6 +23,7 @@ export const FILTERS = {
   night: 'brightness(0.72) saturate(0.75) hue-rotate(14deg) contrast(1.15)',
   punch: 'saturate(1.7) contrast(1.2)',
   negative: 'invert(1)',
+  ...Object.fromEntries(LOOKS_MORE.map(([id, , css]) => [id, css])),
 };
 const INK = '#140a20';
 
@@ -159,6 +161,30 @@ export function drawSample(ctx, look, line) {
   ctx.restore();
 }
 
+// Fifteen more ways of appearing: [dx, dy, grow, turn, alpha] at a moment. since: seconds; p and ease: the first 0.4 seconds.
+const settle = (since, fast = 12, soft = 5) => Math.exp(-since * soft) * Math.cos(since * fast);
+export const ENTER_NAMES = [
+  ['drop', 'Bagsak mula sa itaas'], ['bounce', 'Talbog'], ['slam', 'Lagapak'], ['elastic', 'Goma'], ['roll', 'Gulong papasok'], ['spin', 'Ikot papasok'], ['tilt', 'Tumatabingi'], ['heart', 'Tibok'],
+  ['float', 'Lumulutang'], ['blink', 'Kumukurap'], ['wobble', 'Alog'], ['grow', 'Dahan-dahang lumalaki'], ['down', 'Lubog pababa'], ['throw', 'Hagis pahilis'], ['tick', 'Tik ng orasan'],
+];
+const ENTER = {
+  drop: (s, p, e, w, h, l) => [0, (e - 1) * h * 0.6, 1, 0, l],
+  bounce: (s, p, e, w, h, l) => [0, -Math.abs(Math.cos(s * 9)) * Math.exp(-s * 4) * h * 0.3, 1, 0, l],
+  slam: (s, p, e, w, h, l) => [s < 0.35 && p > 0.3 ? Math.sin(s * 90) * w * 0.008 : 0, 0, 1 + (1 - Math.min(1, s / 0.13)) * 3, 0, Math.min(l, s / 0.08)],
+  elastic: (s, p, e, w, h, l) => [0, 0, Math.max(0.05, 1 - settle(s, 14, 5)), 0, l],
+  roll: (s, p, e, w, h, l) => [(e - 1) * w, 0, 1, (1 - e) * -6, l],
+  spin: (s, p, e, w, h, l) => [0, 0, Math.max(0.05, e), (1 - e) * 6.3, l],
+  tilt: (s, p, e, w, h, l) => [0, 0, 1, settle(s, 11, 3) * 0.5, l],
+  heart: (s) => [0, 0, 1 + 0.12 * Math.max(0, Math.sin(s * 7)) ** 3 + 0.07 * Math.max(0, Math.sin(s * 7 - 1.1)) ** 3],
+  float: (s, p, e, w, h) => [Math.sin(s * 1.1) * w * 0.012, Math.sin(s * 1.9) * h * 0.012],
+  blink: (s, p, e, w, h, l) => [0, 0, 1, 0, l * (s % 0.8 < 0.5 ? 1 : 0.15)],
+  wobble: (s) => [0, 0, 1 + 0.03 * Math.sin(s * 9), 0.05 * Math.sin(s * 11)],
+  grow: (s) => [0, 0, 0.85 + Math.min(0.35, s * 0.09)],
+  down: (s, p, e, w, h) => [0, (e - 1) * h * 0.12],
+  throw: (s, p, e, w, h, l) => [(1 - e) * w * 0.8, (1 - e) * h * 0.5, 0.4 + 0.6 * e, (1 - e) * 1.4, l],
+  tick: (s) => [0, 0, 1, (Math.floor(s * 2) % 2 ? 0.05 : -0.05) * (1 - Math.min(1, (s * 2) % 1 * 0.3))],
+};
+
 // Draws one timed text with its own way of appearing.
 function drawText(ctx, s, t) {
   if (isGraphic(t.kind)) {
@@ -185,6 +211,7 @@ function drawText(ctx, s, t) {
   else if (t.enter === 'pulse') grow = 1 + 0.06 * Math.sin(since * 7);
   else if (t.enter === 'swing') turn = 0.07 * Math.sin(since * 4);
   else if (t.enter === 'shake') [dx, dy] = [Math.sin(since * 47) * size * 0.05, Math.cos(since * 61) * size * 0.05];
+  else if (Object.hasOwn(ENTER, t.enter)) [dx = 0, dy = 0, grow = 1, turn = 0, alpha = alpha] = ENTER[t.enter](since, p, ease, width, height, leaving);
   else if (t.enter === 'type') {
     const letters = [...text.trim()];
     // All letters are out before two thirds of the time, so the text can still be read.
@@ -313,7 +340,7 @@ const POLYGONS = {
   star: star(5, 0.45),
 };
 
-function maskPath(ctx, shape, w, h, size) {
+export function maskPath(ctx, shape, w, h, size) {
   const r = (Math.min(w, h) / 2) * size;
   ctx.beginPath();
   if (shape === 'circle') ctx.arc(0, 0, r, 0, 7);

@@ -704,6 +704,7 @@ body.nodes { height:100dvh; overflow:hidden; display:flex; flex-direction:column
 #kit { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-top:18px; } #kit h3 { margin:0; font-size:19px; font-weight:800; } #kit[aria-busy=true] { opacity:.55; }
 #kitTabs { display:flex; gap:6px; overflow-x:auto; margin:0 -16px; padding:2px 16px; scrollbar-width:none; } #kitTabs button { flex:none; min-height:44px; padding:0 14px; border-radius:22px; font-size:15px; } #kitTabs [aria-selected=true] { background:var(--text); color:var(--ink); }
 #kitTools { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; } #kitTools button { min-width:0; min-height:58px; padding:6px 5px; border-radius:12px; font-size:14px; font-weight:650; line-height:1.2; overflow-wrap:anywhere; } #kitTools canvas { display:block; width:100%; height:84px; object-fit:cover; margin-bottom:6px; border-radius:8px; background:#000; } #kitTools [aria-pressed=true] { background:var(--accent); color:var(--ink); }
+#kitTools { grid-auto-rows:max-content; align-content:start; max-height:min(62dvh,560px); overflow-y:auto; overscroll-behavior:contain; padding:2px; } #kitTools .none { grid-column:1/-1; color:var(--muted); } #kitTools small { display:block; margin-top:2px; color:var(--muted); font-size:12px; font-weight:500; }
 #kitOptions:not([hidden]) { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; } #kitOptions button { min-width:0; min-height:46px; padding:4px; font-size:14px; } #kitOptions.emoji button { font-size:22px; }
 #kit .check { margin:0; } #kitSay { margin:0; min-height:1.4em; color:var(--muted); font-size:15px; } #kitSay.bad { color:var(--bad); }
 #cursors { position:absolute; inset:0; z-index:6; overflow:hidden; pointer-events:none; }
@@ -777,3 +778,13 @@ body.nodes { height:100dvh; overflow:hidden; display:flex; flex-direction:column
 #narrateNow { display:grid; gap:10px; padding:12px; border-radius:12px; background:var(--lift); } #narrateNow button { background:#454049; } #narrateGo { min-height:52px; }
 .lane.voice button { background:#4fd0c0; } #kit { scroll-margin-top:calc(40dvh + 10px); }
 #myVoiceDialog { width:min(620px,calc(100vw - 24px)); } #myVoiceText { padding:14px; border-radius:12px; background:var(--bg); font-size:18px; line-height:1.5; } #myVoicePlay { width:100%; margin-top:12px; } #myVoiceDialog form { margin-top:14px; } #myVoiceDialog ol { padding-left:20px; }
+
+/* the profile of the owner */
+.as-owner { display:inline-block; padding:12px 0 4px; font-weight:650; } #ownerDialog .button { display:inline-flex; align-items:center; text-decoration:none; }
+.profile #photo { width:min(180px,40vw); height:auto; aspect-ratio:1; justify-self:center; align-self:end; border-radius:28px 28px 0 0; background:#ffd968; object-fit:cover; } .profile #signIn .panel { max-width:560px; margin-bottom:40px; }
+.profile .ins { display:grid; gap:10px; margin-top:16px; } .profile .ins button { min-height:54px; font-size:17px; } .profile details { margin-top:14px; } .profile form > button { margin-top:16px; } .profile form > label { display:block; margin-top:14px; }
+#faces { display:grid; grid-template-columns:repeat(auto-fill,minmax(60px,1fr)); gap:8px; } #faces button { min-height:0; padding:4px; border-radius:16px; } #faces img { display:block; width:100%; height:auto; border-radius:12px; } #faces [aria-checked=true] { outline:3px solid var(--sun); outline-offset:1px; }
+.profile .steps li::before { content:""; flex:none; width:12px; height:12px; border-radius:50%; background:var(--muted); } .profile .steps li.done::before { background:var(--leaf); } .profile .steps li { display:flex; align-items:center; gap:10px; }
+.profile #ways li { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 14px; border-radius:12px; background:var(--lift); } .profile #ways li > span:first-child { flex:1 1 150px; min-width:0; } .profile #ways li small { display:block; margin-top:2px; color:var(--muted); font-size:15px; } .profile #ways li small.on { color:var(--leaf); } .profile #ways ol li { display:list-item; padding:4px 0; background:none; }
+.profile .hint { margin:14px 0 6px; } .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.uri { display:grid; gap:8px; margin:8px 0; } .uri button { justify-self:start; }

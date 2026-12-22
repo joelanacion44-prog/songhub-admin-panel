@@ -5,6 +5,8 @@ import { fontOf } from './styles.js';
 export const GRAPHICS = [
   ['big', 'Dambuhalang salita'], ['kinetic', 'Lumilipad na mga salita'], ['count', 'Bilang na umaakyat'], ['list', 'Listahan'], ['bars', 'Tsart'],
   ['quote', 'May guhit ng marker'], ['lower', 'Pangalan sa ibaba'], ['arrow', 'Arrow'], ['circle', 'Bilog'],
+  ['subscribe', 'Subscribe button'], ['likes', 'Dumadaming puso'], ['timer', 'Countdown'], ['progress', 'Progress bar'], ['stamp', 'Tatak'], ['price', 'Presyo'],
+  ['versus', 'Laban o VS'], ['chat', 'Chat bubble'], ['notice', 'Notification sa phone'], ['rating', 'Limang bituin'], ['ticker', 'Balitang tumatakbo'], ['search', 'Search bar'],
 ];
 export const isGraphic = (kind) => GRAPHICS.some(([id]) => id === kind);
 const INK = '#140a20';
@@ -244,8 +246,332 @@ const DRAW = {
   },
 };
 
+// Rows of words that fit in `room` at the font that is set.
+function rowsOf(ctx, text, room) {
+  const rows = [''];
+  for (const word of text.split(' ')) {
+    const longer = `${rows.at(-1)} ${word}`.trim();
+    if (rows.at(-1) && ctx.measureText(longer).width > room) rows.push(word); else rows[rows.length - 1] = longer;
+  }
+  return rows;
+}
+const grow = (ctx, p) => ctx.scale(Math.max(0.01, back(p)), Math.max(0.01, back(p)));
+
+Object.assign(DRAW, {
+  subscribe(ctx, g) { // "Subscribe" is pressed after a moment and shows the second line
+    const pressed = g.since > 1.3;
+    const word = (pressed && g.lines[1]) || g.lines[0];
+    const size = fit(ctx, g.font, g.lines, g.size, g.width * 0.6);
+    const wide = ctx.measureText(word).width + size * 2.6;
+    const push = 1 - 0.1 * Math.max(0, 1 - Math.abs(g.since - 1.3) / 0.14);
+    grow(ctx, part(0, 0.35, g.since));
+    ctx.scale(push, push);
+    ctx.fillStyle = pressed ? '#3b3640' : '#e5172f';
+    plate(ctx, -wide / 2, -size, wide, size * 2, size);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'left';
+    ctx.fillText(word, -wide / 2 + size * 1.75, size * 0.35);
+    ctx.save();
+    ctx.translate(-wide / 2 + size * 1.02, -size * 0.42);
+    ctx.rotate(pressed ? 0.35 * Math.sin((g.since - 1.3) * 22) * Math.max(0, 1.4 - (g.since - 1.3)) : 0);
+    ctx.beginPath(); // a bell
+    ctx.arc(0, size * 0.32, size * 0.32, Math.PI, 0);
+    ctx.lineTo(size * 0.45, size * 0.78);
+    ctx.lineTo(-size * 0.45, size * 0.78);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, size * 0.86, size * 0.12, 0, 7);
+    ctx.fill();
+    ctx.restore();
+    return [wide, size * 2];
+  },
+  likes(ctx, g) {
+    const size = g.size * 1.6;
+    const beat = 1 + 0.12 * Math.max(0, Math.sin(g.since * 8));
+    const heart = (x, y, r, colour) => {
+      ctx.fillStyle = colour;
+      ctx.beginPath();
+      ctx.moveTo(x, y + r * 0.85);
+      ctx.bezierCurveTo(x - r * 1.5, y - r * 0.1, x - r * 0.8, y - r * 1.15, x, y - r * 0.4);
+      ctx.bezierCurveTo(x + r * 0.8, y - r * 1.15, x + r * 1.5, y - r * 0.1, x, y + r * 0.85);
+      ctx.fill();
+    };
+    const { alpha } = g;
+    for (let i = 0; i < 7; i++) {
+      const p = (g.since * 0.7 + i / 7) % 1;
+      if (g.since * 0.7 < 1 - i / 7) continue;
+      ctx.globalAlpha = alpha * (1 - p);
+      heart(Math.sin(p * 6 + i) * size * 0.5, -size * 0.5 - p * size * 2.2, size * 0.2, i % 2 ? '#ff7fa4' : '#ff3d63');
+    }
+    ctx.globalAlpha = alpha;
+    grow(ctx, part(0, 0.35, g.since));
+    heart(0, 0, size * 0.62 * beat, '#ff3d63');
+    const line = g.lines.join(' ');
+    const small = fit(ctx, g.font, [line], g.size, g.width * 0.6);
+    ctx.textAlign = 'center';
+    solid(ctx, countTo(line, out(part(0.2, Math.max(1, g.seconds * 0.6), g.since))), 0, size * 0.85 + small, small, g.color);
+    return [size * 1.8, size * 2.4 + small];
+  },
+  timer(ctx, g) { // counts the seconds that are left of the graphic
+    const r = g.size * 1.7;
+    const beat = g.left % 1;
+    ctx.fillStyle = 'rgba(20,10,32,.82)';
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, 7);
+    ctx.fill();
+    ctx.lineWidth = r * 0.14;
+    ctx.strokeStyle = 'rgba(255,255,255,.22)';
+    ctx.stroke();
+    ctx.strokeStyle = g.accent;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, g.left / g.seconds)));
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = g.color;
+    ctx.font = fontOf(g.font, r * (0.95 + 0.25 * beat ** 4));
+    ctx.fillText(String(Math.max(1, Math.ceil(g.left - 0.001))), 0, r * 0.34);
+    const line = g.lines.join(' ');
+    const size = fit(ctx, g.font, [line], g.size * 0.8, g.width * 0.8);
+    solid(ctx, line, 0, r * 1.25 + size, size, g.color);
+    return [r * 2.3, r * 2.5 + size];
+  },
+  progress(ctx, g) {
+    const line = g.lines.join(' ');
+    const share = Math.min(100, Number(line.match(/\d+(\.\d+)?(?=\s*%)/)?.[0] ?? 100)) / 100;
+    const label = line.replace(/\d+(\.\d+)?\s*%/, '').trim();
+    const wide = g.width * 0.74;
+    const size = fit(ctx, g.font, [`${label} 100%`], g.size * 0.8, wide);
+    const now = share * out(part(0.15, Math.min(1.6, g.seconds * 0.6), g.since));
+    ctx.textAlign = 'left';
+    solid(ctx, label, -wide / 2, -size * 0.55, size, g.color);
+    ctx.textAlign = 'right';
+    solid(ctx, `${Math.round(now * 100)}%`, wide / 2, -size * 0.55, size, g.accent);
+    ctx.fillStyle = 'rgba(20,10,32,.85)';
+    plate(ctx, -wide / 2, 0, wide, size * 1.1, size * 0.55);
+    ctx.fillStyle = g.accent;
+    plate(ctx, -wide / 2 + size * 0.12, size * 0.12, (wide - size * 0.24) * now, size * 0.86, size * 0.43);
+    return [wide, size * 2.8];
+  },
+  stamp(ctx, g) {
+    const p = part(0, 0.18, g.since);
+    const rows = g.lines.map((l) => l.toUpperCase());
+    const size = fit(ctx, g.font, rows, g.size * 1.5, g.width * 0.62);
+    const wide = Math.max(...rows.map((r) => ctx.measureText(r).width)) + size * 0.9;
+    const high = rows.length * size * 1.1 + size * 0.5;
+    ctx.rotate(-0.17);
+    ctx.scale(3 - 2 * out(p), 3 - 2 * out(p));
+    ctx.globalAlpha *= p;
+    ctx.fillStyle = g.accent;
+    plate(ctx, -wide / 2, -high / 2, wide, high, size * 0.18);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = size * 0.1;
+    ctx.strokeRect(-wide / 2 + size * 0.14, -high / 2 + size * 0.14, wide - size * 0.28, high - size * 0.28);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = INK;
+    rows.forEach((row, i) => ctx.fillText(row, 0, (i - (rows.length - 1) / 2) * size * 1.1 + size * 0.35));
+    return [wide, high];
+  },
+  price(ctx, g) { // first line: the price; second line: the old price, crossed out
+    const [now, old = ''] = g.lines;
+    const size = fit(ctx, g.font, [now], g.size * 1.7, g.width * 0.6);
+    const wide = ctx.measureText(now).width + size * 1.5;
+    const high = size * (old ? 2.1 : 1.5);
+    ctx.rotate(0.1 * Math.sin(g.since * 3) * Math.max(0.25, 1 - g.since));
+    grow(ctx, part(0, 0.4, g.since));
+    ctx.fillStyle = g.accent;
+    ctx.beginPath();
+    ctx.moveTo(-wide / 2 - size * 0.55, 0);
+    ctx.lineTo(-wide / 2, -high / 2);
+    ctx.lineTo(wide / 2, -high / 2);
+    ctx.lineTo(wide / 2, high / 2);
+    ctx.lineTo(-wide / 2, high / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(-wide / 2 + size * 0.05, 0, size * 0.14, 0, 7);
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillText(now, size * 0.15, old ? size * 0.75 : size * 0.35);
+    if (old) {
+      const small = size * 0.5;
+      ctx.font = fontOf(g.font, small);
+      ctx.fillText(old, size * 0.15, -high / 2 + small * 1.25);
+      const half = (ctx.measureText(old).width / 2 + small * 0.2) * out(part(0.5, 0.3, g.since));
+      ctx.fillStyle = '#d3112b';
+      ctx.fillRect(size * 0.15 - half, -high / 2 + small * 0.84, half * 2, small * 0.12);
+    }
+    return [wide + size, high];
+  },
+  versus(ctx, g) {
+    const [one, two = '?'] = g.lines;
+    const size = fit(ctx, g.font, [one, two], g.size * 1.2, g.width * 0.3);
+    const p = out(part(0, 0.4, g.since));
+    const [wide, high] = [g.width * 0.44, size * 2.4];
+    for (const [side, text, colour] of [[-1, one, g.accent], [1, two, g.color]]) {
+      ctx.save();
+      ctx.translate(side * (wide / 2 + (1 - p) * g.width * 0.6), 0);
+      ctx.fillStyle = colour;
+      plate(ctx, -wide / 2, -high / 2, wide, high, size * 0.3);
+      ctx.fillStyle = INK;
+      ctx.textAlign = 'center';
+      ctx.font = fontOf(g.font, size);
+      ctx.fillText(text, side * size * 0.35, size * 0.35);
+      ctx.restore();
+    }
+    ctx.save();
+    grow(ctx, part(0.3, 0.3, g.since));
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 0.95, 0, 7);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = fontOf(g.font, size * 0.8);
+    ctx.fillText('VS', 0, size * 0.28);
+    ctx.restore();
+    return [wide * 2, high];
+  },
+  chat(ctx, g) { // the lines come one after the other, left and right
+    const size = fit(ctx, g.font, [g.lines.join(' ').split(' ').reduce((a, b) => (b.length > a.length ? b : a))], g.size * 0.72, g.width * 0.5);
+    const talks = g.lines.map((line) => rowsOf(ctx, line, g.width * 0.52));
+    const lead = size * 1.3;
+    const high = talks.reduce((n, rows) => n + rows.length * lead + size * 1.35, 0);
+    const pace = Math.min(1.1, (g.seconds * 0.65) / talks.length);
+    let y = -high / 2;
+    talks.forEach((rows, i) => {
+      const mine = i % 2 === 1;
+      const tall = rows.length * lead + size * 0.9;
+      const p = part(i * pace, 0.25, g.since);
+      if (p) {
+        const wide = Math.max(...rows.map((r) => ctx.measureText(r).width)) + size * 1.4;
+        const edge = g.width * 0.38;
+        ctx.save();
+        ctx.translate(mine ? edge : -edge, y + tall);
+        grow(ctx, p);
+        ctx.fillStyle = mine ? g.accent : '#ffffff';
+        plate(ctx, mine ? -wide : 0, -tall, wide, tall, size * 0.75);
+        ctx.beginPath(); // the point of the bubble
+        ctx.moveTo(mine ? -size * 0.9 : size * 0.9, -size * 0.3);
+        ctx.lineTo(mine ? size * 0.3 : -size * 0.3, size * 0.12);
+        ctx.lineTo(mine ? -size * 0.1 : size * 0.1, -size * 0.9);
+        ctx.fill();
+        ctx.fillStyle = INK;
+        ctx.textAlign = 'left';
+        rows.forEach((row, n) => ctx.fillText(row, (mine ? -wide : 0) + size * 0.7, -tall + size * 0.45 + lead * (n + 0.78)));
+        ctx.restore();
+      }
+      y += tall + size * 0.45;
+    });
+    return [g.width * 0.76, high];
+  },
+  notice(ctx, g) {
+    const [title, ...rest] = g.lines;
+    const wide = g.width * 0.84;
+    const size = fit(ctx, g.font, [title], g.size * 0.72, wide * 0.66);
+    ctx.font = fontOf(g.font, size * 0.82);
+    const rows = rowsOf(ctx, rest.join(' ') || ' ', wide * 0.72).slice(0, 3);
+    const high = size * (1.9 + rows.length * 1.05);
+    ctx.translate(0, (out(part(0, 0.4, g.since)) - 1) * high * 1.6);
+    ctx.globalAlpha *= part(0, 0.2, g.since);
+    ctx.fillStyle = 'rgba(250,247,242,.96)';
+    plate(ctx, -wide / 2, -high / 2, wide, high, size * 0.7);
+    ctx.fillStyle = g.accent;
+    plate(ctx, -wide / 2 + size * 0.6, -size * 0.95, size * 1.9, size * 1.9, size * 0.45);
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'center';
+    ctx.font = fontOf(g.font, size * 1.2);
+    ctx.fillText([...title][0].toUpperCase(), -wide / 2 + size * 1.55, size * 0.42);
+    ctx.textAlign = 'left';
+    ctx.font = fontOf(g.font, size);
+    ctx.fillText(title, -wide / 2 + size * 3, -high / 2 + size * 1.35);
+    ctx.font = fontOf(g.font, size * 0.82);
+    ctx.fillStyle = '#5b5263';
+    rows.forEach((row, i) => ctx.fillText(row, -wide / 2 + size * 3, -high / 2 + size * (2.35 + i * 1.02)));
+    return [wide, high];
+  },
+  rating(ctx, g) { // "4.5" fills four stars and a half
+    const line = g.lines.join(' ');
+    const score = Math.max(0, Math.min(5, Number(line.match(/\d+(\.\d+)?/)?.[0] ?? 5)));
+    const r = Math.min(g.size * 0.95, g.width * 0.075);
+    const star = (x, k) => { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5 - Math.PI / 2; const q = (i % 2 ? 0.45 : 1) * r * k; ctx.lineTo(x + Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); };
+    for (let i = 0; i < 5; i++) {
+      const x = (i - 2) * r * 2.2;
+      const p = part(i * 0.16, 0.3, g.since);
+      if (!p) continue;
+      star(x, back(p));
+      ctx.fillStyle = 'rgba(20,10,32,.8)';
+      ctx.fill();
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x - r, -r, r * 2 * Math.max(0, Math.min(1, score - i)), r * 2);
+      ctx.clip();
+      star(x, back(p) * 0.88);
+      ctx.fillStyle = g.accent;
+      ctx.fill();
+      ctx.restore();
+    }
+    const size = fit(ctx, g.font, [line], g.size * 0.8, g.width * 0.7);
+    ctx.textAlign = 'center';
+    ctx.globalAlpha *= part(0.7, 0.3, g.since);
+    solid(ctx, line, 0, r * 1.2 + size, size, g.color);
+    return [r * 11, r * 2.4 + size * 1.4];
+  },
+  ticker(ctx, g) { // first line: the label; the others run past it
+    const [label, ...rest] = g.lines;
+    const size = g.size * 0.75;
+    const high = size * 1.9;
+    const left = -g.shift - g.width / 2;
+    const p = out(part(0, 0.4, g.since));
+    ctx.font = fontOf(g.font, size);
+    const text = `${rest.join('   •   ') || label}   •   `;
+    const step = Math.max(1, ctx.measureText(text).width);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, -high / 2, g.width * p, high);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(20,10,32,.92)';
+    ctx.fillRect(left, -high / 2, g.width, high);
+    ctx.fillStyle = g.color;
+    ctx.textAlign = 'left';
+    const tag = ctx.measureText(label).width + size * 1.2;
+    for (let x = left + tag + size * 0.6 - ((g.since * size * 3.2) % step); x < left + g.width; x += step) ctx.fillText(text, x, size * 0.35);
+    ctx.fillStyle = g.accent;
+    ctx.fillRect(left, -high / 2, tag, high);
+    ctx.fillStyle = INK;
+    ctx.fillText(label, left + size * 0.6, size * 0.35);
+    ctx.restore();
+    return [g.width, high];
+  },
+  search(ctx, g) {
+    const line = g.lines.join(' ');
+    const wide = g.width * 0.82;
+    const size = fit(ctx, g.font, [line], g.size * 0.8, wide * 0.72);
+    const letters = [...line];
+    const typed = letters.slice(0, Math.floor(letters.length * part(0.4, Math.min(letters.length * 0.09, g.seconds * 0.55), g.since))).join('');
+    const p = back(part(0, 0.3, g.since));
+    ctx.fillStyle = '#ffffff';
+    plate(ctx, (-wide / 2) * p, -size * 1.05, wide * p, size * 2.1, size * 1.05);
+    if (p < 0.9) return [wide, size * 2.1];
+    ctx.strokeStyle = '#5b5263';
+    ctx.lineWidth = size * 0.14;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(-wide / 2 + size * 1.1, -size * 0.08, size * 0.36, 0, 7);
+    ctx.moveTo(-wide / 2 + size * 1.37, size * 0.2);
+    ctx.lineTo(-wide / 2 + size * 1.62, size * 0.46);
+    ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'left';
+    ctx.fillText(typed, -wide / 2 + size * 2.1, size * 0.35);
+    if (g.since % 1 < 0.55) ctx.fillRect(-wide / 2 + size * 2.2 + ctx.measureText(typed).width, -size * 0.5, size * 0.08, size);
+    return [wide, size * 2.1];
+  },
+});
+
 // s: { time, font, highlight }. Returns the size of what was drawn.
-const TALL = ['big', 'kinetic'];
+const TALL = ['big', 'kinetic', 'chat'];
 export function drawGraphic(ctx, s, t) {
   const { width, height } = ctx.canvas;
   const x = ((t.x ?? 50) / 100) * width;

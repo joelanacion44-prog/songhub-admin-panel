@@ -191,6 +191,11 @@ export const guardActions = {
 };
 // Without an authenticator the accounts are disconnected first (box.js), so a stranger with the password gains nothing.
 export const dropLocks = () => change(FILE, (saved) => (saved ? { data: written({ ...EMPTY, ...saved, locks: {}, lockWrong: 0, lockUntil: 0 }, 'Inalis ang PIN at pattern') } : {}));
+// For somebody who proved two things at once, such as a device and a finger.
+export async function guardCookie(remember) {
+  const data = await read();
+  return data.on ? cookieFor(data, remember) : '';
+}
 export const guardIsOn = async () => (await read()).on;
 // What touches Facebook and YouTube, and the locks themselves. A saved auto pilot and a sent graph can post by themselves later.
 export const HARD = new Set(['connectYoutube', 'connectFacebook', 'connectMeta', 'choosePage', 'forget', 'post', 'postPhotos', 'replySend', 'replySave', 'replyStop', 'savePilot', 'sendNodes', 'lockSet', 'lockOff']);

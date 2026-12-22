@@ -1,10 +1,11 @@
 // The changes the Revise bot may make. The server offers this list to the AI; the browser checks every step again.
 import { EXTRA } from './effects.js';
+import { LOOKS_MORE } from './looks.js';
 import { DESIGN_IDS, PALETTE_NAMES, TRANSITION_IDS } from './plan.js';
 import { MOOD_NAMES } from './music.js';
 import { TEMPLATES } from './templates.js';
 
-export const FILTER_IDS = ['none', 'vivid', 'cinema', 'warm', 'cool', 'mono', 'noir', 'sepia', 'faded', 'dream', 'sunset', 'night', 'punch', 'negative'];
+export const FILTER_IDS = ['none', 'vivid', 'cinema', 'warm', 'cool', 'mono', 'noir', 'sepia', 'faded', 'dream', 'sunset', 'night', 'punch', 'negative', ...LOOKS_MORE.map(([id]) => id)];
 const MOODS = MOOD_NAMES.map(([id]) => id);
 // What each action needs: text from a list, a number between limits, or a stretch of time.
 export const ACTIONS = {

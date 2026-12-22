@@ -13,7 +13,7 @@ const STYLES = {
 
 // Makes the picture of one scene.
 export async function POST(request) {
-  const refusal = denied(request);
+  const refusal = await denied(request);
   if (refusal) return refusal;
 
   const { prompt, style, shape } = await request.json().catch(() => ({})) ?? {};

@@ -30,7 +30,7 @@ createServer(async (req, res) => {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       const out = req.method === 'POST' ? await (signIn ? box : api[url.pathname])(new Request(url, { method: 'POST', headers: req.headers, body: Buffer.concat(chunks) })) : await boxGet(new Request(url));
-      res.writeHead(out.status, Object.fromEntries(out.headers));
+      res.writeHead(out.status, { ...Object.fromEntries(out.headers), 'set-cookie': out.headers.getSetCookie() });
       return res.end(Buffer.from(await out.arrayBuffer()));
     }
     const name = url.pathname === '/' ? 'index.html' : url.pathname.match(/^\/((?:(?:vendor|art)\/)?[\w-]+\.(?:html|js|css|png|webp|webmanifest|tflite))$/)?.[1];

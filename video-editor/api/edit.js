@@ -11,7 +11,7 @@ const oneOf = (list) => ({ type: 'string', enum: list });
 
 // Asks the AI, acting as the video editor, where the effects belong. The browser checks and applies the answer.
 export async function POST(request) {
-  const refusal = denied(request);
+  const refusal = await denied(request);
   if (refusal) return refusal;
 
   const { lines, to = 'same', graphics = false, wish, now, parts, seconds: length } = await request.json().catch(() => ({})) ?? {};

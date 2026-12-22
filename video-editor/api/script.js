@@ -6,7 +6,7 @@ const LENGTHS = [15, 30, 60, 90];
 
 // Writes a voiceover script about a topic.
 export async function POST(request) {
-  const refusal = denied(request);
+  const refusal = await denied(request);
   if (refusal) return refusal;
 
   const { topic, to, seconds } = await request.json().catch(() => ({})) ?? {};

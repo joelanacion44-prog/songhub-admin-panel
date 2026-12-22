@@ -3,7 +3,7 @@
 import { setText, textOf } from './captions.js';
 import { robot, toneOf } from './crew.js';
 import { drawFrame } from './draw.js';
-import { drawExtra, EXTRA } from './effects.js';
+import { EXTRA } from './effects.js';
 import { splitPost } from './graph.js';
 import { KIT, use } from './kit.js';
 import { createTeller } from './live.js';
@@ -491,7 +491,7 @@ $('time').addEventListener('click', (e) => {
   if (e.clientX - $('time').getBoundingClientRect().left > LABEL) { ed.player.pause(); ed.player.seek(Math.max(0, (e.clientX - box.left - LABEL) / scale)); }
   const hit = e.target.closest('[data-lane]');
   choose(hit?.dataset.lane, hit?.dataset.id);
-  if (group.pictures && !running) setTimeout(() => openKit(group), 400); // the small pictures follow the line
+  if (!running && [...shown.keys()].some((b) => b.querySelector('canvas'))) setTimeout(() => { const at = $('kitTools').scrollTop; findTools(); $('kitTools').scrollTop = at; }, 400); // the small pictures follow the line
 });
 $('time').addEventListener('keydown', (e) => {
   const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -535,7 +535,7 @@ $('words').addEventListener('change', () => {
 $('undo').addEventListener('click', () => { ed.undo(); choose(null); });
 $('redo').addEventListener('click', () => { ed.redo(); choose(null); });
 
-/* ---------- the forty tools ---------- */
+/* ---------- the 240 tools ---------- */
 
 let group = KIT[0];
 let opened = null; // the tool whose choices are shown
@@ -544,31 +544,52 @@ function showKit() { // which tools are on for the clip under the line
   if (!ed || $('kit').hidden) return;
   $('kit').setAttribute('aria-busy', Boolean(running));
   const { clip } = underLine();
-  for (const button of $('kitTools').children) {
-    const tool = group.tools.find((t) => t.id === button.dataset.tool);
-    if (tool.on) button.setAttribute('aria-pressed', tool.on(clip));
-  }
+  for (const [button, tool] of shown) if (tool.on) button.setAttribute('aria-pressed', tool.on(clip));
 }
+const shown = new Map(); // button -> its tool
+// where: the group is named under the tool, for what the search finds in all groups
+function toolButton(tool, home, where = false) {
+  const button = Object.assign(make('button'), { type: 'button' });
+  button.dataset.tool = tool.id;
+  if (home.picture && picture.canvas.width) { // what the tool does to the picture that is shown now
+    const { width, height } = picture.canvas;
+    const small = Math.min(180, Math.round((180 * width) / height));
+    const ctx = Object.assign(make('canvas'), { width: small, height: Math.round((small * height) / width) }).getContext('2d');
+    ctx.drawImage(picture.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
+    home.picture(ctx, tool.id, picture.canvas);
+    ctx.canvas.setAttribute('aria-hidden', 'true');
+    button.append(ctx.canvas);
+  }
+  button.append(tool.name);
+  if (where) button.append(make('small', '', home.name));
+  if (tool.options) button.setAttribute('aria-expanded', 'false');
+  button.addEventListener('click', () => (tool.options ? showOptions(tool, button) : useTool(tool, undefined, home)));
+  shown.set(button, tool);
+  return button;
+}
+const plainText = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function findTools() {
+  const wanted = plainText($('kitFind').value).split(/\s+/).filter(Boolean);
+  if (!wanted.length) return openKit(group);
+  opened = null;
+  $('kitOptions').hidden = true;
+  for (const tab of $('kitTabs').children) tab.setAttribute('aria-selected', false);
+  shown.clear();
+  const found = KIT.flatMap((g) => g.tools.filter((t) => wanted.every((w) => plainText(`${t.name} ${g.name}`).includes(w))).map((t) => [t, g])).slice(0, 48);
+  $('kitTools').replaceChildren(...(found.length ? found.map(([t, g]) => toolButton(t, g, true)) : [make('p', 'none', 'Walang ganyang gamit. Subukan ang ibang salita.')]));
+  $('kitTools').scrollTop = 0;
+  showKit();
+}
+$('kitFind').addEventListener('input', findTools);
 function openKit(next) {
   group = next;
   opened = null;
+  $('kitFind').value = '';
   $('kitOptions').hidden = true;
-  for (const tab of $('kitTabs').children) { const on = tab.textContent === group.name; tab.setAttribute('aria-selected', on); tab.tabIndex = on ? 0 : -1; }
-  $('kitTools').replaceChildren(...group.tools.map((tool) => {
-    const button = Object.assign(make('button'), { type: 'button' });
-    button.dataset.tool = tool.id;
-    if (group.pictures && picture.canvas.width) { // the effect on the picture that is shown now
-      const ctx = Object.assign(make('canvas'), { width: 180, height: Math.round((180 * picture.canvas.height) / picture.canvas.width) }).getContext('2d');
-      ctx.drawImage(picture.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
-      drawExtra(ctx, tool.id, 1.3);
-      ctx.canvas.setAttribute('aria-hidden', 'true');
-      button.append(ctx.canvas);
-    }
-    button.append(tool.name);
-    if (tool.options) button.setAttribute('aria-expanded', 'false');
-    button.addEventListener('click', () => (tool.options ? showOptions(tool, button) : useTool(tool)));
-    return button;
-  }));
+  for (const tab of $('kitTabs').children) { const on = tab.textContent === group.name; tab.setAttribute('aria-selected', on); tab.tabIndex = on ? 0 : -1; if (on && !$('kit').hidden) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+  shown.clear();
+  $('kitTools').replaceChildren(...group.tools.map((tool) => toolButton(tool, group)));
+  $('kitTools').scrollTop = 0;
   showKit();
 }
 function showOptions(tool, button) {
@@ -583,11 +604,11 @@ function showOptions(tool, button) {
     return choice;
   }));
 }
-async function useTool(tool, option) {
+async function useTool(tool, option, home = KIT.find((g) => g.tools.includes(tool))) {
   if (running || !ed) return;
   const tell = (text, bad = false) => { $('kitSay').textContent = text; $('kitSay').classList.toggle('bad', bad); say(text); };
-  const bot = tool.bot || group.bot;
-  const lane = tool.lane || group.lane;
+  const bot = tool.bot || home.bot;
+  const lane = tool.lane || home.lane;
   running = new AbortController();
   follow = false;
   ed.player.pause();
@@ -605,6 +626,7 @@ async function useTool(tool, option) {
     showLog();
     tell(`${done.text.replace(/\.$/, '')}.`);
     if (done.watch) played = Math.min(at.start + 0.001, Math.max(0, ed.player.duration - 0.1));
+    if (done.play !== undefined) played = done.play;
     if (tool.id === 'replay') played = ed.player.time;
     setState(bot, 'done', done.text);
   } catch (error) {
@@ -615,8 +637,8 @@ async function useTool(tool, option) {
   }
   running = null;
   rest();
-  if (tool.id === 'title' && chosen) choose(chosen.lane, chosen.id); else renderTimeline();
-  if (tool.id === 'title') { $('words').focus(); $('words').select(); }
+  if (tool.words && chosen) choose(chosen.lane, chosen.id); else renderTimeline();
+  if (tool.words && played === null) { $('words').focus(); $('words').select(); }
   if (played !== null) ed.watch(played, Math.min(3, ed.player.duration - played));
 }
 for (const g of KIT) {

@@ -8,7 +8,7 @@ import { hit, OverlayPlayer } from './overlays.js';
 import { createPipeline } from './pipeline.js';
 import { startPreview } from './start.js';
 import { createStory, secondsOf, timeWords } from './story.js';
-import { drawFrame, drawSample, drawThumbnail } from './draw.js';
+import { drawFrame, drawSample, drawThumbnail, ENTER_NAMES } from './draw.js';
 import { EXTRA } from './effects.js';
 import { GRAPHICS } from './graphics.js';
 import { applyPlan, checkFacts, dress, readableStyle, simpleFacts, simplePlan } from './plan.js';
@@ -20,12 +20,14 @@ import { reverseVideo } from './reverse.js';
 import { addPost, fieldTime, soon } from './schedule.js';
 import { checkPost, PLATFORMS, postFor } from './seo.js';
 import { LAYOUTS, TEMPLATES } from './templates.js';
+import { LOOKS_MORE } from './looks.js';
+import { MOVES_MORE } from './moves.js';
 import { TRANSITIONS } from './transitions.js';
 import { changeVoice, VOICE_EFFECTS } from './voicefx.js';
 import { followClip, shiftFor } from './follow.js';
 import { beepOver, evenLoudness, resound, starred, swearWords } from './resound.js';
 import { partsOf, shortsFrom } from './shorts.js';
-import { duckPoints, freezeAt, keepFades, lengthOf, locate, poseAt, rampClip, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf, withKey } from './timeline.js';
+import { duckPoints, freezeAt, keepFades, lengthOf, locate, poseAt, RAMP_NAMES, rampClip, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf, withKey } from './timeline.js';
 import * as store from './store.js';
 import { fastExport, Unsupported } from './fast-export.js';
 
@@ -312,6 +314,7 @@ function resizeCanvas() {
 const overlayPlayer = new OverlayPlayer(sources);
 const COLOURS = [['light', 'light', 100], ['clipContrast', 'contrast', 100], ['clipColor', 'color', 100], ['warm', 'warm', 0]]; // slider, key in the clip, normal value
 for (const id of ['fx', 'effect']) $(id).append(...EXTRA.map(([value, name]) => new Option(name, value)));
+$('filter').append(...LOOKS_MORE.map(([value, name]) => new Option(name, value)));
 $('look').append(...[...$('filter').options].map((o) => new Option(o.textContent, o.value)));
 const textSpots = []; // where the texts are on the preview, for dragging
 let shownOverlays = []; // the overlays on screen, with their pictures
@@ -565,6 +568,7 @@ $('removeClip').addEventListener('click', () => {
   setClips(replaceClip(index), start + 0.001);
 });
 $('clipSpeed').addEventListener('change', () => change({ speed: Number($('clipSpeed').value) }));
+$('ramp').append(...RAMP_NAMES.map(([value, name]) => new Option(name, value)));
 $('ramp').addEventListener('change', () => {
   const name = $('ramp').value;
   $('ramp').value = '';
@@ -706,7 +710,9 @@ const MOVES = {
     const count = Math.min(120, Math.max(4, Math.round(seconds * 12)));
     return Array.from({ length: count }, (_, i) => [i / (count - 1), { zoom: 1.12, x: ((i * 47) % 100) * 2 - 100, y: ((i * 71) % 100) * 2 - 100 }]);
   },
+  ...Object.fromEntries(Object.entries(MOVES_MORE).map(([id, [, points]]) => [id, points])),
 };
+$('move').append(...Object.entries(MOVES_MORE).map(([id, [name]]) => new Option(name, id)));
 // Whether a clip has moves of its own; only following a person does not count.
 const moves = (clip) => Boolean(clip.keys?.some((k) => k.zoom !== 1 || k.angle || k.opacity !== 1));
 function moveKeys(clip, move) {
@@ -2029,7 +2035,7 @@ $('fontFile').addEventListener('change', () => {
 /* ---------- texts ---------- */
 
 const loadTextFonts = () => Promise.all([...new Set(texts.map((t) => t.font).filter(Boolean))].map(loadFont));
-const TEXT_MOVES = [['fade', 'Dahan-dahan'], ['pop', 'Biglang litaw'], ['type', 'Tina-type'], ['left', 'Mula sa kaliwa'], ['right', 'Mula sa kanan'], ['up', 'Paakyat'], ['zoom', 'Zoom'], ['pulse', 'Pumipintig'], ['swing', 'Umuugoy'], ['shake', 'Nanginginig'], ['none', 'Wala']];
+const TEXT_MOVES = [['fade', 'Dahan-dahan'], ['pop', 'Biglang litaw'], ['type', 'Tina-type'], ['left', 'Mula sa kaliwa'], ['right', 'Mula sa kanan'], ['up', 'Paakyat'], ['zoom', 'Zoom'], ['pulse', 'Pumipintig'], ['swing', 'Umuugoy'], ['shake', 'Nanginginig'], ['none', 'Wala'], ...ENTER_NAMES];
 
 function renderTexts() {
   loadTextFonts();

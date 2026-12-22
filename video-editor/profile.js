@@ -1,0 +1,184 @@
+// The profile of the owner: who may open the site, and the ways to sign in.
+import { OWNER, remember } from './owner.js';
+import './crew.js';
+import { askBox } from './publish.js';
+
+const $ = (id) => document.getElementById(id);
+const PASSWORD = 'editor-password';
+const make = (tag, text = '', className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
+const tell = (id, text = '', bad = false) => { $(id).textContent = text; $(id).classList.toggle('bad', bad); };
+const FACES = ['admin', 'manager', 'editor', 'night', 'music', 'research', 'broll', 'security'];
+const MONTH = 30 * 24 * 3600e3;
+const NOTES = {
+  pasok: ['Naka-sign in ka na.'], hindi: ['Hindi natuloy ang pag-sign in. Subukan ulit.', true], luma: ['Matagal na ang pag-sign in na iyon. Subukan ulit.', true],
+  'hindi-may-ari': ['Hindi sa may-ari ang account na iyon, kaya hindi pinapasok.', true], 'ibang-email': ['Iba ang email ng account na iyon sa naka-save dito. Piliin ang tamang account.', true],
+};
+const canKey = Boolean(window.PublicKeyCredential && navigator.credentials);
+const pack = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+const unpack = (text) => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+
+const on = (id, note, work) => $(id).addEventListener($(id).tagName === 'FORM' ? 'submit' : 'click', async (event) => {
+  event.preventDefault();
+  const button = event.submitter || event.currentTarget;
+  tell(note);
+  button.disabled = true;
+  try { await work(); } catch (error) {
+    console.warn(error);
+    tell(note, error.name === 'NotAllowedError' ? 'Hindi natuloy. Subukan ulit at sundin ang lalabas sa phone o computer.' : error.name === 'InvalidStateError' ? 'Naka-save na ang device na ito.' : error.message, true);
+  }
+  button.disabled = false;
+});
+
+/* ---------- signing in ---------- */
+
+let state = { ways: {} };
+async function welcome(until) {
+  remember(until);
+  const next = sessionStorage.getItem('owner-next');
+  sessionStorage.removeItem('owner-next');
+  if (next && next.startsWith('/') && !next.startsWith('//')) { location.href = next; return; }
+  await show();
+}
+async function byKey() {
+  const { challenge, site, keys } = await askBox({ action: 'ownerKey' });
+  const got = await navigator.credentials.get({ publicKey: { challenge: unpack(challenge), rpId: site, userVerification: 'required', timeout: 60e3, allowCredentials: keys.map((id) => ({ type: 'public-key', id: unpack(id) })) } });
+  const { until } = await askBox({ action: 'ownerIn', id: pack(got.rawId), client: pack(got.response.clientDataJSON), auth: pack(got.response.authenticatorData), sign: pack(got.response.signature), remember: $('stay').checked });
+  await welcome(until);
+}
+on('inKey', 'inNote', byKey);
+for (const [id, way] of [['inGoogle', 'google'], ['inFacebook', 'facebook']]) on(id, 'inNote', async () => { location.href = (await askBox({ action: 'ownerGo', way, remember: $('stay').checked })).url; });
+on('login', 'inNote', async () => {
+  const code = $('code').value.trim();
+  sessionStorage.setItem(PASSWORD, $('password').value);
+  if (code) {
+    const { until } = await askBox({ action: 'ownerCode', code, remember: $('stay').checked });
+    $('password').value = $('code').value = '';
+    if (until) return welcome(until);
+    return show();
+  }
+  if (state.only) { sessionStorage.removeItem(PASSWORD); throw new Error('Ilagay din ang 6 na numero mula sa authenticator, o isang recovery code.'); }
+  await askBox({ action: 'accounts' }); // is it the right password?
+  sessionStorage.removeItem('owner-next'); // came to set up the profile
+  $('password').value = '';
+  await show();
+});
+
+/* ---------- the profile ---------- */
+
+let info = null;
+let face = 'admin';
+const count = (ways) => Object.values(ways).filter(Boolean).length;
+function render() {
+  const { ways } = info;
+  const named = info.name || 'May-ari';
+  $('hello').textContent = `Kumusta, ${named}`;
+  $('helloSay').textContent = info.only ? 'Ikaw lang ang makakagamit ng site na ito.' : count(ways) ? 'Puwede ka nang pumasok nang walang password. Buksan ang “May-ari lang” para ikaw lang ang makapasok.' : 'Ilagay ang email mo, tapos pumili ng paraan ng pag-sign in.';
+  $('photo').src = `art/${info.face}-face.webp`;
+  $('name').value = info.name;
+  $('email').value = info.email;
+  face = info.face;
+  for (const b of $('faces').children) b.setAttribute('aria-checked', b.value === face);
+  $('ways').hidden = $('only').hidden = !info.set;
+  const say = (id, text, good) => { $(id).textContent = text; $(id).classList.toggle('on', Boolean(good)); };
+  say('keyState', info.keys.length ? `${info.keys.length} device` : canKey ? 'Wala pa' : 'Hindi kaya ng browser na ito', info.keys.length);
+  $('keyAdd').hidden = !canKey;
+  say('googleState', ways.google ? 'Naka-on' : info.ready.google ? 'Handa nang ikabit' : 'Kailangan ng Client ID', ways.google);
+  $('googleAdd').hidden = ways.google;
+  $('googleAdd').textContent = info.ready.google ? 'Ikabit' : 'I-set up';
+  $('googleOff').hidden = !ways.google;
+  $('googleBack').value = info.back.google;
+  say('facebookState', ways.facebook ? `Naka-on${info.facebookName ? `, ${info.facebookName}` : ''}` : info.ready.facebook ? 'Handa nang ikabit' : 'I-connect muna ang Facebook sa Settings', ways.facebook);
+  $('facebookAdd').hidden = ways.facebook || !info.ready.facebook;
+  $('facebookOff').hidden = !ways.facebook;
+  $('keys').replaceChildren(...info.keys.map((k) => {
+    const li = make('li');
+    const words = make('span');
+    words.append(make('strong', k.name), make('small', `Mula ${new Date(k.at).toLocaleDateString('fil-PH', { dateStyle: 'medium' })}`));
+    const off = Object.assign(make('button', 'Alisin'), { type: 'button' });
+    off.setAttribute('aria-label', `Alisin ang ${k.name}`);
+    off.addEventListener('click', () => drop({ way: 'passkey', id: k.id }));
+    li.append(words, off);
+    return li;
+  }));
+  const steps = [['May email ng may-ari', info.set], ['May isang paraan ng pag-sign in o higit pa', count(ways) > 0], ['Naka-sign in ka ngayon gamit iyon', info.inside], ['Naka-on ang Google Authenticator, para may daan ka kung mawala ang phone', info.guard]];
+  $('onlySteps').replaceChildren(...steps.map(([text, done]) => { const li = make('li', text, done ? 'done' : ''); li.prepend(make('span', done ? 'Ayos: ' : 'Kulang: ', 'sr')); return li; }));
+  $('onlySteps').hidden = info.only;
+  $('onlyGo').textContent = info.only ? 'Patayin ang May-ari lang' : 'Buksan ang May-ari lang';
+  $('onlyGo').classList.toggle('primary', !info.only);
+  $('onlyGo').disabled = !info.only && !steps.every(([, done]) => done);
+  say('onlyState', info.only ? 'Naka-on' : 'Naka-off', info.only);
+  $('outAll').hidden = !info.set;
+  $('out').hidden = !info.inside;
+}
+async function drop(what) {
+  tell('waysNote');
+  try { info = await askBox({ action: 'ownerDrop', ...what }); render(); tell('waysNote', 'Natanggal.'); } catch (error) { tell('waysNote', error.message, true); }
+}
+for (const id of FACES) {
+  const b = Object.assign(make('button'), { type: 'button', value: id });
+  b.setAttribute('role', 'radio');
+  b.setAttribute('aria-label', `Larawan ${FACES.indexOf(id) + 1}`);
+  b.append(Object.assign(document.createElement('img'), { src: `art/${id}-face.webp`, alt: '', width: 52, height: 52, loading: 'lazy' }));
+  b.addEventListener('click', () => { face = id; $('photo').src = `art/${id}-face.webp`; for (const other of $('faces').children) other.setAttribute('aria-checked', other === b); });
+  $('faces').append(b);
+}
+const save = async (more = {}) => { info = await askBox({ action: 'ownerSave', email: $('email').value, name: $('name').value, face, ...more }); render(); };
+on('aboutForm', 'aboutNote', async () => { await save(); tell('aboutNote', count(info.ways) ? 'Na-save.' : 'Na-save. Magdagdag ngayon ng paraan ng pag-sign in.'); });
+on('keyAdd', 'waysNote', async () => {
+  const made = await askBox({ action: 'ownerKeyNew' });
+  const got = await navigator.credentials.create({ publicKey: {
+    challenge: unpack(made.challenge), rp: { id: made.site, name: 'Video Editor' }, user: { id: unpack(made.user), name: made.email, displayName: info.name || made.email },
+    pubKeyCredParams: [-7, -257].map((alg) => ({ type: 'public-key', alg })), timeout: 60e3, attestation: 'none', excludeCredentials: made.keys.map((id) => ({ type: 'public-key', id: unpack(id) })),
+    authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
+  } });
+  info = await askBox({ action: 'ownerKeyAdd', id: pack(got.rawId), client: pack(got.response.clientDataJSON), auth: pack(got.response.getAuthenticatorData()), key: pack(got.response.getPublicKey()) });
+  remember(info.until);
+  render();
+  tell('waysNote', 'Naka-save na. Sa susunod, daliri o mukha na lang ang kailangan sa device na ito.');
+});
+for (const way of ['google', 'facebook']) {
+  on(`${way}Add`, 'waysNote', async () => {
+    if (!info.ready[way]) { $('googleSetup').open = true; $('googleSetup').scrollIntoView({ block: 'nearest' }); return; }
+    location.href = (await askBox({ action: 'ownerLink', way })).url; });
+  $(`${way}Off`).addEventListener('click', () => drop({ way }));
+}
+on('googleForm', 'waysNote', async () => {
+  await save({ googleId: $('googleId').value.trim(), googleKey: $('googleKey').value.trim() });
+  $('googleKey').value = '';
+  location.href = (await askBox({ action: 'ownerLink', way: 'google' })).url;
+});
+$('googleCopy').addEventListener('click', () => navigator.clipboard.writeText($('googleBack').value).then(() => tell('waysNote', 'Nakopya ang link.'), () => $('googleBack').select()));
+on('onlyGo', 'onlyNote', async () => {
+  if (!info.only && !confirm('Pagkatapos nito, hindi na sapat ang password. Papasok ka na gamit ang Google, Facebook, fingerprint o mukha. Ituloy?')) return;
+  info = await askBox({ action: 'ownerOnly', on: !info.only });
+  render();
+  tell('onlyNote', info.only ? 'Naka-on. Ikaw lang ang makakapasok. Tuloy pa rin ang 24/7.' : 'Naka-off. Puwede na ulit ang password.');
+});
+on('out', 'outNote', async () => { await askBox({ action: 'ownerOut' }); leave(); });
+on('outAll', 'outNote', async () => { await askBox({ action: 'ownerEnd' }); leave(); });
+function leave() { remember(0); sessionStorage.removeItem(PASSWORD); location.reload(); }
+
+/* ---------- what is shown ---------- */
+
+async function show() {
+  state = await askBox({ action: 'ownerState' });
+  if (state.inside && !(Number(localStorage.getItem('editor-owner')) > Date.now())) remember(Date.now() + MONTH); // back from Google or Facebook; the cookie decides how long it really lasts
+  if (!state.inside && sessionStorage.getItem(PASSWORD) === OWNER) remember(0);
+  const may = state.inside || (!state.only && Boolean(sessionStorage.getItem(PASSWORD)));
+  $('inKey').hidden = !state.ways.passkey || !canKey;
+  $('inGoogle').hidden = !state.ways.google;
+  $('inFacebook').hidden = !state.ways.facebook;
+  $('byPassword').open = !count(state.ways);
+  $('byPasswordSay').textContent = state.only ? 'Password at code ng authenticator' : 'Gamit ang password';
+  if (may) {
+    try { info = await askBox({ action: 'ownerInfo' }); } catch (error) { tell('inNote', error.message, true); info = null; }
+  } else info = null;
+  $('signIn').hidden = Boolean(info);
+  $('mine').hidden = !info;
+  if (info) render(); else { $('hello').textContent = 'Mag-sign in'; $('helloSay').textContent = state.only ? 'May-ari lang ang puwedeng pumasok.' : 'Para sa may-ari ng site na ito.'; }
+}
+const came = location.hash.slice(1);
+if (Object.hasOwn(NOTES, came)) window.history.replaceState(null, '', location.pathname);
+await show().catch((error) => { $('signIn').hidden = false; tell('inNote', error.message, true); });
+if (state.inside && sessionStorage.getItem('owner-next')) await welcome(Date.now() + MONTH); // signed in, so on to the page that asked for it
+if (NOTES[came]) tell(info ? 'waysNote' : 'inNote', ...NOTES[came]);

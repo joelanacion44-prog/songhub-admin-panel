@@ -2,7 +2,7 @@ import { denied, fail, groq } from './_shared.js';
 
 // Shows the AI a sheet of numbered pictures and returns { pick }: the number of the best one for a thumbnail.
 export async function POST(request) {
-  const refusal = denied(request);
+  const refusal = await denied(request);
   if (refusal) return refusal;
   const { image, text, count } = await request.json().catch(() => ({})) ?? {};
   if (typeof image !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 3e6

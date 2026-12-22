@@ -7,7 +7,7 @@ const LANGUAGES = { tl: 'natural, conversational Filipino (Taglish is fine)', en
 const tagsOf = (hashtags) => hashtags.map((h) => h.replace(/[\s#]/g, '')).filter(Boolean).map((h) => `#${h}`);
 
 export async function POST(request) {
-  const refusal = denied(request);
+  const refusal = await denied(request);
   if (refusal) return refusal;
 
   const { text, to, kind, ...rest } = await request.json().catch(() => ({})) ?? {};

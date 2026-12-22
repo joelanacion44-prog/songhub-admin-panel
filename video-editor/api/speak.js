@@ -4,7 +4,7 @@ const MAX_TEXT = 200; // limit of the Orpheus model
 const VOICES = new Set(['autumn', 'diana', 'hannah', 'austin', 'daniel', 'troy']);
 
 export async function POST(request) {
-  const refusal = denied(request);
+  const refusal = await denied(request);
   if (refusal) return refusal;
 
   const { text, voice } = await request.json().catch(() => ({})) ?? {};
