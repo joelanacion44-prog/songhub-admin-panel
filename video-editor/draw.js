@@ -142,14 +142,18 @@ function drawCaption(ctx, s) {
 }
 
 // Draws a style on a small canvas for the style picker.
-export function drawSample(ctx, look) {
+// A style sample: two words on a plain background, or the given words on what the canvas already shows.
+export function drawSample(ctx, look, line) {
   const { width, height } = ctx.canvas;
-  ctx.fillStyle = '#4a5a78';
-  ctx.fillRect(0, 0, width, height);
+  if (!line) {
+    ctx.fillStyle = '#4a5a78';
+    ctx.fillRect(0, 0, width, height);
+  }
   ctx.save();
   ctx.lineJoin = 'round';
-  const captions = [[{ word: 'Ito', start: 0, end: 1 }, { word: 'ang', start: 1, end: 2 }]];
-  drawCaption(ctx, { look, captions, time: 1.5, font: look.font, size: look.scale ? 34 : 38, position: 64, color: look.color, highlight: look.highlight, upper: look.upper });
+  const captions = [(line?.words || ['Ito', 'ang']).map((word, i) => ({ word, start: i, end: i + 1 }))];
+  const size = line ? 11 : 38;
+  drawCaption(ctx, { look, captions, time: line?.time ?? 1.5, font: look.font, size: look.scale ? size * 0.9 : size, position: line ? 78 : 64, color: look.color, highlight: look.highlight, upper: look.upper });
   ctx.restore();
 }
 

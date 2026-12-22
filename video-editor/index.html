@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#15181b">
+  <meta name="theme-color" content="#10141f">
   <title>Video Editor</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffd73c'/%3E%3Cpath d='M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z' fill='%2315181b'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffd73c'/%3E%3Cpath d='M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z' fill='%2310141f'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;900&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -23,19 +23,26 @@
   <input id="file" type="file" accept="video/*,image/*" multiple hidden>
 
   <section id="empty">
-    <p class="demo" aria-hidden="true"><span>Boses</span> <span>mo,</span> <span>may</span> <span>captions.</span></p>
-    <p>Pagdugtungin ang mga video at larawan, putulin, lagyan ng captions, voiceover at musika, tapos i-export.</p>
-    <button id="pick" class="primary" type="button">Pumili ng mga video o larawan</button>
-    <button id="resume" type="button" hidden>Ituloy ang huling project</button>
-    <a class="button" href="box.html">24/7 Auto Edit: ipagawa sa AI</a>
-    <p class="hint">Hindi ina-upload ang video. Audio at text lang ang ipinapadala kapag gumamit ka ng AI.</p>
+    <div class="intro">
+      <p class="demo">Boses mo, <em>may captions.</em></p>
+      <figure>
+        <canvas id="startCanvas" width="360" height="640" aria-hidden="true"></canvas>
+        <figcaption>Estilo: <span id="startStyle"></span></figcaption>
+      </figure>
+      <div class="ways">
+        <button id="pick" class="primary" type="button">Pumili ng mga video o larawan</button>
+        <button id="resume" type="button" hidden>Ituloy ang huling project</button>
+        <a class="cloud" href="box.html"><strong>24/7 Auto Edit</strong><span>Ipadala ang video, AI ang mag-e-edit kahit patay ang phone.</span></a>
+        <p class="hint">Sa phone mo nananatili ang video kapag ikaw ang nag-edit. Audio, text at ilang larawan lang ang ipinapadala kapag gumamit ka ng AI.</p>
+      </div>
+    </div>
   </section>
 
   <main id="editor" hidden>
     <section class="stage" aria-label="Preview">
       <canvas id="canvas" width="1080" height="1920"></canvas>
       <div class="transport">
-        <button id="play" type="button">I-play</button>
+        <button id="play" class="icon" type="button" aria-label="I-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M7 4.5v15l12-7.5z"/><path class="wait" d="M7 5h4v14H7zM13.500 5h4v14h-4z"/></svg></button>
         <button id="stopRecord" class="primary" type="button" hidden>Itigil ang recording</button>
         <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Posisyon sa video">
         <output id="clock">0:00 / 0:00</output>
@@ -46,12 +53,12 @@
 
     <div class="controls">
       <div class="tabs" role="tablist" aria-label="Mga gamit">
-        <button role="tab" id="tab-clips" aria-controls="panel-clips" aria-selected="true" type="button">Clips</button>
-        <button role="tab" id="tab-captions" aria-controls="panel-captions" aria-selected="false" tabindex="-1" type="button">Captions</button>
-        <button role="tab" id="tab-look" aria-controls="panel-look" aria-selected="false" tabindex="-1" type="button">Itsura</button>
-        <button role="tab" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1" type="button">Text</button>
-        <button role="tab" id="tab-sound" aria-controls="panel-sound" aria-selected="false" tabindex="-1" type="button">Tunog</button>
-        <button role="tab" id="tab-export" aria-controls="panel-export" aria-selected="false" tabindex="-1" type="button">Export</button>
+        <button role="tab" id="tab-clips" aria-controls="panel-clips" aria-selected="true" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM9 6v12M15 6v12"/></svg>Clips</button>
+        <button role="tab" id="tab-captions" aria-controls="panel-captions" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM7.500 11h4M13.500 11h3M7.500 15h2M11.500 15h5"/></svg>Captions</button>
+        <button role="tab" id="tab-look" aria-controls="panel-look" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16c1.500 0 2-1 1.500-2.200-.6-1.500.3-2.800 2-2.800H18a2 2 0 0 0 2-2c0-5-3.600-9-8-9zM8 11h.01M12 8h.01M16 11h.01"/></svg>Itsura</button>
+        <button role="tab" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg>Text</button>
+        <button role="tab" id="tab-sound" aria-controls="panel-sound" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12M9 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM19 16a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z"/></svg>Tunog</button>
+        <button role="tab" id="tab-export" aria-controls="panel-export" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 14v5h14v-5"/></svg>Export</button>
       </div>
 
       <div role="tabpanel" id="panel-clips" aria-labelledby="tab-clips">
@@ -86,7 +93,7 @@
         </section>
         <fieldset class="tools">
           <section>
-            <h2 id="clipTitle">Clip 1</h2>
+            <h2 id="clipTitle" data-short="Clip">Clip 1</h2>
             <div class="actions">
               <button id="split" type="button">Hatiin dito</button>
               <button id="cutBefore" type="button">Alisin ang nauna</button>
@@ -114,14 +121,14 @@
               <input id="clipVolume" type="range" min="0" max="200" step="5" value="100"></label>
           </section>
           <section>
-            <h2>Overlay (nasa ibabaw ng video)</h2>
+            <h2 data-short="Overlay">Overlay (nasa ibabaw ng video)</h2>
             <button id="addOverlay" type="button">Magdagdag ng video o larawan</button>
             <input id="overlayFile" type="file" accept="video/*,image/*" hidden>
             <p class="hint">Lalabas ito mula sa kasalukuyang oras. Hilahin sa preview para ilipat.</p>
             <ol id="overlays"></ol>
           </section>
           <section>
-            <h2>Galaw at keyframe</h2>
+            <h2 data-short="Keyframe">Galaw at keyframe</h2>
             <label>Handang galaw
               <select id="move"><option value="">Pumili…</option><option value="zoomIn">Dahan-dahang zoom in</option><option value="zoomOut">Dahan-dahang zoom out</option><option value="panLeft">Pan pakaliwa</option><option value="panRight">Pan pakanan</option><option value="popIn">Biglang litaw</option><option value="spinIn">Ikot papasok</option><option value="fadeInOut">Fade in at fade out</option><option value="pulse">Pintig</option><option value="shake">Yanig</option></select>
             </label>
@@ -153,7 +160,7 @@
             </div>
           </section>
           <section>
-            <h2>Background ng clip</h2>
+            <h2 data-short="Background">Background ng clip</h2>
             <label>Tanggalin ang background
               <select id="cut"><option value="none">Huwag</option><option value="person">Tao lang ang itira (AI)</option><option value="green">Tanggalin ang isang kulay (green screen)</option></select>
             </label>
@@ -170,7 +177,7 @@
             <p class="hint">Sa device mo ginagawa ang pagtanggal. Pinakamalinis kapag maliwanag at malinaw ang tao.</p>
           </section>
           <section>
-            <h2>Buong video</h2>
+            <h2 data-short="Transition at AI">Buong video</h2>
             <label>Transition sa pagitan ng mga clip
               <select id="transition" data-save></select>
             </label>

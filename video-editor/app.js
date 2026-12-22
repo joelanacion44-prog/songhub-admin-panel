@@ -5,6 +5,7 @@ import { findBeat, onBeat } from './beats.js';
 import { loadPerson } from './cutout.js';
 import { compose, MOOD_NAMES, RATE as MUSIC_RATE, trackName } from './music.js';
 import { hit, OverlayPlayer } from './overlays.js';
+import { startPreview } from './start.js';
 import { drawFrame, drawSample, drawThumbnail } from './draw.js';
 import { applyPlan, readableStyle } from './plan.js';
 import { Player } from './player.js';
@@ -92,6 +93,25 @@ function openTab(tab) {
   const top = $('editor').offsetTop;
   if (window.scrollY > top) window.scrollTo(0, top);
 }
+// Shortcuts to the sections of a long tab.
+for (const tab of tabs) {
+  const panel = $(tab.getAttribute('aria-controls'));
+  const titles = [...panel.querySelectorAll('section > h2')];
+  if (titles.length < 3) continue;
+  const nav = document.createElement('nav');
+  nav.className = 'jumps';
+  nav.setAttribute('aria-label', `Mga bahagi ng ${tab.textContent}`);
+  nav.append(...titles.map((title) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = title.dataset.short || title.textContent;
+    button.addEventListener('click', () => title.parentElement.scrollIntoView({ block: 'start' }));
+    return button;
+  }));
+  panel.prepend(nav);
+}
+startPreview($('startCanvas'), $('startStyle'));
+
 tabs.forEach((tab, i) => {
   tab.addEventListener('click', () => openTab(tab));
   tab.addEventListener('keydown', (e) => {
@@ -293,6 +313,42 @@ function renderStrip() {
   }));
 }
 
+// Thin bars under the clips show where captions, texts, overlays and sounds are.
+const lanes = document.createElement('div');
+lanes.className = 'lanes';
+lanes.setAttribute('aria-hidden', 'true');
+function renderLanes() {
+  const buttons = $('strip').querySelectorAll('button');
+  if (buttons.length !== clips.length || !clips.length) return;
+  const total = player.duration;
+  const x = (time) => {
+    const at = locate(clips, Math.min(Math.max(0, time), total));
+    const button = buttons[at.index];
+    return button.offsetLeft + Math.min(1, (time - startOf(clips, at.index)) / lengthOf(clips[at.index])) * button.offsetWidth;
+  };
+  const spoken = [];
+  for (const words of captions) {
+    if (!words.length) continue;
+    const [start, end] = [words[0].start, words.at(-1).end];
+    if (spoken.length && start - spoken.at(-1).end < 0.3) spoken.at(-1).end = end; else spoken.push({ start, end });
+  }
+  const rows = [
+    ['captions', spoken],
+    ['texts', [...texts, ...overlays]],
+    ['sounds', [...(voice ? [{ start: voice.start, end: voice.start + voice.buffer.duration }] : []), ...sounds.map((s) => ({ start: s.start, end: s.start + 0.4 }))]],
+    ['music', music ? [{ start: 0, end: total }] : []],
+  ].filter(([, bars]) => bars.length);
+  lanes.replaceChildren(...rows.flatMap(([kind, bars], row) => bars.filter((b) => b.start < total).map((b) => {
+    const bar = document.createElement('u');
+    const left = x(b.start);
+    bar.className = kind;
+    bar.style.cssText = `left:${left}px;width:${Math.max(4, x(Math.min(total, b.end)) - left)}px;top:${row * 7}px`;
+    return bar;
+  })));
+  $('strip').style.paddingBottom = `${rows.length * 7 + 5}px`;
+  $('strip').append(lanes);
+}
+
 function showPlayhead() {
   const button = $('strip').children[player.index + 1];
   const clip = clips[player.index];
@@ -307,7 +363,7 @@ function showPlayhead() {
 
 function showClip(clip, button) {
   shownClip = clip;
-  for (const b of $('strip').children) if (b !== playhead) b.setAttribute('aria-current', b === button);
+  for (const b of $('strip').querySelectorAll('button')) b.setAttribute('aria-current', b === button);
   if (!player.playing) button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const image = clip.kind === 'image';
   $('clipTitle').textContent = `Clip ${player.index + 1} sa ${clips.length}: ${sources.get(clip.src).name}`;
@@ -646,6 +702,7 @@ const FIELDS = ['introText', 'introSeconds', 'outroText', 'outroSeconds', 'scrip
 const LEVELS = ['volume', 'voiceVolume', 'musicVolume', 'sfxVolume'];
 
 function scheduleSave() {
+  renderLanes();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     if (!clips.length) return;
@@ -937,8 +994,8 @@ document.addEventListener('drop', (e) => {
 });
 
 player.addEventListener('error', () => status('Nagkaproblema sa pagbukas ng clip. Kung maraming app na bukas, isara ang iba at subukan ulit.', true));
-player.addEventListener('play', () => { $('play').textContent = 'I-pause'; });
-player.addEventListener('pause', () => { $('play').textContent = 'I-play'; });
+player.addEventListener('play', () => { $('play').setAttribute('aria-label', 'I-pause'); });
+player.addEventListener('pause', () => { $('play').setAttribute('aria-label', 'I-play'); });
 player.addEventListener('end', () => { if (recorder) finishExport(); });
 
 $('play').addEventListener('click', async () => {

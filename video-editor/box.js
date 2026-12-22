@@ -44,10 +44,14 @@ const FILES = [['video.mp4', 'Video'], ['thumbnail.jpg', 'Thumbnail'], ['post.tx
 function row(job) {
   const li = document.createElement('li');
   const name = document.createElement('p');
+  name.className = 'job';
   name.textContent = job.name;
+  const badge = document.createElement('span');
+  badge.className = `job badge ${job.status}`;
+  badge.textContent = STATUS[job.status];
   const state = document.createElement('p');
-  state.className = 'hint';
-  state.textContent = `${STATUS[job.status]} · ${new Date(job.sent).toLocaleString('fil-PH', { dateStyle: 'medium', timeStyle: 'short' })}${job.note ? `. ${NOTES[job.note] || ''}` : ''}`;
+  state.className = 'job hint';
+  state.textContent = `${new Date(job.sent).toLocaleString('fil-PH', { dateStyle: 'medium', timeStyle: 'short' })}${job.note ? `. ${NOTES[job.note] || ''}` : ''}`;
   const actions = document.createElement('div');
   actions.className = 'actions';
   for (const [file, label] of FILES) {
@@ -76,7 +80,13 @@ function row(job) {
     }
   });
   actions.append(remove);
-  li.append(name, state, actions);
+  if (job.files['thumbnail.jpg']) {
+    const picture = document.createElement('img');
+    picture.src = job.files['thumbnail.jpg'].url;
+    picture.alt = '';
+    li.append(picture);
+  }
+  li.append(name, badge, state, actions);
   return li;
 }
 
@@ -114,7 +124,7 @@ $('file').addEventListener('change', async () => {
       const label = files.length > 1 ? ` ${i + 1} sa ${files.length}` : '';
       $('progress').value = 0;
       status(`Ipinapadala ang video${label}…`);
-      const { url } = await box('send', { name: file.name, size: file.size, spoken: $('spoken').value, texts: $('texts').value });
+      const { url } = await box('send', { name: file.name, size: file.size, spoken: $('spoken').value, texts: $('texts').value, music: $('music').value });
       await upload(url, file, (part) => {
         $('progress').value = part;
         status(`Ipinapadala ang video${label}… ${Math.round(part * 100)}%`);
@@ -137,6 +147,9 @@ $('refresh').addEventListener('click', async () => {
   try { await refresh(); status(''); } catch (error) { status(error.message, true); }
   $('refresh').disabled = false;
 });
+// Shows new results without a tap.
+setInterval(() => { if (!$('inside').hidden && !sending && !document.hidden && !$('refresh').disabled) refresh().catch(() => {}); }, 60000);
+$('reveal').addEventListener('change', () => { $('password').type = $('reveal').checked ? 'text' : 'password'; });
 $('login').addEventListener('submit', async (e) => {
   e.preventDefault();
   sessionStorage.setItem(KEY, $('password').value);
