@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="tl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Video Caption Editor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;900&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Video Caption Editor</h1>
+    <label class="button" for="file">Pumili ng video</label>
+    <input id="file" type="file" accept="video/*">
+  </header>
+  <p id="status" role="status" hidden></p>
+  <p id="empty">Pumili ng video para magsimula. Hindi ina-upload ang video mo: audio lang ang ipinapadala para gawing captions.</p>
+
+  <main id="editor" hidden>
+    <section class="stage" aria-label="Preview">
+      <canvas id="canvas" width="1080" height="1920"></canvas>
+      <div class="transport">
+        <button id="play" type="button">I-play</button>
+        <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Posisyon sa video">
+        <output id="clock">0:00 / 0:00</output>
+      </div>
+    </section>
+
+    <div class="controls">
+      <fieldset id="tools">
+        <section>
+          <h2>Awtomatikong captions</h2>
+          <div class="row">
+            <label>Wika
+              <select id="language">
+                <option value="">Kusang alamin</option>
+                <option value="tl">Tagalog</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <label>Password ng editor
+              <input id="password" type="password" autocomplete="current-password">
+            </label>
+          </div>
+          <button id="transcribe" class="primary" type="button">Gumawa ng captions</button>
+        </section>
+
+        <section>
+          <h2>Itsura</h2>
+          <div class="row">
+            <label>Hugis ng video
+              <select id="aspect">
+                <option value="original">Original</option>
+                <option value="9:16">9:16 (TikTok, Reels)</option>
+                <option value="1:1">1:1 (Square)</option>
+                <option value="16:9">16:9 (YouTube)</option>
+              </select>
+            </label>
+            <label>Salita bawat caption
+              <select id="max"><option>2</option><option>3</option><option selected>4</option><option>6</option></select>
+            </label>
+          </div>
+          <label>Laki <input id="size" type="range" min="4" max="13" step="0.5" value="8"></label>
+          <label>Taas o baba <input id="position" type="range" min="10" max="95" value="77"></label>
+          <div class="row">
+            <label>Kulay ng text <input id="color" type="color" value="#ffffff"></label>
+            <label>Kulay ng binibigkas <input id="highlight" type="color" value="#ffd73c"></label>
+          </div>
+          <label class="check"><input id="upper" type="checkbox" checked> Malalaking titik</label>
+        </section>
+
+        <section>
+          <h2>Trim at volume</h2>
+          <div class="row">
+            <label>Simula (segundo) <input id="from" type="number" min="0" step="0.1" value="0"></label>
+            <label>Katapusan (segundo) <input id="to" type="number" min="0" step="0.1"></label>
+          </div>
+          <label>Lakas ng tunog <span id="volumeText">100%</span>
+            <input id="volume" type="range" min="0" max="300" step="5" value="100"></label>
+        </section>
+
+        <section>
+          <h2>Mga caption</h2>
+          <p id="noCaptions">Wala pang captions. Pindutin ang "Gumawa ng captions" sa itaas.</p>
+          <ol id="captions"></ol>
+        </section>
+      </fieldset>
+
+      <section class="export">
+        <button id="export" class="primary" type="button">I-export ang video</button>
+        <p>Kasinghaba ng video ang export. Iwanang bukas ang page habang ginagawa.</p>
+        <a id="download" class="button" hidden>I-download</a>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
