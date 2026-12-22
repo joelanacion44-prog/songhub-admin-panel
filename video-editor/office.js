@@ -311,11 +311,7 @@ const OTHERS = { manager: 'Manager', posting: 'Posting', night: '24/7', editor: 
 const nameOf = (id) => OTHERS[id] || (BOTS[id]?.name || EDITOR_BOTS[id][0]).replace(/ bot$/, '');
 const floor = createOffice($('floor'), [
   { kind: 'studio', name: 'Video Studio', bots: [['editor', 'Video Editor'], ['export', 'Export']] },
-  { kind: 'boss', name: 'Manager', bots: [['manager', 'Manager']] },
-  { kind: 'write', name: 'Nagsusulat', bots: Object.keys(WRITERS).map((id) => [id, nameOf(id)]) },
-  { kind: 'cut', name: 'Nag-e-edit', bots: EDITING.map((id) => [id, nameOf(id)]) },
-  { kind: 'send', name: 'Nagpo-post', bots: [['seo', 'SEO'], ['schedule', 'Schedule'], ['posting', 'Posting']] },
-  { kind: 'late', name: '24/7', bots: [['night', '24/7']] },
+  { kind: 'desks', name: 'Mga mesa', bots: ['manager', ...Object.keys(WRITERS), ...EDITING, 'seo', 'schedule', 'posting', 'night'].map((id) => [id, nameOf(id)]) },
   { kind: 'rest', name: 'Pahingahan', bots: [] },
   ...COURTS.map(({ kind, name }) => ({ kind, name, bots: [] })),
 ], (id) => {
