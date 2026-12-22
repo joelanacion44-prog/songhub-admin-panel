@@ -158,7 +158,7 @@ export async function fastExport({ clips, sources, voice, music, sounds, overlay
       const source = sources.get(clip.src);
       const info = (time, el, w, h) => ({
         el, w, h,
-        zoom: clip.kind === 'image' ? 1 + 0.08 * ((time - start) / lengthOf(clip)) : 1,
+        zoom: clip.kind === 'image' && !clip.still ? 1 + 0.08 * ((time - start) / lengthOf(clip)) : 1,
         clip,
         index: i,
         previous: clips[i - 1]?.id,

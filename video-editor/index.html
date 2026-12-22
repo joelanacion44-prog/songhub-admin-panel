@@ -123,7 +123,7 @@
             <label id="clipSecondsField">Tagal ng larawan (segundo) <input id="clipSeconds" type="number" min="0.3" max="60" step="0.5"></label>
             <div class="row">
               <label id="clipSpeedField">Bilis
-                <select id="clipSpeed"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1">1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select>
+                <select id="clipSpeed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1">1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option><option value="3">3x</option></select>
               </label>
               <label>Pagkasya sa screen
                 <select id="clipFit"><option value="cover">Punuin</option><option value="blur">Buo, malabong likod</option></select>
@@ -131,12 +131,30 @@
             </div>
             <label id="clipVolumeField">Lakas ng clip <output id="clipVolumeText">100%</output>
               <input id="clipVolume" type="range" min="0" max="200" step="5" value="100"></label>
+            <div id="clipVideoOnly">
+              <label>Speed ramp (bumibilis at bumabagal)
+                <select id="ramp"><option value="">Pumili…</option><option value="montage">Montage</option><option value="hero">Hero</option><option value="bullet">Bullet time</option><option value="slowEnd">Babagal sa dulo</option><option value="fastEnd">Bibilis sa dulo</option><option value="jump">Salit-salit</option></select>
+              </label>
+              <div class="actions">
+                <button id="freeze" type="button">I-freeze dito</button>
+                <button id="reverse" type="button">Pabaliktad</button>
+              </div>
+              <p class="hint">2 segundong nakatigil ang larawan sa freeze; mababago ang tagal. Walang tunog ang pabaliktad na clip.</p>
+            </div>
           </section>
           <section>
             <h2 data-short="Overlay">Overlay (nasa ibabaw ng video)</h2>
             <button id="addOverlay" type="button">Magdagdag ng video o larawan</button>
             <input id="overlayFile" type="file" accept="video/*,image/*" hidden>
             <p class="hint">Lalabas ito mula sa kasalukuyang oras. Hilahin sa preview para ilipat.</p>
+            <details>
+              <summary>Emoji sticker</summary>
+              <div id="stickers" class="stickers"></div>
+              <div class="row">
+                <label>Ibang emoji <input id="ownSticker" type="text" maxlength="12" autocomplete="off"></label>
+                <button id="addSticker" type="button">Ilagay</button>
+              </div>
+            </details>
             <ol id="overlays"></ol>
           </section>
           <section>
@@ -392,6 +410,7 @@
               <label>Simula (segundo) <input id="voiceStart" type="number" min="0" step="0.1" value="0"></label>
               <label>Lakas <output id="voiceVolumeText">100%</output>
                 <input id="voiceVolume" type="range" min="0" max="300" step="5" value="100"></label>
+              <label>Voice effect <select id="voiceEffect"></select></label>
               <button id="removeVoice" type="button">Alisin ang voiceover</button>
             </div>
           </section>

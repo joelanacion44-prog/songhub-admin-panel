@@ -18,6 +18,8 @@ Website para i-edit ang maiikling video:
 - 50 background music na ginagawa sa device (10 uri, tig-5 bersyon)
 - 400 sound effect na ginagawa sa device (40 uri, tig-10 bersyon) at sariling tunog; pag-cut ayon sa beat
 - Musikang humihina kapag may nagsasalita
+- Freeze frame, pabaliktad na clip, 6 na speed ramp, at 0.25x hanggang 3x na bilis
+- Emoji sticker, at 10 voice effect para sa voiceover (kasama ang paglinis ng ingay)
 - AI na title, description at hashtags; pag-save ng thumbnail
 - Text at logo sa ibabaw ng video, export at share
 - Mabilis na export (WebCodecs, gamit ang Mediabunny sa `vendor/`, MPL-2.0); kapag hindi kaya ng browser, nire-record ang video habang pine-play

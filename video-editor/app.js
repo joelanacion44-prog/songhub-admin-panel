@@ -13,8 +13,10 @@ import { applyPlan, readableStyle } from './plan.js';
 import { Player } from './player.js';
 import { RATE as SFX_RATE, soundName, SOUNDS, synth } from './sfx.js';
 import { CATALOG, designs, FONTS, loadFont, palettes, styleOf } from './styles.js';
+import { reverseVideo } from './reverse.js';
 import { TRANSITIONS } from './transitions.js';
-import { duckPoints, lengthOf, locate, poseAt, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf, withKey } from './timeline.js';
+import { changeVoice, VOICE_EFFECTS } from './voicefx.js';
+import { duckPoints, freezeAt, lengthOf, locate, poseAt, rampClip, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf, withKey } from './timeline.js';
 import * as store from './store.js';
 import { fastExport, Unsupported } from './fast-export.js';
 
@@ -40,7 +42,7 @@ let backdrop = null; // { image, name }
 let ownFont = null; // name of the uploaded font file
 let audio = null;
 let recorder = null;
-let voice = null; // { buffer, start, name }
+let voice = null; // { buffer, start, name, raw, effect }: raw is the sound without the effect
 let music = null; // { buffer, name }
 let logo = null; // { image, name }
 let stopFast = null; // cancels a running fast export
@@ -374,6 +376,7 @@ function showClip(clip, button) {
   $('clipTitle').textContent = `Clip ${player.index + 1} sa ${clips.length}: ${sources.get(clip.src).name}`;
   $('clipRange').hidden = image;
   $('clipSpeedField').hidden = image;
+  $('clipVideoOnly').hidden = image;
   $('clipVolumeField').hidden = image;
   $('clipSecondsField').hidden = !image;
   $('clipIn').value = Number(clip.in.toFixed(2));
@@ -467,6 +470,60 @@ $('removeClip').addEventListener('click', () => {
   setClips(replaceClip(index), start + 0.001);
 });
 $('clipSpeed').addEventListener('change', () => change({ speed: Number($('clipSpeed').value) }));
+$('ramp').addEventListener('change', () => {
+  const name = $('ramp').value;
+  $('ramp').value = '';
+  if (!name) return;
+  player.pause();
+  const { index, start } = here();
+  const clip = clips[index];
+  if (clip.out - clip.in < 1) return status('Masyadong maikli ang clip para sa speed ramp. Kailangan ng 1 segundo o higit pa.', true);
+  setClips(replaceClip(index, ...rampClip(clip, name, newId)), start + 0.001);
+  status('Nalagyan ng speed ramp. Nahati ang clip; puwedeng baguhin ang bilis ng bawat bahagi.');
+});
+
+// The picture on screen at the current moment, held still for two seconds.
+$('freeze').addEventListener('click', () => {
+  player.pause();
+  working(async () => {
+    await player.ready();
+    const { index, source } = here();
+    const clip = clips[index];
+    const frame = player.frame();
+    if (!frame || clip.kind === 'image') throw new Error('Ilipat muna ang posisyon sa isang video.');
+    const picture = Object.assign(document.createElement('canvas'), { width: frame.w, height: frame.h });
+    picture.getContext('2d').drawImage(frame.el, 0, 0);
+    const blob = await new Promise((resolve) => { picture.toBlob(resolve, 'image/jpeg', 0.95); });
+    const src = newId();
+    sources.set(src, await loadSource(blob, 'Freeze', 'image'));
+    await keep(`src:${src}`, blob);
+    const time = player.time;
+    const still = { ...clip, ...poseAt(clip, source), id: newId(), src, kind: 'image', in: 0, out: 2, speed: 1, still: true, transition: 'none' };
+    delete still.keys;
+    const next = freezeAt(clips, time, still, newId());
+    setClips(next, startOf(next, next.indexOf(still)) + 0.001);
+    status('Na-freeze ang larawan nang 2 segundo.');
+  });
+});
+
+$('reverse').addEventListener('click', () => {
+  player.pause();
+  const { index, start } = here();
+  const clip = clips[index];
+  if (clip.out - clip.in > 60) return status('Hanggang 60 segundo lang ang kayang baliktarin. Hatiin muna ang clip.', true);
+  working(async () => {
+    const file = await reverseVideo(sources.get(clip.src).file, clip.in, clip.out, {
+      onProgress: (p) => status(`Binabaliktad ang clip… ${Math.round(p * 100)}%`),
+    });
+    const source = await loadSource(file, `Pabaliktad: ${sources.get(clip.src).name}`, 'video');
+    const src = newId();
+    sources.set(src, source);
+    await keep(`src:${src}`, file);
+    const keys = clip.keys?.map((k) => ({ ...k, t: clip.out - k.t })).reverse();
+    setClips(replaceClip(index, { ...clip, id: newId(), src, in: 0, out: Math.min(source.duration, clip.out - clip.in), ...(keys && { keys }) }), start + 0.001);
+    status('Pabaliktad na ang clip.');
+  });
+});
 $('clipFit').addEventListener('change', () => change({ fit: $('clipFit').value }, player.time));
 const POSE_SLIDERS = [['clipZoom', 'zoom', 100], ['clipX', 'x', 1], ['clipY', 'y', 1], ['clipAngle', 'angle', 1], ['clipOpacity', 'opacity', 100]];
 
@@ -722,7 +779,7 @@ function scheduleSave() {
       ...JSON.parse(snapshot),
       sources: [...sources].map(([id, { name, kind }]) => ({ id, name, kind })),
       fields: Object.fromEntries([...FIELDS, ...LEVELS].map((id) => [id, $(id).value])),
-      voice: voice && { start: voice.start, name: voice.name },
+      voice: voice && { start: voice.start, name: voice.name, effect: voice.effect },
       music: music && { name: music.name, made: music.made },
       logo: logo && { name: logo.name },
       backdrop: backdrop && { name: backdrop.name },
@@ -754,7 +811,10 @@ $('resume').addEventListener('click', () => working(async () => {
       if ([...project.clips, ...(project.overlays || [])].some((c) => c.src === id)) sources.set(id, await loadSource(blob, name, kind));
     }
     await setupAudio();
-    if (project.voice) setVoice(await decode(await store.read('voice')), project.voice.start, project.voice.name);
+    if (project.voice) {
+      setVoice(await decode(await store.read('voice')), project.voice.start, project.voice.name);
+      if (project.voice.effect) await setVoiceEffect(project.voice.effect);
+    }
     if (project.backdrop) await setBackdrop(await store.read('backdrop'), project.backdrop.name);
     if (project.font) await setOwnFont(await store.read('font'), project.font.name, project.font.used);
     for (const { key } of project.sounds || []) {
@@ -1093,7 +1153,8 @@ function showError(error) {
 function setVoice(buffer, start, name, blob) {
   // Lower the clips once so the voiceover is easy to hear; the slider still overrides it.
   if (!voice) setLevel('volume', 20);
-  voice = { buffer, start, name };
+  voice = { buffer, start, name, raw: buffer, effect: '' };
+  $('voiceEffect').value = '';
   if (blob) keep('voice', blob);
   $('voiceName').textContent = `${name} (${buffer.duration.toFixed(1)} segundo)`;
   $('voiceStart').value = Number(start.toFixed(2));
@@ -1107,6 +1168,20 @@ function setVoice(buffer, start, name, blob) {
     ? `Naidagdag ang voiceover, pero sobra ito ng ${extra.toFixed(1)} segundo sa video at mapuputol sa dulo.`
     : 'Naidagdag ang voiceover. Hininaan ang tunog ng mga clip.');
 }
+$('voiceEffect').append(...VOICE_EFFECTS.map(([value, name]) => new Option(name, value)));
+async function setVoiceEffect(effect) {
+  const now = voice;
+  const buffer = await changeVoice(now.raw, effect);
+  Object.assign(now, { buffer, effect });
+  $('voiceEffect').value = effect;
+  startTracks();
+  scheduleSave();
+}
+$('voiceEffect').addEventListener('change', () => working(async () => {
+  status('Binabago ang boses…');
+  await setVoiceEffect($('voiceEffect').value);
+  status('Tapos na. I-play para marinig.');
+}));
 $('removeVoice').addEventListener('click', () => {
   voice = null;
   setLevel('volume', 100);
@@ -1558,9 +1633,38 @@ $('addOverlay').addEventListener('click', () => $('overlayFile').click());
 $('overlayFile').addEventListener('change', () => {
   const picked = $('overlayFile').files[0];
   $('overlayFile').value = '';
-  if (!picked) return;
+  if (picked) placeOverlay(picked);
+});
+
+const STICKERS = ['😂', '😍', '🔥', '💯', '❤️', '👍', '👏', '🙏', '😱', '😭', '🤔', '😎', '🎉', '✨', '⭐', '💰', '👀', '👉', '👇', '⬆️', '✅', '❌', '❗', '❓'];
+async function addSticker(emoji) {
+  const ctx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d');
+  const font = '320px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif';
+  ctx.font = font;
+  const width = Math.ceil(ctx.measureText(emoji).width) + 24;
+  Object.assign(ctx.canvas, { width, height: 400 });
+  Object.assign(ctx, { font, textAlign: 'center', textBaseline: 'middle', fillStyle: '#ffffff' });
+  ctx.fillText(emoji, width / 2, 210);
+  const blob = await new Promise((resolve) => { ctx.canvas.toBlob(resolve, 'image/png'); });
+  await placeOverlay(new File([blob], `Sticker ${emoji}`, { type: 'image/png' }), { size: Math.min(80, (24 * width) / 400), y: 25 });
+}
+$('stickers').append(...STICKERS.map((emoji) => {
+  const button = document.createElement('button');
+  Object.assign(button, { type: 'button', textContent: emoji });
+  button.setAttribute('aria-label', `Sticker ${emoji}`);
+  button.addEventListener('click', () => addSticker(emoji));
+  return button;
+}));
+$('addSticker').addEventListener('click', () => {
+  const emoji = $('ownSticker').value.trim();
+  if (!emoji) return status('Maglagay muna ng emoji.', true);
+  $('ownSticker').value = '';
+  addSticker(emoji);
+});
+
+function placeOverlay(picked, look = {}) {
   player.pause();
-  working(async () => {
+  return working(async () => {
     status('Binubuksan ang overlay…');
     const kind = picked.type.startsWith('image/') ? 'image' : 'video';
     let source;
@@ -1576,13 +1680,13 @@ $('overlayFile').addEventListener('change', () => {
     const start = Math.min(player.time, Math.max(0, player.duration - 0.5));
     const end = Math.min(player.duration, start + (kind === 'image' ? 3 : source.duration));
     overlays = [...overlays, clampOverlay({
-      id: newId(), src, kind, start, end, in: 0, x: 50, y: 35, size: 45, angle: 0, opacity: 1, shape: 'none', border: false, enter: 'pop', volume: 0, cut: 'none',
+      id: newId(), src, kind, start, end, in: 0, x: 50, y: 35, size: 45, angle: 0, opacity: 1, shape: 'none', border: false, enter: 'pop', volume: 0, cut: 'none', ...look,
     })];
     commit();
     player.seek(Math.min(start + 0.5, end - 0.05));
     status('Naidagdag ang overlay. Hilahin ito sa preview para ilipat.');
   });
-});
+}
 
 // Overlays can be moved with a finger or the mouse, right on the preview.
 let held = null;
@@ -1863,7 +1967,7 @@ async function makeCaptions() {
   status('Kinukuha ang tunog…');
   const fromVoice = voice && $('source').value === 'voice';
   const { samples, toTimeline } = fromVoice
-    ? { samples: await toMono(voice.buffer), toTimeline: (a, b) => [a + voice.start, b + voice.start] }
+    ? { samples: await toMono(voice.raw), toTimeline: (a, b) => [a + voice.start, b + voice.start] }
     : await timelineSound();
   const cuts = splitPoints(samples, 16000);
   const words = [];
@@ -2182,7 +2286,7 @@ function projectKey() {
     clips, captions, texts, sounds, overlays, style,
     [...FIELDS, ...LEVELS].filter((id) => id !== 'script').map((id) => $(id).value),
     saved.filter((el) => !/^(flow|language$)/.test(el.id)).map((el) => (el.type === 'checkbox' ? el.checked : el.value)),
-    voice && [voice.name, voice.start, voice.buffer.duration], music && [music.name, music.buffer.duration], logo?.name, backdrop?.name,
+    voice && [voice.name, voice.start, voice.buffer.duration, voice.effect], music && [music.name, music.buffer.duration], logo?.name, backdrop?.name,
   ]);
 }
 const pass = (id, how) => { passed = { ...passed, [id]: how }; commit(); };

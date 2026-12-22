@@ -173,3 +173,35 @@ export function withKey(clip, source, pose) {
   const others = (clip.keys || []).filter((k) => Math.abs(k.t - source) > 0.05);
   return { ...clip, keys: [...others, { t: source, zoom, x, y, angle, opacity }].sort((a, b) => a.t - b.t) };
 }
+
+// Speed ramps: the clip is cut into equal parts, each with its own speed.
+export const RAMPS = {
+  montage: [2, 2, 0.5, 0.5, 2, 2],
+  hero: [2, 1, 0.4, 0.4, 1, 2],
+  bullet: [3, 3, 0.3, 3, 3],
+  slowEnd: [1.5, 1.2, 0.9, 0.6, 0.4],
+  fastEnd: [0.5, 0.7, 1, 1.6, 2.5],
+  jump: [0.5, 2.5, 0.5, 2.5, 0.5, 2.5],
+};
+export function rampClip(clip, name, newId) {
+  const speeds = RAMPS[name];
+  const part = (clip.out - clip.in) / speeds.length;
+  return speeds.map((speed, i) => ({
+    ...clip,
+    speed,
+    in: clip.in + i * part,
+    out: i === speeds.length - 1 ? clip.out : clip.in + (i + 1) * part,
+    ...(i && { id: newId(), transition: 'none' }), // the parts are one shot, so nothing happens between them
+  }));
+}
+
+// Puts a still picture into the timeline at a moment, cutting the clip there when needed.
+export function freezeAt(clips, time, still, newId) {
+  const cut = splitAt(clips, time, newId);
+  const at = locate(clips, time);
+  const clip = clips[at.index];
+  if (cut !== clips) return [...cut.slice(0, at.index + 1), still, { ...cut[at.index + 1], transition: 'none' }, ...cut.slice(at.index + 2)];
+  const late = at.source > (clip.in + clip.out) / 2;
+  const place = at.index + (late ? 1 : 0);
+  return [...clips.slice(0, place), late ? still : { ...still, transition: clip.transition }, ...clips.slice(place).map((c, i) => (i || late ? c : { ...c, transition: 'none' }))];
+}
