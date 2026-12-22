@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="tl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#15181b">
+  <title>Video Editor</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffd73c'/%3E%3Cpath d='M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z' fill='%2315181b'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;900&family=Bangers&family=Poppins:wght@800&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Video Editor</h1>
+    <button id="change" type="button" hidden>Ibang video</button>
+  </header>
+  <input id="file" type="file" accept="video/*" hidden>
+
+  <section id="empty">
+    <p class="demo" aria-hidden="true"><span>Boses</span> <span>mo,</span> <span>may</span> <span>captions.</span></p>
+    <p>Lagyan ng captions, voiceover, musika at pamagat ang video mo, tapos i-export.</p>
+    <button id="pick" class="primary" type="button">Pumili ng video</button>
+    <p class="hint">Hindi ina-upload ang video. Audio at text lang ang ipinapadala kapag gumamit ka ng AI.</p>
+  </section>
+
+  <main id="editor" hidden>
+    <section class="stage" aria-label="Preview">
+      <canvas id="canvas" width="1080" height="1920"></canvas>
+      <div class="transport">
+        <button id="play" type="button">I-play</button>
+        <button id="stopRecord" class="primary" type="button" hidden>Itigil ang recording</button>
+        <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Posisyon sa video">
+        <output id="clock">0:00 / 0:00</output>
+      </div>
+    </section>
+
+    <div class="controls">
+      <div class="tabs" role="tablist" aria-label="Mga gamit">
+        <button role="tab" id="tab-captions" aria-controls="panel-captions" aria-selected="true" type="button">Captions</button>
+        <button role="tab" id="tab-look" aria-controls="panel-look" aria-selected="false" tabindex="-1" type="button">Itsura</button>
+        <button role="tab" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1" type="button">Text</button>
+        <button role="tab" id="tab-sound" aria-controls="panel-sound" aria-selected="false" tabindex="-1" type="button">Tunog</button>
+        <button role="tab" id="tab-export" aria-controls="panel-export" aria-selected="false" tabindex="-1" type="button">Export</button>
+      </div>
+
+      <div role="tabpanel" id="panel-captions" aria-labelledby="tab-captions">
+        <fieldset class="tools">
+          <section>
+            <h2>Awtomatikong captions</h2>
+            <div class="row">
+              <label>Wika ng nagsasalita
+                <select id="language" data-save>
+                  <option value="">Kusang alamin</option>
+                  <option value="tl">Tagalog</option>
+                  <option value="en">English</option>
+                </select>
+              </label>
+              <label>Boses na gagamitin
+                <select id="source">
+                  <option value="video">Original na video</option>
+                  <option value="voice" disabled>Voiceover</option>
+                </select>
+              </label>
+            </div>
+            <button id="transcribe" class="primary" type="button">Gumawa ng captions</button>
+          </section>
+          <section>
+            <h2>Mga caption</h2>
+            <div class="actions">
+              <button id="add" type="button">Magdagdag</button>
+              <button id="undo" type="button" disabled>I-undo</button>
+              <button id="toTagalog" type="button">Gawing Tagalog</button>
+              <button id="toEnglish" type="button">Gawing English</button>
+              <button id="srt" type="button">I-save bilang SRT</button>
+            </div>
+            <p id="noCaptions" class="hint">Wala pang captions. Pindutin ang "Gumawa ng captions", o magdagdag nang mano-mano.</p>
+            <ol id="captions"></ol>
+          </section>
+        </fieldset>
+      </div>
+
+      <div role="tabpanel" id="panel-look" aria-labelledby="tab-look" hidden>
+        <fieldset class="tools">
+          <section>
+            <h2>Estilo ng captions</h2>
+            <div class="styles" id="styles" role="group" aria-label="Estilo ng captions">
+              <button type="button" data-style="classic"><b class="s-classic">Ito <i>ang</i></b>Classic</button>
+              <button type="button" data-style="pop"><b class="s-pop">Ito <i>ang</i></b>Pop</button>
+              <button type="button" data-style="pill"><b class="s-pill">Ito <i>ang</i></b>Pill</button>
+              <button type="button" data-style="box"><b class="s-box">Ito <i>ang</i></b>Box</button>
+              <button type="button" data-style="clean"><b class="s-clean">Ito ang</b>Simple</button>
+            </div>
+            <div class="row">
+              <label>Font
+                <select id="font" data-save><option>Archivo</option><option>Poppins</option><option>Anton</option><option>Bangers</option></select>
+              </label>
+              <label>Salita bawat caption
+                <select id="max" data-save><option>2</option><option>3</option><option selected>4</option><option>6</option></select>
+              </label>
+            </div>
+            <label>Laki <input id="size" data-save type="range" min="4" max="13" step="0.5" value="8"></label>
+            <label>Taas o baba <input id="position" data-save type="range" min="10" max="95" value="77"></label>
+            <div class="row">
+              <label>Kulay ng text <input id="color" data-save type="color" value="#ffffff"></label>
+              <label>Kulay ng binibigkas <input id="highlight" data-save type="color" value="#ffd73c"></label>
+            </div>
+            <label class="check"><input id="upper" data-save type="checkbox" checked> Malalaking titik</label>
+          </section>
+          <section>
+            <h2>Video</h2>
+            <div class="row">
+              <label>Hugis
+                <select id="aspect" data-save>
+                  <option value="original">Original</option>
+                  <option value="9:16">9:16 (TikTok, Reels)</option>
+                  <option value="4:5">4:5 (Feed)</option>
+                  <option value="1:1">1:1 (Square)</option>
+                  <option value="16:9">16:9 (YouTube)</option>
+                </select>
+              </label>
+              <label id="filterField">Filter
+                <select id="filter" data-save>
+                  <option value="none">Wala</option>
+                  <option value="vivid">Matingkad</option>
+                  <option value="cinema">Pang-sine</option>
+                  <option value="warm">Mainit</option>
+                  <option value="cool">Malamig</option>
+                  <option value="mono">Black and white</option>
+                </select>
+              </label>
+            </div>
+          </section>
+        </fieldset>
+      </div>
+
+      <div role="tabpanel" id="panel-text" aria-labelledby="tab-text" hidden>
+        <fieldset class="tools">
+          <section>
+            <h2>Pamagat sa simula</h2>
+            <label>Text <input id="introText" type="text" maxlength="80" placeholder="Hal. Ang Pinto sa Salamin"></label>
+            <label>Tagal (segundo) <input id="introSeconds" type="number" min="0.5" max="30" step="0.5" value="3"></label>
+          </section>
+          <section>
+            <h2>Text sa dulo</h2>
+            <label>Text <input id="outroText" type="text" maxlength="80" placeholder="Hal. I-follow para sa Episode 5"></label>
+            <label>Tagal (segundo) <input id="outroSeconds" type="number" min="0.5" max="30" step="0.5" value="3"></label>
+          </section>
+          <section>
+            <h2>Username</h2>
+            <label>Lalabas sa kanang itaas ng buong video <input id="handle" data-save type="text" maxlength="40" placeholder="@username"></label>
+          </section>
+        </fieldset>
+      </div>
+
+      <div role="tabpanel" id="panel-sound" aria-labelledby="tab-sound" hidden>
+        <fieldset class="tools">
+          <section>
+            <h2>Voiceover</h2>
+            <div class="actions">
+              <button id="record" type="button">Mag-record</button>
+              <button id="uploadVoice" type="button">Mag-upload ng audio</button>
+              <input id="voiceFile" type="file" accept="audio/*" hidden>
+            </div>
+            <p class="hint">Magpe-play ang video habang nagre-record, mula sa kasalukuyang posisyon.</p>
+            <details>
+              <summary>AI voice mula sa text (English)</summary>
+              <label>Script <textarea id="script" rows="5" maxlength="3000"></textarea></label>
+              <label>Boses
+                <select id="voice">
+                  <option value="hannah">Hannah (babae)</option>
+                  <option value="diana">Diana (babae)</option>
+                  <option value="autumn">Autumn (babae)</option>
+                  <option value="daniel">Daniel (lalaki)</option>
+                  <option value="austin">Austin (lalaki)</option>
+                  <option value="troy">Troy (lalaki)</option>
+                </select>
+              </label>
+              <button id="speak" type="button">Gumawa ng AI voice</button>
+            </details>
+            <div id="voiceInfo" class="track" hidden>
+              <p id="voiceName"></p>
+              <label>Simula (segundo) <input id="voiceStart" type="number" min="0" step="0.1" value="0"></label>
+              <label>Lakas <output id="voiceVolumeText">100%</output>
+                <input id="voiceVolume" type="range" min="0" max="300" step="5" value="100"></label>
+              <button id="removeVoice" type="button">Alisin ang voiceover</button>
+            </div>
+          </section>
+          <section>
+            <h2>Background music</h2>
+            <button id="uploadMusic" type="button">Pumili ng musika</button>
+            <input id="musicFile" type="file" accept="audio/*" hidden>
+            <p class="hint">Uulit ang musika kung maikli, at hihina sa dulo. Gumamit ng musikang may pahintulot ka.</p>
+            <div id="musicInfo" class="track" hidden>
+              <p id="musicName"></p>
+              <label>Lakas <output id="musicVolumeText">15%</output>
+                <input id="musicVolume" type="range" min="0" max="100" step="1" value="15"></label>
+              <button id="removeMusic" type="button">Alisin ang musika</button>
+            </div>
+          </section>
+          <section>
+            <h2>Original na tunog</h2>
+            <label>Lakas <output id="volumeText">100%</output>
+              <input id="volume" type="range" min="0" max="300" step="5" value="100"></label>
+          </section>
+        </fieldset>
+      </div>
+
+      <div role="tabpanel" id="panel-export" aria-labelledby="tab-export" hidden>
+        <fieldset class="tools">
+          <section>
+            <h2>Trim</h2>
+            <div class="row">
+              <label>Simula (segundo) <input id="from" type="number" min="0" step="0.1" value="0"></label>
+              <label>Katapusan (segundo) <input id="to" type="number" min="0" step="0.1"></label>
+            </div>
+            <div class="row">
+              <button id="setFrom" type="button">Simula rito</button>
+              <button id="setTo" type="button">Hanggang dito</button>
+            </div>
+            <p class="hint">Ginagamit ng mga button ang kasalukuyang posisyon ng video.</p>
+          </section>
+          <section>
+            <h2>Kalidad</h2>
+            <label>Laki ng file
+              <select id="quality" data-save>
+                <option value="8">Mataas (mga 60 MB bawat minuto)</option>
+                <option value="4">Katamtaman (mga 30 MB bawat minuto)</option>
+                <option value="2">Maliit (mga 15 MB bawat minuto)</option>
+              </select>
+            </label>
+          </section>
+        </fieldset>
+        <section>
+          <button id="export" class="primary" type="button">I-export ang video</button>
+          <progress id="progress" max="1" value="0" hidden aria-label="Progreso ng export"></progress>
+          <p class="hint">Kasinghaba ng video ang export. Iwanang bukas ang page habang ginagawa.</p>
+          <div class="actions">
+            <a id="download" class="button" hidden>I-download</a>
+            <button id="share" type="button" hidden>I-share</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <p id="status" role="status" hidden></p>
+
+  <dialog id="passwordDialog" aria-labelledby="passwordTitle">
+    <form method="dialog">
+      <h2 id="passwordTitle">Password ng editor</h2>
+      <p class="hint">Kailangan para sa mga gamit na may AI. Ito ang EDITOR_PASSWORD na inilagay mo sa Vercel.</p>
+      <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+      <div class="actions">
+        <button class="primary" value="ok">Ituloy</button>
+        <button value="cancel" formnovalidate>Kanselahin</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
