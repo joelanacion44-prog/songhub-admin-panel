@@ -13,6 +13,7 @@ Website para i-edit ang maiikling video:
 - 500 estilo ng captions (20 disenyo sa 25 kulay), 45 font at sariling font
 - Pipeline na may 9 na hakbang, mula video hanggang title at hashtags
 - AI na sumusulat ng script ng voiceover mula sa paksa
+- Video mula sa paksa: AI ang gumagawa ng mga eksena, larawan, boses (Tagalog o English) at AI video mula sa larawan
 - Overlay na video o larawan (hugis, gilid, paglabas, tanggal background), nahihila sa preview
 - 50 background music na ginagawa sa device (10 uri, tig-5 bersyon)
 - 400 sound effect na ginagawa sa device (40 uri, tig-10 bersyon) at sariling tunog; pag-cut ayon sa beat
@@ -37,6 +38,10 @@ Sa browser nangyayari ang editing at export. Audio lang (para sa captions) at te
 
 4. Deploy.
 5. Para sa AI voice: tanggapin ang terms ng `canopylabs/orpheus-v1-english` sa https://console.groq.com/playground?model=canopylabs%2Forpheus-v1-english
+
+## Claude, larawan, boses at AI video
+
+Dumadaan ang mga ito sa [Vercel AI Gateway](https://vercel.com/docs/ai-gateway), kaya walang dagdag na API key: ang token ng Vercel ang gamit (puwede ring `AI_GATEWAY_API_KEY`). Kailangan ng card sa AI Gateway para magamit ang libreng credit, at ng biniling credit para kay Claude. Habang wala pa, Groq ang sumusulat ng script, title at plano ng edit, at sariling larawan ang magagamit sa mga eksena. Nasa `api/_gateway.js` ang koneksyon at nasa itaas ng `story.js` ang mga presyong ipinapakita bago gumastos.
 
 ## Patakbuhin sa computer
 

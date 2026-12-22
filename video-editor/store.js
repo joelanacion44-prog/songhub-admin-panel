@@ -23,4 +23,9 @@ async function run(mode, action) {
 
 export const read = (key) => run('readonly', (s) => s.get(key));
 export const write = (key, value) => run('readwrite', (s) => s.put(value, key));
-export const erase = () => run('readwrite', (s) => s.clear());
+// Without a key: everything of the project. The AI story is kept, because its pictures and videos cost credit.
+export const erase = (key) => run('readwrite', (s) => {
+  if (key) return s.delete(key);
+  s.delete(IDBKeyRange.upperBound('story', true));
+  return s.delete(IDBKeyRange.lowerBound('story', true));
+});

@@ -7,9 +7,11 @@
     "dev": "node dev.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "dependencies": {
-    "@vercel/blob": "^3.0.1"
+    "@anthropic-ai/sdk": "^1.24.0",
+    "@vercel/blob": "^3.0.1",
+    "ai": "^7.1.17"
   }
 }

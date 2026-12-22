@@ -31,6 +31,7 @@
       </figure>
       <div class="ways">
         <button id="pick" class="primary" type="button">Pumili ng mga video o larawan</button>
+        <button class="cloud ai" data-story type="button"><strong>Gumawa ng video gamit ang AI</strong><span>Paksa lang ang ibibigay mo. AI ang gagawa ng script, mga larawan, video at boses.</span></button>
         <button id="resume" type="button" hidden>Ituloy ang huling project</button>
         <a class="cloud" href="box.html"><strong>24/7 Auto Edit</strong><span>Ipadala ang video, AI ang mag-e-edit kahit patay ang phone.</span></a>
         <p class="hint">Sa phone mo nananatili ang video kapag ikaw ang nag-edit. Audio, text at ilang larawan lang ang ipinapadala kapag gumamit ka ng AI.</p>
@@ -76,6 +77,7 @@
           <section>
             <div class="actions">
               <button id="addClips" type="button">Magdagdag ng clip</button>
+              <button data-story type="button">Gumawa gamit ang AI</button>
             </div>
           </section>
         </fieldset>
@@ -494,6 +496,43 @@
   </main>
   <p id="status" role="status" hidden></p>
 
+  <dialog id="story" aria-labelledby="storyTitle">
+    <div class="story-head">
+      <h2 id="storyTitle">Gumawa ng video gamit ang AI</h2>
+      <button id="storyClose" type="button">Isara</button>
+    </div>
+    <div id="storyForm">
+      <label>Paksa ng video <textarea id="storyTopic" rows="3" maxlength="500" placeholder="Hal. Kuwento ng batang nakahanap ng mahiwagang payong"></textarea></label>
+      <div class="row">
+        <label>Wika <select id="storyLanguage"><option value="tl">Tagalog</option><option value="en">English</option></select></label>
+        <label>Haba <select id="storySeconds"><option value="15">15 segundo</option><option value="30" selected>30 segundo</option><option value="60">1 minuto</option><option value="90">1 minuto at 30</option></select></label>
+        <label>Itsura <select id="storyStyle"><option value="photo">Makatotohanan</option><option value="film">Pampelikula</option><option value="cartoon">3D cartoon</option><option value="anime">Anime</option><option value="paint">Watercolor</option></select></label>
+        <label>Hugis <select id="storyShape"><option value="9:16">Patayo (TikTok, Reels)</option><option value="16:9">Pahalang (YouTube)</option><option value="1:1">Parisukat</option></select></label>
+      </div>
+      <button id="writeStory" class="primary" type="button">Isulat ang script</button>
+      <p class="hint">Libre ang script habang Groq ang nagsusulat. May bayad ang larawan, boses at AI video; ipapakita muna ang presyo bago gumastos.</p>
+    </div>
+    <div id="storyWork" hidden>
+      <p id="storyBy" class="hint"></p>
+      <p id="storyHelp" class="hint">Para si Claude ang sumulat, at para gumana ang larawan, boses at AI video, kailangan ng card at credit sa <a href="https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway" target="_blank" rel="noopener">Vercel AI Gateway</a>. Kung wala pa, gamitin ang Sariling larawan.</p>
+      <label>Boses <select id="storyVoice"><option value="babae">Babae</option><option value="lalaki">Lalaki</option></select></label>
+      <div class="story-all">
+        <button id="allPictures" type="button"></button>
+        <button id="allVoices" type="button"></button>
+        <button id="allVideos" type="button"></button>
+      </div>
+      <ol id="scenes"></ol>
+      <div class="actions">
+        <button id="addScene" type="button">Magdagdag ng eksena</button>
+        <button id="storyNew" type="button">Bagong paksa</button>
+      </div>
+      <input id="storyFile" type="file" accept="image/*" hidden>
+    </div>
+    <div class="story-foot">
+      <p id="storyStatus" role="status"></p>
+      <button id="storyDone" class="primary" type="button" disabled>Ilagay sa editor</button>
+    </div>
+  </dialog>
   <dialog id="passwordDialog" aria-labelledby="passwordTitle">
     <form method="dialog">
       <h2 id="passwordTitle">Password ng editor</h2>

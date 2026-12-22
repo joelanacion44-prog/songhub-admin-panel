@@ -1,0 +1,36 @@
+import { generateImage } from 'ai';
+import { connect, explain } from './_gateway.js';
+import { denied, fail } from './_shared.js';
+
+const STYLES = {
+  photo: 'Realistic photograph, natural light, sharp detail.',
+  film: 'Cinematic film still, dramatic light, shallow depth of field.',
+  cartoon: 'Colorful 3D animated cartoon, soft light, friendly shapes.',
+  anime: 'Hand-drawn anime illustration, detailed background.',
+  paint: 'Watercolor storybook illustration on textured paper.',
+};
+
+// Makes the picture of one scene.
+export async function POST(request) {
+  const refusal = denied(request);
+  if (refusal) return refusal;
+
+  const { prompt, style, shape } = await request.json().catch(() => ({})) ?? {};
+  if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 800 || !Object.hasOwn(STYLES, style) || !['9:16', '16:9', '1:1'].includes(shape)) {
+    return fail(400, 'Ilarawan muna ang larawan.');
+  }
+  const { gateway, error } = connect(request);
+  if (error) return error;
+  try {
+    const { image } = await generateImage({
+      model: gateway.image('spacexai/grok-imagine-image'),
+      prompt: `${prompt}\n${STYLES[style]} No text, letters or logos.`,
+      aspectRatio: shape,
+      maxRetries: 0, // a retry could be charged twice
+      abortSignal: AbortSignal.timeout(55000),
+    });
+    return new Response(image.uint8Array, { headers: { 'content-type': image.mediaType } });
+  } catch (e) {
+    return explain(e, 'larawan');
+  }
+}

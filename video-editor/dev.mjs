@@ -9,8 +9,12 @@ import { POST as edit } from './api/edit.js';
 import { POST as pick } from './api/pick.js';
 import { POST as script } from './api/script.js';
 import { POST as box } from './api/box.js';
+import { POST as story } from './api/story.js';
+import { POST as picture } from './api/picture.js';
+import { POST as voice } from './api/voice.js';
+import { POST as motion } from './api/motion.js';
 
-const api = { '/api/transcribe': transcribe, '/api/speak': speak, '/api/translate': translate, '/api/post': post, '/api/edit': edit, '/api/pick': pick, '/api/box': box, '/api/script': script };
+const api = { '/api/transcribe': transcribe, '/api/speak': speak, '/api/translate': translate, '/api/post': post, '/api/edit': edit, '/api/pick': pick, '/api/box': box, '/api/story': story, '/api/picture': picture, '/api/voice': voice, '/api/motion': motion, '/api/script': script };
 
 const types = { js: 'text/javascript', css: 'text/css', png: 'image/png', webmanifest: 'application/manifest+json', tflite: 'application/octet-stream' };
 const port = Number(process.env.PORT) || 3000;

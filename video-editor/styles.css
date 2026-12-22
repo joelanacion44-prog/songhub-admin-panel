@@ -188,3 +188,28 @@ header h1 { margin-right:auto; white-space:nowrap; }
 .gets button::before { content:'✓'; color:var(--leaf); }
 .gets button:disabled::before { content:'·'; color:var(--muted); }
 #approveCaptions { width:100%; margin-top:12px; }
+
+button.cloud { width:100%; border-color:var(--accent); background:none; text-align:left; font-weight:400; }
+.cloud.ai strong { color:var(--accent); }
+#story { width:min(760px,100vw); max-width:100vw; height:100dvh; max-height:100dvh; margin:0 auto; padding:0 16px; border:0; border-radius:0; overflow-y:auto; }
+#story:not([open]) { display:none; }
+#story h2 { margin:0; }
+#story h3 { margin:0; font-size:17px; }
+.story-head { position:sticky; top:0; z-index:1; display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; padding:10px 0; background:var(--bg); border-bottom:1px solid var(--line); }
+#story > div:not(.story-foot,.story-head) { min-height:calc(100dvh - 190px); }
+.story-foot { position:sticky; bottom:0; padding:10px 0 calc(12px + env(safe-area-inset-bottom)); background:var(--bg); border-top:1px solid var(--line); }
+.story-foot p { margin:0 0 8px; min-height:1.45em; }
+.story-foot .bad { color:var(--bad); }
+.story-foot button,#writeStory { width:100%; min-height:52px; }
+#storyForm:not([hidden]) ~ .story-foot button { display:none; }
+#storyForm:not([hidden]) ~ .story-foot { border:0; }
+.story-all { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; }
+#scenes { display:grid; gap:14px; margin:18px 0; padding:0; list-style:none; }
+.scene { display:grid; grid-template-columns:112px minmax(0,1fr); gap:12px 14px; padding:14px; border:1px solid var(--line); border-radius:14px; background:#151a28; }
+.scene .hint { margin:2px 0 8px; font-size:14px; }
+.scene label { margin-bottom:8px; }
+.scene-picture { display:grid; place-items:center; align-self:start; overflow:hidden; border-radius:10px; background:var(--panel); color:var(--muted); font-size:13px; text-align:center; }
+.scene-picture img,.scene-picture video { display:block; width:100%; height:100%; object-fit:cover; }
+.scene-more { grid-column:1/-1; }
+.scene-more .actions button { flex:1 1 auto; }
+#story a { color:var(--sky); }

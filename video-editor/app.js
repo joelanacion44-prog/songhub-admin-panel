@@ -7,6 +7,7 @@ import { compose, MOOD_NAMES, RATE as MUSIC_RATE, trackName } from './music.js';
 import { hit, OverlayPlayer } from './overlays.js';
 import { createPipeline } from './pipeline.js';
 import { startPreview } from './start.js';
+import { createStory, secondsOf, timeWords } from './story.js';
 import { drawFrame, drawSample, drawThumbnail } from './draw.js';
 import { applyPlan, readableStyle } from './plan.js';
 import { Player } from './player.js';
@@ -530,15 +531,17 @@ const MOVES = {
     return Array.from({ length: count }, (_, i) => [i / (count - 1), { zoom: 1.12, x: ((i * 47) % 100) * 2 - 100, y: ((i * 71) % 100) * 2 - 100 }]);
   },
 };
+function moveKeys(clip, move) {
+  const still = { zoom: 1, x: 0, y: 0, angle: 0, opacity: 1 };
+  return move(lengthOf(clip)).map(([p, pose]) => ({ t: clip.in + p * (clip.out - clip.in), ...still, ...pose }));
+}
 $('move').addEventListener('change', () => {
   const move = MOVES[$('move').value];
   $('move').value = '';
   if (!move) return;
   const { index, start } = here();
   const clip = clips[index];
-  const still = { zoom: 1, x: 0, y: 0, angle: 0, opacity: 1 };
-  const keys = move(lengthOf(clip)).map(([p, pose]) => ({ t: clip.in + p * (clip.out - clip.in), ...still, ...pose }));
-  change({ keys }, start + 0.001);
+  change({ keys: moveKeys(clip, move) }, start + 0.001);
   watch(start, Math.min(3, lengthOf(clip)));
 });
 
@@ -1074,7 +1077,7 @@ async function api(path, type, body) {
       sessionStorage.removeItem('editor-password');
     }
     const result = await response.json().catch(() => ({}));
-    throw new Error(result.error || `Nagka-error ang server (${response.status}).`);
+    throw Object.assign(new Error(result.error || `Nagka-error ang server (${response.status}).`), { status: response.status });
   }
   sessionStorage.setItem('editor-password', $('password').value);
   return response;
@@ -1291,6 +1294,68 @@ $('speak').addEventListener('click', async () => {
     $('export').disabled = false;
   }
 });
+
+/* ---------- video from a topic ---------- */
+
+// Puts the scenes of the AI story on the timeline, with their voices and captions. Undo brings the old clips back.
+async function placeStory(scenes, shape) {
+  if (busy) throw new Error('Tapusin muna ang ginagawa sa editor.');
+  if (clips.length && !confirm('Papalitan nito ang mga clip, captions at voiceover sa editor. Ituloy?')) return false;
+  if (!clips.length && !$('resume').hidden) {
+    if (!confirm('May naka-save kang project. Mabubura iyon kapag nagsimula ng bago. Ituloy?')) return false;
+    await store.erase().catch(() => {});
+    $('resume').hidden = true;
+  }
+  await setupAudio();
+  const { sampleRate } = audio.context;
+  const MOTIONS = ['zoomIn', 'panLeft', 'zoomOut', 'panRight'];
+  const added = [];
+  const words = [];
+  const spoken = [];
+  let start = 0;
+  for (const [i, scene] of scenes.entries()) {
+    const kind = scene.video ? 'video' : 'image';
+    const file = scene.video || scene.image;
+    const source = await loadSource(file, `Eksena ${i + 1}`, kind);
+    const src = newId();
+    sources.set(src, source);
+    await keep(`src:${src}`, file);
+    const seconds = secondsOf(scene);
+    const clip = { id: newId(), src, kind, in: 0, out: kind === 'image' ? seconds : Math.min(source.duration, seconds), speed: 1, volume: 1, fit: 'cover' };
+    // A video shorter than its scene is slowed down, so picture and voice stay together.
+    if (kind === 'video') clip.speed = Math.min(1, clip.out / seconds);
+    else clip.keys = moveKeys(clip, MOVES[MOTIONS[i % MOTIONS.length]]);
+    added.push(clip);
+    if (scene.audio) spoken.push({ start, buffer: await decode(scene.audio) });
+    if (scene.say) words.push(...timeWords(scene.say, start, scene.voiceSeconds || seconds - 0.2));
+    start += seconds;
+  }
+  if (clips.length === 0) history = [];
+  showEditor();
+  $('aspect').value = shape;
+  $('aspect').dispatchEvent(new Event('change', { bubbles: true }));
+  $('script').value = scenes.map((s) => s.say).filter(Boolean).join('\n');
+  if (voice) $('removeVoice').click();
+  clips = added;
+  captions = groupWords(words, Number($('max').value));
+  captionsFrom = spoken.length ? 'voice' : 'video';
+  [texts, sounds, overlays, passed] = [[], [], [], { cut: 'skip' }]; // made scenes have no silence to cut
+  player.setClips(clips, 0);
+  commit();
+  if (spoken.length) {
+    const joined = audio.context.createBuffer(1, Math.ceil(start * sampleRate), sampleRate);
+    for (const { start: at, buffer } of spoken) joined.copyToChannel(buffer.getChannelData(0), 0, Math.round(at * sampleRate));
+    setVoice(joined, 0, 'AI voice', new Blob([encodeWav(joined.getChannelData(0), sampleRate)], { type: 'audio/wav' }));
+  }
+  openTab($('tab-clips'));
+  status('Nasa editor na ang video. I-play, ayusin, tapos i-export.');
+  return true;
+}
+const openStory = createStory({
+  api, passwordReady, store, newId, place: placeStory,
+  measure: async (blob) => { await setupAudio(); return (await decode(blob)).duration; },
+});
+for (const el of document.querySelectorAll('[data-story]')) el.addEventListener('click', openStory);
 
 /* ---------- sound effects ---------- */
 

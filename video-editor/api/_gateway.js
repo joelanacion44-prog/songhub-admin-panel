@@ -1,0 +1,102 @@
+// One connection for Claude, pictures, videos and voices: Vercel AI Gateway.
+// On Vercel the token arrives with every request, so no extra key has to be saved.
+import Anthropic from '@anthropic-ai/sdk';
+import { createGateway } from 'ai';
+import { fail, groq } from './_shared.js';
+
+const HOST = process.env.AI_GATEWAY_URL || 'https://ai-gateway.vercel.sh';
+const CLAUDE = 'anthropic/claude-opus-5.6';
+const tokenOf = (request) => process.env.AI_GATEWAY_API_KEY || request.headers.get('x-vercel-oidc-token') || process.env.VERCEL_OIDC_TOKEN;
+
+// Returns { gateway } or { error: Response }.
+export function connect(request) {
+  const apiKey = tokenOf(request);
+  if (!apiKey) return { error: fail(503, 'Hindi pa nakakonekta ang Vercel AI Gateway sa site na ito.') };
+  return { gateway: createGateway({ apiKey, baseURL: `${HOST}/v4/ai` }) };
+}
+
+// Why the gateway said no: 'card', 'credit', 'busy' or 'other'.
+function reasonOf(error) {
+  const status = error?.statusCode ?? error?.status;
+  const text = String(error?.message);
+  if (/credit card/i.test(text)) return 'card';
+  if (status === 402 || (status === 403 && /credit|free tier|paid|purchase/i.test(text))) return 'credit';
+  return status === 429 ? 'busy' : 'other';
+}
+
+const MESSAGES = {
+  card: [402, 'Kailangan munang maglagay ng card sa AI Gateway ng Vercel para magamit ang libreng credit.'],
+  credit: [402, 'Ubos o kulang ang credit sa AI Gateway ng Vercel.'],
+  busy: [429, 'Naabot ang limit ng AI. Maghintay ng isang minuto at subukan ulit.'],
+};
+
+export function explain(error, what) {
+  console.error(`${what} failed`, error);
+  const reason = reasonOf(error);
+  const [status, message] = MESSAGES[reason] || [502, `Hindi nagawa ang ${what}. Subukan ulit, o baguhin ang paglalarawan.`];
+  return Response.json({ error: message, reason }, { status });
+}
+
+// Asks Claude, or Groq while the account cannot use Claude yet.
+// Returns { by, data, why } or { error: Response }. Without a schema, data is text.
+export async function ask(request, task) {
+  const apiKey = tokenOf(request);
+  let why = 'none';
+  if (apiKey) {
+    const answer = await askClaude(apiKey, task);
+    if (!answer.why) return answer;
+    why = answer.why;
+  }
+  const { data, error } = await askGroq(task);
+  return error ? { error } : { by: 'Groq', data, why };
+}
+
+async function askClaude(apiKey, { system, user, schema }) {
+  // Short enough to leave time for Groq before the function itself is stopped.
+  const client = new Anthropic({ apiKey, baseURL: HOST, timeout: 38000, maxRetries: 0 });
+  try {
+    const message = await client.messages.create({
+      model: CLAUDE,
+      max_tokens: 16000,
+      output_config: { effort: 'low', ...(schema && { format: { type: 'json_schema', schema } }) },
+      system,
+      messages: [{ role: 'user', content: user }],
+    });
+    if (message.stop_reason === 'refusal') return { error: fail(422, 'Hindi ito maisulat ni Claude. Baguhin ang paksa.') };
+    if (message.stop_reason !== 'end_turn') throw new Error(`Claude stopped: ${message.stop_reason}`);
+    const text = message.content.filter((block) => block.type === 'text').map((block) => block.text).join('').trim();
+    if (!text) throw new Error('Claude sent no text');
+    return { by: 'Claude', data: schema ? JSON.parse(text) : text };
+  } catch (error) {
+    console.error('Claude unavailable', error?.status, error?.message);
+    return { why: reasonOf(error) };
+  }
+}
+
+async function askGroq({ system, user, schema, temperature = 0.7, limit = 4000 }) {
+  // The model now and then returns an empty or broken answer; asking again normally works.
+  for (let attempt = 1; ; attempt++) {
+    const { ok, error } = await groq('chat/completions', {
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: 'openai/gpt-oss-120b',
+        temperature,
+        reasoning_effort: 'low',
+        max_completion_tokens: limit,
+        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+        ...(schema && { response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema } } }),
+      }),
+    });
+    if (error && (error.status !== 502 || attempt === 3)) return { error };
+    try {
+      if (ok) {
+        const text = (await ok.json()).choices[0].message.content.trim();
+        if (!text) throw new Error('empty');
+        return { data: schema ? JSON.parse(text) : text };
+      }
+    } catch (e) {
+      console.error('Bad Groq output', e);
+      if (attempt === 3) return { error: fail(502, 'Walang naisagot ang AI. Subukan ulit.') };
+    }
+  }
+}
