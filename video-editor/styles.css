@@ -19,14 +19,17 @@ output { font-variant-numeric:tabular-nums; }
 header { display:flex; gap:10px; align-items:center; height:var(--head); padding:0 16px; background:var(--deep); }
 header h1 { margin-right:auto; white-space:nowrap; }
 .logo { flex:none; width:32px; height:32px; }
-.site { display:flex; gap:2px; }
-.site a { display:grid; place-items:center; min-height:44px; padding:0 14px; border-radius:22px; color:var(--muted); font-weight:650; text-decoration:none; white-space:nowrap; }
-.site a:hover { color:var(--text); }
-.site a[aria-current] { background:var(--lift); color:var(--text); }
+.menu { display:flex; flex:none; gap:9px; align-items:center; padding:0 16px; border-radius:22px; }
+.menu svg { width:12px; height:8px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:transform .15s; }
+.menu:has(+ .site:popover-open) svg { transform:rotate(180deg); }
+.site { position:fixed; inset:calc(var(--head) + 6px) 12px auto auto; width:min(320px,calc(100vw - 24px)); max-height:calc(100dvh - var(--head) - 18px); margin:0; padding:8px; overflow-y:auto; border:0; border-radius:16px; background:var(--lift); color:var(--text); box-shadow:0 18px 44px rgba(0,0,0,.5); }
+.site a { display:grid; min-height:56px; padding:9px 14px; align-content:center; border-radius:10px; color:var(--text); text-decoration:none; }
+.site strong { font-size:16px; font-weight:700; } .site small { font-size:14px; line-height:1.35; color:var(--muted); }
+.site a:hover { background:#3b3740; }
+.site a[aria-current] { background:var(--accent); color:var(--ink); } .site a[aria-current] small { color:var(--ink); }
 @media (max-width:600px) {
   header { gap:6px; padding:0 12px; }
   header h1 { width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-  header:has(#undo:not([hidden])) .site a:not(#toOffice) { display:none; }
 }
 
 /* ---------- controls ---------- */
@@ -566,8 +569,6 @@ dialog::backdrop { background:rgba(8,7,9,.75); }
   .setup .cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .setup .field .inner > :first-child { padding:36px 0 0; }
 }
-@media (max-width:420px) { .site { gap:0; } .site a { padding:0 7px; font-size:15px; } }
-@media (max-width:350px) { .logo { display:none; } }
 @media (min-width:1200px) { #floor { grid-template-columns:repeat(4,minmax(0,1fr)); } .room.rest { align-self:end; } .rest .rack { display:none; } .desks .seat { flex-basis:11.111%; } }
 @media (prefers-reduced-motion:reduce) { .court .wall button { display:none; } }
 
