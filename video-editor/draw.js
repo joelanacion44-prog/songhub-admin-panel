@@ -185,12 +185,13 @@ function drawText(ctx, s, t) {
     alpha = leaving;
   }
   ctx.save();
-  ctx.translate(width / 2 + dx, y + dy);
+  ctx.translate(width / 2 + dx + (((t.x ?? 50) - 50) / 100) * width, y + dy);
   ctx.rotate(turn);
   ctx.scale(grow, grow);
   ctx.translate(-width / 2, -y);
-  drawBlock(ctx, s, text, size, y, alpha, t.color, t.back ? t.backColor || INK : null, t.text);
+  const [wide, high] = drawBlock(ctx, t.font ? { ...s, font: t.font } : s, text, size, y, alpha, t.color, t.back ? t.backColor || INK : null, t.text);
   ctx.restore();
+  s.spots?.push({ t, x: ((t.x ?? 50) / 100) * width, y, wide, high });
 }
 
 // `full` is the finished text: it sets the lines, so words do not jump while they are being typed.
@@ -209,9 +210,9 @@ function drawBlock(ctx, s, text, size, centerY, alpha, color = s.highlight, back
     w.text = letters.slice(0, Math.max(0, left)).join('');
     left -= letters.length + 1;
   }
+  const wide = Math.max(...lines.map((line) => line.width)) + size * 0.7;
+  const high = lines.length * size * 1.15 + size * 0.35;
   if (back) {
-    const wide = Math.max(...lines.map((line) => line.width)) + size * 0.7;
-    const high = lines.length * size * 1.15 + size * 0.35;
     ctx.fillStyle = back;
     box(ctx, (ctx.canvas.width - wide) / 2, centerY - high / 2, wide, high, size * 0.22);
   }
@@ -223,6 +224,7 @@ function drawBlock(ctx, s, text, size, centerY, alpha, color = s.highlight, back
       if (outline) ctx.strokeText(w.text, x, y); else ctx.fillText(w.text, x, y);
     }));
   }
+  return [wide, high];
 }
 
 const fade = (elapsed, left) => Math.max(0, Math.min(1, elapsed / 0.3, left / 0.3));
@@ -415,9 +417,9 @@ function drawOverlay(ctx, o, time) {
     else ctx.rect(-bw / 2, -bh / 2, bw, bh);
   };
   ctx.save();
-  if (o.shape !== 'none') { shape(); ctx.clip(); }
-  // A circle shows the middle of the picture; the other shapes show all of it.
-  const scale = o.shape === 'circle' ? Math.max(bw / o.w, bh / o.h) : bw / o.w;
+  if (o.shape !== 'none' || o.tall) { shape(); ctx.clip(); }
+  // A circle or a split screen shows the middle of the picture; the other shapes show all of it.
+  const scale = o.shape === 'circle' || o.tall ? Math.max(bw / o.w, bh / o.h) : bw / o.w;
   ctx.drawImage(el, (-o.w * scale) / 2, (-o.h * scale) / 2, o.w * scale, o.h * scale);
   ctx.restore();
   if (o.border) {
@@ -466,6 +468,21 @@ function drawEffect(ctx, name, time) {
 }
 
 const whole = surface();
+const uncut = surface();
+
+// Moves the finished footage into its part of a split screen, cropped around its middle.
+function splitScreen(ctx, [x, y, w, h]) {
+  const { width, height } = ctx.canvas;
+  uncut.canvas.width = width;
+  uncut.canvas.height = height;
+  uncut.drawImage(ctx.canvas, 0, 0);
+  const [cw, ch] = [(width * w) / 100, (height * h) / 100];
+  const scale = Math.max(w, h) / 100;
+  const [sw, sh] = [cw / scale, ch / scale];
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(uncut.canvas, (width - sw) / 2, (height - sh) / 2, sw, sh, (width * x) / 100, (height * y) / 100, cw, ch);
+}
 
 function filterOf(s) {
   const parts = [];
@@ -495,6 +512,8 @@ export function drawFrame(ctx, media, s) {
     rememberEnding(ctx, media);
   }
   drawEffect(ctx, s.effect, s.time);
+  const main = s.overlays?.find((o) => o.main)?.main;
+  if (main) splitScreen(ctx, main);
   for (const o of s.overlays || []) drawOverlay(ctx, o, s.time);
 
   const base = Math.min(width, height);

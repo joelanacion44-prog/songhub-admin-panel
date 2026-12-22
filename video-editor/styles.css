@@ -217,3 +217,7 @@ button.cloud { width:100%; border-color:var(--accent); background:none; text-ali
 .scene .camera { margin:12px 0 0; }
 .stickers { display:grid; grid-template-columns:repeat(auto-fill,minmax(52px,1fr)); gap:6px; margin-bottom:12px; }
 .stickers button { padding:6px 0; font-size:26px; line-height:1.2; }
+.templates { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+.templates button { display:block; padding:10px 12px; border-left:4px solid var(--mark); text-align:left; }
+.templates button[aria-pressed=true] { outline:2px solid var(--accent); }
+.templates span { display:block; margin-top:2px; font-size:13px; font-weight:400; opacity:.75; }

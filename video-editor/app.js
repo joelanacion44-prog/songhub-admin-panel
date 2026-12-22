@@ -14,6 +14,7 @@ import { Player } from './player.js';
 import { RATE as SFX_RATE, soundName, SOUNDS, synth } from './sfx.js';
 import { CATALOG, designs, FONTS, loadFont, palettes, styleOf } from './styles.js';
 import { reverseVideo } from './reverse.js';
+import { LAYOUTS, TEMPLATES } from './templates.js';
 import { TRANSITIONS } from './transitions.js';
 import { changeVoice, VOICE_EFFECTS } from './voicefx.js';
 import { duckPoints, freezeAt, keepFades, lengthOf, locate, poseAt, rampClip, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf, withKey } from './timeline.js';
@@ -210,6 +211,66 @@ renderStyles();
 loadFont($('font').value);
 const TONES = ['brightness', 'contrast', 'saturate'];
 function resetTones() { for (const id of TONES) $(id).value = 100; }
+/* ---------- templates ---------- */
+
+const TEMPLATE_FIELDS = ['font', 'color', 'highlight', 'upper', 'filter', 'effect', 'bar', 'barColor', 'transition', 'transitionSeconds', ...TONES];
+let beforeTemplate = null; // what the first template replaced
+const markTemplate = (id) => { for (const b of $('templates').children) b.setAttribute('aria-pressed', b.dataset.template === id); };
+$('templates').append(...TEMPLATES.map((t) => {
+  const button = document.createElement('button');
+  const about = document.createElement('span');
+  about.textContent = t.about;
+  button.type = 'button';
+  button.dataset.template = t.id;
+  button.style.setProperty('--mark', styleOf(t.style).highlight);
+  button.append(t.name, about);
+  button.addEventListener('click', () => working(() => applyTemplate(t)));
+  return button;
+}));
+markTemplate(null);
+const valueOf = (el) => (el.type === 'checkbox' ? el.checked : el.value);
+const setValue = (el, value) => { if (el.type === 'checkbox') el.checked = value; else el.value = value; };
+async function applyTemplate(t) {
+  beforeTemplate ??= { style, fields: TEMPLATE_FIELDS.map((id) => valueOf($(id))), music: music?.made || null, own: Boolean(music && !music.made) };
+  chooseStyle(t.style);
+  const [brightness, contrast, saturate] = t.tones || [100, 100, 100];
+  const plain = $('filterField').hidden; // this browser cannot draw filters
+  const values = {
+    effect: t.effect || 'none', bar: t.bar || 'none', barColor: styleOf(t.style).highlight, transition: t.transition, transitionSeconds: t.seconds,
+    ...(!plain && { filter: t.filter, brightness, contrast, saturate }),
+  };
+  for (const [id, value] of Object.entries(values)) $(id).value = value;
+  saveSettings();
+  if ($('templateMusic').checked && (!music || music.made)) {
+    await setupAudio();
+    status('Ginagawa ang musika…');
+    await paintedOnce();
+    makeMusic(t.music);
+  }
+  scheduleSave();
+  markTemplate(t.id);
+  $('templateUndo').hidden = false;
+  status(`Nailapat ang template na ${t.name}. I-play para makita.`);
+}
+function forgetTemplate() {
+  beforeTemplate = null;
+  markTemplate(null);
+  $('templateUndo').hidden = true;
+}
+$('templateUndo').addEventListener('click', () => working(async () => {
+  const before = beforeTemplate;
+  chooseStyle(before.style);
+  TEMPLATE_FIELDS.forEach((id, i) => setValue($(id), before.fields[i]));
+  loadFont($('font').value);
+  saveSettings();
+  if (!before.own && music?.made && music.made !== before.music) {
+    if (before.music) makeMusic(before.music); else removeMusic();
+  }
+  scheduleSave();
+  forgetTemplate();
+  status('Naibalik ang dating itsura.');
+}));
+
 $('resetTones').addEventListener('click', () => { resetTones(); saveSettings(); });
 if (!('filter' in ctx)) { // older Safari
   $('filterField').hidden = true;
@@ -238,6 +299,7 @@ function resizeCanvas() {
 const overlayPlayer = new OverlayPlayer(sources);
 const COLOURS = [['light', 'light', 100], ['clipContrast', 'contrast', 100], ['clipColor', 'color', 100], ['warm', 'warm', 0]]; // slider, key in the clip, normal value
 $('look').append(...[...$('filter').options].map((o) => new Option(o.textContent, o.value)));
+const textSpots = []; // where the texts are on the preview, for dragging
 let shownOverlays = []; // the overlays on screen, with their pictures
 
 // Everything except the footage that is needed to draw one moment.
@@ -281,7 +343,8 @@ function draw() {
   shownOverlays = overlayPlayer.update(overlays, player.time, player.playing, audio && { context: audio.context, output: audio.volume });
   const media = player.frame();
   if (media) { // while a frame loads, the previous one stays on screen
-    const now = drawFrame(ctx, media, sceneAt(player.time));
+    textSpots.length = 0;
+    const now = drawFrame(ctx, media, { ...sceneAt(player.time), spots: textSpots });
     if (now !== current) {
       $('captions').children[current]?.classList.remove('now');
       $('captions').children[now]?.classList.add('now');
@@ -879,6 +942,7 @@ $('fresh').addEventListener('click', async () => {
   player.pause();
   clearTimeout(saveTimer);
   await store.erase().catch(() => {});
+  forgetTemplate();
   location.reload();
 });
 
@@ -1052,6 +1116,7 @@ async function addFiles(files) {
   if (!clips.length && !$('resume').hidden) {
     if (!confirm('May naka-save kang project. Mabubura iyon kapag nagsimula ng bago. Ituloy?')) return;
     await store.erase().catch(() => {});
+    forgetTemplate();
     $('resume').hidden = true;
   }
   await working(async () => {
@@ -1241,11 +1306,14 @@ function setMusic(buffer, name, blob, made) {
   scheduleSave();
   status('Naidagdag ang musika.');
 }
-$('removeMusic').addEventListener('click', () => {
+function removeMusic() {
   music = null;
   $('musicInfo').hidden = true;
   startTracks();
   scheduleSave();
+}
+$('removeMusic').addEventListener('click', () => {
+  removeMusic();
   status('Inalis ang musika.');
 });
 
@@ -1412,6 +1480,7 @@ async function placeStory(scenes, shape) {
   if (!clips.length && !$('resume').hidden) {
     if (!confirm('May naka-save kang project. Mabubura iyon kapag nagsimula ng bago. Ituloy?')) return false;
     await store.erase().catch(() => {});
+    forgetTemplate();
     $('resume').hidden = true;
   }
   await setupAudio();
@@ -1639,9 +1708,9 @@ function renderOverlays() {
     );
     li.append(
       name, seconds('Simula', 'start'), seconds('Katapusan', 'end'),
-      slider('Laki', 'size', 5, 150), slider('Anggulo', 'angle', -180, 180),
+      ...(o.tall ? [] : [slider('Laki', 'size', 5, 150), slider('Anggulo', 'angle', -180, 180)]),
       slider('Linaw', 'opacity', 0, 100, 100), ...(o.kind === 'video' ? [slider('Lakas ng tunog', 'volume', 0, 100, 100)] : []),
-      choice('Hugis', 'shape', SHAPES), choice('Paglabas', 'enter', ENTRANCES),
+      ...(o.tall ? [] : [choice('Hugis', 'shape', SHAPES), choice('Paglabas', 'enter', ENTRANCES)]),
       choice('Tanggalin ang background', 'cut', CUTS, (cut) => working(async () => {
         if (cut === 'person') {
           status('Kinukuha ang AI para sa background…');
@@ -1695,21 +1764,65 @@ $('addSticker').addEventListener('click', () => {
   addSticker(emoji);
 });
 
+async function overlaySource(picked) {
+  const kind = picked.type.startsWith('image/') ? 'image' : 'video';
+  let source;
+  try {
+    source = await loadSource(picked, picked.name, kind);
+  } catch (error) {
+    console.warn(error);
+    throw new Error('Hindi mabuksan ang file na ito. Subukan ang MP4, PNG o JPG.');
+  }
+  const src = newId();
+  sources.set(src, source);
+  await keep(`src:${src}`, picked);
+  return { src, kind, source };
+}
+
+/* split screen */
+let layout = null;
+$('layouts').append(...LAYOUTS.map((l) => {
+  const button = document.createElement('button');
+  Object.assign(button, { type: 'button', textContent: l.name });
+  button.addEventListener('click', () => {
+    layout = l;
+    status(l.cells.length > 1 ? `Pumili ng ${l.cells.length} video o larawan nang sabay.` : 'Pumili ng isang video o larawan.');
+    $('splitFiles').click();
+  });
+  return button;
+}));
+$('splitFiles').addEventListener('change', () => {
+  const picked = [...$('splitFiles').files];
+  $('splitFiles').value = '';
+  const { cells, main } = layout;
+  if (!picked.length) return;
+  if (picked.length < cells.length) return status(`Kailangan ng ${cells.length} file para sa hating ito. Piliin nang sabay ang mga ito.`, true);
+  player.pause();
+  working(async () => {
+    status('Hinahati ang screen…');
+    const files = [];
+    for (const file of picked.slice(0, cells.length)) files.push(await overlaySource(file));
+    const start = Math.min(player.time, Math.max(0, player.duration - 0.5));
+    // All parts end together, so no part is left black.
+    const end = Math.min(player.duration, ...files.filter((f) => f.kind === 'video').map((f) => start + f.source.duration));
+    const added = files.map(({ src, kind }, i) => {
+      const [x, y, w, h] = cells[i];
+      return { id: newId(), src, kind, start, end, in: 0, x: x + w / 2, y: y + h / 2, size: w, tall: h, main, angle: 0, opacity: 1, shape: 'none', border: false, enter: 'none', volume: 0, cut: 'none' };
+    });
+    // Two split screens at the same moment would cover each other.
+    const rest = overlays.filter((o) => !o.tall || o.end <= start || o.start >= end);
+    overlays = [...added, ...rest]; // stickers and small overlays stay on top
+    commit();
+    player.seek(Math.min(start + 0.1, end - 0.05));
+    status('Hati na ang screen. Burahin ang mga bahagi sa listahan para ibalik.');
+  });
+});
+
 function placeOverlay(picked, look = {}) {
   player.pause();
   return working(async () => {
     status('Binubuksan ang overlay…');
-    const kind = picked.type.startsWith('image/') ? 'image' : 'video';
-    let source;
-    try {
-      source = await loadSource(picked, picked.name, kind);
-    } catch (error) {
-      console.warn(error);
-      throw new Error('Hindi mabuksan ang file na ito. Subukan ang MP4, PNG o JPG.');
-    }
-    const src = newId();
-    sources.set(src, source);
-    await keep(`src:${src}`, picked);
+    const { src, kind, source } = await overlaySource(picked);
     const start = Math.min(player.time, Math.max(0, player.duration - 0.5));
     const end = Math.min(player.duration, start + (kind === 'image' ? 3 : source.duration));
     overlays = [...overlays, clampOverlay({
@@ -1730,17 +1843,21 @@ const onCanvas = (e) => {
 canvas.addEventListener('pointerdown', (e) => {
   if (busy) return;
   const [x, y] = onCanvas(e);
-  const o = hit(shownOverlays, x, y, canvas.width, canvas.height);
+  const spot = textSpots.findLast((s) => Math.abs(x - s.x) < s.wide / 2 && Math.abs(y - s.y) < s.high / 2);
+  // The parts of a split screen stay where they are.
+  const o = spot ? { x: spot.t.x ?? 50, y: spot.t.y } : hit(shownOverlays.filter((s) => !s.tall), x, y, canvas.width, canvas.height);
   if (!o) return;
   player.pause();
-  held = { id: o.id, dx: o.x - (x / canvas.width) * 100, dy: o.y - (y / canvas.height) * 100 };
+  held = { id: o.id, text: spot && texts.indexOf(spot.t), dx: o.x - (x / canvas.width) * 100, dy: o.y - (y / canvas.height) * 100 };
   canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!held) return;
   const [x, y] = onCanvas(e);
   const within = (v) => Math.min(100, Math.max(0, Math.abs(v - 50) < 1.5 ? 50 : v)); // snaps to the middle
-  changeOverlay(held.id, { x: within((x / canvas.width) * 100 + held.dx), y: within((y / canvas.height) * 100 + held.dy) }, false);
+  const spot = { x: within((x / canvas.width) * 100 + held.dx), y: within((y / canvas.height) * 100 + held.dy) };
+  if (held.text === undefined) changeOverlay(held.id, spot, false);
+  else texts[held.text] = { ...texts[held.text], ...spot };
 });
 for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { if (held) { held = null; commit(); } });
 // Without this the page would scroll instead of moving the overlay.
@@ -1779,9 +1896,11 @@ $('fontFile').addEventListener('change', () => {
 
 /* ---------- texts ---------- */
 
+const loadTextFonts = () => Promise.all([...new Set(texts.map((t) => t.font).filter(Boolean))].map(loadFont));
 const TEXT_MOVES = [['fade', 'Dahan-dahan'], ['pop', 'Biglang litaw'], ['type', 'Tina-type'], ['left', 'Mula sa kaliwa'], ['right', 'Mula sa kanan'], ['up', 'Paakyat'], ['zoom', 'Zoom'], ['pulse', 'Pumipintig'], ['swing', 'Umuugoy'], ['shake', 'Nanginginig'], ['none', 'Wala']];
 
 function renderTexts() {
+  loadTextFonts();
   $('texts').replaceChildren(...texts.map((t, i) => {
     const li = document.createElement('li');
     const label = (name, input) => {
@@ -1803,6 +1922,11 @@ function renderTexts() {
       input.value = t[key]; // set again now that the limits allow it
       return label(name, input);
     };
+    const font = document.createElement('select');
+    font.append(new Option('Gaya ng captions', ''), ...[...$('font').options].map((o) => new Option(o.textContent, o.value)));
+    font.value = t.font || '';
+    font.setAttribute('aria-label', `Font ng text ${i + 1}`);
+    font.addEventListener('change', () => { update('font', font.value); commit(); });
     const move = document.createElement('select');
     move.append(...TEXT_MOVES.map(([value, name]) => new Option(name, value)));
     move.value = t.enter || 'fade';
@@ -1827,9 +1951,11 @@ function renderTexts() {
       text,
       number('Simula', 'start'),
       number('Katapusan', 'end'),
-      range('Taas o baba', 'y', 5, 95),
+      range('Taas o baba', 'y', 0, 100),
+      range('Kaliwa o kanan', 'x', 0, 100),
       range('Laki', 'size', 4, 20),
       label('Kulay', field('color', t.color, `Kulay ng text ${i + 1}`, (v) => update('color', v))),
+      label('Font', font),
       label('Galaw', move),
       check,
       ...(t.back ? [label('Kulay sa likod', field('color', t.backColor || '#140a20', `Kulay sa likod ng text ${i + 1}`, (v) => update('backColor', v)))] : []),
@@ -2223,6 +2349,7 @@ async function makeThumbnail() {
   if (!plan) await makePlan();
   status('Gumagawa ng thumbnail…');
   await loadFont($('font').value);
+  await loadTextFonts();
   const surface = document.createElement('canvas');
   surface.width = canvas.width;
   surface.height = canvas.height;
@@ -2523,6 +2650,7 @@ $('export').addEventListener('click', async () => {
   status('Inihahanda ang export…');
   try {
     await loadFont($('font').value);
+  await loadTextFonts();
     if ([...clips, ...overlays].some((c) => c.cut === 'person')) await loadPerson();
   } catch (error) {
     console.warn(error);

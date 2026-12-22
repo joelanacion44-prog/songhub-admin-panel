@@ -19,6 +19,7 @@ Website para i-edit ang maiikling video:
 - 400 sound effect na ginagawa sa device (40 uri, tig-10 bersyon) at sariling tunog; pag-cut ayon sa beat
 - Musikang humihina kapag may nagsasalita
 - Freeze frame, pabaliktad na clip, 6 na speed ramp, at 0.25x hanggang 3x na bilis
+- 10 one-tap template, 4 na split screen, at text na nahihila sa preview at may sariling font
 - Sariling kulay at filter ng bawat clip, fade in at fade out ng tunog, at progress bar
 - 10 galaw ng text (tina-type, zoom, nanginginig at iba pa) at kulay sa likod ng text
 - Emoji sticker, at 10 voice effect para sa voiceover (kasama ang paglinis ng ingay)

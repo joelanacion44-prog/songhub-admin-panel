@@ -164,6 +164,12 @@
             <input id="overlayFile" type="file" accept="video/*,image/*" hidden>
             <p class="hint">Lalabas ito mula sa kasalukuyang oras. Hilahin sa preview para ilipat.</p>
             <details>
+              <summary>Split screen</summary>
+              <p class="hint">Hahatiin ang screen simula sa kasalukuyang oras, at ilalagay ang mga pipiliin mong video o larawan sa tabi ng video mo.</p>
+              <div id="layouts" class="actions"></div>
+              <input id="splitFiles" type="file" accept="video/*,image/*" multiple hidden>
+            </details>
+            <details>
               <summary>Emoji sticker</summary>
               <div id="stickers" class="stickers"></div>
               <div class="row">
@@ -279,6 +285,13 @@
       <div role="tabpanel" id="panel-look" aria-labelledby="tab-look" hidden>
         <fieldset class="tools">
           <section>
+            <h2>Template</h2>
+            <p class="hint">Isang pindot: captions, kulay, effect, transition at musika na magkakabagay.</p>
+            <div id="templates" class="templates"></div>
+            <label class="check"><input id="templateMusic" data-save type="checkbox" checked> Lagyan din ng musika (hindi papalitan ang sarili mong musika)</label>
+            <button id="templateUndo" type="button" hidden>Ibalik ang dating itsura</button>
+          </section>
+          <section>
             <h2>Estilo ng captions</h2>
             <div class="row">
               <label>Disenyo <select id="styleDesign"><option value="">Lahat</option></select></label>
@@ -369,6 +382,7 @@
           <section>
             <h2>Text kahit saan</h2>
             <button id="addText" type="button">Magdagdag ng text dito</button>
+            <p class="hint">Hilahin ang text sa preview para ilipat.</p>
             <ol id="texts"></ol>
           </section>
           <section>

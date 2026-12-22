@@ -1,4 +1,5 @@
 // Pictures and videos on top of the timeline: { id, src, kind, start, end, in, x, y, size, angle, opacity, shape, border, enter, volume, cut }.
+// A cell of a split screen also has `tall`, its height in percent, and `main`, the place left for the timeline.
 // x and y are the centre and size is the width, all in percent of the picture.
 
 export const isOn = (o, time) => time >= o.start && time < o.end;
@@ -64,7 +65,7 @@ export class OverlayPlayer {
 // Corners of an overlay on a canvas of this size, before turning it.
 export function boxOf(o, width, height, w, h) {
   const bw = (width * o.size) / 100;
-  const bh = o.shape === 'circle' ? bw : (bw * h) / w;
+  const bh = o.tall ? (height * o.tall) / 100 : o.shape === 'circle' ? bw : (bw * h) / w;
   return { cx: (width * o.x) / 100, cy: (height * o.y) / 100, bw, bh };
 }
 
