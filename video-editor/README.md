@@ -27,6 +27,9 @@ Website para i-edit ang maiikling video:
 - **Maraming bahagi nang sabay** (`group.js`): pumili ng marami (o Shift/Ctrl at pindot, Ctrl A), tapos ilipat, doblehin o burahin nang isang Undo lang
 - **Beat**: guhit ng beat sa musika, kusang dumidikit ang hinihila; hatiin ang clip sa beat (puwedeng may zoom), at itapat ang text at tunog
 - **Mga bersyon**: hanggang 12 bersyon ng edit kada project, mababalikan kahit isara ang page (hindi kasama ang file ng musika at boses)
+- **Mixer** ng Live editor: lakas, mute at metro ng apat na tunog; itago ang captions, text o larawan (pindutin din ang pangalan ng hanay sa timeline)
+- **Parte ng kanta** (`song.js`): kung saan magsisimula ang kanta, kailan papasok sa video, unti-unting lakas at hina, at paghahanap ng pinakamasiglang bahagi
+- **Tanda** sa timeline (M), **Full screen** (F), **export sa ilang hugis nang sabay**, at pagtigil ng export
 - **Captions**: hanapin at palitan, bilang ng salita kada caption, magbukas ng SRT/VTT at mag-save ng SRT
 - **I-edit gamit ang text** (`reader.js`): kapag binura ang mga salita, napuputol din ang bahaging iyon ng video; hinahanap nito ang "uhm" at mga salitang nadoble
 - **Mga project** (`projects.html`, `projects.js`): kusang itinatabi ang luma bago magsimula ng bago; puwedeng palitan ng pangalan, kopyahin, burahin, at i-download bilang `.videoproject` para buksan sa ibang device

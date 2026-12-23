@@ -28,6 +28,7 @@ import { followClip, shiftFor } from './follow.js';
 import { beepOver, evenLoudness, resound, starred, swearWords } from './resound.js';
 import { partsOf, shortsFrom } from './shorts.js';
 import { changed as altered, moved } from './glide.js';
+import { beatOnTime, liveliest, songFades, songOf, startSong } from './song.js';
 import { duckPoints, freezeAt, keepFades, lengthOf, locate, poseAt, RAMP_NAMES, rampClip, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf, withKey } from './timeline.js';
 import { makeRoom } from './projects.js';
 import * as store from './store.js';
@@ -48,6 +49,8 @@ let history = [];
 let future = []; // undone versions, for redo
 let style = 'classic-0';
 let overlays = []; // see overlays.js
+let rig = {}; // of the Live editor: { off: { lane: true }, marks: [{ id, start, end }], song: which part of the music, see song.js }
+const isOff = (lane) => Boolean(rig.off?.[lane]);
 let passed = {}; // steps of the pipeline: { cut, voice, captions, … } -> 'done' or 'skip'
 let sounds = []; // { id, key, name, start, end, volume }; key is a built-in sound or an uploaded file
 const soundBuffers = new Map(); // key -> AudioBuffer
@@ -325,8 +328,8 @@ let shownOverlays = []; // the overlays on screen, with their pictures
 function sceneAt(time) {
   return {
     overlays: shownOverlays,
-    captions,
-    texts,
+    captions: isOff('captions') ? [] : captions,
+    texts: isOff('graphics') ? [] : texts,
     look: styleOf(style),
     time,
     total: player.duration,
@@ -359,7 +362,7 @@ function draw() {
   requestAnimationFrame(draw);
   if (!clips.length || stopFast) return; // leave the processor to a running fast export
   player.tick();
-  shownOverlays = overlayPlayer.update(overlays, player.time, player.playing, audio && { context: audio.context, output: audio.volume });
+  shownOverlays = overlayPlayer.update(isOff('overlays') ? [] : overlays, player.time, player.playing, audio && { context: audio.context, output: audio.volume });
   const media = player.frame();
   if (media) { // while a frame loads, the previous one stays on screen
     textSpots.length = 0;
@@ -523,6 +526,7 @@ function setClips(next, time = player.time, more = {}) { // more: { texts, sound
   if (more.texts) texts = [...texts, ...more.texts];
   if (more.sounds) sounds = [...sounds, ...more.sounds].sort((a, b) => a.start - b.start);
   if (more.overlays) overlays = [...overlays, ...more.overlays];
+  if (rig.marks?.length) rig = { ...rig, marks: remapTexts(clips, next, rig.marks) };
   clips = next;
   player.setClips(clips, time);
   commit();
@@ -812,11 +816,17 @@ $('backdropFile').addEventListener('change', () => {
 });
 
 /* cut to the beat */
+async function beatNow() { // on the timeline, wherever the music starts
+  const beat = music && findBeat(await toMono(music.buffer), 16000);
+  if (!beat) return null;
+  const { period, on } = beatOnTime(beat, songOf(rig.song, music.buffer.duration, player.duration));
+  return { ...beat, period, first: on };
+}
 $('beatCut').addEventListener('click', () => working(async () => {
   if (!music) throw new Error('Magdagdag muna ng musika sa Tunog tab.');
   if (clips.length < 2) throw new Error('Kailangan ng dalawa o higit pang clip.');
   status('Hinahanap ang beat…');
-  const beat = findBeat(await toMono(music.buffer), 16000);
+  const beat = await beatNow();
   if (!beat) throw new Error('Walang malinaw na beat sa musikang ito.');
   setClips(onBeat(clips, beat, Number($('beats').value)), 0);
   status(`Nakasabay na sa beat (${Math.round(60 / beat.period)} BPM). Puwede itong i-undo.`);
@@ -963,7 +973,7 @@ $('bleep').addEventListener('click', () => working(bleep));
 
 // Remembers the previous version for undo, then redraws and saves.
 function commit() {
-  const next = JSON.stringify({ clips, captions, captionsFrom, texts, sounds, overlays, passed });
+  const next = JSON.stringify({ clips, captions, captionsFrom, texts, sounds, overlays, passed, rig });
   if (next !== snapshot) {
     if (snapshot) history.push(snapshot);
     if (history.length > 50) history.shift();
@@ -992,8 +1002,9 @@ function travel(from, to) {
   player.pause();
   to.push(snapshot);
   snapshot = from.pop();
-  ({ clips, captions, captionsFrom, texts, sounds, overlays = [], passed = {} } = JSON.parse(snapshot));
+  ({ clips, captions, captionsFrom, texts, sounds, overlays = [], passed = {}, rig = {} } = JSON.parse(snapshot));
   player.setClips(clips);
+  applyLevels();
   refresh();
 }
 $('undo').addEventListener('click', () => travel(history, future));
@@ -1080,7 +1091,8 @@ $('resume').addEventListener('click', () => working(async () => {
   }
   for (const id of FIELDS) if (id in project.fields) $(id).value = project.fields[id];
   for (const id of LEVELS) setLevel(id, Number(project.fields[id] ?? $(id).value));
-  ({ clips, captions, captionsFrom, texts, sounds = [], overlays = [], passed = {}, versions = [] } = project);
+  ({ clips, captions, captionsFrom, texts, sounds = [], overlays = [], passed = {}, rig = {}, versions = [] } = project);
+  applyLevels();
   history = [];
   snapshot = '';
   showEditor();
@@ -1101,7 +1113,9 @@ $('fresh').addEventListener('click', async () => {
 
 /* ---------- sound ---------- */
 
-const level = (id) => Number($(id).value) / 100;
+const LANE_OF = { volume: 'clips', voiceVolume: 'voice', musicVolume: 'music', sfxVolume: 'sounds' };
+const level = (id) => (isOff(LANE_OF[id]) ? 0 : Number($(id).value) / 100);
+const applyLevels = () => { if (audio) for (const id of LEVELS) audio[id].gain.value = level(id); };
 
 function setupAudio() {
   if (!audio) {
@@ -1124,7 +1138,7 @@ function setupAudio() {
 function setLevel(id, percent) {
   $(id).value = percent;
   $(`${id}Text`).textContent = `${percent}%`;
-  if (audio) audio[id].gain.value = percent / 100;
+  if (audio) audio[id].gain.value = level(id);
 }
 for (const id of LEVELS) $(id).addEventListener('input', () => setLevel(id, Number($(id).value)));
 
@@ -1139,8 +1153,8 @@ function stopTracks() {
 // When someone talks: the captions, plus the sound of the voiceover.
 function talking() {
   if (!$('duck').checked) return [];
-  const ranges = captions.flat().map((w) => [w.start, w.end]);
-  if (voice) {
+  const ranges = isOff(captionsFrom === 'voice' ? 'voice' : 'clips') ? [] : captions.flat().map((w) => [w.start, w.end]);
+  if (voice && !isOff('voice')) {
     const { buffer, start } = voice;
     voice.speech ??= soundRanges(buffer.getChannelData(0), buffer.sampleRate) || [[0, buffer.duration]];
     ranges.push(...voice.speech.map(([a, b]) => [a + start, b + start]));
@@ -1182,14 +1196,11 @@ function startTracks() {
       const at = now + time - player.time;
       if (i) duck.gain.linearRampToValueAtTime(value, at); else duck.gain.setValueAtTime(value, at);
     });
-    const left = player.duration - player.time;
-    const length = 1.5;
-    fade.gain.setValueAtTime(Math.min(1, Math.max(0, left / length)), now);
-    if (left > length) fade.gain.setValueAtTime(1, now + left - length);
-    fade.gain.linearRampToValueAtTime(0, now + Math.max(0.01, left));
-    const node = play(music.buffer, fade);
-    node.loop = true;
-    node.start(now, player.time % music.buffer.duration);
+    const song = songOf(rig.song, music.buffer.duration, player.duration);
+    songFades(song, player.duration, player.time).forEach(([time, value], i) => {
+      if (i) fade.gain.linearRampToValueAtTime(value, now + time - player.time); else fade.gain.setValueAtTime(value, now);
+    });
+    startSong(play(music.buffer, fade), song, player.time, now);
   }
 }
 // Loading a clip can hold the picture for a moment; line the voiceover up again when that happens.
@@ -1454,6 +1465,7 @@ $('voiceStart').addEventListener('change', () => {
 });
 
 function setMusic(buffer, name, blob, made) {
+  if (music && rig.song) rig = { ...rig, song: undefined }; // the part was chosen for another song
   music = { buffer, name, made };
   if (blob) keep('music', blob);
   $('musicName').textContent = name;
@@ -1672,6 +1684,8 @@ async function placeStory(scenes, shape) {
   clips = added;
   captions = groupWords(words, Number($('max').value));
   captionsFrom = spoken.length ? 'voice' : 'video';
+  rig = {};
+  applyLevels();
   [texts, sounds, overlays, passed] = [[], [], [], { cut: 'skip' }]; // made scenes have no silence to cut
   player.setClips(clips, 0);
   commit();
@@ -2553,7 +2567,8 @@ $('reviseUndo').addEventListener('click', () => working(async () => {
     history.push(snapshot);
     future = [];
     snapshot = old;
-    ({ clips, captions, captionsFrom, texts, sounds, overlays = [], passed = {} } = JSON.parse(old));
+    ({ clips, captions, captionsFrom, texts, sounds, overlays = [], passed = {}, rig = {} } = JSON.parse(old));
+    applyLevels();
     player.setClips(clips, 0);
   }
   restoreLook(look);
@@ -2967,7 +2982,7 @@ $('runFlow').addEventListener('click', async () => {
 // Everything that changes how the exported video looks or sounds.
 function projectKey() {
   return JSON.stringify([
-    clips, captions, texts, sounds, overlays, style,
+    clips, captions, texts, sounds, overlays, style, rig,
     [...FIELDS, ...LEVELS].filter((id) => id !== 'script').map((id) => $(id).value),
     saved.filter((el) => !/^(flow|language$)/.test(el.id)).map((el) => (el.type === 'checkbox' ? el.checked : el.value)),
     voice && [voice.name, voice.start, voice.buffer.duration, voice.effect], music && [music.name, music.buffer.duration], logo?.name, backdrop?.name,
@@ -3098,9 +3113,10 @@ async function exportFast() {
       clips,
       sources,
       voice,
-      music,
+      music: isOff('music') ? null : music,
+      song: rig.song,
       sounds: mixedSounds(),
-      overlays,
+      overlays: isOff('overlays') ? [] : overlays,
       talk: talking(),
       levels: Object.fromEntries(LEVELS.map((id) => [id, level(id)])),
       canvas: surface,
@@ -3365,9 +3381,30 @@ window.studio = {
   findPerson, followPerson, sceneAt, removeMusic, placeShot, watch, hear,
   moveKeys: (clip, name) => moveKeys(clip, MOVES[name]),
   makeMusic: async (id) => { await setupAudio(); await paintedOnce(); makeMusic(id); },
-  beat: async () => (music ? findBeat(await toMono(music.buffer), 16000) : null),
+  beat: beatNow,
+  beatOfFile: async () => (music ? findBeat(await toMono(music.buffer), 16000) : null),
   keepBackdrop: async (file) => { await setBackdrop(file, file.name); await keep('backdrop', file); },
   // Versions of the project to come back to: the timeline and the settings. The files of the music and the voice are not part of them.
+  get rig() { return rig; },
+  // Lanes that are off, marks and the part of the music. last: false while a finger is still moving.
+  tune(values, last = true) {
+    rig = { ...rig, ...values };
+    applyLevels();
+    if (!last) return;
+    commit();
+    if (player.playing) startTracks();
+  },
+  get song() { return songOf(rig.song, music?.buffer.duration || 1, player.duration); },
+  liveliest: () => liveliest(music.buffer.getChannelData(0), music.buffer.sampleRate, player.duration),
+  // How loud each channel is now, 0 to 1.
+  meters() {
+    if (!audio || !player.playing) return null;
+    return LEVELS.map((id) => {
+      if (!audio[id].meter) { audio[id].meter = audio.context.createAnalyser(); audio[id].meter.fftSize = 1024; audio[id].connect(audio[id].meter); audio[id].values = new Float32Array(1024); }
+      audio[id].meter.getFloatTimeDomainData(audio[id].values);
+      return Math.min(1, audio[id].values.reduce((most, v) => Math.max(most, Math.abs(v)), 0));
+    });
+  },
   get versions() { return versions; },
   keepVersion(name) {
     versions = [{ id: newId(), name, at: Date.now(), thumb: stillOf(), state: JSON.parse(snapshot), settings: { ...Object.fromEntries([...saved, ...LEVELS.map($)].map((el) => [el.id, valueOf(el)])), style } }, ...versions].slice(0, 12);
@@ -3379,7 +3416,8 @@ window.studio = {
     player.pause();
     chooseStyle(look);
     this.set(Object.fromEntries(Object.entries(values).filter(([key]) => $(key))));
-    ({ clips, captions, captionsFrom, texts, sounds, overlays, passed } = structuredClone(state));
+    ({ clips, captions, captionsFrom, texts, sounds, overlays, passed, rig = {} } = structuredClone(state));
+    applyLevels();
     player.setClips(clips, 0);
     commit();
   },

@@ -3,7 +3,7 @@ import { shiftPoints } from './glide.js';
 import { lengthOf, startOf, totalOf } from './timeline.js';
 
 const SHORTEST = 0.2;
-export const MOVES = new Set(['clips', 'graphics', 'captions', 'sounds', 'overlays', 'voice']);
+export const MOVES = new Set(['music', 'clips', 'graphics', 'captions', 'sounds', 'overlays', 'voice']);
 const PULLS = new Set(['clips', 'graphics', 'captions', 'overlays']);
 export const canPull = (lane) => PULLS.has(lane);
 const clamp = (v, from, to) => Math.min(Math.max(from, to), Math.max(from, v));
@@ -22,6 +22,7 @@ export function spanOf(ed, lane, id) {
     return c && { start: c[0].start, end: c.at(-1).end, from: ed.captions[id - 1]?.at(-1).end ?? 0, to: ed.captions[Number(id) + 1]?.[0].start ?? total };
   }
   if (lane === 'voice') return ed.voice && { start: ed.voice.start, end: ed.voice.start + ed.voice.buffer.duration, from: 0, to: Infinity, last: total - SHORTEST };
+  if (lane === 'music') return ed.music && { start: ed.song.start, end: total, from: 0, to: Infinity, last: total - 0.5 };
   const part = lane === 'graphics' ? ed.texts[id] : ed[lane]?.find?.((p) => p.id === id);
   if (!part) return null;
   return lane === 'sounds' ? { start: part.start, end: part.start + 0.5, from: 0, to: Infinity, last: total - 0.05 } : { start: part.start, end: part.end, from: 0, to: total };
@@ -59,7 +60,8 @@ export function place(ed, lane, id, how, by, over = null) {
   }
   const [start, end] = reach(span, how, by);
   if (Math.abs(start - span.start) + Math.abs(end - span.end) < 0.01) return null;
-  if (lane === 'voice') ed.moveVoice(start);
+  if (lane === 'music') ed.tune({ song: { ...ed.rig.song, start } });
+  else if (lane === 'voice') ed.moveVoice(start);
   else if (lane === 'captions') {
     const rate = (end - start) / (span.end - span.start);
     const at = (t) => start + (t - span.start) * rate;
@@ -120,6 +122,7 @@ export function createHands({ box, lanes, view, choose, done, zoom, draw }) {
     const edges = [0, totalOf(ed.clips), ed.player.time];
     ed.clips.forEach((c, i) => { if (!(lane === 'clips' && c.id === id)) edges.push(startOf(ed.clips, i), startOf(ed.clips, i) + lengthOf(c)); });
     ed.texts.forEach((t, i) => { if (!(lane === 'graphics' && i === Number(id))) edges.push(t.start, t.end); });
+    for (const m of ed.rig.marks || []) edges.push(m.start);
     if (view().beats) edges.push(...view().beats);
     return edges;
   }

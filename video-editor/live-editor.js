@@ -21,6 +21,7 @@ import { makeRoom } from './projects.js';
 import { openPublish } from './publish.js';
 import { createReader } from './reader.js';
 import { RECIPES } from './recipes.js';
+import { beatOnTime } from './song.js';
 import * as store from './store.js';
 import { onLive } from './studio.js';
 import { loadFont, styleOf } from './styles.js';
@@ -243,11 +244,22 @@ let silent = false;
 const LANES = [
   ['clips', 'Clips'], ['camera', 'Camera'], ['graphics', 'Graphics'], ['overlays', 'Larawan'], ['captions', 'Captions'], ['effects', 'Effects'], ['voice', 'Narrator'], ['sounds', 'Tunog'], ['music', 'Musika'],
 ];
+const LANE_CAN = { clips: 'sound', voice: 'sound', sounds: 'sound', music: 'sound', graphics: 'show', overlays: 'show', captions: 'show' };
+const NAMES = Object.fromEntries(LANES);
+const isOff = (lane) => Boolean(ed?.rig.off?.[lane]);
+function turn(lane) { // silent, or not shown; in the preview and in the export
+  if (!ed || running) return;
+  const off = !isOff(lane);
+  ed.tune({ off: { ...ed.rig.off, [lane]: off } });
+  say(LANE_CAN[lane] === 'sound' ? `${NAMES[lane]}: ${off ? 'walang tunog' : 'may tunog na ulit'}.` : `${NAMES[lane]}: ${off ? 'nakatago, pati sa export' : 'makikita na ulit'}.`);
+}
 const rows = new Map();
 for (const [id, name] of LANES) {
   const row = make('div', `lane ${id}`);
   const track = make('div', 'track-line');
-  row.append(make('span', '', name), track);
+  const label = make('span', 'lane-name', name); // the mixer has the same switches as real buttons
+  if (LANE_CAN[id]) { label.setAttribute('role', 'button'); label.addEventListener('click', (e) => { e.stopPropagation(); turn(id); }); }
+  row.append(label, track);
   rows.set(id, track);
   $('lanes').append(row);
 }
@@ -317,7 +329,7 @@ function renderTimeline() {
     rows.get('effects').replaceChildren(...(look ? [bar('effects', 0, total, look, 'all')] : []), ...flashes);
     rows.get('sounds').replaceChildren(...sounds.map((s) => bar('sounds', s.start, s.start + 0.5, s.name, s.id)));
     rows.get('voice').replaceChildren(...(ed.voice ? [bar('voice', ed.voice.start, Math.min(total, ed.voice.start + ed.voice.buffer.duration), ed.voice.name, 'voice')] : []));
-    rows.get('music').replaceChildren(...(ed.music ? [bar('music', 0, total, ed.music.name, 'music')] : []));
+    rows.get('music').replaceChildren(...(ed.music ? [bar('music', ed.song.start, total, ed.music.name, 'music')] : []));
     for (const [lane, on] of [['voice', ed.voice], ['music', ed.music]]) if (on) waveOf(lane, on.buffer, rows.get(lane).firstChild, total);
     showBeats(total);
     for (const [lane, track] of rows) track.parentElement.classList.toggle('empty', !running && lane !== 'clips' && !track.childElementCount); // the bots need all lanes, the owner only what is used
@@ -328,6 +340,8 @@ function renderTimeline() {
     reader.show();
     inspector.show();
     showGroup();
+    showMixer();
+    showMarks();
     showHow();
   });
 }
@@ -349,6 +363,7 @@ function mirror() {
   reader.follow(time);
   grab.draw();
   inspector.follow(time);
+  meter(playing);
   if (playing) { const box = $('time'); if (x < box.scrollLeft + LABEL + 20 || x > box.scrollLeft + box.clientWidth - 40) box.scrollLeft = x - box.clientWidth / 2; }
 }
 requestAnimationFrame(mirror);
@@ -441,7 +456,7 @@ async function letThemWork() {
   teller.end(result ? '' : 'Hindi natapos ang Live editor.');
   yours();
 }
-const AFTER = ['many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
+const AFTER = ['mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
 function yours() { // the project is in the hands of the owner
   running = null;
   rest();
@@ -624,7 +639,7 @@ document.addEventListener('keydown', (e) => {
     if (step && can && MOVES.has(chosen.lane) && chosen.lane !== 'clips') act = () => { place(ed, chosen.lane, chosen.id, 'move', step); choose(chosen.lane, chosen.id); };
     else if (step && can && chosen.lane === 'clips') act = () => { const { i } = spanOf(ed, 'clips', chosen.id); const to = i + Math.sign(step); if (to >= 0 && to < ed.clips.length) { place(ed, 'clips', chosen.id, 'move', 0, to); choose('clips', chosen.id); } };
   } else if (key === ' ') act = e.target.closest('button,a') && !e.target.closest('#time') ? null : () => press('play');
-  else act = { s: () => press('split'), d: double, delete: () => press('remove'), backspace: () => press('remove'), '+': () => zoom(1.6), '=': () => zoom(1.6), '-': () => zoom(1 / 1.6), home: () => ed.player.seek(0), end: () => ed.player.seek(Math.max(0, ed.player.duration - 0.05)) }[key];
+  else act = { s: () => press('split'), m: () => press('mark'), f: () => press('full'), d: double, delete: () => press('remove'), backspace: () => press('remove'), '+': () => zoom(1.6), '=': () => zoom(1.6), '-': () => zoom(1 / 1.6), home: () => ed.player.seek(0), end: () => ed.player.seek(Math.max(0, ed.player.duration - 0.05)) }[key];
   if (!act) return;
   e.preventDefault();
   act();
@@ -673,8 +688,9 @@ async function listen() { // one file at a time, while nothing else is going on
 const shapes = new WeakMap(); // buffer -> its shape
 function waveOf(lane, buffer, el, total) {
   if (!shapes.has(buffer)) shapes.set(buffer, peaksOf(buffer.getChannelData(0), buffer.sampleRate));
-  const long = lane === 'music' ? total : Math.min(total - ed.voice.start, buffer.duration);
-  if (long > 0) el.prepend(wave(shapes.get(buffer), 0, Math.min(long, buffer.duration), Math.min(long, buffer.duration) * scale, 16, '#0005'));
+  const from = lane === 'music' ? ed.song.from : 0;
+  const long = Math.min(total - (lane === 'music' ? ed.song : ed.voice).start, buffer.duration - from);
+  if (long > 0) { const shape = wave(shapes.get(buffer), from, from + long, long * scale, 16, '#0005'); shape.style.width = `${long * scale}px`; el.prepend(shape); }
 }
 
 /* ---------- the beat of the music ---------- */
@@ -684,7 +700,7 @@ async function findBeats() {
   const buffer = ed.music?.buffer;
   if (!buffer || running || beats?.buffer === buffer) return;
   beats = { buffer, list: [], gap: 0 };
-  const beat = await ed.beat().catch(() => null);
+  const beat = await ed.beatOfFile().catch(() => null);
   if (ed.music?.buffer !== buffer) return void findBeats();
   if (beat) { beats.gap = beat.period; beats.of = beat; }
   if (chosen?.lane === 'music') { chosen = null; renderTimeline(); await new Promise((r) => { setTimeout(r, 40); }); choose('music', 'music'); } else renderTimeline();
@@ -693,15 +709,17 @@ function showBeats(total) {
   if (beats && beats.buffer !== ed.music?.buffer) beats = null;
   if (ed.music && !beats && !running) setTimeout(findBeats, 300);
   if (!beats?.of) return;
-  beats.list = beatsOf(beats.of, beats.buffer.duration, total);
+  const { song } = ed;
+  const { first } = beatOnTime(beats.of, song);
+  const long = beats.buffer.duration - song.from;
+  beats.list = beatsOf({ period: beats.gap, first }, long, total, song.start);
   if (beats.gap * scale < 5) return; // too close to see
   const el = make('i', 'beats');
-  const long = beats.buffer.duration;
   el.style.backgroundImage = `repeating-linear-gradient(90deg,#fffd 0 1.5px,#0000 1.5px ${beats.gap * scale}px)`;
-  for (let from = 0; from < total; from += long) {
+  for (let from = 0; from < total - song.start && long > 0.5; from += long) {
     const part = el.cloneNode();
-    part.style.left = `${(from + beats.of.first) * scale}px`;
-    part.style.width = `${Math.max(0, Math.min(long, total - from) - beats.of.first) * scale}px`;
+    part.style.left = `${(from + first) * scale}px`;
+    part.style.width = `${Math.max(0, Math.min(long, total - song.start - from) - first) * scale}px`;
     rows.get('music').firstChild.append(part);
   }
 }
@@ -724,6 +742,78 @@ function beatTools() { // in the panel of the music
   el.append(make('strong', '', `Beat: ${Math.round(60 / beats.gap)} BPM`), label, go('Hatiin sa beat', cut(false)), go('Hatiin at i-zoom', cut(true)), go('Itapat ang text at tunog', (list) => { const n = pullToBeats(ed, list); say(n ? `${n} bahagi ang nakatapat na sa beat. Mababawi ito sa Undo.` : 'Walang malapit sa beat na kailangang ilipat.'); }));
   return el;
 }
+
+/* ---------- the mixer, marks and the full screen ---------- */
+
+const CHANNELS = [['volume', 'clips', 'Clips'], ['voiceVolume', 'voice', 'Narrator'], ['musicVolume', 'music', 'Musika'], ['sfxVolume', 'sounds', 'Tunog']];
+const bars = CHANNELS.map(([id, lane, name]) => {
+  const row = make('div', 'mix');
+  const label = make('label', '', name);
+  const value = make('output');
+  const slide = Object.assign(make('input'), { type: 'range', min: 0, max: 100, step: 1 });
+  const quiet = Object.assign(make('button', '', 'Mute'), { type: 'button' });
+  const level = make('i', 'meter');
+  quiet.setAttribute('aria-label', `Mute: ${name}`);
+  slide.addEventListener('input', () => { if (running) return; ed.set({ [id]: Number(slide.value) }); value.textContent = `${slide.value}%`; });
+  quiet.addEventListener('click', () => turn(lane));
+  label.append(value, slide);
+  row.append(label, quiet, level);
+  $('mixRows').append(row);
+  return { id, lane, value, slide, quiet, level };
+});
+const shows = ['captions', 'graphics', 'overlays'].map((lane) => { const b = Object.assign(make('button', '', lane === 'graphics' ? 'Text' : NAMES[lane]), { type: 'button' }); b.addEventListener('click', () => turn(lane)); $('mixShow').append(b); return [lane, b]; });
+function showMixer() {
+  for (const { id, lane, value, slide, quiet } of bars) {
+    if (document.activeElement !== slide) slide.value = ed.value(id);
+    value.textContent = `${ed.value(id)}%`;
+    quiet.setAttribute('aria-pressed', isOff(lane));
+  }
+  for (const [lane, b] of shows) b.setAttribute('aria-pressed', !isOff(lane));
+  for (const lane of Object.keys(LANE_CAN)) {
+    const row = rows.get(lane).parentElement;
+    row.classList.toggle('off', isOff(lane));
+    row.firstChild.setAttribute('aria-pressed', isOff(lane));
+    row.firstChild.setAttribute('aria-label', `${LANE_CAN[lane] === 'sound' ? 'Patayin ang tunog' : 'Itago'}: ${NAMES[lane]}`);
+  }
+}
+let still = true;
+function meter(playing) {
+  if (!$('mixer').open || (!playing && still)) return;
+  still = !playing;
+  const now = ed.meters();
+  bars.forEach(({ level }, i) => { level.style.transform = `scaleX(${now ? now[i] : 0})`; });
+}
+
+const pins = make('div', 'pins');
+$('lanes').append(pins);
+function showMarks() {
+  pins.replaceChildren(...(ed.rig.marks || []).map((m, i) => {
+    const pin = Object.assign(make('button', '', String(i + 1)), { type: 'button', tabIndex: -1 });
+    pin.style.left = `${xOf(m.start)}px`;
+    pin.setAttribute('aria-label', `Tanda ${i + 1}, ${clock(m.start)}`);
+    pin.addEventListener('click', (e) => { e.stopPropagation(); follow = false; ed.player.pause(); ed.player.seek(Math.min(m.start, ed.player.duration - 0.02)); });
+    return pin;
+  }));
+  $('lanes').classList.toggle('marked', pins.childElementCount > 0);
+}
+$('mark').addEventListener('click', () => {
+  if (running) return;
+  const { time, playing } = ed.player;
+  const marks = ed.rig.marks || [];
+  const here = !playing && marks.find((m) => Math.abs(m.start - time) < 0.12);
+  ed.tune({ marks: here ? marks.filter((m) => m !== here) : [...marks, { id: ed.newId(), start: time, end: time + 0.05 }].sort((a, b) => a.start - b.start) });
+  say(here ? 'Naalis ang tanda.' : 'May tanda na rito. Dumidikit dito ang hinihila mo.');
+});
+
+if (!document.fullscreenEnabled) $('full').remove();
+else $('full').addEventListener('click', () => $('view').requestFullscreen().catch((error) => { console.warn(error); say('Ayaw ng browser ang full screen.'); }));
+document.addEventListener('fullscreenchange', () => {
+  const on = document.fullscreenElement === $('view');
+  $('fullPlay').hidden = $('fullEnd').hidden = !on;
+  if (on) $('fullPlay').focus();
+});
+$('fullPlay').addEventListener('click', () => $('play').click());
+$('fullEnd').addEventListener('click', () => document.exitFullscreen());
 
 /* ---------- several parts at once ---------- */
 
@@ -1126,16 +1216,47 @@ function showHow() {
   }
   const times = Number(ed.value('exportSize')) / 1080;
   const size = ((Number(ed.value('quality')) * times ** 1.5 + 0.2) / 8) * ed.player.duration;
-  $('howSay').textContent = `Hanggang mga ${size < 10 ? size.toFixed(1) : Math.round(size)} MB.`;
+  const more = others().length;
+  for (const box of $('howMore').querySelectorAll('input')) box.parentElement.hidden = box.value === shapeNow();
+  $('howSay').textContent = `Hanggang mga ${size < 10 ? size.toFixed(1) : Math.round(size)} MB${more ? ` bawat isa, ${more + 1} video` : ''}.`;
 }
+// The shape of the video, also when it is the one of the file.
+function shapeNow() {
+  const { width, height } = ed.canvas;
+  return ['9:16', '1:1', '4:5', '16:9'].find((s) => { const [w, h] = s.split(':'); return Math.abs(width / height - w / h) < 0.01; }) || '';
+}
+const others = () => [...$('howMore').querySelectorAll('input:checked')].map((b) => b.value).filter((s) => s !== shapeNow());
+$('howMore').addEventListener('change', showHow);
+$('exportStop').addEventListener('click', () => { $('exportStop').disabled = stopped = true; desk.$('export').click(); });
+let stopped = false;
 for (const [mine, id] of HOW) $(mine).addEventListener('change', () => { if (!running) ed.set({ [id]: $(mine).value }); showHow(); });
 $('cleanVoice').addEventListener('click', () => busily('Nililinis ang boses', async () => { await desk.press('cleanSound'); listen(); say('Malinis na ang boses. Mababawi ito sa Undo.'); }));
 
 let film = null; // { video, name }
 $('export').addEventListener('click', () => busily('Ini-export ang video', async () => {
-  $('exportPart').hidden = false;
-  film = await desk.export((part) => { $('exportPart').value = part; say(`Ini-export ang video, ${Math.round(part * 100)}%`); });
-  const thumb = await desk.thumbnail();
+  const shape = ed.value('aspect');
+  const shapes = [shape, ...others()];
+  const films = [];
+  stopped = false;
+  $('exportStop').disabled = false;
+  $('exportPart').hidden = $('exportStop').hidden = false;
+  let thumb = null;
+  try {
+    for (const [i, now] of shapes.entries()) {
+      if (i) ed.set({ aspect: now });
+      try {
+        films.push(await desk.export((part) => { $('exportPart').value = (i + part) / shapes.length; say(`Ini-export ang video${shapes.length > 1 ? ` ${i + 1} sa ${shapes.length}` : ''}, ${Math.round(part * 100)}%`); }));
+      } catch (error) { if (!films.length) throw error; break; } // what is finished can still be saved
+      if (!i) thumb = await desk.thumbnail();
+      if (stopped) break;
+    }
+  } finally {
+    $('exportStop').hidden = true;
+    if (shapes.length > 1) ed.set({ aspect: shape });
+  }
+  [film] = films;
+  for (const a of $('doneMore').children) URL.revokeObjectURL(a.href);
+  $('doneMore').replaceChildren(...films.slice(1).map(({ video, name }, i) => Object.assign(make('a', 'button', `I-download ang ${shapes[i + 1]}`), { href: URL.createObjectURL(video), download: name.replace(/(\.\w+)$/, `-${shapes[i + 1].replace(':', 'x')}$1`) })));
   for (const id of ['getVideo', 'getThumb']) URL.revokeObjectURL($(id).href);
   $('doneVideo').src = $('getVideo').href = URL.createObjectURL(film.video);
   $('getVideo').download = film.name;

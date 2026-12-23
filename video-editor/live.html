@@ -65,7 +65,7 @@
     </section>
 
     <section id="stage" hidden aria-label="Live editor">
-      <div id="view"><canvas id="picture" role="img" aria-label="Preview ng video"></canvas></div>
+      <div id="view"><canvas id="picture" role="img" aria-label="Preview ng video"></canvas><button id="fullPlay" type="button" aria-label="I-play o i-pause" hidden></button><button id="fullEnd" type="button" hidden>Isara</button></div>
       <aside id="notes">
         <h2 id="now" role="status">Binubuksan ang video</h2>
         <section id="inspect" hidden aria-labelledby="inspectTitle">
@@ -90,10 +90,20 @@
             <label>Hugis <select id="howAspect"></select></label>
             <label>Linaw <select id="howSize"></select></label>
             <label>Laki ng file <select id="howQuality"></select></label>
+            <fieldset id="howMore"><legend>Isabay ang ibang hugis</legend>
+              <label class="check"><input type="checkbox" value="9:16"> 9:16, TikTok at Reels</label><label class="check"><input type="checkbox" value="1:1"> 1:1, parisukat</label>
+              <label class="check"><input type="checkbox" value="4:5"> 4:5, Facebook feed</label><label class="check"><input type="checkbox" value="16:9"> 16:9, YouTube</label>
+            </fieldset>
             <p id="howSay" role="status"></p>
             <button id="cleanVoice" type="button">Linisin ang boses sa video</button>
           </details>
           <progress id="exportPart" max="1" value="0" aria-label="Export" hidden></progress>
+          <button id="exportStop" type="button" hidden>Itigil ang export</button>
+          <details id="mixer"><summary>Mixer ng tunog at hanay</summary>
+            <div id="mixRows"></div>
+            <p>Ipakita sa video</p>
+            <div id="mixShow" class="actions"></div>
+          </details>
           <button id="again" type="button">Subukan ang ibang istilo</button>
           <form id="order">
             <label>Utusan ang mga bot <textarea id="wish" rows="2" maxlength="1000" placeholder="Hal. Lakihan ang captions at gawing suspense ang musika"></textarea></label>
@@ -167,6 +177,8 @@
         <button id="double" type="button" disabled>Doblehin</button>
         <button id="many" type="button" aria-pressed="false" hidden>Pumili ng marami</button>
         <span class="nearer"><button id="zoomOut" type="button" aria-label="Paliitin ang timeline">−</button><button id="zoomFit" type="button">Kasya</button><button id="zoomIn" type="button" aria-label="Palakihin ang timeline">+</button></span>
+        <button id="mark" type="button" hidden>Tanda</button>
+        <button id="full" type="button" hidden>Full screen</button>
         <button id="adder" type="button" hidden>Magdagdag</button>
         <button id="toKit" type="button" hidden>Mga gamit</button>
         <button id="toReader" type="button" hidden>Text</button>
@@ -203,6 +215,7 @@
       <h2 id="doneTitle">Tapos na ang video</h2>
       <video id="doneVideo" controls playsinline preload="metadata"></video>
       <a id="getVideo" class="button primary">I-download ang video</a>
+      <div id="doneMore" class="actions"></div>
       <div class="actions"><a id="getThumb" class="button">Thumbnail</a><button id="shareVideo" type="button" hidden>I-share</button><a class="button" href="./#bot=edit">Buksan sa Editor</a></div>
       <div id="postTo" class="actions" aria-label="I-post sa"></div>
       <p id="doneSay" role="status"></p>

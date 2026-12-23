@@ -281,7 +281,9 @@ export const onLive = (source, password, signal, work) => backstage(signal, asyn
       fresh();
       $('download').hidden = true;
       $('export').click();
-      await until(() => { onPart(Number($('progress').value) || 0); return !$('download').hidden && idle(page); });
+      const stopped = () => idle(page) && $('download').hidden && $('status').textContent.startsWith('Itinigil');
+      await until(() => { onPart(Number($('progress').value) || 0); return stopped() || (!$('download').hidden && idle(page)); });
+      if (stopped()) throw new Error('Itinigil ang export.');
       return { video: await take($('download')), name: $('download').download };
     },
     async post(to) {

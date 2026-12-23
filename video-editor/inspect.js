@@ -20,7 +20,7 @@ export function createInspector({ root, view, tell, swap, beat }) {
     if (!chosen) return '';
     const { lane, id } = chosen;
     const part = lane === 'clips' || lane === 'camera' ? ed.clips.find((c) => c.id === id) : lane === 'graphics' ? ed.texts[id] : lane === 'captions' ? [ed.captions[id] && textOf(ed.captions[id]), ed.styleId, ed.value('size'), ed.value('position'), ed.value('font'), ed.value('color'), ed.value('highlight')]
-      : lane === 'sounds' || lane === 'overlays' ? ed[lane].find((p) => p.id === id) : lane === 'music' ? [ed.music?.name, ed.value('musicVolume')] : null;
+      : lane === 'sounds' || lane === 'overlays' ? ed[lane].find((p) => p.id === id) : lane === 'music' ? [ed.music?.name, ed.value('musicVolume'), ed.rig.song, ed.value('duck')] : null;
     return part ? JSON.stringify([lane, id, part]) : '';
   };
 
@@ -231,7 +231,23 @@ export function createInspector({ root, view, tell, swap, beat }) {
       return [s.name, [range('Lakas', (s.volume ?? 1) * 100, [0, 200], percent, (v, last) => set({ volume: v / 100 }, last))], [button('Pakinggan', () => ed.hear(s.key))]];
     },
     music({ ed }) {
-      return [ed.music.name, [range('Lakas ng musika', ed.value('musicVolume'), [0, 100], percent, (v, last) => { ed.set({ musicVolume: v }); if (last) shown = stateOf(view()); }), beat()]];
+      return [ed.music.name, [range('Lakas ng musika', ed.value('musicVolume'), [0, 100], percent, (v, last) => { ed.set({ musicVolume: v }); if (last) shown = stateOf(view()); }),
+        ...(() => {
+          const total = ed.player.duration;
+          const long = ed.music.buffer.duration;
+          const { song } = ed;
+          const part = (label, key, most, step = 0.25) => range(label, song[key], [0, Math.max(step, most), step], seconds, (v, last) => { ed.tune({ song: { ...ed.rig.song, [key]: v } }, last); if (last) shown = stateOf(view()); });
+          return [
+            part('Simula sa loob ng kanta', 'from', Math.floor(long - 1), 0.1), part('Papasok sa video sa', 'start', Math.floor(total - 0.5), 0.1),
+            part('Unti-unting lakas', 'in', Math.min(8, total / 2)), part('Unti-unting hina', 'out', Math.min(8, total / 2)),
+            check('Hinaan kapag may nagsasalita', ed.value('duck'), (v) => { ed.set({ duck: v }); shown = stateOf(view()); }),
+          ];
+        })(), beat()], [button('Pinakamasiglang bahagi', () => {
+        const from = Math.round(ed.liveliest() * 10) / 10;
+        ed.tune({ song: { ...ed.rig.song, from } });
+        again();
+        tell(from ? `Magsisimula ang kanta sa ${from.toFixed(1)} segundo nito.` : 'Nasa simula na ang pinakamasigla.');
+      }), button('Pakinggan', () => ed.watch(ed.song.start, Math.min(6, ed.player.duration - ed.song.start)))]];
     },
   };
   PANELS.camera = PANELS.clips;

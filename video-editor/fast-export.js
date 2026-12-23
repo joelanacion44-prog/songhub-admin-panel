@@ -1,5 +1,6 @@
 import { duckPoints, fadesOf, lengthOf, startOf, totalOf } from './timeline.js';
 import { isOn } from './overlays.js';
+import { songFades, songOf, startSong } from './song.js';
 import { stretch } from './stretch.js';
 
 const RATE = 48000;
@@ -8,7 +9,7 @@ const MAX_SOURCE_SECONDS = 20 * 60; // decoded sound is kept in memory
 
 export class Unsupported extends Error {}
 
-async function renderSound({ clips, sources, voice, music, sounds, overlays, levels, talk }) {
+async function renderSound({ clips, sources, voice, music, song, sounds, overlays, levels, talk }) {
   const total = totalOf(clips);
   const context = new OfflineAudioContext(2, Math.ceil(total * RATE), RATE);
   const limiter = context.createDynamicsCompressor(); // same settings as the preview
@@ -76,18 +77,16 @@ async function renderSound({ clips, sources, voice, music, sounds, overlays, lev
     const duck = gain(1, gain(levels.musicVolume, limiter));
     for (const [time, value] of duckPoints(talk, 0)) duck.gain.linearRampToValueAtTime(value, Math.max(0, time));
     const fade = gain(1, duck);
-    fade.gain.setValueAtTime(1, Math.max(0, total - 1.5));
-    fade.gain.linearRampToValueAtTime(0, total);
-    const node = play(music.buffer, fade);
-    node.loop = true;
-    node.start();
+    const how = songOf(song, music.buffer.duration, total);
+    songFades(how, total, 0).forEach(([time, value], i) => { if (i) fade.gain.linearRampToValueAtTime(value, time); else fade.gain.setValueAtTime(value, time); });
+    startSong(play(music.buffer, fade), how, 0, 0);
   }
   return context.startRendering();
 }
 
 // Renders the timeline as fast as the device allows and returns an MP4 blob, or null when cancelled.
 // Throws Unsupported when this browser or one of the files needs the real-time export instead.
-export async function fastExport({ clips, sources, voice, music, sounds, overlays, levels, talk, canvas, paint, bitrate, onProgress, cancelled }) {
+export async function fastExport({ clips, sources, voice, music, song, sounds, overlays, levels, talk, canvas, paint, bitrate, onProgress, cancelled }) {
   if (!('VideoEncoder' in window) || !('VideoDecoder' in window)) throw new Unsupported('WebCodecs');
   const mb = await import('./vendor/mediabunny.js');
   const used = [...new Set([...clips, ...overlays].map((c) => c.src))].map((id) => [id, sources.get(id)]);
@@ -112,7 +111,7 @@ export async function fastExport({ clips, sources, voice, music, sounds, overlay
       if (!track || !await track.canDecode()) throw new Unsupported('source codec');
       sinks.set(id, { track, sink: new mb.CanvasSink(track, { poolSize: 2 }), first: await track.getFirstTimestamp() });
     }
-    const audio = await renderSound({ clips, sources, voice, music, sounds, overlays, levels, talk });
+    const audio = await renderSound({ clips, sources, voice, music, song, sounds, overlays, levels, talk });
     if (cancelled()) return null;
 
     const target = new mb.BufferTarget();

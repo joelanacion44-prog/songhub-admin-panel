@@ -79,9 +79,9 @@ export function doubleAll(ed, picks) {
 /* ---------- on the beat ---------- */
 
 // The beats of the whole video. The music starts again when it is shorter than the video.
-export function beatsOf({ period, first }, long, total) {
+export function beatsOf({ period, first }, long, total, start = 0) {
   const out = [];
-  for (let from = 0; from < total && long > 1; from += long) for (let t = first; t < long - 0.02 && from + t < total; t += period) out.push(from + t);
+  for (let from = start; from < total && long > 0.5; from += long) for (let t = first; t < long - 0.02 && from + t < total; t += period) out.push(from + t);
   return out;
 }
 export function splitOnBeats(ed, beats, split, zooms) {
