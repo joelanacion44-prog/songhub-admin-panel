@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="tl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#151417">
+  <title>Mag-record</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff7352'/%3E%3Cpath d='M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z' fill='%231d1a20'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="recorder">
+  <header>
+    <a class="home" href="./" aria-label="Home"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff7352"/><path d="M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z" fill="#1d1a20"/></svg></a>
+    <h1>Mag-record</h1>
+    <button class="menu" type="button" popovertarget="site"><span>Mag-record</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
+    <nav id="site" class="site" popover aria-label="Mga page">
+        <a href="./"><strong>Home</strong><small>Simula, at lahat ng gamit</small></a>
+        <a href="./#editor"><strong>Editor</strong><small>Ikaw ang mag-e-edit ng video</small></a>
+        <a href="projects.html"><strong>Mga project</strong><small>Lahat ng na-edit mo, naka-save dito</small></a>
+        <a href="live.html"><strong>Live editor</strong><small>Panoorin ang 9 na bot habang nag-e-edit</small></a>
+        <a href="record.html" aria-current="page"><strong>Mag-record</strong><small>Camera o screen, may binabasang script</small></a>
+        <a href="photo.html"><strong>Photo editor</strong><small>Mag-ayos ng larawan, gumawa ng thumbnail at collage</small></a>
+        <a href="office.html"><strong>Mga bot</strong><small>Opisina ng mga AI na gumagawa para sa iyo</small></a>
+        <a href="nodes.html"><strong>Nodes</strong><small>Pagkabitin ang mga hakbang ng video</small></a>
+        <a href="box.html"><strong>24/7</strong><small>Nag-e-edit kahit patay ang phone</small></a>
+        <a href="inbox.html"><strong>Inbox</strong><small>Sumasagot sa comment at chat, nagpo-post ng video at larawan</small></a>
+        <a href="security.html"><strong>Security</strong><small>Alarma, mga kandado at bantay sa phishing</small></a>
+        <a href="profile.html"><strong>Profile</strong><small>Account ng may-ari at pag-sign in</small></a>
+        <a href="settings.html"><strong>Settings</strong><small>Auto pilot, mga account at karaniwang ayos</small></a>
+        <a href="setup.html"><strong>Setup</strong><small>Phone, computer at mga koneksiyon</small></a>
+    </nav>
+  </header>
+  <main>
+    <section id="studio" aria-label="Kuha">
+      <video id="eye" muted playsinline autoplay></video>
+      <div id="blank"><p id="emptySay">Buksan ang camera para makita ang sarili mo.</p><button id="open" class="primary" type="button">Buksan ang camera</button></div>
+      <div id="prompter" aria-hidden="true" hidden><div id="roll"></div></div>
+      <strong id="count" aria-live="assertive" hidden></strong>
+      <p id="live" role="status" hidden></p>
+      <div id="keys" hidden>
+        <button id="turn" type="button">Ibang camera</button>
+        <button id="hold" type="button" hidden>I-pause</button>
+        <button id="shoot" class="primary" type="button">I-record</button>
+        <button id="shut" type="button">Isara ang camera</button>
+      </div>
+    </section>
+    <div id="side">
+      <fieldset id="modes"><legend>Ano ang ire-record?</legend>
+        <label class="check"><input type="radio" name="mode" value="camera" checked> Camera</label>
+        <label class="check"><input type="radio" name="mode" value="screen"> Screen</label>
+        <label class="check"><input type="radio" name="mode" value="both"> Screen, may camera sa sulok</label>
+        <p id="modeSay" class="hint" hidden></p>
+      </fieldset>
+      <section>
+        <h2>Babasahin mo</h2>
+        <label>Script <textarea id="script" rows="7" maxlength="6000" placeholder="Isulat o i-paste dito. Gagapang ito sa ibabaw ng camera habang nagre-record ka. Hindi ito kasama sa video."></textarea></label>
+        <p id="long" class="hint"></p>
+        <div class="row"><label>Bilis <input id="speed" type="range" min="60" max="220" step="5" value="125"></label><label>Laki ng text <input id="size" type="range" min="18" max="56" step="2" value="30"></label></div>
+        <button id="try" type="button">Subukan ang bilis</button>
+        <details><summary>Ipasulat sa AI</summary>
+          <label>Tungkol saan? <input id="topic" maxlength="300" placeholder="Hal. murang ulam para sa pamilya"></label>
+          <div class="row"><label>Haba <select id="seconds"><option value="30">30 segundo</option><option value="60">1 minuto</option><option value="90">1 at kalahating minuto</option></select></label><label>Wika <select id="to"><option value="tl">Tagalog</option><option value="en">English</option></select></label></div>
+          <button id="write" type="button">Isulat ang script</button>
+        </details>
+      </section>
+      <details id="setup"><summary>Camera, mic at linaw</summary>
+        <label>Mic <select id="mic"><option value="">Karaniwan</option></select></label>
+        <label id="camPart">Camera <select id="cam"><option value="">Karaniwan</option></select></label>
+        <label id="cornerPart" hidden>Puwesto ng camera <select id="corner"><option value="right">Kanan sa baba</option><option value="left">Kaliwa sa baba</option></select></label>
+        <label>Linaw <select id="sharp"><option value="1080">1080p</option><option value="720">720p, mas maliit na file</option></select></label>
+        <label>Bilang bago magsimula <select id="wait"><option value="3">3 segundo</option><option value="5">5 segundo</option><option value="10">10 segundo</option><option value="0">Agad</option></select></label>
+      </details>
+      <p id="note" role="alert"></p>
+      <section id="shelf" hidden>
+        <h2>Mga kuha</h2>
+        <p id="pickSay" class="hint">I-check ang gagamitin. Ang pagkakasunod dito ang pagkakasunod sa video.</p>
+        <ol id="takes"></ol>
+        <div class="actions"><button id="toBots" class="primary" type="button">I-edit ng 9 na bot</button><button id="toEditor" type="button">Buksan sa Editor</button></div>
+      </section>
+    </div>
+    <dialog id="passwordDialog" aria-labelledby="passwordTitle">
+      <form method="dialog">
+        <h2 id="passwordTitle">Password ng editor</h2>
+        <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+        <div class="actions"><button class="primary" value="ok">Ituloy</button><button value="cancel" formnovalidate>Kanselahin</button></div>
+      </form>
+    </dialog>
+  </main>
+  <script type="module" src="owner.js"></script>
+  <script type="module" src="record.js"></script>
+  <script type="module" src="alarm.js"></script>
+</body>
+</html>

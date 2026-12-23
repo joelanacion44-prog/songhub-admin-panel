@@ -3331,6 +3331,13 @@ async function openDesk() {
     if (photo) { await addFiles([photo]); store.erase('photoOut').catch(() => {}); }
     return undefined;
   }
+  if (location.hash === '#kuha') { // from the page that records
+    window.history.replaceState(null, '', location.pathname);
+    const takes = await store.read('recorded').catch(() => null);
+    await lastProject;
+    if (takes?.length) { await addFiles(takes); store.erase('recorded').catch(() => {}); }
+    return undefined;
+  }
   if (location.hash === '#editor') return openEditor();
   const { bot, task } = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
   if (!Object.hasOwn(DESKS, bot)) return;

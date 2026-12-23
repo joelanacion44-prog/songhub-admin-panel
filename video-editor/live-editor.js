@@ -71,6 +71,16 @@ if (location.hash === '#huling') { // from the page of projects
   history.replaceState(null, '', location.pathname);
   hasSaved.then((there) => { if (there) $('resume').click(); });
 }
+if (location.hash === '#kuha') { // from the page that records
+  history.replaceState(null, '', location.pathname);
+  store.read('recorded').then((takes) => {
+    if (!takes?.length) return;
+    files = takes;
+    saved = false;
+    showPicked();
+    store.erase('recorded').catch(() => {});
+  }, () => {});
+}
 document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => {
   e.preventDefault();
