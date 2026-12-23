@@ -417,13 +417,16 @@ function showBefore(on) {
   $('before').setAttribute('aria-pressed', on);
   $('before').textContent = on ? 'Dati' : 'Tingnan ang dati';
 }
-function mirror() {
+let mirrored = 0;
+function mirror(now) {
   requestAnimationFrame(mirror);
-  if (!ed) return;
+  if (!ed || now - mirrored < (ed.canvas.exporting ? 250 : 28)) return; // 30 pictures a second; an export needs the device for itself
+  mirrored = now;
   const from = ed.canvas.exporting || ed.canvas;
   const { canvas } = picture;
-  if (canvas.width !== from.width || canvas.height !== from.height) Object.assign(canvas, { width: from.width, height: from.height });
-  if (from.width && !(before && drawBefore())) picture.drawImage(from, 0, 0);
+  const { width, height } = ed.canvas; // an export can be 4K, the picture here stays as it is
+  if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+  if (from.width && !(before && drawBefore())) picture.drawImage(from, 0, 0, width, height);
   const { time, duration, playing } = ed.player;
   $('clock').textContent = `${clock(time)} / ${clock(duration)}`;
   $('play').textContent = playing ? '❚❚' : '▶';
@@ -1603,7 +1606,7 @@ $('order').addEventListener('submit', async (e) => {
 });
 
 // Shape, sharpness and size of the file; the choices are those of the editor itself.
-const HOW = [['howAspect', 'aspect'], ['howSize', 'exportSize'], ['howQuality', 'quality']];
+const HOW = [['howAspect', 'aspect'], ['howSize', 'exportSize'], ['howFps', 'exportFps'], ['howQuality', 'quality']];
 function showHow() {
   $('guideRow').hidden = !isUpright(ed.canvas);
   for (const [mine, id] of HOW) {
@@ -1663,7 +1666,7 @@ $('export').addEventListener('click', () => busily('Ini-export ang video', async
   $('shareVideo').hidden = !navigator.canShare?.({ files: [file] });
   $('shareVideo').onclick = () => navigator.share({ files: [file] }).catch(() => {});
   $('doneSay').textContent = '';
-  say('Tapos na ang export.');
+  say(`Tapos na ang export.${desk.$('status').textContent.split('I-download.')[1] || ''}`); // why it became smaller, if it did
   $('doneDialog').showModal();
 }));
 for (const [platform, name] of [['youtube', 'YouTube'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok']]) {

@@ -364,19 +364,23 @@ function sceneAt(time) {
   };
 }
 
-function draw() {
+const PREVIEW = 1000 / 30 - 5; // ms; 30 pictures a second, also on a screen that shows 60 or 120
+let painted = 0;
+function draw(now) {
   requestAnimationFrame(draw);
   if (!clips.length || stopFast) return; // leave the processor to a running fast export
   player.tick();
+  if (now - painted < PREVIEW) return;
+  painted = now;
   shownOverlays = overlayPlayer.update(isOff('overlays') ? [] : overlays, player.time, player.playing, audio && { context: audio.context, output: audio.volume });
   const media = player.frame();
   if (media) { // while a frame loads, the previous one stays on screen
     textSpots.length = 0;
-    const now = drawFrame(ctx, media, { ...sceneAt(player.time), spots: textSpots });
-    if (now !== current) {
+    const line = drawFrame(ctx, media, { ...sceneAt(player.time), spots: textSpots });
+    if (line !== current) {
       $('captions').children[current]?.classList.remove('now');
-      $('captions').children[now]?.classList.add('now');
-      current = now;
+      $('captions').children[line]?.classList.add('now');
+      current = line;
     }
   }
   $('seek').value = player.time;
@@ -3132,7 +3136,7 @@ function clearDownload() {
   $('upload').hidden = true;
 }
 
-function offerDownload(blob) {
+function offerDownload(blob, note = '') {
   const extension = blob.type.includes('mp4') ? 'mp4' : 'webm';
   const name = `${baseName()}-edited.${extension}`;
   downloadUrl = URL.createObjectURL(blob);
@@ -3145,13 +3149,32 @@ function offerDownload(blob) {
   $('upload').hidden = false;
   renderPipeline();
   $('download').scrollIntoView({ block: 'nearest' });
-  status('Tapos na ang export. Pindutin ang I-download.');
+  status(`Tapos na ang export. Pindutin ang I-download.${note}`);
 }
 
 function showProgress(part) {
   $('progress').value = part;
   status(`Ini-export… ${Math.round(part * 100)}%`);
 }
+
+// While a video is made a mark stays behind. When the page finds it later without a running export, the browser had to stop.
+const MARK = 'editor-exporting';
+const mark = (on) => { try { if (on) localStorage.setItem(MARK, '1'); else localStorage.removeItem(MARK); } catch { /* blocked */ } };
+let marked = false;
+addEventListener('pagehide', () => { if (marked) mark(false); }); // closed by a person
+navigator.locks?.request('editor-export', { ifAvailable: true }, (lock) => {
+  if (!lock || !localStorage.getItem(MARK)) return;
+  mark(false);
+  if (Number($('exportSize').value) <= 720) return;
+  $('exportSize').value = '720';
+  saveSettings();
+  document.documentElement.dataset.lighter = '1';
+  status('Naputol ang huling export, kaya ginawa kong 720p ang linaw para mas magaan. Mababago ito sa Export.');
+}).catch(() => {});
+const whileMarked = (work) => {
+  const run = async () => { mark(marked = true); try { return await work(); } finally { mark(marked = false); } };
+  return navigator.locks ? navigator.locks.request('editor-export', { mode: 'shared' }, run) : run();
+};
 
 // Returns true when the export was finished or cancelled, false when the real-time export is needed.
 async function exportFast() {
@@ -3163,15 +3186,17 @@ async function exportFast() {
   $('export').textContent = 'Itigil ang export';
   $('progress').hidden = false;
   $('progress').value = 0;
-  const surface = document.createElement('canvas'); // the preview keeps its own canvas
-  const times = Number($('exportSize').value) / 1080;
-  surface.width = Math.round((canvas.width * times) / 2) * 2;
-  surface.height = Math.round((canvas.height * times) / 2) * 2;
-  const surfaceCtx = surface.getContext('2d');
-  canvas.exporting = surface; // the bot office shows it while it is made
-  try {
-    lock = await navigator.wakeLock?.request('screen').catch(() => null);
-    const blob = await fastExport({
+  const size = Number($('exportSize').value);
+  const fps = Number($('exportFps').value) || 30;
+  const make = (short, gentle) => {
+    const surface = document.createElement('canvas'); // the preview keeps its own canvas
+    const times = short / 1080;
+    surface.width = Math.round((canvas.width * times) / 2) * 2;
+    surface.height = Math.round((canvas.height * times) / 2) * 2;
+    const surfaceCtx = surface.getContext('2d');
+    canvas.exporting = surface; // the bot office shows it while it is made
+    shown = -1;
+    return fastExport({
       clips,
       sources,
       voice,
@@ -3182,6 +3207,8 @@ async function exportFast() {
       talk: talking(),
       levels: Object.fromEntries(LEVELS.map((id) => [id, level(id)])),
       canvas: surface,
+      fps,
+      gentle,
       paint: (media, time, shown) => drawFrame(surfaceCtx, media, { ...sceneAt(time), overlays: shown }),
       bitrate: Math.round(Number($('quality').value) * 1e6 * times ** 1.5),
       cancelled: () => stop,
@@ -3190,7 +3217,20 @@ async function exportFast() {
         if (percent !== shown) showProgress((shown = percent) / 100);
       },
     });
-    if (blob) offerDownload(blob); else status('Itinigil ang export.');
+  };
+  try {
+    lock = await navigator.wakeLock?.request('screen').catch(() => null);
+    let blob;
+    let note = '';
+    try { blob = await whileMarked(() => make(size, false)); } catch (error) {
+      if (stop || (error instanceof Unsupported && error.message !== 'H.264')) throw error;
+      console.warn('Export again, lighter:', error);
+      const less = size > 720 ? 720 : 540;
+      status(`Hindi kinaya ang ${size}p. Inuulit sa ${less}p…`);
+      blob = await whileMarked(() => make(less, true));
+      note = ` Ginawang ${less}p dahil hindi kinaya ng device ang ${size}p.`;
+    }
+    if (blob) offerDownload(blob, note); else status('Itinigil ang export.');
     return true;
   } catch (error) {
     console.info('Fast export not available:', error);
@@ -3256,7 +3296,7 @@ $('export').addEventListener('click', async () => {
   const destination = audio.context.createMediaStreamDestination();
   audio.limiter.connect(destination);
   audio.speakers.gain.value = 0;
-  const stream = canvas.captureStream(30);
+  const stream = canvas.captureStream(Number($('exportFps').value) || 30);
   stream.addTrack(destination.stream.getAudioTracks()[0]);
   const type = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.640028,opus', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
     .find((t) => MediaRecorder.isTypeSupported(t));

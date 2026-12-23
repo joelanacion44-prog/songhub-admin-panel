@@ -2,14 +2,39 @@ import { duckPoints, fadesOf, lengthOf, startOf, totalOf } from './timeline.js';
 import { isOn } from './overlays.js';
 import { songFades, songOf, startSong } from './song.js';
 import { stretch } from './stretch.js';
+import { openDisk } from './disk.js';
 
 const RATE = 48000;
-const FPS = 30;
-const MAX_SOURCE_SECONDS = 20 * 60; // decoded sound is kept in memory
+const MAX_SECONDS = 20 * 60; // the sound of the whole video is kept in memory
+const BIG = { bytes: 60e6, seconds: 5 * 60 }; // of such a file only the sound that is used is read
+const BREATH = 40; // ms of work before the page may do something else
 
 export class Unsupported extends Error {}
 
-async function renderSound({ clips, sources, voice, music, song, sounds, overlays, levels, talk }) {
+const breathe = () => new Promise((resolve) => { // not a timer: those are slow in a tab that is not shown
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => { port1.close(); resolve(); };
+  port2.postMessage(0);
+});
+
+// The sound between two moments of a large file, or null when there is none.
+async function soundBetween(mb, context, input, from, to) {
+  const track = await input.getPrimaryAudioTrack();
+  if (!track || !await track.canDecode()) return null;
+  let piece = null;
+  for await (const { buffer, timestamp } of new mb.AudioBufferSink(track).buffers(Math.max(0, from), to)) {
+    piece ??= context.createBuffer(Math.min(2, buffer.numberOfChannels), Math.max(1, Math.ceil((to - from) * buffer.sampleRate)), buffer.sampleRate);
+    const at = Math.round((timestamp - from) * piece.sampleRate);
+    if (at >= piece.length) continue;
+    for (let c = 0; c < piece.numberOfChannels; c++) {
+      const data = buffer.getChannelData(Math.min(c, buffer.numberOfChannels - 1));
+      piece.copyToChannel(at < 0 ? data.subarray(Math.min(data.length, -at)) : data, c, Math.max(0, at));
+    }
+  }
+  return piece;
+}
+
+async function renderSound({ mb, inputs, clips, sources, voice, music, song, sounds, overlays, levels, talk }) {
   const total = totalOf(clips);
   const context = new OfflineAudioContext(2, Math.ceil(total * RATE), RATE);
   const limiter = context.createDynamicsCompressor(); // same settings as the preview
@@ -32,13 +57,16 @@ async function renderSound({ clips, sources, voice, music, song, sounds, overlay
 
   const channel = gain(levels.volume, limiter);
   const decoded = new Map();
+  const isBig = (id) => { const { file, duration } = sources.get(id); return inputs.has(id) && (file.size > BIG.bytes || duration > BIG.seconds); };
   for (const [i, clip] of clips.entries()) {
     if (clip.kind === 'image' || clip.volume === 0 || levels.volume === 0) continue;
-    if (!decoded.has(clip.src)) {
+    const big = isBig(clip.src);
+    if (!big && !decoded.has(clip.src)) {
       const bytes = await sources.get(clip.src).file.arrayBuffer();
       decoded.set(clip.src, await context.decodeAudioData(bytes).catch(() => null)); // null: no sound
     }
-    const buffer = decoded.get(clip.src);
+    const buffer = big ? await soundBetween(mb, context, inputs.get(clip.src), clip.in, clip.out) : decoded.get(clip.src);
+    const begin = big ? 0 : clip.in; // where the clip starts in that sound
     if (!buffer) continue;
     const output = gain(clip.volume, channel);
     const [fadeIn, fadeOut] = fadesOf(clip);
@@ -53,19 +81,24 @@ async function renderSound({ clips, sources, voice, music, song, sounds, overlay
       output.gain.linearRampToValueAtTime(0, end);
     }
     if (clip.speed === 1) {
-      play(buffer, output).start(startOf(clips, i), clip.in, clip.out - clip.in);
+      play(buffer, output).start(startOf(clips, i), begin, clip.out - clip.in);
       continue;
     }
     const parts = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)
-      .subarray(Math.round(clip.in * RATE), Math.round(clip.out * RATE)));
+      .subarray(Math.round(begin * buffer.sampleRate), Math.round((begin + clip.out - clip.in) * buffer.sampleRate)));
     if (!parts[0].length) continue;
-    const changed = stretch(parts, clip.speed, RATE);
-    const piece = context.createBuffer(changed.length, changed[0].length, RATE);
+    const changed = stretch(parts, clip.speed, buffer.sampleRate);
+    const piece = context.createBuffer(changed.length, changed[0].length, buffer.sampleRate);
     changed.forEach((data, c) => piece.copyToChannel(data, c));
     play(piece, output).start(startOf(clips, i));
   }
   for (const o of overlays) {
     if (o.kind === 'image' || !o.volume || o.start >= total || levels.volume === 0) continue;
+    if (isBig(o.src)) {
+      const part = await soundBetween(mb, context, inputs.get(o.src), o.in, o.in + Math.min(o.end, total) - o.start);
+      if (part) play(part, gain(o.volume, channel)).start(o.start);
+      continue;
+    }
     if (!decoded.has(o.src)) decoded.set(o.src, await context.decodeAudioData(await sources.get(o.src).file.arrayBuffer()).catch(() => null));
     const buffer = decoded.get(o.src);
     if (buffer) play(buffer, gain(o.volume, channel)).start(o.start, o.in, o.end - o.start);
@@ -86,40 +119,52 @@ async function renderSound({ clips, sources, voice, music, song, sounds, overlay
 
 // Renders the timeline as fast as the device allows and returns an MP4 blob, or null when cancelled.
 // Throws Unsupported when this browser or one of the files needs the real-time export instead.
-export async function fastExport({ clips, sources, voice, music, song, sounds, overlays, levels, talk, canvas, paint, bitrate, onProgress, cancelled }) {
+export async function fastExport({ clips, sources, voice, music, song, sounds, overlays, levels, talk, canvas, paint, bitrate, fps: FPS = 30, gentle = false, onProgress, cancelled }) { // gentle: without the video chip, which some devices share badly
   if (!('VideoEncoder' in window) || !('VideoDecoder' in window)) throw new Unsupported('WebCodecs');
   const mb = await import('./vendor/mediabunny.js');
   const used = [...new Set([...clips, ...overlays].map((c) => c.src))].map((id) => [id, sources.get(id)]);
-  const seconds = used.reduce((n, [, s]) => n + (s.kind === 'video' ? s.duration : 0), 0);
-  if (seconds > MAX_SOURCE_SECONDS) throw new Unsupported('too long');
+  const total = totalOf(clips);
+  if (total > MAX_SECONDS) throw new Unsupported('too long');
   const { width, height } = canvas;
-  if (!await mb.canEncodeVideo('avc', { width, height, bitrate })) throw new Unsupported('H.264');
+  const how = gentle && await mb.canEncodeVideo('avc', { width, height, bitrate, hardwareAcceleration: 'prefer-software' }) ? { hardwareAcceleration: 'prefer-software' } : {};
+  if (!await mb.canEncodeVideo('avc', { width, height, bitrate, ...how })) throw new Unsupported('H.264');
   const sound = { numberOfChannels: 2, sampleRate: RATE, bitrate: 192000 };
   const audioCodec = await mb.canEncodeAudio('aac', sound) ? 'aac' : 'opus';
   if (audioCodec === 'opus' && !await mb.canEncodeAudio('opus', sound)) throw new Unsupported('audio');
 
-  const inputs = [];
+  const inputs = new Map();
   const layers = []; // overlay videos: { o, frames, last }
   let output = null;
+  let disk = null;
+  let kept = false;
   try {
+    // A picture much larger than the video needs (4K from a phone) is made smaller while it is read.
+    const smaller = (id) => {
+      const { w, h } = sources.get(id);
+      const turned = [...clips, ...overlays].some((c) => c.src === id && (c.rotate || 0) % 180);
+      const part = Math.max(width / w, height / h, ...(turned ? [height / w, width / h] : [])) * 1.25; // some room to zoom in
+      return part < 0.8 ? { width: Math.round((w * part) / 2) * 2, height: Math.round((h * part) / 2) * 2, fit: 'fill' } : {};
+    };
     const sinks = new Map();
     for (const [id, source] of used) {
       if (source.kind === 'image') continue;
       const input = new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(new Blob([source.file])) });
-      inputs.push(input);
+      inputs.set(id, input);
       const track = await input.getPrimaryVideoTrack().catch(() => null);
       if (!track || !await track.canDecode()) throw new Unsupported('source codec');
-      sinks.set(id, { track, sink: new mb.CanvasSink(track, { poolSize: 2 }), first: await track.getFirstTimestamp() });
+      sinks.set(id, { track, sink: new mb.CanvasSink(track, { poolSize: 2, ...smaller(id) }), first: await track.getFirstTimestamp() });
     }
-    const audio = await renderSound({ clips, sources, voice, music, song, sounds, overlays, levels, talk });
+    const audio = await renderSound({ mb, inputs, clips, sources, voice, music, song, sounds, overlays, levels, talk });
     if (cancelled()) return null;
 
-    const target = new mb.BufferTarget();
-    output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target });
-    const video = new mb.CanvasSource(canvas, { codec: 'avc', bitrate });
+    const frames = Math.max(1, Math.round(total * FPS));
+    disk = await openDisk((total * (bitrate + sound.bitrate)) / 8);
+    const target = disk ? new mb.StreamTarget(disk.stream, { chunked: true, chunkSize: 4 * 2 ** 20 }) : new mb.BufferTarget();
+    output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: disk ? 'reserve' : 'in-memory' }), target });
+    const video = new mb.CanvasSource(canvas, { codec: 'avc', bitrate, ...how });
     const track = new mb.AudioBufferSource({ codec: audioCodec, bitrate: sound.bitrate });
-    output.addVideoTrack(video, { frameRate: FPS });
-    output.addAudioTrack(track);
+    output.addVideoTrack(video, { frameRate: FPS, maximumPacketCount: frames + 10 });
+    output.addAudioTrack(track, { maximumPacketCount: Math.ceil(audio.length / 900) + 100 }); // one packet holds at least 960 samples
     await output.start();
 
     // Video and sound are added in step, so the file never has to hold back one of them.
@@ -134,7 +179,6 @@ export async function fastExport({ clips, sources, voice, music, song, sounds, o
       }
     };
 
-    const frames = Math.max(1, Math.round(totalOf(clips) * FPS));
     for (const o of overlays) {
       if (o.kind === 'image') { layers.push({ o, picture: sources.get(o.src) }); continue; }
       const { track: from, first } = sinks.get(o.src);
@@ -142,7 +186,7 @@ export async function fastExport({ clips, sources, voice, music, song, sounds, o
       for (let k = 0; k < frames; k++) {
         if (isOn(o, k / FPS)) wanted.push(Math.max(first, Math.min(sources.get(o.src).duration - 0.001, o.in + k / FPS - o.start)));
       }
-      layers.push({ o, frames: new mb.CanvasSink(from, { poolSize: 2 }).canvasesAtTimestamps(wanted), last: null });
+      layers.push({ o, frames: new mb.CanvasSink(from, { poolSize: 2, ...smaller(o.src) }).canvasesAtTimestamps(wanted), last: null });
     }
     const overlaysAt = async (time) => {
       const shown = [];
@@ -160,6 +204,7 @@ export async function fastExport({ clips, sources, voice, music, song, sounds, o
       return shown;
     };
     let n = 0;
+    let rested = performance.now();
     for (const [i, clip] of clips.entries()) {
       const start = startOf(clips, i);
       const end = start + lengthOf(clip);
@@ -183,6 +228,7 @@ export async function fastExport({ clips, sources, voice, music, song, sounds, o
         await video.add(time, 1 / FPS);
         await addSoundUntil(time + 1);
         onProgress((time * FPS + 1) / frames);
+        if (performance.now() - rested > BREATH) { await breathe(); rested = performance.now(); }
       };
       if (clip.kind === 'image') {
         for (const time of times) {
@@ -205,10 +251,14 @@ export async function fastExport({ clips, sources, voice, music, song, sounds, o
     await addSoundUntil(Infinity);
     await output.finalize();
     output = null;
-    return new Blob([target.buffer], { type: 'video/mp4' });
+    if (!disk) return new Blob([target.buffer], { type: 'video/mp4' });
+    const file = await disk.done();
+    kept = true;
+    return file.slice(0, file.size, 'video/mp4');
   } finally {
     for (const layer of layers) await layer.frames?.return().catch(() => {});
     if (output && output.state !== 'finalized') await output.cancel().catch(() => {});
-    for (const input of inputs) input.dispose();
+    for (const input of inputs.values()) input.dispose();
+    if (disk && !kept) { await disk.stream.abort().catch(() => {}); await disk.drop(); }
   }
 }
