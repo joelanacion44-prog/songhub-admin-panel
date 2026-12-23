@@ -1,11 +1,14 @@
 import { captionAt } from './captions.js';
 import { cutOut } from './cutout.js';
 import { drawExtra } from './effects.js';
+import { drawCover, isCover } from './cover.js';
 import { moved } from './glide.js';
+import { carry } from './pin.js';
+import { drawTone, toned } from './tone.js';
 import { drawGraphic, isGraphic } from './graphics.js';
 import { fontOf } from './styles.js';
 import { LOOKS_MORE } from './looks.js';
-import { boxOf } from './overlays.js';
+import { boxOf, SQUARE } from './overlays.js';
 import { poseAt } from './timeline.js';
 import { drawTransition, TRANSITIONS } from './transitions.js';
 
@@ -351,7 +354,8 @@ const POLYGONS = {
   star: star(5, 0.45),
 };
 
-export function maskPath(ctx, shape, w, h, size) {
+export function maskPath(ctx, ...how) { tracePath(ctx, ...how); ctx.fill(); }
+function tracePath(ctx, shape, w, h, size) {
   const r = (Math.min(w, h) / 2) * size;
   ctx.beginPath();
   if (shape === 'circle') ctx.arc(0, 0, r, 0, 7);
@@ -369,7 +373,6 @@ export function maskPath(ctx, shape, w, h, size) {
     (POLYGONS[shape] || POLYGONS.diamond).forEach(([x, y], i) => (i ? ctx.lineTo(x * r, y * r) : ctx.moveTo(x * r, y * r)));
     ctx.closePath();
   }
-  ctx.fill();
 }
 
 // The person, with a line around it like a paper sticker when the clip asks for one.
@@ -445,6 +448,21 @@ function drawMedia(ctx, m, s) {
 const endings = new WeakMap(); // drawing context -> { id, canvas }: the last picture of the clip that is ending
 const incoming = surface();
 
+// The covers of this moment as [what was given, where it is now]. In a video of another shape the footage lies elsewhere, and the cover with it.
+function coversOf({ canvas }, m, s) {
+  const frame = canvas.width / canvas.height;
+  return s.texts.filter((t) => isCover(t) && s.time >= t.start && s.time < t.end).map((given) => {
+    const t = moved(given, s.time);
+    if (!t.frame || Math.abs(t.frame - frame) < 0.005) return [given, t];
+    const { clip } = m;
+    const pose = poseAt(clip, clip.in + m.elapsed * clip.speed);
+    pose.zoom *= m.zoom;
+    return [given, { ...t, ...carry(t, m, { clip, pose, frame: t.frame }, { clip, pose, frame }) }];
+  });
+}
+// Hides on the footage itself, before a transition moves it or an effect copies it. What only shows something better is drawn once, at the end.
+function hide(ctx, m, s) { for (const [, t] of coversOf(ctx, m, s)) if (!['light', 'lens'].includes(t.mode)) drawCover(ctx, t); }
+
 function drawFootage(ctx, m, s) {
   const { width, height } = ctx.canvas;
   const name = m.clip.transition || s.transition;
@@ -452,23 +470,29 @@ function drawFootage(ctx, m, s) {
   const before = endings.get(ctx);
   const p = m.elapsed / length;
   const known = name === 'mix' || Object.hasOwn(TRANSITIONS, name);
-  if (known && !m.first && p < 1 && before?.id === m.previous && before.canvas.width === width && before.canvas.height === height) {
+  if (known && !m.first && p < 1 && before?.id === m.previous && sameCovers(before.covers, s.texts.filter(isCover)) && before.canvas.width === width && before.canvas.height === height) {
     incoming.canvas.width = width;
     incoming.canvas.height = height;
     drawMedia(incoming, m, s);
+    if (toned(m.clip)) drawTone(incoming, m.clip);
+    hide(incoming, m, s);
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, width, height);
     drawTransition(ctx, name, before.canvas, incoming.canvas, Math.max(0, p), m.index);
   } else {
     drawMedia(ctx, m, s);
+    if (toned(m.clip)) drawTone(ctx, m.clip);
+    hide(ctx, m, s);
   }
 }
 
-function rememberEnding(ctx, m) {
+const sameCovers = (a, b) => a.length === b.length && a.every((t, i) => t === b[i]);
+function rememberEnding(ctx, m, s) {
   if (m.last || m.left > 0.2) return;
   let entry = endings.get(ctx);
   if (!entry) endings.set(ctx, entry = { canvas: document.createElement('canvas') });
   entry.id = m.clip.id;
+  entry.covers = s.texts.filter(isCover);
   entry.canvas.width = ctx.canvas.width;
   entry.canvas.height = ctx.canvas.height;
   entry.canvas.getContext('2d').drawImage(ctx.canvas, 0, 0);
@@ -492,14 +516,21 @@ function drawOverlay(ctx, given, time) {
   }
   const shape = () => {
     ctx.beginPath();
-    if (o.shape === 'circle') ctx.arc(0, 0, bw / 2, 0, 7);
+    if (SQUARE.has(o.shape)) tracePath(ctx, o.shape, bw, bw, 1);
     else if (o.shape === 'rounded' && ctx.roundRect) ctx.roundRect(-bw / 2, -bh / 2, bw, bh, Math.min(bw, bh) * 0.12);
     else ctx.rect(-bw / 2, -bh / 2, bw, bh);
   };
+  if (o.shadow) { // of the shape itself, or of what is left after the cut-out
+    ctx.save();
+    Object.assign(ctx, { shadowColor: 'rgba(0,0,0,.65)', shadowBlur: width * 0.035, shadowOffsetY: width * 0.012 });
+    if (o.cut && o.cut !== 'none') ctx.drawImage(el, -bw / 2, -bh / 2, bw, bh); else { shape(); ctx.fillStyle = '#000000'; ctx.fill(); }
+    ctx.restore();
+  }
   ctx.save();
   if (o.shape !== 'none' || o.tall) { shape(); ctx.clip(); }
+  if (o.flip) ctx.scale(-1, 1);
   // A circle or a split screen shows the middle of the picture; the other shapes show all of it.
-  const scale = o.shape === 'circle' || o.tall ? Math.max(bw / o.w, bh / o.h) : bw / o.w;
+  const scale = SQUARE.has(o.shape) || o.tall ? Math.max(bw / o.w, bh / o.h) : bw / o.w;
   ctx.drawImage(el, (-o.w * scale) / 2, (-o.h * scale) / 2, o.w * scale, o.h * scale);
   ctx.restore();
   if (o.border) {
@@ -633,6 +664,15 @@ function drawBehind(ctx, m, s, texts, filter) {
   layer.canvas.height = ctx.canvas.height;
   const pose = poseAt(clip, clip.in + m.elapsed * clip.speed);
   figure(layer, person, m, clip.fit !== 'blur', { ...pose, zoom: pose.zoom * m.zoom });
+  if (toned(clip)) { // only on the person
+    mask.canvas.width = layer.canvas.width;
+    mask.canvas.height = layer.canvas.height;
+    mask.drawImage(layer.canvas, 0, 0);
+    drawTone(layer, clip);
+    layer.globalCompositeOperation = 'destination-in';
+    layer.drawImage(mask.canvas, 0, 0);
+    layer.globalCompositeOperation = 'source-over';
+  }
   ctx.save();
   ctx.globalAlpha = pose.opacity;
   if (filter) ctx.filter = filter;
@@ -676,17 +716,17 @@ export function drawFrame(ctx, media, s) {
     whole.canvas.width = width;
     whole.canvas.height = height;
     drawFootage(whole, media, s);
-    rememberEnding(whole, media);
+    rememberEnding(whole, media, s);
     ctx.filter = filter;
     ctx.drawImage(whole.canvas, 0, 0);
     ctx.filter = 'none';
   } else {
     drawFootage(ctx, media, s);
-    rememberEnding(ctx, media);
+    rememberEnding(ctx, media, s);
   }
-  const texts = s.texts.filter((t) => t.text.trim() && s.time >= t.start && s.time < t.end);
+  const texts = s.texts.filter((t) => !isCover(t) && t.text.trim() && s.time >= t.start && s.time < t.end);
   const behind = texts.filter((t) => t.behind);
-  if (behind.length) drawBehind(ctx, media, s, behind, filter);
+  if (behind.length) { drawBehind(ctx, media, s, behind, filter); hide(ctx, media, s); }
   if (media.clip.fx === 'echo' || s.effect === 'echo') drawEcho(ctx, s.time);
   if (media.clip.fx === 'glitch') drawGlitch(ctx, s.time, true);
   drawExtra(ctx, media.clip.fx, s.time);
@@ -695,10 +735,14 @@ export function drawFrame(ctx, media, s) {
   const main = s.overlays?.find((o) => o.main)?.main;
   if (main) splitScreen(ctx, main);
   for (const o of s.overlays || []) drawOverlay(ctx, o, s.time);
+  for (const [given, t] of coversOf(ctx, media, s)) {
+    const spot = drawCover(ctx, t); // on a line of its own: an export has no spots
+    s.spots?.push({ t: given, angle: t.angle || 0, ...spot });
+  }
 
   const base = Math.min(width, height);
-  const ending = s.outroText.trim() && s.time >= s.total - s.outroSeconds;
-  if (ending) {
+  const outro = s.outroText.trim() && s.time >= s.total - s.outroSeconds;
+  if (outro) {
     const alpha = Math.min(1, (s.time - (s.total - s.outroSeconds)) / 0.3);
     ctx.globalAlpha = alpha * 0.7;
     ctx.fillStyle = '#0c0a12';
@@ -750,7 +794,7 @@ export function drawFrame(ctx, media, s) {
 // Draws a cover: the picture of the clip, darker towards the bottom, with a few large words.
 export function drawThumbnail(ctx, media, s, text) {
   const { width, height } = ctx.canvas;
-  drawFrame(ctx, media, { ...s, captions: [], texts: [], overlays: [], introText: '', outroText: '', handle: '', logo: null, effect: 'none', transition: 'none', bar: 'none' });
+  drawFrame(ctx, media, { ...s, captions: [], texts: s.texts.filter(isCover), overlays: [], introText: '', outroText: '', handle: '', logo: null, effect: 'none', transition: 'none', bar: 'none' });
   if (!text.trim()) return;
   ctx.save();
   const shade = ctx.createLinearGradient(0, height * 0.45, 0, height);

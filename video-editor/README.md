@@ -30,6 +30,10 @@ Website para i-edit ang maiikling video:
 - **Mixer** ng Live editor: lakas, mute at metro ng apat na tunog; itago ang captions, text o larawan (pindutin din ang pangalan ng hanay sa timeline)
 - **Parte ng kanta** (`song.js`): kung saan magsisimula ang kanta, kailan papasok sa video, unti-unting lakas at hina, at paghahanap ng pinakamasiglang bahagi
 - **Tanda** sa timeline (M), **Full screen** (F), **export sa ilang hugis nang sabay**, at pagtigil ng export
+- **Takip** para sa mukha, numero o plaka: palabuin, mosaic, isang kulay, spotlight o palakihin; nakakabit sa video kahit putulin, i-zoom o ibahin ang hugis (`cover.js`, `pin.js`)
+- **Sundan ang nasa ilalim**: sinusundan ng takip, text o larawan ang gumagalaw na bagay sa isang clip (`track.js`)
+- **Timpla ng kulay** (teal at orange at iba pa), madilim na gilid, at **pagtugma ng kulay** ng isang clip sa iba (`tone.js`)
+- Larawan sa ibabaw: puso, bituin at iba pang hugis, handang puwesto, anino, kulay ng gilid at pagbaligtad
 - **Captions**: hanapin at palitan, bilang ng salita kada caption, magbukas ng SRT/VTT at mag-save ng SRT
 - **I-edit gamit ang text** (`reader.js`): kapag binura ang mga salita, napuputol din ang bahaging iyon ng video; hinahanap nito ang "uhm" at mga salitang nadoble
 - **Mga project** (`projects.html`, `projects.js`): kusang itinatabi ang luma bago magsimula ng bago; puwedeng palitan ng pangalan, kopyahin, burahin, at i-download bilang `.videoproject` para buksan sa ibang device

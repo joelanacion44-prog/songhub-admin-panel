@@ -4,7 +4,7 @@ import { boxOf, hit } from './overlays.js';
 import { locate, poseAt, withKey } from './timeline.js';
 
 const clamp = (v, from, to) => Math.min(to, Math.max(from, v));
-const LIMITS = { graphics: [3, 40], overlays: [5, 150], clips: [0.2, 3] };
+const LIMITS = { covers: [4, 120], graphics: [3, 40], overlays: [5, 150], clips: [0.2, 3] };
 
 // canvas: the picture; home: the box around it; view(): { ed, busy, chosen }; choose(lane, id); edit(): puts the cursor in the words; done(text)
 export function createGrab({ canvas, home, view, choose, edit, done }) {
@@ -93,7 +93,7 @@ export function createGrab({ canvas, home, view, choose, edit, done }) {
     if (!held.moved && Math.hypot(now[0][0] - at[0][0], now[0][1] - at[0][1]) * fit < 4) return;
     held.moved = true;
     const next = { ...from };
-    const [least, most] = LIMITS[lane];
+    const [least, most] = LIMITS[lane === 'graphics' && ed.texts[id]?.kind === 'cover' ? 'covers' : lane];
     if (held.corner) {
       const [cx, cy] = [(from.x / 100) * canvas.width, (from.y / 100) * canvas.height];
       next.size = clamp(from.size * (Math.hypot(now[0][0] - cx, now[0][1] - cy) / Math.max(8, Math.hypot(at[0][0] - cx, at[0][1] - cy))), least, most);

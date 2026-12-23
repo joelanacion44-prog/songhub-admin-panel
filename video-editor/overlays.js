@@ -4,6 +4,8 @@
 
 import { moved } from './glide.js';
 
+// Shapes that show the middle of the picture, as high as wide.
+export const SQUARE = new Set(['circle', 'square', 'heart', 'star', 'hexagon', 'diamond']);
 export const isOn = (o, time) => time >= o.start && time < o.end;
 
 // Keeps a <video> for every overlay that is on screen or about to be, in step with the timeline.
@@ -67,7 +69,7 @@ export class OverlayPlayer {
 // Corners of an overlay on a canvas of this size, before turning it.
 export function boxOf(o, width, height, w, h) {
   const bw = (width * o.size) / 100;
-  const bh = o.tall ? (height * o.tall) / 100 : o.shape === 'circle' ? bw : (bw * h) / w;
+  const bh = o.tall ? (height * o.tall) / 100 : SQUARE.has(o.shape) ? bw : (bw * h) / w;
   return { cx: (width * o.x) / 100, cy: (height * o.y) / 100, bw, bh };
 }
 

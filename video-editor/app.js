@@ -27,6 +27,8 @@ import { changeVoice, VOICE_EFFECTS } from './voicefx.js';
 import { followClip, shiftFor } from './follow.js';
 import { beepOver, evenLoudness, resound, starred, swearWords } from './resound.js';
 import { partsOf, shortsFrom } from './shorts.js';
+import { carryAll, stick, sticks } from './pin.js';
+import { isCover } from './cover.js';
 import { changed as altered, moved } from './glide.js';
 import { beatOnTime, liveliest, songFades, songOf, startSong } from './song.js';
 import { duckPoints, freezeAt, keepFades, lengthOf, locate, poseAt, RAMP_NAMES, rampClip, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf, withKey } from './timeline.js';
@@ -329,7 +331,7 @@ function sceneAt(time) {
   return {
     overlays: shownOverlays,
     captions: isOff('captions') ? [] : captions,
-    texts: isOff('graphics') ? [] : texts,
+    texts: isOff('graphics') ? texts.filter(isCover) : texts, // what is covered stays covered
     look: styleOf(style),
     time,
     total: player.duration,
@@ -517,12 +519,15 @@ function showPose(clip) {
   }
 }
 
+// What only lies on top keeps its time with the footage; a cover also keeps every place, and a copy of the footage gets a copy of it.
+const withFootage = (old, next, parts, made) => parts.flatMap((p) => (sticks(p) ? stick(old, next, [p], { made, newId }) : remapTexts(old, next, [p])));
+
 // Every timeline edit goes through here, so captions always follow the footage.
 function setClips(next, time = player.time, more = {}) { // more: { texts, sounds, overlays } that come along with the new clips
   if (captionsFrom === 'video') captions = remap(clips, next, captions);
-  texts = remapTexts(clips, next, texts);
+  texts = withFootage(clips, next, texts, more.made);
   sounds = remapTexts(clips, next, sounds);
-  overlays = remapTexts(clips, next, overlays).map(clampOverlay);
+  overlays = withFootage(clips, next, overlays, more.made).map(clampOverlay);
   if (more.texts) texts = [...texts, ...more.texts];
   if (more.sounds) sounds = [...sounds, ...more.sounds].sort((a, b) => a.start - b.start);
   if (more.overlays) overlays = [...overlays, ...more.overlays];
@@ -609,7 +614,7 @@ $('freeze').addEventListener('click', () => {
     const still = { ...clip, ...poseAt(clip, source), id: newId(), src, kind: 'image', in: 0, out: 2, speed: 1, still: true, transition: 'none' };
     delete still.keys;
     const next = freezeAt(clips, time, still, newId());
-    setClips(next, startOf(next, next.indexOf(still)) + 0.001);
+    setClips(next, startOf(next, next.indexOf(still)) + 0.001, { made: { [still.id]: { at: time, rate: 0 } } });
     status('Na-freeze ang larawan nang 2 segundo.');
   });
 });
@@ -628,7 +633,8 @@ $('reverse').addEventListener('click', () => {
     sources.set(src, source);
     await keep(`src:${src}`, file);
     const keys = clip.keys?.map((k) => ({ ...k, t: clip.out - k.t })).reverse();
-    setClips(replaceClip(index, { ...clip, id: newId(), src, in: 0, out: Math.min(source.duration, clip.out - clip.in), ...(keys && { keys }) }), start + 0.001);
+    const id = newId();
+    setClips(replaceClip(index, { ...clip, id, src, in: 0, out: Math.min(source.duration, clip.out - clip.in), ...(keys && { keys }) }), start + 0.001, { made: { [id]: { at: start + lengthOf(clip) - 0.001, rate: -1 } } });
     status('Pabaliktad na ang clip.');
   });
 });
@@ -972,7 +978,16 @@ $('bleep').addEventListener('click', () => working(bleep));
 /* ---------- history ---------- */
 
 // Remembers the previous version for undo, then redraws and saves.
+// Covers stay on what they hide when a clip is zoomed or moved, or the video gets another shape.
+function settle() {
+  if (![...texts, ...overlays].some(sticks)) return;
+  resizeCanvas();
+  const before = snapshot ? JSON.parse(snapshot).clips : clips;
+  const sizeOf = (src) => sources.get(src);
+  [texts, overlays] = [texts, overlays].map((parts) => carryAll(before, clips, parts, sizeOf, canvas.width / canvas.height));
+}
 function commit() {
+  settle();
   const next = JSON.stringify({ clips, captions, captionsFrom, texts, sounds, overlays, passed, rig });
   if (next !== snapshot) {
     if (snapshot) history.push(snapshot);
@@ -2089,7 +2104,7 @@ function renderTexts() {
     }
     const text = label(t.kind ? 'Text, isang bahagi bawat linya' : 'Text', area || words);
     const kind = document.createElement('select');
-    kind.append(new Option('Karaniwang text', ''), ...GRAPHICS.map(([value, name]) => new Option(name, value)));
+    kind.append(new Option('Karaniwang text', ''), ...GRAPHICS.map(([value, name]) => new Option(name, value)), ...(isCover(t) ? [new Option('Takip', 'cover')] : []));
     kind.value = t.kind || '';
     kind.setAttribute('aria-label', `Anyo ng text ${i + 1}`);
     kind.addEventListener('change', () => {
@@ -3329,7 +3344,7 @@ window.studio = {
     ({ clips, captions, texts, sounds, overlays } = { clips, captions, texts, sounds, overlays, ...values });
     if (values.clips) player.clips = clips;
   },
-  commit,
+  commit, settle,
   openFile: overlaySource,
   // Another file in the place of a clip. What lies on top stays; only the words that were spoken in the old one go.
   swapClip(id, fresh) {
@@ -3338,9 +3353,9 @@ window.studio = {
     const end = start + lengthOf(clips[index]);
     const cut = replaceClip(index, { ...clips[index], out: clips[index].in + lengthOf(fresh) * clips[index].speed });
     if (captionsFrom === 'video') captions = remap(clips, cut, captions.map((c) => c.filter((w) => w.end <= start + 0.01 || w.start >= end - 0.01)).filter((c) => c.length));
-    texts = remapTexts(clips, cut, texts);
+    texts = withFootage(clips, cut, texts);
     sounds = remapTexts(clips, cut, sounds);
-    overlays = remapTexts(clips, cut, overlays).map(clampOverlay);
+    overlays = withFootage(clips, cut, overlays).map(clampOverlay);
     clips = replaceClip(index, fresh);
     player.setClips(clips, start + 0.001);
     commit();

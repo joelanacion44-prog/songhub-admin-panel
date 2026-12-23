@@ -1,19 +1,22 @@
 // The settings of what is chosen on the timeline of the Live editor.
 import { setText, textOf } from './captions.js';
 import { changed, glide, GLIDES, LOOKS, moved, pointAt, withoutPoint, withPoint } from './glide.js';
+import { COVER_SHAPES, COVERS } from './cover.js';
+import { TONES } from './tone.js';
 import { GRAPHICS } from './graphics.js';
 import { designs, loadFont, palettes } from './styles.js';
 import { lengthOf, locate, poseAt, startOf, withKey } from './timeline.js';
 
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
-const SHAPES = [['none', 'Buo'], ['rounded', 'Bilugang kanto'], ['circle', 'Bilog']];
+const SHAPES = [['none', 'Buo'], ['rounded', 'Bilugang kanto'], ['circle', 'Bilog'], ['square', 'Parisukat'], ['heart', 'Puso'], ['star', 'Bituin'], ['hexagon', 'Heksagono'], ['diamond', 'Diyamante']];
+const PLACES = [['', 'Pumili'], ['50,50,100', 'Buong lapad'], ['50,50,60', 'Gitna'], ['25,20,40', 'Itaas, kaliwa'], ['75,20,40', 'Itaas, kanan'], ['25,80,40', 'Ibaba, kaliwa'], ['75,80,40', 'Ibaba, kanan'], ['50,20,70', 'Itaas, gitna'], ['50,80,70', 'Ibaba, gitna']];
 const ENTRANCES = [['pop', 'Biglang litaw'], ['fade', 'Dahan-dahan'], ['slide', 'Dudulas'], ['none', 'Wala']];
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 const percent = (v) => `${Math.round(v)}%`;
 const seconds = (v) => `${Number(v.toFixed(1))}s`;
 
 // root: the panel; view(): { ed, desk, chosen, busy }; tell(text); swap(id): asks for another file for a clip
-export function createInspector({ root, view, tell, swap, beat }) {
+export function createInspector({ root, view, tell, swap, beat, track, match }) {
   const $ = (id) => root.querySelector(`#${id}`);
   let shown = ''; // what the fields were made for
   const stateOf = ({ ed, chosen }) => {
@@ -72,7 +75,7 @@ export function createInspector({ root, view, tell, swap, beat }) {
   };
 
   const again = () => { shown = ''; show(); };
-  const COLOURS = ['look', 'light', 'contrast', 'color', 'warm'];
+  const COLOURS = ['look', 'light', 'contrast', 'color', 'warm', 'tone', 'tonePower', 'edge'];
   // The points of movement. times: when they are on the timeline; here: there is one at this moment.
   function points(times, here, add, drop) {
     const el = make('div', 'points wide');
@@ -146,6 +149,10 @@ export function createInspector({ root, view, tell, swap, beat }) {
           () => set((c) => { const keys = c.keys.filter((k) => !near(k, c)); return { ...(!keys.length && poseAt(c, sourceNow(c))), keys }; }, true)),
         select('Filter', clip.look || 'none', optionsOf(desk, 'look'), (v) => set({ look: v }, true)),
         tone('Liwanag', 'light', 50, 150, 100), tone('Contrast', 'contrast', 50, 150, 100), tone('Kulay', 'color', 0, 200, 100), tone('Init', 'warm', -100, 100, 0),
+        select('Timpla ng kulay', clip.tone || 'none', TONES.map(([v, name]) => [v, name]), (v) => { set({ tone: v }, true); again(); }),
+        ...(clip.tone && clip.tone !== 'none' ? [range('Tapang ng timpla', clip.tonePower ?? 60, [0, 100], percent, (v, last) => set({ tonePower: v }, last))] : []),
+        range('Madilim na gilid', clip.edge || 0, [0, 100], percent, (v, last) => set({ edge: v }, last)),
+        ...(ed.clips.length > 1 ? [select('Itugma ang kulay sa', '', [['', 'Pumili ng clip'], ...ed.clips.flatMap((c, i) => (c.id === id ? [] : [[c.id, `Clip ${i + 1}`]]))], (v) => { if (v) match(id, v); })] : []),
         ...(film ? [
           range('Unti-unting lakas', clip.fadeIn || 0, [0, 5, 0.25], seconds, (v, last) => set({ fadeIn: v }, last)),
           range('Unti-unting hina', clip.fadeOut || 0, [0, 5, 0.25], seconds, (v, last) => set({ fadeOut: v }, last)),
@@ -156,7 +163,7 @@ export function createInspector({ root, view, tell, swap, beat }) {
         ed.put({ clips: ed.clips.map((c) => ({ ...c, ...Object.fromEntries(COLOURS.map((k) => [k, from[k]])) })) });
         tell('Pare-pareho na ang kulay ng lahat ng clip.');
       })] : []), button('Ibalik sa dati', () => {
-        set({ zoom: 1, x: 0, y: 0, angle: 0, opacity: 1, look: 'none', light: 100, contrast: 100, color: 100, warm: 0, keys: [], fadeIn: 0, fadeOut: 0, ...(film && { volume: 1 }) }, true);
+        set({ zoom: 1, x: 0, y: 0, angle: 0, opacity: 1, look: 'none', light: 100, contrast: 100, color: 100, warm: 0, tone: 'none', edge: 0, keys: [], fadeIn: 0, fadeOut: 0, ...(film && { volume: 1 }) }, true);
         shown = '';
         show();
       })]];
@@ -166,6 +173,21 @@ export function createInspector({ root, view, tell, swap, beat }) {
       const given = ed.texts[i];
       const t = moved(given, Math.max(given.start, ed.player.time));
       const set = change('texts', (_, n) => n === i);
+      if (t.kind === 'cover') {
+        const { mode } = t;
+        return ['Takip', [
+          select('Uri', mode, COVERS, (v) => { set({ mode: v, ...(v === 'lens' && t.color === '#000000' && { color: '#ffffff' }) }, true); again(); }),
+          select('Hugis', t.shape, COVER_SHAPES, (v) => set({ shape: v }, true)),
+          range('Lapad', t.size, [4, 120], percent, (v, last) => set({ size: v }, last)),
+          range('Taas', (t.tall || 1) * 100, [15, 300], percent, (v, last) => set({ tall: v / 100 }, last)),
+          range('Kaliwa o kanan', t.x, [0, 100], percent, (v, last) => set({ x: v }, last)),
+          range('Taas o baba', t.y, [0, 100], percent, (v, last) => set({ y: v }, last)),
+          ...(mode === 'solid' ? [] : [range('Tapang', t.power ?? 70, [0, 100], percent, (v, last) => set({ power: v }, last))]),
+          range('Ikot', Math.round(t.angle || 0), [-180, 180], (v) => `${v}°`, (v, last) => set({ angle: v }, last)),
+          ...(['solid', 'lens'].includes(mode) ? [color('Kulay', t.color || '#000000', (v, last) => set({ color: v }, last))] : []),
+          ...partPoints(given, set),
+        ], [button('Sundan ang nasa ilalim', () => track('graphics', id))]];
+      }
       const words = Object.assign(make('textarea'), { value: t.text, rows: Math.min(4, t.text.split('\n').length + (t.kind ? 0 : 1)), maxLength: 400, id: 'inspectWords' });
       words.addEventListener('input', () => { if (words.value.trim()) set({ text: words.value }, false); });
       words.addEventListener('change', () => { if (words.value.trim()) set({ text: words.value }, true); else words.value = view().ed.texts[i].text; });
@@ -185,7 +207,7 @@ export function createInspector({ root, view, tell, swap, beat }) {
           color('Kulay sa likod', t.backColor || '#140a20', (v, last) => set({ back: true, backColor: v }, last)),
         ]),
         check('Nasa likod ng tao (AI)', t.behind, (v) => set({ behind: v }, true)),
-      ]];
+      ], [button('Sundan ang nasa ilalim', () => track('graphics', id))]];
     },
     captions({ ed, desk }, id) {
       const i = Number(id);
@@ -223,7 +245,13 @@ export function createInspector({ root, view, tell, swap, beat }) {
         ...(o.kind === 'video' ? [range('Lakas ng tunog', o.volume * 100, [0, 100], percent, (v, last) => set({ volume: v / 100 }, last))] : []),
         ...(o.tall ? [] : [select('Hugis', o.shape, SHAPES, (v) => set({ shape: v }, true)), select('Paglabas', o.enter, ENTRANCES, (v) => { set({ enter: v }, true); ed.watch(o.start, Math.min(1.5, o.end - o.start)); })]),
         check('May gilid', o.border, (v) => set({ border: v }, true)),
-      ], ed.overlays.at(-1) === given ? [] : [button('Ilagay sa pinakaibabaw', () => { ed.put({ overlays: [...ed.overlays.filter((p) => p !== ed.overlays.find((q) => q.id === id)), ed.overlays.find((q) => q.id === id)] }); tell('Nasa pinakaibabaw na.'); })]];
+        color('Kulay ng gilid', o.borderColor || '#ffffff', (v, last) => set({ border: true, borderColor: v }, last)),
+        ...(o.tall ? [] : [
+          select('Puwesto', '', PLACES, (v) => { if (!v) return; const [x, y, size] = v.split(',').map(Number); set({ x, y, size }, true); again(); }),
+          check('May anino', o.shadow, (v) => set({ shadow: v }, true)),
+        ]),
+        check('Baligtarin, kaliwa at kanan', o.flip, (v) => set({ flip: v }, true)),
+      ], [...(o.tall ? [] : [button('Sundan ang nasa ilalim', () => track('overlays', id))]), ...(ed.overlays.at(-1) === given ? [] : [button('Ilagay sa pinakaibabaw', () => { ed.put({ overlays: [...ed.overlays.filter((p) => p !== ed.overlays.find((q) => q.id === id)), ed.overlays.find((q) => q.id === id)] }); tell('Nasa pinakaibabaw na.'); })])]];
     },
     sounds({ ed }, id) {
       const s = ed.sounds.find((p) => p.id === id);

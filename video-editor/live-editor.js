@@ -21,6 +21,9 @@ import { makeRoom } from './projects.js';
 import { openPublish } from './publish.js';
 import { createReader } from './reader.js';
 import { RECIPES } from './recipes.js';
+import { moved } from './glide.js';
+import { createTracker, greyOf, thin } from './track.js';
+import { lookOf, matchTo } from './tone.js';
 import { beatOnTime } from './song.js';
 import * as store from './store.js';
 import { onLive } from './studio.js';
@@ -320,8 +323,8 @@ function renderTimeline() {
     rows.get('graphics').replaceChildren(...texts.map((t, i) => bar('graphics', t.start, t.end, t.text.split('\n').join(' '), i, t.behind ? 'behind' : '')));
     rows.get('overlays').replaceChildren(...overlays.map((o) => bar('overlays', o.start, o.end, ed.sources.get(o.src).name, o.id)));
     marks(rows.get('clips'), clips.map((c) => (c.keys || []).filter((k) => k.t >= c.in && k.t <= c.out).map((k) => (k.t - c.in) / c.speed)));
-    marks(rows.get('graphics'), texts.map((t) => (t.keys || []).map((k) => k.t)));
-    marks(rows.get('overlays'), overlays.map((o) => (o.keys || []).map((k) => k.t)));
+    marks(rows.get('graphics'), texts.map((t) => (t.keys || []).filter((k) => !k.line).map((k) => k.t)));
+    marks(rows.get('overlays'), overlays.map((o) => (o.keys || []).filter((k) => !k.line).map((k) => k.t)));
     rows.get('captions').replaceChildren(...captions.map((c, i) => bar('captions', c[0].start, c.at(-1).end, textOf(c), i)));
     const look = [EFFECTS[ed.value('effect')], ed.value('filter') !== 'none' && 'Filter', ed.value('brightness') !== '100' && 'Liwanag'].filter(Boolean).join(', ');
     from = 0;
@@ -537,6 +540,7 @@ $('play').addEventListener('click', async () => {
   return undefined;
 });
 function choose(lane, id) {
+  if (lane) ed.settle(); // the video may have another shape now
   chosen = lane ? { lane, id } : null;
   if (many && lane) many = null; // one part has its own panel
   $('remove').disabled = !chosen || Boolean(running) || ['effects', 'camera'].includes(lane) && id === 'all';
@@ -650,7 +654,7 @@ document.addEventListener('keydown', (e) => {
 let swapping = null; // the clip that gets another file
 const inspector = createInspector({
   root: $('inspect'), tell: say, view: () => ({ ed, desk, chosen, busy: Boolean(running) }),
-  beat: beatTools,
+  beat: beatTools, track: followThing, match: matchClip,
   swap(id) { swapping = id; askFile('swap'); },
 });
 $('inspectClose').addEventListener('click', () => choose(null));
@@ -741,6 +745,79 @@ function beatTools() { // in the panel of the music
   };
   el.append(make('strong', '', `Beat: ${Math.round(60 / beats.gap)} BPM`), label, go('Hatiin sa beat', cut(false)), go('Hatiin at i-zoom', cut(true)), go('Itapat ang text at tunog', (list) => { const n = pullToBeats(ed, list); say(n ? `${n} bahagi ang nakatapat na sa beat. Mababawi ito sa Undo.` : 'Walang malapit sa beat na kailangang ilipat.'); }));
   return el;
+}
+
+/* ---------- following something, and clips that look alike ---------- */
+
+// The picture of the video alone at a time, small, as pixels. clip: other settings for the clip.
+const BARE = { captions: [], texts: [], overlays: [], introText: '', outroText: '', handle: '', logo: null, effect: 'none', bar: 'none', filter: 'none', brightness: 100, contrast: 100, saturate: 100, transition: 'none' };
+const sheet = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+function bare(media, time, clip, short) {
+  const { width, height } = ed.canvas;
+  const times = short / Math.min(width, height);
+  Object.assign(sheet.canvas, { width: Math.round(width * times), height: Math.round(height * times) });
+  drawFrame(sheet, { ...media, clip }, { ...ed.sceneAt(time), ...BARE });
+  return sheet.getImageData(0, 0, sheet.canvas.width, sheet.canvas.height);
+}
+async function followThing(lane, id) {
+  const part = lane === 'graphics' ? ed.texts[id] : ed.overlays.find((o) => o.id === id);
+  const now = ed.player.time;
+  if (now < part.start || now >= part.end) return void say('Ilipat muna ang linya kung saan nakikita ang susundan.');
+  const { clip, start } = underLine();
+  if (clip.kind === 'image') return void say('Larawan ito, kaya walang gumagalaw na susundan. Lakihan na lang ang takip kung dahan-dahang lumalapit ang larawan.');
+  const [from, to] = [Math.max(part.start, start), Math.min(part.end, start + lengthOf(clip)) - 0.02];
+  const step = Math.max(0.1, (to - from) / 300);
+  await busily('Hinahanap ang susundan', async () => {
+    const { canvas } = ed;
+    const here = moved(part, now);
+    const spot = lane === 'graphics' ? ed.spots.find((s) => s.t === part) : null;
+    const points = new Map([[now, { t: now - part.start, x: here.x ?? 50, y: here.y, size: here.size, angle: here.angle || 0, opacity: here.opacity ?? 1, line: true }]]);
+    let [seen, lost] = [0, 0];
+    await ed.withPictures(async (mediaAt) => {
+      const picture = async (time) => greyOf(bare(await mediaAt(time), time, clip, 180));
+      const first = await picture(now);
+      const times = first.width / canvas.width;
+      const cover = part.kind === 'cover';
+      const w = Math.min(first.width * 0.5, Math.max(14, (cover || lane === 'overlays' ? (here.size / 100) * canvas.width : spot?.wide || 200) * times));
+      const h = Math.min(first.height * 0.4, Math.max(14, cover ? w * (part.tall || 1) : lane === 'overlays' ? w : (spot?.high || 100) * times));
+      const box = { x: ((here.x ?? 50) / 100) * first.width, y: (here.y / 100) * first.height, w, h };
+      if (createTracker(first, box).flat) throw new Error('Walang matandaang hugis sa ilalim nito. Ilagay ito sa bagay na may malinaw na gilid o kulay.');
+      const all = Math.max(1, Math.round((to - from) / step));
+      for (const way of [1, -1]) {
+        const tracker = createTracker(first, box);
+        for (let time = now + way * step; way > 0 ? time <= to : time >= from; time += way * step) {
+          const at = tracker.follow(await picture(time));
+          seen++;
+          if (at.sure < 0.5) lost++;
+          points.set(time, { ...points.get(now), t: time - part.start, x: (at.x / first.width) * 100, y: (at.y / first.height) * 100, size: cover ? here.size * at.size : here.size });
+          say(`Sinusundan, ${Math.min(99, Math.round((seen / all) * 100))}%`);
+        }
+      }
+    });
+    const keys = thin([...points.values()].sort((a, b) => a.t - b.t), { x: 0.4, y: 0.4, size: 0.5 });
+    const kind = lane === 'graphics' ? 'texts' : 'overlays';
+    ed.put({ [kind]: ed[kind].map((p, i) => ((lane === 'graphics' ? i === Number(id) : p.id === id) ? { ...p, keys } : p)) });
+    ed.player.seek(now);
+    say(lost > seen * 0.15 ? 'Nasundan, pero may bahaging nawala ito. Panoorin, tapos hilahin sa tama kung saan lumihis.' : 'Nasundan. Panoorin muna nang buo bago i-post.');
+    if (part.end > to + 0.1 || part.start < from - 0.05) say('Nasundan sa clip na ito. Lampas sa clip ang bahagi, kaya maglagay ng bago sa ibang clip.');
+  });
+  choose(lane, id);
+}
+async function matchClip(id, to) {
+  await busily('Itinutugma ang kulay', async () => {
+    const [mine, other] = [id, to].map((i) => ed.clips.find((c) => c.id === i));
+    const middle = (c) => startOf(ed.clips, ed.clips.indexOf(c)) + lengthOf(c) / 2;
+    let values = null;
+    await ed.withPictures(async (mediaAt) => {
+      const goal = lookOf(bare(await mediaAt(middle(other)), middle(other), other, 120));
+      const media = await mediaAt(middle(mine));
+      const same = { look: other.look, tone: other.tone, tonePower: other.tonePower, edge: other.edge };
+      values = { ...same, ...matchTo(goal, (v) => bare(media, middle(mine), { ...mine, ...same, ...v }, 120), { light: 100, contrast: 100, color: 100, warm: 0 }) };
+    });
+    ed.put({ clips: ed.clips.map((c) => (c.id === id ? { ...c, ...values } : c)) });
+    say('Naitugma ang kulay. Mababawi ito sa Undo.');
+  });
+  choose('clips', id);
 }
 
 /* ---------- the mixer, marks and the full screen ---------- */
@@ -956,6 +1033,14 @@ $('adder').addEventListener('click', () => { if (running) return; ed.player.paus
 $('addDialog').addEventListener('click', (e) => {
   const what = e.target.closest('[data-add]')?.dataset.add;
   if (!what) return;
+  if (what === 'cover') {
+    $('addDialog').close();
+    const { index, start } = underLine();
+    ed.put({ texts: [...ed.texts, { kind: 'cover', text: 'Takip', mode: 'blur', shape: 'oval', start, end: start + lengthOf(ed.clips[index]), x: 50, y: 35, size: 34, tall: 1.2, power: 70, color: '#000000' }] });
+    choose('graphics', String(ed.texts.length - 1));
+    say('Hilahin ang takip sa dapat itago. Kung gumagalaw iyon, pindutin ang Sundan.');
+    return;
+  }
   if (what !== 'text') { askFile(what); return; }
   $('addDialog').close();
   const start = Math.min(ed.player.time, Math.max(0, ed.player.duration - 1));

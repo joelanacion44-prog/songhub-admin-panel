@@ -14,13 +14,13 @@ export function moved(part, time) {
   if (next < 0) return { ...part, ...some(keys.at(-1)) };
   const [a, b] = [some(keys[next - 1]), some(keys[next])];
   const p = (at - keys[next - 1].t) / (keys[next].t - keys[next - 1].t);
-  const e = p * p * (3 - 2 * p);
+  const e = keys[next].line ? p : p * p * (3 - 2 * p); // line: one of many points that follow something
   return { ...part, ...Object.fromEntries(MOVING.map((k) => [k, a[k] + (b[k] - a[k]) * e])) };
 }
 export const pointAt = (part, time) => part.keys?.find((k) => Math.abs(k.t - (time - part.start)) <= NEAR);
 export function withPoint(part, time) {
   const t = Math.max(0, time - part.start);
-  return { ...part, keys: [...(part.keys || []).filter((k) => Math.abs(k.t - t) > NEAR), { t, ...some(moved(part, time)) }].sort((a, b) => a.t - b.t) };
+  return { ...part, keys: [...(part.keys || []).filter((k) => Math.abs(k.t - t) > NEAR), { t, ...some(moved(part, time)), ...(part.keys?.some((k) => k.line) && { line: true }) }].sort((a, b) => a.t - b.t) };
 }
 // Without the last point the part stays the way it looks now.
 export function withoutPoint(part, time) {
@@ -33,7 +33,7 @@ export function changed(part, values, time) {
   if (!part.keys?.length || !moving.length) return { ...part, ...values };
   const made = withPoint({ ...part, ...values }, time);
   const point = pointAt(made, Math.max(time, part.start));
-  return { ...part, ...Object.fromEntries(Object.entries(values).filter(([k]) => !MOVING.includes(k))), keys: made.keys.map((k) => (k === point ? { ...some(moved(part, time)), ...Object.fromEntries(moving), t: k.t } : k)) };
+  return { ...part, ...Object.fromEntries(Object.entries(values).filter(([k]) => !MOVING.includes(k))), keys: made.keys.map((k) => (k === point ? { ...some(moved(part, time)), ...Object.fromEntries(moving), t: k.t, ...(k.line && { line: true }) } : k)) };
 }
 export const shiftPoints = (part, by) => (part.keys?.length ? { keys: part.keys.map((k) => ({ ...k, t: k.t - by })) } : {});
 
