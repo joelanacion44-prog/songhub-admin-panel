@@ -1,4 +1,5 @@
 // The timeline of the Live editor by hand: drag to move, pull an edge to shorten or lengthen, zoom, copy and paste. The project changes when the finger lets go.
+import { shiftPoints } from './glide.js';
 import { lengthOf, startOf, totalOf } from './timeline.js';
 
 const SHORTEST = 0.2;
@@ -63,9 +64,9 @@ export function place(ed, lane, id, how, by, over = null) {
     const rate = (end - start) / (span.end - span.start);
     const at = (t) => start + (t - span.start) * rate;
     ed.put({ captions: ed.captions.map((c, i) => (i === Number(id) ? c.map((w) => ({ ...w, start: at(w.start), end: at(w.end) })) : c)) });
-  } else if (lane === 'graphics') ed.put({ texts: ed.texts.map((t, i) => (i === Number(id) ? { ...t, start, end } : t)) });
+  } else if (lane === 'graphics') ed.put({ texts: ed.texts.map((t, i) => (i === Number(id) ? { ...t, start, end, ...(how === 'left' && shiftPoints(t, start - span.start)) } : t)) });
   else if (lane === 'sounds') ed.put({ sounds: ed.sounds.map((s) => (s.id === id ? { ...s, start, end: start + (s.end - s.start) } : s)) });
-  else ed.put({ overlays: ed.overlays.map((o) => (o.id === id ? { ...o, start, end, ...(how === 'left' && o.kind === 'video' && { in: Math.max(0, (o.in || 0) + start - span.start) }) } : o)) });
+  else ed.put({ overlays: ed.overlays.map((o) => (o.id === id ? { ...o, start, end, ...(how === 'left' && shiftPoints(o, start - span.start)), ...(how === 'left' && o.kind === 'video' && { in: Math.max(0, (o.in || 0) + start - span.start) }) } : o)) });
   return id;
 }
 // Where a dragged clip would land, by the time under the pointer.

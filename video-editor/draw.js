@@ -1,6 +1,7 @@
 import { captionAt } from './captions.js';
 import { cutOut } from './cutout.js';
 import { drawExtra } from './effects.js';
+import { moved } from './glide.js';
 import { drawGraphic, isGraphic } from './graphics.js';
 import { fontOf } from './styles.js';
 import { LOOKS_MORE } from './looks.js';
@@ -186,10 +187,20 @@ const ENTER = {
 };
 
 // Draws one timed text with its own way of appearing.
-function drawText(ctx, s, t) {
+function drawText(ctx, s, given) {
+  const t = moved(given, s.time);
+  const tilt = ((t.angle || 0) * Math.PI) / 180;
   if (isGraphic(t.kind)) {
+    ctx.save();
+    if (tilt) {
+      const [x, y] = [((t.x ?? 50) / 100) * ctx.canvas.width, (t.y / 100) * ctx.canvas.height];
+      ctx.translate(x, y);
+      ctx.rotate(tilt);
+      ctx.translate(-x, -y);
+    }
     const spot = drawGraphic(ctx, s, t);
-    s.spots?.push({ t, ...spot });
+    ctx.restore();
+    s.spots?.push({ t: given, angle: t.angle || 0, ...spot });
     return;
   }
   const { width, height } = ctx.canvas;
@@ -220,12 +231,12 @@ function drawText(ctx, s, t) {
   }
   ctx.save();
   ctx.translate(width / 2 + dx + (((t.x ?? 50) - 50) / 100) * width, y + dy);
-  ctx.rotate(turn);
+  ctx.rotate(turn + tilt);
   ctx.scale(grow, grow);
   ctx.translate(-width / 2, -y);
   const [wide, high] = drawBlock(ctx, t.font ? { ...s, font: t.font } : s, text, size, y, alpha, t.color, t.back ? t.backColor || INK : null, t.text);
   ctx.restore();
-  s.spots?.push({ t, x: ((t.x ?? 50) / 100) * width, y, wide, high });
+  s.spots?.push({ t: given, angle: t.angle || 0, x: ((t.x ?? 50) / 100) * width, y, wide, high });
 }
 
 // `full` is the finished text: it sets the lines, so words do not jump while they are being typed.
@@ -463,7 +474,8 @@ function rememberEnding(ctx, m) {
   entry.canvas.getContext('2d').drawImage(ctx.canvas, 0, 0);
 }
 
-function drawOverlay(ctx, o, time) {
+function drawOverlay(ctx, given, time) {
+  const o = moved(given, time);
   const { width, height } = ctx.canvas;
   const { cx, cy, bw, bh } = boxOf(o, width, height, o.w, o.h);
   const el = o.cut && o.cut !== 'none' ? cutOut({ clip: o, el: o.el, w: o.w, h: o.h, stamp: o.stamp }) : o.el;

@@ -2,6 +2,8 @@
 // A cell of a split screen also has `tall`, its height in percent, and `main`, the place left for the timeline.
 // x and y are the centre and size is the width, all in percent of the picture.
 
+import { moved } from './glide.js';
+
 export const isOn = (o, time) => time >= o.start && time < o.end;
 
 // Keeps a <video> for every overlay that is on screen or about to be, in step with the timeline.
@@ -30,7 +32,7 @@ export class OverlayPlayer {
       if (!source || time < o.start - 1.5 || time >= o.end) continue;
       const on = isOn(o, time);
       if (o.kind === 'image') {
-        if (on) shown.push({ ...o, el: source.image, w: source.w, h: source.h, stamp: 0 });
+        if (on) shown.push({ ...moved(o, time), el: source.image, w: source.w, h: source.h, stamp: 0 });
         continue;
       }
       wanted.add(o.id);
@@ -55,7 +57,7 @@ export class OverlayPlayer {
       if (!el.seeking && Math.abs(el.currentTime - at) > (run ? 0.2 : 0.03) && !(el.ended && at >= el.duration - 0.05)) el.currentTime = at;
       if (run && el.paused && !el.ended) el.play().catch(() => {});
       if (!run && !el.paused) el.pause();
-      if (on && el.readyState >= 2) shown.push({ ...o, el, w: el.videoWidth, h: el.videoHeight, stamp: el.currentTime });
+      if (on && el.readyState >= 2) shown.push({ ...moved(o, time), el, w: el.videoWidth, h: el.videoHeight, stamp: el.currentTime });
     }
     for (const id of [...this.live.keys()]) if (!wanted.has(id)) this.drop(id);
     return shown;

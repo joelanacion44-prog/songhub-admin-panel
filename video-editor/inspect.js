@@ -1,7 +1,8 @@
 // The settings of what is chosen on the timeline of the Live editor.
 import { setText, textOf } from './captions.js';
+import { changed, glide, GLIDES, LOOKS, moved, pointAt, withoutPoint, withPoint } from './glide.js';
 import { GRAPHICS } from './graphics.js';
-import { designs, palettes } from './styles.js';
+import { designs, loadFont, palettes } from './styles.js';
 import { lengthOf, locate, poseAt, startOf, withKey } from './timeline.js';
 
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -63,19 +64,70 @@ export function createInspector({ root, view, tell, swap }) {
   const change = (kind, same) => (values, last) => {
     const { ed } = view();
     ed.player.pause();
-    ed.sketch({ [kind]: ed[kind].map((p, i) => (same(p, i) ? { ...p, ...(typeof values === 'function' ? values(p) : values) } : p)) });
+    ed.sketch({ [kind]: ed[kind].map((p, i) => {
+      if (!same(p, i)) return p;
+      return typeof values === 'function' ? { ...p, ...values(p) } : kind === 'clips' ? { ...p, ...values } : changed(p, values, ed.player.time);
+    }) });
     if (last) { ed.commit(); shown = stateOf(view()); }
   };
+
+  const again = () => { shown = ''; show(); };
+  const COLOURS = ['look', 'light', 'contrast', 'color', 'warm'];
+  // The points of movement. times: when they are on the timeline; here: there is one at this moment.
+  function points(times, here, add, drop) {
+    const el = make('div', 'points wide');
+    const { ed } = view();
+    const jump = (way) => {
+      const now = ed.player.time;
+      const to = way < 0 ? times.findLast((t) => t < now - 0.06) : times.find((t) => t > now + 0.06);
+      if (to === undefined) { tell('Wala nang punto sa direksiyong iyon.'); return; }
+      ed.player.pause();
+      ed.player.seek(to);
+    };
+    const [back, on] = [button('◀', () => jump(-1)), button('▶', () => jump(1))];
+    back.setAttribute('aria-label', 'Naunang punto');
+    on.setAttribute('aria-label', 'Susunod na punto');
+    back.disabled = on.disabled = !times.length;
+    const main = button(here ? 'Alisin ang punto' : 'Maglagay ng punto', () => { ed.player.pause(); (here ? drop : add)(); again(); tell(here ? 'Naalis ang punto.' : 'May punto na rito. Ilipat ang linya, tapos galawin ang puwesto o laki.'); });
+    main.classList.toggle('on', here);
+    el.append(make('strong', '', times.length ? `Galaw: ${times.length} punto` : 'Galaw sa oras'), back, main, on);
+    return el;
+  }
+  const partPoints = (part, set) => {
+    const now = () => Math.min(part.end, Math.max(part.start, view().ed.player.time)); // asked when it is needed, because the line moves on
+    return [
+      points((part.keys || []).map((k) => Math.min(part.start + k.t, part.end - 0.03)), Boolean(pointAt(part, now())), () => set((p) => withPoint(p, now()), true), () => set((p) => withoutPoint(p, now()), true)),
+      select('Handang galaw', '', [['', part.keys?.length ? 'Pumili ng iba' : 'Pumili'], ...GLIDES.map(([id, name]) => [id, name]), ...(part.keys?.length ? [['off', 'Walang galaw']] : [])], (v) => {
+        if (!v) return;
+        set((p) => (v === 'off' ? { ...moved(p, now()), keys: [] } : { keys: glide(p, v, now()) }), true);
+        again();
+        if (v !== 'off') view().ed.watch(part.start, Math.min(4, part.end - part.start));
+      }),
+    ];
+  };
+  function looks(set) {
+    const el = make('div', 'looks wide');
+    el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', 'Mga istilo ng text');
+    el.append(...LOOKS.map(([name, look]) => {
+      const b = button(name, () => { set(look, true); again(); tell(`Istilo: ${name}.`); });
+      Object.assign(b.style, { fontFamily: `"${look.font}"`, color: look.color, background: look.back ? look.backColor : '#3a3642' });
+      loadFont(look.font);
+      return b;
+    }));
+    return el;
+  }
 
   const PANELS = {
     clips({ ed, desk }, id) {
       const clip = ed.clips.find((c) => c.id === id);
       const index = ed.clips.indexOf(clip);
       const set = change('clips', (c) => c.id === id);
-      const at = locate(ed.clips, ed.player.time);
-      const source = at.index === index ? at.source : clip.in;
-      const pose = poseAt(clip, source);
-      const posed = (key, unit = 1) => (v, last) => set((c) => (c.keys?.length ? withKey(c, source, { ...poseAt(c, source), [key]: v / unit }) : { [key]: v / unit }), last);
+      const sourceNow = (c) => { const at = locate(ed.clips, ed.player.time); return ed.clips[at.index]?.id === id ? at.source : c.in; };
+      const pose = poseAt(clip, sourceNow(clip));
+      const inside = (clip.keys || []).filter((k) => k.t >= clip.in - 0.01 && k.t <= clip.out + 0.01);
+      const near = (k, c) => Math.abs(k.t - sourceNow(c)) < 0.1;
+      const posed = (key, unit = 1) => (v, last) => set((c) => (c.keys?.length ? withKey(c, sourceNow(c), { ...poseAt(c, sourceNow(c)), [key]: v / unit }) : { [key]: v / unit }), last);
       const tone = (label, key, min, max, normal) => range(label, clip[key] ?? normal, [min, max], (v) => (normal ? percent(v) : String(v)), (v, last) => set({ [key]: v }, last));
       const film = clip.kind === 'video';
       return [`Clip ${index + 1}`, [
@@ -89,31 +141,46 @@ export function createInspector({ root, view, tell, swap }) {
         range('Laki', (pose.zoom || 1) * 100, [20, 300], percent, posed('zoom', 100)),
         range('Ikot', pose.angle || 0, [-180, 180], (v) => `${v}°`, posed('angle')),
         range('Linaw', (pose.opacity ?? 1) * 100, [0, 100], percent, posed('opacity', 100)),
+        points(inside.map((k) => Math.min(startOf(ed.clips, index) + Math.max(0, k.t - clip.in) / clip.speed, startOf(ed.clips, index) + lengthOf(clip) - 0.02)), inside.some((k) => near(k, clip)),
+          () => set((c) => withKey(c, sourceNow(c), poseAt(c, sourceNow(c))), true),
+          () => set((c) => { const keys = c.keys.filter((k) => !near(k, c)); return { ...(!keys.length && poseAt(c, sourceNow(c))), keys }; }, true)),
         select('Filter', clip.look || 'none', optionsOf(desk, 'look'), (v) => set({ look: v }, true)),
         tone('Liwanag', 'light', 50, 150, 100), tone('Contrast', 'contrast', 50, 150, 100), tone('Kulay', 'color', 0, 200, 100), tone('Init', 'warm', -100, 100, 0),
+        ...(film ? [
+          range('Unti-unting lakas', clip.fadeIn || 0, [0, 5, 0.25], seconds, (v, last) => set({ fadeIn: v }, last)),
+          range('Unti-unting hina', clip.fadeOut || 0, [0, 5, 0.25], seconds, (v, last) => set({ fadeOut: v }, last)),
+        ] : []),
         ...(index ? [select('Transition bago ito', clip.transition || '', optionsOf(desk, 'clipTransition'), (v) => { set({ transition: v }, true); ed.watch(Math.max(0, startOf(ed.clips, index) - 0.7), 1.8); })] : []),
-      ], [button('Palitan ang video', () => swap(id)), button('Ibalik sa dati', () => {
-        set({ zoom: 1, x: 0, y: 0, angle: 0, opacity: 1, look: 'none', light: 100, contrast: 100, color: 100, warm: 0, keys: [], ...(film && { volume: 1 }) }, true);
+      ], [button('Palitan ang video', () => swap(id)), ...(ed.clips.length > 1 ? [button('Kulay sa lahat ng clip', () => {
+        const from = ed.clips.find((c) => c.id === id);
+        ed.put({ clips: ed.clips.map((c) => ({ ...c, ...Object.fromEntries(COLOURS.map((k) => [k, from[k]])) })) });
+        tell('Pare-pareho na ang kulay ng lahat ng clip.');
+      })] : []), button('Ibalik sa dati', () => {
+        set({ zoom: 1, x: 0, y: 0, angle: 0, opacity: 1, look: 'none', light: 100, contrast: 100, color: 100, warm: 0, keys: [], fadeIn: 0, fadeOut: 0, ...(film && { volume: 1 }) }, true);
         shown = '';
         show();
       })]];
     },
     graphics({ ed, desk }, id) {
       const i = Number(id);
-      const t = ed.texts[i];
+      const given = ed.texts[i];
+      const t = moved(given, Math.max(given.start, ed.player.time));
       const set = change('texts', (_, n) => n === i);
       const words = Object.assign(make('textarea'), { value: t.text, rows: Math.min(4, t.text.split('\n').length + (t.kind ? 0 : 1)), maxLength: 400, id: 'inspectWords' });
       words.addEventListener('input', () => { if (words.value.trim()) set({ text: words.value }, false); });
       words.addEventListener('change', () => { if (words.value.trim()) set({ text: words.value }, true); else words.value = view().ed.texts[i].text; });
       return [t.kind ? GRAPHICS.find(([k]) => k === t.kind)?.[1] || 'Graphic' : 'Text', [
         wrap(t.kind ? 'Text, isang bahagi bawat linya' : 'Text', words),
+        ...(t.kind ? [] : [looks(set)]),
         range('Laki', t.size, [3, 40, 0.5], String, (v, last) => set({ size: v }, last)),
         range('Kaliwa o kanan', t.x ?? 50, [0, 100], percent, (v, last) => set({ x: v }, last)),
         range('Taas o baba', t.y, [0, 100], percent, (v, last) => set({ y: v }, last)),
+        range('Ikot', Math.round(t.angle || 0), [-180, 180], (v) => `${v}°`, (v, last) => set({ angle: v }, last)),
+        ...partPoints(given, set),
         color('Kulay', t.color, (v, last) => set({ color: v }, last)),
         select('Font', t.font || '', [['', 'Gaya ng captions'], ...optionsOf(desk, 'font')], (v) => set({ font: v }, true)),
         ...(t.kind ? [color('Pangalawang kulay', t.accent || ed.value('highlight'), (v, last) => set({ accent: v }, last))] : [
-          select('Galaw', t.enter || 'fade', ed.textMoves, (v) => { set({ enter: v }, true); ed.watch(t.start, Math.min(2, t.end - t.start)); }),
+          select('Paglabas', t.enter || 'fade', ed.textMoves, (v) => { set({ enter: v }, true); ed.watch(t.start, Math.min(2, t.end - t.start)); }),
           check('May kulay sa likod', t.back, (v) => set({ back: v }, true)),
           color('Kulay sa likod', t.backColor || '#140a20', (v, last) => set({ back: true, backColor: v }, last)),
         ]),
@@ -141,7 +208,8 @@ export function createInspector({ root, view, tell, swap }) {
       ]];
     },
     overlays({ ed }, id) {
-      const o = ed.overlays.find((p) => p.id === id);
+      const given = ed.overlays.find((p) => p.id === id);
+      const o = moved(given, Math.max(given.start, ed.player.time));
       const set = change('overlays', (p) => p.id === id);
       return ['Nasa ibabaw', [
         ...(o.tall ? [] : [
@@ -150,11 +218,12 @@ export function createInspector({ root, view, tell, swap }) {
           range('Kaliwa o kanan', o.x, [0, 100], percent, (v, last) => set({ x: v }, last)),
           range('Taas o baba', o.y, [0, 100], percent, (v, last) => set({ y: v }, last)),
         ]),
+        ...(o.tall ? [] : partPoints(given, set)),
         range('Linaw', o.opacity * 100, [0, 100], percent, (v, last) => set({ opacity: v / 100 }, last)),
         ...(o.kind === 'video' ? [range('Lakas ng tunog', o.volume * 100, [0, 100], percent, (v, last) => set({ volume: v / 100 }, last))] : []),
         ...(o.tall ? [] : [select('Hugis', o.shape, SHAPES, (v) => set({ shape: v }, true)), select('Paglabas', o.enter, ENTRANCES, (v) => { set({ enter: v }, true); ed.watch(o.start, Math.min(1.5, o.end - o.start)); })]),
         check('May gilid', o.border, (v) => set({ border: v }, true)),
-      ], ed.overlays.at(-1) === o ? [] : [button('Ilagay sa pinakaibabaw', () => { ed.put({ overlays: [...ed.overlays.filter((p) => p !== ed.overlays.find((q) => q.id === id)), ed.overlays.find((q) => q.id === id)] }); tell('Nasa pinakaibabaw na.'); })]];
+      ], ed.overlays.at(-1) === given ? [] : [button('Ilagay sa pinakaibabaw', () => { ed.put({ overlays: [...ed.overlays.filter((p) => p !== ed.overlays.find((q) => q.id === id)), ed.overlays.find((q) => q.id === id)] }); tell('Nasa pinakaibabaw na.'); })]];
     },
     sounds({ ed }, id) {
       const s = ed.sounds.find((p) => p.id === id);
@@ -181,5 +250,14 @@ export function createInspector({ root, view, tell, swap }) {
     $('inspectButtons').replaceChildren(...buttons);
     $('inspectButtons').hidden = !buttons.length;
   }
-  return { show };
+  // With points of movement the values are different at every moment.
+  let last = -1;
+  function follow(time) {
+    const { ed, chosen, busy } = view();
+    if (root.hidden || busy || ed.player.playing || Math.abs(time - last) < 0.02) return;
+    last = time;
+    const part = chosen && (chosen.lane === 'graphics' ? ed.texts[chosen.id] : ['clips', 'camera'].includes(chosen.lane) ? ed.clips.find((c) => c.id === chosen.id) : chosen.lane === 'overlays' && ed.overlays.find((o) => o.id === chosen.id));
+    if (part?.keys?.length && !root.querySelector('textarea:focus')) again();
+  }
+  return { show, follow };
 }

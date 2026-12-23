@@ -27,6 +27,7 @@ import { changeVoice, VOICE_EFFECTS } from './voicefx.js';
 import { followClip, shiftFor } from './follow.js';
 import { beepOver, evenLoudness, resound, starred, swearWords } from './resound.js';
 import { partsOf, shortsFrom } from './shorts.js';
+import { changed as altered, moved } from './glide.js';
 import { duckPoints, freezeAt, keepFades, lengthOf, locate, poseAt, RAMP_NAMES, rampClip, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf, withKey } from './timeline.js';
 import { makeRoom } from './projects.js';
 import * as store from './store.js';
@@ -1792,7 +1793,7 @@ function clampOverlay(o) {
   return o.end - o.start > room ? { ...o, end: o.start + room } : o;
 }
 function changeOverlay(id, values, save = true) {
-  overlays = overlays.map((o) => (o.id === id ? clampOverlay({ ...o, ...values }) : o));
+  overlays = overlays.map((o) => (o.id === id ? clampOverlay(altered(o, values, player.time)) : o));
   if (save) commit();
 }
 
@@ -1994,7 +1995,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const [x, y] = onCanvas(e);
   const spot = textSpots.findLast((s) => Math.abs(x - s.x) < s.wide / 2 && Math.abs(y - s.y) < s.high / 2);
   // The parts of a split screen stay where they are.
-  const o = spot ? { x: spot.t.x ?? 50, y: spot.t.y } : hit(shownOverlays.filter((s) => !s.tall), x, y, canvas.width, canvas.height);
+  const o = spot ? { x: moved(spot.t, player.time).x ?? 50, y: moved(spot.t, player.time).y } : hit(shownOverlays.filter((s) => !s.tall), x, y, canvas.width, canvas.height);
   if (!o) return;
   player.pause();
   held = { id: o.id, text: spot && texts.indexOf(spot.t), dx: o.x - (x / canvas.width) * 100, dy: o.y - (y / canvas.height) * 100 };
@@ -2006,7 +2007,7 @@ canvas.addEventListener('pointermove', (e) => {
   const within = (v) => Math.min(100, Math.max(0, Math.abs(v - 50) < 1.5 ? 50 : v)); // snaps to the middle
   const spot = { x: within((x / canvas.width) * 100 + held.dx), y: within((y / canvas.height) * 100 + held.dy) };
   if (held.text === undefined) changeOverlay(held.id, spot, false);
-  else texts[held.text] = { ...texts[held.text], ...spot };
+  else texts[held.text] = altered(texts[held.text], spot, player.time);
 });
 for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { if (held) { held = null; commit(); } });
 // Without this the page would scroll instead of moving the overlay.
@@ -3080,8 +3081,9 @@ async function exportFast() {
   $('progress').hidden = false;
   $('progress').value = 0;
   const surface = document.createElement('canvas'); // the preview keeps its own canvas
-  surface.width = canvas.width;
-  surface.height = canvas.height;
+  const times = Number($('exportSize').value) / 1080;
+  surface.width = Math.round((canvas.width * times) / 2) * 2;
+  surface.height = Math.round((canvas.height * times) / 2) * 2;
   const surfaceCtx = surface.getContext('2d');
   canvas.exporting = surface; // the bot office shows it while it is made
   try {
@@ -3097,7 +3099,7 @@ async function exportFast() {
       levels: Object.fromEntries(LEVELS.map((id) => [id, level(id)])),
       canvas: surface,
       paint: (media, time, shown) => drawFrame(surfaceCtx, media, { ...sceneAt(time), overlays: shown }),
-      bitrate: Number($('quality').value) * 1e6,
+      bitrate: Math.round(Number($('quality').value) * 1e6 * times ** 1.5),
       cancelled: () => stop,
       onProgress: (part) => {
         const percent = Math.min(99, Math.floor(part * 100));

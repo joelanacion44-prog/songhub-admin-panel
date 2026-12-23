@@ -76,6 +76,13 @@
         <ul id="planList"></ul>
         <div id="finish" hidden>
           <button id="export" class="primary" type="button">I-export ang video</button>
+          <details id="how"><summary>Hugis at linaw ng video</summary>
+            <label>Hugis <select id="howAspect"></select></label>
+            <label>Linaw <select id="howSize"></select></label>
+            <label>Laki ng file <select id="howQuality"></select></label>
+            <p id="howSay" role="status"></p>
+            <button id="cleanVoice" type="button">Linisin ang boses sa video</button>
+          </details>
           <progress id="exportPart" max="1" value="0" aria-label="Export" hidden></progress>
           <button id="again" type="button">Subukan ang ibang istilo</button>
           <form id="order">

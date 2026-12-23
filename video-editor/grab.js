@@ -1,4 +1,5 @@
 // Moving things on the picture of the Live editor: one finger moves, two fingers (or the corner) change the size.
+import { changed, moved } from './glide.js';
 import { boxOf, hit } from './overlays.js';
 import { locate, poseAt, withKey } from './timeline.js';
 
@@ -32,16 +33,16 @@ export function createGrab({ canvas, home, view, choose, edit, done }) {
     return over ? ['overlays', over.id] : null;
   }
   function valuesOf(ed, lane, id) {
-    if (lane === 'graphics') { const t = ed.texts[id]; return t && { x: t.x ?? 50, y: t.y, size: t.size, angle: 0 }; }
-    if (lane === 'overlays') { const o = ed.overlays.find((p) => p.id === id); return o && { x: o.x, y: o.y, size: o.size, angle: o.angle }; }
+    if (lane === 'graphics') { const t = ed.texts[id]; if (!t) return null; const m = moved(t, ed.player.time); return { x: m.x ?? 50, y: m.y, size: m.size, angle: m.angle || 0 }; }
+    if (lane === 'overlays') { const found = ed.overlays.find((p) => p.id === id); const o = found && moved(found, ed.player.time); return o && { x: o.x, y: o.y, size: o.size, angle: o.angle }; }
     const c = clipHere(ed);
     if (!c) return null;
     const pose = poseAt(c, locate(ed.clips, ed.player.time).source);
     return { x: pose.x || 0, y: pose.y || 0, size: pose.zoom || 1, angle: pose.angle || 0 };
   }
   function set(ed, lane, id, { x, y, size, angle }) {
-    if (lane === 'graphics') ed.sketch({ texts: ed.texts.map((t, i) => (i === Number(id) ? { ...t, x, y, size } : t)) });
-    else if (lane === 'overlays') ed.sketch({ overlays: ed.overlays.map((o) => (o.id === id ? { ...o, x, y, size, angle } : o)) });
+    if (lane === 'graphics') ed.sketch({ texts: ed.texts.map((t, i) => (i === Number(id) ? changed(t, { x, y, size, ...((angle || t.angle) && { angle }) }, ed.player.time) : t)) });
+    else if (lane === 'overlays') ed.sketch({ overlays: ed.overlays.map((o) => (o.id === id ? changed(o, { x, y, size, angle }, ed.player.time) : o)) });
     else {
       const { source } = locate(ed.clips, ed.player.time);
       ed.sketch({ clips: ed.clips.map((c) => (c.id !== id ? c : c.keys?.length ? withKey(c, source, { ...poseAt(c, source), x, y, zoom: size }) : { ...c, x, y, zoom: size })) });
@@ -100,7 +101,7 @@ export function createGrab({ canvas, home, view, choose, edit, done }) {
       if (now.length === 2 && at.length === 2) {
         const [a, b] = [at, now].map(([p, q]) => [Math.hypot(q[0] - p[0], q[1] - p[1]), Math.atan2(q[1] - p[1], q[0] - p[0])]);
         next.size = clamp(from.size * (b[0] / Math.max(8, a[0])), least, most);
-        if (lane === 'overlays') { const turn = ((((from.angle + ((b[1] - a[1]) * 180) / Math.PI + 180) % 360) + 360) % 360) - 180; next.angle = Math.abs(turn) < 4 ? 0 : Math.round(turn); }
+        if (lane !== 'clips') { const turn = ((((from.angle + ((b[1] - a[1]) * 180) / Math.PI + 180) % 360) + 360) % 360) - 180; next.angle = Math.abs(turn) < 4 ? 0 : Math.round(turn); }
       }
       if (lane === 'clips') {
         const [rx, ry] = room(ed, clipHere(ed), next.size);
@@ -142,7 +143,7 @@ export function createGrab({ canvas, home, view, choose, edit, done }) {
     draw() { // the line around what is chosen
       const { ed, chosen, busy } = view();
       let box = null;
-      if (chosen?.lane === 'graphics') { const s = spotOf(ed, chosen.id); if (s) box = { cx: s.x, cy: s.y, bw: s.wide, bh: s.high, angle: 0 }; } else if (chosen?.lane === 'overlays') {
+      if (chosen?.lane === 'graphics') { const s = spotOf(ed, chosen.id); if (s) box = { cx: s.x, cy: s.y, bw: s.wide, bh: s.high, angle: s.angle }; } else if (chosen?.lane === 'overlays') {
         const o = ed.shownOverlays.find((p) => p.id === chosen.id && !p.tall);
         if (o) box = { ...boxOf(o, canvas.width, canvas.height, o.w, o.h), angle: o.angle };
       }

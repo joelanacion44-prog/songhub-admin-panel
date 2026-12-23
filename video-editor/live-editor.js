@@ -270,6 +270,10 @@ function bar(lane, start, end, text, id, className = '') {
   return el;
 }
 const EFFECTS = { vignette: 'Madilim na gilid', cinema: 'Pang-sine', scan: 'Lumang TV', grain: 'Butil', light: 'Tagas ng ilaw', glitch: 'Glitch', vhs: 'VHS', echo: 'Bakas', ...Object.fromEntries(EXTRA) };
+// The points of movement, on the bars they belong to.
+function marks(track, lists) {
+  lists.forEach((times, i) => { for (const t of times) { const mark = make('i', 'point'); mark.style.left = `${t * scale}px`; track.children[i].append(mark); } });
+}
 let queued = false;
 function renderTimeline() {
   if (queued) return;
@@ -300,6 +304,9 @@ function renderTimeline() {
     rows.get('camera').replaceChildren(...camera);
     rows.get('graphics').replaceChildren(...texts.map((t, i) => bar('graphics', t.start, t.end, t.text.split('\n').join(' '), i, t.behind ? 'behind' : '')));
     rows.get('overlays').replaceChildren(...overlays.map((o) => bar('overlays', o.start, o.end, ed.sources.get(o.src).name, o.id)));
+    marks(rows.get('clips'), clips.map((c) => (c.keys || []).filter((k) => k.t >= c.in && k.t <= c.out).map((k) => (k.t - c.in) / c.speed)));
+    marks(rows.get('graphics'), texts.map((t) => (t.keys || []).map((k) => k.t)));
+    marks(rows.get('overlays'), overlays.map((o) => (o.keys || []).map((k) => k.t)));
     rows.get('captions').replaceChildren(...captions.map((c, i) => bar('captions', c[0].start, c.at(-1).end, textOf(c), i)));
     const look = [EFFECTS[ed.value('effect')], ed.value('filter') !== 'none' && 'Filter', ed.value('brightness') !== '100' && 'Liwanag'].filter(Boolean).join(', ');
     from = 0;
@@ -316,6 +323,7 @@ function renderTimeline() {
     showKit();
     reader.show();
     inspector.show();
+    showHow();
   });
 }
 addEventListener('resize', renderTimeline);
@@ -335,6 +343,7 @@ function mirror() {
   needle.style.transform = `translateX(${x}px)`;
   reader.follow(time);
   grab.draw();
+  inspector.follow(time);
   if (playing) { const box = $('time'); if (x < box.scrollLeft + LABEL + 20 || x > box.scrollLeft + box.clientWidth - 40) box.scrollLeft = x - box.clientWidth / 2; }
 }
 requestAnimationFrame(mirror);
@@ -919,6 +928,21 @@ $('order').addEventListener('submit', async (e) => {
     say('Tapos na ang ipinagawa mo. I-play para makita.');
   });
 });
+
+// Shape, sharpness and size of the file; the choices are those of the editor itself.
+const HOW = [['howAspect', 'aspect'], ['howSize', 'exportSize'], ['howQuality', 'quality']];
+function showHow() {
+  for (const [mine, id] of HOW) {
+    const el = $(mine);
+    if (!el.options.length) el.append(...[...desk.$(id).options].map((o) => new Option(o.textContent.replace(/ \(mga.*/, ''), o.value)));
+    if (document.activeElement !== el) el.value = ed.value(id);
+  }
+  const times = Number(ed.value('exportSize')) / 1080;
+  const size = ((Number(ed.value('quality')) * times ** 1.5 + 0.2) / 8) * ed.player.duration;
+  $('howSay').textContent = `Hanggang mga ${size < 10 ? size.toFixed(1) : Math.round(size)} MB.`;
+}
+for (const [mine, id] of HOW) $(mine).addEventListener('change', () => { if (!running) ed.set({ [id]: $(mine).value }); showHow(); });
+$('cleanVoice').addEventListener('click', () => busily('Nililinis ang boses', async () => { await desk.press('cleanSound'); listen(); say('Malinis na ang boses. Mababawi ito sa Undo.'); }));
 
 let film = null; // { video, name }
 $('export').addEventListener('click', () => busily('Ini-export ang video', async () => {
