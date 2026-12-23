@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#151417">
+  <meta name="theme-color" content="#090f0f">
   <title>Video Editor</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -15,9 +15,10 @@
 </head>
 <body>
   <header>
-    <a class="home" href="./" aria-label="Home"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff7352"/><path d="M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z" fill="#1d1a20"/></svg></a>
+    <a class="home" href="./" aria-label="Home"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff7d3f"/><path d="M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z" fill="#10201e"/></svg></a>
     <h1>Video Editor</h1>
-    <button class="menu" type="button" popovertarget="site"><span>Home</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
+    <nav class="quick" aria-label="Pangunahing page"><a href="./#editor">Editor</a><a href="live.html">Live editor</a><a href="nodes.html">Nodes</a><a href="office.html">Mga bot</a><a href="box.html">24/7</a><a href="photo.html">Photo</a><a href="projects.html">Mga project</a></nav>
+    <button class="menu" type="button" popovertarget="site"><span>Home</span><span class="all">Iba pa</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
     <nav id="site" class="site" popover aria-label="Mga page">
         <a href="./" aria-current="page"><strong>Home</strong><small>Simula, at lahat ng gamit</small></a>
         <a href="./#editor"><strong>Editor</strong><small>Ikaw ang mag-e-edit ng video</small></a>
@@ -47,7 +48,7 @@
           <p class="demo">Boses mo, may captions.</p>
           <p class="lead">Ilagay ang video. Ang mga bot ang bahala sa captions, effects, musika at title.</p>
           <div class="ways">
-            <button id="pick" class="dark" type="button">Pumili ng mga video o larawan</button>
+            <button id="pick" class="primary" type="button">Pumili ng mga video o larawan</button>
             <button id="resume" type="button" hidden>Ituloy ang huling project</button>
             <a class="button" href="projects.html">Mga project</a>
           </div>
@@ -59,20 +60,23 @@
       </div>
     </div>
     <div class="doors">
+      <h2>Gumawa ng video</h2>
       <button class="door" data-story type="button"><span class="bot" data-bot="edit"></span><span><strong>Gumawa ng video gamit ang AI</strong>Paksa lang ang ibibigay mo. AI ang gagawa ng script at mga larawan.</span></button>
+      <a class="door" href="record.html"><span class="bot" data-bot="broll"></span><span><strong>Mag-record</strong>Camera o screen, may gumagapang na script. Diretso sa mga bot pagkatapos.</span></a>
+      <a class="door" href="live.html#copyStyle"><span class="bot" data-bot="research"></span><span><strong>Copy style</strong>Pumili ng video na gusto mong gayahin. Kokopyahin ang edit nito sa video mo.</span></a>
+      <h2>Ipagawa sa mga bot</h2>
       <a class="door" href="office.html"><span class="bot" data-bot="manager"></span><span><strong>Opisina ng mga bot</strong>Manager, Research, SEO, Schedule, Ads, Comments at iba pa.</span></a>
       <a class="door" href="box.html"><span class="bot" data-bot="night"></span><span><strong>24/7 Auto Edit</strong>Ipadala ang video. AI ang mag-e-edit kahit patay ang phone o computer.</span></a>
       <a class="door" href="live.html"><span class="bot" data-bot="editor"></span><span><strong>Live editor</strong>Panoorin ang 9 na bot habang nag-e-edit. May narrator at sariling boses.</span></a>
-      <a class="door" href="record.html"><span class="bot" data-bot="broll"></span><span><strong>Mag-record</strong>Camera o screen, may gumagapang na script. Diretso sa mga bot pagkatapos.</span></a>
-      <a class="door" href="live.html#copyStyle"><span class="bot" data-bot="research"></span><span><strong>Copy style</strong>Pumili ng video na gusto mong gayahin. Kokopyahin ang edit nito sa video mo.</span></a>
-      <a class="door" href="photo.html"><span class="bot" data-bot="gen"></span><span><strong>Photo editor</strong>Filter, retoke, text, sticker, collage at pagtanggal ng likod.</span></a>
       <a class="door" href="nodes.html"><span class="bot" data-bot="repurpose"></span><span><strong>Nodes</strong>Pagkabitin ang mga hakbang, mula ideya hanggang post.</span></a>
+      <a class="door" href="photo.html"><span class="bot" data-bot="gen"></span><span><strong>Photo editor</strong>Filter, retoke, text, sticker, collage at pagtanggal ng likod.</span></a>
       <a class="door" href="inbox.html"><span class="bot" data-bot="dm"></span><span><strong>Inbox</strong>Sumasagot sa comment at chat, nagpo-post ng video at larawan.</span></a>
-      <a class="door" href="security.html"><span class="bot" data-bot="security"></span><span><strong>Security</strong>Bantay sa phishing at umaatake. Kita sa mapa kung saan binuksan ang site.</span></a>
-      <a class="door" href="profile.html"><span class="bot" data-bot="manager"></span><span><strong>Profile</strong>Mag-sign in gamit ang Google, fingerprint o mukha. Para sa may-ari lang.</span></a>
+      <h2>Account at ayos</h2>
       <a class="door" href="settings.html#brand"><span class="bot" data-bot="ads"></span><span><strong>Tatak mo</strong>Logo, kulay, font, simula at dulo na kusang ilalagay sa bawat video.</span></a>
       <a class="door" href="settings.html"><span class="bot" data-bot="admin"></span><span><strong>Settings</strong>Auto pilot, Facebook, YouTube at karaniwang ayos.</span></a>
       <a class="door" href="setup.html"><span class="bot" data-bot="it"></span><span><strong>Setup</strong>I-install sa phone o computer at i-connect ang AI chat.</span></a>
+      <a class="door" href="security.html"><span class="bot" data-bot="security"></span><span><strong>Security</strong>Bantay sa phishing at umaatake. Kita sa mapa kung saan binuksan ang site.</span></a>
+      <a class="door" href="profile.html"><span class="bot" data-bot="manager"></span><span><strong>Profile</strong>Mag-sign in gamit ang Google, fingerprint o mukha. Para sa may-ari lang.</span></a>
       <p class="hint">Nananatili sa device mo ang video kapag ikaw ang nag-edit. Audio, text at ilang larawan lang ang ipinapadala kapag gumamit ka ng AI. Para sa seguridad, itinatala nang 30 araw ang oras, device, internet address at lungsod ng bawat bagong bumubukas ng site.</p>
     </div>
   </section>
