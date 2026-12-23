@@ -329,10 +329,11 @@ dialog::backdrop { background:rgba(8,7,9,.75); }
 #building { max-width:none; padding:0; }
 /* The office: pictures of 1156 wide, one above the other; the robots are buttons on them. On a phone what does not fit is reached by swiping. */
 .tower { min-width:0; } .lift { position:sticky; top:calc(var(--head,64px) + var(--deck) + 8px); z-index:4; display:flex; width:max-content; margin:8px 8px -60px auto; gap:4px; padding:4px; border-radius:12px; background:#0d0a1fe0; }
-.lift button { min-width:40px; min-height:44px; padding:0 7px; font-size:15px; font-weight:800; } .lift .busy { background:#fff04d; color:var(--ink); }
+.lift button { min-width:min(40px,9.400vw); min-height:44px; padding:0 5px; font-size:15px; font-weight:800; } .lift .busy { background:#fff04d; color:var(--ink); }
 .floors { position:relative; width:max(1000px,100%); margin:0 auto; } .level { position:absolute; left:0; top:0; z-index:1; margin:0; padding:6px 14px 7px 12px; border-radius:0 0 12px 0; background:#0d0a1f; color:#fff; font-size:15px; font-weight:650; } .level b { margin-right:4px; color:#fff04d; font-weight:850; }
 #floor { overflow:auto hidden; background:#2f7d3d; scrollbar-width:thin; }
-.pixels { position:relative; contain:layout; scroll-margin-top:calc(var(--head,64px) + var(--deck,0px)); } .pixels + .pixels { margin-top:-1px; } .pixels > img { display:block; width:100%; height:auto; }
+.pixels { position:relative; contain:layout; scroll-margin-top:calc(var(--head,64px) + var(--deck,0px)); } .pixels + .pixels { margin-top:-1px; } .one { position:absolute; pointer-events:none; will-change:transform; } .riding { position:absolute; inset:0; z-index:1; pointer-events:none; } .riding > .seat { pointer-events:auto; }
+.shade { position:absolute; aspect-ratio:7; border-radius:50%; background:radial-gradient(closest-side,#0b0620a0,#0b062000); pointer-events:none; } .lift .rest { display:flex; align-items:center; justify-content:center; gap:6px; } .rest span { padding-right:4px; } @media (max-width:600px) { .rest span { display:none; } } .rest svg { flex:none; width:18px; height:18px; fill:currentColor; } .pixels > img { display:block; width:100%; height:auto; }
 .seat { position:absolute; min-width:0; min-height:0; padding:0; border-radius:8px; background:none; color:#fff; } .seat:hover:not(:disabled) { background:none; }
 .seat:hover,.seat:focus-visible,.seat.working { z-index:2000 !important; }
 /* Above the head: who works, has something to do, is done or needs you. */

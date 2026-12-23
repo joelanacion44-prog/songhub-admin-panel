@@ -1,7 +1,7 @@
 // The office: a building of six floors and a park, with a button on every robot. It only shows what is really happening:
-// office.js says who is working, who has a task and who is done. The robots are part of the pictures (art/hq-<id>.webp).
-// Nothing here moves by itself, so that the computer has its hands free for the video.
+// office.js says who is working, who has a task and who is done. The rooms are pictures (art/go-<id>.webp); play.js puts the robots in them and moves them.
 import { toneOf } from './crew.js';
+import { createPlay } from './play.js';
 
 const WIDE = 1156; // of every picture; all places are in its pixels
 const FLOORS = [ // from the top; seats: bot -> [left, top, width, height] of the robot in the picture
@@ -11,7 +11,7 @@ const FLOORS = [ // from the top; seats: bot -> [left, top, width, height] of th
   { id: 'f3', sign: '3F', name: 'Lab', high: 203, seats: { it: [214, 96, 66, 72], revise: [560, 92, 92, 90], posting: [1002, 85, 56, 78] } },
   { id: 'f2', sign: '2F', name: 'Opisina at kapihan', high: 217, seats: { admin: [192, 93, 66, 64], ads: [568, 89, 76, 72], manager: [680, 93, 68, 70], comment: [862, 107, 66, 70] } },
   { id: 'f1', sign: '1F', name: 'Editing at reception', high: 349, seats: { caption: [188, 88, 70, 64], editor: [310, 74, 58, 56], edit: [396, 80, 64, 54], dm: [828, 50, 84, 72], research: [193, 196, 56, 74], translate: [314, 176, 48, 66], export: [440, 190, 92, 94], schedule: [766, 190, 48, 68] } },
-  { id: 'park', sign: 'Labas', name: 'Badminton, basketball, pool, ping-pong at soccer', high: 566, seats: {} }, // the robots here only play
+  { id: 'park', sign: 'Labas', name: 'Badminton, basketball, pool, ping-pong at soccer', high: 566, seats: {} }, // the robots here only play; all of them are in play.js
 ];
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -23,12 +23,15 @@ export function createOffice(root, host, chiefs, bots, pick) {
   const scene = Object.assign(document.createElement('div'), { className: 'floors' });
   const lift = Object.assign(document.createElement('nav'), { className: 'lift' });
   lift.setAttribute('aria-label', 'Mga palapag');
+  const pictures = {};
   const levels = FLOORS.map(({ id: floor, sign, name, high, seats: places }, i) => {
-    const level = Object.assign(document.createElement('div'), { className: 'pixels', innerHTML: `<img src="art/hq-${floor}-1400.webp" srcset="art/hq-${floor}-1400.webp 1400w, art/hq-${floor}.webp 2312w" sizes="max(1000px, 100vw)" width="${WIDE}" height="${high}" alt="" decoding="async"${i > 1 ? ' loading="lazy"' : ''}><p class="level"><b>${sign}</b> ${name}</p>` });
+    const level = Object.assign(document.createElement('div'), { className: 'pixels', innerHTML: `<img src="art/go-${floor}-1400.webp" srcset="art/go-${floor}-1400.webp 1400w, art/go-${floor}.webp 2312w" sizes="max(1000px, 100vw)" width="${WIDE}" height="${high}" alt="" decoding="async"${i > 1 ? ' loading="lazy"' : ''}><p class="level"><b>${sign}</b> ${name}</p>` });
+    Object.assign(level.dataset, { floor, high });
+    pictures[floor] = level;
     for (const [id, [x, y, w, h]] of Object.entries(places)) {
       const [, title, job] = people.get(id);
       const seat = Object.assign(document.createElement('button'), { type: 'button', className: 'seat', innerHTML: '<canvas hidden></canvas><svg class="mark" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 0h16v5h-3v3h-3v4H6V8H3V5H0z" fill="#0d0a1f"/><path d="M2 2h12v1.500h-3v3H9V10H7V6.500H5v-3H2z" fill="var(--sign)"/></svg><span class="bubble" aria-hidden="true"></span>' });
-      seat.dataset.id = id;
+      Object.assign(seat.dataset, { id, y, h });
       Object.assign(seat.style, { left: `${x / WIDE * 100}%`, top: `${y / high * 100}%`, width: `${w / WIDE * 100}%`, height: `${h / high * 100}%`, zIndex: y + h });
       seat.style.setProperty('--tone', toneOf(id));
       seat.addEventListener('click', () => pick(id));
@@ -43,6 +46,15 @@ export function createOffice(root, host, chiefs, bots, pick) {
   });
   root.before(lift);
   root.replaceChildren(scene);
+  // They move, unless the computer asks for calm or the owner stopped them.
+  const chosen = localStorage.getItem('office-still');
+  let still = chosen === null ? calm.matches : chosen === '1';
+  const play = createPlay(scene, pictures, new Map([...seats].map(([id, s]) => [id, s.seat])), still);
+  const rest = Object.assign(document.createElement('button'), { type: 'button', className: 'rest' });
+  const label = () => { rest.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${still ? 'M7 4l13 8-13 8z' : 'M6 4h4v16H6zM14 4h4v16h-4z'}"/></svg>${still ? '<span>Pagalawin</span>' : ''}`; rest.title = still ? 'Pagalawin sila' : 'Ihinto ang galaw nila'; rest.setAttribute('aria-label', rest.title); };
+  rest.addEventListener('click', () => { still = !still; localStorage.setItem('office-still', still ? '1' : '0'); play.still(still); label(); });
+  label();
+  lift.append(rest);
   // A phone shows a part of the picture; it starts in the middle.
   requestAnimationFrame(() => { root.scrollLeft = (scene.offsetWidth - root.clientWidth) / 2; });
 
