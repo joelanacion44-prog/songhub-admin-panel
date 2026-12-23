@@ -1,5 +1,6 @@
 import { experimental_getVideoStatus as videoStatus, experimental_startVideo as startVideo } from 'ai';
 import { connect, explain } from './_gateway.js';
+import { falMotion } from './_fal.js';
 import { agnes } from './_plugins.js';
 import { denied, fail } from './_shared.js';
 
@@ -12,6 +13,7 @@ export async function POST(request) {
 
   const body = await request.json().catch(() => ({})) ?? {};
   if (body.plugin === 'agnes') return agnes(request, body);
+  if (body.plugin === 'fal') return falMotion(request, body);
   const { job, image, motion, seconds, shape } = body;
   const starting = job === undefined;
   if (starting && (typeof image !== 'string' || !/^[A-Za-z0-9+/]+=*$/.test(image) || image.length > 280000

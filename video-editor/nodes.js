@@ -11,6 +11,8 @@ import { addPost, soon } from './schedule.js';
 import { workOn } from './team.js';
 import { applyMine } from './mine.js';
 import { CLAUDE_SAYS, handToClaude, openPublish, postNow } from './publish.js';
+import { askPicture, dollars, falKey, may, overLimit, PRICE, shareOut } from './paid.js';
+import { movingPicture } from './pan.js';
 import { makeRoom } from './projects.js';
 import { phoneButton } from './phone.js';
 import * as store from './store.js';
@@ -379,6 +381,7 @@ function sample(node) {
   const canvas = Object.assign(make('canvas', '', 'sample'), { width: 480, height: 300 });
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Halimbawa ng style');
+  if (style === 'larawan') { canvas.hidden = true; return canvas; } // unknown until the AI has made it
   if (!samples.has(key)) {
     const big = Object.assign(make('canvas'), { width: 960, height: 600 });
     try { drawToon(big.getContext('2d'), 960, 600, 2.3, 5, planScene({ set: { place: 'city', layout: 'side', things: ['car', 'heart'] } }, 1, 5, 'halimbawa', who, style)); } catch (error) { console.warn(error); canvas.hidden = true; return canvas; }
@@ -1016,16 +1019,45 @@ async function makeVoices(node, signal) {
   }
   return save(next);
 }
+// AI pictures that move. Few of them, and each is kept, so another run pays only for what changed.
+async function moveScenes(node, scenes, sign, signal) {
+  if (!falKey()) throw new Error('Kailangan ng API key ng fal.ai. Ilagay ito sa Settings, AI key at gastos.');
+  const { shape } = node.values;
+  const lengths = scenes.map((s) => secondsFor(s, 26));
+  const share = shareOut(scenes.length, lengths.reduce((a, b) => a + b, 0));
+  const before = results[node.id]?.stills || {};
+  const nameOf = (i) => `${shape} ${scenes[share[i]].picture}`;
+  const names = [...new Set(scenes.map((_, i) => nameOf(i)))];
+  const lack = names.filter((name) => !before[name]).length * PRICE.image;
+  if (!may(lack)) throw new Error(overLimit());
+  const stills = Object.fromEntries(names.filter((name) => before[name]).map((name) => [name, before[name]]));
+  mark(node.id, 'now', lack ? `Gumagawa ng larawan (mga ${dollars(lack)})…` : 'Pinagagalaw ang mga larawan…');
+  const clips = [];
+  for (const [i, scene] of scenes.entries()) {
+    const name = nameOf(i);
+    if (!stills[name]) {
+      showWork(node.id, `Larawan ${names.indexOf(name) + 1} sa ${names.length}`, null, i / scenes.length);
+      stills[name] = await askPicture(scenes[share[i]].picture, shape, { style: 'film', signal });
+      results[node.id] = { stills }; // paid, so it stays when something later fails
+    }
+    const again = share.slice(0, i).filter((lead) => lead === share[i]).length;
+    const video = await movingPicture(stills[name], shape, lengths[i], i, again, (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
+    if (!video) throw new Error('Itinigil.');
+    clips.push({ ...scene, video });
+  }
+  return keep(node.id, { sign, clips, stills, note: `${clips.length} clip mula sa ${names.length} larawan${lack ? `, mga ${dollars(lack)}` : ''}` });
+}
 async function drawScenes(node, signal) {
   const { scenes } = results[parentOf(graph, node.id).id];
   // The words too: a new script from the same settings needs new pictures.
   const sign = signOf(graph, node) + JSON.stringify(scenes); // a sound is told apart by its take
   if (results[node.id]?.clips && results[node.id].sign === sign) return mark(node.id, 'done', 'Ginamit ulit ang naunang animation');
+  if (node.values.style === 'larawan' && !sessionStorage.getItem('editor-cloud')) return moveScenes(node, scenes, sign, signal); // the key is on this device only
   mark(node.id, 'now', 'Iginuguhit…');
   const story = scenes.map((s) => s.picture).join(' ');
   const clips = [];
   for (const [i, scene] of scenes.entries()) {
-    const video = await makeToon(planScene(scene, i, scenes.length, story, node.values.who, node.values.style), node.values.shape, secondsFor(scene, 26), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
+    const video = await makeToon(planScene(scene, i, scenes.length, story, node.values.who, node.values.style === 'larawan' ? '' : node.values.style), node.values.shape, secondsFor(scene, 26), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
     if (!video) throw new Error('Itinigil.');
     clips.push({ ...scene, video });
   }
@@ -1089,11 +1121,7 @@ async function deskWork(node, bench, signal) {
   const wait = (ms) => { const end = Date.now() + ms; return bench.until(() => Date.now() > end); };
   const ask = {
     shots: (video) => askBot({ bot: 'broll', video }, signal),
-    picture: async (prompt, shape) => {
-      const response = await fetch('/api/picture', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD)) }, body: JSON.stringify({ prompt, style: 'photo', shape }) });
-      if (!response.ok) throw new Error('Walang larawan.');
-      return response.blob();
-    },
+    picture: (prompt, shape) => askPicture(prompt, shape, { signal }),
   };
   try {
     const { text, changed: did } = await patient(node, signal, () => { bench.fresh(); return workOn(node.type, '', bench, ask, (say, picture) => showWork(node.id, say, picture), signal); }, wait);

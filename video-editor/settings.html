@@ -40,7 +40,7 @@
       <div class="inner">
         <h2>Isang lugar para sa lahat ng ayos</h2>
         <p>Dito ang auto pilot, mga account mo, at ang karaniwang gusto mo sa bawat video.</p>
-        <nav class="jump" aria-label="Mga bahagi"><a href="#mine">Karaniwang ayos</a><a href="#brand">Tatak mo</a><a href="#pilot">Auto pilot</a><a href="#accounts">Mga account</a><a href="#security">Google Authenticator</a><a href="#device">Device at koneksiyon</a></nav>
+        <nav class="jump" aria-label="Mga bahagi"><a href="#mine">Karaniwang ayos</a><a href="#brand">Tatak mo</a><a href="#ai">AI key at gastos</a><a href="#pilot">Auto pilot</a><a href="#accounts">Mga account</a><a href="#security">Google Authenticator</a><a href="#device">Device at koneksiyon</a></nav>
       </div>
     </section>
     <section class="inner">
@@ -92,6 +92,24 @@
         <label class="check"><input id="brandAuto" type="checkbox"> Kusang ilagay sa bawat video, pati sa 24/7</label>
         <div class="actions"><button class="primary" type="submit">I-save ang tatak</button><button id="brandDrop" type="button" hidden>Burahin ang tatak</button></div>
         <p id="brandNote" role="status"></p>
+      </form>
+      <form id="ai" class="panel">
+        <h2>AI key at gastos</h2>
+        <p>Para sa AI na larawan at video. Ikaw ang may hawak ng account, at may limit ang gastos bawat araw.</p>
+        <table class="prices"><caption>Mga presyo ng fal.ai</caption><thead><tr><th scope="col">Gagawin</th><th scope="col">Presyo</th></tr></thead><tbody id="aiPrices"></tbody></table>
+        <details id="aiHow"><summary>Paano kumuha ng API key</summary>
+          <ol><li>Gumawa ng account sa <a href="https://fal.ai" target="_blank" rel="noopener">fal.ai</a> at maglagay ng kaunting credit.</li><li>Buksan ang <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener">API Keys</a> at gumawa ng key.</li><li>Kopyahin ang key at i-paste sa ibaba.</li></ol>
+        </details>
+        <label id="aiKeyPart">API key ng fal.ai <input id="aiKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <p id="aiState" class="state"></p>
+        <div class="fields">
+          <label>Limit bawat araw <select id="aiLimit"><option value="0.05">$0.05</option><option value="0.1">$0.10</option><option value="0.2">$0.20</option><option value="0.5">$0.50</option><option value="1">$1.00</option><option value="3">$3.00</option></select></label>
+        </div>
+        <label class="check"><input id="aiBroll" type="checkbox"> Gumamit din ng AI larawan sa B-roll, hanggang 5 bawat video ($0.015)</label>
+        <p id="aiSpent"></p>
+        <div class="actions"><button class="primary" type="submit">I-save at subukan</button><button id="aiDrop" type="button" hidden>Alisin ang key</button></div>
+        <p id="aiNote" role="status"></p>
+        <p>Sa device na ito lang naka-save ang key, kaya ilagay din ito sa ibang device mo. Tinatayang bilang ng site ang gastos dito. Ang totoong singil ay nasa account mo sa fal.ai.</p>
       </form>
       <form id="pilot" class="panel">
         <h2>Auto pilot</h2>

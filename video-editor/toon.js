@@ -187,7 +187,9 @@ export function drawToon(ctx, w, h, t, seconds, plan) {
 }
 
 // Makes the clip of a scene. onFrame(canvas, part) sees every picture; stopped() ends it early with null.
-export async function makeToon(plan, shape, seconds, onFrame, stopped) {
+export const makeToon = (plan, shape, seconds, onFrame, stopped) => filmOf((ctx, width, height, time) => drawToon(ctx, width, height, time, seconds, plan), shape, seconds, onFrame, stopped);
+// Any drawing as a video. draw(ctx, width, height, time) paints one frame.
+export async function filmOf(draw, shape, seconds, onFrame, stopped) {
   if (!('VideoEncoder' in window)) throw new Error('Hindi kaya ng browser na ito ang animation. Gamitin ang bagong Brave, Chrome o Edge.');
   const mb = await import('./vendor/mediabunny.js');
   const [width, height] = SIZES[shape];
@@ -204,7 +206,7 @@ export async function makeToon(plan, shape, seconds, onFrame, stopped) {
     const frames = Math.round(seconds * FPS);
     for (let i = 0; i < frames; i++) {
       if (stopped()) { await output.cancel(); return null; }
-      drawToon(ctx, width, height, i / FPS, seconds, plan);
+      draw(ctx, width, height, i / FPS);
       await video.add(i / FPS, 1 / FPS);
       if (i % 5 === 0) {
         onFrame(canvas, i / frames);

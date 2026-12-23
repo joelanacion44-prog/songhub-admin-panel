@@ -1,5 +1,6 @@
 // What the editing bots of the office really do to the open project. The editor runs out of sight (studio.js); bench is one opened project.
 import { MOOD_NAMES } from './music.js';
+import { payBroll } from './paid.js';
 import { soundOf } from './plan.js';
 import { SHORT_LENGTHS } from './shorts.js';
 import { makeToon, planScene } from './toon.js';
@@ -107,7 +108,7 @@ export async function workOn(bot, task, bench, ask, onSay, signal) {
   for (const [i, shot] of good.entries()) {
     const words = `B-roll ${i + 1} sa ${good.length}: ${shot.why}`;
     onSay(words);
-    const blob = (freePictures && await ask.picture(shot.picture, shape).catch(() => null))
+    const blob = ((freePictures || payBroll()) && await ask.picture(shot.picture, shape).catch(() => null))
       || await makeToon(planScene({ say: shot.why, picture: `${shot.picture} ${shot.find}` }, i + 1, good.length + 2), shape, shot.seconds + 0.1, (picture) => onSay(words, picture), () => signal.aborted);
     if (!blob) throw Object.assign(new Error('Itinigil ang edit.'), { stopped: true });
     const before = ed.overlays.length;

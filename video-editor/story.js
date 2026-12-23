@@ -1,6 +1,8 @@
 // Makes a video from a topic: the AI writes the scenes, then makes a picture, a voice and a moving video for each.
 // Everything made is kept in this browser at once, because pictures and videos cost credit.
 
+import { dollars, falKey, PRICE as FAL } from './paid.js';
+
 const PRICE = { picture: 0.02, letter: 0.00004, videoSecond: 0.094 };
 const RATIO = { '9:16': [720, 1280], '16:9': [1280, 720], '1:1': [960, 960] };
 const LOOK_AGAIN = 8000; // ms between questions about a video that is being made
@@ -14,7 +16,7 @@ export const secondsOf = (scene) => (scene.voiceSeconds
 export const videoSeconds = (scene) => Math.min(10, Math.max(3, Math.ceil(secondsOf(scene))));
 
 export const costOf = {
-  picture: () => PRICE.picture,
+  picture: () => (falKey() ? FAL.image : PRICE.picture),
   voice: (scene) => scene.say.length * PRICE.letter,
   video: (scene) => videoSeconds(scene) * PRICE.videoSecond,
 };
@@ -23,7 +25,7 @@ const canPay = (story) => !['card', 'none'].includes(story.why);
 const CAMERA = [['', 'Kusa'], ['zoomIn', 'Palapit'], ['zoomOut', 'Palayo'], ['panLeft', 'Pakaliwa'], ['panRight', 'Pakanan'], ['still', 'Walang galaw']];
 
 const total = (scenes, kind) => scenes.reduce((n, s) => n + costOf[kind](s), 0);
-const money = (n) => `$${Math.max(0.01, n).toFixed(2)}`;
+const money = (n) => (n < 0.1 ? dollars(n) : `$${n.toFixed(2)}`);
 
 // Spreads the words of a scene over its time; longer words take longer to say.
 export function timeWords(text, start, seconds) {
@@ -105,7 +107,7 @@ export function createStory({ api, passwordReady, store, newId, measure, place }
     }
     say(done);
   });
-  const agree = (what, cost) => confirm(`${what}. Gagastos ito ng mga ${money(cost)} sa AI Gateway credit mo. Ituloy?`);
+  const agree = (what, cost, own) => confirm(`${what}. Gagastos ito ng mga ${money(cost)} sa ${own ? 'fal.ai account' : 'AI Gateway credit'} mo. Ituloy?`);
 
   /* ---------- making ---------- */
 
@@ -219,7 +221,7 @@ export function createStory({ api, passwordReady, store, newId, measure, place }
       if (!polling) actions.append(button('Tingnan ulit', async () => { if (await passwordReady()) { poll(); render(); } }));
     } else {
       actions.append(
-        button(`${scene.image ? 'Ibang larawan' : 'Gumawa ng larawan'}${story.freePictures ? '' : ` (${money(PRICE.picture)})`}`, () => {
+        button(`${scene.image ? 'Ibang larawan' : 'Gumawa ng larawan'}${story.freePictures ? '' : ` (${money(costOf.picture())})`}`, () => {
           if (scene.video && !confirm('Mawawala ang AI video ng eksenang ito. Ituloy?')) return;
           each([scene], 'Ginagawa ang larawan…', makePicture, 'Tapos na ang larawan.');
         }, locked || !scene.picture),
@@ -301,7 +303,7 @@ export function createStory({ api, passwordReady, store, newId, measure, place }
   });
   const bulkButton = (id, list, kind, what, label, work, done) => $(id).addEventListener('click', () => {
     const scenes = story.scenes.filter(list);
-    if ((kind === 'picture' && story.freePictures) || agree(`${what}: ${scenes.length}`, total(scenes, kind))) each(scenes, label, work, done);
+    if ((kind === 'picture' && story.freePictures) || agree(`${what}: ${scenes.length}`, total(scenes, kind), kind === 'picture' && falKey())) each(scenes, label, work, done);
   });
   bulkButton('allPictures', (s) => !s.image && s.picture, 'picture', 'Mga larawang gagawin', 'Ginagawa ang larawan…', makePicture, 'Tapos na ang mga larawan.');
   bulkButton('allVoices', (s) => !s.audio && s.say, 'voice', 'Mga boses na gagawin', 'Ginagawa ang boses…', makeVoice, 'Tapos na ang boses.');

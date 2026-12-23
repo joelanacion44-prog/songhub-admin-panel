@@ -1,5 +1,6 @@
 // The main settings: first values for every page, auto pilot, and the accounts for posting.
 import { readMine, saveMine } from './mine.js';
+import { costOf, dollars, falKey, limit, payBroll, PRICE, setFalKey, setLimit, setPayBroll, spent } from './paid.js';
 import { askBox } from './publish.js';
 import { qrcode } from './vendor/qrcode.js';
 
@@ -21,6 +22,52 @@ $('mine').addEventListener('submit', async (event) => {
   tell('mineNote', 'Na-save.');
   // The auto pilot uses the same choices, so what is stored for it follows.
   if (pilot?.on) await savePilot().then(() => tell('mineNote', 'Na-save, pati sa auto pilot.'), (error) => tell('mineNote', `Na-save dito, pero hindi sa auto pilot: ${error.message}`, true));
+});
+
+/* ---------- the AI key and what it may spend ---------- */
+
+$('aiPrices').append(...[
+  ['30 segundong video, AI larawan na gumagalaw', costOf('image', 30)], ['30 segundong video, totoong AI video (480p)', costOf('video', 30)], ['Isang larawan', PRICE.image],
+].map(([what, price]) => {
+  const row = document.createElement('tr');
+  row.append(Object.assign(document.createElement('td'), { textContent: what }), Object.assign(document.createElement('td'), { textContent: dollars(price) }));
+  return row;
+}));
+function showAi() {
+  const now = spent();
+  $('aiState').textContent = falKey() ? `May naka-save na key (…${falKey().slice(-4)}). Mag-paste ng bago para palitan.` : 'Wala pang key.';
+  $('aiHow').open = !falKey();
+  $('aiDrop').hidden = !falKey();
+  $('aiLimit').value = String(limit());
+  $('aiBroll').checked = payBroll();
+  $('aiSpent').textContent = `Nagastos ngayong araw: mga ${dollars(now.sum)} (${now.image} larawan, ${now.video} AI clip).`;
+}
+showAi();
+$('aiLimit').addEventListener('change', () => { setLimit(Number($('aiLimit').value)); tell('aiNote', 'Na-save ang limit.'); });
+$('aiBroll').addEventListener('change', () => { setPayBroll($('aiBroll').checked); tell('aiNote', falKey() ? 'Na-save.' : 'Na-save. Gagana ito kapag may key na.'); });
+$('aiDrop').addEventListener('click', () => {
+  if (!confirm('Alisin ang API key sa device na ito? Hindi ito mabubura sa fal.ai.')) return;
+  setFalKey('');
+  showAi();
+  tell('aiNote', 'Naalis ang key.');
+});
+$('ai').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const key = $('aiKey').value.trim() || falKey();
+  if (!key) { $('aiKey').focus(); return tell('aiNote', 'I-paste muna ang API key.', true); }
+  if (!inside()) return tell('aiNote', 'Ilagay muna ang password ng editor sa itaas, para masubukan ang key.', true);
+  tell('aiNote', 'Sinusubukan ang key…');
+  try {
+    const response = await fetch('/api/motion', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD)), 'x-fal-key': key }, body: JSON.stringify({ plugin: 'fal', check: true }) });
+    const { error, left } = await response.json().catch(() => ({}));
+    if (!response.ok) return tell('aiNote', error || `Nagka-error ang server (${response.status}).`, true);
+    setFalKey(key);
+    $('aiKey').value = '';
+    showAi();
+    return tell('aiNote', `Gumagana ang key at na-save na.${left === null || left === undefined ? '' : ` Laman ng account: $${left.toFixed(2)}.`}`);
+  } catch {
+    return tell('aiNote', 'Hindi maabot ang server. I-check ang internet.', true);
+  }
 });
 
 /* ---------- auto pilot ---------- */

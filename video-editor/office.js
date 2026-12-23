@@ -10,6 +10,7 @@ import { createGenerator } from './generator.js';
 import { preset } from './mine.js';
 import { PLATFORMS, postFor } from './seo.js';
 import { askBox, CLAUDE_SAYS, handToClaude, openPublish } from './publish.js';
+import { askPicture } from './paid.js';
 import { addPost, calendarFile, calendarLink, fieldTime, isDone, loadPosts, savePosts, soon, timeOf } from './schedule.js';
 import { createAll } from './runall.js';
 import { makeRoom } from './projects.js';
@@ -875,11 +876,7 @@ async function editProject(steps) {
       let changed = false;
       const ask = {
         shots: (video) => askBot({ bot: 'broll', video, to: 'tl' }),
-        picture: async (prompt, shape) => {
-          const response = await fetch('/api/picture', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(password) }, body: JSON.stringify({ prompt, style: 'photo', shape }) });
-          if (!response.ok) throw new Error('Walang larawan.');
-          return response.blob();
-        },
+        picture: (prompt, shape) => askPicture(prompt, shape, { signal, password }),
       };
       for (const { bot, task } of todo) {
         at++;

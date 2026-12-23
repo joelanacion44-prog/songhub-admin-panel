@@ -1,5 +1,6 @@
 import { generateImage } from 'ai';
 import { freePicture, hasCloudflare } from './_cloudflare.js';
+import { falKey, falPicture } from './_fal.js';
 import { connect, explain } from './_gateway.js';
 import { denied, fail } from './_shared.js';
 
@@ -21,7 +22,11 @@ export async function POST(request) {
     return fail(400, 'Ilarawan muna ang larawan.');
   }
   const full = `${prompt}\n${STYLES[style]} No text, letters or logos.`;
-  if (hasCloudflare) return freePicture(full, shape);
+  if (hasCloudflare) {
+    const free = await freePicture(full, shape);
+    if (free.ok || !falKey(request)) return free; // the paid one only when the free one cannot
+  }
+  if (falKey(request)) return falPicture(request, full, shape);
   const { gateway, error } = connect(request);
   if (error) return error;
   try {

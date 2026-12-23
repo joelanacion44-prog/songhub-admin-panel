@@ -36,6 +36,7 @@ import { changed as altered, moved } from './glide.js';
 import { beatOnTime, liveliest, songFades, songOf, startSong } from './song.js';
 import { backwards, steadyAt } from './steady.js';
 import { duckPoints, freezeAt, keepFades, lengthOf, locate, poseAt, RAMP_NAMES, rampClip, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf, withKey } from './timeline.js';
+import { countPicture, dollars, falKey, pictureHeaders, PRICE } from './paid.js';
 import { makeRoom } from './projects.js';
 import * as store from './store.js';
 import { fastExport, Unsupported } from './fast-export.js';
@@ -1465,10 +1466,11 @@ const passwordReady = async () => $('password').value !== '' || askPassword();
 async function api(path, type, body) {
   const response = await fetch(`/api/${path}`, {
     method: 'POST',
-    headers: { 'content-type': type, 'x-editor-password': encodeURIComponent($('password').value) },
+    headers: { 'content-type': type, 'x-editor-password': encodeURIComponent($('password').value), ...(path === 'picture' && pictureHeaders()) },
     body,
     signal: window.studio.signal,
   });
+  countPicture(response);
   if (!response.ok) {
     if (response.status === 401) { // ask again next time
       $('password').value = '';
@@ -2752,8 +2754,8 @@ $('broll').addEventListener('click', async () => {
       };
       button('Tingnan', () => { player.pause(); player.seek(s.start); });
       button('Pumili ng file', () => { shot = s; $('shotFile').click(); });
-      if (freePictures) {
-        button('Gawin ng AI (libre)', async () => {
+      if (freePictures || falKey()) {
+        button(freePictures ? 'Gawin ng AI (libre)' : `Gawin ng AI (${dollars(PRICE.image)})`, async () => {
           if (!await passwordReady()) return;
           let blob;
           await working(async () => {
