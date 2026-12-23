@@ -31,7 +31,7 @@ async function words(image) {
 
 // Shows the AI a sheet of numbered pictures and returns { pick }: the number of the best one for a thumbnail. ask: 'words' describes the captions instead.
 export async function POST(request) {
-  const refusal = await denied(request);
+  const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
   const { image, text = '', count = 1, ask } = await request.json().catch(() => ({})) ?? {};
   if (typeof image !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 3e6

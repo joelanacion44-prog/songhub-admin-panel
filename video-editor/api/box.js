@@ -16,6 +16,7 @@ import { checkup } from './_checkup.js';
 import { ownVoiceActions } from './_ownvoice.js';
 import { graphOf, isDue, loadPilot, nextVideo, readPilot, savePilot } from './_pilot.js';
 import { answerNow, clearReplies, replies, replyCount, saveReplies, sendReply, skipReply, stopReplies } from './_reply.js';
+import { peopleActions } from './_people.js';
 import { onlyOwner, outside, ownerActions, ownerBack, ownerByCode } from './_owner.js';
 import { denied, fail } from './_shared.js';
 import { accounts, choosePage, connectFacebook, connectMeta, connectYoutube, DIRECT, facebookBack, forget, numbers, Problem, publish, publishPhotos, youtubeBack } from './_social.js';
@@ -329,6 +330,7 @@ Object.assign(actions, {
 
 Object.assign(actions, guardActions, watchActions, placeActions, ownVoiceActions, {
   ...ownerActions,
+  ...peopleActions,
   /* ---------- Security bot and IT bot ---------- */
   phishAsk: ({ text }, request) => askAboutPhishing(request, ask, text),
   itCheck: async () => Response.json({ checks: await checkup({ jobs: await jobs(), waiting }) }, PRIVATE),

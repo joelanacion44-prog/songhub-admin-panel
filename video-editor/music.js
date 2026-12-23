@@ -23,8 +23,9 @@ export const trackName = (id) => {
   return Object.hasOwn(MOODS, mood) && KEYS[version] !== undefined ? `${MOODS[mood].name} ${Number(version) + 1}` : null;
 };
 
-// Returns mono samples of 16 bars. The same id always gives the same track.
-export function compose(id) {
+const rest = () => new Promise((resolve) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); resolve(); }; port2.postMessage(0); }); // a timer is slow in a hidden tab
+// Returns mono samples of 16 bars. The same id always gives the same track. It rests after every bar, so that the page does not stand still.
+export async function compose(id) {
   const [moodId, version] = id.split('-');
   const mood = MOODS[moodId];
   let seed = Object.keys(MOODS).indexOf(moodId) * 101 + Number(version) * 7919 + 1;
@@ -60,6 +61,7 @@ export function compose(id) {
   const pads = new Map(); // frequency -> samples
   let last = 0;
   for (let bar = 0; bar < bars; bar++) {
+    if (bar) await rest();
     const chord = mood.chords[(bar + (Number(version) % 2 && bar >= 8 ? 2 : 0)) % 4];
     const full = bar >= 2 || !mood.kick; // the drums join after two bars
     if (mood.pad) {

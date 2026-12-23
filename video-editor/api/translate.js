@@ -3,7 +3,7 @@ import { denied, fail, groq } from './_shared.js';
 const TARGETS = { tl: 'natural, conversational Filipino (Tagalog)', en: 'natural, conversational English' };
 
 export async function POST(request) {
-  const refusal = await denied(request);
+  const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
 
   const { lines, to } = await request.json().catch(() => ({})) ?? {};

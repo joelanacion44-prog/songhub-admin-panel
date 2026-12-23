@@ -6,7 +6,6 @@ import { applyBrand, isBranded, readBrand, removeBrand } from './brand.js';
 import { findPerson, loadPerson } from './cutout.js';
 import { compose, MOOD_NAMES, RATE as MUSIC_RATE, trackName } from './music.js';
 import { hit, OverlayPlayer } from './overlays.js';
-import { createPipeline } from './pipeline.js';
 import { openPhone } from './phone.js';
 import { splitPost } from './graph.js';
 import { createStory, secondsOf, timeWords } from './story.js';
@@ -58,7 +57,7 @@ let style = 'classic-0';
 let overlays = []; // see overlays.js
 let rig = {}; // of the Live editor: { off: { lane: true }, marks: [{ id, start, end }], song: which part of the music, see song.js }
 const isOff = (lane) => Boolean(rig.off?.[lane]);
-let passed = {}; // steps of the pipeline: { cut, voice, captions, … } -> 'done' or 'skip'
+let passed = {}; // what is done or not needed: { cut, voice, captions, … } -> 'done' or 'skip'
 let sounds = []; // { id, key, name, start, end, volume }; key is a built-in sound or an uploaded file
 const soundBuffers = new Map(); // key -> AudioBuffer
 let backdrop = null; // { image, name }
@@ -77,7 +76,7 @@ let shownClip = null;
 let downloadUrl = null;
 let exported = null;
 let exportedKey = null; // what the project looked like at the last export
-let renderPipeline = null; // set once the steps are defined
+let renderGets = null; // set further down
 let statusTimer = 0;
 let saveTimer = 0;
 let saveFailed = false;
@@ -280,7 +279,7 @@ async function applyTemplate(t) {
     await setupAudio();
     status('Ginagawa ang musika…');
     await paintedOnce();
-    makeMusic(t.music);
+    await makeMusic(t.music);
   }
   scheduleSave();
   markTemplate(t.id);
@@ -1087,7 +1086,7 @@ const LEVELS = ['volume', 'voiceVolume', 'musicVolume', 'sfxVolume'];
 let versions = []; // [{ id, name, at, thumb, state, settings }] kept with the project
 function scheduleSave() {
   renderLanes();
-  renderPipeline?.();
+  renderGets?.();
   window.studio?.changed?.();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 400);
@@ -1149,7 +1148,7 @@ $('resume').addEventListener('click', () => working(async () => {
       if (key.startsWith('own:') && !soundBuffers.has(key)) soundBuffers.set(key, await decode(await store.read(key)));
     }
     if (project.logo) await setLogo(await store.read('logo'), project.logo.name);
-    if (project.music?.made) makeMusic(project.music.made);
+    if (project.music?.made) await makeMusic(project.music.made);
     else if (project.music) setMusic(await decode(await store.read('music')), project.music.name);
   } catch (error) {
     console.warn(error);
@@ -1426,7 +1425,7 @@ function setBusy(value) {
   for (const el of document.querySelectorAll('.tools')) el.disabled = value;
   for (const id of ['play', 'seek', 'fresh', 'pick', 'resume']) $(id).disabled = value;
   showHistory();
-  renderPipeline?.(value);
+  renderGets?.(value);
 }
 
 /* ---------- sliders on touch screens ---------- */
@@ -1561,13 +1560,13 @@ $('removeMusic').addEventListener('click', () => {
 });
 
 // Built-in music is computed again when needed, so only its id is saved.
-function musicBuffer(id) {
-  const samples = compose(id);
+async function musicBuffer(id) {
+  const samples = await compose(id);
   const buffer = new AudioBuffer({ length: samples.length, sampleRate: MUSIC_RATE });
   buffer.copyToChannel(samples, 0);
   return buffer;
 }
-const makeMusic = (id) => setMusic(musicBuffer(id), trackName(id), null, id);
+const makeMusic = async (id) => setMusic(await musicBuffer(id), trackName(id), null, id);
 const paintedOnce = () => new Promise((resolve) => { setTimeout(resolve, 60); });
 fillSelect('mood', MOOD_NAMES);
 const chosenTrack = () => `${$('mood').value}-${$('moodVersion').value}`;
@@ -1585,7 +1584,7 @@ $('hearMusic').addEventListener('click', async () => {
   const node = audio.context.createBufferSource();
   const gain = audio.context.createGain();
   gain.gain.value = 0.7;
-  node.buffer = musicBuffer(chosenTrack());
+  node.buffer = await musicBuffer(chosenTrack());
   node.connect(gain).connect(audio.speakers);
   node.onended = () => { if (trial === node) stopTrial(); };
   trial = node;
@@ -1599,7 +1598,7 @@ $('useMusic').addEventListener('click', () => working(async () => {
   await setupAudio();
   status('Ginagawa ang musika…');
   await paintedOnce();
-  makeMusic(chosenTrack());
+  await makeMusic(chosenTrack());
 }));
 
 function onAudioFile(button, input, use) {
@@ -2597,7 +2596,7 @@ const REVISE = {
   music: async ({ text }) => {
     if (text === 'none') { if (music) removeMusic(); return 'Inalis ang musika'; }
     await setupAudio();
-    makeMusic(`${text}-0`);
+    await makeMusic(`${text}-0`);
     return `Musika: ${music.name}`;
   },
   musicVolume: ({ number }) => { setLevel('musicVolume', number); return `Lakas ng musika: ${number}%`; },
@@ -3030,7 +3029,7 @@ $('runFlow').addEventListener('click', async () => {
       status('Ginagawa ang musika…');
       await setupAudio();
       await paintedOnce();
-      makeMusic(`${track === 'ai' ? plan?.music || 'kuwento' : track}-0`);
+      await makeMusic(`${track === 'ai' ? plan?.music || 'kuwento' : track}-0`);
     }, music && 'may musika na']);
   }
   if ($('flowThumbnail').checked) steps.push(['Gumawa ng thumbnail', makeThumbnail]);
@@ -3098,7 +3097,7 @@ $('runFlow').addEventListener('click', async () => {
   $('export').click();
 });
 
-/* ---------- pipeline ---------- */
+/* ---------- what is ready to take ---------- */
 
 // Everything that changes how the exported video looks or sounds.
 function projectKey() {
@@ -3118,67 +3117,22 @@ function show(tab, id) {
 const press = (id) => $(id).click();
 const hasPost = () => $('postText').value.trim() !== '';
 const isExported = () => Boolean(exported) && exportedKey === projectKey();
-const skipping = (id) => ({ skipped: () => passed[id] === 'skip', skip: () => pass(id, 'skip') });
-const read = () => show('tab-captions', 'captions');
 const approve = () => {
   pass('captions', 'done');
-  show('tab-clips', 'pipeline');
   status('Inaprubahan ang captions.');
 };
 $('approveCaptions').addEventListener('click', approve);
 
-renderPipeline = (() => {
-  const render = createPipeline($('pipeline'), [
-    { id: 'video', name: 'Video', done: () => clips.length > 0, action: () => ['Magdagdag', () => press('addClips')], turn: () => 'Pumili ng video o larawan.' },
-    {
-      id: 'cut', name: 'Patlang', ...skipping('cut'), done: () => passed.cut === 'done',
-      action: () => ['Putulin', () => press('autoCut')], turn: () => 'Tanggalin ang mga bahaging walang nagsasalita.',
-    },
-    {
-      id: 'voice', name: 'Script at voiceover', ...skipping('voice'), done: () => Boolean(voice),
-      action: () => [voice ? 'Palitan' : 'Buksan', () => show('tab-sound', 'record')], turn: () => 'Kailangan ba ng voiceover? Laktawan kung may boses na ang video.',
-    },
-    {
-      id: 'captions', name: 'Captions', ...skipping('captions'), done: () => captions.length > 0 && passed.captions === 'done',
-      action: () => (captions.length ? ['Basahin', read] : ['Gumawa', () => press('transcribe')]),
-      go: () => (captions.length ? 'Basahin at i-OK' : 'Gumawa'),
-      turn: () => (captions.length ? 'Ikaw naman: basahin at i-OK ang captions.' : 'Gawing captions ang boses.'),
-    },
-    {
-      id: 'effects', name: 'Effects at galaw', ...skipping('effects'), done: () => passed.effects === 'done' || clips.some(moves),
-      action: () => ['Lagyan', () => press('autoEdit')], turn: () => 'AI ang maglalagay ng zoom, transition at tunog. Kailangan ng captions.',
-    },
-    {
-      id: 'sound', name: 'Musika', ...skipping('sound'), done: () => Boolean(music),
-      action: () => [music ? 'Palitan' : 'Pumili', () => show('tab-sound', 'mood')], turn: () => 'Pumili ng musika. Laktawan kung may musika na ang video.',
-    },
-    {
-      id: 'export', name: 'Na-export na video', done: isExported,
-      action: () => ['I-export', () => { openTab($('tab-export')); press('export'); }],
-      turn: () => (exported ? 'May binago ka pagkatapos ng huling export. I-export ulit.' : 'Handa nang i-export ang video.'),
-    },
-    {
-      id: 'thumbnail', name: 'Thumbnail', ...skipping('thumbnail'), done: () => !$('thumbInfo').hidden,
-      action: () => [$('thumbInfo').hidden ? 'Gumawa' : 'Ulitin', () => press('autoThumbnail')], turn: () => 'AI ang pipili ng larawan at text. Kailangan ng captions.',
-    },
-    {
-      id: 'post', name: 'Title at hashtags', ...skipping('post'), done: hasPost,
-      action: () => (hasPost() ? ['Buksan', () => show('tab-export', 'postText')] : ['Isulat', () => press($('flowPost').value === 'en' ? 'postEnglish' : 'postTagalog')]),
-      turn: () => 'AI ang susulat mula sa captions.',
-    },
-  ]);
-  return (value) => {
-    render(value);
-    $('approveCaptions').hidden = !captions.length || passed.captions === 'done';
-    $('getVideo').disabled = !isExported();
-    $('getSrt').disabled = !captions.length;
-    $('getThumbnail').disabled = $('thumbInfo').hidden;
-    $('getPost').disabled = !hasPost();
-  };
-})();
-renderPipeline();
+renderGets = () => {
+  $('approveCaptions').hidden = !captions.length || passed.captions === 'done';
+  $('getVideo').disabled = !isExported();
+  $('getSrt').disabled = !captions.length;
+  $('getThumbnail').disabled = $('thumbInfo').hidden;
+  $('getPost').disabled = !hasPost();
+};
+renderGets();
 for (const [id, target] of [['getVideo', 'download'], ['getSrt', 'srt'], ['getThumbnail', 'thumbDownload'], ['getPost', 'copyPost']]) $(id).addEventListener('click', () => press(target));
-for (const el of [...saved, $('postText')]) el.addEventListener('change', () => renderPipeline());
+for (const el of [...saved, $('postText')]) el.addEventListener('change', () => renderGets());
 
 /* ---------- export ---------- */
 
@@ -3204,7 +3158,7 @@ function offerDownload(blob, note = '') {
   exported = new File([blob], name, { type: blob.type.split(';')[0] });
   $('share').hidden = !navigator.canShare?.({ files: [exported] });
   $('upload').hidden = false;
-  renderPipeline();
+  renderGets();
   $('download').scrollIntoView({ block: 'nearest' });
   status(`Tapos na ang export. Pindutin ang I-download.${note}`);
 }
@@ -3564,7 +3518,7 @@ window.studio = {
   chooseStyle, monoOf, makeCaptions, translateUnder, makePlan, makeThumbnail, captionColours, loadPerson, setupAudio, withPictures, setBackdrop,
   findPerson, followPerson, sceneAt, removeMusic, placeShot, watch, hear,
   moveKeys: (clip, name) => moveKeys(clip, MOVES[name]),
-  makeMusic: async (id) => { await setupAudio(); await paintedOnce(); makeMusic(id); },
+  makeMusic: async (id) => { await setupAudio(); await paintedOnce(); await makeMusic(id); },
   beat: beatNow,
   beatOfFile: async () => (music ? findBeat(await toMono(music.buffer), 16000) : null),
   get hasBackdrop() { return Boolean(backdrop); },

@@ -6,7 +6,7 @@ const VOICES = { babae: 'hpp4J3VqNfWAUOO0d1Us', lalaki: 'CwhRBWXzGAHq8TQ4Fs17' }
 
 // Reads one scene aloud, in Tagalog or English.
 export async function POST(request) {
-  const refusal = await denied(request);
+  const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
 
   const { text, voice } = await request.json().catch(() => ({})) ?? {};

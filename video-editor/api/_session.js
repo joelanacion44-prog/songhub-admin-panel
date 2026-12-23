@@ -45,3 +45,40 @@ export function ownerCookie(data, remember) {
   return { exp, cookie: `${COOKIE}=${exp}.${signOf(data, `session-1.${data.version}.${exp}`)}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Strict` };
 }
 export const NO_OWNER = `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`;
+
+/* ---------- the people that the owner let in ---------- */
+
+// They may use the editor and the free AI, never the accounts, the posts or the settings of the owner.
+const PEOPLE = 'settings/people.json';
+const PERSON = '__Host-person';
+const NONE = { secret: '', people: [] }; // person: { id, name, salt, hash, state: 'wait' | 'in', version, at }
+let crowd = null; // { data, at }
+export async function readPeople(fresh = false) {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) return NONE;
+  if (!crowd || fresh || Date.now() - crowd.at >= FRESH) crowd = { data: { ...NONE, ...(await load(PEOPLE)).data }, at: Date.now() };
+  return crowd.data;
+}
+export async function changePeople(work) {
+  const { data, result } = await change(PEOPLE, async (saved) => {
+    const now = { ...NONE, ...saved };
+    const made = await work(now);
+    return { ...made, result: { data: made.data || now, result: made.result } };
+  });
+  crowd = { data, at: Date.now() };
+  return result;
+}
+const markOf = (data, person, exp) => signOf(data, `person-1.${person.id}.${person.version}.${exp}`);
+// Who is signed in with an account that is still allowed, or null.
+export async function personOf(request) {
+  const [exp, id, sign] = cookieOf(request, PERSON).split('.');
+  if (!/^\d{13}$/.test(exp) || !(Number(exp) > Date.now())) return null;
+  const data = await readPeople();
+  const person = data.secret && data.people.find((p) => p.id === id && p.state === 'in');
+  return person && same(sign || '', markOf(data, person, exp)) ? person : null;
+}
+export function personCookie(data, person, remember) {
+  const seconds = remember ? 30 * 24 * 3600 : 12 * 3600;
+  const exp = Date.now() + seconds * 1000;
+  return { exp, cookie: `${PERSON}=${exp}.${person.id}.${markOf(data, person, exp)}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Strict` };
+}
+export const NO_PERSON = `${PERSON}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`;

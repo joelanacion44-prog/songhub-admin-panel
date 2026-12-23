@@ -7,7 +7,7 @@ const LENGTHS = [15, 30, 60, 90];
 
 // Writes a voiceover script about a topic. Also the AI chat, and the scenes of a script from it.
 export async function POST(request) {
-  const refusal = await denied(request);
+  const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
 
   const { topic, to, seconds, ...more } = await request.json().catch(() => ({})) ?? {};

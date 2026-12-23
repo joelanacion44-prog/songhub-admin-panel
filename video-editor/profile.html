@@ -42,13 +42,13 @@
           <h2 id="hello">Profile</h2>
           <p id="helloSay">Para sa may-ari ng site na ito.</p>
         </div>
-        <img id="photo" src="art/admin-face.webp" alt="" width="180" height="180">
+        <img id="photo" src="art/px-admin-face.webp" alt="" width="180" height="180">
       </div>
     </section>
     <section class="inner" id="signIn" hidden>
       <div class="panel">
         <h2>Paano ka papasok?</h2>
-        <form id="idForm" hidden>
+        <form id="idForm">
           <label>User ID <input id="idName" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="60" required></label>
           <label>Password <input id="idPassword" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="200" required></label>
           <label class="check"><input id="idSee" type="checkbox"> Ipakita ang password</label>
@@ -69,6 +69,32 @@
           </form>
         </details>
         <p id="inNote" role="status"></p>
+        <p class="switch">Wala ka pang account? <button id="toNew" type="button">Gumawa ng account</button></p>
+      </div>
+    </section>
+    <section class="inner" id="signUp" hidden>
+      <div class="panel">
+        <h2>Gumawa ng account</h2>
+        <form id="newForm">
+          <label>Pangalan <input id="newName" type="text" autocomplete="name" maxlength="40" required></label>
+          <label>User ID <input id="newUser" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="4" maxlength="24" required aria-describedby="newUserSay"></label>
+          <p id="newUserSay" class="hint">4 hanggang 24 na letra o numero, walang space.</p>
+          <label>Password <input id="newPass" name="password" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="10" maxlength="200" required aria-describedby="newPassSay"></label>
+          <p id="newPassSay" class="hint">10 character o higit pa. Huwag gamitin ang password ng Facebook o email mo.</p>
+          <label>Ulitin ang password <input id="newAgain" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="200" required></label>
+          <label class="check"><input id="newSee" type="checkbox"> Ipakita ang password</label>
+          <button class="primary" type="submit">Gumawa ng account</button>
+        </form>
+        <p id="newNote" role="status"></p>
+        <p class="switch">May account ka na? <button id="toIn" type="button">Mag-sign in</button></p>
+      </div>
+    </section>
+    <section class="inner" id="guest" hidden>
+      <div class="panel">
+        <h2>Puwede mong gamitin</h2>
+        <div class="ins"><a class="button primary" href="./">Editor</a><a class="button" href="live.html">Live editor</a><a class="button" href="chat.html">AI chat</a><a class="button" href="photo.html">Photo editor</a></div>
+        <p>Ang mga video, account, post at settings ng may-ari ay hindi mo mabubuksan.</p>
+        <div class="actions"><button id="guestOut" type="button">Mag-sign out</button></div>
       </div>
     </section>
     <div class="inner desk-pair" id="mine" hidden>
@@ -122,13 +148,19 @@
       </section>
       <section class="panel" id="only" aria-labelledby="onlyTitle" hidden>
         <h2 id="onlyTitle">May-ari lang</h2>
-        <p>Kapag naka-on, hindi na sapat ang password para makapasok. Ikaw lang ang makakabukas ng mga gamit ng site.</p>
+        <p>Kapag naka-on, hindi na sapat ang password para makapasok. Ikaw at ang mga pinayagan mong account lang ang makakabukas ng mga gamit ng site.</p>
         <p class="state" id="onlyState">Naka-off</p>
         <ul id="onlySteps" class="steps"></ul>
         <button id="onlyGo" class="primary" type="button">Buksan ang May-ari lang</button>
         <p id="onlyNote" role="status"></p>
         <p>Nawala ang phone? Pumasok gamit ang password at ang code ng authenticator o recovery code. Kung wala rin iyon, palitan ang EDITOR_PASSWORD sa Vercel.</p>
         <p><a href="settings.html#security">Google Authenticator at recovery codes</a></p>
+      </section>
+      <section class="panel" id="crowd" aria-labelledby="crowdTitle">
+        <h2 id="crowdTitle">Mga account ng iba</h2>
+        <p>Walang makakapasok hangga't hindi mo pinapayagan. Editor, Live editor, AI chat at Photo lang ang magagamit nila, at kahati mo sila sa libreng AI. Hindi nila makikita ang mga video, post at settings mo.</p>
+        <ul id="crowdList"></ul>
+        <p id="crowdNote" role="status"></p>
       </section>
       <section class="panel" aria-labelledby="outTitle">
         <h2 id="outTitle">Pag-sign out</h2>

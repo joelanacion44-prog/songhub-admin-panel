@@ -100,7 +100,7 @@ $('backFile').addEventListener('cancel', () => { if (!backFile) $('back').value 
 /* samples of the styles, drawn by the code that draws the video */
 const SAMPLE = [216, 270];
 const robotSheet = new Image();
-robotSheet.src = 'art/editor.webp';
+robotSheet.src = 'art/px-editor.webp';
 const footage = Object.assign(document.createElement('canvas'), { width: SAMPLE[0], height: SAMPLE[1] });
 const person = Object.assign(document.createElement('canvas'), { width: SAMPLE[0], height: SAMPLE[1] });
 function drawScene(time) {
@@ -119,8 +119,8 @@ function drawScene(time) {
   });
   const own = person.getContext('2d');
   own.clearRect(0, 0, w, h);
-  const pose = Math.floor(time * 3) % 2 ? 3 : 4;
-  own.drawImage(robotSheet, pose * 238, 0, 238, 343, w * 0.14, h * 0.24, w * 0.72, w * 0.72 * (343 / 238));
+  const step = Math.floor(time * 3) % 2;
+  own.drawImage(robotSheet, w * 0.14, h * (step ? 0.27 : 0.25), w * 0.72, w * 0.72 * (144 / 118));
   ctx.drawImage(person, 0, 0);
 }
 function drawRecipe(canvas, r, time) {

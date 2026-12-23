@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { isOwner, OWNER, readOwner } from './_session.js';
+import { isOwner, OWNER, personOf, readOwner } from './_session.js';
 import { event, later, newcomer, whoIs } from './_watch.js';
 import { addressOf, seen, sharedPlace } from './_where.js';
 
@@ -36,8 +36,9 @@ export function held(request, browser = true) {
 // Returns an error response, or null when the request may continue.
 // Without this check anyone who finds the site could spend the owner's Groq quota.
 // worker: the request is one that the cloud computer makes, which has nothing but the password.
+// people: an account that the owner allowed is enough. Only for what touches no account, no post and no setting of the owner.
 // sure: without the storage nobody gets in. Making captions and the like goes on with the password, because it touches no account.
-export async function denied(request, { worker = false, sure = false, alone = false } = {}) {
+export async function denied(request, { worker = false, sure = false, alone = false, people = false } = {}) {
   const { EDITOR_PASSWORD, GROQ_API_KEY } = process.env;
   if (!EDITOR_PASSWORD?.trim() || !GROQ_API_KEY) {
     return fail(500, 'Kulang ang EDITOR_PASSWORD o GROQ_API_KEY sa settings ng site.');
@@ -48,6 +49,10 @@ export async function denied(request, { worker = false, sure = false, alone = fa
   try { owner = await readOwner(); } catch (error) {
     console.error('Owner unknown', error.message);
     if (sure || given === OWNER) return fail(503, 'Hindi maabot ang lalagyan ng mga settings. Subukan ulit mamaya.');
+  }
+  if (scheme === 'browser' && given === OWNER && !isOwner(request, owner)) {
+    const person = await personOf(request).catch((error) => { console.error('People unknown', error.message); return null; });
+    if (person) return people ? null : fail(403, 'Para sa may-ari lang ang bahaging ito. Puwede mong gamitin ang Editor, Live editor, AI chat at Photo.');
   }
   if (scheme === 'browser' && given === OWNER) return isOwner(request, owner) ? null : ownerFirst('Tapos na ang pag-sign in mo. Mag-sign in ulit sa Profile.');
   const right = timingSafeEqual(digest(given), digest(wanted));

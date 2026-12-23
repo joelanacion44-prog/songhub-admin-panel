@@ -4,7 +4,8 @@ import { createHash, createPublicKey, randomBytes, randomInt, scrypt, verify } f
 import { promisify } from 'node:util';
 import { guardActions, guardCookie, guardIsOn } from './_guard.js';
 import { originOf } from './_oauth.js';
-import { changeOwner, cookieOf, isOwner, NO_OWNER, ownerCookie, readOwner, same, signOf } from './_session.js';
+import { accountNew, personIn } from './_people.js';
+import { changeOwner, cookieOf, isOwner, NO_OWNER, NO_PERSON, ownerCookie, personOf, readOwner, same, signOf } from './_session.js';
 import { guessing, held } from './_shared.js';
 import { ask, clients, form } from './_social.js';
 import { Problem } from './_store.js';
@@ -166,7 +167,8 @@ export const outside = {
   async ownerState(_, request) {
     const o = shape(await readOwner());
     const inside = isOwner(request, o);
-    return answer({ set: Boolean(o.secret), only: o.only, ways: waysOf(o), inside, ...(inside && { name: o.name, face: o.face }) });
+    const person = inside ? null : await personOf(request).catch(() => null);
+    return answer({ set: Boolean(o.secret), only: o.only, ways: waysOf(o), inside, ...(inside && { name: o.name, face: o.face }), ...(person && { person: person.name }) });
   },
   async ownerGo({ way, remember }, request) {
     const o = shape(await readOwner());
@@ -205,6 +207,8 @@ export const outside = {
     const login = o.login || NOBODY;
     const hash = await mangle(password, login.salt);
     if (!o.login || !same(bare(id), bare(login.id)) || !same(hash, login.hash)) {
+      const person = await personIn({ id, password, remember }, request);
+      if (person) return person;
       guessing(request, true);
       throw new Problem('Mali ang User ID o password.');
     }
@@ -217,7 +221,8 @@ export const outside = {
     const { exp, cookie } = ownerCookie(o, remember === true);
     return answer({ until: exp }, [...cookies, cookie]);
   },
-  ownerOut: () => answer({}, [NO_OWNER]),
+  ownerOut: () => answer({}, [NO_OWNER, NO_PERSON]),
+  accountNew,
 };
 
 export const ownerActions = {

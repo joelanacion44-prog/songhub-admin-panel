@@ -1,8 +1,7 @@
 // The office: what every bot has done for the current project, and the posts that are planned.
 import { openPhone } from './phone.js';
 import { BOTS as WRITERS, EDITOR_BOTS } from './bots.js';
-import { robot } from './crew.js';
-import { JOBS } from './desk.js';
+import { JOBS, robot } from './crew.js';
 import { createOffice } from './floor.js';
 import { splitPost, TYPES } from './graph.js';
 import { BOT_OF, listen } from './live.js';
@@ -76,7 +75,7 @@ const open = (bot, task = '') => (has ? `./#${new URLSearchParams({ bot, ...(tas
 /* ---------- memory of the office ---------- */
 
 const KEY = 'editor-office';
-let office = { goal: '', notice: null, plan: [], results: {}, sign: '', wins: {} }; // notice: { text, at }, the announcement; plan: { bot, task, page, at, done, said }; results: bot -> { task, parts, at }
+let office = { goal: '', notice: null, plan: [], results: {}, sign: '' }; // notice: { text, at }, the announcement; plan: { bot, task, page, at, done, said }; results: bot -> { task, parts, at }
 try { office = { ...office, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* nothing usable saved */ }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(office)); } catch { status('Hindi ma-save ang gawa ng mga bot sa browser na ito.', true); }
@@ -535,17 +534,7 @@ const floor = createOffice($('floor'), seatOf('admin'), [seatOf('seo'), seatOf('
   if (id === 'gen' || id === 'editor' || id === 'export') return tapStudio(id);
   if (Object.hasOwn(BOTS, id)) return openDesk(id);
   return undefined;
-}, (id) => {
-  office.wins[id] = (office.wins[id] || 0) + 1;
-  save();
-  renderWins();
 });
-function renderWins() {
-  const best = Object.entries(office.wins).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  $('wins').hidden = !best.length;
-  $('wins').textContent = `Pinakamaraming panalo sa laro: ${best.map(([id, n]) => `${nameOf(id)} (${n})`).join(', ')}`;
-}
-renderWins();
 function showFloor() {
   const now = atWork();
   for (const id of ['editor', 'export']) {
@@ -732,12 +721,12 @@ async function onScreen(work) {
   const mirror = setInterval(() => {
     if (!view?.width || document.hidden) return;
     const canvas = $('liveView');
-    const width = Math.min(480, view.width);
+    const width = Math.min(360, view.width);
     if (canvas.width !== width || canvas.height !== Math.round(width * view.height / view.width)) Object.assign(canvas, { width, height: Math.round(width * view.height / view.width) });
     canvas.getContext('2d').drawImage(view, 0, 0, canvas.width, canvas.height);
     $('live').hidden = false;
     last.forEach((id) => floor.show(id, view));
-  }, 150);
+  }, 500); // two pictures a second are enough to follow it, and leave the rest of the computer for the video
   try {
     await work(({ bots, text, detail = '', part, view: picture = null, say = '', steps = [] }) => {
       view = picture;

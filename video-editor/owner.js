@@ -22,7 +22,8 @@ function askOwner(text) {
   go.addEventListener('click', toProfile);
   const no = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Isara' });
   no.addEventListener('click', () => box.close());
-  actions.append(go, no);
+  const create = Object.assign(document.createElement('a'), { className: 'button', href: 'profile.html#bago', target: '_top', textContent: 'Gumawa ng account' });
+  actions.append(go, create, no);
   box.append(title, Object.assign(document.createElement('p'), { textContent: text }), actions);
   box.addEventListener('close', () => box.remove());
   document.body.append(box);
@@ -84,7 +85,7 @@ if (window.top === window && sessionStorage.getItem(PASSWORD) !== OWNER && !sess
 // The menu says how to get in as long as nobody is signed in.
 if (sessionStorage.getItem(PASSWORD) !== OWNER) {
   const entry = document.querySelector('.site a[href="profile.html"]');
-  if (entry) entry.querySelector('strong').textContent = 'Mag-sign in';
+  if (entry) entry.querySelector('strong').textContent = 'Mag-sign in o gumawa ng account';
 }
 
 // Beside every question for the password: the other way in.
