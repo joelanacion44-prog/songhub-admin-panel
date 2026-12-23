@@ -33,7 +33,7 @@ export const TYPES = {
   facebook: { name: 'Facebook', about: 'Ipo-post ang video sa Page mo', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [WHEN] },
   instagram: { name: 'Instagram', about: 'Ipo-post ang video bilang Reel', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [WHEN] },
   tiktok: { name: 'TikTok', about: 'Ibinibigay ang video at caption sa TikTok app', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [] },
-  claude: { name: 'Ipasa kay Claude', about: 'Ihahanda ang video at utos para si Claude ang mag-post sa mga app na hindi pa nakakonekta rito', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [['where', 'Saan niya ipo-post?', 'text', 'TikTok']] },
+  claude: { name: 'Ipasa kay Claude', about: 'Si Claude ang magpo-post, gamit ang Windsor.ai connector mo', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [['where', 'Saan niya ipo-post?', 'text', 'TikTok'], WHEN] },
   share: { name: 'Ibang app', about: 'Threads, X, Messenger, LinkedIn at iba pa', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [] },
 };
 const LOGO = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
@@ -141,7 +141,7 @@ export function planAll({ style = 'auto', shape = 'original', wish = '', caption
   add('post', at);
   const film = add('export', at);
   for (const app of apps) add(app, film, { when: look ? 'ask' : 'now' });
-  if (claude) add('claude', film, { where: claude });
+  if (claude) add('claude', film, { where: claude, when: look ? 'ask' : 'now' });
   if (short) {
     const clip = add('export', add('shape', add('short', at, { seconds: short }), { shape: '9:16' }));
     for (const app of apps) add(app, clip, { when: 'ask' }); // never two posts by themselves

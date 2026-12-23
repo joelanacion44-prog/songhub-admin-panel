@@ -45,13 +45,13 @@ export function createAll({ ready, isBusy }) {
   function show() {
     const cloud = chosen('where') === 'cloud';
     const look = chosen('how') === 'ask';
-    $('allHow').hidden = !boxes.some(({ box, direct }) => direct && box.checked);
+    $('allHow').hidden = !picked().length;
     for (const app of boxes) app.how.textContent = !app.direct ? 'kay Claude' : !accounts ? '' : goesAlone(app) ? (look ? 'isang pindot' : 'kusa') : 'kay Claude';
     const alone = picked().filter((app) => (accounts ? goesAlone(app) : app.direct)).map(({ name }) => name);
     const other = picked().filter((app) => !(accounts ? goesAlone(app) : app.direct)).map(({ name }) => name);
     const lines = [];
     if (alone.length) lines.push(look ? `Panonoorin mo muna, tapos isang pindot para i-post sa ${join(alone)}.` : `Ilalabas agad sa ${join(alone)} pagkatapos ng edit, nang hindi mo muna napapanood.`);
-    if (other.length) lines.push(`Sa ${join(other)}, isang pindot para ibigay kay Claude ang pag-post.`);
+    if (other.length) lines.push(`Sa ${join(other)}, ${look ? 'isang pindot para ipadala kay Claude, tapos siya ang magpo-post' : 'kusang ipapadala kay Claude at siya ang magpo-post, nang hindi mo muna napapanood'}.`);
     if (!lines.length) lines.push('Walang ipo-post.');
     if ($('allShort').value) lines.push('Hindi kusang ipo-post ang Short. Makikita mo ito sa resulta.');
     lines.push(cloud ? 'Magsisimula sa cloud sa loob ng isang oras. Kapag naipadala na ang video, puwede mo nang patayin ang phone. Nasa 24/7 page ang tapos na video.' : 'Iwanang bukas ang page. Nasa Nodes ang tapos na video.');

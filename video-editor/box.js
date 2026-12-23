@@ -111,9 +111,30 @@ function row(job) {
   return li;
 }
 
+const GIVEN = { waiting: 'Naghihintay kay Claude', taken: 'Kinuha na ni Claude', posted: 'Na-post na', missed: 'Hindi na-post' };
+function givenRow({ id, at, app, title, state, taken, url, why }) {
+  const li = document.createElement('li');
+  const make = (tag, textContent, className) => Object.assign(document.createElement(tag), { textContent, className });
+  const quiet = state === 'taken' && Date.now() - taken > 2 * 3600e3;
+  const when = new Date(at).toLocaleString('fil-PH', { dateStyle: 'medium', timeStyle: 'short' });
+  li.append(make('p', `${app}: ${title}`, 'job'), make('span', quiet ? 'Walang balita' : GIVEN[state], `job badge ${{ waiting: 'waiting', taken: 'working', posted: 'done', missed: 'failed' }[quiet ? 'missed' : state]}`),
+    make('p', `${when}${why ? `. ${why}` : quiet ? `. Tingnan muna ang ${app} mo bago ulitin, para hindi madoble` : ''}`, 'job hint'));
+  const actions = make('div', '', 'actions');
+  const button = (text, action, ask) => {
+    const b = Object.assign(make('button', text, ''), { type: 'button' });
+    b.addEventListener('click', async () => { if (ask && !confirm(ask)) return; b.disabled = true; try { await askBox({ action, id }); await refresh(); } catch (error) { b.disabled = false; status(error.message, true); } });
+    actions.append(b);
+  };
+  if (url) actions.append(Object.assign(make('a', 'Tingnan ang post', 'button'), { href: url, target: '_blank', rel: 'noopener' }));
+  if (state === 'missed' || quiet) button('Ulitin', 'claudeAgain', quiet ? `Sigurado ka bang wala pa ito sa ${app}?` : '');
+  if (state !== 'taken' || quiet) button(state === 'waiting' ? 'Huwag nang i-post' : 'Alisin sa listahan', 'claudeDrop');
+  li.append(actions);
+  return li;
+}
 async function refresh() {
   const { jobs } = await box('list');
   show(true);
+  askBox({ action: 'claudeList' }).then(({ given }) => { $('claude').hidden = !given.length; $('given').replaceChildren(...given.map(givenRow)); }, () => {});
   $('jobs').replaceChildren(...jobs.map(row));
   if (!jobs.length) $('jobs').textContent = 'Wala pang video.';
 }

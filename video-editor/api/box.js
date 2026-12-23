@@ -6,6 +6,7 @@ import { MOOD_NAMES } from '../music.js';
 import { readGraph, splitPost, TYPES } from '../graph.js';
 import { LOOKS } from '../plan.js';
 import { SHORT_LENGTHS } from '../shorts.js';
+import { again, drop, give, given, report, take } from './_claude.js';
 import { connectorKey, mcp } from './_mcp.js';
 import { oauth, oauthPart } from './_oauth.js';
 import { ask } from './_gateway.js';
@@ -72,7 +73,15 @@ const read = async (path) => { const found = await get(path, { access: 'private'
 // The graph of a job says where its videos have to go by themselves. exports: the ids of the export nodes in the order of the videos.
 async function postAll(job, exports) {
   const { graph } = JSON.parse(await read(job.in.path) || '{}');
-  const nodes = readGraph(graph)?.nodes.filter((n) => DIRECT.includes(n.type) && n.values.when === 'now') || [];
+  const own = readGraph(graph)?.nodes.filter((n) => TYPES[n.type].posts && n.values.when === 'now') || [];
+  const nodes = own.filter((n) => DIRECT.includes(n.type));
+  for (const node of own.filter((n) => n.type === 'claude')) {
+    const at = exports.indexOf(graph.wires.find((w) => w.to === node.id)?.from);
+    const file = at > 0 ? `video-${at + 1}.mp4` : 'video.mp4';
+    if (at < 0 || !job.out.some((o) => o.name === file)) continue;
+    const { title, text } = splitPost(await read(`job/${job.id}/out/post.txt`));
+    await give({ where: node.values.where, title: title || job.in.name.replace(GRAPH, '').replaceAll('-', ' '), text, at: { job: job.id, file } }).catch((error) => console.error('Not given to Claude', error.message));
+  }
   if (!nodes.length) return;
   const words = splitPost(await read(`job/${job.id}/out/post.txt`));
   await Promise.all(nodes.map(async (node) => {
@@ -287,6 +296,16 @@ Object.assign(actions, {
     const links = await Promise.all(Array.from({ length: count }, (_, n) => sign('get', photoPath(post, n))));
     return Response.json(await publishPhotos({ links, text }));
   },
+  // Videos for Claude to post with the connector of the owner.
+  async claudeSend({ where, title, text, privacy, ...from }) {
+    pathOf(from);
+    const apps = await give({ where, title, text, privacy, at: from.job ? { job: from.job, file: from.file || 'video.mp4' } : { post: from.post } });
+    await note(`Ibinigay kay Claude ang isang video para sa ${apps.join(', ')}`);
+    return Response.json({ apps });
+  },
+  claudeList: async () => Response.json({ given: await given() }, PRIVATE),
+  claudeDrop: async ({ id }) => Response.json({ ok: await drop(id) }),
+  claudeAgain: async ({ id }) => Response.json({ ok: await again(id) }),
   link: async (from) => Response.json({ url: await sign('get', pathOf(from)) }),
   async post({ platform, title, text, privacy, draft, again, ...from }) {
     const path = pathOf(from);
@@ -333,6 +352,8 @@ Object.assign(actions, guardActions, watchActions, placeActions, ownVoiceActions
 const forChat = {
   savePlan: (id, plan) => put(`plan/${id}.json`, JSON.stringify(plan), { access: 'private', contentType: 'application/json', ttlDays: DAYS }),
   videos: async () => (await (await actions.list()).json()).jobs,
+  posts: async () => Promise.all((await take()).map(async ({ id, app, title, text, privacy, place }) => ({ id, app, title, caption: text, privacy, video_url: await sign('get', pathOf(place)) }))),
+  report,
 };
 
 const WORKER = new Set(['take', 'at', 'finish', 'answerNow']); // the cloud computer keeps no cookies

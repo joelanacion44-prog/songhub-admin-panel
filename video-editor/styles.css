@@ -508,18 +508,18 @@ dialog::backdrop { background:rgba(8,7,9,.75); }
 #inside { display:grid; gap:36px; max-width:1240px; margin:0 auto; padding:32px 16px 0; }
 .head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
 .box .head h2 { margin:0; }
-#jobs { display:grid; gap:12px; margin:0; padding:0; list-style:none; }
-#jobs li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:5px 14px; padding:16px; border-radius:16px; background:var(--panel); }
-#jobs li p { margin:0; }
-#jobs img { grid-row:1/4; width:84px; border-radius:10px; }
-#jobs .job { grid-column:2; font-weight:650; }
-#jobs .job.hint { font-weight:400; }
-#jobs li:not(:has(img)) .job { grid-column:1/-1; }
+:is(#jobs,#given) { display:grid; gap:12px; margin:0; padding:0; list-style:none; }
+:is(#jobs,#given) li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:5px 14px; padding:16px; border-radius:16px; background:var(--panel); }
+:is(#jobs,#given) li p { margin:0; }
+:is(#jobs,#given) img { grid-row:1/4; width:84px; border-radius:10px; }
+:is(#jobs,#given) .job { grid-column:2; font-weight:650; }
+:is(#jobs,#given) .job.hint { font-weight:400; }
+:is(#jobs,#given) li:not(:has(img)) .job { grid-column:1/-1; }
 .badge { justify-self:start; padding:2px 12px; border-radius:20px; background:var(--lift); color:var(--text); font-size:14px; }
 .badge.done { background:var(--leaf); color:var(--ink); }
 .badge.working { background:var(--sun); color:var(--ink); }
 .badge.failed { background:var(--bad); color:var(--ink); }
-#jobs .actions { grid-column:1/-1; margin-top:10px; }
+:is(#jobs,#given) .actions { grid-column:1/-1; margin-top:10px; }
 
 @media (min-width:700px) {
   .group ol { grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:14px; }

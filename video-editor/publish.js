@@ -76,15 +76,16 @@ export async function postNow({ platform, video, from, title = '', text = '', pr
   if (!made.url) throw new Error('Matagal pa ang Instagram. Tingnan ang account mo bago ulitin, para hindi madoble.');
   return made;
 }
-const orderFor = (platform, { title, text, privacy }, url) => `I-post mo ang video na ito sa ${APPS[platform].name} ko gamit ang Windsor.ai connector. Ipakita muna sa akin ang ipo-post bago ituloy.\n\nVideo: ${url}\n${platform === 'youtube' ? `Title: ${title}\nPrivacy: ${privacy}\nDescription:\n${text}` : `Caption:\n${[title, text].filter(Boolean).join('\n\n')}`}`;
 
-// Gives a finished video to Claude, who can post it with the connector of the owner. where: the apps, in words. Returns { go, order }.
-export async function handToClaude({ where, video, from, title = '', text = '', signal, onSay = () => {} }) {
+// Puts a finished video in the list that Claude takes and posts by himself. where: the apps, in words.
+const CLAUDE_MOST = 100 * 1024 * 1024; // what the YouTube upload of Windsor.ai takes
+export const CLAUDE_SAYS = 'Nasa pila na ni Claude. Kusa niya itong ipo-post, bawat oras siya tumitingin. Makikita ang resulta sa 24/7 page.';
+export async function handToClaude({ where, video, from, title = '', text = '', privacy = 'public', signal, onSay = () => {} }) {
+  if (!title.trim()) throw new Error('Isulat muna ang title ng video.');
+  if (video?.size > CLAUDE_MOST && /youtube/i.test(where)) throw new Error('Hanggang 100 MB lang ang kaya ni Claude sa YouTube. I-connect ang YouTube sa Settings para site ang mag-post.');
   const at = await place(video, from, onSay);
   signal?.throwIfAborted();
-  const { url } = await askBox({ action: 'link', ...at });
-  const order = `I-post mo ang video na ito sa ${where} ko gamit ang Windsor.ai connector. Kung may app na hindi pa naka-connect, ibigay ang link para ma-connect ko, tapos ituloy ang iba.\n\nVideo (gumagana nang 6 na oras): ${url}\nTitle: ${title || 'ikaw ang sumulat'}\nCaption:\n${text || 'ikaw ang sumulat, sa Tagalog, may hashtags'}`;
-  return { go: `https://claude.ai/new?q=${encodeURIComponent(order)}`, order };
+  await askBox({ action: 'claudeSend', ...at, where, title, text, privacy });
 }
 
 let dialog = null;
@@ -131,17 +132,11 @@ export async function openPublish({ platform, video = null, from = null, name = 
   const open = app.url ? [Object.assign(make('a', `Buksan ang ${app.name}`, 'button'), { href: app.url, target: '_blank', rel: 'noopener' })] : [];
   way('Ikaw ang magpo-post', 'I-download ang video, kopyahin ang caption, at i-post sa app.', ...(file ? [save] : []), copy, ...open);
   if (app.claude) {
-    const go = Object.assign(make('a', 'Buksan si Claude', 'button primary'), { target: '_blank', rel: 'noopener', hidden: true });
-    way('Ipa-post kay Claude', `Walang API key. Kailangang naka-connect ang ${app.name} mo sa Windsor.ai connector ng Claude. Ipapakita muna niya ang post bago ituloy.`, button('Ihanda para kay Claude', '', () => work(async () => {
-      const at = await place(video, from, tell);
-      from = at; // the second time it is there already
-      const { url } = await askBox({ action: 'link', ...at });
-      const order = orderFor(platform, now(), url);
-      await navigator.clipboard?.writeText(order).catch(() => {});
-      go.href = `https://claude.ai/new?q=${encodeURIComponent(order)}`;
-      go.hidden = false;
-      tell('Handa na. Pindutin ang Buksan si Claude. Kung walang laman ang chat, i-paste ang nakopyang utos. Gagana ang link ng video nang 6 na oras.');
-    })), go);
+    way('Ipa-post kay Claude', `Ipapadala agad ang video kay Claude at siya ang magpo-post, kahit isara mo ito. Kailangang naka-connect ang ${app.name} mo sa Windsor.ai connector ng Claude.`, button('Ipadala kay Claude', '', () => work(async () => {
+      from = await place(video, from, tell); // the second time it is there already
+      await handToClaude({ where: app.name, from, ...now() });
+      tell(CLAUDE_SAYS);
+    })));
   }
   if (!app.direct) return;
   const accounts = sessionStorage.getItem(PASSWORD) ? await askBox({ action: 'accounts' }).catch(() => ({})) : {};

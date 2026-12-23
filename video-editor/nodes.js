@@ -7,7 +7,7 @@ import { secondsFor } from './generator.js';
 import { createTeller } from './live.js';
 import { editScenes, measure, recordScenes } from './lines.js';
 import { applyMine } from './mine.js';
-import { handToClaude, openPublish, postNow } from './publish.js';
+import { CLAUDE_SAYS, handToClaude, openPublish, postNow } from './publish.js';
 import { makeRoom } from './projects.js';
 import * as store from './store.js';
 import { onBench, upload } from './studio.js';
@@ -170,27 +170,26 @@ const linkOf = (blob) => { const url = URL.createObjectURL(blob); urls.push(url)
 const download = (blob, name, text, link = linkOf) => Object.assign(make('a', text, 'button primary'), { href: link(blob), download: name });
 
 function claudeButtons(node) {
-  const { order, until = 0 } = results[node.id] || {};
-  const box = make('div', '', 'actions');
-  if (order && until > Date.now()) {
-    const go = Object.assign(make('a', 'Buksan si Claude', 'button primary'), { href: `https://claude.ai/new?q=${encodeURIComponent(order)}`, target: '_blank', rel: 'noopener' });
-    const copy = Object.assign(make('button', 'Kopyahin ang utos'), { type: 'button' });
-    copy.addEventListener('click', () => navigator.clipboard.writeText(order).then(() => { copy.textContent = 'Nakopya na'; }, () => status('Hindi makopya.', true)));
-    box.append(go, copy);
-    return box;
-  }
-  const make_ = Object.assign(make('button', order ? 'Ihanda ulit para kay Claude' : 'Ihanda para kay Claude', 'primary'), { type: 'button', disabled: Boolean(stop) });
-  make_.addEventListener('click', async () => {
-    if (!await passwordReady()) return;
-    make_.disabled = true;
-    try { await handOver(node, (say) => { make_.textContent = say; }); render(); if ($('outcomeDialog').open) box.replaceWith(claudeButtons(node)); } catch (error) { make_.textContent = 'Ihanda para kay Claude'; make_.disabled = false; status(error.message, true); if ($('outcomeDialog').open) note(error.message); }
+  if (results[node.id]?.given) return Object.assign(make('a', 'Nasa pila na ni Claude', 'button'), { href: 'box.html#claude' });
+  const go = Object.assign(make('button', 'Ipadala kay Claude', 'primary'), { type: 'button', disabled: Boolean(stop) });
+  go.addEventListener('click', async () => {
+    const words = wordsFor(node);
+    if (!words.title) words.title = prompt('Ano ang title ng video?')?.trim() || '';
+    if (!words.title || !await passwordReady()) return;
+    go.disabled = true;
+    const open = $('outcomeDialog').open;
+    try {
+      await handOver(node, words, (say) => { go.textContent = say; });
+      states.delete(node.id);
+      render();
+      if (open) { go.replaceWith(claudeButtons(node)); note(CLAUDE_SAYS); } else status(CLAUDE_SAYS);
+    } catch (error) { go.textContent = 'Ipadala kay Claude'; go.disabled = false; if (open) note(error.message); else status(error.message, true); }
   });
-  box.append(make_);
-  return box;
+  return go;
 }
-async function handOver(node, onSay, signal) {
-  const { order } = await handToClaude({ where: node.values.where.trim(), video: results[parentOf(graph, node.id).id].video, ...wordsFor(node), signal, onSay });
-  results[node.id] = { order, until: Date.now() + 5.5 * 3600e3, note: 'Handa na. Pindutin ang Buksan si Claude, tapos ipadala.' };
+async function handOver(node, words, onSay, signal) {
+  await handToClaude({ where: node.values.where.trim(), video: results[parentOf(graph, node.id).id].video, ...words, signal, onSay });
+  results[node.id] = { given: true, note: 'Nasa pila na ni Claude. Bawat oras siya tumitingin.' };
   await saveResults();
 }
 function postButton(node) {
@@ -979,6 +978,8 @@ async function drawScenes(node, signal) {
 // What the owner wrote for the post, or nothing.
 function ownWords(node) {
   const [title, ...text] = (pathOf(node).find((n) => n.type === 'files')?.values.caption || '').trim().split('\n');
+  // "ikaw na bahala" is an order to the AI, not a title.
+  if (/^(ikaw|kayo|ai|claude|sila)\b.{0,20}\b(bahala|sumulat|susulat|gumawa|gagawa)\W*$/i.test([title, ...text].join(' '))) return null;
   return title ? { title: title.slice(0, 100), text: (title.length > 100 ? [title, ...text] : text).join('\n').trim() } : null;
 }
 // The words that belong to a video: those of the post node that shares most of its line.
@@ -992,13 +993,13 @@ function wordsFor(node) {
 }
 // Uploads wait for the owner, unless the node says that it may go by itself.
 async function sendOff(node, signal) {
-  if (sessionStorage.getItem('editor-cloud')) return node.type === 'claude' ? mark(node.id, 'skip', 'Nasa 24/7 page ang pindutan para kay Claude') : mark(node.id, 'done', 'Ang site ang magpo-post');
-  if (node.type === 'claude') {
-    mark(node.id, 'now', 'Inihahanda para kay Claude…');
-    try { await handOver(node, (say, part) => showWork(node.id, say, null, part), signal); return mark(node.id, 'done', results[node.id].note); } catch (error) { if (signal.aborted) throw error; return mark(node.id, 'bad', error.message); }
+  if (sessionStorage.getItem('editor-cloud')) return mark(node.id, 'done', node.type === 'claude' ? 'Ang site ang magpapasa kay Claude' : 'Ang site ang magpo-post');
+  if (node.type === 'claude' && node.values.when === 'now') {
+    mark(node.id, 'now', 'Ipinapadala kay Claude…');
+    try { await handOver(node, wordsFor(node), (say, part) => showWork(node.id, say, null, part), signal); return mark(node.id, 'done', results[node.id].note); } catch (error) { if (signal.aborted) throw error; return mark(node.id, 'bad', error.message); }
   }
   const film = results[parentOf(graph, node.id).id];
-  if (node.values.when !== 'now') return keep(node.id, { note: 'Handa na. Panoorin muna, tapos pindutin ang I-post.' });
+  if (node.values.when !== 'now') return keep(node.id, { note: `Handa na. Panoorin muna, tapos pindutin ang ${node.type === 'claude' ? 'Ipadala kay Claude' : 'I-post'}.` });
   mark(node.id, 'now', 'Ipino-post…');
   try {
     const words = wordsFor(node);
