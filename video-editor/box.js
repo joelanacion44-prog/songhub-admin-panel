@@ -1,6 +1,7 @@
 // Page for the unattended editor: sends videos to private storage and shows the results.
-import { TYPES } from './graph.js';
+import { splitPost, TYPES } from './graph.js';
 import { preset } from './mine.js';
+import { phoneButton } from './phone.js';
 import { askBox, openPublish } from './publish.js';
 import { upload } from './studio.js';
 
@@ -84,7 +85,18 @@ function row(job) {
     link.textContent = job.files['video-2.mp4'] && file.startsWith('video') ? `${job.nodes ? 'Video' : 'Short'} ${file.match(/-(\d)/)?.[1] || 1}` : label;
     actions.append(link);
   }
-  for (const file of Object.keys(job.files).filter((name_) => name_.startsWith('video'))) actions.append(...postTo(job, file));
+  const films = Object.keys(job.files).filter((name_) => name_.startsWith('video'));
+  for (const file of films) {
+    const number = Number(file.match(/-(\d)/)?.[1]) || 1;
+    const look = phoneButton(async () => {
+      status('Kinukuha ang video…');
+      const video = await fetch(job.files[file].url).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+      status(video ? '' : 'Hindi makuha ang video. I-check ang internet at subukan ulit.', !video);
+      return video;
+    }, async () => splitPost(job.files['post.txt'] ? await fetch(job.files['post.txt'].url).then((r) => r.text()).catch(() => '') : '', number));
+    if (films.length > 1) look.textContent += ` ${number}`;
+    actions.append(look, ...postTo(job, file));
+  }
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.textContent = 'Burahin';

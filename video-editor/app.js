@@ -7,6 +7,8 @@ import { findPerson, loadPerson } from './cutout.js';
 import { compose, MOOD_NAMES, RATE as MUSIC_RATE, trackName } from './music.js';
 import { hit, OverlayPlayer } from './overlays.js';
 import { createPipeline } from './pipeline.js';
+import { openPhone } from './phone.js';
+import { splitPost } from './graph.js';
 import { createStory, secondsOf, timeWords } from './story.js';
 import { drawFrame, drawSample, drawThumbnail, ENTER_NAMES, SAME_NAMES } from './draw.js';
 import { EXTRA } from './effects.js';
@@ -1389,6 +1391,11 @@ $('play').addEventListener('click', async () => {
     status('Hindi ma-play ang clip. Subukan ulit.', true);
   }
 });
+$('phoneView').addEventListener('click', () => {
+  if (!clips.length || canvas.exporting || recorder) return;
+  openPhone({ canvas, player, start: async () => { await setupAudio(); await player.play(); } }, splitPost($('postText').value));
+});
+$('phoneDone').addEventListener('click', () => { player.pause(); openPhone({ video: exported }, splitPost($('postText').value)); });
 $('seek').addEventListener('input', () => player.seek(Number($('seek').value)));
 $('aspect').addEventListener('change', resizeCanvas);
 
@@ -3132,6 +3139,7 @@ function clearDownload() {
   downloadUrl = null;
   exported = null;
   $('download').hidden = true;
+  $('phoneDone').hidden = true;
   $('share').hidden = true;
   $('upload').hidden = true;
 }
@@ -3144,6 +3152,7 @@ function offerDownload(blob, note = '') {
   $('download').download = name;
   $('download').textContent = `I-download (${extension.toUpperCase()}, ${(blob.size / 1e6).toFixed(1)} MB)`;
   $('download').hidden = false;
+  $('phoneDone').hidden = false;
   exported = new File([blob], name, { type: blob.type.split(';')[0] });
   $('share').hidden = !navigator.canShare?.({ files: [exported] });
   $('upload').hidden = false;

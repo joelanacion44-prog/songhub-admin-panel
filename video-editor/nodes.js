@@ -9,6 +9,7 @@ import { editScenes, measure, recordScenes } from './lines.js';
 import { applyMine } from './mine.js';
 import { CLAUDE_SAYS, handToClaude, openPublish, postNow } from './publish.js';
 import { makeRoom } from './projects.js';
+import { phoneButton } from './phone.js';
 import * as store from './store.js';
 import { onBench, upload } from './studio.js';
 import { drawToon, makeToon, planScene } from './toon.js';
@@ -225,7 +226,7 @@ function outcome(node) {
   if (r.scenes && node.type === 'script') { const ol = make('ol'); ol.append(...r.scenes.map((s) => make('li', s.say))); out.push(ol); }
   if (node.type === 'live' && !stop) out.push(Object.assign(make('a', 'Buksan sa Live editor', 'button'), { href: 'live.html#huling' }));
   if (r.clips) out.push(Object.assign(make('video'), { src: linkOf(r.clips[0].video), muted: true, loop: true, autoplay: true, playsInline: true }));
-  if (r.video) out.push(Object.assign(make('video'), { src: linkOf(r.video), controls: true, playsInline: true, preload: 'metadata' }), download(r.video, r.name, 'I-download ang video'));
+  if (r.video) out.push(Object.assign(make('video'), { src: linkOf(r.video), controls: true, playsInline: true, preload: 'metadata' }), download(r.video, r.name, 'I-download ang video'), phoneButton(r.video));
   if (r.picture) out.push(Object.assign(make('img'), { src: linkOf(r.picture), alt: 'Thumbnail' }), download(r.picture, 'thumbnail.jpg', 'I-download'));
   if (r.post) {
     const copy = Object.assign(make('button', 'Kopyahin'), { type: 'button' });
@@ -775,7 +776,7 @@ function showOutcome() {
     }
     const save = download(video, name, 'I-download', keptLink);
     if (buttons.children.length) save.classList.remove('primary');
-    buttons.append(save, ...childrenOf(graph, node.id).filter((n) => TYPES[n.type].posts).flatMap((n) => { const { url } = results[n.id] || {}; if (url) return [Object.assign(make('a', `Tingnan sa ${TYPES[n.type].name}`, 'button'), { href: url, target: '_blank', rel: 'noopener' })]; const go = postButton(n); go.classList.remove('primary'); return [go]; }));
+    buttons.append(save, phoneButton(video, () => splitPost(post)), ...childrenOf(graph, node.id).filter((n) => TYPES[n.type].posts).flatMap((n) => { const { url } = results[n.id] || {}; if (url) return [Object.assign(make('a', `Tingnan sa ${TYPES[n.type].name}`, 'button'), { href: url, target: '_blank', rel: 'noopener' })]; const go = postButton(n); go.classList.remove('primary'); return [go]; }));
     card.append(make('h3', title || 'Video'), Object.assign(make('video'), { src: keptLink(video), controls: true, playsInline: true, preload: 'metadata' }), buttons);
     cards.push(card);
   }

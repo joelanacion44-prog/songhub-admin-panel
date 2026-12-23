@@ -86,6 +86,7 @@
         <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Posisyon sa video">
         <output id="clock">0:00 / 0:00</output>
       </div>
+      <button id="phoneView" type="button">Phone preview</button>
       <button id="straighten" type="button" hidden>Ituwid ang video</button>
       <div id="strip" class="strip" role="group" aria-label="Mga clip sa timeline"></div>
     </section>
@@ -651,6 +652,7 @@
           <p class="hint">Iwanang bukas ang page habang nag-e-export. Kung hindi kaya ng browser ang mabilis na export, magiging kasinghaba ito ng video.</p>
           <div class="actions">
             <a id="download" class="button" hidden>I-download</a>
+            <button id="phoneDone" type="button" hidden>Phone preview</button>
             <button id="share" type="button" hidden>I-post gamit ang app</button>
           </div>
           <div id="upload" class="track" hidden>

@@ -1,4 +1,5 @@
 // Records the owner: the camera, the screen, or both, with a script that rolls over the picture. The takes stay on this device and go to the bots or the editor.
+import { phoneButton } from './phone.js';
 import * as store from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -318,7 +319,7 @@ function list() {
     up.addEventListener('click', () => { takes.splice(i - 1, 0, ...takes.splice(i, 1)); list(); keepTakes(); });
     const drop = Object.assign(make('button', '', 'Burahin'), { type: 'button' });
     drop.addEventListener('click', () => { if (!confirm(`Burahin ang kuha ${i + 1}?`)) return; URL.revokeObjectURL(take.link); takes.splice(i, 1); list(); keepTakes(); });
-    actions.append(Object.assign(make('a', 'button', 'I-download'), { href: take.link, download: take.file.name }), up, drop);
+    actions.append(Object.assign(make('a', 'button', 'I-download'), { href: take.link, download: take.file.name }), phoneButton(take.file), up, drop);
     li.append(video, label, actions);
     return li;
   }));

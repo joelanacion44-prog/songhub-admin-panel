@@ -6,6 +6,7 @@ import { drawFrame } from './draw.js';
 import { EXTRA } from './effects.js';
 import { createGrab } from './grab.js';
 import { splitPost } from './graph.js';
+import { openPhone } from './phone.js';
 import { after, beatsOf, canPick, doubleAll, moveAll, pullToBeats, removeAll, room, splitOnBeats, there } from './group.js';
 import { canPull, createHands, MOVES, paste, place, spanOf, take } from './hands.js';
 import { createInspector } from './inspect.js';
@@ -1088,6 +1089,14 @@ $('mark').addEventListener('click', () => {
   ed.tune({ marks: here ? marks.filter((m) => m !== here) : [...marks, { id: ed.newId(), start: time, end: time + 0.05 }].sort((a, b) => a.start - b.start) });
   say(here ? 'Naalis ang tanda.' : 'May tanda na rito. Dumidikit dito ang hinihila mo.');
 });
+
+const postWords = () => splitPost(desk.$('postText').value);
+$('phoneView').addEventListener('click', () => {
+  if (ed.canvas.exporting) return say('Hintaying matapos ang export, tapos buksan ang phone preview.');
+  follow = false;
+  return openPhone({ canvas: ed.canvas, player: ed.player, start: async () => { await ed.setupAudio(); await ed.player.play(); } }, postWords());
+});
+$('phoneDone').addEventListener('click', () => { $('doneVideo').pause(); openPhone({ video: film.video }, postWords()); });
 
 if (!document.fullscreenEnabled) $('full').remove();
 else $('full').addEventListener('click', () => $('view').requestFullscreen().catch((error) => { console.warn(error); say('Ayaw ng browser ang full screen.'); }));

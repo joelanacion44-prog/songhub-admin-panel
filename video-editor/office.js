@@ -1,4 +1,5 @@
 // The office: what every bot has done for the current project, and the posts that are planned.
+import { openPhone } from './phone.js';
 import { BOTS as WRITERS, EDITOR_BOTS } from './bots.js';
 import { robot } from './crew.js';
 import { JOBS } from './desk.js';
@@ -679,6 +680,7 @@ function showResult(next) {
   $('undoRevise').hidden = !older;
   showScreen('screenDone');
 }
+$('phoneDone').addEventListener('click', () => { $('doneVideo').pause(); openPhone({ video: result.video }, splitPost(result.post || '')); });
 const copyPost = () => navigator.clipboard.writeText(result.post);
 $('getPost').addEventListener('click', () => copyPost().then(() => status('Nakopya ang title at hashtags.'), () => status('Hindi makopya ang title.', true)));
 $('shareVideo').addEventListener('click', async () => {
