@@ -30,6 +30,33 @@ export async function talk(request, { name, job, turns, facts = '' }, language) 
   return reply || task ? Response.json({ reply, task }) : fail(502, 'Walang naisagot ang bot. Subukan ulit.');
 }
 
+// A message to everybody: who answers what, and whether there is work for the Manager to divide.
+// staff: the bots, { id, name, job }; turns also say who spoke: { me, from, text }.
+export async function group(request, { staff, turns, facts = '' }, language) {
+  if (!Array.isArray(staff) || !staff.length || staff.length > 30 || !staff.every((b) => /^[a-z]{1,20}$/.test(b?.id) && short(b.name, 40) && short(b.job, 100))
+    || !short(facts, 1500) || !Array.isArray(turns) || !turns.length || turns.length > 8
+    || !turns.every((t) => short(t?.text, 1200) && t.text.trim() && (t.me || short(t.from, 40))) || !turns.at(-1).me) return fail(400, 'Isulat muna ang sasabihin sa mga bot.');
+  const { data, error } = await ask(request, {
+    temperature: 0.5,
+    limit: 1600,
+    messages: [{ role: 'user', content: JSON.stringify({ conversation: turns.map((t) => ({ from: t.me ? 'owner' : t.from, text: t.text })) }) }],
+    system: 'You write the group chat of the office of a video editing site. The owner is a Filipino creator; the others are bots, each with one job:\n'
+      + `${staff.map((b) => `${b.id}: ${b.name}, ${b.job}`).join('\n')}\n`
+      + `What is known now: ${facts || 'nothing special'}\n`
+      + 'Read the last message of the owner. work: true only when it asks the bots to make or change something now, also when it is put as a question; then task is that order as one clear instruction with every detail from the conversation, and replies has one short message of the manager that the work will be divided. '
+      + 'Otherwise work is false, task is empty, and the 1 to 3 bots whose job fits best answer, each in 1 to 3 short sentences and without repeating each other. A greeting to everybody gets 2 or 3 different short greetings. '
+      + `Write in ${language}, mostly Tagalog words when that is Filipino, friendly and plain, without markdown and without the name of the bot in front. The bots speak to the owner, not to each other. `
+      + 'Give advice as advice: never claim that a bot looked something up, saw trends or has numbers unless it is in what is known. '
+      + 'Never say that something is finished, posted or sent unless it is written in what is known. When nobody knows, say so. The bots cannot pay or change accounts from this chat. '
+      + 'Never ask for passwords, codes or bank details.',
+    schema: object({ replies: { type: 'array', items: object({ bot: { type: 'string', enum: staff.map((b) => b.id) }, text: string }) }, work: { type: 'boolean' }, task: string }),
+  });
+  if (error) return error;
+  const replies = (Array.isArray(data.replies) ? data.replies : []).filter((r) => staff.some((b) => b.id === r?.bot) && String(r.text || '').trim()).slice(0, 3).map((r) => ({ bot: r.bot, text: String(r.text).trim().slice(0, 1000) }));
+  const task = data.work === true ? String(data.task || '').trim().slice(0, 1000) : '';
+  return replies.length || task ? Response.json({ replies, task }) : fail(502, 'Walang naisagot ang mga bot. Subukan ulit.');
+}
+
 export async function photo(request, { wish, before = '' }, language) {
   if (!short(wish, 1000) || !wish.trim() || !short(before, 1000)) return fail(400, 'Isulat kung ano ang babaguhin sa larawan (hanggang 1,000 letra).');
   const { data, error } = await ask(request, {

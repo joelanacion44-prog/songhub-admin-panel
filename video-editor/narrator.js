@@ -1,34 +1,13 @@
 // The narrator of the Live editor: writes the words with AI, reads them with a voice or records the owner, and puts them on the timeline.
-import { encodeWav, groupWords, splitScript } from './captions.js';
+import { groupWords, splitScript } from './captions.js';
 import { recordScenes } from './lines.js';
 import { dropVoice, loadVoice, measureVoice, saveVoice, soundLike } from './myvoice.js';
 import { askBox } from './publish.js';
-import { evenLoudness } from './resound.js';
-import { timeWords } from './story.js';
 import { VOICE_EFFECTS } from './voicefx.js';
+import { call, joinLines, lengthFor, sound } from './voiceover.js';
 
 const $ = (id) => document.getElementById(id);
-const PASSWORD = 'editor-password';
-const RATE = 24000;
-const GAP = 0.18; // seconds between the lines
 const READ = 'Magandang araw! Ito ang totoong boses ko. Kapag nagkukuwento ako, minsan mabagal, minsan mabilis, at minsan natatawa pa ako. Ngayon, pakinggan mo kung paano ako magbilang: isa, dalawa, tatlo, apat, lima. Mahilig akong gumawa ng video tungkol sa pagkain, biyahe, at mga simpleng bagay sa bahay. Salamat sa panonood, at huwag kalimutang mag-follow!';
-
-async function call(path, body, signal) {
-  const response = await fetch(`/api/${path}`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD) || '') }, body: JSON.stringify(body) }).catch((error) => { throw error.name === 'AbortError' ? error : new Error('Hindi maabot ang server. I-check ang internet.'); });
-  if (response.ok) return response;
-  if (response.status === 401) sessionStorage.removeItem(PASSWORD);
-  throw new Error((await response.json().catch(() => ({}))).error || `Hindi nagawa ang boses (${response.status}).`);
-}
-async function sound(blob) {
-  const context = new OfflineAudioContext(1, 1, RATE);
-  const buffer = await context.decodeAudioData(await blob.arrayBuffer());
-  if (buffer.numberOfChannels === 1) return buffer;
-  const one = context.createBuffer(1, buffer.length, RATE);
-  const [a, b] = [buffer.getChannelData(0), buffer.getChannelData(1)];
-  one.copyToChannel(a.map((v, i) => (v + b[i]) / 2), 0);
-  return one;
-}
-const toWav = (samples) => new Blob([encodeWav(samples, RATE)], { type: 'audio/wav' });
 
 // editor(): the editor behind the page. work(name, task): runs a slow task while nothing else can run. ready(): asks for the password.
 export function createNarrator({ editor, work, ready }) {
@@ -87,20 +66,12 @@ export function createNarrator({ editor, work, ready }) {
     const parts = await lines(signal, pieces);
     if (!parts.length) throw new Error('Walang na-record na boses.');
     const ed = editor();
-    const gap = Math.round(GAP * RATE);
-    const all = new Float32Array(parts.reduce((n, p) => n + p.buffer.length + gap, 0));
     const start = $('narrateHere').checked ? ed.player.time : 0;
-    const words = [];
-    let at = 0;
-    for (const { text, buffer } of parts) {
-      all.set(evenLoudness(buffer.getChannelData(0)), at);
-      words.push(...timeWords(text, start + at / RATE, buffer.duration));
-      at += buffer.length + gap;
-    }
+    const { blob, words, seconds } = joinLines(parts, start);
     const name = $('narrateVoice').value === 'record' ? 'Boses ko' : $('narrateVoice').selectedOptions[0].textContent.replace(/ \(.*/, '');
     const captions = $('narrateCaptions').checked ? groupWords(words.filter((w) => w.start < ed.player.duration), Number(ed.value('max'))) : null;
-    await ed.narrate(toWav(all), start, name, captions);
-    const over = start + all.length / RATE - ed.player.duration;
+    await ed.narrate(blob, start, name, captions);
+    const over = start + seconds - ed.player.duration;
     show();
     say(over > 0.5 ? `Nailagay na, pero sobra ng ${over.toFixed(1)} segundo sa video. Paikliin ang script o ilagay sa simula.` : 'Nailagay na ang narrator. Hininaan ang tunog ng video.', over > 0.5);
     return { text: `Naglagay ng narrator: ${name}`, play: start };
@@ -112,7 +83,7 @@ export function createNarrator({ editor, work, ready }) {
     const topic = $('narrateTopic').value.trim();
     if (!topic && !heard) throw new Error('Isulat kung tungkol saan ang video.');
     say('Isinusulat ng AI ang sasabihin…');
-    const seconds = [15, 30, 60, 90].find((s) => s >= ed.player.duration * 0.85) || 90;
+    const seconds = lengthFor(ed.player.duration);
     const { text } = await (await call('script', { topic: `${topic || 'Ang laman ng video'}${heard ? `. Sinasabi sa video: ${heard}` : ''}`.slice(0, 500), to: $('narrateLanguage').value, seconds }, signal)).json();
     $('narrateText').value = text;
     say('Tapos na. Basahin at ayusin, tapos pindutin ang Gawin ang boses.');

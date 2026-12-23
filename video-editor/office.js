@@ -20,12 +20,14 @@ import { makeRoom } from './projects.js';
 import * as store from './store.js';
 import { editVideo, onBench, upload } from './studio.js';
 import { DOING, EDIT_ORDER, workOn } from './team.js';
+import { putVoice } from './voiceover.js';
 
 const $ = (id) => document.getElementById(id);
 for (const [id, key] of Object.entries({ language: 'to', videoTexts: 'to', genLanguage: 'to', videoLook: 'look', videoMusic: 'music', genShape: 'shape', genSeconds: 'seconds', genStyle: 'style', genWho: 'who' })) preset($(id), key); // the choices of the settings page
 const make = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
 let statusTimer;
 function status(message, bad = false) {
+  ([...document.querySelectorAll('dialog[open]')].at(-1) || document.querySelector('main')).append($('status')); // an open dialog covers the rest of the page
   $('status').hidden = !message;
   $('status').textContent = message;
   $('status').classList.toggle('bad', bad);
@@ -76,9 +78,6 @@ async function loadProject() {
   project = await store.read('project').catch(() => null);
   has = Boolean(project?.clips?.length);
   transcript = (project?.captions || []).filter((c) => c.length).map((c) => `${c[0].start.toFixed(1)} ${c.map((w) => w.word).join(' ')}`).join('\n').slice(0, 7000);
-  $('project').textContent = has
-    ? `Kasalukuyang project: ${project.clips.length} clip, ${project.captions?.length || 0} caption.`
-    : 'Wala pang project. Mag-upload ng video para magsimula.';
 }
 await loadProject();
 
@@ -88,7 +87,7 @@ const open = (bot, task = '') => (has ? `./#${new URLSearchParams({ bot, ...(tas
 /* ---------- memory of the office ---------- */
 
 const KEY = 'editor-office';
-let office = { goal: '', notice: null, plan: [], results: {}, sign: '' }; // notice: { text, at }, the announcement; plan: { bot, task, page, at, done, said }; results: bot -> { task, parts, at }
+let office = { goal: '', plan: [], results: {} }; // plan: { bot, task, page, at, done, said }; results: bot -> { task, parts, at }
 try { office = { ...office, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* nothing usable saved */ }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(office)); } catch { status('Hindi ma-save ang gawa ng mga bot sa browser na ito.', true); }
@@ -114,9 +113,10 @@ function passwordReady() {
 const log = createLog('Opisina');
 for (const old of (office.log || []).reverse()) log.say(old.bot, old.text, old.at); // of an older version
 delete office.log;
-// How the work of a bot went. bad: it did not go well; task: what was asked.
-function note(bot, text, { bad = false, task = '' } = {}) {
+// How the work of a bot went. bad: it did not go well; task: what was asked; parts: what it wrote. While many work together, they also tell it in the chat of the office.
+function note(bot, text, { bad = false, task = '', parts = null } = {}) {
   log.end(bot, text, { task, state: !bad ? 'done' : /^Itinigil/.test(text) ? 'stop' : 'bad' });
+  if (bot !== 'manager' && (officeRun || chatting?.many)) group.add(ALL, { from: bot, text: parts ? 'Tapos na ako.' : text, bad, ...(parts && { parts }) });
   save();
   renderBoard();
 }
@@ -212,7 +212,7 @@ function finish(bot, task, parts) {
   office.results[bot] = { task, parts, by: parts.by, at: Date.now() };
   const step = office.plan.find((s) => s.bot === bot && s.task === task);
   if (step) step.done = true;
-  note(bot, EDITS(bot) ? parts[0].text : `Natapos: ${parts.slice(0, 4).map((p) => p.title).join(', ')}`, { task: task.replace(/\n/g, '; ') });
+  note(bot, EDITS(bot) ? parts[0].text : `Natapos: ${parts.slice(0, 4).map((p) => p.title).join(', ')}`, { task: task.replace(/\n/g, '; '), parts: EDITS(bot) ? null : parts });
 }
 async function doTask(bot, task, video, earlier = '', page = false) {
   working.set(bot, 'Ginagawa…');
@@ -235,11 +235,14 @@ function sayDesk(message, bad = false) {
   $('deskStatus').classList.toggle('bad', bad);
 }
 const talk = createTalk($('deskTalk'), { say: sayDesk });
+let chatting = null; // { bot, room, from, many, set, done }: the message that is being answered. from: who speaks in the chat of the office
 // What a bot made for the plan or for the nodes also stands in its conversation, once.
 function showMade(bot) {
   const made = office.results[bot];
   if (made?.parts && !talk.all(bot).some((m) => m.made >= made.at)) talk.add(bot, { text: made.task && made.task.length < 200 ? `Gawa ko para sa: ${made.task}` : 'Ito ang ginawa ko.', parts: made.parts, made: made.at });
 }
+const MEDIA = /^(video|image|audio)\//;
+const ONLY = 'Video, larawan o recording ng boses lang ang puwede.';
 let attached = null; // the file that goes along with the next message
 function attach(file) {
   attached = file;
@@ -279,13 +282,13 @@ $('deskAttach').addEventListener('click', () => $('deskFile').click());
 $('deskFile').addEventListener('change', () => { const [file] = $('deskFile').files; $('deskFile').value = ''; if (file) takeFile(file); });
 $('deskFileOff').addEventListener('click', () => attach(null));
 function takeFile(file) {
-  if (!/^(video|image)\//.test(file.type)) return sayDesk('Video o larawan lang ang puwede.', true);
+  if (!MEDIA.test(file.type)) return sayDesk(ONLY, true);
   sayDesk('');
   return attach(file);
 }
 $('desk').addEventListener('dragover', (e) => e.preventDefault());
 $('desk').addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files[0]) takeFile(e.dataTransfer.files[0]); });
-$('deskInput').addEventListener('paste', (e) => { const file = [...e.clipboardData.files].find((f) => /^(video|image)\//.test(f.type)); if (file) { e.preventDefault(); takeFile(file); } });
+$('deskInput').addEventListener('paste', (e) => { const file = [...e.clipboardData.files].find((f) => MEDIA.test(f.type)); if (file) { e.preventDefault(); takeFile(file); } });
 $('deskInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('deskRun').click(); } });
 $('deskWipe').addEventListener('click', () => { if (confirm('Burahin ang usapan ninyo ng bot na ito?')) talk.wipe(desk); });
 $('deskScreen').addEventListener('click', () => { const bot = desk; $('desk').close(); tapStudio(bot); });
@@ -339,22 +342,33 @@ $('deskRun').addEventListener('click', async () => {
   sayDesk('');
   $('deskInput').value = '';
   attach(null);
-  talk.add(bot, { me: true, text: text || (file ? '' : 'Gawin mo na.'), ...(file && { media: { kind: file.type.startsWith('image/') ? 'picture' : 'video', name: file.name } }) }, file);
-  if (chatting) return void talk.add(bot, { text: 'Sandali, may tinatapos pa ako. Ipadala ulit pagkatapos.', bad: true });
-  chatting = { bot, set: talk.add(bot, { text: 'Sandali…', stop: () => stopEdit?.() }) };
+  return converse({ add: (values, blob) => talk.add(bot, values, blob), turns: () => talk.all(bot) }, bot, text, file, () => answerChat(bot, text, file));
+});
+const kindOfFile = (file) => (file.type.startsWith('image/') ? 'picture' : file.type.startsWith('audio/') ? 'audio' : 'video');
+// Puts the message in the room and lets work() answer it. room: { add(values, file), turns(), all }, a desk or the chat of the whole office.
+async function converse(room, bot, text, file, work) {
+  room.add({ me: true, text: text || (file ? '' : 'Gawin mo na.'), ...(file && { media: { kind: kindOfFile(file), name: file.name } }) }, file);
+  const from = room.all ? { from: bot } : {};
+  if (chatting) return void room.add({ ...from, text: 'Sandali, may tinatapos pa ako. Ipadala ulit pagkatapos.', bad: true });
+  chatting = { bot, room, from: bot, set: room.add({ ...from, text: 'Sandali…', stop: () => stopEdit?.() }) };
   try {
-    await answerChat(bot, text, file);
+    await work();
   } catch (error) { reply(error.message, { bad: true }); }
   if (!chatting.done) reply('Tapos na.');
   chatting = null;
   return undefined;
-});
-let chatting = null; // { bot, set, done }: the message that is being answered
+}
 // The answer of the bot, in the message that said to wait. More answers become messages of their own.
 function reply(text, more = {}, file = null) {
-  const { bot, set, done } = chatting;
+  const { room, from, set, done } = chatting;
   chatting.done = true;
-  if (done) talk.add(bot, { text, ...more }, file); else set({ text, stop: null, ...more }, file);
+  const said = { text, ...(room.all && { from }), ...more };
+  if (done) room.add(said, file); else set({ stop: null, ...said }, file);
+}
+// The same bot goes on, in a new message that can be stopped.
+function goOn(text) {
+  const { room, from } = chatting;
+  Object.assign(chatting, { done: false, set: room.add({ ...(room.all && { from }), text, stop: () => stopEdit?.() }) });
 }
 const during = (text) => { if (chatting && !chatting.done) chatting.set({ text }); };
 const waits = new Map(); // bot -> { text } or { file }: what still needs a video, or words
@@ -374,6 +388,7 @@ async function answerChat(bot, text, file) {
     store.write('chatPicture', { bot, file }).catch(() => {});
     return text ? editPicture(bot, text) : reply('Nakuha ko ang larawan. Ano ang babaguhin ko? Halimbawa: liwanagan, alisin ang likod, gawing parisukat, o lagyan ng text.');
   }
+  if (file?.type.startsWith('audio/')) return withVoice(bot, file);
   const held = waits.get(bot);
   waits.delete(bot);
   if (file) return withVideo(bot, text || held?.text || '', file);
@@ -387,7 +402,7 @@ async function answerChat(bot, text, file) {
   const desks = ['security', 'it'].includes(bot);
   if (desks || SMALL.test(text) || ABOUT.test(text) || (!writer && ASKS.test(text))) {
     const said = await askBot({ kind: 'talk', name: who(bot).name, job: who(bot).about || who(bot).warn || JOBS[bot], facts: factsOf(bot),
-      turns: talk.all(bot).filter((m) => m.text && !m.stop && !m.bad).slice(-7).map((m) => ({ me: Boolean(m.me), text: m.text.slice(0, 1200) })) });
+      turns: chatting.room.turns().filter((m) => m.text && !m.stop && !m.bad).slice(-7).map((m) => ({ me: Boolean(m.me), text: m.text.slice(0, 1200) })) });
     if (desks) return reply(said.reply || 'Nasa Security page ang mga setting nito.', { link: who(bot).link });
     if (!said.task) return reply(said.reply);
     task = said.task;
@@ -402,9 +417,17 @@ function factsOf(bot) {
 }
 const videoOf = () => (result?.video ? { media: { kind: 'video', name: result.name } } : {});
 function sayEdit() { // after editProject or editChosen
-  const { text, problem, fresh } = lastEdit;
+  const { text, problem, fresh, scripts = [] } = lastEdit;
   if (problem) return reply(`Hindi natuloy: ${problem}`, { bad: true });
-  return fresh ? reply(text || 'Tapos na ang video.', videoOf(), result.video) : reply(text || 'Walang nabago sa video.');
+  const more = scripts.length ? { parts: scripts.map((words) => ({ title: 'Script ng voice over', text: words })) } : {};
+  return fresh ? reply(text || 'Tapos na ang video.', { ...videoOf(), ...more }, result.video) : reply(text || 'Walang nabago sa video.', more);
+}
+// A recording of the owner becomes the voiceover of the open video.
+async function withVoice(bot, file) {
+  if (!has) return reply('Nakuha ko ang boses, pero wala pang video. Ipadala muna ang video, tapos ang recording.');
+  mayWork();
+  await editProject([{ bot: 'revise', task: 'Ilagay ang recording ng boses ko', file }]);
+  return sayEdit();
 }
 // A video that came with the message.
 async function withVideo(bot, task, file) {
@@ -423,7 +446,7 @@ async function withVideo(bot, task, file) {
   }
   if (bot === 'editor' || (bot === 'manager' || bot === 'admin' || bot === 'export') && !task) {
     chosen = [file];
-    after = task ? [{ bot: 'revise', task }] : [];
+    if (task) after = [{ bot: 'revise', task }]; else if (!chatting.room.all) after = []; // in the chat of the office a plan may be waiting for it
     lastEdit = { text: '', problem: '', fresh: false };
     const problem = await editChosen();
     if (problem) lastEdit.problem = problem;
@@ -439,14 +462,17 @@ async function withVideo(bot, task, file) {
 async function work(bot, task) {
   if (bot === 'admin' || bot === 'manager') {
     mayWork();
-    $('goal').value = task.slice(0, 2000);
-    if (bot === 'admin') announce(task); else office.notice = null;
+    if (bot === 'admin') announce(task);
     if (!await planFor(task)) return reply('Naiparating ko na. Wala akong nakitang gawain para sa mga bot.');
     reply(`Hinati ko na:\n${office.plan.map((s) => `${nameOf(s.bot)}: ${s.task}`).join('\n')}`);
     const before = result;
-    Object.assign(chatting, { done: false, set: talk.add(bot, { text: 'Ginagawa na nila…', stop: () => stopEdit?.() }) });
+    goOn('Ginagawa na nila…');
+    chatting.many = Boolean(chatting.room.all);
     await carryOut();
-    return reply(`Resulta:\n${office.plan.map((s) => `${nameOf(s.bot)}: ${s.said || (s.done ? 'tapos na' : 'hindi pa nagagawa')}`).join('\n')}`, result !== before ? videoOf() : {}, result !== before ? result?.video : null);
+    const left = office.plan.filter((s) => !s.done);
+    if (chatting.many) { chatting.set({ stop: null, text: 'Sinimulan na nila.' }); chatting.done = true; } // the result comes below what the bots said
+    const said = chatting.many ? left.map((s) => `${nameOf(s.bot)}: ${s.said || 'hindi pa nagagawa'}`) : office.plan.map((s) => `${nameOf(s.bot)}: ${s.said || (s.done ? 'tapos na' : 'hindi pa nagagawa')}`);
+    return reply(chatting.many && !left.length ? 'Tapos na silang lahat.' : `${chatting.many ? 'Hindi pa tapos' : 'Resulta'}:\n${said.join('\n')}`, result !== before ? videoOf() : {}, result !== before ? result?.video : null);
   }
   if (bot === 'gen') {
     mayWork();
@@ -454,7 +480,7 @@ async function work(bot, task) {
     generator.open();
     reply('Inilagay ko na ang ideya. Piliin ang plugin at haba, tapos pindutin ang Simulan.');
     $('desk').close();
-    return $('screen').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    return showSide('video');
   }
   if (bot === 'export' && (!task || /\b(download|export|kunin|bigay|ibigay|nasaan|ipakita|padala|send|tapos)\b/i.test(task))) {
     return result?.video ? reply('Ito ang tapos na video.', videoOf(), result.video) : reply('Wala pang tapos na video. Magpadala ng video at ie-edit muna namin.');
@@ -515,7 +541,7 @@ async function editAt(bot, task) {
     status('Pumili ng video. Itutuloy ng bot ang gawain pagkatapos.');
     return pickFiles(false);
   }
-  $('screen').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  showSide('video');
   return editProject([{ bot, task }]);
 }
 $('deskShort').addEventListener('click', () => {
@@ -527,64 +553,16 @@ $('deskShort').addEventListener('click', () => {
 /* ---------- manager ---------- */
 
 
-const progress = new Map(); // bot -> what is happening in this run
-function renderPlan() {
-  const left = office.plan.filter((s) => !s.done).length;
-  $('planInfo').hidden = !office.plan.length;
-  $('runPlan').hidden = !left;
-  $('runPlan').textContent = left < office.plan.length ? 'Ituloy ang plano' : 'Ipagawa ang plano';
-  $('plan').replaceChildren(...office.plan.map(({ bot, task, done, said }) => {
-    const li = make('li', '', done ? 'done' : '');
-    const face = make('span', '', 'bot');
-    face.innerHTML = robot(bot);
-    const text = make('div', '');
-    text.append(make('strong', BOTS[bot].name), make('p', task));
-    const now = progress.get(bot) || said || (done ? 'Tapos na' : '');
-    if (now) text.append(make('small', now));
-    const link = Object.assign(make('button', 'Tingnan'), { type: 'button' });
-    link.setAttribute('aria-label', `Tingnan ang ${BOTS[bot].name}`);
-    link.addEventListener('click', () => openDesk(bot));
-    li.append(face, text, link);
-    return li;
-  }));
-}
-const mark = (bot, text) => { progress.set(bot, text); renderPlan(); };
 office.plan = office.plan.filter((s) => Object.hasOwn(BOTS, s.bot)); // a plan of an older version
-$('goal').value = office.goal;
-createAll({ ready: passwordReady, isBusy: () => (nodesHere ? NODES_BUSY : busy || stopEdit ? 'Tapusin muna ang ginagawa.' : '') });
-function renderNotice() {
-  $('notice').hidden = !office.notice;
-  if (office.notice) { $('noticeText').textContent = office.notice.text; $('noticeTime').textContent = when(office.notice.at); }
-}
-$('noticeClear').addEventListener('click', () => { office.notice = null; save(); renderNotice(); });
-$('announce').addEventListener('click', async () => {
-  const text = $('goal').value.trim();
-  if (!text) return status('Isulat muna ang announcement.', true);
-  if (nodesHere) return status(NODES_BUSY, true);
-  if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
-  if (office.goal === text && office.plan.some((s) => s.done) && !confirm('Naipagawa na ito kanina. Ipagawa ulit?')) return undefined;
-  if (!await passwordReady()) return undefined;
-  announce(text);
-  if (await planFor(text)) await carryOut();
-  return undefined;
-});
+const uploads = createAll({ ready: passwordReady, isBusy: () => (nodesHere ? NODES_BUSY : busy || stopEdit ? 'Tapusin muna ang ginagawa.' : '') });
 function announce(text) {
-  office.notice = { text, at: Date.now() };
   log.say('admin', `Announcement: ${text}`);
-  renderNotice();
-  if ($('aloud').checked && window.speechSynthesis) {
-    speechSynthesis.cancel();
-    const voices = speechSynthesis.getVoices();
-    const voice = voices.find((v) => /^(fil|tl)/i.test(v.lang)) || voices.find((v) => /^id/i.test(v.lang));
-    speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), voice ? { voice, lang: voice.lang } : { lang: $('language').value === 'en' ? 'en-US' : 'fil-PH' }));
-  }
+  if (!chatting?.room.all) group.add(ALL, { from: 'admin', text });
   floor.announce(text, 'Opo, sasabihin ko sa lahat.', true);
 }
-renderNotice();
-const lockPlan = (on) => { busy = $('makePlan').disabled = $('runPlan').disabled = $('announce').disabled = on; };
 // The Manager reads the goal and gives everybody a step. Returns whether there is work to do.
 async function planFor(goal) {
-  lockPlan(true);
+  busy = true;
   status('Nagpaplano ang Manager…');
   working.set('manager', 'Nagpaplano…');
   showFloor();
@@ -601,35 +579,22 @@ async function planFor(goal) {
     const place = ({ bot }) => ORDER.indexOf(bot);
     plan.sort((a, b) => place(a) - place(b));
     Object.assign(office, { goal, plan, at: [day, hour] });
-    progress.clear();
     save();
-    renderPlan();
     ok = plan.length > 0;
     note('manager', ok ? `Nagbigay ng ${plan.length} gawain` : 'Walang gawain sa announcement. Naiparating na sa lahat.', { task: goal });
     plan.forEach(({ bot }, i) => floor.pass('manager', bot, i * 250));
     status(ok ? 'Handa na ang plano.' : 'Naiparating na sa lahat. Walang gawain dito.');
   } catch (error) { note('manager', `Hindi nakapagplano: ${error.message}`, { bad: true, task: goal }); status(error.message, true); }
   working.delete('manager');
-  lockPlan(false);
+  busy = false;
   showFloor();
   return ok;
 }
-$('makePlan').addEventListener('click', async () => {
-  const goal = $('goal').value.trim();
-  if (!goal) return status('Isulat muna ang gusto mong mangyari.', true);
-  if (nodesHere) return status(NODES_BUSY, true);
-  if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
-  if (!await passwordReady()) return undefined;
-  floor.look('admin');
-  floor.announce(goal, 'Sige po, hahatiin ko.');
-  await planFor(goal);
-  return undefined;
-});
 // Everybody who has a step, in the order in which the work helps the next one. Editing goes in one go, so the video is exported once.
 const ORDER = ['research', 'analysis', 'night', ...EDIT_ORDER.filter((id) => id !== 'repurpose'), 'repurpose', 'seo', 'ads', 'comment', 'dm', 'schedule', 'posting'];
 const LIMIT = /isang minuto/; // the free AI has a limit per minute
 async function carryOut() {
-  lockPlan(true);
+  busy = true;
   let failed = 0;
   let earlier = '';
   let last = 'manager';
@@ -646,20 +611,18 @@ async function carryOut() {
       const group = edits.splice(0);
       if (!has) {
         after = group;
-        group.forEach((s) => { s.said = 'Naghihintay ng video. Mag-upload at itutuloy ko.'; mark(s.bot, s.said); });
+        group.forEach((s) => { s.said = 'Naghihintay ng video. Mag-upload at itutuloy ko.'; });
         continue;
       }
-      group.forEach((s) => mark(s.bot, 'Ginagawa…'));
       failed += await editProject(group);
-      lockPlan(true);
+      busy = true;
       stop = halted;
       continue;
     }
     const wantsVideo = BOTS[bot].needs === 'video';
-    if (wantsVideo && !transcript && bot !== 'seo') { step.said = 'Nilaktawan: wala pang captions ang video'; mark(bot, step.said); continue; }
-    if (bot === 'posting' && !result?.video) { step.said = 'Naghihintay ng tapos na video'; mark(bot, step.said); continue; }
+    if (wantsVideo && !transcript && bot !== 'seo') { step.said = 'Nilaktawan: wala pang captions ang video'; continue; }
+    if (bot === 'posting' && !result?.video) { step.said = 'Naghihintay ng tapos na video'; continue; }
     for (let attempt = 1; ; attempt++) {
-      mark(bot, 'Ginagawa…');
       floor.look(bot);
       floor.pass(last, bot);
       try {
@@ -667,42 +630,33 @@ async function carryOut() {
         const { parts } = office.results[bot];
         if (Object.hasOwn(WRITERS, bot) && !page) earlier = `${BOTS[bot].name}: ${parts.map((p) => `${p.title}: ${p.text}`).join('\n')}`.slice(0, 1500);
         step.said = bot === 'night' ? `${parts.length} video ang nasa pila ng cloud` : bot === 'schedule' ? `${parts.length} post ang naka-schedule` : 'Tapos na';
-        mark(bot, step.said);
+       
         last = bot;
         break;
       } catch (error) {
         if (error.status === 429 && LIMIT.test(error.message) && attempt < 3) {
-          mark(bot, 'Naabot ang limit ng libreng AI. Magpapatuloy pagkalipas ng isang minuto…');
+          during('Naabot ang limit ng libreng AI. Magpapatuloy pagkalipas ng isang minuto…');
           working.set(bot, 'Sandali, pahinga muna');
           showFloor();
           for (let s = 0; s < 61 && !quit(); s++) await pause(1000);
-          if (quit()) { step.said = 'Itinigil. Itutuloy sa susunod.'; mark(bot, step.said); break; }
+          if (quit()) { step.said = 'Itinigil. Itutuloy sa susunod.'; break; }
           continue;
         }
         failed++;
         step.said = `Hindi natuloy: ${error.message}`;
-        mark(bot, step.said);
+       
         stop = error.status === 503; // the free AI is used up for today
         break;
       }
     }
     if (!sessionStorage.getItem(PASSWORD)) stop = true; // wrong password: the others would fail too
   }
-  progress.clear();
   save();
-  lockPlan(false);
-  renderPlan();
+  busy = false;
   renderBots();
   const left = office.plan.filter((s) => !s.done).length;
-  status(failed ? 'May bot na hindi natapos. Tingnan ang plano sa ibaba.' : left ? 'Tapos na ang kaya ngayon. Tingnan sa plano kung ano ang hinihintay.' : 'Tapos na ang lahat ng gawain.', failed > 0);
+  status(failed ? 'May bot na hindi natapos. Nasa Bot log ang dahilan.' : left ? 'Tapos na ang kaya ngayon. May naghihintay pa.' : 'Tapos na ang lahat ng gawain.', failed > 0);
 }
-$('runPlan').addEventListener('click', async () => {
-  if (nodesHere) return status(NODES_BUSY, true);
-  if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
-  if (await passwordReady()) await carryOut();
-  return undefined;
-});
-renderPlan();
 let nightWorks = false; // a video is being edited in the cloud right now
 let cloud = 'Nag-e-edit kahit patay ang phone. Dito ipinapadala ang video.';
 
@@ -732,19 +686,11 @@ function showFloor() {
     else floor.set(id, waiting ? 'todo' : done ? 'ready' : '', !waiting && done ? about : '');
   }
   if (nightWorks) floor.set('night', 'working', nightWorks);
-  renderSign();
+  renderBoard();
   renderRun();
 }
 // The bot log beside the office shows who is working and for how long.
 const renderBoard = () => log.watch(working);
-function renderSign() {
-  renderBoard();
-  const tasks = office.plan;
-  const finished = tasks.filter((s) => s.done).length;
-  const busyNow = atWork().size + (nightWorks ? 1 : 0);
-  $('count').textContent = [busyNow ? `${busyNow} gumagawa ngayon` : 'Walang gumagawa ngayon', tasks.length > 0 && `${finished} sa ${tasks.length} gawain ang tapos`].filter(Boolean).join(', ');
-  $('clock').textContent = new Date().toLocaleTimeString('fil-PH', { hour: 'numeric', minute: '2-digit' });
-}
 // Work that did not go well can be asked for again, at the desk of the bot.
 const logbook = createLogbook({
   nameOf,
@@ -752,22 +698,111 @@ const logbook = createLogbook({
   again: ({ bot, state, task }) => (who(bot) && (state === 'bad' || (state === 'done' && office.results[bot]))
     ? [state === 'bad' ? 'Ulitin' : 'Tingnan', () => { openDesk(bot); if (state === 'bad' && task) $('deskInput').value = task; }] : null),
 });
-$('deskAll').addEventListener('click', () => { const bot = desk; $('desk').close(); logbook.only(bot); });
-$('sign').value = office.sign;
-$('sign').addEventListener('change', () => { office.sign = $('sign').value.trim(); save(); });
-setInterval(renderSign, 15000);
+$('deskAll').addEventListener('click', () => { const bot = desk; $('desk').close(); showSide('log'); logbook.only(bot); });
+
+/* ---------- the panel beside the office: chat, log, video ---------- */
+
+const TABS = { chat: 'sideChat', log: 'sideLog', video: 'sideVideo' };
+function setTab(tab) {
+  $('side').dataset.tab = tab;
+  for (const [name, id] of Object.entries(TABS)) $(id).setAttribute('aria-pressed', String(name === tab));
+  if (tab === 'chat') group.down();
+}
+// On a small screen the panel lies over the office until it is closed.
+function showSide(tab) {
+  document.body.classList.add('side-open');
+  setTab(tab);
+}
+function tidySide() {
+  $('sideVideo').hidden = $('screen').hidden && $('screenDone').hidden && $('screenPlan').hidden; // a video that is ready can always be opened
+  if ($('screen').hidden && $('side').dataset.tab === 'video') setTab('chat');
+}
+for (const [name, id] of Object.entries(TABS)) $(id).addEventListener('click', () => { if (name === 'video') $('screen').hidden = false; setTab(name); });
+$('sideClose').addEventListener('click', () => document.body.classList.remove('side-open'));
+$('toChat').addEventListener('click', () => { showSide('chat'); if (matchMedia('(pointer:fine)').matches) $('groupInput').focus({ preventScroll: true }); });
+$('toLog').addEventListener('click', () => showSide('log'));
+for (const [button, dialog] of [['toUpload', 'upDialog'], ['toPosts', 'postsDialog'], ['toHand', 'handDialog']]) {
+  $(button).addEventListener('click', () => { if (dialog === 'handDialog') renderRun(); if (dialog === 'postsDialog') $('manual').open ||= !$('noPosts').hidden; $(dialog).showModal(); });
+  $(dialog).querySelector('.shut').addEventListener('click', () => $(dialog).close());
+}
+
+/* ---------- the chat of the whole office ---------- */
+
+const ALL = 'office';
+const group = createTalk($('groupTalk'), { say: sayGroup, key: 'office-group', scrolls: true, faceOf: (id) => ({ face: robot(id), name: nameOf(id) }) });
+const everyone = ['manager', 'admin', ...FRONT, ...Object.keys(BOTS), 'security', 'it'].filter((id, i, all) => all.indexOf(id) === i);
+$('groupTo').append(...everyone.map((id) => new Option(nameOf(id), id)));
+group.open(ALL);
+setTab('chat');
+function sayGroup(message, bad = false) {
+  $('groupStatus').textContent = message;
+  $('groupStatus').classList.toggle('bad', bad);
+}
+let groupFile = null;
+function attachGroup(file) {
+  if (file && !MEDIA.test(file.type)) return sayGroup(ONLY, true);
+  sayGroup('');
+  groupFile = file;
+  $('groupFileRow').hidden = !file;
+  $('groupFileName').textContent = file?.name || '';
+  return undefined;
+}
+$('groupAttach').addEventListener('click', () => $('groupFile').click());
+$('groupFile').addEventListener('change', () => { const [file] = $('groupFile').files; $('groupFile').value = ''; if (file) attachGroup(file); });
+$('groupFileOff').addEventListener('click', () => attachGroup(null));
+$('groupInput').addEventListener('paste', (e) => { const file = [...e.clipboardData.files].find((f) => MEDIA.test(f.type)); if (file) { e.preventDefault(); attachGroup(file); } });
+$('groupInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('groupRun').click(); } });
+$('groupWipe').addEventListener('click', () => { if (confirm('Burahin ang usapan ng buong opisina?')) group.wipe(ALL); });
+// "Caption bot, lakihan mo" and "@Caption lakihan mo" are for one bot.
+function calledIn(text) {
+  const found = everyone.map((id) => [id, text.match(new RegExp(`^\\s*(?:@${nameOf(id)}(?:\\s+bot)?\\b[\\s,:]*|${nameOf(id)}(?:\\s+bot)?\\s*[,:]\\s*)`, 'i'))?.[0]]).filter(([, start]) => start);
+  const [id, start] = found.sort((a, b) => b[1].length - a[1].length)[0] || ['', ''];
+  return { id, rest: text.slice(start.length).trim() };
+}
+let asked = ''; // the bot of this chat that waits for a video
+$('groupRun').addEventListener('click', async () => {
+  const typed = $('groupInput').value.trim();
+  const file = groupFile;
+  const called = calledIn(typed);
+  let bot = $('groupTo').value || called.id;
+  const text = called.id && called.id === bot ? called.rest : typed;
+  if (!typed && !file && !(BOTS[bot]?.own || BOTS[bot]?.reads)) return sayGroup('Isulat ang gusto mo, o magpadala ng video o larawan.', true);
+  if (!await passwordReady()) return undefined;
+  sayGroup('');
+  $('groupInput').value = '';
+  attachGroup(null);
+  if (!bot && file && waits.has(asked)) bot = asked;
+  const room = { all: true, add: (values, blob) => group.add(ALL, values, blob), turns: () => group.all(ALL) };
+  // The bot that was chosen looks it up itself; the picture of this chat is with the Video Editor bot.
+  const speaker = bot || (file ? (kindOfFile(file) === 'picture' || !text ? 'editor' : kindOfFile(file) === 'audio' ? 'revise' : 'manager') : pictures.has('editor') && (BACK.test(text) || PICTURE.test(text)) ? 'editor' : 'manager');
+  await converse(room, speaker, typed, file, () => (bot || file || speaker === 'editor' || BACK.test(text) ? answerChat(speaker, text, file) : answerAll(text)));
+  asked = waits.has(speaker) ? speaker : '';
+  return undefined;
+});
+async function answerAll(text) {
+  const facts = [factsOf('manager'), office.plan.some((s) => !s.done) && `Waiting work: ${office.plan.filter((s) => !s.done).map((s) => nameOf(s.bot)).join(', ')}.`,
+    `Newest work of the office: ${logbook.all().slice(0, 6).map((e) => `${nameOf(e.bot)}, ${when(e.at)}: ${e.text.slice(0, 90)}`).join('; ') || 'none'}`].filter(Boolean).join(' ').slice(0, 1500);
+  const { replies, task } = await askBot({
+    kind: 'group', facts, staff: everyone.map((id) => ({ id, name: nameOf(id), job: JOBS[id] })),
+    turns: chatting.room.turns().filter((m) => m.text && !m.stop && !m.bad).slice(-7).map((m) => ({ me: Boolean(m.me), text: m.text.slice(0, 1200), ...(!m.me && { from: nameOf(m.from) }) })),
+  });
+  if (task) { chatting.from = 'manager'; return work('manager', task || text); }
+  for (const { bot, text: said } of replies) { chatting.from = bot; reply(said); }
+  return undefined;
+}
 
 /* ---------- video studio ---------- */
 
 const PARTS = ['screenStart', 'screenGen', 'screenShots', 'screenPlan', 'screenWork', 'screenDone'];
 let opening = true; // what was left from last time does not open the screen by itself
-$('screenClose').addEventListener('click', () => { $('doneVideo').pause(); $('screen').hidden = true; });
+$('screenClose').addEventListener('click', () => { $('doneVideo').pause(); $('screen').hidden = true; tidySide(); });
 function showScreen(part, error = '') {
   for (const id of PARTS) $(id).hidden = id !== part;
   $('screen').hidden = opening || (part === 'screenStart' && !error);
   $('screenError').hidden = !error;
   $('screenError').textContent = error;
   $('sceneAgainAll').hidden = !generator?.kept();
+  tidySide();
   showFloor();
 }
 let chosen = []; // the uploaded files, in the order of the video
@@ -781,6 +816,7 @@ function chooseVideo(files, more = false) {
   chosen = list.slice(0, MOST);
   showClips();
   showScreen('screenPlan', list.length > MOST ? `Hanggang ${MOST} clip lang. Hindi isinama ang iba.` : good.length < files.length ? 'Hindi isinama ang hindi video o larawan.' : '');
+  showSide('video');
 }
 function showClips() {
   const many = chosen.length > 1;
@@ -816,7 +852,7 @@ $('screen').addEventListener('drop', (e) => { e.preventDefault(); chooseVideo([.
 function tapStudio(id) {
   if (id === 'gen' && !stopEdit) generator.open();
   $('screen').hidden = !stopEdit && !$('screenStart').hidden;
-  $('screen').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if ($('screen').hidden) tidySide(); else showSide('video');
   if (id === 'editor' && !stopEdit && $('screenPlan').hidden) pickFiles(false);
   else if (id === 'export') status($('screenDone').hidden ? 'Wala pang tapos na video. Mag-upload muna.' : 'Handa na ang video. Pindutin ang I-download.');
 }
@@ -992,7 +1028,7 @@ generator = createGenerator({
   },
 });
 $('sceneAgainAll').addEventListener('click', () => generator.again());
-for (const id of ['openGen', 'openGen2']) $(id).addEventListener('click', () => { generator.open(); $('screen').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+for (const id of ['openGen', 'openGen2']) $(id).addEventListener('click', () => { generator.open(); showSide('video'); });
 for (const id of ['genBack', 'shotsBack']) $(id).addEventListener('click', () => showScreen(result ? 'screenDone' : 'screenStart'));
 
 // Videos shared to the installed app: clips the AI Video bot waits for, or a new edit.
@@ -1003,7 +1039,7 @@ async function takeShared() {
   opening = false;
   if (generator.wants()) await generator.receive(files);
   else chooseVideo(files);
-  $('screen').scrollIntoView({ block: 'center' });
+  showSide('video');
   return true;
 }
 navigator.serviceWorker?.register('sw.js', { type: 'module' }).catch((error) => console.warn(error));
@@ -1046,16 +1082,16 @@ async function editProject(steps, files = null) {
         shots: (video) => askBot({ bot: 'broll', video, to: 'tl' }),
         picture: (prompt, shape) => askPicture(prompt, shape, { signal, password }),
       };
-      for (const { bot, task } of todo) {
+      for (const { bot, task, file } of todo) {
         at++;
         state[at].state = 'now';
         for (let attempt = 1; ; attempt++) {
           tell(bench.ed.canvas, '');
           try {
-            const made = await workOn(bot, task, bench, ask, (say, view = null) => { words = say; picture = view; tell(bench.ed.canvas, say); }, signal);
+            const made = file ? await putVoice(bench.ed, file) : await workOn(bot, task, bench, ask, (say, view = null) => { words = say; picture = view; tell(bench.ed.canvas, say); }, signal);
             changed ||= made.changed;
             state[at].result = made.text;
-            did.push({ bot, task, text: made.text });
+            did.push({ bot, task, text: made.text, script: made.script });
           } catch (error) {
             if (error.stopped || signal.aborted) throw error;
             if (LIMIT.test(error.message) && attempt < 3) {
@@ -1102,6 +1138,7 @@ async function editProject(steps, files = null) {
     }
     const list = [...did.map(({ bot, text }) => `${BOTS[bot].name}: ${text}`), ...bad.map(({ bot, text }) => `${BOTS[bot].name}: hindi natuloy. ${text}`)];
     lastEdit.text = list.join('\n');
+    lastEdit.scripts = did.map((d) => d.script).filter(Boolean);
     if (next) {
       older = files ? null : before;
       showResult({ ...(same ? result : {}), ...next, handed: '', at: Date.now(), did: list, sources: sourcesOf(project) });
@@ -1109,9 +1146,7 @@ async function editProject(steps, files = null) {
     } else if (result) showResult({ ...result, did: list });
     else showScreen('screenStart', list.join(' '));
   }
-  progress.clear();
   save();
-  renderPlan();
   render();
   return problem ? todo.length : bad.length;
 }
@@ -1183,33 +1218,10 @@ function renderBots() {
     posting: due > 0 && `${due} dapat nang i-post ngayon.`,
   };
   const line = (...ids) => ids.map((id) => [id, BOTS[id].name, state[id] || (id === 'night' ? cloud : office.results[id] ? `Huling gawa: ${when(office.results[id].at)}` : BOTS[id].about || EDITOR_BOTS[id][1]), `#${id}`, id !== 'night' && id !== 'posting' && Boolean(state[id] || office.results[id]), id === 'posting' && due > 0]);
-  const groups = [
-    ['Nagsusulat', 'write', line(...Object.keys(WRITERS))],
-    ['Nag-e-edit', 'cut', line(...EDITING)],
-    ['Nagpo-post', 'send', line('seo', 'schedule', 'posting', 'night')],
-  ];
-  crew = new Map(groups.flatMap(([, , bots]) => bots).map((b) => [b[0], b]));
+  crew = new Map(line(...Object.keys(WRITERS), ...EDITING, 'seo', 'schedule', 'posting', 'night').map((b) => [b[0], b]));
+  $('toPosts').textContent = due ? `Schedule (${due})` : 'Schedule';
+  $('toPosts').classList.toggle('due', due > 0);
   showFloor();
-  $('bots').replaceChildren(...groups.map(([title, kind, bots]) => {
-    const group = make('div', '', `group ${kind}`);
-    const list = make('ol', '');
-    list.append(...bots.map(card));
-    group.append(make('h2', title), list);
-    return group;
-  }));
-}
-
-function card([id, name, about, href, done, alert]) {
-  const li = make('li', '', alert ? 'alert' : done ? 'done' : '');
-  const face = make('span', '', 'bot');
-  face.innerHTML = robot(id);
-  const text = make('div', '');
-  text.append(make('strong', name), make('p', about));
-  const link = Object.assign(make('a', 'Buksan', 'button'), { href });
-  link.setAttribute('aria-label', `Buksan ang ${name}`);
-  link.addEventListener('click', (e) => { e.preventDefault(); openDesk(id); });
-  li.append(face, text, link);
-  return li;
 }
 
 function change(id, update) {
@@ -1275,7 +1287,6 @@ $('where').append(...PLATFORMS.map(({ id, name }) => {
   return label;
 }));
 $('at').value = fieldTime(soon(1, 19));
-$('manual').open = matchMedia('(min-width:860px)').matches; // there is room for the form beside the list
 $('add').addEventListener('submit', (e) => {
   e.preventDefault();
   const platforms = [...$('where').querySelectorAll('input:checked')].map((i) => i.value);
@@ -1322,13 +1333,11 @@ for (const [id, name] of [['handHow', 'how'], ['handWhere', 'where']]) {
   if (!$(id).value) $(id).selectedIndex = 0;
   $(id).addEventListener('change', () => { hand[name] = $(id).value; localStorage.setItem(HAND, JSON.stringify(hand)); renderRun(); });
 }
-// Who has something to do: [who, what]. A goal that was typed but not planned yet is work for the Manager.
+// Who has something to do: [who, what].
 function waitingWork() {
   const list = [];
   if (!$('screenPlan').hidden && chosen.length) list.push(['editor', chosen.length > 1 ? `${chosen.length} clip` : chosen[0].name]);
   if (generator?.left()) list.push(['gen', generator.left() === 'edit' ? 'handa nang i-edit' : `${generator.left()} clip`]);
-  const goal = $('goal').value.trim();
-  if (goal && goal !== office.goal) list.push(['manager', 'hahatiin ang utos mo']);
   for (const { bot, done } of office.plan) if (!done) list.push([bot, '']);
   return list;
 }
@@ -1342,9 +1351,14 @@ function renderRun() {
   $('handHow').disabled = $('handWhere').disabled = Boolean(officeRun) || handing;
   $('handWhere').parentElement.hidden = !$('handHow').value;
   const now = [...atWork().keys()].map(nameOf);
+  $('runBar').hidden = !officeRun && !officeSaid && !list.length;
   $('runSay').textContent = officeRun ? `${now.length ? `Gumagawa: ${now.join(', ')}.` : 'Inihahanda…'}${list.length ? ` ${list.length} pa ang naghihintay.` : ''}`
-    : officeSaid || (list.length ? `May gagawin: ${names(list)}.` : mayHand() ? 'Tapos na ang lahat. Handa nang ipasa kay Claude ang video.' : 'Walang naghihintay na gawain. Mag-upload ng video o sabihan ang Manager.');
-  $('handBox').hidden = !mayHand() || Boolean(officeRun) || list.length > 0 && !officeSaid;
+    : officeSaid || (list.length ? `May gagawin: ${names(list)}. Pindutin ang Run bot office.` : '');
+  $('runClear').hidden = Boolean(officeRun) || busy;
+  $('handOpen').hidden = !mayHand() || Boolean(officeRun) || !officeSaid;
+  $('handBox').hidden = !mayHand() || Boolean(officeRun);
+  $('handNone').hidden = !$('handBox').hidden || !$('handHow').value;
+  $('toHand').classList.toggle('due', mayHand());
   if (!$('handBox').hidden && $('handBox').dataset.at !== String(result.at)) { $('handBox').dataset.at = result.at; $('handTitle').value = splitPost(result.post || '').title; }
   $('handGo').textContent = handing ? 'Ipinapadala…' : `Ipadala kay Claude para sa ${$('handWhere').value}`;
   $('handGo').disabled = handing;
@@ -1370,9 +1384,21 @@ async function giveClaude(title) {
 $('handGo').addEventListener('click', async () => {
   const title = $('handTitle').value.trim();
   if (!title) { $('handTitle').focus(); status('Isulat muna ang title ng video.', true); return; }
-  if (await passwordReady()) await giveClaude(title);
+  if (await passwordReady() && await giveClaude(title)) $('handDialog').close();
 });
-$('handWatch').addEventListener('click', () => { showScreen('screenDone'); $('screen').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('doneVideo').play().catch(() => {}); });
+$('handOpen').addEventListener('click', () => $('handDialog').showModal());
+// Takes away what was said, and the work that still waits.
+$('runClear').addEventListener('click', () => {
+  const waiting = office.plan.filter((s) => !s.done);
+  if (waiting.length && !confirm(`Alisin ang ${waiting.length} gawain na naghihintay? (${waiting.map((s) => nameOf(s.bot)).join(', ')})`)) return;
+  office.plan = office.plan.filter((s) => s.done);
+  after = [];
+  officeSaid = '';
+  if (!$('screenPlan').hidden) { chosen = []; showScreen(result ? 'screenDone' : 'screenStart'); $('screen').hidden = true; tidySide(); }
+  save();
+  renderBots();
+});
+$('handWatch').addEventListener('click', () => { $('handDialog').close(); showScreen('screenDone'); showSide('video'); $('doneVideo').play().catch(() => {}); });
 async function runOffice() {
   if (officeRun) {
     officeRun.stopped = true;
@@ -1386,7 +1412,7 @@ async function runOffice() {
   if (busy || stopEdit || handing) { status('Tapusin muna ang ginagawa.', true); return; }
   const list = waitingWork();
   if (!list.length) {
-    if (mayHand()) { $('handBox').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('handGo').focus({ preventScroll: true }); } else { status('Walang naghihintay na gawain. Mag-upload ng video o isulat dito ang gusto mong ipagawa.'); $('goal').focus(); }
+    if (mayHand()) $('handDialog').showModal(); else { status('Walang naghihintay na gawain. Mag-upload ng video, o isulat sa Bot chat ang gusto mong ipagawa.'); showSide('chat'); $('groupInput').focus({ preventScroll: true }); }
     renderRun();
     return;
   }
@@ -1407,8 +1433,6 @@ async function runOffice() {
       const problem = await generator.complete();
       if (problem) held.push(`AI Video: ${problem}`);
     }
-    const goal = $('goal').value.trim();
-    if (!me.stopped && goal && goal !== office.goal && !office.plan.some((s) => !s.done)) await planFor(goal);
     if (!me.stopped && office.plan.some((s) => !s.done)) await carryOut();
   } catch (error) { console.warn(error); held.push(error.message); }
   officeRun = null;
@@ -1420,12 +1444,40 @@ async function runOffice() {
   if (!me.stopped && fresh && mayHand() && $('handHow').value === 'now') {
     const title = splitPost(result.post || '').title;
     if (title) await giveClaude(title); else officeSaid += ' Isulat ang title para maipasa kay Claude.';
-  } else if (mayHand()) officeSaid += ' Panoorin muna, tapos ipadala kay Claude.';
+  } else if (mayHand()) officeSaid += ' Panoorin muna, tapos ipasa kay Claude.';
+  group.add(ALL, { from: 'manager', text: officeSaid, ...(fresh && videoOf()) }, fresh ? result.video : null);
   showFloor();
-  $('runBar').scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 $('officeRun').addEventListener('click', runOffice);
-$('goal').addEventListener('input', () => { officeSaid = ''; renderRun(); });
+
+/* ---------- a file dropped on the office ---------- */
+
+const carries = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+let over = null; // the robot under the file
+function dropping(on, seat = null) {
+  $('dropHere').hidden = !on;
+  if (over !== seat) { over?.classList.remove('over'); seat?.classList.add('over'); over = seat; }
+}
+document.addEventListener('dragover', (e) => {
+  if (!carries(e)) return;
+  e.preventDefault(); // otherwise the browser opens the file in place of the page
+  dropping(!document.querySelector('dialog[open]') && !e.target.closest?.('#side'), e.target.closest?.('.seat'));
+});
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) dropping(false); });
+document.addEventListener('drop', (e) => {
+  dropping(false);
+  if (!carries(e) || e.defaultPrevented) return; // the open desk and the video part take their own
+  e.preventDefault();
+  const files = [...e.dataTransfer.files];
+  const videos = files.filter((f) => f.type.startsWith('video/'));
+  const [file] = files.filter((f) => MEDIA.test(f.type));
+  if (!file) { status(ONLY, true); return; }
+  const seat = e.target.closest?.('.seat');
+  if (seat) { openDesk(seat.dataset.id); takeFile(file); } else if (videos.length && !e.target.closest?.('#side')) {
+    uploads.take(videos);
+    if (!$('upDialog').open) $('upDialog').showModal();
+  } else { showSide('chat'); attachGroup(file); }
+});
 
 /* ---------- the node page at work ---------- */
 
@@ -1489,8 +1541,14 @@ showFloor();
 async function runFromLink() {
   if (location.hash !== '#run') return;
   history.replaceState(null, '', location.pathname);
-  $('runBar').scrollIntoView({ block: 'center' });
   if (!officeRun) await runOffice();
 }
 addEventListener('hashchange', runFromLink);
+function postsFromLink() {
+  if (location.hash !== '#posts') return;
+  history.replaceState(null, '', location.pathname);
+  if (!$('postsDialog').open) $('postsDialog').showModal();
+}
+addEventListener('hashchange', postsFromLink);
+postsFromLink();
 await runFromLink();

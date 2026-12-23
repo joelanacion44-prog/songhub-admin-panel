@@ -36,72 +36,58 @@
     </nav>
   </header>
   <main>
-    <section class="field">
-      <div class="inner">
-        <div class="ask">
-          <h2>Ano ang gagawin natin ngayon?</h2>
-          <p id="project"></p>
-          <section id="all" aria-labelledby="allTitle">
-            <h3 id="allTitle">Mag-upload, sila na ang bahala sa lahat</h3>
-            <p id="allSay">Ie-edit ng 9 na bot sa Live editor, lalabas ang tapos na video sa Nodes para ma-download, at kusang ipo-post.</p>
-            <button id="allPick" class="primary" type="button">Pumili ng video</button>
-            <input id="allFile" type="file" accept="video/*" multiple hidden>
-            <div id="allMore" hidden>
-              <ol id="allNames"></ol>
-              <label>May utos ka ba? (puwedeng blangko) <textarea id="allWish" rows="2" maxlength="500" placeholder="Hal. Lakihan ang captions at gawing dilaw"></textarea></label>
-              <div class="pair">
-                <label>Istilo <select id="allStyle"></select></label>
-                <label>Hugis <select id="allShape"></select></label>
-              </div>
-              <label>Dagdag na patayong Short <select id="allShort"><option value="">Huwag na</option><option value="15">15 segundo</option><option value="30">30 segundo</option><option value="60">60 segundo</option></select></label>
-              <fieldset id="allWhere" class="picks"><legend>Saan gagawin?</legend>
-                <label class="check"><input type="radio" name="all-where" value="here"><span>Dito, para mapanood ko</span></label>
-                <label class="check"><input type="radio" name="all-where" value="cloud"><span>Sa 24/7, kahit patay ang phone</span></label>
-              </fieldset>
-              <fieldset id="allApps"><legend>I-post sa</legend></fieldset>
-              <fieldset id="allHow" class="picks"><legend>Kailan ipo-post?</legend>
-                <label class="check"><input type="radio" name="all-how" value="now"><span>Kusa, pagkatapos ng edit</span></label>
-                <label class="check"><input type="radio" name="all-how" value="ask"><span>Ipakita muna sa akin</span></label>
-              </fieldset>
-              <label>Caption ng post <textarea id="allCaption" rows="2" maxlength="2000" placeholder="Iwanang blangko para AI ang sumulat. Isulat ito kung walang nagsasalita sa video."></textarea></label>
-              <p id="allNote" role="status"></p>
-              <button id="allGo" class="primary" type="button">Gawin lahat</button>
-            </div>
-          </section>
-          <label id="goalBox">O sabihan ang Manager <textarea id="goal" rows="3" maxlength="2000" placeholder="Hal. Ihanda ang Episode 5: ideya, ads at post para sa TikTok at YouTube"></textarea></label>
-          <div class="go">
-            <label>Wika <select id="language"><option value="tl">Tagalog</option><option value="en">English</option></select></label>
-            <button id="announce" type="button">I-announce at ipagawa</button>
-            <button id="makePlan" type="button">Plano muna</button>
-          </div>
-          <label class="check"><input id="aloud" type="checkbox"> Basahin nang malakas ang announcement</label>
-        </div>
-      </div>
-    </section>
-    <section class="inner" id="building" aria-label="Opisina">
-      <div class="roof">
-        <input id="sign" type="text" maxlength="28" aria-label="Pangalan ng opisina" placeholder="Opisina ko" autocomplete="off">
-        <p id="count" role="status"></p>
-        <time id="clock"></time>
-      </div>
-      <div id="runBar">
-        <button id="officeRun" class="primary" type="button">Run bot office</button>
-        <p id="runSay" role="status"></p>
-        <label>Pagkatapos <select id="handHow"><option value="ask">Ipakita muna, tapos kay Claude</option><option value="now">Kusang ipasa kay Claude</option><option value="">Huwag ipasa kay Claude</option></select></label>
-        <label>I-post sa <select id="handWhere"><option>YouTube</option><option>TikTok</option><option>Facebook</option><option>Instagram</option><option>LinkedIn</option></select></label>
-        <div class="pair"><button id="openGen" type="button">Gumawa ng AI video</button><a class="button" id="toNodes" href="nodes.html">Auto post sa Nodes</a></div>
-        <div id="handBox" hidden>
-          <label>Title ng video <input id="handTitle" maxlength="100" autocomplete="off"></label>
-          <button id="handWatch" type="button">Panoorin</button>
-          <button id="handGo" class="primary" type="button">Ipadala kay Claude</button>
-        </div>
-      </div>
+    <nav class="deck" aria-label="Mga gamit ng opisina">
+      <button id="officeRun" class="primary" type="button">Run bot office</button>
+      <button id="toUpload" type="button">Mag-upload</button>
+      <button id="openGen" type="button">Gumawa ng AI video</button>
+      <button id="toChat" type="button" aria-controls="side">Bot chat</button>
+      <button id="toLog" type="button" aria-controls="side">Bot log</button>
+      <button id="toPosts" type="button">Schedule</button>
+      <button id="toHand" type="button">Ipasa kay Claude</button>
+      <a class="button" id="toNodes" href="nodes.html">Auto post</a>
+    </nav>
+    <div id="runBar" hidden>
+      <p id="runSay" role="status"></p>
+      <button id="handOpen" class="primary" type="button">Tingnan at ipasa</button>
+      <button id="runClear" class="quiet" type="button">Alisin</button>
+    </div>
+    <section id="building" aria-label="Opisina">
       <div id="stage">
       <div class="tower"><div id="floor"></div></div>
-      <div class="bench">
-      <div id="notice" hidden><strong>Announcement</strong><p id="noticeText"></p><small id="noticeTime"></small><button id="noticeClear" type="button">Alisin</button></div>
-    <section id="logbook" aria-labelledby="logTitle">
-      <h2 id="logTitle">Bot log</h2>
+      <aside id="side" class="bench" data-tab="chat" aria-label="Bot chat at bot log">
+        <div class="side-tabs">
+          <button id="sideChat" type="button">Bot chat</button>
+          <button id="sideLog" type="button">Bot log</button>
+          <button id="sideVideo" type="button" hidden>Video</button>
+          <button id="sideClose" class="quiet" type="button">Isara</button>
+        </div>
+        <section id="group" aria-label="Chat ng buong opisina">
+          <div id="groupHint">
+            <h2>Kausapin silang lahat</h2>
+            <p>Isulat ang gusto mo. Sasagot ang bot na bagay rito, o hahatiin ng Manager ang trabaho.</p>
+            <p>Para sa isang bot, piliin siya sa ibaba o pindutin siya sa opisina.</p>
+          </div>
+          <ol id="groupTalk" aria-label="Usapan ng buong opisina" aria-live="polite"></ol>
+          <div class="group-write">
+            <p id="groupStatus" role="status"></p>
+            <p id="groupFileRow" hidden><span id="groupFileName"></span><button id="groupFileOff" class="quiet" type="button">Alisin</button></p>
+            <label for="groupInput" class="unseen">Mensahe sa mga bot</label>
+            <textarea id="groupInput" rows="2" maxlength="2000" placeholder="Hal. Ihanda ang Episode 5: ideya, title at post"></textarea>
+            <div class="group-keys">
+              <select id="groupTo" aria-label="Sino ang kausap"><option value="">Lahat ng bot</option></select>
+              <button id="groupAttach" type="button">File</button>
+              <button id="groupRun" class="primary" type="button">Ipadala</button>
+            </div>
+            <input id="groupFile" type="file" accept="video/*,image/*,audio/*" hidden>
+            <details>
+              <summary>Wika at usapan</summary>
+              <label>Wika ng gagawin nila <select id="language"><option value="tl">Tagalog</option><option value="en">English</option></select></label>
+              <button id="groupWipe" class="quiet" type="button">Burahin ang usapan</button>
+            </details>
+          </div>
+        </section>
+        <section id="logbook" aria-labelledby="logTitle">
+      <h2 id="logTitle" class="unseen">Bot log</h2>
       <dl><div><dt>Natapos ngayon</dt><dd id="logDone">0</dd></div><div><dt>May problema</dt><dd id="logBad">0</dd></div><div><dt>Oras ng trabaho</dt><dd id="logTime">0</dd></div></dl>
       <div class="sift">
         <label>Bot <select id="logBot"><option value="">Lahat ng bot</option></select></label>
@@ -113,10 +99,7 @@
       <div class="actions"><button id="logSave" type="button">I-download ang log</button><button id="logClear" class="quiet" type="button">Burahin ang log</button></div>
   <p class="hint">Kasama rito ang ginawa sa Nodes at Live editor sa browser na ito, at ang mga video sa 24/7. Huling 300 gawain ang itinatago.</p>
     </section>
-      </div>
-      </div>
-      <p class="hint">Pindutin ang isang bot para maka-chat siya. Magpadala ng video o larawan at sabihin ang babaguhin. May dilaw na palaso at maliit na screen ang bot na gumagawa.</p>
-      <div id="screen" hidden>
+        <div id="screen" hidden>
         <button id="screenClose" class="quiet" type="button">Isara</button>
         <div id="screenStart">
           <h4>Mag-upload ng video</h4>
@@ -214,24 +197,46 @@
         <p id="screenError" role="alert" hidden></p>
         <input id="videoFile" type="file" accept="video/*,image/*" multiple hidden>
       </div>
-    </section>
-    <section class="inner" id="planPart">
-      <div id="planInfo" hidden>
-        <h2>Plano ng Manager</h2>
-        <ol id="plan"></ol>
-        <button id="runPlan" class="primary" type="button">Ipagawa ang plano</button>
-        <p class="hint">Ang mga bot na pang-edit ay kikilos sa video na nakabukas. Ang mga bagong video ay gagawin sa cloud. Walang ipo-post o babayaran nang kusa.</p>
+      </aside>
       </div>
     </section>
-    <section class="inner">
-      <details>
-        <summary>Listahan ng lahat ng bot</summary>
-        <div id="bots"></div>
-      </details>
-    </section>
-    <section id="posts" class="inner">
+    <div id="dropHere" aria-hidden="true" hidden><strong>Bitawan ang video</strong><span>Sa isang bot: siya ang gagawa. Kahit saan: silang lahat.</span></div>
+    <dialog id="upDialog" class="sheet" aria-labelledby="allTitle">
+      <button class="quiet shut" type="button">Isara</button>
+      <section id="all" aria-labelledby="allTitle">
+            <h2 id="allTitle">Mag-upload, sila na ang bahala</h2>
+            <p id="allSay">Ie-edit ng 9 na bot sa Live editor, lalabas ang tapos na video sa Nodes para ma-download, at kusang ipo-post.</p>
+            <button id="allPick" class="primary" type="button">Pumili ng video</button>
+            <input id="allFile" type="file" accept="video/*" multiple hidden>
+            <div id="allMore" hidden>
+              <ol id="allNames"></ol>
+              <label>May utos ka ba? (puwedeng blangko) <textarea id="allWish" rows="2" maxlength="500" placeholder="Hal. Lakihan ang captions at gawing dilaw"></textarea></label>
+              <div class="pair">
+                <label>Istilo <select id="allStyle"></select></label>
+                <label>Hugis <select id="allShape"></select></label>
+              </div>
+              <label>Dagdag na patayong Short <select id="allShort"><option value="">Huwag na</option><option value="15">15 segundo</option><option value="30">30 segundo</option><option value="60">60 segundo</option></select></label>
+              <fieldset id="allWhere" class="picks"><legend>Saan gagawin?</legend>
+                <label class="check"><input type="radio" name="all-where" value="here"><span>Dito, para mapanood ko</span></label>
+                <label class="check"><input type="radio" name="all-where" value="cloud"><span>Sa 24/7, kahit patay ang phone</span></label>
+              </fieldset>
+              <fieldset id="allApps"><legend>I-post sa</legend></fieldset>
+              <fieldset id="allHow" class="picks"><legend>Kailan ipo-post?</legend>
+                <label class="check"><input type="radio" name="all-how" value="now"><span>Kusa, pagkatapos ng edit</span></label>
+                <label class="check"><input type="radio" name="all-how" value="ask"><span>Ipakita muna sa akin</span></label>
+              </fieldset>
+              <label>Caption ng post <textarea id="allCaption" rows="2" maxlength="2000" placeholder="Iwanang blangko para AI ang sumulat. Isulat ito kung walang nagsasalita sa video."></textarea></label>
+              <p id="allNote" role="status"></p>
+              <button id="allGo" class="primary" type="button">Gawin lahat</button>
+            </div>
+          </section>
+    </dialog>
+    <dialog id="postsDialog" class="sheet" aria-labelledby="postsTitle">
+      <button class="quiet shut" type="button">Isara</button>
+      <h2 id="postsTitle">Mga naka-schedule</h2>
+      <div id="posts">
       <div>
-      <h2>Mga naka-schedule</h2>
+      
       <p id="noPosts" class="hint">Wala pang naka-schedule na post.</p>
       <ul id="queue"></ul>
       <button id="calendar" type="button" hidden>I-save lahat sa calendar (.ics)</button>
@@ -249,7 +254,20 @@
       </details>
       <p class="hint">Paalala ang schedule: ikaw pa rin ang pipindot ng Post. Nasa browser na ito lang naka-save ang listahan, kaya ilagay din sa calendar para tumunog ang phone mo.</p>
       </div>
-    </section>
+    </div>
+    </dialog>
+    <dialog id="handDialog" class="sheet" aria-labelledby="handName">
+      <button class="quiet shut" type="button">Isara</button>
+      <h2 id="handName">Ipasa kay Claude</h2>
+      <label>Pagkatapos ng Run bot office <select id="handHow"><option value="ask">Ipakita muna, tapos kay Claude</option><option value="now">Kusang ipasa kay Claude</option><option value="">Huwag ipasa kay Claude</option></select></label>
+      <label>I-post sa <select id="handWhere"><option>YouTube</option><option>TikTok</option><option>Facebook</option><option>Instagram</option><option>LinkedIn</option></select></label>
+      <p id="handNone" class="hint">Wala pang tapos na video na ipapasa.</p>
+      <div id="handBox" hidden>
+        <label>Title ng video <input id="handTitle" maxlength="100" autocomplete="off"></label>
+        <button id="handWatch" type="button">Panoorin</button>
+        <button id="handGo" class="primary" type="button">Ipadala kay Claude</button>
+      </div>
+    </dialog>
     <dialog id="desk" aria-labelledby="deskName">
       <div class="desk-head">
         <span id="deskBot" class="bot"></span>
@@ -283,7 +301,7 @@
         <label for="deskInput" id="deskLabel"></label>
         <textarea id="deskInput" rows="2" maxlength="4000"></textarea>
         <div class="desk-keys"><button id="deskAttach" type="button">Video o larawan</button><button id="deskRun" class="primary" type="button">Ipadala</button></div>
-        <input id="deskFile" type="file" accept="video/*,image/*" hidden>
+        <input id="deskFile" type="file" accept="video/*,image/*,audio/*" hidden>
       </div>
     </dialog>
     <dialog id="sceneDialog" aria-labelledby="sceneTitle">

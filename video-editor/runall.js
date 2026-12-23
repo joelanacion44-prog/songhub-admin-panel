@@ -63,16 +63,16 @@ export function createAll({ ready, isBusy }) {
     show();
   }
   $('allPick').addEventListener('click', () => $('allFile').click());
-  $('allFile').addEventListener('change', () => {
-    if ($('allFile').files.length) files = [...$('allFile').files];
-    $('allFile').value = '';
+  function take(list) {
+    if (list.length) files = [...list];
     $('allMore').hidden = !files.length;
     $('allPick').textContent = files.length ? 'Palitan ang video' : 'Pumili ng video';
     $('allPick').className = files.length ? '' : 'primary';
     $('allNames').replaceChildren(...files.map((f) => Object.assign(document.createElement('li'), { textContent: f.name })));
     show();
     look();
-  });
+  }
+  $('allFile').addEventListener('change', () => { const list = [...$('allFile').files]; $('allFile').value = ''; take(list); });
   $('allGo').addEventListener('click', async () => {
     const why = isBusy();
     if (why) return tell(why, true);
@@ -99,4 +99,5 @@ export function createAll({ ready, isBusy }) {
     } finally { $('allGo').disabled = false; }
     return undefined;
   });
+  return { take };
 }

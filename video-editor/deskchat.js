@@ -1,37 +1,45 @@
 // The conversation with every bot of the office: what is kept in this browser and how it is drawn. office.js decides what a message does.
-const KEY = 'office-chats';
+const KINDS = { picture: 'Larawan', video: 'Video', audio: 'Boses' };
 const MOST = 30; // messages of one bot
 const make = (tag, text = '', className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
 const button = (text, action, className = '') => { const b = Object.assign(make('button', text, className), { type: 'button' }); b.addEventListener('click', action); return b; };
 
-// A message: { id, me, text, parts: [{ title, text }], made, bad, media: { kind, name }, link: [href, words], at }. Only while it is being worked on: stop.
-export function createTalk(list, { say }) {
+// A message: { id, me, text, parts: [{ title, text }], made, bad, media: { kind, name }, link: [href, words], from, at }. Only while it is being worked on: stop.
+// from: the bot that says it, where many bots talk; faceOf(from) gives its face and name. key: where it is kept. scrolls: the list scrolls by itself.
+export function createTalk(list, { say, key = 'office-chats', faceOf = null, scrolls = false }) {
   let chats = {};
-  try { chats = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* nothing usable saved */ }
+  try { chats = JSON.parse(localStorage.getItem(key)) || {}; } catch { /* nothing usable saved */ }
   const files = new Map(); // message id -> { blob, url }; pictures and videos stay only while the page is open
   let bot = '';
   const of = (id) => (chats[id] ??= []);
   function keep() {
     const plain = (most) => JSON.stringify(Object.fromEntries(Object.entries(chats).map(([id, all]) => [id, all.filter((m) => !m.stop).slice(-most)])));
-    for (const most of [MOST, 6]) try { localStorage.setItem(KEY, plain(most)); return; } catch { /* full: try with less */ }
+    for (const most of [MOST, 6]) try { localStorage.setItem(key, plain(most)); return; } catch { /* full: try with less */ }
   }
   function draw(m) {
     const li = make('li', '', `said${m.me ? ' me' : ''}${m.bad ? ' bad' : ''}`);
     li.dataset.id = m.id;
+    if (m.from && faceOf) {
+      const { face, name } = faceOf(m.from);
+      const head = make('div', '', 'said-by');
+      head.innerHTML = face;
+      head.append(make('strong', name));
+      li.append(head);
+    }
     if (m.media) {
       const file = files.get(m.id);
-      if (!file) li.append(make('small', `${m.media.kind === 'picture' ? 'Larawan' : 'Video'}: ${m.media.name}`));
+      if (!file) li.append(make('small', `${KINDS[m.media.kind]}: ${m.media.name}`));
       else {
-        const view = m.media.kind === 'picture' ? Object.assign(make('img'), { alt: m.media.name }) : Object.assign(make('video'), { controls: true, playsInline: true, preload: 'metadata' });
+        const view = m.media.kind === 'picture' ? Object.assign(make('img'), { alt: m.media.name }) : m.media.kind === 'audio' ? Object.assign(make('audio'), { controls: true, preload: 'metadata' }) : Object.assign(make('video'), { controls: true, playsInline: true, preload: 'metadata' });
         view.src = file.url;
         li.append(view);
       }
     }
     if (m.text) li.append(make('p', m.text));
     for (const { title, text } of m.parts || []) {
-      const part = make('article');
+      const part = make(m.from ? 'details' : 'article'); // folded where many bots talk
       const copy = button('Kopyahin', () => navigator.clipboard?.writeText(text).then(() => { copy.textContent = 'Nakopya ✓'; }, () => say('Hindi makopya. Piliin ang text at kopyahin.', true)));
-      part.append(make('h3', title), make('p', text), copy);
+      part.append(make(m.from ? 'summary' : 'h3', title), make('p', text), copy);
       li.append(part);
     }
     if (m.media && !m.me && files.has(m.id)) li.append(Object.assign(make('a', 'I-download', 'button'), { href: files.get(m.id).url, download: m.media.name }));
@@ -39,7 +47,7 @@ export function createTalk(list, { say }) {
     if (m.stop) li.append(button('Itigil', m.stop, 'quiet'));
     return li;
   }
-  const down = () => list.lastElementChild?.scrollIntoView({ block: 'nearest' });
+  const down = () => { if (scrolls) list.scrollTop = list.scrollHeight; else list.lastElementChild?.scrollIntoView({ block: 'nearest' }); };
   function open(id) {
     bot = id;
     list.replaceChildren(...of(id).map(draw));
@@ -72,5 +80,5 @@ export function createTalk(list, { say }) {
     keep();
     if (id === bot) open(id);
   }
-  return { open, add, wipe, all: of };
+  return { open, add, wipe, down, all: of };
 }

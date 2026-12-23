@@ -4,6 +4,7 @@ import { payBroll } from './paid.js';
 import { soundOf } from './plan.js';
 import { SHORT_LENGTHS } from './shorts.js';
 import { makeToon, planScene } from './toon.js';
+import { addVoice, voiceWish } from './voiceover.js';
 
 // In the order that works: cuts first, because they move everything that comes after them.
 export const EDIT_ORDER = ['caption', 'revise', 'repurpose', 'translate', 'edit', 'broll', 'sfx', 'music'];
@@ -49,6 +50,12 @@ export async function workOn(bot, task, bench, ask, onSay, signal) {
   const revise = async () => made(await bench.revise({ wish }));
   const captions = async () => { if (!ed.captions.length) await bench.captions(); return ed.captions.length; };
   bench.fresh();
+  const spoken = bot !== 'translate' && bot !== 'repurpose' && bot !== 'broll' && voiceWish(wish);
+  if (spoken) {
+    const { text, script } = await addVoice(ed, spoken, onSay, signal);
+    const rest = spoken.rest && await bench.revise({ wish: spoken.rest });
+    return { text: [text, rest].filter(Boolean).join('; '), changed: !script || Boolean(rest), script };
+  }
   if (bot === 'revise') {
     if (!wish) throw new Error('Isulat kung ano ang gusto mong baguhin.');
     return revise();
