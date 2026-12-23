@@ -1,4 +1,6 @@
 // What a node graph is and which wires make sense. No page and no network, so it can be tested on its own.
+import { RECIPES } from './recipes.js';
+
 const LANGUAGES = [['tl', 'Tagalog'], ['en', 'English']];
 const SHAPES = [['9:16', '9:16 (TikTok, Reels)'], ['16:9', '16:9 (YouTube)'], ['1:1', '1:1'], ['4:5', '4:5 (Feed)']];
 
@@ -9,7 +11,8 @@ const WHEN = ['when', 'Kailan ipo-post?', [['ask', 'Hintayin ang OK ko'], ['now'
 export const TYPES = {
   idea: { name: 'Ideya', about: 'Paksa ng video', group: 'Simula', out: 'idea', fields: [['topic', 'Tungkol saan?', 'text', '']] },
   trend: { name: 'Trend research', about: 'Hinahanap ng AI ang uso ngayon at pinipili ang magandang ideya', group: 'Simula', out: 'idea', fields: [['niche', 'Niche mo (puwedeng blangko)', 'text', ''], ['place', 'Uso saan?', [['PH', 'Pilipinas'], ['US', 'Amerika']], 'PH'], ['angle', 'Paano ikukuwento?', [['', 'Pipiliin ng AI'], ['paliwanag', 'Paliwanag'], ['tips', 'Tips'], ['kuwento', 'Kuwento'], ['alam', 'Alam mo ba?']], '']] },
-  files: { name: 'Video ko', about: 'Video mula sa device mo', group: 'Simula', out: 'clips', fields: [] },
+  files: { name: 'Video ko', about: 'Video mula sa device mo', group: 'Simula', out: 'clips', fields: [['caption', 'Caption ng post (puwedeng blangko, AI ang susulat)', 'text', '']] },
+  live: { name: 'Live editor bots', about: 'Siyam na bot ang sabay-sabay na mag-e-edit, at mapapanood mo sila', group: 'Edit', takes: ['clips'], out: 'edit', fields: [['style', 'Istilo', [...RECIPES.map((r) => [r.id, r.name]), ['copy', 'Huling kinopya (Copy style)']], 'auto'], ['shape', 'Hugis', [['original', 'Gaya ng video'], ...SHAPES], 'original'], ['music', 'Musika', [['ai', 'Bagay sa istilo'], ['none', 'Huwag']], 'ai']] },
   script: { name: 'Script', about: 'Isinusulat ng AI ang mga eksena', group: 'Gawa ng AI', takes: ['idea'], out: 'scenes', fields: [['to', 'Wika', LANGUAGES, 'tl'], ['seconds', 'Haba', [['15', '15 segundo'], ['30', '30 segundo'], ['45', '45 segundo'], ['60', '60 segundo']], '30']] },
   voice: { name: 'Boses', about: 'Boses para sa bawat eksena', group: 'Gawa ng AI', takes: ['scenes'], out: 'scenes', fields: [['who', 'Kaninong boses?', [['ako', 'Boses ko (ire-record)'], ['hannah', 'AI na babae, English lang'], ['troy', 'AI na lalaki, English lang']], 'ako']] },
   toon: { name: 'Animation', about: 'Iginuguhit ang mga eksena sa device mo', group: 'Gawa ng AI', takes: ['scenes'], out: 'clips', fields: [['shape', 'Hugis', SHAPES.slice(0, 3), '9:16'], ['style', 'Style', [['', 'Flat 2D'], ['block', 'Cinematic block'], ['craft', 'Cinematic craft'], ['stick', 'Stickman v3']], ''], ['who', 'Tauhan', [['', 'Kusa'], ['lalaki', 'Lalaki'], ['babae', 'Babae'], ['bata', 'Bata']], '']] },
@@ -30,10 +33,11 @@ export const TYPES = {
   facebook: { name: 'Facebook', about: 'Ipo-post ang video sa Page mo', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [WHEN] },
   instagram: { name: 'Instagram', about: 'Ipo-post ang video bilang Reel', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [WHEN] },
   tiktok: { name: 'TikTok', about: 'Ibinibigay ang video at caption sa TikTok app', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [] },
+  claude: { name: 'Ipasa kay Claude', about: 'Ihahanda ang video at utos para si Claude ang mag-post sa mga app na hindi pa nakakonekta rito', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [['where', 'Saan niya ipo-post?', 'text', 'TikTok']] },
   share: { name: 'Ibang app', about: 'Threads, X, Messenger, LinkedIn at iba pa', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [] },
 };
 const LOGO = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
-const ENDS = ['thumb', 'post', 'export', 'youtube', 'facebook', 'instagram', 'tiktok', 'share']; // the order in which they are made
+const ENDS = ['thumb', 'post', 'export', 'youtube', 'facebook', 'instagram', 'tiktok', 'claude', 'share']; // the order in which they are made
 
 export const newNode = (id, type, x = 0, y = 0, values = {}) => ({
   id, type, x, y, values: { ...Object.fromEntries(TYPES[type].fields.map(([name, , , first]) => [name, first])), ...values },
@@ -54,6 +58,7 @@ export function refusal(graph, from, to) {
   if (!TYPES[b.type].takes) return `Simula ang ${TYPES[b.type].name}, kaya walang papasok dito.`;
   if (!TYPES[a.type].out) return `Dulo na ang ${TYPES[a.type].name}.`;
   if (!TYPES[b.type].takes.includes(TYPES[a.type].out)) return `Hindi puwedeng ikabit ang ${TYPES[a.type].name} sa ${TYPES[b.type].name}.`;
+  if (b.type === 'live' && a.type !== 'files') return 'Sa Video ko lang puwedeng ikabit ang Live editor bots.'; // they start from the files themselves
   if (ancestors(graph, from).includes(b)) return 'Iikot lang ang linya. Ikabit sa kasunod na node.';
   return '';
 }
@@ -74,6 +79,7 @@ export function removeNode(graph, id) {
 // Has everything it needs, up to a node that starts the line.
 export const isReady = (graph, node) => !TYPES[[node, ...ancestors(graph, node.id)].at(-1).type].takes;
 
+const hasWords = (types) => ['captions', 'toon', 'live'].some((t) => types.includes(t));
 // What has to be repaired before a run: [{ id, text }]. Loose nodes are no problem, they are left out.
 export function problems(graph) {
   const ready = graph.nodes.filter((n) => isReady(graph, n));
@@ -81,10 +87,11 @@ export function problems(graph) {
   return ready.flatMap((n) => {
     const before = ancestors(graph, n.id).map((a) => a.type);
     if (n.type === 'idea' && !n.values.topic.trim() && childrenOf(graph, n.id).length) return [{ id: n.id, text: 'Isulat muna ang ideya.' }];
+    if (n.type === 'claude' && !n.values.where.trim()) return [{ id: n.id, text: 'Isulat kung saan ipo-post ni Claude.' }];
     if (n.type === 'revise' && !n.values.wish.trim()) return [{ id: n.id, text: 'Isulat muna ang gusto mong baguhin.' }];
     if (n.type === 'brand' && !n.values.name.trim() && !n.values.logo) return [{ id: n.id, text: 'Isulat ang pangalan o pumili ng logo.' }];
-    if (n.type === 'clean' && n.values.what !== 'voice' && !before.includes('captions') && !before.includes('toon')) return [{ id: n.id, text: 'Maglagay ng Captions bago takpan ang mura.' }];
-    if (TYPES[n.type].words && !before.includes('captions') && !before.includes('toon')) return [{ id: n.id, text: `Maglagay ng Captions bago ang ${TYPES[n.type].name}.` }];
+    if (n.type === 'clean' && n.values.what !== 'voice' && !hasWords(before)) return [{ id: n.id, text: 'Maglagay ng Captions bago takpan ang mura.' }];
+    if (TYPES[n.type].words && !hasWords(before)) return [{ id: n.id, text: `Maglagay ng Captions bago ang ${TYPES[n.type].name}.` }];
     return [];
   });
 }
@@ -123,7 +130,21 @@ export function arrange(graph, size, wide) {
 }
 
 export const chain = (list, wires) => ({ nodes: list.map(([type, values], i) => newNode(`n${i + 1}`, type, 0, 0, values)), wires: wires.map(([a, b]) => ({ from: `n${a}`, to: `n${b}` })) });
+// Everything at once, from a video to the posts. apps: names of nodes that post by themselves; claude: where Claude has to post, in words.
+export function planAll({ style = 'auto', shape = 'original', wish = '', caption = '', apps = [], claude = '' } = {}) {
+  const list = [['files', { caption }], ['live', { style, shape }]];
+  const wires = [[1, 2]];
+  const add = (type, from, values) => { list.push([type, values]); wires.push([from, list.length]); return list.length; };
+  const at = wish.trim() ? add('revise', 2, { wish: wish.trim() }) : 2;
+  add('thumb', at);
+  add('post', at);
+  const film = add('export', at);
+  for (const app of apps) add(app, film, { when: 'now' });
+  if (claude) add('claude', film, { where: claude });
+  return chain(list, wires);
+}
 export const EXAMPLES = {
+  lahat: ['Upload hanggang auto post', () => planAll({ apps: ['youtube', 'facebook', 'instagram'], claude: 'TikTok' })],
   uso: ['Trend hanggang upload', () => chain([['trend'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export'], ['youtube'], ['facebook'], ['instagram'], ['tiktok']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [8, 9], [8, 10], [8, 11], [8, 12]])],
   ideya: ['Ideya hanggang tapos na video', () => chain([['idea'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
   boses: ['Ideya, may boses ko', () => chain([['idea'], ['script'], ['voice'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [6, 8], [6, 9]])],

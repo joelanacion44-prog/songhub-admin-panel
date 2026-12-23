@@ -1,7 +1,7 @@
 // The connector for Claude, ChatGPT and Gemini (Model Context Protocol, streamable HTTP without sessions). It shares the box function, because Vercel's free plan allows 12.
 // The chat app writes the plan of a video; the user opens the link and the node page makes it on their own device. Nothing is posted or paid here.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { chain, readPlan, TYPES } from '../graph.js';
+import { chain, planAll, readPlan, TYPES } from '../graph.js';
 import { LAYOUT_NAMES, PLACE_NAMES, THING_NAMES } from '../toon.js';
 import { originOf, validToken } from './_oauth.js';
 import { denied } from './_shared.js';
@@ -65,6 +65,9 @@ const TOOLS = [
       shapes: { type: 'array', maxItems: 4, items: choice(options('shape', 'shape')), description: 'Leave out to keep the original shape.' },
       languages: { type: 'array', maxItems: 3, items: choice(['original', ...options('translate', 'to')]), description: 'Caption languages: original, tl or en. Default only original.' },
       thumbnail: flag('Default true.'),
+      do_everything: flag('Nine bots edit the video together in the live editor, where the user can watch them. Use this when the user leaves the editing to the bots. Only instruction, style, post_to and shapes (the first one) are used with it.'),
+      style: choice(options('live', 'style').filter((id) => id !== 'copy'), 'Style of the nine bots, only with do_everything.'),
+      post_to: { type: 'array', maxItems: 3, items: choice(['youtube', 'facebook', 'instagram']), description: 'Post the finished video by itself to the connected accounts of the user, only with do_everything and only when the user asked for it. The page asks the user once more before it starts.' },
     }),
   },
   {
@@ -97,6 +100,7 @@ export function planOf(name, a) {
     const scenes = a.scenes.map(({ say, place = '', layout = '', things = [] }) => ({ say, picture: a.title, motion: 'slow push in', set: { place, layout, things } }));
     return readPlan({ ...chain(list, wires), scenes });
   }
+  if (a.do_everything) return readPlan(planAll({ style: a.style, shape: a.shapes?.[0], wish: a.instruction, apps: [...new Set(a.post_to || [])] }));
   const words = a.captions !== false;
   let at = add('files', 0);
   if (a.cut_silence !== false) at = add('cut', at);

@@ -38,10 +38,28 @@
         <div class="ask">
           <h2>Ano ang gagawin natin ngayon?</h2>
           <p id="project"></p>
-          <label>Sasabihin ng Admin sa Manager <textarea id="goal" rows="3" maxlength="2000" placeholder="Hal. Ihanda ang Episode 5: ideya, ads at post para sa TikTok at YouTube"></textarea></label>
+          <section id="all" aria-labelledby="allTitle">
+            <h3 id="allTitle">Mag-upload, sila na ang bahala sa lahat</h3>
+            <p id="allSay">Ie-edit ng 9 na bot sa Live editor, lalabas ang tapos na video sa Nodes para ma-download, at kusang ipo-post.</p>
+            <button id="allPick" class="primary" type="button">Pumili ng video</button>
+            <input id="allFile" type="file" accept="video/*" multiple hidden>
+            <div id="allMore" hidden>
+              <ol id="allNames"></ol>
+              <label>May utos ka ba? (puwedeng blangko) <textarea id="allWish" rows="2" maxlength="500" placeholder="Hal. Lakihan ang captions at gawing dilaw"></textarea></label>
+              <div class="pair">
+                <label>Istilo <select id="allStyle"></select></label>
+                <label>Hugis <select id="allShape"></select></label>
+              </div>
+              <fieldset id="allApps"><legend>Kusang i-post sa</legend></fieldset>
+              <label>Caption ng post <textarea id="allCaption" rows="2" maxlength="2000" placeholder="Iwanang blangko para AI ang sumulat. Isulat ito kung walang nagsasalita sa video."></textarea></label>
+              <p id="allNote" role="status"></p>
+              <button id="allGo" class="primary" type="button">Gawin lahat</button>
+            </div>
+          </section>
+          <label id="goalBox">O sabihan ang Manager <textarea id="goal" rows="3" maxlength="2000" placeholder="Hal. Ihanda ang Episode 5: ideya, ads at post para sa TikTok at YouTube"></textarea></label>
           <div class="go">
             <label>Wika <select id="language"><option value="tl">Tagalog</option><option value="en">English</option></select></label>
-            <button id="announce" class="primary" type="button">I-announce at ipagawa</button>
+            <button id="announce" type="button">I-announce at ipagawa</button>
             <button id="makePlan" type="button">Plano muna</button>
           </div>
           <label class="check"><input id="aloud" type="checkbox"> Basahin nang malakas ang announcement</label>

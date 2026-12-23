@@ -10,6 +10,7 @@ import { preset } from './mine.js';
 import { PLATFORMS, postFor } from './seo.js';
 import { askBox, openPublish } from './publish.js';
 import { addPost, calendarFile, calendarLink, fieldTime, isDone, loadPosts, savePosts, soon, timeOf } from './schedule.js';
+import { createAll } from './runall.js';
 import { makeRoom } from './projects.js';
 import * as store from './store.js';
 import { editVideo, onBench, upload } from './studio.js';
@@ -61,7 +62,7 @@ async function loadProject() {
   transcript = (project?.captions || []).filter((c) => c.length).map((c) => `${c[0].start.toFixed(1)} ${c.map((w) => w.word).join(' ')}`).join('\n').slice(0, 7000);
   $('project').textContent = has
     ? `Kasalukuyang project: ${project.clips.length} clip, ${project.captions?.length || 0} caption.`
-    : 'Wala pang project. Mag-upload ng video sa Video Studio sa ibaba.';
+    : 'Wala pang project. Mag-upload ng video para magsimula.';
 }
 await loadProject();
 
@@ -353,6 +354,7 @@ function renderPlan() {
 const mark = (bot, text) => { progress.set(bot, text); renderPlan(); };
 office.plan = office.plan.filter((s) => Object.hasOwn(BOTS, s.bot)); // a plan of an older version
 $('goal').value = office.goal;
+createAll({ ready: passwordReady, isBusy: () => (nodesHere ? NODES_BUSY : busy || stopEdit ? 'Tapusin muna ang ginagawa.' : '') });
 function renderNotice() {
   $('notice').hidden = !office.notice;
   if (office.notice) { $('noticeText').textContent = office.notice.text; $('noticeTime').textContent = when(office.notice.at); }

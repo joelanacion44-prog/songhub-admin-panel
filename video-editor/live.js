@@ -2,10 +2,10 @@
 const NAME = 'nodes-work';
 // The bot that does the work of a node.
 export const BOT_OF = {
-  idea: 'manager', files: 'editor', script: 'research', voice: 'comment', toon: 'gen', cut: 'edit', captions: 'caption', translate: 'translate', effects: 'edit', music: 'music', shape: 'editor',
+  idea: 'manager', live: 'editor', files: 'editor', script: 'research', voice: 'comment', toon: 'gen', cut: 'edit', captions: 'caption', translate: 'translate', effects: 'edit', music: 'music', shape: 'editor',
   short: 'repurpose', clean: 'sfx', brand: 'ads', revise: 'revise', thumb: 'broll', post: 'seo', export: 'export',
   'live-plan': 'manager', 'live-cut': 'edit', 'live-caption': 'caption', 'live-motion': 'gen', 'live-camera': 'broll', 'live-back': 'editor', 'live-colour': 'ads', 'live-sfx': 'sfx', 'live-music': 'music',
-  trend: 'analysis', youtube: 'posting', facebook: 'posting', instagram: 'posting', tiktok: 'posting', share: 'posting',
+  trend: 'analysis', youtube: 'posting', facebook: 'posting', instagram: 'posting', tiktok: 'posting', claude: 'posting', share: 'posting',
 };
 
 export function createTeller() {

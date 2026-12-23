@@ -483,6 +483,7 @@ async function letThemWork() {
   follow = true;
   rest();
   let result = null;
+  let problem = '';
   try {
     desk.fresh();
     if ($('back').value === 'image' && backFile) await ed.keepBackdrop(backFile);
@@ -504,6 +505,7 @@ async function letThemWork() {
     ed.player.seek(Math.min(1, ed.player.duration / 2));
   } catch (error) {
     console.warn(error);
+    problem = error.message;
     if (running.signal.aborted && error.name === 'AbortError') error = { stopped: true };
     if (error.status === 401) sessionStorage.removeItem(PASSWORD);
     say(error.stopped ? 'Itinigil. Nanatili ang mga natapos na.' : `Hindi natapos: ${error instanceof TypeError && /fetch/i.test(error.message) ? 'Hindi maabot ang server. I-check ang internet.' : error.message}`);
@@ -512,6 +514,7 @@ async function letThemWork() {
   ed.signal = null;
   teller.end(result ? '' : 'Hindi natapos ang Live editor.');
   yours();
+  return problem;
 }
 const AFTER = ['before', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
 function yours() { // the project is in the hands of the owner
@@ -527,7 +530,8 @@ function yours() { // the project is in the hands of the owner
 }
 $('stop').addEventListener('click', () => running?.abort());
 
-for (const id of ['go', 'alone']) $(id).addEventListener('click', async () => {
+// done(problem): when the bots have finished and everything is saved; for the node page.
+async function begin(id, done = () => {}) {
   if (id === 'go' && !await passwordReady()) return;
   if (!saved && await hasSaved && !await makeRoom()) return; // the old project goes to the projects
   if (!saved) await store.erase().catch(() => {});
@@ -545,7 +549,7 @@ for (const id of ['go', 'alone']) $(id).addEventListener('click', async () => {
       ed.changed = renderTimeline;
       origin = { clips: ed.clips, captions: ed.captions, texts: ed.texts, sounds: ed.sounds, overlays: ed.overlays };
       renderTimeline();
-      if (id === 'go') await letThemWork();
+      if (id === 'go') { const problem = await letThemWork(); await made.saved(); done(problem); }
       else { yours(); say('Ikaw ang mag-e-edit. Pindutin ang bahagi sa timeline, tapos hilahin.'); }
       await new Promise(() => {}); // the editor stays open until the page is left
     });
@@ -553,8 +557,24 @@ for (const id of ['go', 'alone']) $(id).addEventListener('click', async () => {
     console.warn(error);
     say(error.message);
     $('leave').hidden = false;
+    done(error.message);
   }
-});
+}
+for (const id of ['go', 'alone']) $(id).addEventListener('click', () => begin(id));
+// The node page shows this page in a frame and lets the bots work there: { files, style, shape, music } gives { problem, silent }.
+if (window !== parent) {
+  document.body.classList.add('inside');
+  window.liveRun = (order) => new Promise((resolve) => {
+    files = order.files;
+    saved = false;
+    recipe = (order.style === 'copy' ? copied[0] : RECIPES.find((r) => r.id === order.style)) || RECIPES[0];
+    $('aspect').value = order.shape === 'original' && recipe.style ? recipe.aspect : order.shape;
+    $('track').value = order.music === 'none' ? '' : 'ai';
+    begin('go', (problem) => resolve({ problem, silent }));
+  });
+  window.liveState = () => ({ say: $('now').textContent, picture: $('picture'), part: [...crew.values()].filter(({ state }) => ['done', 'skip'].includes(state)).length / crew.size, busy: [...crew.values()].filter(({ state }) => state === 'work').map(({ name }) => name) });
+  window.liveStop = () => running?.abort();
+}
 $('leave').addEventListener('click', () => location.reload());
 
 $('again').addEventListener('click', () => {

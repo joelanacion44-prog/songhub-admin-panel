@@ -77,6 +77,15 @@ export async function postNow({ platform, video, from, title = '', text = '', pr
 }
 const orderFor = (platform, { title, text, privacy }, url) => `I-post mo ang video na ito sa ${APPS[platform].name} ko gamit ang Windsor.ai connector. Ipakita muna sa akin ang ipo-post bago ituloy.\n\nVideo: ${url}\n${platform === 'youtube' ? `Title: ${title}\nPrivacy: ${privacy}\nDescription:\n${text}` : `Caption:\n${[title, text].filter(Boolean).join('\n\n')}`}`;
 
+// Gives a finished video to Claude, who can post it with the connector of the owner. where: the apps, in words. Returns { go, order }.
+export async function handToClaude({ where, video, from, title = '', text = '', signal, onSay = () => {} }) {
+  const at = await place(video, from, onSay);
+  signal?.throwIfAborted();
+  const { url } = await askBox({ action: 'link', ...at });
+  const order = `I-post mo ang video na ito sa ${where} ko gamit ang Windsor.ai connector. Kung may app na hindi pa naka-connect, ibigay ang link para ma-connect ko, tapos ituloy ang iba.\n\nVideo (gumagana nang 6 na oras): ${url}\nTitle: ${title || 'ikaw ang sumulat'}\nCaption:\n${text || 'ikaw ang sumulat, sa Tagalog, may hashtags'}`;
+  return { go: `https://claude.ai/new?q=${encodeURIComponent(order)}`, order };
+}
+
 let dialog = null;
 // video: a Blob, or from: { job, file }. ready(): asks for the password. done(url): after it was posted here.
 export async function openPublish({ platform, video = null, from = null, name = 'video.mp4', title = '', text = '', privacy = 'public', again = false, ready, done }) {
