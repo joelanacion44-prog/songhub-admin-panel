@@ -756,7 +756,7 @@ function bare(media, time, clip, short) {
   const { width, height } = ed.canvas;
   const times = short / Math.min(width, height);
   Object.assign(sheet.canvas, { width: Math.round(width * times), height: Math.round(height * times) });
-  drawFrame(sheet, { ...media, clip }, { ...ed.sceneAt(time), ...BARE });
+  drawFrame(sheet, { ...media, clip: { ...clip, multi: '', edging: '' } }, { ...ed.sceneAt(time), ...BARE });
   return sheet.getImageData(0, 0, sheet.canvas.width, sheet.canvas.height);
 }
 async function followThing(lane, id) {
@@ -1104,7 +1104,7 @@ const reader = createReader({
 });
 $('toReader').addEventListener('click', () => $('reader').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }));
 
-/* ---------- the 240 tools ---------- */
+/* ---------- the 441 tools ---------- */
 
 let group = KIT[0];
 let opened = null; // the tool whose choices are shown
@@ -1173,8 +1173,75 @@ function showOptions(tool, button) {
     return choice;
   }));
 }
+// What a tool needs before it starts. Nothing is locked while it waits, so closing the list of files is fine.
+let waiting = null;
+function askFiles(tool) {
+  const input = $('toolFile');
+  input.accept = tool.only || KINDS.clips;
+  input.multiple = tool.files > 1;
+  input.click();
+  return new Promise((done) => { waiting = done; });
+}
+$('toolFile').addEventListener('change', () => { const files = [...$('toolFile').files]; $('toolFile').value = ''; waiting?.(files); waiting = null; });
+// The colour under the next tap on the picture, or null. It is read from the footage itself, without filters.
+const RAW = { cut: 'none', mask: 'none', fx: '', look: 'none', light: 100, contrast: 100, color: 100, warm: 0, tone: 'none', edge: 0, transition: 'none' };
+let stopPointing = null;
+function askColour() {
+  stopPointing?.();
+  const { canvas } = picture;
+  canvas.classList.add('pointing');
+  $('view').scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
+  return new Promise((done) => {
+    const end = (colour) => {
+      canvas.classList.remove('pointing');
+      removeEventListener('pointerdown', tap, true);
+      removeEventListener('keydown', leave, true);
+      stopPointing = null;
+      done(colour);
+    };
+    const leave = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(null); } };
+    const tap = (e) => {
+      if (e.target !== canvas) { if (e.target.closest('button')) end(null); return; }
+      e.preventDefault();
+      e.stopPropagation();
+      const media = ed.player.frame();
+      const box = canvas.getBoundingClientRect();
+      const fit = Math.min(box.width / canvas.width, box.height / canvas.height);
+      const [x, y] = [(e.clientX - box.left - (box.width - canvas.width * fit) / 2) / (canvas.width * fit), (e.clientY - box.top - (box.height - canvas.height * fit) / 2) / (canvas.height * fit)];
+      if (!media || x < 0 || y < 0 || x >= 1 || y >= 1) return void end(null);
+      const { data, width, height } = bare(media, ed.player.time, { ...media.clip, ...RAW }, 240);
+      const sum = [0, 0, 0];
+      let n = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const [px, py] = [Math.floor(x * width) + dx, Math.floor(y * height) + dy];
+        if (px < 0 || py < 0 || px >= width || py >= height) continue;
+        for (const i of [0, 1, 2]) sum[i] += data[(py * width + px) * 4 + i];
+        n++;
+      }
+      end(`#${sum.map((c) => Math.round(c / n).toString(16).padStart(2, '0')).join('')}`);
+    };
+    stopPointing = () => end(null);
+    addEventListener('pointerdown', tap, true);
+    addEventListener('keydown', leave, true);
+  });
+}
 async function useTool(tool, option, home = KIT.find((g) => g.tools.includes(tool))) {
   if (running || !ed) return;
+  const given = {};
+  const ask = (text) => { $('kitSay').textContent = text; $('kitSay').classList.remove('bad'); say(text); };
+  if (tool.files) {
+    ed.player.pause();
+    ask(tool.files > 1 ? `Pumili ng ${tool.files} video o larawan nang sabay. Kung kulang, uulitin ang mga ito.` : tool.only ? 'Pumili ng larawan.' : 'Pumili ng video o larawan.');
+    given.files = await askFiles(tool);
+    if (!given.files.length || running) return;
+  }
+  if (tool.point) {
+    ed.player.pause();
+    ask('Pindutin sa video ang kulay na aalisin.');
+    given.colour = await askColour();
+    if (running) return;
+    if (!given.colour) { ask('Hindi itinuloy ang pagturo ng kulay.'); return; }
+  }
   const tell = (text, bad = false) => { $('kitSay').textContent = text; $('kitSay').classList.toggle('bad', bad); say(text); };
   const bot = tool.bot || home.bot;
   const lane = tool.lane || home.lane;
@@ -1189,7 +1256,7 @@ async function useTool(tool, option, home = KIT.find((g) => g.tools.includes(too
     tell(`${tool.name}…`);
     setState(bot, 'work', tool.name);
     if (!calm.matches) put(crew.get(bot).cursor, spotOf({ lane, time: ed.player.time }));
-    const done = await use(tool, { ed, desk, ...at, time: ed.player.time, all: $('kitAll').checked, pick: (l, id) => { chosen = { lane: l, id: String(id) }; } }, option);
+    const done = await use(tool, { ed, desk, ...at, ...given, time: ed.player.time, all: $('kitAll').checked, pick: (l, id) => { chosen = { lane: l, id: String(id) }; } }, option);
     clearInterval(reading);
     notes.push({ bot, text: done.text, time: ed.player.time });
     showLog();

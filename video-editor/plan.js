@@ -2,13 +2,13 @@
 import { locate, poseAt, splitAt, startOf } from './timeline.js';
 import { SOUNDS } from './sfx.js';
 import { CATALOG, palettes } from './styles.js';
-import { TRANSITIONS } from './transitions.js';
+import { NEWEST, TRANSITIONS } from './transitions.js';
 
 export const MOVES = ['punch', 'zoomIn', 'shake', 'pulse'];
 // Only designs with an outline or a box, because nobody checks whether the others are readable on this footage.
 export const DESIGN_IDS = ['classic', 'pop', 'pill', 'box', 'comic', 'news', 'karaoke', 'single', 'jump', 'sticker', 'soft'];
 export const PALETTE_NAMES = palettes.map(([, name]) => name);
-export const TRANSITION_IDS = Object.keys(TRANSITIONS);
+export const TRANSITION_IDS = Object.keys(TRANSITIONS).filter((id) => !NEWEST[id]); // the newest are left out, to keep the question to the AI short
 const kindOf = (sound) => sound.name.replace(/ \d+$/, '');
 export const SOUND_KINDS = [...new Set(SOUNDS.map(kindOf))];
 

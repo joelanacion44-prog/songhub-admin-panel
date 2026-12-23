@@ -2,6 +2,10 @@
 import { setText, textOf } from './captions.js';
 import { changed, glide, GLIDES, LOOKS, moved, pointAt, withoutPoint, withPoint } from './glide.js';
 import { COVER_SHAPES, COVERS } from './cover.js';
+import { BORDERS } from './borders.js';
+import { SAME_NAMES } from './draw.js';
+import { PANES } from './multi.js';
+import { SCENES } from './scenes.js';
 import { TONES } from './tone.js';
 import { GRAPHICS } from './graphics.js';
 import { designs, loadFont, palettes } from './styles.js';
@@ -12,6 +16,8 @@ const SHAPES = [['none', 'Buo'], ['rounded', 'Bilugang kanto'], ['circle', 'Bilo
 const PLACES = [['', 'Pumili'], ['50,50,100', 'Buong lapad'], ['50,50,60', 'Gitna'], ['25,20,40', 'Itaas, kaliwa'], ['75,20,40', 'Itaas, kanan'], ['25,80,40', 'Ibaba, kaliwa'], ['75,80,40', 'Ibaba, kanan'], ['50,20,70', 'Itaas, gitna'], ['50,80,70', 'Ibaba, gitna']];
 const ENTRANCES = [['pop', 'Biglang litaw'], ['fade', 'Dahan-dahan'], ['slide', 'Dudulas'], ['none', 'Wala']];
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+const CUTS = [['none', 'Huwag alisin'], ['person', 'Tao lang ang itira (AI)'], ['green', 'Alisin ang isang kulay (green screen)']];
+const BACKS = [['', 'Itim'], ['blur', 'Malabong video'], ['color', 'Isang kulay'], ...SAME_NAMES, ...SCENES.map(([id, name]) => [`scene:${id}`, name])];
 const percent = (v) => `${Math.round(v)}%`;
 const seconds = (v) => `${Number(v.toFixed(1))}s`;
 
@@ -121,6 +127,29 @@ export function createInspector({ root, view, tell, swap, beat, track, match }) 
     return el;
   }
 
+  // Taking the background away, for a clip and for what lies on top.
+  function cutFields(part, set) {
+    return [
+      select('Alisin ang likod', part.cut || 'none', CUTS, async (v) => {
+        const { ed } = view();
+        if (v === 'person') {
+          tell('Binubuksan ang AI na humahanap ng tao…');
+          try { await ed.loadPerson(); } catch { tell('Hindi mabuksan ang AI na humahanap ng tao. I-check ang internet.'); again(); return; }
+        }
+        set((p) => ({ cut: v, ...(v === 'green' && { keySpill: p.keySpill ?? 100 }), ...(p.speed && { fill: v === 'none' ? '' : p.fill || 'scene:studio' }) }), true);
+        tell(v === 'none' ? 'Ibinalik ang likod.' : 'Inalis ang likod.');
+        again();
+      }),
+      ...(part.cut === 'green' ? [
+        color('Kulay na aalisin', part.keyColor || '#00ff00', (v, last) => set({ keyColor: v }, last)),
+        range('Lawak ng kulay', part.keyRange ?? 60, [5, 140], String, (v, last) => set({ keyRange: v }, last)),
+        range('Lambot ng gilid', part.keySoft ?? 30, [2, 100], String, (v, last) => set({ keySoft: v }, last)),
+        range('Bawas sa gilid', part.keyTrim || 0, [0, 10, 0.5], String, (v, last) => set({ keyTrim: v }, last)),
+        range('Alisin ang kulay sa gilid', part.keySpill || 0, [0, 100], percent, (v, last) => set({ keySpill: v }, last)),
+      ] : []),
+    ];
+  }
+
   const PANELS = {
     clips({ ed, desk }, id) {
       const clip = ed.clips.find((c) => c.id === id);
@@ -152,6 +181,13 @@ export function createInspector({ root, view, tell, swap, beat, track, match }) 
         select('Timpla ng kulay', clip.tone || 'none', TONES.map(([v, name]) => [v, name]), (v) => { set({ tone: v }, true); again(); }),
         ...(clip.tone && clip.tone !== 'none' ? [range('Tapang ng timpla', clip.tonePower ?? 60, [0, 100], percent, (v, last) => set({ tonePower: v }, last))] : []),
         range('Madilim na gilid', clip.edge || 0, [0, 100], percent, (v, last) => set({ edge: v }, last)),
+        ...cutFields(clip, set),
+        ...((clip.cut && clip.cut !== 'none') || (clip.mask && clip.mask !== 'none') ? [
+          select('Nasa likod', clip.fill === 'black' ? '' : clip.fill || '', [...BACKS, ...(ed.hasBackdrop ? [['image', 'Larawan ko']] : [])], (v) => { set({ fill: v || 'black' }, true); again(); }),
+          ...(clip.fill === 'color' ? [color('Kulay ng likod', clip.fillColor || '#5b2be0', (v, last) => set({ fillColor: v }, last))] : []),
+        ] : []),
+        select('Multi frame', clip.multi || '', [['', 'Wala'], ...PANES.map(([v, name]) => [v, name])], (v) => set({ multi: v }, true)),
+        select('Border', clip.edging || '', [['', 'Wala'], ...BORDERS.map(([v, name]) => [v, name])], (v) => set({ edging: v }, true)),
         ...(ed.clips.length > 1 ? [select('Itugma ang kulay sa', '', [['', 'Pumili ng clip'], ...ed.clips.flatMap((c, i) => (c.id === id ? [] : [[c.id, `Clip ${i + 1}`]]))], (v) => { if (v) match(id, v); })] : []),
         ...(film ? [
           range('Unti-unting lakas', clip.fadeIn || 0, [0, 5, 0.25], seconds, (v, last) => set({ fadeIn: v }, last)),
@@ -163,7 +199,7 @@ export function createInspector({ root, view, tell, swap, beat, track, match }) 
         ed.put({ clips: ed.clips.map((c) => ({ ...c, ...Object.fromEntries(COLOURS.map((k) => [k, from[k]])) })) });
         tell('Pare-pareho na ang kulay ng lahat ng clip.');
       })] : []), button('Ibalik sa dati', () => {
-        set({ zoom: 1, x: 0, y: 0, angle: 0, opacity: 1, look: 'none', light: 100, contrast: 100, color: 100, warm: 0, tone: 'none', edge: 0, keys: [], fadeIn: 0, fadeOut: 0, ...(film && { volume: 1 }) }, true);
+        set({ zoom: 1, x: 0, y: 0, angle: 0, opacity: 1, look: 'none', light: 100, contrast: 100, color: 100, warm: 0, tone: 'none', edge: 0, multi: '', edging: '', cut: 'none', fill: '', rim: '', clones: 0, keys: [], fadeIn: 0, fadeOut: 0, ...(film && { volume: 1 }) }, true);
         shown = '';
         show();
       })]];
@@ -244,6 +280,7 @@ export function createInspector({ root, view, tell, swap, beat, track, match }) 
         range('Linaw', o.opacity * 100, [0, 100], percent, (v, last) => set({ opacity: v / 100 }, last)),
         ...(o.kind === 'video' ? [range('Lakas ng tunog', o.volume * 100, [0, 100], percent, (v, last) => set({ volume: v / 100 }, last))] : []),
         ...(o.tall ? [] : [select('Hugis', o.shape, SHAPES, (v) => set({ shape: v }, true)), select('Paglabas', o.enter, ENTRANCES, (v) => { set({ enter: v }, true); ed.watch(o.start, Math.min(1.5, o.end - o.start)); })]),
+        ...cutFields(o, set),
         check('May gilid', o.border, (v) => set({ border: v }, true)),
         color('Kulay ng gilid', o.borderColor || '#ffffff', (v, last) => set({ border: true, borderColor: v }, last)),
         ...(o.tall ? [] : [

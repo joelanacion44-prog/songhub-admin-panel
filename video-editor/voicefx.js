@@ -5,7 +5,11 @@ export const VOICE_EFFECTS = [
   ['', 'Wala'], ['clean', 'Linisin ang ingay'], ['chipmunk', 'Chipmunk'], ['high', 'Mataas'], ['low', 'Mababa'],
   ['monster', 'Halimaw'], ['robot', 'Robot'], ['phone', 'Telepono'], ['radio', 'Lumang radyo'], ['echo', 'Echo'], ['hall', 'Malaking kuwarto'],
 ];
-const PITCH = { chipmunk: 1.6, high: 1.22, low: 0.84, monster: 0.62 };
+export const VOICES_MORE = [
+  ['trailer', 'Boses ng trailer'], ['ghost', 'Multo'], ['alien', 'Alien'], ['water', 'Nasa ilalim ng tubig'], ['cave', 'Nasa kuweba'], ['choir', 'Koro'], ['mega', 'Megaphone'], ['shaky', 'Nanginginig'],
+];
+VOICE_EFFECTS.push(...VOICES_MORE);
+const PITCH = { chipmunk: 1.6, high: 1.22, low: 0.84, monster: 0.62, trailer: 0.78, ghost: 0.9, alien: 1.32 };
 
 // Reads the sound faster or slower, then stretches it back to its old length.
 export function shiftPitch(samples, pitch, rate) {
@@ -130,6 +134,15 @@ export async function changeVoice(buffer, effect) {
   const chain = (...nodes) => nodes.reduce((from, to) => { from.connect(to); return to; }, node).connect(context.destination);
   const pass = (type, frequency) => { const f = context.createBiquadFilter(); f.type = type; f.frequency.value = frequency; return f; };
   const gain = (value) => { const g = context.createGain(); g.gain.value = value; return g; };
+  const wobble = (deep, fast) => { // the voice goes a little up and down
+    const delay = context.createDelay(0.1);
+    delay.delayTime.value = deep * 1.5;
+    const wave = context.createOscillator();
+    wave.frequency.value = fast;
+    wave.connect(gain(deep)).connect(delay.delayTime);
+    wave.start();
+    return delay;
+  };
   if (effect === 'clean') {
     const even = context.createDynamicsCompressor();
     even.threshold.value = -28;
@@ -157,7 +170,48 @@ export async function changeVoice(buffer, effect) {
     node.connect(context.destination);
     node.connect(delay).connect(again).connect(delay);
     again.connect(context.destination);
-  } else if (effect === 'hall') {
+  } else if (effect === 'trailer') {
+    const deep = pass('lowshelf', 180);
+    deep.gain.value = 7;
+    const even = context.createDynamicsCompressor();
+    even.threshold.value = -30;
+    even.ratio.value = 6;
+    chain(deep, even, gain(1.15));
+  } else if (effect === 'water') {
+    chain(pass('lowpass', 520), pass('lowpass', 700), wobble(0.004, 2.6), gain(1.7));
+  } else if (effect === 'cave') {
+    node.connect(gain(0.8)).connect(context.destination);
+    for (const [late, loud] of [[0.13, 0.4], [0.31, 0.3], [0.53, 0.22], [0.82, 0.14]]) {
+      const delay = context.createDelay(1);
+      delay.delayTime.value = late;
+      node.connect(delay).connect(pass('lowpass', 2600 - late * 1800)).connect(gain(loud)).connect(context.destination);
+    }
+  } else if (effect === 'mega') {
+    const rough = context.createWaveShaper();
+    rough.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh(((i - 128) / 128) * 9) * 0.5);
+    const horn = pass('peaking', 1500);
+    horn.gain.value = 10;
+    chain(pass('highpass', 550), horn, rough, pass('lowpass', 4200));
+  } else if (effect === 'shaky') {
+    chain(wobble(0.0032, 6.5));
+  } else if (effect === 'alien') {
+    const ring = gain(0.35);
+    const tone = context.createOscillator();
+    tone.frequency.value = 38;
+    tone.connect(ring.gain);
+    tone.start();
+    chain(ring, wobble(0.003, 9), gain(1.4));
+  } else if (effect === 'choir') {
+    node.connect(gain(0.55)).connect(context.destination);
+    for (const [pitch, late] of [[1.018, 0.022], [0.982, 0.034], [1.5, 0.045], [0.75, 0.028]]) {
+      const other = context.createBuffer(1, length, rate);
+      other.copyToChannel(shiftPitch(samples, pitch, rate).subarray(0, length), 0);
+      const voice = context.createBufferSource();
+      voice.buffer = other;
+      voice.connect(gain(pitch > 1.2 || pitch < 0.9 ? 0.16 : 0.3)).connect(context.destination);
+      voice.start(late);
+    }
+  } else if (effect === 'hall' || effect === 'ghost') {
     const room = context.createConvolver();
     const tail = context.createBuffer(1, Math.round(rate * 1.8), rate);
     const data = tail.getChannelData(0);
@@ -167,8 +221,8 @@ export async function changeVoice(buffer, effect) {
       data[i] = ((seed / 2147483647) * 2 - 1) * (1 - i / data.length) ** 3;
     }
     room.buffer = tail;
-    node.connect(gain(0.75)).connect(context.destination);
-    node.connect(room).connect(gain(0.5)).connect(context.destination);
+    node.connect(gain(effect === 'ghost' ? 0.35 : 0.75)).connect(context.destination);
+    node.connect(room).connect(gain(effect === 'ghost' ? 1.1 : 0.5)).connect(context.destination);
   } else {
     node.connect(context.destination);
   }

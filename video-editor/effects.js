@@ -1,9 +1,10 @@
 import { drawers, MORE } from './effects-more.js';
+import { drawers as drawNewest, NEWEST } from './effects-new.js';
 
-// Sixty effects drawn over the finished footage, for one clip (its fx) or the whole video. Everything follows from the time, so the export is the same as the preview.
+// Ninety-eight effects drawn over the finished footage, for one clip (its fx) or the whole video. Everything follows from the time, so the export is the same as the preview.
 export const EXTRA = [
   ['snow', 'Niyebe'], ['rain', 'Ulan'], ['bokeh', 'Kumikinang na ilaw'], ['confetti', 'Confetti'], ['speed', 'Linya ng anime'],
-  ['comic', 'Komiks'], ['pixel', 'Pixel'], ['mirror', 'Salamin'], ['kaleido', 'Kaleidoscope'], ['rec', 'REC camera'], ...MORE,
+  ['comic', 'Komiks'], ['pixel', 'Pixel'], ['mirror', 'Salamin'], ['kaleido', 'Kaleidoscope'], ['rec', 'REC camera'], ...MORE, ...NEWEST,
 ];
 export const isExtra = (name) => EXTRA.some(([id]) => id === name);
 
@@ -200,7 +201,7 @@ const DRAW = {
   },
 };
 
-Object.assign(DRAW, drawers({ chance, copyOf, shrink }));
+Object.assign(DRAW, drawers({ chance, copyOf, shrink }), drawNewest({ chance, copyOf, shrink }));
 
 export function drawExtra(ctx, name, time) {
   if (!isExtra(name)) return;

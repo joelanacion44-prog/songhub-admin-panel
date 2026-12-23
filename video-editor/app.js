@@ -8,8 +8,9 @@ import { hit, OverlayPlayer } from './overlays.js';
 import { createPipeline } from './pipeline.js';
 import { startPreview } from './start.js';
 import { createStory, secondsOf, timeWords } from './story.js';
-import { drawFrame, drawSample, drawThumbnail, ENTER_NAMES } from './draw.js';
+import { drawFrame, drawSample, drawThumbnail, ENTER_NAMES, SAME_NAMES } from './draw.js';
 import { EXTRA } from './effects.js';
+import { SCENES } from './scenes.js';
 import { GRAPHICS } from './graphics.js';
 import { applyPlan, checkFacts, dress, readableStyle, simpleFacts, simplePlan } from './plan.js';
 import { Player } from './player.js';
@@ -320,6 +321,7 @@ function resizeCanvas() {
 
 const overlayPlayer = new OverlayPlayer(sources);
 const COLOURS = [['light', 'light', 100], ['clipContrast', 'contrast', 100], ['clipColor', 'color', 100], ['warm', 'warm', 0]]; // slider, key in the clip, normal value
+$('fill').append(...SAME_NAMES.map(([v, name]) => new Option(name, v)), ...SCENES.map(([v, name]) => new Option(name, `scene:${v}`)));
 for (const id of ['fx', 'effect']) $(id).append(...EXTRA.map(([value, name]) => new Option(name, value)));
 $('filter').append(...LOOKS_MORE.map(([value, name]) => new Option(name, value)));
 $('look').append(...[...$('filter').options].map((o) => new Option(o.textContent, o.value)));
@@ -918,12 +920,12 @@ $('followPerson').addEventListener('click', () => working(() => followPerson()))
 /* ---------- cleaning the sound of clips ---------- */
 
 // change(buffer, src) returns the new sound of a source, or null. Returns how many files changed.
-async function changeSound(change, say) {
-  const used = [...new Set(clips.filter((c) => c.kind === 'video').map((c) => c.src))];
+async function changeSound(change, say, only = null, base = (src) => src) {
+  const used = [...new Set(clips.filter((c) => c.kind === 'video' && (!only || only === c.src)).map((c) => c.src))];
   const swapped = new Map();
   for (const [i, src] of used.entries()) {
     status(used.length > 1 ? `${say} (${i + 1} sa ${used.length})` : say);
-    const old = sources.get(src);
+    const old = sources.get(base(src));
     const file = await resound(old.file, (buffer) => change(buffer, src));
     if (!file) continue;
     const id = newId();
@@ -947,6 +949,24 @@ async function cleanSound() {
   status(count ? 'Malinis na ang boses. Mababawi ito sa I-undo.' : 'Walang tunog na lilinisin sa mga clip.');
 }
 $('cleanSound').addEventListener('click', () => working(cleanSound));
+
+// Another voice for the clips themselves. A new effect starts from the first sound, so effects do not pile up.
+const spoken = new Map(); // changed source -> { src: the first one, effect }
+const voiceOf = (src) => spoken.get(src)?.effect || '';
+async function clipVoice(effect, only = null) {
+  const back = new Map(only ? [[only, spoken.get(only)?.src]] : [...spoken].map(([src, was]) => [src, was.src]));
+  if (!effect) {
+    clips = clips.map((c) => (back.get(c.src) ? { ...c, src: back.get(c.src) } : c));
+    player.setClips(clips, player.time);
+    commit();
+    return back.size;
+  }
+  const before = clips;
+  const count = await changeSound((buffer) => changeVoice(buffer, effect), 'Binabago ang boses…', only, (src) => spoken.get(src)?.src || src);
+  clips.forEach((c, i) => { if (c.src !== before[i].src) spoken.set(c.src, { src: spoken.get(before[i].src)?.src || before[i].src, effect }); });
+  commit();
+  return count;
+}
 
 async function bleep() {
   if (!captions.length) throw new Error('Gumawa muna ng captions para malaman kung nasaan ang mga salita.');
@@ -3368,6 +3388,7 @@ window.studio = {
   setClips,
   put(values) {
     ({ clips, captions, captionsFrom, texts, sounds, overlays, passed } = { clips, captions, captionsFrom, texts, sounds, overlays, passed, ...values });
+    if (values.clips) player.clips = clips;
     sounds = [...sounds].sort((a, b) => a.start - b.start);
     commit();
   },
@@ -3380,7 +3401,7 @@ window.studio = {
     captionsFrom = 'voice';
     commit();
   },
-  voiceEffect: setVoiceEffect,
+  voiceEffect: setVoiceEffect, clipVoice, voiceOf,
   moveVoice(start) { $('voiceStart').value = start.toFixed(2); $('voiceStart').dispatchEvent(new Event('change')); },
   removeVoice: () => $('removeVoice').click(),
   set(values) { // settings of the page, by the id of their field
@@ -3398,6 +3419,7 @@ window.studio = {
   makeMusic: async (id) => { await setupAudio(); await paintedOnce(); makeMusic(id); },
   beat: beatNow,
   beatOfFile: async () => (music ? findBeat(await toMono(music.buffer), 16000) : null),
+  get hasBackdrop() { return Boolean(backdrop); },
   keepBackdrop: async (file) => { await setBackdrop(file, file.name); await keep('backdrop', file); },
   // Versions of the project to come back to: the timeline and the settings. The files of the music and the voice are not part of them.
   get rig() { return rig; },

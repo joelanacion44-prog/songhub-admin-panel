@@ -1,4 +1,6 @@
 // Removes the background of a picture: people with an on-device AI model, or one colour (green screen).
+import { keyOut } from './keyer.js';
+
 const LIBRARY = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0';
 const SIZE = 256; // input size of the model
 
@@ -83,15 +85,22 @@ export function cutOut(m) {
     if (done.size > 3) done.delete(done.keys().next().value);
     done.set(clip.id, entry = { ctx: document.createElement('canvas').getContext('2d') });
   }
-  const key = [m.stamp, m.w, clip.cut, clip.keyColor, clip.keyRange].join();
+  const key = [m.stamp, m.w, clip.cut, clip.keyColor, clip.keyRange, clip.keySoft, clip.keyTrim, clip.keySpill].join();
   if (entry.key === key) return entry.ctx.canvas;
-  if (clip.cut === 'person') personMask(m.el); else colorMask(m.el, m.w, m.h, clip.keyColor || '#00ff00', clip.keyRange ?? 60);
   const { ctx } = entry;
   const scale = Math.min(1, 1920 / Math.max(m.w, m.h));
   ctx.canvas.width = Math.round(m.w * scale);
   ctx.canvas.height = Math.round(m.h * scale);
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(m.el, 0, 0, ctx.canvas.width, ctx.canvas.height);
+  const clean = clip.cut !== 'person' && keyOut(ctx.canvas, ctx.canvas.width, ctx.canvas.height, clip);
+  if (clean) {
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.drawImage(clean, 0, 0);
+    entry.key = key;
+    return ctx.canvas;
+  }
+  if (clip.cut === 'person') personMask(m.el); else colorMask(m.el, m.w, m.h, clip.keyColor || '#00ff00', clip.keyRange ?? 60);
   ctx.globalCompositeOperation = 'destination-in';
   ctx.drawImage(mask.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.globalCompositeOperation = 'source-over';

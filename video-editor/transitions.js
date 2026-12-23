@@ -252,9 +252,50 @@ export const TRANSITIONS = {
   }],
   fan: ['Pamaypay', reveal((c, e, w, h) => { for (let i = 0; i < 8; i++) { const at = (i / 8) * Math.PI * 2; c.moveTo(w / 2, h / 2); c.arc(w / 2, h / 2, Math.hypot(w, h), at, at + (Math.PI / 4) * e); c.closePath(); } })],
 };
+// What a and b look like in small pieces that change one after another: when(c, r) from 0 to 1 is the turn of a piece.
+const tiles = (cols, rows, when, piece) => (ctx, a, b, p, w, h) => {
+  ctx.drawImage(a, 0, 0);
+  const [cw, ch] = [w / cols, h / rows];
+  for (let i = 0; i < cols * rows; i++) {
+    const [c, r] = [i % cols, Math.floor(i / cols)];
+    const q = Math.max(0, Math.min(1, p * 1.6 - when(c / (cols - 1 || 1), r / (rows - 1 || 1), i) * 0.6));
+    if (q > 0) piece(ctx, b, c * cw, r * ch, cw, ch, ease(q), a);
+  }
+};
+const plainTile = (ctx, b, x, y, w, h, e) => ctx.drawImage(b, x, y, w, h, x + (w * (1 - e)) / 2, y + (h * (1 - e)) / 2, w * e + 0.5, h * e + 0.5);
+const flipTile = (ctx, b, x, y, w, h, e, a) => { const thin = Math.abs(Math.cos(e * Math.PI)); ctx.fillStyle = '#0c0a0d'; ctx.fillRect(x, y, w, h); ctx.drawImage(e < 0.5 ? a : b, x, y, w, h, x + (w * (1 - thin)) / 2, y, w * thin, h); };
+const fadeTile = (ctx, b, x, y, w, h, e) => alpha(ctx, e, () => ctx.drawImage(b, x, y, w, h, x, y, w + 0.5, h + 0.5));
+const hump = (p) => Math.sin(p * Math.PI);
+export const NEWEST = {
+  tilesGrow: ['Lumalaking kahon', tiles(5, 8, (c, r) => (c + r) / 2, plainTile)],
+  tilesFlip: ['Bumabaligtad na kahon', tiles(4, 7, (c, r) => (c + r) / 2, flipTile)],
+  tilesMix: ['Halong kahon', tiles(8, 14, (c, r, i) => noise(i), fadeTile)],
+  tilesOut: ['Kahon mula gitna', tiles(7, 11, (c, r) => Math.min(1, Math.hypot(c - 0.5, r - 0.5) * 1.42), plainTile)],
+  snake: ['Ahas', tiles(5, 8, (c, r) => (r * 7 + (Math.round(r * 7) % 2 ? 1 - c : c)) / 8, fadeTile)],
+  checkers: ['Checkerboard', tiles(6, 10, (c, r, i) => ((i % 6) + Math.floor(i / 6)) % 2, plainTile)],
+  triangle: ['Tatsulok', reveal((c, e, w, h) => { const s = Math.hypot(w, h) * 1.5 * e; polygon(c, [[w / 2, h / 2 - s], [w / 2 + s, h / 2 + s * 0.7], [w / 2 - s, h / 2 + s * 0.7]]); })],
+  hexagon: ['Heksagono', reveal((c, e, w, h) => polygon(c, Array.from({ length: 6 }, (_, i) => [w / 2 + Math.cos((i * Math.PI) / 3) * Math.hypot(w, h) * 0.6 * e, h / 2 + Math.sin((i * Math.PI) / 3) * Math.hypot(w, h) * 0.6 * e])))],
+  petals: ['Bulaklak', reveal((c, e, w, h) => polygon(c, Array.from({ length: 73 }, (_, i) => { const a = (i / 72) * Math.PI * 2; const r = Math.hypot(w, h) * 1.3 * e * (0.72 + 0.28 * Math.cos(a * 6 + e * 3)); return [w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r]; })))],
+  spiral: ['Ikid', reveal((c, e, w, h) => { const far = Math.hypot(w, h) * 0.6; const turns = 4; for (let i = 0; i < 90; i++) { const q = i / 90; if (q > e * 1.05) break; const a = q * Math.PI * 2 * turns; const r = far * q; const s = (far / turns) * 0.75; c.moveTo(w / 2 + Math.cos(a) * r + s, h / 2 + Math.sin(a) * r); c.arc(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, s, 0, 7); } if (e > 0.93) c.rect(0, 0, w, h); })],
+  drops: ['Patak-patak', reveal((c, e, w, h) => { for (let i = 0; i < 26; i++) { const q = Math.max(0, Math.min(1, e * 1.7 - noise(i + 3) * 0.7)); const [x, y] = [noise(i + 40) * w, noise(i + 80) * h]; c.moveTo(x, y); c.arc(x, y, Math.min(w, h) * 0.75 * q, 0, 7); } if (e > 0.96) c.rect(0, 0, w, h); })],
+  curtainUp: ['Umaangat na kurtina', (ctx, a, b, p, w, h) => { ctx.drawImage(b, 0, 0); const n = 12; for (let i = 0; i < n; i++) { const up = ease(Math.min(1, Math.max(0, p * 1.3 - (Math.abs(i - (n - 1) / 2) / n) * 0.6))) * h * 1.02; ctx.drawImage(a, (i * w) / n, 0, w / n, h, (i * w) / n, -up, w / n + 0.5, h); } }],
+  theatre: ['Bukas ng teatro', (ctx, a, b, p, w, h) => { const e = ease(p); ctx.drawImage(b, 0, 0); ctx.drawImage(a, 0, 0, w / 2, h, 0, 0, (w / 2) * (1 - e), h); ctx.drawImage(a, w / 2, 0, w / 2, h, w - (w / 2) * (1 - e), 0, (w / 2) * (1 - e), h); }],
+  page: ['Buklat ng pahina', (ctx, a, b, p, w, h) => { const e = ease(p); ctx.drawImage(b, 0, 0); const x = w * (1 - e); clipped(ctx, () => ctx.rect(0, 0, x, h), () => ctx.drawImage(a, 0, 0)); const wide = Math.min(w * 0.22, w * e, x) ; const g = ctx.createLinearGradient(x - wide, 0, x + wide * 0.5, 0); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.55, '#cfc9c0'); g.addColorStop(0.7, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(x - wide, 0, wide * 1.5, h); }],
+  fold: ['Tiklop', (ctx, a, b, p, w, h) => { const e = ease(p); ctx.drawImage(b, 0, 0); const n = 6; const now = (w * (1 - e)) / n; for (let i = 0; i < n; i++) { ctx.drawImage(a, (i * w) / n, 0, w / n, h, i * now, 0, now + 0.5, h); ctx.fillStyle = `rgba(0,0,0,${(i % 2 ? 0.5 : 0.12) * e})`; ctx.fillRect(i * now, 0, now + 0.5, h); } }],
+  cards: ['Palit ng baraha', (ctx, a, b, p, w, h) => { ctx.fillStyle = '#17141c'; ctx.fillRect(0, 0, w, h); const s = 1 - 0.28 * hump(p); const x = hump(p) * w * 0.42; const draw = (from, side) => around(ctx, w, h, s, side * hump(p) * 0.12, () => ctx.drawImage(from, side * x, 0)); if (p < 0.5) { draw(b, 1); draw(a, -1); } else { draw(a, -1); draw(b, 1); } }],
+  spinZoom: ['Ikot at lapit', (ctx, a, b, p, w, h) => { const first = p < 0.5; const q = first ? p * 2 : 2 - p * 2; around(ctx, w, h, 1 + q * q * 2.4, (first ? 1 : -1) * q * q * 1.6, () => ctx.drawImage(first ? a : b, 0, 0)); }],
+  whipPan: ['Hagip ng kamera', (ctx, a, b, p, w, h) => { const e = ease(p); const blur = hump(p) * w * 0.09; for (let i = 0; i < 6; i++) { ctx.save(); ctx.globalAlpha *= 1 / (i + 1); const x = -e * w * 2 + (i - 2.5) * blur; [a, b, b].forEach((from, k) => { const at = x + k * w; if (at > -w && at < w) ctx.drawImage(from, at, 0); }); ctx.restore(); } }],
+  bounce: ['Talbog pababa', (ctx, a, b, p, w, h) => { ctx.drawImage(a, 0, 0); const q = p < 0.55 ? (p / 0.55) ** 2 : 1 - Math.abs(Math.sin(((p - 0.55) / 0.45) * Math.PI * 2)) * 0.13 * (1 - p) * 2.2; ctx.drawImage(b, 0, (q - 1) * h); }],
+  tear: ['Punit sa gitna', (ctx, a, b, p, w, h) => { const e = ease(p); ctx.drawImage(b, 0, 0); const edge = Array.from({ length: 25 }, (_, i) => [w / 2 + (noise(i + 9) - 0.5) * w * 0.1, (i / 24) * h]); for (const side of [-1, 1]) { ctx.save(); ctx.translate(side * e * w * 0.62, 0); ctx.rotate(side * e * 0.1); ctx.beginPath(); polygon(ctx, [[side < 0 ? -w : w * 2, 0], ...edge, [side < 0 ? -w : w * 2, h]]); ctx.save(); ctx.clip(); ctx.drawImage(a, 0, 0); ctx.restore(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = w * 0.014; ctx.beginPath(); edge.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x, y)); ctx.stroke(); ctx.restore(); } }],
+  glitchCut: ['Glitch na putol', (ctx, a, b, p, w, h) => { ctx.drawImage(p < 0.5 ? a : b, 0, 0); const f = Math.floor(p * 14); const n = 16; for (let i = 0; i < n; i++) { if (noise(i * 5 + f) < 0.45) continue; const x = (noise(i + f * 31) - 0.5) * w * 0.5 * hump(p); ctx.drawImage(noise(i + f * 7) < p ? b : a, 0, (i * h) / n, w, h / n, x, (i * h) / n, w, h / n + 0.5); } alpha(ctx, hump(p) * 0.25, () => { ctx.fillStyle = f % 2 ? '#00fff0' : '#ff0078'; ctx.fillRect(0, noise(f) * h, w, h * 0.06); }); }],
+  ink: ['Kalat ng tinta', reveal((c, e, w, h) => { const far = Math.hypot(w, h) * 0.75 * e; polygon(c, Array.from({ length: 80 }, (_, i) => { const t = (i / 80) * Math.PI * 2; const r = far * (0.8 + 0.12 * Math.sin(t * 5 + 1) + 0.09 * Math.sin(t * 11 + 2) + 0.06 * Math.sin(t * 23)); return [w / 2 + Math.cos(t) * r, h / 2 + Math.sin(t) * r]; })); if (e > 0.97) c.rect(0, 0, w, h); })],
+  colourSlide: ['Tatlong kulay', (ctx, a, b, p, w, h) => { ctx.drawImage(a, 0, 0); ['#ff7352', '#ffd968', '#6ddba6'].forEach((c, i) => { const e = ease(Math.max(0, Math.min(1, p * 1.45 - i * 0.12))); ctx.fillStyle = c; ctx.fillRect(0, 0, w * e, h); }); const e = ease(Math.max(0, Math.min(1, p * 1.45 - 0.45))); clipped(ctx, () => ctx.rect(0, 0, w * e, h), () => ctx.drawImage(b, 0, 0)); }],
+  eye: ['Pikit at dilat', (ctx, a, b, p, w, h) => { const open = Math.abs(p * 2 - 1); ctx.fillStyle = '#050408'; ctx.fillRect(0, 0, w, h); const high = h * 0.75 * open ** 1.4; if (high < 1) return; clipped(ctx, () => { if (open > 0.985) ctx.rect(0, 0, w, h); else { ctx.moveTo(-w * 0.3, h / 2); ctx.quadraticCurveTo(w / 2, h / 2 - high * 2, w * 1.3, h / 2); ctx.quadraticCurveTo(w / 2, h / 2 + high * 2, -w * 0.3, h / 2); } }, () => ctx.drawImage(p < 0.5 ? a : b, 0, 0)); }],
+};
+Object.assign(TRANSITIONS, NEWEST);
 const pixels = globalThis.document?.createElement('canvas');
 export const NEWER = ['heart', 'star', 'cross', 'corners', 'stripes', 'slices', 'shatter', 'flip', 'flipUp', 'squeeze', 'drop', 'shake', 'burn', 'blur', 'blocks', 'zigzag', 'waves', 'split', 'tv', 'fan'];
-const names = Object.keys(TRANSITIONS).filter((id) => !NEWER.includes(id)); // a saved video with the mix keeps the transitions that it had
+const names = Object.keys(TRANSITIONS).filter((id) => !NEWER.includes(id) && !NEWEST[id]); // a saved video with the mix keeps the transitions that it had
 
 export function drawTransition(ctx, name, a, b, p, seed) {
   const key = name === 'mix' ? names[(seed * 7 + 3) % names.length] : name;

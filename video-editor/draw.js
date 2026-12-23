@@ -1,5 +1,8 @@
 import { captionAt } from './captions.js';
+import { drawBorder } from './borders.js';
 import { cutOut } from './cutout.js';
+import { drawMulti, isMulti } from './multi.js';
+import { drawScene } from './scenes.js';
 import { drawExtra } from './effects.js';
 import { drawCover, isCover } from './cover.js';
 import { moved } from './glide.js';
@@ -317,10 +320,40 @@ function place(ctx, el, m, fill, { zoom, x = 0, y = 0, angle = 0 }) {
   ctx.restore();
 }
 
-function backdrop(ctx, m, s) {
+// The background of the clip itself, changed: it stays exactly behind the person.
+const SAME = { gray: () => 'grayscale(1) contrast(1.1)', dark: () => 'brightness(.3)', hue: () => 'hue-rotate(150deg) saturate(1.7)', soft: (base) => `blur(${Math.max(1, base * 0.013)}px)`, pixel: () => 'none' };
+export const SAME_NAMES = [['same:gray', 'Itim at puting likod'], ['same:dark', 'Madilim na likod'], ['same:hue', 'Ibang kulay ng likod'], ['same:soft', 'Portrait mode'], ['same:pixel', 'Pixel na likod']];
+const rear = surface();
+function sameBehind(ctx, m, how, pose) {
+  const { width, height } = ctx.canvas;
+  const base = Math.min(width, height);
+  rear.canvas.width = width;
+  rear.canvas.height = height;
+  rear.fillStyle = '#000000';
+  rear.fillRect(0, 0, width, height);
+  place(rear, m.el, m, m.clip.fit !== 'blur', pose);
+  if (how === 'pixel') {
+    const cell = base / 26;
+    tiny.canvas.width = Math.round(width / cell);
+    tiny.canvas.height = Math.round(height / cell);
+    tiny.drawImage(rear.canvas, 0, 0, tiny.canvas.width, tiny.canvas.height);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(tiny.canvas, 0, 0, width, height);
+    ctx.restore();
+    return;
+  }
+  ctx.save();
+  ctx.filter = (SAME[how] || SAME.gray)(base);
+  ctx.drawImage(rear.canvas, 0, 0);
+  ctx.restore();
+}
+function backdrop(ctx, m, s, pose) {
   const { width, height } = ctx.canvas;
   const { clip } = m;
   const fill = clip.fill || (clip.fit === 'blur' ? 'blur' : 'black');
+  if (fill.startsWith('scene:')) { drawScene(ctx, fill.slice(6), s.time || 0); return; }
+  if (fill.startsWith('same:')) { sameBehind(ctx, m, fill.slice(5), pose); return; }
   if (fill === 'image' && s.backdrop) {
     const { naturalWidth: iw, naturalHeight: ih } = s.backdrop;
     const scale = Math.max(width / iw, height / ih);
@@ -405,7 +438,7 @@ function drawMedia(ctx, m, s) {
   pose.zoom *= m.zoom;
   const fill = clip.fit !== 'blur';
   const el = clip.cut && clip.cut !== 'none' ? cutOut(m) : m.el;
-  backdrop(ctx, m, s);
+  backdrop(ctx, m, s, pose);
   const alone = el !== m.el; // the person without the background
   const paint = (target) => {
     for (const side of alone && clip.clones ? [-1, 1] : []) {
@@ -531,7 +564,7 @@ function drawOverlay(ctx, given, time) {
   if (o.flip) ctx.scale(-1, 1);
   // A circle or a split screen shows the middle of the picture; the other shapes show all of it.
   const scale = SQUARE.has(o.shape) || o.tall ? Math.max(bw / o.w, bh / o.h) : bw / o.w;
-  ctx.drawImage(el, (-o.w * scale) / 2, (-o.h * scale) / 2, o.w * scale, o.h * scale);
+  ctx.drawImage(el, (-o.w * scale) / 2, o.tall ? -bh / 2 - (o.h * scale - bh) * (o.lean ?? 0.5) : (-o.h * scale) / 2, o.w * scale, o.h * scale);
   ctx.restore();
   if (o.border) {
     ctx.lineWidth = width * 0.012;
@@ -684,7 +717,8 @@ const whole = surface();
 const uncut = surface();
 
 // Moves the finished footage into its part of a split screen, cropped around its middle.
-function splitScreen(ctx, [x, y, w, h]) {
+// lean: how much of what does not fit goes off the top, 0.5 is the same above and below
+function splitScreen(ctx, [x, y, w, h, lean = 0.5]) {
   const { width, height } = ctx.canvas;
   uncut.canvas.width = width;
   uncut.canvas.height = height;
@@ -694,7 +728,7 @@ function splitScreen(ctx, [x, y, w, h]) {
   const [sw, sh] = [cw / scale, ch / scale];
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, width, height);
-  ctx.drawImage(uncut.canvas, (width - sw) / 2, (height - sh) / 2, sw, sh, (width * x) / 100, (height * y) / 100, cw, ch);
+  ctx.drawImage(uncut.canvas, (width - sw) / 2, (height - sh) * lean, sw, sh, (width * x) / 100, (height * y) / 100, cw, ch);
 }
 
 function filterOf(s) {
@@ -732,14 +766,20 @@ export function drawFrame(ctx, media, s) {
   drawExtra(ctx, media.clip.fx, s.time);
   drawEffect(ctx, s.effect, s.time);
   if (s.effect !== media.clip.fx) drawExtra(ctx, s.effect, s.time);
+  const multi = isMulti(media.clip);
+  if (multi) drawMulti(ctx, media.clip.multi, s.time);
   const main = s.overlays?.find((o) => o.main)?.main;
   if (main) splitScreen(ctx, main);
   for (const o of s.overlays || []) drawOverlay(ctx, o, s.time);
   for (const [given, t] of coversOf(ctx, media, s)) {
-    const spot = drawCover(ctx, t); // on a line of its own: an export has no spots
+    // In a multi frame the covers are already in every frame, because hide() puts them on the footage.
+    const unseen = multi && !['light', 'lens'].includes(t.mode);
+    if (unseen) Object.assign(uncut.canvas, { width, height });
+    const spot = drawCover(unseen ? uncut : ctx, t); // on a line of its own: an export has no spots
     s.spots?.push({ t: given, angle: t.angle || 0, ...spot });
   }
 
+  if (media.clip.edging) drawBorder(ctx, media.clip.edging, s.time);
   const base = Math.min(width, height);
   const outro = s.outroText.trim() && s.time >= s.total - s.outroSeconds;
   if (outro) {

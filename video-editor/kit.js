@@ -1,16 +1,18 @@
-// The 240 tools of the live editor. Each one changes the clip under the line, or every clip, and shows itself on the timeline.
+// The 441 tools of the live editor. Each one changes the clip under the line, or every clip, and shows itself on the timeline.
 // tool: { id, name, bot, run(k) } or { ..., on(clip), values(clip) } for a setting of a clip that can be switched off again.
+// files and point: what the tool asks for first (kit-more.js). fits(clip): the setting needs something else first.
 // k: { ed, desk, clip, index, start, end, source, time, all, pick }. run returns what was done, in words.
 import { drawExtra, EXTRA } from './effects.js';
 import { ENTER_NAMES, FILTERS, maskPath } from './draw.js';
 import { drawGraphic, GRAPHICS } from './graphics.js';
+import { KIT_MORE, PEOPLE } from './kit-more.js';
 import { LOOKS_MORE } from './looks.js';
 import { lookOf, meanLook } from './mimic.js';
 import { MOVES_MORE } from './moves.js';
 import { MOOD_NAMES } from './music.js';
 import { soundOf } from './plan.js';
 import { lengthOf, RAMP_NAMES, rampClip, splitAt, startOf } from './timeline.js';
-import { NEWER, TRANSITIONS } from './transitions.js';
+import { NEWER, NEWEST, TRANSITIONS } from './transitions.js';
 
 const stop = (text) => { throw new Error(text); };
 const swap = (list, index, ...now) => [...list.slice(0, index), ...now, ...list.slice(index + 1)];
@@ -117,7 +119,7 @@ const preview = {
     const a = other((c) => c.drawImage(ctx.canvas, 0, 0));
     const b = other((c) => { const g = c.createLinearGradient(0, 0, width, height); g.addColorStop(0, '#ff7352'); g.addColorStop(1, '#ffd968'); c.fillStyle = g; c.fillRect(0, 0, width, height); });
     ctx.clearRect(0, 0, width, height);
-    TRANSITIONS[id][1](ctx, a, b, ['heart', 'star'].includes(id) ? 0.24 : ['cross', 'corners', 'tv', 'flip', 'flipUp'].includes(id) ? 0.33 : 0.45, width, height);
+    TRANSITIONS[id][1](ctx, a, b, ['heart', 'star'].includes(id) ? 0.24 : ['cross', 'corners', 'tv', 'flip', 'flipUp', 'eye', 'spinZoom', 'tilesFlip', 'cards'].includes(id) ? 0.33 : 0.45, width, height);
   },
   shape: (ctx, id) => {
     const { width, height } = ctx.canvas;
@@ -199,6 +201,7 @@ export const KIT = [
     setting('blur', 'Malabong likod', (c) => c.cut === 'person' && !c.rim && !c.clones, { cut: 'person', fill: 'blur', rim: '', clones: 0 }, { cut: 'none', fill: '' }, { person: true }),
     setting('paper', 'Gawing sticker', (c) => c.cut === 'person' && Boolean(c.rim), { cut: 'person', fill: 'color', fillColor: '#ff7352', rim: '#ffffff', clones: 0 }, { cut: 'none', fill: '', rim: '' }, { person: true }),
     setting('three', 'Tatlong kopya', (c) => c.cut === 'person' && Boolean(c.clones), { cut: 'person', fill: 'blur', rim: '', clones: 2 }, { cut: 'none', fill: '', clones: 0 }, { person: true }),
+    ...PEOPLE,
   ] },
   { name: 'Text at tunog', bot: 'motion', lane: 'graphics', tools: [
     { id: 'title', name: 'Malaking text', words: true, run: ({ ed, time, pick }) => {
@@ -218,21 +221,26 @@ export const KIT = [
     press('bleep', 'Takpan ang mura', 'bleep', { bot: 'sfx', lane: 'sounds' }),
   ] },
   { name: 'Filter', bot: 'colour', lane: 'clips', picture: preview.look, tools: LOOKS_MORE.map(([id, name]) => setting(id, name, (c) => c.look === id, { look: id }, { look: 'none' })) },
-  { name: 'Transition', bot: 'cut', lane: 'clips', picture: preview.transition, tools: NEWER.map(transition) },
+  { name: 'Transition', bot: 'cut', lane: 'clips', picture: preview.transition, tools: [...NEWER, ...Object.keys(NEWEST)].map(transition) },
   { name: 'Hugis', bot: 'back', lane: 'clips', picture: preview.shape, tools: SHAPES.map(([id, name]) => setting(id, name, (c) => c.mask === id, { mask: id, maskSize: 80 }, { mask: 'none' })) },
   { name: 'Galaw ng text', bot: 'motion', lane: 'graphics', tools: ENTER_NAMES.map(entrance) },
   { name: 'Graphics', bot: 'motion', lane: 'graphics', picture: preview.graphic, tools: NEW_GRAPHICS.map(graphic) },
   { name: 'Musika', bot: 'sfx', lane: 'music', tools: MOOD_NAMES.map(music) },
 ];
+KIT.splice(1, 0, ...KIT_MORE);
 export const TOOLS = KIT.flatMap((g) => g.tools);
 
 // Uses a tool. Returns { text, watch }: what was done and whether it is worth playing.
 export async function use(tool, k, option) {
   const { ed, clip, all } = k;
+  const chosen = (c) => all || c.id === clip.id;
+  const asks = typeof tool.person === 'function' ? ed.clips.some((c) => chosen(c) && tool.person(c)) && !tool.on?.(clip) : tool.person;
+  if (asks) await ed.loadPerson().catch(() => stop('Hindi mabuksan ang AI na humahanap ng tao. I-check ang internet at subukan ulit.'));
   if (!tool.values) { const done = await tool.run(k, option); return { text: done.text ?? done, play: done.play, watch: tool.watch }; }
   if (tool.footage && !all) video(k);
-  if (tool.person) await ed.loadPerson().catch(() => stop('Hindi mabuksan ang AI na humahanap ng tao. I-check ang internet at subukan ulit.'));
+  if (tool.fits && !tool.fits(clip)) stop(tool.without);
   const off = tool.on(clip);
-  ed.setClips(ed.clips.map((c) => ((all || c.id === clip.id) && !(tool.footage && c.kind === 'image') ? { ...c, ...(off ? tool.off : tool.values) } : c)));
+  const next = off ? tool.off : tool.values;
+  ed.setClips(ed.clips.map((c) => (chosen(c) && !(tool.footage && c.kind === 'image') && !(tool.fits && !tool.fits(c)) ? { ...c, ...(typeof next === 'function' ? next(c) : next) } : c)));
   return { text: off ? `Inalis: ${tool.name}` : tool.name, watch: tool.watch && !off };
 }
