@@ -10,7 +10,8 @@ import { PLATFORMS } from './seo.js';
 import { addPost, soon } from './schedule.js';
 import { workOn } from './team.js';
 import { loadVoice } from './myvoice.js';
-import { heard, readLike, sampleNow, voicePart } from './voicecopy.js';
+import { heard, sampleNow, voicePart } from './voicecopy.js';
+import { needsGoogle, readLines, voiceReady } from './voices.js';
 import { applyMine } from './mine.js';
 import { CLAUDE_SAYS, handToClaude, openPublish, postNow } from './publish.js';
 import { askPicture, dollars, falKey, may, overLimit, PRICE, shareOut } from './paid.js';
@@ -335,7 +336,7 @@ function cardFor(node) {
     if (chosen.length) inside.append(make('p', chosen.map((f) => f.name).join(', '), 'line'));
     inside.append(pick, input);
   }
-  if (node.type === 'myvoice') inside.append(voicePart({ how: node.values.how, tagalog: ancestors(graph, node.id).some((n) => n.type === 'script' && n.values.to === 'tl'), busy: Boolean(stop), ready: passwordReady, again: () => { if (stop) return; if (loadVoice() && states.get(node.id)?.kind === 'bad') states.delete(node.id); render(); } }));
+  if (node.type === 'myvoice') inside.append(voicePart({ how: node.values.how, tagalog: isTagalog(node), busy: Boolean(stop), ready: passwordReady, again: () => { if (stop) return; if (loadVoice() && states.get(node.id)?.kind === 'bad') states.delete(node.id); render(); } }));
   if (node.type === 'live' && watching) {
     const watch = Object.assign(make('button', 'Panoorin sila', 'primary'), { type: 'button' });
     watch.addEventListener('click', () => watchLive(true));
@@ -993,16 +994,13 @@ async function writeScript(node, signal) {
   const { scenes } = await patient(node, signal, () => askStory({ topic: topicOf(parentOf(graph, node.id)), to: node.values.to, seconds: Number(node.values.seconds) }, signal));
   return keep(node.id, { sign: scriptSign(node), scenes, note: `${scenes.length} eksena` });
 }
-async function speak(line, voice, signal) {
-  let response;
-  try {
-    response = await fetch('/api/speak', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD)) }, body: JSON.stringify({ text: line, voice }) });
-  } catch (error) {
-    if (signal.aborted) throw error;
-    throw new Error('Hindi maabot ang server. I-check ang internet.');
-  }
-  if (response.ok) return response.blob();
-  throw new Error((await response.json().catch(() => ({}))).error || `Hindi nagawa ang boses (${response.status}).`);
+const isTagalog = (node) => ancestors(graph, node.id).some((n) => n.type === 'script' && n.values.to === 'tl');
+const wantsGoogle = (n) => (n.type === 'voice' && needsGoogle(n.values.who, true)) || (n.type === 'myvoice' && n.values.how === 'like' && isTagalog(n)); // the free Tagalog voices
+// The free key of Google is asked before the work starts. In the cloud there is nobody to ask: those voices came along.
+async function voicesReady(ready) {
+  if (sessionStorage.getItem('editor-cloud')) return true;
+  for (const n of ready) if (wantsGoogle(n) && !await voiceReady(n.type === 'myvoice' ? 'like' : n.values.who, true)) { status('Ilagay ang libreng Google key, o pumili ng ibang boses.', true); return false; }
+  return true;
 }
 async function makeVoices(node, signal) {
   const copies = node.type === 'myvoice';
@@ -1023,16 +1021,18 @@ async function makeVoices(node, signal) {
     if (!done) { stop(); throw new Error('Itinigil.'); }
     return save(done);
   }
-  const long = copies ? -1 : next.findIndex((s) => s.say.length > 200);
-  if (long >= 0) throw new Error(`Masyadong mahaba ang eksena ${long + 1} para sa AI na boses. Hanggang 200 letra lang.`);
   mark(node.id, 'now', 'Ginagawa ang boses…');
-  for (const [i, scene] of next.entries()) {
-    if (scene.audio) continue;
-    showWork(node.id, `Boses ${i + 1} sa ${next.length}`, null, (i + 0.5) / next.length);
-    const audio = copies ? await patient(node, signal, () => readLike(scene.say, node.values.how, signal)) : await speak(scene.say, who, signal);
-    Object.assign(scene, { audio, voiceSeconds: await measure(audio), take: Date.now() });
-    results[node.id] = { who, scenes: next.filter((s) => s.audio) }; // what is done stays when a later one fails
-  }
+  const tagalog = isTagalog(node);
+  const rest = next.filter((s) => !s.audio);
+  await patient(node, signal, () => readLines(rest.filter((s) => !s.audio).map((s) => s.say), copies ? node.values.how : who, {
+    tagalog, signal,
+    onStep: (i) => showWork(node.id, `Boses ${next.length - rest.length + i + 1} sa ${next.length}`, null, (i + 0.5) / rest.length),
+    async onLine(i, audio) {
+      const scene = next.filter((s) => !s.audio)[0];
+      Object.assign(scene, { audio, voiceSeconds: await measure(audio), take: Date.now() });
+      results[node.id] = { who, scenes: next.filter((s) => s.audio) }; // what is done stays when a later one fails
+    },
+  }));
   return save(next);
 }
 // AI pictures that move. Few of them, and each is kept, so another run pays only for what changed.
@@ -1458,7 +1458,7 @@ function openCloud() {
 $('cloudDialog').addEventListener('cancel', (e) => { if (stop) e.preventDefault(); });
 $('cloudSend').addEventListener('click', sendCloud);
 async function sendCloud() {
-  if (!await passwordReady()) return;
+  if (!await passwordReady() || !await voicesReady(graph.nodes.filter((n) => isReady(graph, n)))) return;
   const say = (text) => { $('cloudNote').textContent = text; };
   const control = new AbortController();
   stop = () => control.abort(); // nothing may change while it is being sent
@@ -1473,7 +1473,7 @@ async function sendCloud() {
     for (const n of ready) if (n.type === 'trend' && childrenOf(graph, n.id).length) await findTrends(n, control.signal);
     for (const n of ready) if (n.type === 'research' && childrenOf(graph, n.id).length) await doResearch(n, control.signal);
     for (const n of ready) if (n.type === 'script') await writeScript(n, control.signal);
-    const voices = ready.filter((n) => (n.type === 'myvoice' || (n.type === 'voice' && n.values.who === 'ako')) && parentOf(graph, n.id).type === 'script');
+    const voices = ready.filter((n) => (n.type === 'myvoice' || (n.type === 'voice' && (n.values.who === 'ako' || wantsGoogle(n)))) && parentOf(graph, n.id).type === 'script');
     if (voices.length) $('cloudDialog').close();
     for (const n of voices) await makeVoices(n, control.signal);
     if (voices.length) $('cloudDialog').showModal();
@@ -1515,7 +1515,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   const own = ready.filter((n) => goesAlone(graph, n)).map((n) => TYPES[n.type].name);
   if (own.length && !sure && !sessionStorage.getItem('editor-cloud') && !confirm(`Kusang ipo-post ang video sa ${own.join(', ')} kapag natapos, nang hindi mo muna napapanood. Ituloy?`)) return undefined;
   if (await store.read('project').then((p) => p?.clips?.length, () => 0) && !await makeRoom()) return undefined;
-  if (!await passwordReady()) return undefined;
+  if (!await passwordReady() || !await voicesReady(ready)) return undefined;
   const control = new AbortController();
   stop = () => control.abort();
   status('');

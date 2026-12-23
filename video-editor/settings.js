@@ -1,4 +1,5 @@
 // The main settings: first values for every page, auto pilot, and the accounts for posting.
+import { dropGeminiKey, geminiKey, geminiReady } from './gemini.js';
 import { readMine, saveMine } from './mine.js';
 import { costOf, dollars, falKey, limit, payBroll, PRICE, setFalKey, setLimit, setPayBroll, spent } from './paid.js';
 import { askBox } from './publish.js';
@@ -43,6 +44,14 @@ function showAi() {
   $('aiSpent').textContent = `Nagastos ngayong araw: mga ${dollars(now.sum)} (${now.image} larawan, ${now.video} AI clip).`;
 }
 showAi();
+function showSpeaker(text = '') {
+  $('speakerState').textContent = text || (geminiKey() ? 'May naka-save na key sa device na ito.' : 'Wala pang key.');
+  $('speakerKey').hidden = Boolean(geminiKey());
+  $('speakerDrop').hidden = !geminiKey();
+}
+showSpeaker();
+$('speakerKey').addEventListener('click', async () => { showSpeaker(await geminiReady() ? 'Gumagana ang key at na-save na.' : ''); });
+$('speakerDrop').addEventListener('click', () => { if (confirm('Alisin ang Google key sa device na ito? Hindi ito mabubura sa Google.')) { dropGeminiKey(); showSpeaker('Naalis ang key.'); } });
 $('aiLimit').addEventListener('change', () => { setLimit(Number($('aiLimit').value)); tell('aiNote', 'Na-save ang limit.'); });
 $('aiBroll').addEventListener('change', () => { setPayBroll($('aiBroll').checked); tell('aiNote', falKey() ? 'Na-save.' : 'Na-save. Gagana ito kapag may key na.'); });
 $('aiDrop').addEventListener('click', () => {

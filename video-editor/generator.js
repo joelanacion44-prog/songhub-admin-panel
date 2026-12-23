@@ -1,8 +1,11 @@
 // The AI Video bot: turns an idea into scenes, orders the clips from a generator, collects them and hands them to the Video Editor bot.
 import { costOf, count, dollars, FAL_KEYS, falKey, askPicture, may, overLimit, PRICE, setFalKey, shareOut } from './paid.js';
 import { movingPicture } from './pan.js';
+import { loadVoice, measureSeconds } from './myvoice.js';
 import * as store from './store.js';
 import { LAYOUT_NAMES, makeToon, PLACE_NAMES, planScene, THING_NAMES } from './toon.js';
+import { copyNow, lookForCopy, voicePart } from './voicecopy.js';
+import { choicesFor, readLines, voiceReady } from './voices.js';
 
 // local: made on this device. direct: the site orders and downloads by itself. The others are opened with the order already copied.
 export const PLUGINS = {
@@ -48,6 +51,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
   let halt = ''; // why it stands still
   let drawing = null; // { scene, canvas, part }, an animation being made
   let recording = null; // { scene, recorder }
+  let speaking = ''; // what is told while the voice is made
   const films = new WeakMap(); // clip or voice -> its player on the screen
   const listen = (blob) => {
     if (!films.has(blob)) films.set(blob, Object.assign(document.createElement('audio'), { src: URL.createObjectURL(blob), controls: true }));
@@ -78,6 +82,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     if (!direct()) return 'Gawin ang bawat eksena, i-download, tapos kunin dito.';
     if (!missing().length) return brief() ? 'Pindutin ang I-edit na, at ang mga bot na ang bahala.' : 'Kumpleto na ang mga eksena.';
     if (!running) return halt || 'Nakahinto. Pindutin ang button sa ibaba para ituloy.';
+    if (speaking) return speaking;
     if (local()) return 'Iginuguhit ng bot ang mga eksena sa device mo.';
     if (here()) return 'Gumagawa ng larawan ang AI, tapos pinagagalaw ng device mo.';
     if (full >= LONG) return 'Matagal nang puno ang pila. Tuloy ang pagsubok, o pindutin ang Gawing animation ang kulang.';
@@ -137,6 +142,36 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
   }
   for (const id of ['genPlugin', 'genSeconds']) $(id).addEventListener('change', showPlugin);
   $('genKeyChange').addEventListener('click', () => { setKey($('genPlugin').value, ''); showPlugin(); $('genKey').focus(); });
+
+  /* ---------- the voice ---------- */
+
+  const voiceKept = (to) => localStorage.getItem(`gen-voice-${to}`) ?? (to === 'tl' ? 'kore' : 'hannah');
+  function showVoice() {
+    const who = $('genVoice').value;
+    const mine = ['like', 'copy'].includes(who);
+    $('genMine').hidden = !mine;
+    $('genMine').replaceChildren(...(mine ? [voicePart({ how: who, tagalog: $('genLanguage').value === 'tl', busy: false, again: showVoice, ready })] : []));
+  }
+  function showVoices() {
+    const to = $('genLanguage').value;
+    $('genVoice').replaceChildren(...choicesFor(to).map(([id, name]) => new Option(name, id)), new Option('Walang boses, captions at musika', ''));
+    $('genVoice').value = voiceKept(to);
+    if (!$('genVoice').selectedOptions.length) $('genVoice').selectedIndex = 0;
+    showVoice();
+  }
+  $('genLanguage').addEventListener('change', showVoices);
+  $('genVoice').addEventListener('change', showVoice);
+  // The voice that will read, after asking for what it needs; null when the owner has to do something first.
+  async function chosenVoice(to) {
+    let who = $('genVoice').value;
+    if (who === 'like' && !loadVoice()) { status('Mag-upload o mag-record muna ng boses mo.', true); return null; }
+    if (who === 'copy' && !copyNow().name && !(await lookForCopy().catch(() => ({}))).name) { showVoice(); status('Gumawa muna ng kopya ng boses mo, o pumili ng ibang boses.', true); return null; }
+    const answer = await voiceReady(who, to === 'tl', 'Ituloy nang walang boses');
+    if (!answer) return null;
+    if (answer === 'skip' && who !== 'like') { who = ''; $('genVoice').value = ''; }
+    localStorage.setItem(`gen-voice-${to}`, who);
+    return who;
+  }
 
   function savedFile(blob, i) {
     const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `ai-video-${i + 1}.mp4` });
@@ -216,8 +251,35 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     while (isBusy()) await pause(1000);
     if (gen && !missing().length && !recording) startEdit();
   }
-  const startEdit = () => {
+  // Reads the lines that have no voice yet. When it cannot be done the video goes on without, and that is said.
+  async function speak() {
+    const mine = gen;
+    const lines = mine.voice ? mine.scenes.filter((s) => s.say && !s.audio) : [];
+    if (!lines.length) return;
+    const tellIt = (text) => { speaking = text; working(text); tick(); };
+    tellIt('Ginagawa ang boses…');
+    try {
+      await readLines(lines.map((s) => s.say), mine.voice, {
+        tagalog: mine.to === 'tl',
+        onStep: (i) => tellIt(`Ginagawa ang boses, ${i + 1} sa ${lines.length}…`),
+        async onLine(i, audio) { Object.assign(lines[i], { audio, voiceSeconds: await measureSeconds(audio), own: false }); },
+      });
+      note(`Nabasa ang ${lines.length} eksena`);
+    } catch (error) {
+      console.warn(error);
+      if (gen === mine) mine.voice = '';
+      note(`Walang boses ang video: ${error.message}`, true);
+      status(`${error.message} Itutuloy ang video nang walang boses.`, true);
+    }
+    speaking = '';
+    if (gen === mine) await save();
+  }
+  const startEdit = async () => {
     stopWatching();
+    const mine = gen;
+    await speak();
+    if (gen !== mine) return;
+    working('');
     edit(gen.scenes.filter((s) => s.video), gen.shape);
   };
 
@@ -351,6 +413,8 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     const lock = await navigator.wakeLock?.request('screen').catch(() => null);
     const story = mine.scenes.map((s) => s.picture).join(' ');
     const verb = local() ? 'Iginuguhit' : 'Pinagagalaw';
+    render();
+    await speak(); // first, because a scene is as long as its voice
     try {
       for (let scene; !stopped() && (scene = missing()[0]);) {
         const i = mine.scenes.indexOf(scene);
@@ -426,6 +490,8 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     const sayWork = () => working(missing().some((s) => s.job) ? 'Ginagawa ang mga clip' : full ? 'Naghihintay sa pila' : 'Ipinapadala ang utos');
     let failures = 0;
     for (const s of gen.scenes) if (!s.video) s.error = '';
+    render();
+    await speak();
     while (going()) {
       const open = missing().filter((s) => !s.error);
       if (!open.length) break;
@@ -548,6 +614,10 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     if (kind && !may(costOf(kind, Number($('genSeconds').value)))) return status(overLimit(), true);
     if (!gen?.done && gen?.scenes.some((s) => s.video) && !confirm('Mapapalitan ang mga clip na nakuha na. Ituloy?')) return undefined;
     if (!await ready()) return undefined;
+    const to = $('genLanguage').value;
+    const voice = await chosenVoice(to);
+    if (voice === null) return undefined;
+    status('');
     $('genStart').disabled = true;
     working('Isinusulat ang mga eksena…');
     try {
@@ -555,7 +625,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
       const seconds = Number($('genSeconds').value);
       let scenes;
       try {
-        ({ scenes } = await (await ask('story', { topic, to: $('genLanguage').value, seconds })).json());
+        ({ scenes } = await (await ask('story', { topic, to, seconds })).json());
       } catch (error) { // no free AI left: the idea itself is the order
         if (![429, 503].includes(error.status)) throw error;
         scenes = simpleScenes(topic, Math.round(seconds / 6));
@@ -563,7 +633,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
       }
       running = false;
       stopWatching();
-      gen = { topic, shape: $('genShape').value, plugin, auto: true, keep: $('genKeep').checked, who: $('genWho').value, style: $('genStyle').value, scenes };
+      gen = { topic, shape: $('genShape').value, plugin, auto: true, keep: $('genKeep').checked, voice, to, who: $('genWho').value, style: $('genStyle').value, scenes };
       if (kind === 'image') shareOut(scenes.length, seconds).forEach((lead, i) => { if (lead !== i) scenes[i].like = scenes[lead]; });
       halt = '';
       localStorage.setItem('gen-plugin', plugin);
@@ -617,6 +687,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
   $('shotsNew').addEventListener('click', () => { showPlugin(); show('screenGen'); });
   $('genPlugin').value = Object.hasOwn(PLUGINS, localStorage.getItem('gen-plugin')) ? localStorage.getItem('gen-plugin') : 'toon';
   showPlugin();
+  showVoices();
 
   // Makes what is still missing and edits it, for the button that runs the whole office. Returns why it could not go on, or nothing.
   async function complete() {
@@ -633,6 +704,9 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     if (gen !== mine) return 'Napalitan ang ideya.';
     if (missing().length) return halt || 'Nahinto ang mga clip.';
     stopWatching();
+    await speak();
+    working('');
+    if (gen !== mine) return 'Napalitan ang ideya.';
     return await edit(mine.scenes.filter((s) => s.video), mine.shape) || '';
   }
   return {

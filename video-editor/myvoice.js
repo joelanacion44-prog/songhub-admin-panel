@@ -97,3 +97,6 @@ export async function soundLike(buffer, me) {
   node.start();
   return context.startRendering();
 }
+
+// How long a sound is, in seconds.
+export const measureSeconds = async (blob) => (await new OfflineAudioContext(1, 1, 24000).decodeAudioData(await blob.arrayBuffer())).duration;

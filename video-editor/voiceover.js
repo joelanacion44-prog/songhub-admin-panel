@@ -1,5 +1,7 @@
 // Reads words aloud with an AI voice and puts them on a video: for the narrator of the Live editor and for the bots of the office.
 import { encodeWav, groupWords, splitScript } from './captions.js';
+import { bufferOf, geminiKey, speakTagalog } from './gemini.js';
+import { loadVoice, soundLike } from './myvoice.js';
 import { evenLoudness } from './resound.js';
 import { timeWords } from './story.js';
 
@@ -51,13 +53,16 @@ export function voiceWish(wish) {
   return mine.length ? { voice: mine.join(', '), quoted, rest: parts.filter((p) => !mine.includes(p)).join(', ') } : null;
 }
 const topicIn = (wish) => wish.match(/\b(?:tungkol sa|about|paksa:?|topic:?)\s+(.{3,200})/i)?.[1].trim() || '';
-// Writes (unless the words were given) and reads a voiceover for the open video. The free voice speaks English; only the owner's own copy speaks Tagalog.
+// Writes (unless the words were given) and reads a voiceover for the open video. The voice speaks Tagalog with the owner's copy or with the free key of Google, else English.
 // say(text) tells what is going on. Returns { text } about what was done, or { text, script } when the owner has to read it.
 export async function addVoice(ed, { voice, quoted = '' }, say, signal) {
   const copy = await call('box', { action: 'voiceState' }, signal).then((r) => r.json()).catch(() => ({}));
   const tagalog = /\b(tagalog|filipino|taglish)\b/i.test(voice);
   const mine = /\b(ako|akin|sarili|boses ko)\b/i.test(voice);
-  const to = copy.name && !/\benglish\b/i.test(voice) || tagalog || mine ? 'tl' : 'en';
+  const english = /\benglish\b/i.test(voice);
+  const me = mine && !copy.name ? loadVoice() : null;
+  const google = !copy.name && !english && Boolean(geminiKey()) && (!mine || me);
+  const to = (copy.name && !english) || google || tagalog || mine ? 'tl' : 'en';
   let script = quoted;
   if (!script) {
     const heard = ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ').slice(0, 320);
@@ -66,10 +71,14 @@ export async function addVoice(ed, { voice, quoted = '' }, say, signal) {
     say('Isinusulat ang voice over…');
     script = (await (await call('script', { topic: `${topic || 'Ang laman ng video'}${heard ? `. Sinasabi sa video: ${heard}` : ''}`.slice(0, 500), to, seconds: lengthFor(ed.player.duration) }, signal)).json()).text;
   }
-  if (!copy.name && (tagalog || mine)) return { text: 'Isinulat ko ang voice over sa Tagalog. English lang ang libreng AI na boses, kaya basahin mo ito, i-record sa phone, at ipadala rito ang recording. Ako ang maglalagay', script };
+  if (!copy.name && !google && (tagalog || mine)) return { text: 'Isinulat ko ang voice over sa Tagalog. Para ako ang bumasa, ilagay ang libreng Google key sa Settings. O basahin mo ito, i-record sa phone, at ipadala rito ang recording. Ako ang maglalagay', script };
   const pieces = splitScript(script);
   const parts = [];
-  for (const [i, text] of pieces.entries()) {
+  if (google) {
+    say('Ginagawa ang boses…');
+    const made = await speakTagalog(pieces, me ? (me.pitch < 165 ? 'orus' : 'leda') : /\b(lalaki|male)\b/i.test(voice) ? 'puck' : 'kore', signal);
+    for (const [i, text] of pieces.entries()) { const buffer = bufferOf(made.parts[i], made.rate); parts.push({ text, buffer: me ? await soundLike(buffer, me) : buffer }); }
+  } else for (const [i, text] of pieces.entries()) {
     say(`Ginagawa ang boses, ${i + 1} sa ${pieces.length}…`);
     const blob = await (await (copy.name ? call('box', { action: 'voiceSay', text }, signal) : call('speak', { text, voice: /\b(lalaki|male)\b/i.test(voice) ? 'daniel' : 'hannah' }, signal))).blob();
     parts.push({ text, buffer: await sound(blob) });
@@ -78,7 +87,7 @@ export async function addVoice(ed, { voice, quoted = '' }, say, signal) {
   const captions = ed.captions.length ? null : groupWords(words.filter((w) => w.start < ed.player.duration), Number(ed.value('max')));
   await ed.narrate(blob, 0, copy.name ? 'Kopya ng boses ko' : 'Voice over', captions);
   const over = seconds - ed.player.duration;
-  return { text: `Nailagay ang voice over${copy.name ? ' sa boses mo' : ' sa boses ng AI, English lang ang libre'}${over > 0.5 ? `. Sobra ito ng ${over.toFixed(1)} segundo at mapuputol sa dulo` : ''}. Hininaan ang tunog ng video` };
+  return { text: `Nailagay ang voice over${copy.name ? ' sa boses mo' : me ? ' na kahawig ng boses mo' : google ? ' sa Tagalog' : ' sa boses ng AI, English lang ang walang key'}${over > 0.5 ? `. Sobra ito ng ${over.toFixed(1)} segundo at mapuputol sa dulo` : ''}. Hininaan ang tunog ng video` };
 }
 // A recording of the owner.
 export async function putVoice(ed, file) {

@@ -1,9 +1,10 @@
-// The node that copies the owner's voice from a file: it keeps the sample, and reads lines in a voice like it (free, English) or in a real copy (ElevenLabs, Tagalog too).
-import { splitScript } from './captions.js';
-import { loadVoice, measureVoice, saveVoice, soundLike } from './myvoice.js';
+// The voice of the owner from a file: it keeps the sample, for a voice like it (free) or a real copy (ElevenLabs). voices.js reads with it.
+import { geminiKey, geminiReady } from './gemini.js';
+import { measureVoice, saveVoice } from './myvoice.js';
 import { askBox } from './publish.js';
 import * as store from './store.js';
-import { call, joinLines, sound, toWav } from './voiceover.js';
+import { sound, toWav } from './voiceover.js';
+import { readLines } from './voices.js';
 
 const LONGEST = 60; // seconds of the sample that are kept; more does not make the copy better
 const RATE = 24000;
@@ -42,25 +43,12 @@ export async function makeCopy() {
   copy = await askBox({ action: 'voiceClone', audio: btoa(text), type: 'audio/wav', consent: true }); // asked when the file was chosen
   return copy;
 }
-// One scene, read aloud. how: 'like' or 'copy'.
-export async function readLike(text, how, signal) {
-  const me = loadVoice();
-  if (how === 'like' && !me) throw new Error('Mag-upload muna ng boses mo sa node na Gayahin ang boses.');
-  const parts = [];
-  for (const piece of splitScript(text, how === 'copy' ? 280 : 200)) {
-    const answer = how === 'copy' ? await call('box', { action: 'voiceSay', text: piece }, signal) : await call('speak', { text: piece, voice: me.pitch < 165 ? 'daniel' : 'hannah' }, signal);
-    const buffer = await sound(await answer.blob());
-    parts.push({ text: piece, buffer: how === 'copy' ? buffer : await soundLike(buffer, me) });
-  }
-  if (!parts.length) throw new Error('Walang babasahin sa eksenang ito.');
-  return joinLines(parts).blob;
-}
-
-/* ---------- inside the node ---------- */
+/* ---------- the controls, for the node and the office ---------- */
 
 const make = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
 let recorder = null;
 let link = '';
+let trial = ''; // what the copied voice sounds like
 let note = ['', false];
 let typed = ''; // the key, while the card is drawn anew
 // how: which voice is chosen; tagalog: the script before it is in Tagalog. again() draws the card anew; ready() asks for the password.
@@ -94,7 +82,18 @@ export function voicePart({ how, tagalog, busy, again, ready }) {
     say('Nagre-record. Magkuwento nang mga 30 segundo, tapos pindutin ang Itigil.');
   }, recorder ? 'primary' : '');
   box.append(make('div', { className: 'pair' }, pick, record));
-  if (how === 'like' && tagalog) box.append(make('p', { className: 'line', textContent: 'Tagalog ang Script. English ang libreng boses, kaya may accent. Gawing English ang Script, o piliin ang Kopya.' }));
+  if (how === 'like' && tagalog && !geminiKey()) box.append(make('p', { className: 'line', textContent: 'Tagalog ang script. Para magsalita ng Tagalog, kailangan ng libreng Google key.' }), press('Kunin ang libreng Tagalog', async () => { if (await geminiReady()) say('Ayos na ang Tagalog.'); }));
+  if (sample && (how === 'like' || copy.name)) {
+    box.append(press('Pakinggan ang gaya', async () => {
+      if (!await ready()) return;
+      say('Ginagawa ang halimbawa…');
+      const [made] = await readLines([tagalog ? 'Magandang araw! Ganito ang magiging tunog ng boses ko sa video.' : 'Hello! This is how my voice will sound in the video.'], how, { tagalog });
+      URL.revokeObjectURL(trial);
+      trial = URL.createObjectURL(made);
+      say('Ito ang gaya sa boses mo.');
+    }));
+    if (trial) box.append(make('audio', { src: trial, controls: true }));
+  }
   if (how === 'copy') {
     if (copy.name) box.append(make('p', { className: 'line', textContent: 'May kopya na ng boses mo.' }), sample && press('Kopyahin ulit mula sa bagong sample', async () => { if (!await ready()) return; say('Ginagawa ang kopya…'); await makeCopy(); say('Handa na ang bagong kopya.'); }));
     else if (copy.key) box.append(press('Gumawa ng kopya', async () => { if (!await ready()) return; say('Ginagawa ng ElevenLabs ang kopya…'); await makeCopy(); say('Handa na ang kopya ng boses mo.'); }, 'primary'));

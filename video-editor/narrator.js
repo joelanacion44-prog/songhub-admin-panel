@@ -1,10 +1,12 @@
 // The narrator of the Live editor: writes the words with AI, reads them with a voice or records the owner, and puts them on the timeline.
 import { groupWords, splitScript } from './captions.js';
+import { bufferOf, geminiKey, speakTagalog } from './gemini.js';
 import { recordScenes } from './lines.js';
 import { dropVoice, loadVoice, measureVoice, saveVoice, soundLike } from './myvoice.js';
 import { askBox } from './publish.js';
 import { VOICE_EFFECTS } from './voicefx.js';
 import { call, joinLines, lengthFor, sound } from './voiceover.js';
+import { isGoogle, needsGoogle, voiceReady } from './voices.js';
 
 const $ = (id) => document.getElementById(id);
 const READ = 'Magandang araw! Ito ang totoong boses ko. Kapag nagkukuwento ako, minsan mabagal, minsan mabilis, at minsan natatawa pa ako. Ngayon, pakinggan mo kung paano ako magbilang: isa, dalawa, tatlo, apat, lima. Mahilig akong gumawa ng video tungkol sa pagkain, biyahe, at mga simpleng bagay sa bahay. Salamat sa panonood, at huwag kalimutang mag-follow!';
@@ -19,7 +21,7 @@ export function createNarrator({ editor, work, ready }) {
     const ed = editor();
     const me = loadVoice();
     const like = $('narrateVoice').querySelector('[value=like]');
-    like.textContent = me ? 'Kahawig ng boses ko (English, libre)' : 'Kahawig ng boses ko (i-record muna)';
+    like.textContent = me ? 'Kahawig ng boses ko (libre)' : 'Kahawig ng boses ko (i-record muna)';
     const exact = $('narrateVoice').querySelector('[value=copy]');
     exact.textContent = copy.name ? 'Kopya ng boses ko (Tagalog, English)' : 'Kopya ng boses ko (kailangan ng ElevenLabs)';
     $('myVoiceState').textContent = [me && `May sample na ng boses mo, mga ${Math.round(me.pitch)} Hz ang taas.`, copy.name && 'May kopya na rin sa ElevenLabs.'].filter(Boolean).join(' ') || 'Wala pang sample ng boses mo.';
@@ -48,6 +50,13 @@ export function createNarrator({ editor, work, ready }) {
     const me = loadVoice();
     if (who === 'like' && !me) throw new Error('I-record muna ang sample ng boses mo sa “Sariling boses”.');
     if (who === 'copy' && !copy.name) throw new Error('Gumawa muna ng kopya ng boses mo sa “Sariling boses”.');
+    const tagalog = $('narrateLanguage').value === 'tl';
+    if (!await voiceReady(who, tagalog)) throw new Error('Ilagay ang libreng Google key, o pumili ng ibang boses.');
+    if (needsGoogle(who, tagalog) && geminiKey()) {
+      say('Ginagawa ang boses…');
+      const { rate, parts } = await speakTagalog(pieces, who !== 'like' ? who : me.pitch < 165 ? 'orus' : 'leda', signal);
+      return Promise.all(pieces.map(async (text, i) => { const buffer = bufferOf(parts[i], rate); return { text, buffer: who === 'like' ? await soundLike(buffer, me) : buffer }; }));
+    }
     const made = [];
     for (const [i, text] of pieces.entries()) {
       say(`Ginagawa ang boses, ${i + 1} sa ${pieces.length}…`);
@@ -176,7 +185,7 @@ export function createNarrator({ editor, work, ready }) {
   });
   $('narrateVoice').addEventListener('change', () => {
     const who = $('narrateVoice').value;
-    say(who === 'record' ? 'Ipapakita ang bawat linya habang nagre-record ka.' : ['babae', 'lalaki'].includes(who) ? 'Tagalog ito, pero kailangan ng credits sa Vercel AI Gateway.' : who === 'copy' ? 'Gagamitin ang credits mo sa ElevenLabs.' : 'English lang ang boses na ito. Kapag Tagalog ang script, may accent.');
+    say(who === 'record' ? 'Ipapakita ang bawat linya habang nagre-record ka.' : ['babae', 'lalaki'].includes(who) ? 'Tagalog ito, pero kailangan ng credits sa Vercel AI Gateway.' : who === 'copy' ? 'Gagamitin ang credits mo sa ElevenLabs.' : isGoogle(who) ? 'Tagalog ito at libre, gamit ang Google key mo.' : who === 'like' && geminiKey() ? 'Tagalog o English, ayon sa napiling Wika.' : 'English lang ang boses na ito. Kapag Tagalog ang script, may accent.');
     if ((who === 'like' && !loadVoice()) || (who === 'copy' && !copy.name)) $('myVoice').click();
   });
   return { show };
