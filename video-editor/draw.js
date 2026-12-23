@@ -1,6 +1,7 @@
 import { captionAt } from './captions.js';
 import { drawBorder } from './borders.js';
 import { cutOut } from './cutout.js';
+import { refine } from './detail.js';
 import { drawMulti, isMulti } from './multi.js';
 import { drawScene } from './scenes.js';
 import { drawExtra } from './effects.js';
@@ -12,6 +13,7 @@ import { drawGraphic, isGraphic } from './graphics.js';
 import { fontOf } from './styles.js';
 import { LOOKS_MORE } from './looks.js';
 import { boxOf, SQUARE } from './overlays.js';
+import { steadyAt } from './steady.js';
 import { poseAt } from './timeline.js';
 import { drawTransition, TRANSITIONS } from './transitions.js';
 
@@ -193,7 +195,7 @@ const ENTER = {
 };
 
 // Draws one timed text with its own way of appearing.
-function drawText(ctx, s, given) {
+export function drawText(ctx, s, given) {
   const t = moved(given, s.time);
   const tilt = ((t.angle || 0) * Math.PI) / 180;
   if (isGraphic(t.kind)) {
@@ -287,7 +289,7 @@ const mask = surface();
 const tint = surface();
 
 // The colours of one clip; the filter in Itsura goes over the whole video.
-function colourOf({ look, light = 100, contrast = 100, color = 100, warm = 0 }) {
+export function colourOf({ look, light = 100, contrast = 100, color = 100, warm = 0 }) {
   const parts = FILTERS[look] && look !== 'none' ? [FILTERS[look]] : [];
   if (light !== 100) parts.push(`brightness(${light / 100})`);
   if (contrast !== 100) parts.push(`contrast(${contrast / 100})`);
@@ -297,8 +299,19 @@ function colourOf({ look, light = 100, contrast = 100, color = 100, warm = 0 }) 
   return parts.join(' ');
 }
 
+const closeness = (pose) => pose.zoom * (pose.steady?.zoom || 1);
+// Where the clip is at this moment. A video may be a frame behind the line, so the frame that is there says how much it shook.
+function poseOf(m) {
+  const { clip } = m;
+  const source = clip.in + m.elapsed * clip.speed;
+  const pose = poseAt(clip, source);
+  pose.zoom *= m.zoom;
+  pose.steady = steadyAt(clip, typeof m.stamp === 'number' && clip.kind !== 'image' && clip.steady ? m.stamp : source, m.w, m.h);
+  return pose;
+}
+
 // Draws the clip centred, with its own zoom, position, rotation and mirroring.
-function place(ctx, el, m, fill, { zoom, x = 0, y = 0, angle = 0 }) {
+function place(ctx, el, m, fill, { zoom, x = 0, y = 0, angle = 0, steady = null }) {
   const { width: w, height: h } = ctx.canvas;
   const { rotate = 0, flip = false } = m.clip;
   const side = rotate % 180 !== 0;
@@ -314,6 +327,12 @@ function place(ctx, el, m, fill, { zoom, x = 0, y = 0, angle = 0 }) {
   ctx.rotate((angle * Math.PI) / 180);
   if (flip) ctx.scale(-1, 1);
   ctx.rotate((rotate * Math.PI) / 180);
+  if (steady) { // against the shaking of the camera; pin.js has the same steps
+    if (!fill) { ctx.beginPath(); ctx.rect((-m.w * scale) / 2, (-m.h * scale) / 2, m.w * scale, m.h * scale); ctx.clip(); }
+    ctx.scale(steady.zoom, steady.zoom);
+    ctx.translate(steady.x * m.w * scale, steady.y * m.w * scale);
+    ctx.rotate(steady.a);
+  }
   const colour = colourOf(m.clip);
   if (colour) ctx.filter = colour;
   ctx.drawImage(el, (-m.w * scale) / 2, (-m.h * scale) / 2, m.w * scale, m.h * scale);
@@ -331,7 +350,7 @@ function sameBehind(ctx, m, how, pose) {
   rear.canvas.height = height;
   rear.fillStyle = '#000000';
   rear.fillRect(0, 0, width, height);
-  place(rear, m.el, m, m.clip.fit !== 'blur', pose);
+  place(rear, refine(m.el, m, ctx.canvas, closeness(pose)), m, m.clip.fit !== 'blur', pose);
   if (how === 'pixel') {
     const cell = base / 26;
     tiny.canvas.width = Math.round(width / cell);
@@ -352,6 +371,7 @@ function backdrop(ctx, m, s, pose) {
   const { width, height } = ctx.canvas;
   const { clip } = m;
   const fill = clip.fill || (clip.fit === 'blur' ? 'blur' : 'black');
+  if (fill === 'clear') return; // a photo that is saved without a background
   if (fill.startsWith('scene:')) { drawScene(ctx, fill.slice(6), s.time || 0); return; }
   if (fill.startsWith('same:')) { sameBehind(ctx, m, fill.slice(5), pose); return; }
   if (fill === 'image' && s.backdrop) {
@@ -434,12 +454,12 @@ function figure(ctx, el, m, fill, pose) {
 function drawMedia(ctx, m, s) {
   const { width, height } = ctx.canvas;
   const { clip } = m;
-  const pose = poseAt(clip, clip.in + m.elapsed * clip.speed);
-  pose.zoom *= m.zoom;
+  const pose = poseOf(m);
   const fill = clip.fit !== 'blur';
-  const el = clip.cut && clip.cut !== 'none' ? cutOut(m) : m.el;
+  const cut = clip.cut && clip.cut !== 'none' ? cutOut(m) : m.el;
   backdrop(ctx, m, s, pose);
-  const alone = el !== m.el; // the person without the background
+  const alone = cut !== m.el; // the person without the background
+  const el = refine(cut, m, ctx.canvas, closeness(pose));
   const paint = (target) => {
     for (const side of alone && clip.clones ? [-1, 1] : []) {
       target.save();
@@ -488,8 +508,7 @@ function coversOf({ canvas }, m, s) {
     const t = moved(given, s.time);
     if (!t.frame || Math.abs(t.frame - frame) < 0.005) return [given, t];
     const { clip } = m;
-    const pose = poseAt(clip, clip.in + m.elapsed * clip.speed);
-    pose.zoom *= m.zoom;
+    const pose = poseOf(m);
     return [given, { ...t, ...carry(t, m, { clip, pose, frame: t.frame }, { clip, pose, frame }) }];
   });
 }
@@ -531,15 +550,16 @@ function rememberEnding(ctx, m, s) {
   entry.canvas.getContext('2d').drawImage(ctx.canvas, 0, 0);
 }
 
-function drawOverlay(ctx, given, time) {
+export function drawOverlay(ctx, given, time) {
   const o = moved(given, time);
   const { width, height } = ctx.canvas;
   const { cx, cy, bw, bh } = boxOf(o, width, height, o.w, o.h);
-  const el = o.cut && o.cut !== 'none' ? cutOut({ clip: o, el: o.el, w: o.w, h: o.h, stamp: o.stamp }) : o.el;
+  const el = o.cut && o.cut !== 'none' ? cutOut({ clip: o, el: o.el, w: o.w, h: o.h, stamp: o.stamp, person: o.person }) : o.el;
   const p = o.enter === 'none' ? 1 : Math.min(1, Math.max(0.02, (time - o.start) / 0.35));
   const q = o.enter === 'none' ? 1 : Math.min(1, Math.max(0, (o.end - time) / 0.25));
   const ease = 1 - (1 - p) ** 3;
   ctx.save();
+  if (o.blend) ctx.globalCompositeOperation = o.blend;
   ctx.globalAlpha = o.opacity * q * (o.enter === 'slide' ? 1 : p);
   ctx.translate(cx + (o.enter === 'slide' ? (1 - ease) * (o.x < 50 ? -1 : 1) * width * 0.7 : 0), cy);
   ctx.rotate((o.angle * Math.PI) / 180);
@@ -575,7 +595,7 @@ function drawOverlay(ctx, given, time) {
   ctx.restore();
 }
 
-function drawEffect(ctx, name, time) {
+export function drawEffect(ctx, name, time) {
   const { width, height } = ctx.canvas;
   if (name === 'vignette') {
     const shade = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.35, width / 2, height / 2, Math.hypot(width, height) / 2);
@@ -695,8 +715,8 @@ function drawBehind(ctx, m, s, texts, filter) {
   if (person === m.el || sliding) return; // without the AI model the text stays in front
   layer.canvas.width = ctx.canvas.width;
   layer.canvas.height = ctx.canvas.height;
-  const pose = poseAt(clip, clip.in + m.elapsed * clip.speed);
-  figure(layer, person, m, clip.fit !== 'blur', { ...pose, zoom: pose.zoom * m.zoom });
+  const pose = poseOf(m);
+  figure(layer, refine(person, m, ctx.canvas, closeness(pose)), m, clip.fit !== 'blur', pose);
   if (toned(clip)) { // only on the person
     mask.canvas.width = layer.canvas.width;
     mask.canvas.height = layer.canvas.height;

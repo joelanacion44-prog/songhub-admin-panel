@@ -8,6 +8,12 @@ export const GRAPHICS = [
   ['subscribe', 'Subscribe button'], ['likes', 'Dumadaming puso'], ['timer', 'Countdown'], ['progress', 'Progress bar'], ['stamp', 'Tatak'], ['price', 'Presyo'],
   ['versus', 'Laban o VS'], ['chat', 'Chat bubble'], ['notice', 'Notification sa phone'], ['rating', 'Limang bituin'], ['ticker', 'Balitang tumatakbo'], ['search', 'Search bar'],
 ];
+// What a new one says, and how high it stands.
+export const WORDS = {
+  subscribe: 'Subscribe\nNaka-subscribe', likes: '10,000 likes', timer: 'Abangan', progress: 'Tapos na 75%', stamp: 'APPROVED', price: '₱199\n₱399', versus: 'Ikaw\nAko',
+  chat: 'Kumain ka na?\nHindi pa\nTara, kain tayo', notice: 'Paalala\nMay bago kang video', rating: '4.5 sa 5', ticker: 'BALITA\nIsulat ang balita mo rito\nAt ang kasunod', search: 'paano magluto ng munggo',
+};
+export const PLACE = { subscribe: 78, timer: 24, stamp: 30, price: 28, notice: 14, ticker: 90, search: 22, progress: 80, rating: 26, likes: 52, versus: 30, chat: 40 };
 export const isGraphic = (kind) => GRAPHICS.some(([id]) => id === kind);
 const INK = '#140a20';
 const part = (from, seconds, now) => Math.max(0, Math.min(1, (now - from) / seconds));

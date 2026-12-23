@@ -1,4 +1,4 @@
-// The connector for Claude and ChatGPT (Model Context Protocol, streamable HTTP without sessions). It shares the box function, because Vercel's free plan allows 12.
+// The connector for Claude, ChatGPT and Gemini (Model Context Protocol, streamable HTTP without sessions). It shares the box function, because Vercel's free plan allows 12.
 // The chat app writes the plan of a video; the user opens the link and the node page makes it on their own device. Nothing is posted or paid here.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chain, readPlan, TYPES } from '../graph.js';

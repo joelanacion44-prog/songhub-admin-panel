@@ -21,6 +21,7 @@
         <a href="./#editor"><strong>Editor</strong><small>Ikaw ang mag-e-edit ng video</small></a>
         <a href="projects.html"><strong>Mga project</strong><small>Lahat ng na-edit mo, naka-save dito</small></a>
         <a href="live.html"><strong>Live editor</strong><small>Panoorin ang 9 na bot habang nag-e-edit</small></a>
+        <a href="photo.html"><strong>Photo editor</strong><small>Mag-ayos ng larawan, gumawa ng thumbnail at collage</small></a>
         <a href="office.html" aria-current="page"><strong>Mga bot</strong><small>Opisina ng mga AI na gumagawa para sa iyo</small></a>
         <a href="nodes.html"><strong>Nodes</strong><small>Pagkabitin ang mga hakbang ng video</small></a>
         <a href="box.html"><strong>24/7</strong><small>Nag-e-edit kahit patay ang phone</small></a>
@@ -216,12 +217,12 @@
       <a id="deskEditor" class="button" hidden>Buksan sa Editor</a>
       <p id="deskStatus" role="status"></p>
       <details id="claude">
-        <summary>Ipagawa kay Claude o ChatGPT nang libre</summary>
+        <summary>Ipagawa kay Claude, ChatGPT o Gemini nang libre</summary>
         <ol>
-          <li>Buksan si Claude o ang ChatGPT at ipadala ang utos doon.</li>
+          <li>Buksan si Claude, ang ChatGPT o ang Gemini at ipadala ang utos doon.</li>
           <li>Kopyahin ang sagot, bumalik dito at i-paste sa ibaba.</li>
         </ol>
-        <div class="actions"><button id="claudeOpen" type="button" data-chat="Claude">Buksan si Claude</button><button id="chatgptOpen" type="button" data-chat="ChatGPT">Buksan ang ChatGPT</button></div>
+        <div class="actions"><button id="claudeOpen" type="button" data-chat="Claude">Buksan si Claude</button><button id="chatgptOpen" type="button" data-chat="ChatGPT">Buksan ang ChatGPT</button><button id="geminiOpen" type="button" data-chat="Gemini">Buksan ang Gemini</button></div>
         <label>Sagot ng AI <textarea id="claudeAnswer" rows="4" maxlength="20000"></textarea></label>
         <button id="claudeSave" type="button">I-save ang sagot</button>
       </details>

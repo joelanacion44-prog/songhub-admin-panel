@@ -22,6 +22,8 @@ import { openPublish } from './publish.js';
 import { createReader } from './reader.js';
 import { RECIPES } from './recipes.js';
 import { moved } from './glide.js';
+import { steadyClips, steadySay } from './steady.js';
+import { PLAIN as NO_DETAIL } from './detail.js';
 import { createTracker, greyOf, thin } from './track.js';
 import { lookOf, matchTo } from './tone.js';
 import { beatOnTime } from './song.js';
@@ -351,13 +353,37 @@ function renderTimeline() {
 addEventListener('resize', renderTimeline);
 
 const picture = $('picture').getContext('2d');
+// The footage as it was filmed, for as long as the button is held.
+let before = false;
+function drawBefore() {
+  const media = ed.player.frame();
+  if (!media || ed.canvas.exporting) return false;
+  const { rotate, flip, fit, src, id, kind } = media.clip;
+  const clip = { rotate, flip, fit, src, id: `${id}-`, kind, in: 0, out: 1, speed: 1, transition: 'none' };
+  drawFrame(picture, { ...media, clip, first: true, last: true }, { ...ed.sceneAt(ed.player.time), ...BARE });
+  return true;
+}
+for (const [on, names] of [[true, ['pointerdown']], [false, ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']]]) for (const name of names) {
+  $('before').addEventListener(name, (e) => {
+    e.stopPropagation();
+    if (on) $('before').setPointerCapture(e.pointerId);
+    showBefore(on);
+  });
+}
+$('before').addEventListener('contextmenu', (e) => e.preventDefault()); // a long press on a phone
+for (const name of ['keydown', 'keyup']) $('before').addEventListener(name, (e) => { if ([' ', 'Enter'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); showBefore(name === 'keydown'); } });
+function showBefore(on) {
+  before = on;
+  $('before').setAttribute('aria-pressed', on);
+  $('before').textContent = on ? 'Dati' : 'Tingnan ang dati';
+}
 function mirror() {
   requestAnimationFrame(mirror);
   if (!ed) return;
   const from = ed.canvas.exporting || ed.canvas;
   const { canvas } = picture;
   if (canvas.width !== from.width || canvas.height !== from.height) Object.assign(canvas, { width: from.width, height: from.height });
-  if (from.width) picture.drawImage(from, 0, 0);
+  if (from.width && !(before && drawBefore())) picture.drawImage(from, 0, 0);
   const { time, duration, playing } = ed.player;
   $('clock').textContent = `${clock(time)} / ${clock(duration)}`;
   $('play').textContent = playing ? '❚❚' : '▶';
@@ -459,7 +485,7 @@ async function letThemWork() {
   teller.end(result ? '' : 'Hindi natapos ang Live editor.');
   yours();
 }
-const AFTER = ['mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
+const AFTER = ['before', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
 function yours() { // the project is in the hands of the owner
   running = null;
   rest();
@@ -654,7 +680,7 @@ document.addEventListener('keydown', (e) => {
 let swapping = null; // the clip that gets another file
 const inspector = createInspector({
   root: $('inspect'), tell: say, view: () => ({ ed, desk, chosen, busy: Boolean(running) }),
-  beat: beatTools, track: followThing, match: matchClip,
+  beat: beatTools, track: followThing, match: matchClip, steady: steadyOne,
   swap(id) { swapping = id; askFile('swap'); },
 });
 $('inspectClose').addEventListener('click', () => choose(null));
@@ -802,6 +828,16 @@ async function followThing(lane, id) {
     if (part.end > to + 0.1 || part.start < from - 0.05) say('Nasundan sa clip na ito. Lampas sa clip ang bahagi, kaya maglagay ng bago sa ibang clip.');
   });
   choose(lane, id);
+}
+async function steadyOne(id, power) {
+  await busily('Pinapatatag ang video', async () => {
+    $('stop').hidden = false;
+    try {
+      const done = await steadyClips(ed, [id], power, { signal: running.signal, tell: say });
+      say(`${steadySay(done, power)}.`);
+    } finally { $('stop').hidden = true; }
+  });
+  choose('clips', id);
 }
 async function matchClip(id, to) {
   await busily('Itinutugma ang kulay', async () => {
@@ -1077,7 +1113,7 @@ async function add(what, files) {
     const old = ed.clips.find((c) => c.id === swapping);
     if (!old) return undefined;
     const long = lengthOf(old);
-    const fresh = { ...old, src, kind, in: 0, out: kind === 'image' ? long : Math.min(source.duration, long * old.speed), speed: kind === 'image' ? 1 : old.speed, keys: [] };
+    const fresh = { ...old, src, kind, in: 0, out: kind === 'image' ? long : Math.min(source.duration, long * old.speed), speed: kind === 'image' ? 1 : old.speed, keys: [], steady: '', held: null };
     ed.swapClip(old.id, fresh);
     choose('clips', old.id);
     return say(lengthOf(fresh) < long - 0.05 ? 'Napalitan. Mas maikli ang bagong video, kaya umikli ang clip.' : 'Napalitan ang video. Nanatili ang haba.');
@@ -1104,7 +1140,7 @@ const reader = createReader({
 });
 $('toReader').addEventListener('click', () => $('reader').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }));
 
-/* ---------- the 441 tools ---------- */
+/* ---------- the 456 tools ---------- */
 
 let group = KIT[0];
 let opened = null; // the tool whose choices are shown
@@ -1116,10 +1152,46 @@ function showKit() { // which tools are on for the clip under the line
   for (const [button, tool] of shown) if (tool.on) button.setAttribute('aria-pressed', tool.on(clip));
 }
 const shown = new Map(); // button -> its tool
+// The tools with a star and the last ones that were used, kept on this device. The same id can be in two groups.
+const MINE = { name: '★ Sa akin', tools: [] };
+const TABS = [MINE, ...KIT];
+const keyOf = (tool, home) => `${home.name}/${tool.id}`;
+const kept = (name) => { try { const list = JSON.parse(localStorage.getItem(name)); return Array.isArray(list) ? list : []; } catch { return []; } };
+const keepList = (name, list) => { try { localStorage.setItem(name, JSON.stringify(list)); } catch { /* it works until the page is closed */ } };
+const stars = new Set(kept('kit-stars'));
+let recent = kept('kit-recent');
+const toolsOf = (keys) => [...keys].map((key) => { const g = KIT.find((k) => key.startsWith(`${k.name}/`)); return [g?.tools.find((t) => keyOf(t, g) === key), g]; }).filter(([t]) => t);
+let starring = false;
+function star(tool, home, button) {
+  const key = keyOf(tool, home);
+  if (!stars.delete(key)) stars.add(key);
+  keepList('kit-stars', [...stars]);
+  button.toggleAttribute('data-star', stars.has(key));
+  $('kitSay').textContent = stars.has(key) ? `${tool.name}: nasa Sa akin na.` : `${tool.name}: inalis sa Sa akin.`;
+  $('kitSay').classList.remove('bad');
+}
+$('kitStar').addEventListener('click', () => {
+  starring = !starring;
+  $('kitStar').setAttribute('aria-pressed', starring);
+  $('kitStar').textContent = starring ? 'Tapos na' : '★ Pumili ng paborito';
+  $('kitTools').classList.toggle('starring', starring);
+  $('kitOptions').hidden = true;
+  $('kitSay').textContent = starring ? 'Pindutin ang mga gamit na gusto mong lagyan ng bituin.' : `${stars.size} ang paborito mo. Nasa Sa akin ang mga ito.`;
+  if (!starring && !$('kitFind').value) openKit(stars.size ? MINE : group);
+});
+function mineButtons() {
+  const [own, last] = [toolsOf(stars), toolsOf(recent)];
+  const buttons = (list) => list.map(([t, g]) => toolButton(t, g, true));
+  return [
+    ...(own.length ? buttons(own) : [make('p', 'none', 'Wala ka pang paborito. Pindutin ang Pumili ng paborito, tapos ang mga gamit na lagi mong ginagamit.')]),
+    ...(last.length ? [make('p', 'none', 'Huling ginamit'), ...buttons(last)] : []),
+  ];
+}
 // where: the group is named under the tool, for what the search finds in all groups
 function toolButton(tool, home, where = false) {
   const button = Object.assign(make('button'), { type: 'button' });
   button.dataset.tool = tool.id;
+  if (stars.has(keyOf(tool, home))) button.dataset.star = '';
   if (home.picture && picture.canvas.width) { // what the tool does to the picture that is shown now
     const { width, height } = picture.canvas;
     const small = Math.min(180, Math.round((180 * width) / height));
@@ -1132,7 +1204,7 @@ function toolButton(tool, home, where = false) {
   button.append(tool.name);
   if (where) button.append(make('small', '', home.name));
   if (tool.options) button.setAttribute('aria-expanded', 'false');
-  button.addEventListener('click', () => (tool.options ? showOptions(tool, button) : useTool(tool, undefined, home)));
+  button.addEventListener('click', () => (starring ? star(tool, home, button) : tool.options ? showOptions(tool, button, home) : useTool(tool, undefined, home)));
   shown.set(button, tool);
   return button;
 }
@@ -1157,11 +1229,11 @@ function openKit(next) {
   $('kitOptions').hidden = true;
   for (const tab of $('kitTabs').children) { const on = tab.textContent === group.name; tab.setAttribute('aria-selected', on); tab.tabIndex = on ? 0 : -1; if (on && !$('kit').hidden) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   shown.clear();
-  $('kitTools').replaceChildren(...group.tools.map((tool) => toolButton(tool, group)));
+  $('kitTools').replaceChildren(...(group === MINE ? mineButtons() : group.tools.map((tool) => toolButton(tool, group))));
   $('kitTools').scrollTop = 0;
   showKit();
 }
-function showOptions(tool, button) {
+function showOptions(tool, button, home) {
   const same = opened === tool;
   opened = same ? null : tool;
   for (const b of $('kitTools').querySelectorAll('[aria-expanded]')) b.setAttribute('aria-expanded', !same && b === button);
@@ -1169,7 +1241,7 @@ function showOptions(tool, button) {
   $('kitOptions').className = tool.id;
   $('kitOptions').replaceChildren(...tool.options.map(([value, name]) => {
     const choice = Object.assign(make('button', '', name), { type: 'button' });
-    choice.addEventListener('click', () => useTool(tool, value));
+    choice.addEventListener('click', () => useTool(tool, value, home));
     return choice;
   }));
 }
@@ -1184,7 +1256,7 @@ function askFiles(tool) {
 }
 $('toolFile').addEventListener('change', () => { const files = [...$('toolFile').files]; $('toolFile').value = ''; waiting?.(files); waiting = null; });
 // The colour under the next tap on the picture, or null. It is read from the footage itself, without filters.
-const RAW = { cut: 'none', mask: 'none', fx: '', look: 'none', light: 100, contrast: 100, color: 100, warm: 0, tone: 'none', edge: 0, transition: 'none' };
+const RAW = { cut: 'none', mask: 'none', fx: '', look: 'none', light: 100, contrast: 100, color: 100, warm: 0, tone: 'none', edge: 0, ...NO_DETAIL, transition: 'none' };
 let stopPointing = null;
 function askColour() {
   stopPointing?.();
@@ -1249,6 +1321,7 @@ async function useTool(tool, option, home = KIT.find((g) => g.tools.includes(too
   follow = false;
   ed.player.pause();
   $('kit').setAttribute('aria-busy', 'true');
+  $('stop').hidden = !tool.stops;
   let played = null;
   const reading = tool.slow && setInterval(() => { if (desk.say()) tell(desk.say()); }, 300);
   try {
@@ -1256,7 +1329,7 @@ async function useTool(tool, option, home = KIT.find((g) => g.tools.includes(too
     tell(`${tool.name}…`);
     setState(bot, 'work', tool.name);
     if (!calm.matches) put(crew.get(bot).cursor, spotOf({ lane, time: ed.player.time }));
-    const done = await use(tool, { ed, desk, ...at, ...given, time: ed.player.time, all: $('kitAll').checked, pick: (l, id) => { chosen = { lane: l, id: String(id) }; } }, option);
+    const done = await use(tool, { ed, desk, ...at, ...given, signal: running.signal, tell, time: ed.player.time, all: $('kitAll').checked, pick: (l, id) => { chosen = { lane: l, id: String(id) }; } }, option);
     clearInterval(reading);
     notes.push({ bot, text: done.text, time: ed.player.time });
     showLog();
@@ -1264,20 +1337,23 @@ async function useTool(tool, option, home = KIT.find((g) => g.tools.includes(too
     if (done.watch) played = Math.min(at.start + 0.001, Math.max(0, ed.player.duration - 0.1));
     if (done.play !== undefined) played = done.play;
     if (tool.id === 'replay') played = ed.player.time;
+    recent = [keyOf(tool, home), ...recent.filter((k) => k !== keyOf(tool, home))].slice(0, 12);
+    keepList('kit-recent', recent);
     setState(bot, 'done', done.text);
   } catch (error) {
     clearInterval(reading);
     console.warn(error);
     setState(bot, 'done', 'Nakabantay');
-    tell(error.message, true);
+    if (error.name === 'AbortError') tell('Itinigil.'); else tell(error.message, true);
   }
+  $('stop').hidden = true;
   running = null;
   rest();
   if (tool.words && chosen) choose(chosen.lane, chosen.id); else renderTimeline();
   if (tool.words && played === null) editWords();
   if (played !== null) ed.watch(played, Math.min(3, ed.player.duration - played));
 }
-for (const g of KIT) {
+for (const g of TABS) {
   const tab = Object.assign(make('button', '', g.name), { type: 'button' });
   tab.setAttribute('role', 'tab');
   tab.addEventListener('click', () => openKit(g));
@@ -1286,7 +1362,7 @@ for (const g of KIT) {
 $('kitTabs').addEventListener('keydown', (e) => {
   const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
   if (!step) return;
-  openKit(KIT[(KIT.indexOf(group) + step + KIT.length) % KIT.length]);
+  openKit(TABS[(TABS.indexOf(group) + step + TABS.length) % TABS.length]);
   $('kitTabs').querySelector('[aria-selected=true]').focus();
 });
 openKit(group);
@@ -1328,7 +1404,7 @@ async function busily(text, work) {
   ed.player.pause();
   say(text);
   for (const el of $('finish').querySelectorAll('button')) el.disabled = true;
-  try { await work(); } catch (error) { console.warn(error); say(error.message); } finally {
+  try { await work(); } catch (error) { console.warn(error); say(error.name === 'AbortError' ? 'Itinigil.' : error.message); } finally {
     running = null;
     for (const el of $('finish').querySelectorAll('button')) el.disabled = false;
     $('exportPart').hidden = true;

@@ -1,5 +1,6 @@
 // Keeps covers, and parts that follow something, on the footage they were put on when the clips change.
 import { moved } from './glide.js';
+import { steadyAt } from './steady.js';
 import { lengthOf, poseAt, startOf, totalOf } from './timeline.js';
 import { thin } from './track.js';
 
@@ -80,9 +81,15 @@ function placing(clip, size, given, W, H) {
   const [r, a] = [(rotate * Math.PI) / 180, (pose.angle * Math.PI) / 180];
   const f = flip ? -1 : 1;
   const [cr, sr, ca, sa] = [Math.cos(r), Math.sin(r), Math.cos(a), Math.sin(a)];
+  const [x, y] = [W / 2 + ((pose.x / 100) * Math.abs(mw * scale - W)) / 2, H / 2 + ((pose.y / 100) * Math.abs(mh * scale - H)) / 2];
+  const m = [ca * f * cr - sa * sr, -ca * f * sr - sa * cr, sa * f * cr + ca * sr, -sa * f * sr + ca * cr];
+  const { steady } = pose;
+  if (!steady) return { scale, x, y, m };
+  const by = size.w * scale * steady.zoom;
+  const [c, s] = [Math.cos(steady.a), Math.sin(steady.a)];
   return {
-    scale, x: W / 2 + ((pose.x / 100) * Math.abs(mw * scale - W)) / 2, y: H / 2 + ((pose.y / 100) * Math.abs(mh * scale - H)) / 2,
-    m: [ca * f * cr - sa * sr, -ca * f * sr - sa * cr, sa * f * cr + ca * sr, -sa * f * sr + ca * cr],
+    scale: scale * steady.zoom, x: x + (m[0] * steady.x + m[1] * steady.y) * by, y: y + (m[2] * steady.x + m[3] * steady.y) * by,
+    m: [m[0] * c + m[1] * s, m[1] * c - m[0] * s, m[2] * c + m[3] * s, m[3] * c - m[2] * s],
   };
 }
 // Puts { x, y, size, angle } where the same spot of the footage is. from, to: { clip, pose, frame }, frame is width / height of the video.
@@ -97,7 +104,9 @@ export function carry(spot, size, from, to) {
   const [ux, uy] = over([Math.cos(turn), Math.sin(turn)]);
   return { x: ((b.x + dx * times) / (to.frame * H)) * 100, y: ((b.y + dy * times) / H) * 100, size: (spot.size * times * from.frame) / to.frame, angle: Math.round((Math.atan2(uy, ux) * 1800) / Math.PI) / 10 };
 }
-const PLACED = ['zoom', 'x', 'y', 'angle', 'rotate', 'flip', 'fit', 'keys'];
+// A cover without movement lies still over what shakes; on the steady picture it stays still too, and only grows with it.
+const poseIn = (clip, source, { w, h }, still) => { const steady = steadyAt(clip, source, w, h); return { ...poseAt(clip, source), steady: steady && still ? { x: 0, y: 0, a: 0, zoom: steady.zoom } : steady }; };
+const PLACED = ['zoom', 'x', 'y', 'angle', 'rotate', 'flip', 'fit', 'keys', 'steady', 'steadyPower', 'held'];
 const known = new WeakMap();
 const placedAs = (c) => { if (!known.has(c)) known.set(c, JSON.stringify(PLACED.map((k) => c[k] || null))); return known.get(c); };
 
@@ -130,7 +139,7 @@ export function carryAll(before, after, parts, sizeOf, frame) {
         const spot = moved(part, time);
         const same = !shaped && placedAs(old) === placedAs(clip);
         if (!same) differs = true;
-        const now = same ? {} : carry(spot, size, { clip: old, pose: poseAt(old, source), frame: from }, { clip, pose: poseAt(clip, source), frame });
+        const now = same ? {} : carry(spot, size, { clip: old, pose: poseIn(old, source, size, !part.keys?.length), frame: from }, { clip, pose: poseIn(clip, source, size, !part.keys?.length), frame });
         const { x = 50, y, size: wide, angle = 0, opacity = 1 } = { ...spot, ...now };
         points.push({ t: time - part.start, x, y, size: wide, angle, opacity, line: true });
       }

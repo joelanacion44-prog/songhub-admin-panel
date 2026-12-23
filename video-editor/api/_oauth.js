@@ -1,4 +1,4 @@
-// Sign-in for chat apps that cannot send a key, such as ChatGPT: OAuth 2.1 with PKCE. Nothing is stored; every code and token is signed.
+// Sign-in for chat apps that cannot send a key, such as ChatGPT and Gemini: OAuth 2.1 with PKCE. Nothing is stored; every code and token is signed.
 // The owner signs in with the password of the editor, on this site. A new password ends all connections.
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { isOwner, readOwner } from './_session.js';
@@ -8,6 +8,8 @@ const MINUTE = 60;
 const LIFE = { code: 2 * MINUTE, access: 60 * MINUTE, refresh: 60 * 24 * 60 * MINUTE, state: 15 * MINUTE };
 // Only these places may receive a code, so that a link made by somebody else cannot catch one.
 const APPS = { 'chatgpt.com': 'ChatGPT', 'chat.openai.com': 'ChatGPT', 'claude.ai': 'Claude', 'claude.com': 'Claude' };
+// Gemini comes back through a relay of Google that serves many projects, so the path has to be the one of an app. It registers six of these at once.
+const RELAY = /^oauth-redirect(-sandbox|-test)?\.googleusercontent\.com$/;
 const PATHS = { 'oauth-protected-resource': 'resource', 'oauth-authorization-server': 'server', register: 'register', authorize: 'authorize', token: 'token', youtube: 'youtube', facebook: 'facebook' };
 
 const mark = (text) => createHmac('sha256', process.env.EDITOR_PASSWORD.trim()).update(`oauth-1.${text}`).digest('base64url');
@@ -38,14 +40,16 @@ const wrong = (error, why, status = 400) => json({ error, error_description: why
 function appOf(uri) {
   try {
     const url = new URL(uri);
-    return url.protocol === 'https:' && !url.port && !url.username && !url.hash && Object.hasOwn(APPS, url.hostname) ? APPS[url.hostname] : '';
+    if (url.protocol !== 'https:' || url.port || url.username || url.hash) return '';
+    if (RELAY.test(url.hostname)) return /^\/[ra]\/[\w.~:-]+$/.test(url.pathname) && !url.search ? 'Gemini' : '';
+    return Object.hasOwn(APPS, url.hostname) ? APPS[url.hostname] : '';
   } catch { return ''; }
 }
 const safe = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const ASKED = ['response_type', 'client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'state', 'resource', 'scope'];
 
 function page(values, app, problem = '', status = 200) {
-  const inside = app ? `<p>Papayagan mo ang ${app} na maghanda ng plano ng video at tingnan ang mga video mo sa 24/7. Hindi ito makakapag-post at hindi nito makikita ang password mo.</p>
+  const inside = app ? `<p>Papayagan mo ang ${app} na maghanda ng plano ng video at tingnan ang mga video mo sa 24/7. Hindi ito makakapag-post at hindi nito makikita ang password mo.</p><p>Ituloy lang kung ikaw mismo ang nagsimula nito sa ${app}, ngayon lang.</p>
   <form method="post" action="/oauth/authorize">${ASKED.map((k) => (values[k] ? `<input type="hidden" name="${k}" value="${safe(values[k])}">` : '')).join('')}
   <label>Password ng editor <input name="password" type="password" autocomplete="current-password" required autofocus></label>${problem && `<p class="bad" role="alert">${problem}</p>`}<button>Payagan ang ${app}</button></form>` : `<p class="bad">${problem}</p>`;
   return new Response(`<!DOCTYPE html><html lang="fil"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>I-connect ang Video Editor</title>
@@ -59,8 +63,8 @@ function page(values, app, problem = '', status = 200) {
 async function authorize(values, password, request) {
   const client = unseal('client', values.client_id);
   // Without a known place to go back to, the problem stays on this page.
-  if (!client?.redirects.includes(values.redirect_uri)) return page(values, '', 'Hindi kilala ang app na ito. I-connect ulit mula sa ChatGPT.', 400);
-  if (values.response_type !== 'code' || values.code_challenge_method !== 'S256' || !/^[\w-]{43}$/.test(values.code_challenge || '')) return page(values, '', 'Hindi kumpleto ang hiling. I-connect ulit mula sa ChatGPT.', 400);
+  if (!client?.redirects.includes(values.redirect_uri)) return page(values, '', 'Hindi kilala ang app na ito. I-connect ulit mula sa ChatGPT o Gemini.', 400);
+  if (values.response_type !== 'code' || values.code_challenge_method !== 'S256' || !/^[\w-]{43}$/.test(values.code_challenge || '')) return page(values, '', 'Hindi kumpleto ang hiling. I-connect ulit mula sa ChatGPT o Gemini.', 400);
   const app = appOf(values.redirect_uri);
   if (password === null) return page(values, app);
   if (!timingSafeEqual(digest(password.trim()), digest(process.env.EDITOR_PASSWORD.trim()))) return page(values, app, 'Mali ang password.', 401);
@@ -72,8 +76,12 @@ async function authorize(values, password, request) {
   return new Response(null, { status: 303, headers: { location: back.href, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
 }
 
-function token(form) {
-  const client = form.get('client_id');
+// Some apps put their id in the header even when there is no secret.
+function idIn(header) {
+  try { return decodeURIComponent(Buffer.from(/^Basic (.+)$/i.exec(header || '')[1], 'base64').toString().split(':')[0]); } catch { return ''; }
+}
+function token(form, header) {
+  const client = form.get('client_id') || idIn(header);
   if (!unseal('client', client)) return wrong('invalid_client', 'Unknown client', 401);
   if (form.get('grant_type') === 'authorization_code') {
     const code = unseal('code', form.get('code'));
@@ -102,9 +110,9 @@ export async function oauth(request, part) {
     return authorize(values, post ? String(given.get('password') ?? '') : null, request);
   }
   if (!post) return new Response(null, { status: 405, headers: { allow: 'POST' } });
-  if (part === 'token') return token(await request.formData().catch(() => new FormData()));
+  if (part === 'token') return token(await request.formData().catch(() => new FormData()), request.headers.get('authorization'));
   const asked = await request.json().catch(() => null);
   const redirects = asked?.redirect_uris;
-  if (!Array.isArray(redirects) || !redirects.length || redirects.length > 5 || !redirects.every((uri) => typeof uri === 'string' && uri.length < 500 && appOf(uri))) return wrong('invalid_redirect_uri', 'Only ChatGPT and Claude can connect');
+  if (!Array.isArray(redirects) || !redirects.length || redirects.length > 8 || !redirects.every((uri) => typeof uri === 'string' && uri.length < 500 && appOf(uri))) return wrong('invalid_redirect_uri', 'Only ChatGPT, Claude and Gemini can connect');
   return json({ client_id: seal('client', { redirects }), client_id_issued_at: now(), redirect_uris: redirects, client_name: String(asked.client_name ?? '').slice(0, 80), token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] }, 201);
 }

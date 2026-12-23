@@ -257,10 +257,10 @@ function order() {
   sayDesk(wantsVideo ? 'Kailangan ng video na may captions.' : 'Isulat muna ang kailangan ng bot.', true);
   return null;
 }
-// The free way: the owner's own Claude or ChatGPT does the work and the answer is pasted back.
-const CHATS = { Claude: 'https://claude.ai/new', ChatGPT: 'https://chatgpt.com/' };
+// The free way: the owner's own Claude, ChatGPT or Gemini does the work and the answer is pasted back.
+const CHATS = { Claude: 'https://claude.ai/new', ChatGPT: 'https://chatgpt.com/', Gemini: 'https://gemini.google.com/app' };
 let chat = 'Claude'; // the one that was opened last
-for (const button of [$('claudeOpen'), $('chatgptOpen')]) button.addEventListener('click', () => {
+for (const button of [$('claudeOpen'), $('chatgptOpen'), $('geminiOpen')]) button.addEventListener('click', () => {
   const wish = order();
   if (!wish) return;
   const prompt = [
@@ -272,7 +272,7 @@ for (const button of [$('claudeOpen'), $('chatgptOpen')]) button.addEventListene
   chat = button.dataset.chat;
   const link = `${CHATS[chat]}?q=${encodeURIComponent(prompt)}`;
   navigator.clipboard?.writeText(prompt).catch(() => {});
-  window.open(link.length < 6000 ? link : CHATS[chat], '_blank', 'noopener');
+  window.open(chat !== 'Gemini' && link.length < 6000 ? link : CHATS[chat], '_blank', 'noopener');
   sayDesk(`Nakopya ang utos. Kung walang laman ang ${chat}, i-paste ito roon at ipadala.`);
 });
 $('claudeSave').addEventListener('click', () => {

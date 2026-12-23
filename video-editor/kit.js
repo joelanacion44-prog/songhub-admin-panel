@@ -1,16 +1,18 @@
-// The 441 tools of the live editor. Each one changes the clip under the line, or every clip, and shows itself on the timeline.
+// The 456 tools of the live editor. Each one changes the clip under the line, or every clip, and shows itself on the timeline.
 // tool: { id, name, bot, run(k) } or { ..., on(clip), values(clip) } for a setting of a clip that can be switched off again.
 // files and point: what the tool asks for first (kit-more.js). fits(clip): the setting needs something else first.
 // k: { ed, desk, clip, index, start, end, source, time, all, pick }. run returns what was done, in words.
+import { PLAIN, refine } from './detail.js';
 import { drawExtra, EXTRA } from './effects.js';
 import { ENTER_NAMES, FILTERS, maskPath } from './draw.js';
-import { drawGraphic, GRAPHICS } from './graphics.js';
+import { GRAPHICS, PLACE, WORDS, drawGraphic } from './graphics.js';
 import { KIT_MORE, PEOPLE } from './kit-more.js';
 import { LOOKS_MORE } from './looks.js';
 import { lookOf, meanLook } from './mimic.js';
 import { MOVES_MORE } from './moves.js';
 import { MOOD_NAMES } from './music.js';
 import { soundOf } from './plan.js';
+import { POWERS, steadyClips, steadySay } from './steady.js';
 import { lengthOf, RAMP_NAMES, rampClip, splitAt, startOf } from './timeline.js';
 import { NEWER, NEWEST, TRANSITIONS } from './transitions.js';
 
@@ -82,11 +84,6 @@ const transition = (id) => {
   } };
 };
 const spanOf = (ed, time, seconds) => { const start = Math.min(time, Math.max(0, ed.player.duration - 1)); return { start, end: Math.min(ed.player.duration, start + seconds) }; };
-const WORDS = {
-  subscribe: 'Subscribe\nNaka-subscribe', likes: '10,000 likes', timer: 'Abangan', progress: 'Tapos na 75%', stamp: 'APPROVED', price: '₱199\n₱399', versus: 'Ikaw\nAko',
-  chat: 'Kumain ka na?\nHindi pa\nTara, kain tayo', notice: 'Paalala\nMay bago kang video', rating: '4.5 sa 5', ticker: 'BALITA\nIsulat ang balita mo rito\nAt ang kasunod', search: 'paano magluto ng munggo',
-};
-const PLACE = { subscribe: 78, timer: 24, stamp: 30, price: 28, notice: 14, ticker: 90, search: 22, progress: 80, rating: 26, likes: 52, versus: 30, chat: 40 };
 const NEW_GRAPHICS = GRAPHICS.filter(([id]) => WORDS[id]);
 const graphic = ([id, name]) => ({ id, name, words: true, run: ({ ed, time, pick }) => {
   ed.put({ texts: [...ed.texts, { kind: id, text: WORDS[id], ...spanOf(ed, time, 4), x: 50, y: PLACE[id], size: 9, color: '#ffffff' }] });
@@ -227,6 +224,23 @@ export const KIT = [
   { name: 'Graphics', bot: 'motion', lane: 'graphics', picture: preview.graphic, tools: NEW_GRAPHICS.map(graphic) },
   { name: 'Musika', bot: 'sfx', lane: 'music', tools: MOOD_NAMES.map(music) },
 ];
+// Shaking, sharpness, noise and light (steady.js, detail.js).
+const FIXES = {
+  sharp: ['Patalasin', { sharp: 45 }], sharpest: ['Sobrang talas', { sharp: 90 }], grainless: ['Linisin ang butil', { clean: 45 }], silk: ['Makinis na balat', { clean: 80, sharp: 15 }],
+  lift: ['Liwanagan ang dilim', { shade: 55 }], rescue: ['Ibalik ang sobrang puti', { shine: -65 }], hdr: ['HDR', { shade: 45, shine: -45, sharp: 40, vivid: 35 }], night: ['Ayusin ang kuha sa gabi', { shade: 75, clean: 55, vivid: 20 }],
+  lively: ['Buhay na kulay', { vivid: 60 }], quiet: ['Mahinahong kulay', { vivid: -45 }], glowing: ['Malambot na ilaw', { shine: 45, clean: 35 }], deep: ['Malalim na anino', { shade: -55 }], lessGreen: ['Bawasan ang berde', { tint: 55 }], lessPink: ['Bawasan ang rosas', { tint: -55 }],
+};
+const fixing = (c, values) => Object.entries({ ...PLAIN, ...values }).every(([key, value]) => (c[key] || 0) === value);
+KIT.splice(1, 0, { name: 'Tatag at linaw', bot: 'colour', lane: 'clips', picture(ctx, id) {
+  const { canvas } = ctx;
+  if (FIXES[id]) ctx.drawImage(refine(canvas, { clip: FIXES[id][1], w: canvas.width, h: canvas.height }, canvas), 0, 0, canvas.width, canvas.height);
+}, tools: [
+  { id: 'steady', name: 'Patatagin ang maalog', bot: 'camera', stops: true, watch: true, many: true, options: [...POWERS.slice(1), ['off', 'Alisin']], run: async ({ ed, clip, all, signal, tell }, power) => {
+    const how = power === 'off' ? '' : power;
+    return steadySay(await steadyClips(ed, all ? ed.clips.map((c) => c.id) : [clip.id], how, { signal, tell }), how);
+  } },
+  ...Object.entries(FIXES).map(([id, [name, values]]) => setting(id, name, (c) => fixing(c, values), { ...PLAIN, ...values }, PLAIN)),
+] });
 KIT.splice(1, 0, ...KIT_MORE);
 export const TOOLS = KIT.flatMap((g) => g.tools);
 

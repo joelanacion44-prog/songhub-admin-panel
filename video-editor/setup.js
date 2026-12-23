@@ -59,7 +59,7 @@ $('showKey').addEventListener('click', async () => {
     return say('');
   } catch { return say('Hindi maabot ang server. I-check ang internet.'); }
 });
-$('chatgptUrl').value = `${location.origin}/mcp`; // ChatGPT signs in with the password, so there is no key to show
+$('chatgptUrl').value = $('geminiUrl').value = `${location.origin}/mcp`; // ChatGPT and Gemini sign in with the password, so there is no key to show
 for (const button of document.querySelectorAll('[data-copy]')) {
   const say = $(button.dataset.say || 'keyStatus');
   button.addEventListener('click', () => {

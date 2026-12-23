@@ -1,6 +1,9 @@
 // The settings of what is chosen on the timeline of the Live editor.
 import { setText, textOf } from './captions.js';
 import { changed, glide, GLIDES, LOOKS, moved, pointAt, withoutPoint, withPoint } from './glide.js';
+import { canCopy, dress, forgetLook, keepLook, keptLooks, laneOf, lookFrom } from './copycat.js';
+import { DETAILS, PLAIN } from './detail.js';
+import { POWERS } from './steady.js';
 import { COVER_SHAPES, COVERS } from './cover.js';
 import { BORDERS } from './borders.js';
 import { SAME_NAMES } from './draw.js';
@@ -18,11 +21,12 @@ const ENTRANCES = [['pop', 'Biglang litaw'], ['fade', 'Dahan-dahan'], ['slide', 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 const CUTS = [['none', 'Huwag alisin'], ['person', 'Tao lang ang itira (AI)'], ['green', 'Alisin ang isang kulay (green screen)']];
 const BACKS = [['', 'Itim'], ['blur', 'Malabong video'], ['color', 'Isang kulay'], ...SAME_NAMES, ...SCENES.map(([id, name]) => [`scene:${id}`, name])];
+const BLENDS = [['', 'Karaniwan'], ['screen', 'Alisin ang itim (apoy, usok, ilaw)'], ['multiply', 'Alisin ang puti (guhit, papel)'], ['overlay', 'Ihalo sa video'], ['soft-light', 'Mahinang halo'], ['lighter', 'Nagliliwanag'], ['difference', 'Baligtad na kulay'], ['luminosity', 'Liwanag lang']];
 const percent = (v) => `${Math.round(v)}%`;
 const seconds = (v) => `${Number(v.toFixed(1))}s`;
 
 // root: the panel; view(): { ed, desk, chosen, busy }; tell(text); swap(id): asks for another file for a clip
-export function createInspector({ root, view, tell, swap, beat, track, match }) {
+export function createInspector({ root, view, tell, swap, beat, track, match, steady }) {
   const $ = (id) => root.querySelector(`#${id}`);
   let shown = ''; // what the fields were made for
   const stateOf = ({ ed, chosen }) => {
@@ -81,7 +85,7 @@ export function createInspector({ root, view, tell, swap, beat, track, match }) 
   };
 
   const again = () => { shown = ''; show(); };
-  const COLOURS = ['look', 'light', 'contrast', 'color', 'warm', 'tone', 'tonePower', 'edge'];
+  const COLOURS = ['look', 'light', 'contrast', 'color', 'warm', 'tone', 'tonePower', 'edge', ...DETAILS.map(([id]) => id)];
   // The points of movement. times: when they are on the timeline; here: there is one at this moment.
   function points(times, here, add, drop) {
     const el = make('div', 'points wide');
@@ -124,6 +128,60 @@ export function createInspector({ root, view, tell, swap, beat, track, match }) 
       loadFont(look.font);
       return b;
     }));
+    return el;
+  }
+
+  // The look of this part for other parts and other videos (copycat.js).
+  let copied = null;
+  const dressing = (lane, id, part) => {
+    if (!canCopy(lane, part)) return [];
+    const own = laneOf(lane);
+    const WORD = { clips: 'clip', graphics: 'text', overlays: 'larawan at video' }[own];
+    const mine = (p, i) => (own === 'graphics' ? i === Number(id) : p.id === id);
+    const put = async (look, pick, done) => {
+      const { ed } = view();
+      ed.player.pause();
+      if (look.values.cut === 'person') { tell('Binubuksan ang AI na humahanap ng tao…'); try { await ed.loadPerson(); } catch { tell('Hindi mabuksan ang AI na humahanap ng tao. I-check ang internet.'); return; } }
+      const count = dress(ed, look, pick);
+      again();
+      tell(count ? done(count) : `Walang ibang ${WORD} na malalagyan.`);
+    };
+    const el = make('details', 'wide more');
+    el.open = opened.has('looks');
+    el.addEventListener('toggle', () => (el.open ? opened.add('looks') : opened.delete('looks')));
+    const row = make('div', 'row');
+    row.append(button('Kopyahin', () => { copied = lookFrom(lane, part); again(); tell('Kinopya ang ayos. Pumili ng iba, tapos pindutin ang I-paste.'); }));
+    if (copied?.lane === own) row.append(button('I-paste', () => put(copied, mine, () => 'Nailagay ang kinopyang ayos. Mababawi ito sa Undo.')));
+    row.append(button(`Ilagay sa lahat ng ${WORD}`, () => put(lookFrom(lane, part), (p, i) => !mine(p, i), (n) => `${n} pa ang may ganitong ayos. Mababawi ito sa Undo.`)));
+    const kept = make('div', 'row kept');
+    for (const look of keptLooks(lane)) {
+      const drop = button('×', () => { forgetLook(look.name, lane); again(); tell(`Inalis ang "${look.name}" sa mga ayos mo.`); });
+      drop.setAttribute('aria-label', `Alisin ang ayos: ${look.name}`);
+      const pair = make('span');
+      pair.append(button(look.name, () => put(look, mine, () => `Nailagay ang "${look.name}". Mababawi ito sa Undo.`)), drop);
+      kept.append(pair);
+    }
+    const name = Object.assign(make('input'), { type: 'text', maxLength: 30, placeholder: 'Hal. Vlog ko', autocomplete: 'off' });
+    const save = () => {
+      const text = name.value.trim() || `Ayos ko ${keptLooks(lane).length + 1}`;
+      if (!keepLook(text, lookFrom(lane, part))) { tell('Hindi na-save. Puno na ang listahan; mag-alis muna ng isa.'); return; }
+      again();
+      tell(`Na-save ang "${text}". Magagamit mo ito sa susunod na video.`);
+    };
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+    const keep = make('div', 'row');
+    keep.append(wrap('Pangalan ng ayos', name), button('I-save', save));
+    el.append(make('summary', '', 'Kopyahin o i-save ang ayos'), row, ...(kept.children.length ? [kept] : []), keep);
+    return [el];
+  };
+  const opened = new Set(); // the parts of the panel that are unfolded
+  function detailFields(clip, set) {
+    const el = make('details', 'wide more');
+    el.open = opened.has('detail');
+    el.addEventListener('toggle', () => (el.open ? opened.add('detail') : opened.delete('detail')));
+    const fields = make('div', 'fields');
+    fields.append(...DETAILS.map(([key, name, min, max]) => range(name, clip[key] || 0, [min, max], String, (v, last) => set({ [key]: v }, last))));
+    el.append(make('summary', '', 'Talas, linis at ilaw'), fields);
     return el;
   }
 
@@ -181,6 +239,8 @@ export function createInspector({ root, view, tell, swap, beat, track, match }) 
         select('Timpla ng kulay', clip.tone || 'none', TONES.map(([v, name]) => [v, name]), (v) => { set({ tone: v }, true); again(); }),
         ...(clip.tone && clip.tone !== 'none' ? [range('Tapang ng timpla', clip.tonePower ?? 60, [0, 100], percent, (v, last) => set({ tonePower: v }, last))] : []),
         range('Madilim na gilid', clip.edge || 0, [0, 100], percent, (v, last) => set({ edge: v }, last)),
+        detailFields(clip, set),
+        ...(film ? [select('Patatagin ang maalog', clip.steady ? clip.steadyPower || '' : '', POWERS, (v) => steady(id, v))] : []),
         ...cutFields(clip, set),
         ...((clip.cut && clip.cut !== 'none') || (clip.mask && clip.mask !== 'none') ? [
           select('Nasa likod', clip.fill === 'black' ? '' : clip.fill || '', [...BACKS, ...(ed.hasBackdrop ? [['image', 'Larawan ko']] : [])], (v) => { set({ fill: v || 'black' }, true); again(); }),
@@ -199,7 +259,7 @@ export function createInspector({ root, view, tell, swap, beat, track, match }) 
         ed.put({ clips: ed.clips.map((c) => ({ ...c, ...Object.fromEntries(COLOURS.map((k) => [k, from[k]])) })) });
         tell('Pare-pareho na ang kulay ng lahat ng clip.');
       })] : []), button('Ibalik sa dati', () => {
-        set({ zoom: 1, x: 0, y: 0, angle: 0, opacity: 1, look: 'none', light: 100, contrast: 100, color: 100, warm: 0, tone: 'none', edge: 0, multi: '', edging: '', cut: 'none', fill: '', rim: '', clones: 0, keys: [], fadeIn: 0, fadeOut: 0, ...(film && { volume: 1 }) }, true);
+        set({ zoom: 1, x: 0, y: 0, angle: 0, opacity: 1, look: 'none', light: 100, contrast: 100, color: 100, warm: 0, tone: 'none', edge: 0, ...PLAIN, steady: '', steadyPower: '', held: null, multi: '', edging: '', cut: 'none', fill: '', rim: '', clones: 0, keys: [], fadeIn: 0, fadeOut: 0, ...(film && { volume: 1 }) }, true);
         shown = '';
         show();
       })]];
@@ -280,6 +340,7 @@ export function createInspector({ root, view, tell, swap, beat, track, match }) 
         range('Linaw', o.opacity * 100, [0, 100], percent, (v, last) => set({ opacity: v / 100 }, last)),
         ...(o.kind === 'video' ? [range('Lakas ng tunog', o.volume * 100, [0, 100], percent, (v, last) => set({ volume: v / 100 }, last))] : []),
         ...(o.tall ? [] : [select('Hugis', o.shape, SHAPES, (v) => set({ shape: v }, true)), select('Paglabas', o.enter, ENTRANCES, (v) => { set({ enter: v }, true); ed.watch(o.start, Math.min(1.5, o.end - o.start)); })]),
+        select('Halo sa video', o.blend || '', BLENDS, (v) => set({ blend: v }, true)),
         ...cutFields(o, set),
         check('May gilid', o.border, (v) => set({ border: v }, true)),
         color('Kulay ng gilid', o.borderColor || '#ffffff', (v, last) => set({ border: true, borderColor: v }, last)),
@@ -327,7 +388,9 @@ export function createInspector({ root, view, tell, swap, beat, track, match }) 
     if (!state) return;
     const [title, fields, buttons = []] = PANELS[now.chosen.lane](now, now.chosen.id);
     $('inspectTitle').textContent = title;
-    $('inspectFields').replaceChildren(...fields);
+    const { ed, chosen: { lane, id } } = now;
+    const part = laneOf(lane) === 'clips' ? ed.clips.find((c) => c.id === id) : lane === 'graphics' ? ed.texts[id] : lane === 'overlays' ? ed.overlays.find((o) => o.id === id) : null;
+    $('inspectFields').replaceChildren(...fields, ...dressing(lane, id, part));
     $('inspectButtons').replaceChildren(...buttons);
     $('inspectButtons').hidden = !buttons.length;
   }

@@ -31,6 +31,7 @@ import { carryAll, stick, sticks } from './pin.js';
 import { isCover } from './cover.js';
 import { changed as altered, moved } from './glide.js';
 import { beatOnTime, liveliest, songFades, songOf, startSong } from './song.js';
+import { backwards, steadyAt } from './steady.js';
 import { duckPoints, freezeAt, keepFades, lengthOf, locate, poseAt, RAMP_NAMES, rampClip, remap, remapTexts, soundRanges, splitAt, startOf, talkRanges, totalOf, withKey } from './timeline.js';
 import { makeRoom } from './projects.js';
 import * as store from './store.js';
@@ -613,6 +614,9 @@ $('freeze').addEventListener('click', () => {
     const time = player.time;
     const still = { ...clip, ...poseAt(clip, source), id: newId(), src, kind: 'image', in: 0, out: 2, speed: 1, still: true, transition: 'none' };
     delete still.keys;
+    const held = steadyAt(clip, source, frame.w, frame.h);
+    if (held) still.held = held;
+    delete still.steady;
     const next = freezeAt(clips, time, still, newId());
     setClips(next, startOf(next, next.indexOf(still)) + 0.001, { made: { [still.id]: { at: time, rate: 0 } } });
     status('Na-freeze ang larawan nang 2 segundo.');
@@ -634,7 +638,8 @@ $('reverse').addEventListener('click', () => {
     await keep(`src:${src}`, file);
     const keys = clip.keys?.map((k) => ({ ...k, t: clip.out - k.t })).reverse();
     const id = newId();
-    setClips(replaceClip(index, { ...clip, id, src, in: 0, out: Math.min(source.duration, clip.out - clip.in), ...(keys && { keys }) }), start + 0.001, { made: { [id]: { at: start + lengthOf(clip) - 0.001, rate: -1 } } });
+    const steady = clip.steady && backwards(clip.steady, clip.out);
+    setClips(replaceClip(index, { ...clip, ...(steady && { steady }), id, src, in: 0, out: Math.min(source.duration, clip.out - clip.in), ...(keys && { keys }) }), start + 0.001, { made: { [id]: { at: start + lengthOf(clip) - 0.001, rate: -1 } } });
     status('Pabaliktad na ang clip.');
   });
 });
@@ -3317,6 +3322,13 @@ async function openDesk() {
   if (location.hash === '#huling') { // from the page of projects
     window.history.replaceState(null, '', location.pathname);
     if (!clips.length && (await lastProject)?.clips?.length) $('resume').click();
+    return undefined;
+  }
+  if (location.hash === '#larawan') { // from the photo editor
+    window.history.replaceState(null, '', location.pathname);
+    const photo = await store.read('photoOut').catch(() => null);
+    await lastProject;
+    if (photo) { await addFiles([photo]); store.erase('photoOut').catch(() => {}); }
     return undefined;
   }
   if (location.hash === '#editor') return openEditor();
