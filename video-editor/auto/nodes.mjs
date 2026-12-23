@@ -53,7 +53,7 @@ export async function makeNodes(folder, files, onStep, brand = null) { // brand:
       const text = (blob) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(';base64,') + 8)); r.readAsDataURL(blob); });
       const kept = await (await import('./store.js')).read('nodes');
       const all = Object.values(kept);
-      return { exports: Object.keys(kept).filter((id) => kept[id].video), videos: await Promise.all(all.filter((r) => r.video).map((r) => text(r.video))), picture: await Promise.all(all.filter((r) => r.picture).slice(0, 1).map((r) => text(r.picture))), posts: all.filter((r) => r.post).map((r) => r.post) };
+      return { exports: Object.keys(kept).filter((id) => kept[id].video), held: Object.keys(kept).filter((id) => kept[id].held), videos: await Promise.all(all.filter((r) => r.video).map((r) => text(r.video))), picture: await Promise.all(all.filter((r) => r.picture).slice(0, 1).map((r) => text(r.picture))), posts: all.filter((r) => r.post).map((r) => r.post) };
     });
     if (!made.videos.length) throw new Error('Walang nagawang video.');
     for (const [i, video] of made.videos.slice(0, 3).entries()) {
@@ -64,7 +64,7 @@ export async function makeNodes(folder, files, onStep, brand = null) { // brand:
     }
     if (made.picture.length) await writeFile(join(out, 'thumbnail.jpg'), Buffer.from(made.picture[0], 'base64'));
     if (made.posts.length) await writeFile(join(out, 'post.txt'), `${made.posts.join('\n\n')}\n`);
-    return made.exports; // the nodes of the videos, in the same order
+    return { exports: made.exports, held: made.held }; // the nodes of the videos, in the same order, and the checks that were not passed
   } finally {
     await browser?.close();
     server.kill();

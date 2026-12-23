@@ -5,9 +5,11 @@ import { JOBS, robot } from './crew.js';
 import { createOffice } from './floor.js';
 import { splitPost, TYPES } from './graph.js';
 import { BOT_OF, listen } from './live.js';
-import { createLog, onLog, readLog } from './botlog.js';
+import { createLog } from './botlog.js';
 import { createGenerator } from './generator.js';
 import { createLogbook } from './logbook.js';
+import { createTalk } from './deskchat.js';
+import { changePicture, checkPicture, namesOf } from './picture-ask.js';
 import { preset } from './mine.js';
 import { PLATFORMS, postFor } from './seo.js';
 import { askBox, CLAUDE_SAYS, handToClaude, openPublish } from './publish.js';
@@ -52,6 +54,17 @@ const BOTS = {
   posting: { name: 'Posting bot', about: 'Inihahanda ang tapos na video para i-post.', input: 'Saan ipo-post?', example: 'Hal. Facebook', own: true, go: 'Ihanda ang post', warn: 'Ipapakita muna ang post. Walang lalabas hangga\'t hindi mo pinipindot ang I-post.', link: ['settings.html#accounts', 'I-connect ang account'] },
   night: { name: '24/7 bot', about: 'Gumagawa ng video kahit patay ang phone.', input: 'Mga paksa ng video, isa bawat linya (hanggang 5)', example: 'Hal.\nTatlong ulam na wala pang ₱100\nPaano mag-ipon sa maliit na sahod', go: 'Gumawa ng mga video', warn: 'Sa cloud ito ginagawa, mga dalawang video bawat oras. Hindi ito ipo-post nang kusa.', link: ['box.html', 'Buksan ang 24/7'] },
 };
+// The rest of the staff can be talked to as well.
+const STAFF = {
+  admin: { name: 'Admin', about: 'Sinasabi sa Manager at sa lahat ng bot ang gusto mong mangyari.', example: 'Hal. Ihanda ang Episode 5: ideya, ads at post para sa TikTok' },
+  manager: { name: 'Manager', about: 'Hinahati ang utos mo sa mga bot at tinitingnan ang gawa nila.', example: 'Hal. Ayusin ang captions at musika, tapos ihanda ang title' },
+  editor: { name: 'Video Editor bot', about: 'Nag-e-edit ng buong video: cut, captions, effects, musika at title.', example: 'Hal. Lakihan ang captions at gawing masaya ang musika', warn: 'Magpadala ng video at siya ang mag-e-edit ng lahat. Puwede ring isulat ang gusto mong baguhin.' },
+  export: { name: 'Export bot', about: 'Ibinibigay ang tapos na video bilang MP4.', example: 'Hal. Ibigay ang tapos na video' },
+  gen: { name: 'AI Video bot', about: 'Gumagawa ng video mula sa ideya mo.', example: 'Hal. Batang mangingisda na nakahuli ng higanteng isda' },
+  security: { name: 'Security bot', about: 'Nagbabantay sa phishing at sa sumusubok pumasok sa account.', example: 'Hal. Paano ko malalaman kung phishing ang link?', link: ['security.html', 'Buksan ang Security'] },
+  it: { name: 'IT bot', about: 'Tinitingnan kung may sira sa site at sa mga koneksiyon.', example: 'Hal. Paano i-check ang mga koneksiyon?', link: ['security.html#checks', 'Buksan ang check-up'] },
+};
+const who = (id) => BOTS[id] || STAFF[id];
 const EDITS = (id) => Boolean(BOTS[id]?.edits);
 const READ_ASKS = {
   seo: 'Ihanda ang video na ito para sa search sa social media: 6 hanggang 10 keyword, 3 title na 25 hanggang 70 letra, tig-isang maikling caption para sa YouTube, TikTok, Facebook at Instagram, at 6 na hashtag.',
@@ -134,7 +147,6 @@ const nodeWork = new Map(); // the same for the node page, here or in the cloud
 let nodesHere = false; // the node page runs in this browser and uses the saved project
 const NODES_BUSY = 'Tumatakbo ang Nodes o ang Live editor. Hintayin munang matapos.';
 const atWork = () => new Map([...nodeWork, ...working]);
-const stamp = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 // The page's own comments and chat, as far as the owner allowed it in the Inbox.
 async function answerPage(bot) {
   const { sent, fresh, problems } = await askBox({ action: 'answerNow' });
@@ -222,45 +234,61 @@ function sayDesk(message, bad = false) {
   $('deskStatus').textContent = message;
   $('deskStatus').classList.toggle('bad', bad);
 }
-function renderParts() {
-  $('deskParts').replaceChildren(...(office.results[desk]?.parts || []).map(({ title, text }) => {
-    const part = make('article', '');
-    const copy = Object.assign(make('button', 'Kopyahin'), { type: 'button' });
-    copy.addEventListener('click', () => navigator.clipboard?.writeText(text).then(() => { copy.textContent = 'Nakopya ✓'; }, () => sayDesk('Hindi makopya. Piliin ang text at kopyahin.', true)));
-    part.append(make('h3', title), make('p', text), copy);
-    return part;
-  }));
+const talk = createTalk($('deskTalk'), { say: sayDesk });
+// What a bot made for the plan or for the nodes also stands in its conversation, once.
+function showMade(bot) {
+  const made = office.results[bot];
+  if (made?.parts && !talk.all(bot).some((m) => m.made >= made.at)) talk.add(bot, { text: made.task && made.task.length < 200 ? `Gawa ko para sa: ${made.task}` : 'Ito ang ginawa ko.', parts: made.parts, made: made.at });
+}
+let attached = null; // the file that goes along with the next message
+function attach(file) {
+  attached = file;
+  $('deskFileRow').hidden = !file;
+  $('deskFileName').textContent = file?.name || '';
 }
 function openDesk(bot) {
   desk = bot;
-  const { name, input = '', example = '', needs, reads = false, warn = '', edits = false, go = 'Gawin', link } = BOTS[bot];
+  const { name, input = '', example = '', needs, reads = false, warn = '', about = '', edits = false, link } = who(bot);
   const step = office.plan.find((s) => s.bot === bot);
-  const writes = !edits && !['schedule', 'posting', 'night'].includes(bot);
+  const writes = Object.hasOwn(BOTS, bot) && !edits && !['schedule', 'posting', 'night'].includes(bot);
   $('deskBot').innerHTML = robot(bot);
   $('deskName').textContent = name;
-  $('deskLabel').textContent = input;
-  $('deskInput').placeholder = example;
-  $('deskInput').value = step && !step.done ? (step.page ? '' : step.task) : writes ? office.results[bot]?.task || '' : '';
-  $('deskWarn').textContent = warn;
-  $('deskInput').parentElement.hidden = reads;
+  $('deskLabel').textContent = input || (reads ? 'Dagdag na utos (opsyonal)' : 'Ano ang gagawin niya?');
+  $('deskInput').placeholder = example || 'Isulat ang gusto mo';
+  $('deskInput').value = step && !step.done && !step.page ? step.task : '';
+  $('deskWarn').textContent = warn || about;
   const [href, words] = link || (reads || edits ? [open(bot), 'Buksan sa Editor'] : []);
   $('deskEditor').hidden = !href;
   $('deskEditor').href = href || '';
   $('deskEditor').textContent = words || '';
-  $('deskRun').textContent = go;
+  $('deskScreen').hidden = !['editor', 'export', 'gen'].includes(bot);
+  $('deskScreen').textContent = { editor: 'Pumili ng video at ng ayos', export: 'Panoorin ang tapos na video', gen: 'Buksan ang AI Video' }[bot] || '';
   $('deskShort').hidden = bot !== 'repurpose';
   $('claude').hidden = !writes;
   $('deskVideo').hidden = !transcript || reads || !writes;
   $('useVideo').checked = needs === 'video' && Boolean(transcript);
-  sayDesk(edits && !has ? 'Wala pang video. Pindutin ang Gawin sa video para mag-upload; itutuloy niya ito pagkatapos.' : needs === 'video' && !transcript ? 'Wala pang captions ang project. Gumawa muna sa Caption bot.' : '');
-  renderParts();
-  const past = logbook.all().filter((e) => e.bot === bot).slice(0, 4);
-  $('deskLog').hidden = !past.length;
-  $('deskLog').querySelector('ol').replaceChildren(...past.map((e) => { const li = make('li', '', e.state); li.append(make('small', when(e.at)), ` ${e.text}`); return li; }));
-  $('claude').open = false;
+  attach(null);
+  sayDesk('');
+  $('deskMore').open = $('claude').open = false;
   $('claudeAnswer').value = '';
-  $('desk').showModal();
+  if (!$('desk').open) $('desk').showModal();
+  showMade(bot);
+  talk.open(bot);
 }
+$('deskAttach').addEventListener('click', () => $('deskFile').click());
+$('deskFile').addEventListener('change', () => { const [file] = $('deskFile').files; $('deskFile').value = ''; if (file) takeFile(file); });
+$('deskFileOff').addEventListener('click', () => attach(null));
+function takeFile(file) {
+  if (!/^(video|image)\//.test(file.type)) return sayDesk('Video o larawan lang ang puwede.', true);
+  sayDesk('');
+  return attach(file);
+}
+$('desk').addEventListener('dragover', (e) => e.preventDefault());
+$('desk').addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files[0]) takeFile(e.dataTransfer.files[0]); });
+$('deskInput').addEventListener('paste', (e) => { const file = [...e.clipboardData.files].find((f) => /^(video|image)\//.test(f.type)); if (file) { e.preventDefault(); takeFile(file); } });
+$('deskInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('deskRun').click(); } });
+$('deskWipe').addEventListener('click', () => { if (confirm('Burahin ang usapan ninyo ng bot na ito?')) talk.wipe(desk); });
+$('deskScreen').addEventListener('click', () => { const bot = desk; $('desk').close(); tapStudio(bot); });
 $('deskClose').addEventListener('click', () => $('desk').close());
 $('deskEditor').addEventListener('click', () => { if ($('deskEditor').getAttribute('href')[0] === '#') $('desk').close(); });
 $('desk').addEventListener('close', render);
@@ -299,41 +327,195 @@ $('claudeSave').addEventListener('click', () => {
   note(desk, `Natapos sa tulong ng ${chat}.`);
   $('claudeAnswer').value = '';
   $('claude').open = false;
-  renderParts();
+  showMade(desk);
   return sayDesk(`Na-save ang sagot ng ${chat}.`);
 });
 $('deskRun').addEventListener('click', async () => {
   const bot = desk;
-  if (busy) return sayDesk('Tapusin muna ang ginagawa.', true);
-  const wish = order();
-  if (!wish) return;
-  const { task, video } = wish;
-  if (EDITS(bot)) return editAt(bot, task);
-  if (!await passwordReady()) return;
+  const text = $('deskInput').value.trim();
+  const file = attached;
+  if (!text && !file && !BOTS[bot]?.own && !BOTS[bot]?.reads) return sayDesk('Isulat ang gusto mo, o magpadala ng video o larawan.', true);
+  if (!await passwordReady()) return undefined;
+  sayDesk('');
+  $('deskInput').value = '';
+  attach(null);
+  talk.add(bot, { me: true, text: text || (file ? '' : 'Gawin mo na.'), ...(file && { media: { kind: file.type.startsWith('image/') ? 'picture' : 'video', name: file.name } }) }, file);
+  if (chatting) return void talk.add(bot, { text: 'Sandali, may tinatapos pa ako. Ipadala ulit pagkatapos.', bad: true });
+  chatting = { bot, set: talk.add(bot, { text: 'Sandali…', stop: () => stopEdit?.() }) };
+  try {
+    await answerChat(bot, text, file);
+  } catch (error) { reply(error.message, { bad: true }); }
+  if (!chatting.done) reply('Tapos na.');
+  chatting = null;
+  return undefined;
+});
+let chatting = null; // { bot, set, done }: the message that is being answered
+// The answer of the bot, in the message that said to wait. More answers become messages of their own.
+function reply(text, more = {}, file = null) {
+  const { bot, set, done } = chatting;
+  chatting.done = true;
+  if (done) talk.add(bot, { text, ...more }, file); else set({ text, stop: null, ...more }, file);
+}
+const during = (text) => { if (chatting && !chatting.done) chatting.set({ text }); };
+const waits = new Map(); // bot -> { text } or { file }: what still needs a video, or words
+const pictures = new Map(); // bot -> the picture of the conversation, the newest last
+store.read('chatPicture').then((kept) => { if (kept?.file && !pictures.has(kept.bot)) pictures.set(kept.bot, [kept.file]); }, () => {});
+const SMALL = /^\W*(hi|hello|hey|kumusta|kamusta|musta|salamat|thank(s| you)|ok(ay)?|sige|good (morning|evening)|magandang \w+)\b.{0,30}$/i;
+const ABOUT = /(kaya mo|trabaho mo|ginagawa mo|sino ka|natapos mo|ginawa mo|tapos na ba|tapos mo na)/i;
+const ASKS = /\?\s*$|^\W*(ano|paano|bakit|kailan|saan|sino|alin|magkano|ilan|pwede|puwede|kaya|what|how|why|when|can|could)\b/i;
+const PICTURE = /\b(larawan|picture|pic|photo|litrato|image|likod|background|liwanag|kulay|filter|crop)\b/i;
+const BACK = /^\W*(ibalik|undo|i-undo)\b.{0,30}$/i;
+const NEEDS_VIDEO = 'Wala pang video. Pindutin ang Video o larawan, piliin ang video at ipadala. Itutuloy ko ang utos mo.';
+const mayWork = () => { if (nodesHere) throw new Error(NODES_BUSY); if (busy || stopEdit) throw new Error('May ginagawa pa ang mga bot. Ipadala ulit pagkatapos.'); };
+async function answerChat(bot, text, file) {
+  const writer = Object.hasOwn(WRITERS, bot) || ['seo', 'schedule', 'posting', 'night'].includes(bot);
+  if (file?.type.startsWith('image/')) {
+    pictures.set(bot, [file]);
+    store.write('chatPicture', { bot, file }).catch(() => {});
+    return text ? editPicture(bot, text) : reply('Nakuha ko ang larawan. Ano ang babaguhin ko? Halimbawa: liwanagan, alisin ang likod, gawing parisukat, o lagyan ng text.');
+  }
+  const held = waits.get(bot);
+  waits.delete(bot);
+  if (file) return withVideo(bot, text || held?.text || '', file);
+  if (held?.file) return withVideo(bot, text, held.file);
+  const picture = pictures.has(bot) && (!writer || PICTURE.test(text));
+  if (BACK.test(text)) {
+    if (picture) return backPicture(bot);
+    if (older) { await undoEdit(); return reply('Naibalik ko ang dating video.', videoOf(), result?.video); }
+  }
+  let task = text;
+  const desks = ['security', 'it'].includes(bot);
+  if (desks || SMALL.test(text) || ABOUT.test(text) || (!writer && ASKS.test(text))) {
+    const said = await askBot({ kind: 'talk', name: who(bot).name, job: who(bot).about || who(bot).warn || JOBS[bot], facts: factsOf(bot),
+      turns: talk.all(bot).filter((m) => m.text && !m.stop && !m.bad).slice(-7).map((m) => ({ me: Boolean(m.me), text: m.text.slice(0, 1200) })) });
+    if (desks) return reply(said.reply || 'Nasa Security page ang mga setting nito.', { link: who(bot).link });
+    if (!said.task) return reply(said.reply);
+    task = said.task;
+  }
+  if (picture) return editPicture(bot, task);
+  return work(bot, task);
+}
+function factsOf(bot) {
+  const past = logbook.all().filter((e) => e.bot === bot).slice(0, 3).map((e) => `${when(e.at)}: ${e.text}`);
+  return [has ? `A video is open in the editor: ${project.clips.length} clips, ${project.captions?.length || 0} captions.` : 'No video is open.', result?.video ? 'A finished video is ready to download.' : 'There is no finished video yet.',
+    atWork().size ? `Working now: ${[...atWork().keys()].map(nameOf).join(', ')}.` : 'Nobody is working now.', past.length ? `Last work of this bot: ${past.join('; ')}` : 'This bot has not worked yet.', 'The owner can send a video or a picture here with what to change.'].join(' ').slice(0, 1500);
+}
+const videoOf = () => (result?.video ? { media: { kind: 'video', name: result.name } } : {});
+function sayEdit() { // after editProject or editChosen
+  const { text, problem, fresh } = lastEdit;
+  if (problem) return reply(`Hindi natuloy: ${problem}`, { bad: true });
+  return fresh ? reply(text || 'Tapos na ang video.', videoOf(), result.video) : reply(text || 'Walang nabago sa video.');
+}
+// A video that came with the message.
+async function withVideo(bot, task, file) {
+  if (bot === 'posting') {
+    mayWork();
+    showResult({ video: file, name: file.name, at: Date.now() });
+    keepResult();
+    return work(bot, task);
+  }
+  mayWork();
+  if (bot === 'night') {
+    chosen = [file];
+    showClips();
+    const problem = await sendNight();
+    return problem ? reply(`Hindi naipadala: ${problem}`, { bad: true }) : reply(`Nasa pila na ang video. Puwede mo nang patayin ang phone.${task ? ' Karaniwang ayos ang gagamitin ko, hindi kasama ang utos mo.' : ''}`, { link: ['box.html', 'Buksan ang 24/7'] });
+  }
+  if (bot === 'editor' || (bot === 'manager' || bot === 'admin' || bot === 'export') && !task) {
+    chosen = [file];
+    after = task ? [{ bot: 'revise', task }] : [];
+    lastEdit = { text: '', problem: '', fresh: false };
+    const problem = await editChosen();
+    if (problem) lastEdit.problem = problem;
+    return sayEdit();
+  }
+  if (bot === 'revise' && !task) { waits.set(bot, { file }); return reply('Nakuha ko ang video. Ano ang babaguhin ko?'); }
+  if (EDITS(bot) || bot === 'export' || bot === 'gen') { await editProject([{ bot: EDITS(bot) ? bot : 'revise', task: task || 'Ayusin ang video' }], [file]); return sayEdit(); }
+  // The others read what is said in it.
+  await editProject([{ bot: 'caption', task: '' }], [file]);
+  if (lastEdit.problem) return sayEdit();
+  return work(bot, task);
+}
+async function work(bot, task) {
+  if (bot === 'admin' || bot === 'manager') {
+    mayWork();
+    $('goal').value = task.slice(0, 2000);
+    if (bot === 'admin') announce(task); else office.notice = null;
+    if (!await planFor(task)) return reply('Naiparating ko na. Wala akong nakitang gawain para sa mga bot.');
+    reply(`Hinati ko na:\n${office.plan.map((s) => `${nameOf(s.bot)}: ${s.task}`).join('\n')}`);
+    const before = result;
+    Object.assign(chatting, { done: false, set: talk.add(bot, { text: 'Ginagawa na nila…', stop: () => stopEdit?.() }) });
+    await carryOut();
+    return reply(`Resulta:\n${office.plan.map((s) => `${nameOf(s.bot)}: ${s.said || (s.done ? 'tapos na' : 'hindi pa nagagawa')}`).join('\n')}`, result !== before ? videoOf() : {}, result !== before ? result?.video : null);
+  }
+  if (bot === 'gen') {
+    mayWork();
+    $('genIdea').value = task.slice(0, 500);
+    generator.open();
+    reply('Inilagay ko na ang ideya. Piliin ang plugin at haba, tapos pindutin ang Simulan.');
+    $('desk').close();
+    return $('screen').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  if (bot === 'export' && (!task || /\b(download|export|kunin|bigay|ibigay|nasaan|ipakita|padala|send|tapos)\b/i.test(task))) {
+    return result?.video ? reply('Ito ang tapos na video.', videoOf(), result.video) : reply('Wala pang tapos na video. Magpadala ng video at ie-edit muna namin.');
+  }
+  if (EDITS(bot) || bot === 'editor' || bot === 'export') {
+    if (!has) { waits.set(bot, { text: task }); return reply(NEEDS_VIDEO); }
+    mayWork();
+    await editProject([{ bot: EDITS(bot) ? bot : 'revise', task }]);
+    return sayEdit();
+  }
+  const reads = BOTS[bot].needs === 'video';
+  if (reads && !transcript && !(bot === 'seo' && task)) { waits.set(bot, { text: task }); return reply('Kailangan ko ng video na may nagsasalita. Magpadala ng video at ako na ang magbabasa ng captions.'); }
+  mayWork();
   ordered = [];
   postAt = null;
   busy = true;
-  $('deskRun').disabled = true;
-  sayDesk('Ginagawa…');
+  during('Ginagawa…');
+  // "Mas maikli" makes sense only with what was made before.
+  const last = task && Object.hasOwn(WRITERS, bot) && office.results[bot]?.parts;
+  const earlier = last ? `${office.results[bot].task}\n${last.map((p) => `${p.title}: ${p.text}`).join('\n')}`.slice(0, 2500) : '';
+  try { await doTask(bot, task, reads || $('useVideo').checked && desk === bot ? transcript : '', earlier); } finally { busy = false; }
+  const made = office.results[bot];
+  return reply(bot === 'night' ? 'Nasa pila na. Puwede mo nang patayin ang phone.' : made.by ? `Tapos na, gawa ni ${made.by}. Basahin muna bago gamitin.` : 'Tapos na.', { parts: made.parts, made: made.at });
+}
+async function editPicture(bot, wish) {
+  const all = pictures.get(bot);
+  working.set(bot, 'Inaayos ang larawan…');
+  showFloor();
   try {
-    await doTask(bot, task, video);
-    if (desk === bot) { renderParts(); sayDesk(bot === 'night' ? 'Nasa pila na. Puwede mo nang patayin ang phone.' : `Tapos na${office.results[bot].by ? `, gawa ni ${office.results[bot].by}` : ''}.${office.results[bot].by ? ' Basahin muna bago gamitin.' : ''}`); }
-  } catch (error) { sayDesk(error.message, true); }
-  busy = false;
-  $('deskRun').disabled = false;
-});
+    during('Binabasa ang utos…');
+    const { steps, cannot } = await askBot({ kind: 'photo', wish: wish.slice(0, 1000) });
+    const todo = checkPicture(steps);
+    if (!todo.length) return reply(cannot || 'Hindi ko nakuha kung ano ang babaguhin. Halimbawa: liwanagan, alisin ang likod, gawing 9:16, o lagyan ng text.', { link: ['photo.html', 'Buksan ang Photo editor'] });
+    during(`Ginagawa: ${namesOf(todo)}…`);
+    const { blob, name, skipped } = await changePicture(all.at(-1), todo);
+    const next = new File([blob], name, { type: blob.type });
+    pictures.set(bot, [...all.slice(-4), next]);
+    store.write('chatPicture', { bot, file: next }).catch(() => {});
+    note(bot, `Inayos ang larawan: ${namesOf(todo)}`, { task: wish });
+    return reply([`Tapos na: ${namesOf(todo)}.`, ...skipped.map((s) => `${s}.`), cannot, 'May babaguhin pa? Isulat lang. Isulat ang "ibalik" para sa dati.'].filter(Boolean).join(' '), { media: { kind: 'picture', name } }, next);
+  } catch (error) { note(bot, `Hindi natuloy ang larawan: ${error.message}`, { bad: true, task: wish }); throw error; } finally { working.delete(bot); showFloor(); }
+}
+function backPicture(bot) {
+  const all = pictures.get(bot);
+  if (all.length < 2) return reply('Ito na ang orihinal na larawan.');
+  all.pop();
+  store.write('chatPicture', { bot, file: all.at(-1) }).catch(() => {});
+  return reply('Naibalik ko ang dating larawan.', { media: { kind: 'picture', name: all.at(-1).name } }, all.at(-1));
+}
 
 // One editing bot at the open video, from its desk.
 async function editAt(bot, task) {
   if (nodesHere) return sayDesk(NODES_BUSY, true);
   if (!await passwordReady()) return undefined;
   $('desk').close();
-  $('screen').scrollIntoView({ block: 'center', behavior: 'smooth' });
   if (!has) {
     after = [{ bot, task }];
     status('Pumili ng video. Itutuloy ng bot ang gawain pagkatapos.');
     return pickFiles(false);
   }
+  $('screen').scrollIntoView({ block: 'center', behavior: 'smooth' });
   return editProject([{ bot, task }]);
 }
 $('deskShort').addEventListener('click', () => {
@@ -382,6 +564,11 @@ $('announce').addEventListener('click', async () => {
   if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
   if (office.goal === text && office.plan.some((s) => s.done) && !confirm('Naipagawa na ito kanina. Ipagawa ulit?')) return undefined;
   if (!await passwordReady()) return undefined;
+  announce(text);
+  if (await planFor(text)) await carryOut();
+  return undefined;
+});
+function announce(text) {
   office.notice = { text, at: Date.now() };
   log.say('admin', `Announcement: ${text}`);
   renderNotice();
@@ -392,9 +579,7 @@ $('announce').addEventListener('click', async () => {
     speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), voice ? { voice, lang: voice.lang } : { lang: $('language').value === 'en' ? 'en-US' : 'fil-PH' }));
   }
   floor.announce(text, 'Opo, sasabihin ko sa lahat.', true);
-  if (await planFor(text)) await carryOut();
-  return undefined;
-});
+}
 renderNotice();
 const lockPlan = (on) => { busy = $('makePlan').disabled = $('runPlan').disabled = $('announce').disabled = on; };
 // The Manager reads the goal and gives everybody a step. Returns whether there is work to do.
@@ -529,11 +714,7 @@ const nameOf = (id) => OTHERS[id] || (BOTS[id]?.name || EDITOR_BOTS[id][0]).repl
 const seatOf = (id) => [id, nameOf(id), JOBS[id]];
 const FRONT = ['gen', 'editor', 'export', 'edit', 'caption']; // where most of the work can be seen
 const floor = createOffice($('floor'), seatOf('admin'), [seatOf('seo'), seatOf('manager'), seatOf('security'), seatOf('it')], [...FRONT, ...[...EDITING, ...Object.keys(WRITERS), 'schedule', 'posting', 'night'].filter((id) => !FRONT.includes(id))].map(seatOf), (id) => {
-  if (['admin', 'manager'].includes(id)) return $('goal').focus();
-  if (id === 'security' || id === 'it') { location.href = `security.html${id === 'it' ? '#checks' : ''}`; return undefined; }
-  if (id === 'gen' || id === 'editor' || id === 'export') return tapStudio(id);
-  if (Object.hasOwn(BOTS, id)) return openDesk(id);
-  return undefined;
+  openDesk(id);
 });
 function showFloor() {
   const now = atWork();
@@ -554,31 +735,8 @@ function showFloor() {
   renderSign();
   renderRun();
 }
-const since = new Map(); // bot -> when its present work began
-function renderBoard() {
-  const now = atWork();
-  if (nightWorks) now.set('night', nightWorks);
-  for (const id of since.keys()) if (!now.has(id)) since.delete(id);
-  const line = (bot, text, side) => {
-    const li = make('li', '');
-    const face = make('span', '', 'bot');
-    face.innerHTML = robot(bot);
-    const words = make('p', '');
-    words.append(make('strong', nameOf(bot)), ` ${text}`);
-    li.append(face, words, make('small', side));
-    return li;
-  };
-  $('boardNow').replaceChildren(...[...now].map(([bot, text]) => {
-    if (!since.has(bot)) since.set(bot, Date.now());
-    return line(bot, text, stamp((Date.now() - since.get(bot)) / 1000));
-  }));
-  if (!now.size) $('boardNow').append(make('li', 'Walang gumagawa. Mag-upload o magbigay ng gawain.', 'none'));
-  log.watch(working);
-  const last = readLog().filter((e) => e.state === 'done' || e.state === 'bad').slice(0, 8);
-  $('boardLast').hidden = !last.length;
-  $('boardDone').replaceChildren(...last.map(({ bot, text, at, end }) => line(bot, text, new Date(end || at).toLocaleTimeString('fil-PH', { hour: 'numeric', minute: '2-digit' }))));
-}
-setInterval(() => { if (!document.hidden && (atWork().size || nightWorks)) renderBoard(); }, 1000);
+// The bot log beside the office shows who is working and for how long.
+const renderBoard = () => log.watch(working);
 function renderSign() {
   renderBoard();
   const tasks = office.plan;
@@ -591,11 +749,9 @@ function renderSign() {
 const logbook = createLogbook({
   nameOf,
   say: status,
-  again: ({ bot, state, task }) => (Object.hasOwn(BOTS, bot) && (state === 'bad' || (state === 'done' && office.results[bot]))
-    ? [state === 'bad' ? 'Ulitin' : 'Tingnan', () => { openDesk(bot); if (state === 'bad' && task && !BOTS[bot].reads) $('deskInput').value = task; }] : null),
+  again: ({ bot, state, task }) => (who(bot) && (state === 'bad' || (state === 'done' && office.results[bot]))
+    ? [state === 'bad' ? 'Ulitin' : 'Tingnan', () => { openDesk(bot); if (state === 'bad' && task) $('deskInput').value = task; }] : null),
 });
-onLog(renderBoard);
-$('boardLog').addEventListener('click', () => $('logbook').scrollIntoView({ block: 'start', behavior: 'smooth' }));
 $('deskAll').addEventListener('click', () => { const bot = desk; $('desk').close(); logbook.only(bot); });
 $('sign').value = office.sign;
 $('sign').addEventListener('change', () => { office.sign = $('sign').value.trim(); save(); });
@@ -604,8 +760,11 @@ setInterval(renderSign, 15000);
 /* ---------- video studio ---------- */
 
 const PARTS = ['screenStart', 'screenGen', 'screenShots', 'screenPlan', 'screenWork', 'screenDone'];
+let opening = true; // what was left from last time does not open the screen by itself
+$('screenClose').addEventListener('click', () => { $('doneVideo').pause(); $('screen').hidden = true; });
 function showScreen(part, error = '') {
   for (const id of PARTS) $(id).hidden = id !== part;
+  $('screen').hidden = opening || (part === 'screenStart' && !error);
   $('screenError').hidden = !error;
   $('screenError').textContent = error;
   $('sceneAgainAll').hidden = !generator?.kept();
@@ -656,6 +815,7 @@ $('screen').addEventListener('dragover', (e) => e.preventDefault());
 $('screen').addEventListener('drop', (e) => { e.preventDefault(); chooseVideo([...e.dataTransfer.files], !$('screenPlan').hidden); });
 function tapStudio(id) {
   if (id === 'gen' && !stopEdit) generator.open();
+  $('screen').hidden = !stopEdit && !$('screenStart').hidden;
   $('screen').scrollIntoView({ block: 'center', behavior: 'smooth' });
   if (id === 'editor' && !stopEdit && $('screenPlan').hidden) pickFiles(false);
   else if (id === 'export') status($('screenDone').hidden ? 'Wala pang tapos na video. Mag-upload muna.' : 'Handa na ang video. Pindutin ang I-download.');
@@ -743,6 +903,7 @@ async function onScreen(work) {
       $('workText').textContent = `${text}…`;
       $('workDetail').textContent = `${detail ? `${detail}. ` : ''}Huwag isara ang page.`;
       $('workPart').value = part;
+      during(`${text}… ${Math.round(part * 100)}%${say ? `\n${say}` : ''}`);
       if (bots.join() === last.join()) return;
       if (last.length) floor.pass(last[0], bots[0]);
       last.forEach((id) => working.delete(id));
@@ -771,7 +932,7 @@ $('editNow').addEventListener('click', () => {
 async function editChosen(made) {
   if (nodesHere) return status(NODES_BUSY, true);
   if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
-  if (has && !await makeRoom()) return undefined;
+  if (has && !await makeRoom()) return 'Hindi maitabi ang dating project.';
   if (!await passwordReady()) return undefined;
   let next;
   const old = made && await store.read('story').catch(() => null); // the story the user was writing in the editor
@@ -798,6 +959,7 @@ async function editChosen(made) {
     showResult({ ...next, at: Date.now(), sources: sourcesOf(project) });
     keepResult();
     note('export', `Natapos ang video: ${made ? `${made.scenes.length} AI clip` : `${chosen[0].name}${chosen.length > 1 ? ` at ${chosen.length - 1} pang clip` : ''}`}`);
+    lastEdit = { text: 'Tapos na ang edit.', problem: '', fresh: true };
     const steps = after;
     after = [];
     if (steps.length) { render(); await editProject(steps); }
@@ -830,7 +992,7 @@ generator = createGenerator({
   },
 });
 $('sceneAgainAll').addEventListener('click', () => generator.again());
-for (const id of ['openGen', 'openGen2']) $(id).addEventListener('click', () => generator.open());
+for (const id of ['openGen', 'openGen2']) $(id).addEventListener('click', () => { generator.open(); $('screen').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
 for (const id of ['genBack', 'shotsBack']) $(id).addEventListener('click', () => showScreen(result ? 'screenDone' : 'screenStart'));
 
 // Videos shared to the installed app: clips the AI Video bot waits for, or a new edit.
@@ -838,6 +1000,7 @@ async function takeShared() {
   const files = await store.read('shared').catch(() => null);
   if (!files?.length) return false;
   await store.erase('shared');
+  opening = false;
   if (generator.wants()) await generator.receive(files);
   else chooseVideo(files);
   $('screen').scrollIntoView({ block: 'center' });
@@ -855,15 +1018,19 @@ $('reviseVideo').addEventListener('click', async () => {
   return undefined;
 });
 // The bots of these steps work on the open video, one after the other, and it is exported once. Returns how many could not finish.
-async function editProject(steps) {
+let lastEdit = { text: '', problem: '', fresh: false }; // what the last edit did, for the chat
+// files: a new video to work on, in place of the open one, which goes to the library first.
+async function editProject(steps, files = null) {
+  if (files && has && !await makeRoom()) { lastEdit = { text: '', problem: 'Hindi maitabi ang dating project.', fresh: false }; return steps.length; }
   const todo = [...steps].sort((a, b) => EDIT_ORDER.indexOf(a.bot) - EDIT_ORDER.indexOf(b.bot));
-  const before = { result, project, settings: localStorage.getItem('editor-settings') };
-  const same = result?.sources && result.sources === sourcesOf(project);
+  const before = files ? { result: null, project: null, settings: null } : { result, project, settings: localStorage.getItem('editor-settings') };
+  const same = !files && result?.sources && result.sources === sourcesOf(project);
   const did = [];
   const bad = [];
   let next = null;
   halted = false;
   const problem = await onScreen(async (onStep, signal) => {
+    if (files) { result = null; await store.erase(); }
     const password = sessionStorage.getItem(PASSWORD);
     const state = todo.map(({ bot }) => ({ name: BOTS[bot].name, result: '', state: '' }));
     let at = -1;
@@ -873,7 +1040,7 @@ async function editProject(steps) {
       bots: [at < 0 ? 'editor' : at < todo.length ? todo[at].bot : 'export'], text: at < 0 ? 'Binubuksan ang video' : at < todo.length ? DOING[todo[at].bot] : 'Ini-export ang video',
       detail: at < 0 ? '' : `Hakbang ${at + 1} sa ${todo.length + 1}`, part: Math.max(0, at + (at === todo.length ? part : 0)) / (todo.length + 1), view: picture || view, say: words || say, steps: state,
     });
-    next = await onBench({ saved: true }, password, ({ view, say, part }) => tell(view, say, part), signal, async (bench) => {
+    next = await onBench(files ? { files } : { saved: true }, password, ({ view, say, part }) => tell(view, say, part), signal, async (bench) => {
       let changed = false;
       const ask = {
         shots: (video) => askBot({ bot: 'broll', video, to: 'tl' }),
@@ -917,8 +1084,9 @@ async function editProject(steps) {
     });
   });
   halted = Boolean(problem);
+  lastEdit = { text: '', problem, fresh: Boolean(next) };
   if (problem) {
-    if (before.result) await restore(before); else { await store.write('project', before.project).catch(() => {}); if (before.settings) localStorage.setItem('editor-settings', before.settings); await loadProject(); showScreen('screenStart'); }
+    if (before.result) await restore(before); else if (!files) { await store.write('project', before.project).catch(() => {}); if (before.settings) localStorage.setItem('editor-settings', before.settings); await loadProject(); showScreen('screenStart'); }
     showScreen(before.result ? 'screenDone' : 'screenStart', problem);
     todo.forEach(({ bot, task }) => { const step = office.plan.find((s) => s.bot === bot && s.task === task); if (step) step.said = `Hindi natuloy: ${problem}`; });
   } else {
@@ -933,8 +1101,9 @@ async function editProject(steps) {
       if (step) step.said = `Hindi natuloy: ${text}`;
     }
     const list = [...did.map(({ bot, text }) => `${BOTS[bot].name}: ${text}`), ...bad.map(({ bot, text }) => `${BOTS[bot].name}: hindi natuloy. ${text}`)];
+    lastEdit.text = list.join('\n');
     if (next) {
-      older = before;
+      older = files ? null : before;
       showResult({ ...(same ? result : {}), ...next, handed: '', at: Date.now(), did: list, sources: sourcesOf(project) });
       keepResult();
     } else if (result) showResult({ ...result, did: list });
@@ -952,18 +1121,23 @@ async function restore(before) {
   await loadProject();
   if (before.result) showResult(before.result); else { result = null; showScreen('screenStart'); }
 }
-$('undoRevise').addEventListener('click', async () => {
+$('undoRevise').addEventListener('click', undoEdit);
+async function undoEdit() {
   const before = older;
   older = null;
   await restore(before);
   if (result) keepResult(); else store.erase('result').catch(() => {});
   status('Naibalik ang dating video.');
-});
+}
 $('stopWork').addEventListener('click', () => stopEdit?.());
 
 $('sendNight').addEventListener('click', async () => {
   if (busy || stopEdit) return status('Tapusin muna ang ginagawa.', true);
-  if (!await passwordReady()) return undefined;
+  if (await passwordReady()) await sendNight();
+  return undefined;
+});
+// Sends the chosen videos to the cloud. Returns why not, or nothing.
+async function sendNight() {
   busy = true;
   stopEdit = () => {};
   $('stopWork').hidden = true;
@@ -990,8 +1164,8 @@ $('sendNight').addEventListener('click', async () => {
   if (problem) showClips();
   showScreen(problem ? 'screenPlan' : 'screenStart', problem);
   if (!problem) refreshNight();
-  return undefined;
-});
+  return problem;
+}
 let inbox = null; // of the bots that answer: { comment, dm, today, on }
 function renderBots() {
   const posts = loadPosts();
@@ -1310,6 +1484,7 @@ if (!await takeShared()) {
   if (unfinished) generator.open();
   else if (saved?.video && !chosen.length) showResult(saved);
 }
+opening = false;
 showFloor();
 async function runFromLink() {
   if (location.hash !== '#run') return;

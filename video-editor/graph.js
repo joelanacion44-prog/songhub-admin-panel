@@ -34,6 +34,8 @@ export const TYPES = {
   post: { name: 'Title at hashtags', about: 'Handa nang i-paste sa post', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [['to', 'Wika', LANGUAGES, 'tl']] },
   ads: { name: 'Ads', about: 'Isinusulat ang text ng ads. Walang gagastusin', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [['wish', 'Ano ang ibinebenta? (puwedeng blangko)', 'text', '']] },
   export: { name: 'Export', about: 'Ginagawa ang tapos na video', group: 'Tapos', takes: ['clips', 'edit'], out: 'video', ends: true, fields: [] },
+  check: { name: 'Manager check', about: 'Tinitingnan ng Manager ang captions, tunog, larawan at title bago i-post. Inaayos niya ang kaya', group: 'Auto post', takes: ['video'], out: 'video', ends: true, fields: [['how', 'Kapag may mali pa', [['hold', 'Huwag i-post'], ['go', 'Ituloy pa rin']], 'hold']] },
+  posting: { name: 'Posting bot', about: 'Siya ang magpo-post sa lahat ng app na nakakabit sa kanya', group: 'Auto post', takes: ['video'], out: 'video', ends: true, fields: [['when', 'Kailan ipo-post?', [['ask', 'Hintayin ang OK ko'], ['now', 'Kusa, kapag pasado']], 'ask']] },
   youtube: { name: 'YouTube', about: 'Ipo-post ang video sa channel mo', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [['privacy', 'Sino ang makakakita?', [['public', 'Lahat'], ['unlisted', 'May link lang'], ['private', 'Ako lang']], 'public'], WHEN] },
   facebook: { name: 'Facebook', about: 'Ipo-post ang video sa Page mo', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [WHEN] },
   instagram: { name: 'Instagram', about: 'Ipo-post ang video bilang Reel', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [WHEN] },
@@ -47,7 +49,7 @@ export const TYPES = {
   night: { name: 'Dagdag sa 24/7', about: 'Nagpapagawa ng iba pang video sa cloud', group: 'Opisina', takes: ['video'], ends: true, office: true, fields: [['topics', 'Mga paksa, isa bawat linya (hanggang 5)', 'text', '']] },
 };
 const LOGO = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
-const ENDS = ['thumb', 'post', 'ads', 'export', 'youtube', 'facebook', 'instagram', 'tiktok', 'claude', 'share', 'schedule', 'comment', 'dm', 'analysis', 'night']; // the order in which they are made
+const ENDS = ['thumb', 'post', 'ads', 'export', 'check', 'posting', 'youtube', 'facebook', 'instagram', 'tiktok', 'claude', 'share', 'schedule', 'comment', 'dm', 'analysis', 'night']; // the order in which they are made
 
 export const newNode = (id, type, x = 0, y = 0, values = {}) => ({
   id, type, x, y, values: { ...Object.fromEntries(TYPES[type].fields.map(([name, , , first]) => [name, first])), ...values },
@@ -60,6 +62,14 @@ export const ancestors = (graph, id) => {
   for (let n = parentOf(graph, id); n && !list.includes(n); n = parentOf(graph, n.id)) list.push(n);
   return list;
 };
+
+// The Export whose video comes to this node, whatever stands between them.
+export const filmNode = (graph, id) => ancestors(graph, id).find((n) => n.type === 'export');
+// Whether this app gets the video without the OK of the owner. A Posting bot before it decides for all of its apps.
+export function goesAlone(graph, node) {
+  if (!TYPES[node.type].posts || !node.values.when) return false;
+  return (ancestors(graph, node.id).find((n) => n.type === 'posting') || node).values.when === 'now';
+}
 
 // Why a wire is not possible; empty when it is.
 export function refusal(graph, from, to) {
@@ -150,8 +160,12 @@ export function planAll({ style = 'auto', shape = 'original', wish = '', caption
   add('thumb', at);
   add('post', at);
   const film = add('export', at);
-  for (const app of apps) add(app, film, { when: look ? 'ask' : 'now' });
-  if (claude) add('claude', film, { where: claude, when: look ? 'ask' : 'now' });
+  if (apps.length || claude) { // the Manager looks at it, the Posting bot sends it
+    const when = look ? 'ask' : 'now';
+    const poster = add('posting', add('check', film), { when });
+    for (const app of apps) add(app, poster, { when });
+    if (claude) add('claude', poster, { where: claude, when });
+  }
   if (short) {
     const clip = add('export', add('shape', add('short', at, { seconds: short }), { shape: '9:16' }));
     for (const app of apps) add(app, clip, { when: 'ask' }); // never two posts by themselves
@@ -200,7 +214,16 @@ export function wholeOffice(graph, skip = []) {
   const last = parentOf(graph, film.id);
   const missing = (type) => !skip.includes(type) && !graph.nodes.some((n) => n.type === type);
   for (const type of ['thumb', 'post', 'ads']) if (missing(type)) add(type, last);
-  for (const [type, values] of [['claude', { where: 'YouTube' }], ['schedule'], ['comment'], ['dm'], ['analysis'], ['night']]) {
+  // The Manager and the Posting bot stand between the video and the apps. Apps that do not all wait, or all go by themselves, stay where they are.
+  const apps = childrenOf(graph, film.id).filter((n) => TYPES[n.type].posts);
+  const alone = apps.filter((n) => goesAlone(graph, n)).length;
+  let poster = film;
+  if (missing('check') && missing('posting') && (!alone || alone === apps.filter((n) => n.values.when).length)) {
+    poster = add('posting', add('check', film), { when: alone ? 'now' : 'ask' });
+    for (const n of apps) connect(graph, poster.id, n.id);
+  } else poster = graph.nodes.find((n) => n.type === 'posting' && filmNode(graph, n.id) === film && n.values.when === 'ask') || film;
+  if (missing('claude')) add('claude', poster.values.when === 'now' ? film : poster, { where: 'YouTube' }); // nothing that was added here posts by itself
+  for (const [type, values] of [ ['schedule'], ['comment'], ['dm'], ['analysis'], ['night']]) {
     const made = missing(type) && add(type, film, values);
     if (made && TYPES[type].office) made.small = true; // folded, so that the rest stays easy to see
   }
@@ -209,9 +232,10 @@ export function wholeOffice(graph, skip = []) {
 }
 const office = (list) => { const graph = chain(list, list.slice(1).map((_, i) => [i + 1, i + 2])); wholeOffice(graph); return graph; };
 export const EXAMPLES = {
+  auto: ['Auto post: edit, check, post', () => planAll({ apps: ['youtube', 'facebook', 'instagram'] })],
   opisina: ['Buong opisina, mula sa ideya', () => office([['idea'], ['script'], ['toon'], ['export']])],
   opisinaVideo: ['Buong opisina, mula sa video ko', () => office([['files'], ['export']])],
-  lahat: ['Upload hanggang auto post', () => planAll({ apps: ['youtube', 'facebook', 'instagram'], claude: 'TikTok' })],
+  lahat: ['Auto post, pati TikTok sa tulong ni Claude', () => planAll({ apps: ['youtube', 'facebook', 'instagram'], claude: 'TikTok' })],
   uso: ['Trend hanggang upload', () => chain([['trend'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export'], ['youtube'], ['facebook'], ['instagram'], ['tiktok']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [8, 9], [8, 10], [8, 11], [8, 12]])],
   ideya: ['Ideya hanggang tapos na video', () => chain([['idea'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
   boses: ['Ideya, may boses ko', () => chain([['idea'], ['script'], ['voice'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [6, 8], [6, 9]])],

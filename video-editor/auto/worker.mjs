@@ -41,14 +41,14 @@ async function runNodes(job, folder) {
   await save(job.plan, 'nodes.json');
   for (const file of job.files) await save(file.url, file.name);
   const { makeNodes } = await import('./nodes.mjs');
-  const exports = await makeNodes(folder, job.files, (step) => box('at', { id: job.id, step }).catch(() => {}), job.brand && await fetchBrand(job.brand, folder));
+  const { exports, held } = await makeNodes(folder, job.files, (step) => box('at', { id: job.id, step }).catch(() => {}), job.brand && await fetchBrand(job.brand, folder));
   const made = await readdir(join(folder, 'out'));
   for (const [name, type] of [['video-2.mp4', 'video/mp4'], ['video-3.mp4', 'video/mp4'], ['video.mp4', 'video/mp4'], ['thumbnail.jpg', 'image/jpeg'], ['post.txt', 'text/plain']]) {
     if (!made.includes(name)) continue;
     const sent = await fetch(job.upload[name], { method: 'PUT', body: await readFile(join(folder, 'out', name)), headers: { 'content-type': type } });
     if (!sent.ok) throw new Error(`Hindi naipadala ang ${name} (${sent.status}).`);
   }
-  return { exports };
+  return { exports, held };
 }
 
 // Returns what the inbox has to know about the end: { note } when there is no video.

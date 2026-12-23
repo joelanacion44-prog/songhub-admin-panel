@@ -1,5 +1,5 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
-import { ancestors, arrange, CHECK, childrenOf, connect, EXAMPLES, isReady, newNode, nextOf as allNext, nodeOf, parentOf, planAll, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, wholeOffice } from './graph.js';
+import { ancestors, arrange, CHECK, childrenOf, connect, EXAMPLES, filmNode, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, parentOf, planAll, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, wholeOffice } from './graph.js';
 import { nextStep, pickVoice, tourOf, wireAll, wireIn } from './guide.js';
 import './crew.js';
 import { icon } from './icons.js';
@@ -175,6 +175,8 @@ let urls = [];
 const linkOf = (blob) => { const url = URL.createObjectURL(blob); urls.push(url); return url; };
 const download = (blob, name, text, link = linkOf) => Object.assign(make('a', text, 'button primary'), { href: link(blob), download: name });
 
+// The finished video that comes to this node.
+const filmOf = (node) => results[filmNode(graph, node.id)?.id];
 function claudeButtons(node) {
   if (results[node.id]?.given) return Object.assign(make('a', 'Nasa pila na ni Claude', 'button'), { href: 'box.html#claude' });
   const go = Object.assign(make('button', 'Ipadala kay Claude', 'primary'), { type: 'button', disabled: Boolean(stop) });
@@ -194,14 +196,14 @@ function claudeButtons(node) {
   return go;
 }
 async function handOver(node, words, onSay, signal) {
-  await handToClaude({ where: node.values.where.trim(), video: results[parentOf(graph, node.id).id].video, ...words, signal, onSay });
+  await handToClaude({ where: node.values.where.trim(), video: filmOf(node).video, ...words, signal, onSay });
   results[node.id] = { given: true, note: 'Nasa pila na ni Claude. Bawat oras siya tumitingin.' };
   await saveResults();
 }
 function postButton(node) {
   if (node.type === 'claude') return claudeButtons(node);
   const { url } = results[node.id] || {};
-  const { video, name } = results[parentOf(graph, node.id).id];
+  const { video, name } = filmOf(node);
   const go = Object.assign(make('button', url ? 'I-post ulit' : `I-post sa ${node.type === 'share' ? 'ibang app' : TYPES[node.type].name}`, url ? '' : 'primary'), { type: 'button' });
   go.addEventListener('click', () => {
     openPublish({ platform: node.type, video, name, ...wordsFor(node), privacy: node.values.privacy, ready: passwordReady, done: (made) => { results[node.id] = { url: made, note: 'Na-post na' }; states.delete(node.id); saveResults(); render(); } });
@@ -227,7 +229,12 @@ function outcome(node) {
     out.push(set);
   }
   if (TYPES[node.type].posts && r.url) out.push(Object.assign(make('a', 'Tingnan ang post', 'button'), { href: r.url, target: '_blank', rel: 'noopener' }));
-  if (TYPES[node.type].posts && results[parentOf(graph, node.id)?.id]?.video) out.push(postButton(node));
+  if (TYPES[node.type].posts && filmOf(node)?.video) out.push(postButton(node));
+  if (node.type === 'posting' && waitingApps(node).length && !stop) {
+    const go = Object.assign(make('button', 'OK, i-post na', 'primary'), { type: 'button' });
+    go.addEventListener('click', () => approve(node));
+    out.push(go);
+  }
   if (r.scenes && node.type === 'script') { const ol = make('ol'); ol.append(...r.scenes.map((s) => make('li', s.say))); out.push(ol); }
   if (node.type === 'live' && !stop) out.push(Object.assign(make('a', 'Buksan sa Live editor', 'button'), { href: 'live.html#huling' }));
   if (r.clips) out.push(Object.assign(make('video'), { src: linkOf(r.clips[0].video), muted: true, loop: true, autoplay: true, playsInline: true }));
@@ -332,7 +339,10 @@ function cardFor(node) {
     inside.append(watch);
   }
   if (node.type === 'toon') inside.append(sample(node));
+  const poster = type.posts && ancestors(graph, node.id).some((n) => n.type === 'posting');
+  if (poster) inside.append(make('p', 'Ang Posting bot ang magsasabi kung kailan.'));
   for (const [name, label, kind] of type.fields) {
+    if (poster && name === 'when') continue;
     if (kind === 'image') { inside.append(logoField(node, name, label)); continue; }
     const field = make(kind === 'text' ? 'textarea' : 'select');
     if (kind === 'text') field.maxLength = name === 'name' ? 40 : name === 'caption' ? 2000 : name === 'niche' ? 200 : 500; else field.append(...kind.map(([value, text]) => new Option(text, value)));
@@ -808,7 +818,7 @@ function showOutcome() {
     }
     const save = download(video, name, 'I-download', keptLink);
     if (buttons.children.length) save.classList.remove('primary');
-    buttons.append(save, phoneButton(video, () => splitPost(post)), ...childrenOf(graph, node.id).filter((n) => TYPES[n.type].posts).flatMap((n) => { const { url } = results[n.id] || {}; if (url) return [Object.assign(make('a', `Tingnan sa ${TYPES[n.type].name}`, 'button'), { href: url, target: '_blank', rel: 'noopener' })]; const go = postButton(n); go.classList.remove('primary'); return [go]; }));
+    buttons.append(save, phoneButton(video, () => splitPost(post)), ...graph.nodes.filter((n) => TYPES[n.type].posts && filmNode(graph, n.id) === node).flatMap((n) => { const { url } = results[n.id] || {}; if (url) return [Object.assign(make('a', `Tingnan sa ${TYPES[n.type].name}`, 'button'), { href: url, target: '_blank', rel: 'noopener' })]; const go = postButton(n); go.classList.remove('primary'); return [go]; }));
     card.append(make('h3', title || 'Video'), Object.assign(make('video'), { src: keptLink(video), controls: true, playsInline: true, preload: 'metadata' }), buttons);
     cards.push(card);
   }
@@ -1082,14 +1092,16 @@ function wordsFor(node) {
   return splitPost(posts.length ? results[posts.reduce((a, b) => (shared(b) > shared(a) ? b : a)).id].post : '');
 }
 // Uploads wait for the owner, unless the node says that it may go by itself.
-async function sendOff(node, signal) {
+async function sendOff(node, signal, sure = false) { // sure: the owner has just said yes
+  const why = !sure && heldBy(node);
+  if (why) return keep(node.id, { note: why });
   if (sessionStorage.getItem('editor-cloud')) return mark(node.id, 'done', node.type === 'claude' ? 'Ang site ang magpapasa kay Claude' : 'Ang site ang magpo-post');
-  if (node.type === 'claude' && node.values.when === 'now') {
+  if (node.type === 'claude' && (sure || goesAlone(graph, node))) {
     mark(node.id, 'now', 'Ipinapadala kay Claude…');
     try { await handOver(node, wordsFor(node), (say, part) => showWork(node.id, say, null, part), signal); return mark(node.id, 'done', results[node.id].note); } catch (error) { if (signal.aborted) throw error; return mark(node.id, 'bad', error.message); }
   }
-  const film = results[parentOf(graph, node.id).id];
-  if (node.values.when !== 'now') return keep(node.id, { note: `Handa na. Panoorin muna, tapos pindutin ang ${node.type === 'claude' ? 'Ipadala kay Claude' : 'I-post'}.` });
+  const film = filmOf(node);
+  if (!sure && !goesAlone(graph, node)) return keep(node.id, { note: `Handa na. Panoorin muna, tapos pindutin ang ${node.type === 'claude' ? 'Ipadala kay Claude' : 'I-post'}.` });
   mark(node.id, 'now', 'Ipino-post…');
   try {
     const words = wordsFor(node);
@@ -1101,6 +1113,69 @@ async function sendOff(node, signal) {
     await keep(node.id, { note: '' }); // the video itself is finished, so the rest goes on
     return mark(node.id, 'bad', error.message);
   }
+}
+
+/* ---------- the Manager looks at the video, the Posting bot sends it ---------- */
+
+// Before the export: corrects what the checker of the editor calls a mistake, and tells what is left.
+async function lookOver(bench, silent, say) {
+  say('Tinitingnan ng Manager…');
+  try {
+    const { correct, review } = await import('./check.js');
+    const { faults } = await review(bench.ed, silent);
+    const fixed = correct(faults.filter((f) => f.bad && !f.ask)).map((f) => f.text);
+    if (fixed.length) await bench.saved();
+    const left = fixed.length ? (await review(bench.ed, silent)).faults : faults;
+    return { fixed, bad: left.filter((f) => f.bad).map((f) => f.text), tips: left.filter((f) => !f.bad).map((f) => f.text) };
+  } catch (error) { console.warn(error); return { fixed: [], bad: [], tips: ['Hindi natingnan ang loob ng edit'] }; }
+}
+const lengthOf = (blob) => new Promise((resolve) => {
+  const video = Object.assign(document.createElement('video'), { muted: true, preload: 'auto', src: URL.createObjectURL(blob) });
+  const end = (seconds) => { clearTimeout(timer); URL.revokeObjectURL(video.src); video.removeAttribute('src'); resolve(seconds); };
+  const timer = setTimeout(() => end(0), 15000);
+  video.addEventListener('loadeddata', () => end(video.videoWidth ? (Number.isFinite(video.duration) ? video.duration : 1) : 0), { once: true });
+  video.addEventListener('error', () => end(0), { once: true });
+});
+async function managerCheck(node) {
+  mark(node.id, 'now', 'Tinitingnan ang tapos na video…');
+  const film = filmOf(node);
+  const { fixed = [], bad = [], tips = [] } = film.looked || {};
+  const wrong = [...bad];
+  const seconds = await lengthOf(film.video);
+  if (!seconds) wrong.unshift('Hindi mabuksan ang video');
+  else if (seconds < 1) wrong.unshift('Wala pang isang segundo ang video');
+  const { title } = wordsFor(node);
+  const apps = graph.nodes.filter((n) => TYPES[n.type].posts && ancestors(graph, n.id).includes(node));
+  if (!title && apps.some((n) => goesAlone(graph, n))) wrong.push('Walang title ang post. Isulat ang caption sa Video ko, o ikabit ang Title at hashtags');
+  const held = wrong.length > 0 && node.values.how === 'hold';
+  const parts = [['May mali pa', wrong], ['Inayos ng Manager', fixed], ['Payo lang', tips], ['Tiningnan', [seconds >= 1 && `Bumubukas ang video, ${Math.round(seconds)} segundo`, title && `Title: ${title}`].filter(Boolean)]].filter(([, list]) => list.length).map(([name, list]) => ({ title: name, text: list.join('\n') }));
+  await keep(node.id, { parts, held, note: held ? `Hindi muna ipo-post: ${wrong[0]}` : wrong.length ? `Itinuloy kahit may mali: ${wrong[0]}` : `Pasado${fixed.length ? `, ${fixed.length} ang inayos` : ''}` });
+  if (held) mark(node.id, 'bad', results[node.id].note);
+}
+// Why this node has to wait for the owner, or nothing.
+const heldBy = (node) => (ancestors(graph, node.id).some((n) => results[n.id]?.held) ? 'Hinihintay ka: may nakitang mali ang Manager check. Panoorin muna, tapos ikaw ang mag-post.' : '');
+const appsOf = (node) => graph.nodes.filter((n) => TYPES[n.type].posts && ancestors(graph, n.id).includes(node));
+// Those that can be posted from here with one press; the others open their own app.
+const waitingApps = (node) => (filmOf(node)?.video ? appsOf(node).filter((n) => n.values.when && !results[n.id]?.url && !results[n.id]?.given) : []);
+async function postingBot(node) {
+  const names = appsOf(node).map((n) => TYPES[n.type].name).join(', ');
+  const why = heldBy(node);
+  return keep(node.id, { note: why || (!names ? 'Walang nakakabit na app. Ikabit ang YouTube, Facebook o iba pa.' : node.values.when === 'now' ? `Ipo-post sa ${names}` : `Handa na para sa ${names}. Panoorin muna, tapos pindutin ang OK.`) });
+}
+async function approve(node) {
+  const list = waitingApps(node);
+  if (!free() || !confirm(`I-post na ang video sa ${list.map((n) => (n.type === 'claude' ? `${n.values.where} (kay Claude)` : TYPES[n.type].name)).join(', ')}?`) || !await passwordReady()) return;
+  const control = new AbortController();
+  stop = () => control.abort();
+  render();
+  try { for (const n of list) await sendOff(n, control.signal, true); } catch (error) { if (!control.signal.aborted) console.warn(error); }
+  stop = null;
+  teller.end('');
+  for (const [id, state] of states) if (state.kind === 'now') states.set(id, { kind: '', say: '' });
+  const left = waitingApps(node);
+  if (!left.length) await keep(node.id, { note: 'Naipadala na sa lahat' });
+  render();
+  status(left.length ? `Hindi natuloy ang ${left.map((n) => TYPES[n.type].name).join(', ')}. Nasa node ang dahilan.` : 'Naipadala na sa lahat ng app.', left.length > 0);
 }
 
 /* ---------- the bots of the office that work around the video ---------- */
@@ -1152,7 +1227,7 @@ const AFTER = {
     let at = soon(Number(day), Number(hour));
     if (at <= Date.now()) at = soon(Number(day) + 1, Number(hour));
     const platforms = app === 'all' ? ['tiktok', 'facebook'] : [app];
-    const name = title || results[parentOf(graph, node.id).id].name;
+    const name = title || filmOf(node).name;
     addPost({ title: name, text: [name, text].filter(Boolean).join('\n\n'), platforms, at });
     const when = new Date(at).toLocaleString('fil-PH', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     return { parts: [{ title: when, text: `${name}\n${platforms.map((id) => PLATFORMS.find((p) => p.id === id).name).join(', ')}` }], note: `Nasa kalendaryo na: ${when}. Paalala ito, ikaw ang magpo-post` };
@@ -1265,6 +1340,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         mark(node.id, 'now', 'Ginagawa…');
         if (['broll', 'sfx'].includes(node.type)) return deskWork(node, bench, signal);
         if (node.type === 'ads') return writeAds(node, bench, signal);
+        const looked = node.type === 'export' && graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node) && await lookOver(bench, silent, (say) => showWork(node.id, say));
         let out;
         try { out = await (node.type === 'revise' ? patient(node, signal, () => { bench.fresh(); return bench.revise(node.values); }, (ms) => { bench.fresh(); const end = Date.now() + ms; return bench.until(() => Date.now() > end); }) : bench[node.type](node.values)); } catch (error) {
           // Without a title or thumbnail there is still a video. After a limit the cloud tries the whole graph again.
@@ -1277,7 +1353,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
           return mark(node.id, 'bad', error instanceof TypeError ? 'Hindi maabot ang server. I-check ang internet.' : error.message);
         }
         const note = bench.simple() && ['effects', 'post', 'thumb'].includes(node.type) ? 'Simple muna dahil ubos ang libreng AI' : '';
-        if (node.type === 'export') return keep(node.id, out);
+        if (node.type === 'export') return keep(node.id, { ...out, ...(looked && { looked }) });
         if (node.type === 'thumb') return keep(node.id, { picture: out, note });
         if (node.type === 'post') return keep(node.id, { post: out, note });
         if (node.type === 'captions' && bench.silent()) { silent = true; return mark(node.id, 'done', 'Walang nagsasalita, kaya walang captions'); }
@@ -1366,7 +1442,7 @@ function openCloud() {
   const list = cloudFiles();
   $('cloudFiles').hidden = !list.length;
   $('cloudFiles').textContent = `Ipapadala rin ang ${list.length} video (${Math.ceil(list.reduce((sum, { file }) => sum + file.size, 0) / 1048576)} MB). Mas mabuti kung naka-Wi-Fi.`;
-  const own = ready.filter((n) => n.values.when === 'now').map((n) => TYPES[n.type].name);
+  const own = ready.filter((n) => goesAlone(graph, n)).map((n) => TYPES[n.type].name);
   $('cloudNote').textContent = own.length ? `Kusang ipo-post sa ${own.join(', ')} kapag natapos, kung nakakonekta ang account sa Settings.` : '';
   $('cloudNote').classList.remove('bad');
   $('cloudPart').hidden = $('cloudOpen').hidden = true;
@@ -1430,7 +1506,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   const ready = graph.nodes.filter((n) => isReady(graph, n));
   const why = whyNot(ready);
   if (why) return status(why, true);
-  const own = ready.filter((n) => n.values.when === 'now').map((n) => TYPES[n.type].name);
+  const own = ready.filter((n) => goesAlone(graph, n)).map((n) => TYPES[n.type].name);
   if (own.length && !sure && !sessionStorage.getItem('editor-cloud') && !confirm(`Kusang ipo-post ang video sa ${own.join(', ')} kapag natapos, nang hindi mo muna napapanood. Ituloy?`)) return undefined;
   if (await store.read('project').then((p) => p?.clips?.length, () => 0) && !await makeRoom()) return undefined;
   if (!await passwordReady()) return undefined;
@@ -1459,9 +1535,11 @@ async function start(sure = false) { // sure: the owner has just chosen where it
       if (ends.length || lines.length) await editFrom(n, control.signal);
       for (const bots of childrenOf(graph, n.id)) if (bots.type === 'live') { const live = await goLive(bots, control.signal); if (childrenOf(graph, bots.id).length) await editFrom(bots, control.signal, live); }
     }
-    for (const n of ready) if (TYPES[n.type].posts && results[parentOf(graph, n.id).id]?.video) await sendOff(n, control.signal);
+    for (const n of ready) if (n.type === 'check' && filmOf(n)?.video) await managerCheck(n);
+    for (const n of ready) if (n.type === 'posting' && filmOf(n)?.video) await postingBot(n);
+    for (const n of ready) if (TYPES[n.type].posts && filmOf(n)?.video) await sendOff(n, control.signal);
     const run = {}; // comments and chats are looked at once
-    for (const n of ready) if (TYPES[n.type].office && results[parentOf(graph, n.id).id]?.video) await afterWork(n, control.signal, run);
+    for (const n of ready) if (TYPES[n.type].office && filmOf(n)?.video) await afterWork(n, control.signal, run);
   } catch (error) {
     if (!control.signal.aborted) console.warn(error);
     problem = control.signal.aborted ? 'Itinigil.' : error.message;
@@ -1479,6 +1557,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   if (!problem && film) { goTo(film.id); showOutcome(); }
   if (!problem) { lastSaid = step.text; sayAloud(sent.length ? 'Tapos na ang video at na-post na.' : 'Tapos na ang video. Panoorin muna bago i-post.'); }
   const missed = !problem && [...states].flatMap(([id, state]) => (state.kind === 'bad' ? [TYPES[graph.nodes.find((n) => n.id === id)?.type]?.name] : [])).filter(Boolean);
+  if (!problem && graph.nodes.some((n) => results[n.id]?.held)) return status('Tapos na ang video, pero hindi muna ipinost: may nakita ang Manager check. Nasa node ang dahilan.', true);
   if (missed?.length) return status(`Tapos na ang video, pero hindi natuloy ang ${missed.join(', ')}. Nasa node ang dahilan.`, true);
   return status(problem || (sent.length ? `Tapos na, at na-post na sa ${sent.join(', ')}.` : 'Tapos na ang lahat ng node. Panoorin muna ang video bago i-post.'), Boolean(problem));
 }
@@ -1500,7 +1579,7 @@ if (interrupted) await returnStory(interrupted); // the page was closed in the m
 let saved = null;
 try { saved = readGraph(JSON.parse(localStorage.getItem(KEY))); } catch { /* nothing usable saved */ }
 results = await store.read('nodes').catch(() => null) || {};
-graph = saved || mine(EXAMPLES.ideya[1]());
+graph = saved || mine(EXAMPLES.auto[1]());
 await document.fonts.ready;
 if (!saved || saved.wide !== isWide()) tidy();
 else { render(); fit(graph.wide ? 0.6 : 0.8); }

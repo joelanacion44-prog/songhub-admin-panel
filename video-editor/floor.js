@@ -1,44 +1,52 @@
-// The office: one picture in pixels (art/px-office.webp), with a button on every robot. It only shows what is really happening:
-// office.js says who is working, who has a task and who is done. The robots with a desk are part of the picture; the others stand in it.
-// Nothing here moves by itself while somebody works, so that the computer has its hands free for the video.
+// The office: a building of four floors in pixels, with a button on every robot. It only shows what is really happening:
+// office.js says who is working, who has a task and who is done. The robots are part of the pictures (art/px-floor-<n>.webp).
+// Nothing here moves by itself, so that the computer has its hands free for the video.
 import { toneOf } from './crew.js';
 
-const [WIDE, HIGH] = [941, 1672]; // the size of the picture; all places are in its pixels
-const DRAWN = { // bot -> [left, top, width, height] of the robot in the picture
-  admin: [240, 246, 110, 120], comment: [596, 258, 108, 110], manager: [778, 272, 100, 112], editor: [340, 600, 108, 122], sfx: [798, 616, 110, 114],
-  edit: [546, 728, 108, 120], gen: [158, 790, 114, 138], research: [297, 915, 118, 146], caption: [682, 840, 104, 118], translate: [789, 822, 104, 118],
-  it: [143, 1336, 150, 156], analysis: [466, 1292, 114, 134], dm: [637, 1294, 114, 136],
-};
-const STANDING = { // bot -> [middle, feet, where it walks to when there is nothing to do]
-  seo: [118, 458], posting: [500, 474, 44, -12], schedule: [556, 706, -52, -8], revise: [322, 884], export: [446, 1034], broll: [172, 1122, 52, 10],
-  music: [488, 1254, -14, -76], repurpose: [420, 1606, 0, 34], ads: [566, 1636, 44, -4], security: [212, 1630, 72, -22], night: [852, 1494],
-};
-const [TALL, SLIM] = [144, 118]; // a standing robot
+const WIDE = 941; // of every picture; all places are in its pixels
+const FLOORS = [ // from the top; seats: bot -> [left, top, width, height] of the robot in the picture
+  { n: 4, name: 'Control room', high: 520, seats: { revise: [57, 276, 104, 106], export: [235, 258, 108, 112], night: [595, 246, 104, 116] } },
+  { n: 3, name: 'Tambayan at server', high: 592, seats: { research: [189, 218, 114, 136], broll: [361, 212, 112, 136], security: [650, 256, 150, 156] } },
+  { n: 2, name: 'Posting studio', high: 632, seats: { posting: [493, 160, 108, 122], music: [33, 176, 110, 116], ads: [669, 350, 114, 140], schedule: [287, 286, 108, 122], seo: [155, 400, 104, 116], repurpose: [45, 382, 106, 120] } },
+  { n: 1, name: 'Editing at admin', high: 1672, seats: {
+    admin: [240, 246, 110, 120], comment: [596, 258, 108, 110], manager: [778, 272, 100, 112], editor: [340, 600, 108, 122], sfx: [798, 616, 110, 114], edit: [546, 728, 108, 120],
+    gen: [158, 790, 114, 138], caption: [682, 840, 104, 118], translate: [789, 822, 104, 118], it: [143, 1336, 150, 156], analysis: [466, 1292, 114, 134], dm: [637, 1294, 114, 136],
+  } },
+];
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 // host: the bot that speaks to everybody, by way of the second one of chiefs. All are [id, name, job].
 export function createOffice(root, host, chiefs, bots, pick) {
   const seats = new Map();
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
-  const scene = Object.assign(document.createElement('div'), { className: 'pixels', innerHTML: '<img src="art/px-office.webp" width="941" height="1672" alt="" decoding="async">' });
-  for (const [id, title, job] of [host, ...chiefs, ...bots]) {
-    const stands = STANDING[id];
-    const [x, y, w, h] = DRAWN[id] || [stands[0] - SLIM / 2, stands[1] - TALL, SLIM, TALL];
-    const seat = Object.assign(document.createElement('button'), { type: 'button', className: 'seat', innerHTML: `${stands ? `<img class="figure" src="art/px-${id}.webp" width="118" height="144" alt="" decoding="async">` : ''}<canvas hidden></canvas><svg class="mark" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 0h16v5h-3v3h-3v4H6V8H3V5H0z" fill="#0d0a1f"/><path d="M2 2h12v1.500h-3v3H9V10H7V6.500H5v-3H2z" fill="var(--sign)"/></svg><span class="bubble"></span><span class="plate"><strong></strong><small></small></span>` });
-    seat.dataset.id = id;
-    Object.assign(seat.style, { left: `${x / WIDE * 100}%`, top: `${y / HIGH * 100}%`, width: `${w / WIDE * 100}%`, height: `${h / HIGH * 100}%`, zIndex: Math.round(y + h) });
-    seat.style.setProperty('--tone', toneOf(id));
-    seat.querySelector('strong').textContent = title;
-    seat.addEventListener('click', () => pick(id));
-    seats.set(id, { seat, title, job, step: stands?.length > 2 && [stands[2] / w * 100, stands[3] / h * 100], line: seat.querySelector('small'), screen: seat.querySelector('canvas'), say: seat.querySelector('.bubble'), state: null, words: '', speech: '' });
-    scene.append(seat);
-  }
+  const people = new Map([host, ...chiefs, ...bots].map((p) => [p[0], p]));
+  const scene = Object.assign(document.createElement('div'), { className: 'floors' });
+  const lift = Object.assign(document.createElement('nav'), { className: 'lift' });
+  lift.setAttribute('aria-label', 'Mga palapag');
+  const levels = FLOORS.map(({ n, name, high, seats: places }) => {
+    const level = Object.assign(document.createElement('div'), { className: 'pixels', innerHTML: `<img src="art/px-floor-${n}.webp" width="${WIDE}" height="${high}" alt="" decoding="async" loading="lazy"><p class="level"><b>${n}F</b> ${name}</p>` });
+    for (const [id, [x, y, w, h]] of Object.entries(places)) {
+      const [, title, job] = people.get(id);
+      const seat = Object.assign(document.createElement('button'), { type: 'button', className: 'seat', innerHTML: '<canvas hidden></canvas><svg class="mark" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 0h16v5h-3v3h-3v4H6V8H3V5H0z" fill="#0d0a1f"/><path d="M2 2h12v1.500h-3v3H9V10H7V6.500H5v-3H2z" fill="var(--sign)"/></svg><span class="bubble" aria-hidden="true"></span>' });
+      seat.dataset.id = id;
+      Object.assign(seat.style, { left: `${x / WIDE * 100}%`, top: `${y / high * 100}%`, width: `${w / WIDE * 100}%`, height: `${h / high * 100}%`, zIndex: y + h });
+      seat.style.setProperty('--tone', toneOf(id));
+      seat.addEventListener('click', () => pick(id));
+      seats.set(id, { seat, title, job, screen: seat.querySelector('canvas'), say: seat.querySelector('.bubble'), state: null, words: '', speech: '' });
+      level.append(seat);
+    }
+    const go = Object.assign(document.createElement('button'), { type: 'button', textContent: `${n}F` });
+    go.addEventListener('click', () => level.scrollIntoView({ block: 'start', behavior: calm.matches || working() ? 'auto' : 'smooth' }));
+    lift.append(go);
+    scene.append(level);
+    return { n, name, go, ids: Object.keys(places) };
+  });
+  root.before(lift);
   root.replaceChildren(scene);
   // A phone shows a part of the picture; it starts in the middle.
   requestAnimationFrame(() => { root.scrollLeft = (scene.offsetWidth - root.clientWidth) / 2; });
 
   const LABEL = { working: 'gumagawa', todo: 'may gawain', ready: 'may natapos', alert: 'kailangan ka' };
-  const LINES = { working: 'Gumagawa…', todo: 'May gawain', ready: 'Tapos na', alert: 'Kailangan ka rito' };
   const working = () => [...seats.values()].some((s) => s.state === 'working');
   const quiet = (s) => { s.say.textContent = s.speech || (s.state === 'alert' ? s.words : ''); };
   function set(id, state = '', words = '') {
@@ -47,30 +55,22 @@ export function createOffice(root, host, chiefs, bots, pick) {
     s.state = state;
     s.words = words;
     s.seat.className = `seat ${state}`;
-    if (state === 'working') s.seat.style.translate = ''; // back to its place
     quiet(s);
-    s.line.textContent = (state === 'ready' ? '' : words) || LINES[state] || '';
     if (state !== 'working') s.screen.hidden = true;
-    s.seat.title = words || s.job;
+    s.seat.title = `${s.title}: ${words || s.job}`;
     s.seat.setAttribute('aria-label', [s.title, LABEL[state], words || s.job].filter(Boolean).join(', '));
     root.classList.toggle('busy', working());
+    for (const { n, name, go, ids } of levels) {
+      const at = ids.filter((i) => seats.get(i).state === 'working').length;
+      go.classList.toggle('busy', at > 0);
+      go.setAttribute('aria-label', `${n}F, ${name}${at ? `, ${at} gumagawa` : ''}`);
+    }
   }
 
   for (const id of seats.keys()) set(id);
 
-  // Now and then somebody without work takes a few steps.
-  const walkers = [...seats.values()].filter((s) => s.step);
   let near = false;
   new IntersectionObserver(([e]) => { near = e.isIntersecting; }).observe(root);
-  setInterval(() => {
-    if (!near || document.hidden || calm.matches || working()) return;
-    const s = walkers[Math.floor(Math.random() * walkers.length)];
-    const out = !s.seat.style.translate;
-    s.seat.style.translate = out ? s.step.map((n) => `${n}%`).join(' ') : '';
-    s.seat.classList.toggle('left', s.step[0] < 0 === out);
-    s.seat.classList.add('walking');
-    setTimeout(() => s.seat.classList.remove('walking'), 1600);
-  }, 4000);
 
   async function speak(s, text, ms) {
     s.speech = text;

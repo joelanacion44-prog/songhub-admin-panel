@@ -3,7 +3,7 @@
 import { del, get, issueSignedToken, list, presignUrl, put } from '@vercel/blob';
 import { randomBytes } from 'node:crypto';
 import { MOOD_NAMES } from '../music.js';
-import { readGraph, splitPost, TYPES } from '../graph.js';
+import { ancestors, filmNode, goesAlone, readGraph, splitPost, TYPES } from '../graph.js';
 import { LOOKS } from '../plan.js';
 import { SHORT_LENGTHS } from '../shorts.js';
 import { again, drop, give, given, report, rewrite, rules, take } from './_claude.js';
@@ -73,12 +73,18 @@ const kindOf = (name) => name.match(/\.(mp4|mov|webm|m4v|mkv)$/i)?.[1].toLowerCa
 const postName = (platform, file) => `${platform}${file.match(/-\d/)?.[0] || ''}`;
 const read = async (path) => { const found = await get(path, { access: 'private' }); return found?.stream ? new Response(found.stream).text() : ''; };
 // The graph of a job says where its videos have to go by themselves. exports: the ids of the export nodes in the order of the videos.
-async function postAll(job, exports) {
+// held: the Manager check nodes that found something wrong; what comes after them waits for the owner.
+async function postAll(job, exports, held) {
   const { graph } = JSON.parse(await read(job.in.path) || '{}');
-  const own = readGraph(graph)?.nodes.filter((n) => TYPES[n.type].posts && n.values.when === 'now') || [];
+  const plan = readGraph(graph);
+  const all = plan?.nodes.filter((n) => goesAlone(plan, n)) || [];
+  const waits = (n) => ancestors(plan, n.id).some((a) => held.includes(a.id));
+  const placeOf = (n) => exports.indexOf(filmNode(plan, n.id)?.id);
+  for (const node of all.filter((n) => DIRECT.includes(n.type) && waits(n) && placeOf(n) >= 0)) await mark(job.id, `missed-${postName(node.type, placeOf(node) ? `video-${placeOf(node) + 1}.mp4` : 'video.mp4')}`);
+  const own = all.filter((n) => !waits(n));
   const nodes = own.filter((n) => DIRECT.includes(n.type));
   for (const node of own.filter((n) => n.type === 'claude')) {
-    const at = exports.indexOf(graph.wires.find((w) => w.to === node.id)?.from);
+    const at = placeOf(node);
     const file = at > 0 ? `video-${at + 1}.mp4` : 'video.mp4';
     if (at < 0 || !job.out.some((o) => o.name === file)) continue;
     const { title, text } = splitPost(await read(`job/${job.id}/out/post.txt`));
@@ -87,7 +93,7 @@ async function postAll(job, exports) {
   if (!nodes.length) return;
   const words = splitPost(await read(`job/${job.id}/out/post.txt`));
   await Promise.all(nodes.map(async (node) => {
-    const at = exports.indexOf(graph.wires.find((w) => w.to === node.id)?.from);
+    const at = placeOf(node);
     const file = at > 0 ? `video-${at + 1}.mp4` : 'video.mp4';
     const name = postName(node.type, file);
     if (at < 0 || job.posted.includes(name) || !job.out.some((o) => o.name === file)) return;
@@ -230,7 +236,7 @@ const actions = {
   async brandDrop() { await forgetBrand(); return Response.json({}); },
 
   // Worker: reports the end. The sent copy is deleted, because the original is on the phone and space is limited.
-  async finish({ id, note, exports = [] }) {
+  async finish({ id, note, exports = [], held = [] }) {
     const job = ID.test(id) && (await jobs()).find((j) => j.id === id);
     if (!job) return fail(404, 'Wala na ang video na ito.');
     if (note !== undefined) {
@@ -241,7 +247,7 @@ const actions = {
     }
     if (!job.out.some((o) => o.name === 'video.mp4')) return fail(409, 'Wala pa ang tapos na video.');
     await mark(id, 'done');
-    if (id.endsWith('-nodes') && !job.done && Array.isArray(exports)) await postAll(job, exports).catch((error) => console.error('Posting', error));
+    if (id.endsWith('-nodes') && !job.done && Array.isArray(exports)) await postAll(job, exports, Array.isArray(held) ? held : []).catch((error) => console.error('Posting', error));
     const sent = id.endsWith('-nodes') ? job.parts : [job.in].filter(Boolean); // a graph is small and keeps the name in the list
     if (sent.length) await del(sent.map((f) => f.path));
     return Response.json({});

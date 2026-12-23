@@ -89,6 +89,7 @@
         <p id="runSay" role="status"></p>
         <label>Pagkatapos <select id="handHow"><option value="ask">Ipakita muna, tapos kay Claude</option><option value="now">Kusang ipasa kay Claude</option><option value="">Huwag ipasa kay Claude</option></select></label>
         <label>I-post sa <select id="handWhere"><option>YouTube</option><option>TikTok</option><option>Facebook</option><option>Instagram</option><option>LinkedIn</option></select></label>
+        <div class="pair"><button id="openGen" type="button">Gumawa ng AI video</button><a class="button" id="toNodes" href="nodes.html">Auto post sa Nodes</a></div>
         <div id="handBox" hidden>
           <label>Title ng video <input id="handTitle" maxlength="100" autocomplete="off"></label>
           <button id="handWatch" type="button">Panoorin</button>
@@ -96,14 +97,31 @@
         </div>
       </div>
       <div id="stage">
-      <div id="floor"></div>
+      <div class="tower"><div id="floor"></div></div>
       <div class="bench">
-      <div id="screen">
+      <div id="notice" hidden><strong>Announcement</strong><p id="noticeText"></p><small id="noticeTime"></small><button id="noticeClear" type="button">Alisin</button></div>
+    <section id="logbook" aria-labelledby="logTitle">
+      <h2 id="logTitle">Bot log</h2>
+      <dl><div><dt>Natapos ngayon</dt><dd id="logDone">0</dd></div><div><dt>May problema</dt><dd id="logBad">0</dd></div><div><dt>Oras ng trabaho</dt><dd id="logTime">0</dd></div></dl>
+      <div class="sift">
+        <label>Bot <select id="logBot"><option value="">Lahat ng bot</option></select></label>
+        <label>Kalagayan <select id="logState"><option value="">Lahat</option><option value="now">Gumagawa o nakapila</option><option value="done">Tapos</option><option value="bad">May problema</option><option value="stop">Itinigil</option></select></label>
+        <label>Hanapin <input id="logFind" type="search" maxlength="80" placeholder="Hal. captions"></label>
+      </div>
+      <div id="logList"></div>
+      <button id="logMore" type="button" hidden>Ipakita pa</button>
+      <div class="actions"><button id="logSave" type="button">I-download ang log</button><button id="logClear" class="quiet" type="button">Burahin ang log</button></div>
+  <p class="hint">Kasama rito ang ginawa sa Nodes at Live editor sa browser na ito, at ang mga video sa 24/7. Huling 300 gawain ang itinatago.</p>
+    </section>
+      </div>
+      </div>
+      <p class="hint">Pindutin ang isang bot para maka-chat siya. Magpadala ng video o larawan at sabihin ang babaguhin. May dilaw na palaso at maliit na screen ang bot na gumagawa.</p>
+      <div id="screen" hidden>
+        <button id="screenClose" class="quiet" type="button">Isara</button>
         <div id="screenStart">
           <h4>Mag-upload ng video</h4>
           <p>Ang Video Editor bot ang mag-e-edit. Ang Export bot ang maghahanda ng tapos na file.</p>
           <button id="pickVideo" class="primary" type="button">Pumili ng video</button>
-          <button id="openGen" type="button">Gumawa ng AI video</button>
         </div>
         <div id="screenPlan" hidden>
           <h4 id="videoName"></h4>
@@ -196,17 +214,6 @@
         <p id="screenError" role="alert" hidden></p>
         <input id="videoFile" type="file" accept="video/*,image/*" multiple hidden>
       </div>
-      <section id="board" aria-labelledby="boardTitle">
-        <div id="notice" hidden><strong>Announcement</strong><p id="noticeText"></p><small id="noticeTime"></small><button id="noticeClear" type="button">Alisin</button></div>
-        <h4 id="boardTitle">Ginagawa ngayon</h4>
-        <ul id="boardNow"></ul>
-        <h4 id="boardLast">Huling natapos</h4>
-        <ul id="boardDone"></ul>
-        <button id="boardLog" type="button">Buong bot log</button>
-      </section>
-      </div>
-      </div>
-      <p class="hint">Pindutin ang isang bot para bigyan ng gawain o makita ang gawa niya. May dilaw na palaso at maliit na screen ang bot na gumagawa. Sa phone, i-swipe pakaliwa o pakanan para makita ang buong opisina.</p>
     </section>
     <section class="inner" id="planPart">
       <div id="planInfo" hidden>
@@ -215,19 +222,6 @@
         <button id="runPlan" class="primary" type="button">Ipagawa ang plano</button>
         <p class="hint">Ang mga bot na pang-edit ay kikilos sa video na nakabukas. Ang mga bagong video ay gagawin sa cloud. Walang ipo-post o babayaran nang kusa.</p>
       </div>
-    </section>
-    <section class="inner" id="logbook" aria-labelledby="logTitle">
-      <h2 id="logTitle">Bot log</h2>
-      <dl><div><dt>Natapos ngayon</dt><dd id="logDone">0</dd></div><div><dt>May problema</dt><dd id="logBad">0</dd></div><div><dt>Oras ng trabaho</dt><dd id="logTime">0</dd></div></dl>
-      <div class="sift">
-        <label>Bot <select id="logBot"><option value="">Lahat ng bot</option></select></label>
-        <label>Kalagayan <select id="logState"><option value="">Lahat</option><option value="now">Gumagawa o nakapila</option><option value="done">Tapos</option><option value="bad">May problema</option><option value="stop">Itinigil</option></select></label>
-        <label>Hanapin <input id="logFind" type="search" maxlength="80" placeholder="Hal. captions"></label>
-      </div>
-      <div id="logList"></div>
-      <button id="logMore" type="button" hidden>Ipakita pa</button>
-      <div class="actions"><button id="logSave" type="button">I-download ang log</button><button id="logClear" class="quiet" type="button">Burahin ang log</button></div>
-      <p class="hint">Kasama rito ang ginawa sa Nodes at Live editor sa browser na ito, at ang mga video sa 24/7. Huling 300 gawain ang itinatago.</p>
     </section>
     <section class="inner">
       <details>
@@ -263,24 +257,34 @@
         <button id="deskClose" type="button">Isara</button>
       </div>
       <p id="deskWarn" class="hint"></p>
-      <label><span id="deskLabel"></span> <textarea id="deskInput" rows="5" maxlength="4000"></textarea></label>
-      <label id="deskVideo" class="check"><input id="useVideo" type="checkbox"> Gamitin ang captions ng video ko</label>
-      <button id="deskRun" class="primary" type="button">Gawin</button>
-      <button id="deskShort" type="button" hidden>Gumawa ng short clip mula sa video ko</button>
-      <a id="deskEditor" class="button" hidden>Buksan sa Editor</a>
-      <p id="deskStatus" role="status"></p>
-      <details id="claude">
-        <summary>Ipagawa kay Claude, ChatGPT o Gemini nang libre</summary>
-        <ol>
-          <li>Buksan si Claude, ang ChatGPT o ang Gemini at ipadala ang utos doon.</li>
-          <li>Kopyahin ang sagot, bumalik dito at i-paste sa ibaba.</li>
-        </ol>
-        <div class="actions"><button id="claudeOpen" type="button" data-chat="Claude">Buksan si Claude</button><button id="chatgptOpen" type="button" data-chat="ChatGPT">Buksan ang ChatGPT</button><button id="geminiOpen" type="button" data-chat="Gemini">Buksan ang Gemini</button></div>
-        <label>Sagot ng AI <textarea id="claudeAnswer" rows="4" maxlength="20000"></textarea></label>
-        <button id="claudeSave" type="button">I-save ang sagot</button>
+      <details id="deskMore">
+        <summary>Iba pang magagawa</summary>
+        <label id="deskVideo" class="check"><input id="useVideo" type="checkbox"> Gamitin ang captions ng video ko</label>
+        <button id="deskShort" type="button" hidden>Gumawa ng short clip mula sa video ko</button>
+        <button id="deskScreen" type="button" hidden></button>
+        <a id="deskEditor" class="button" hidden>Buksan sa Editor</a>
+        <details id="claude">
+          <summary>Ipagawa kay Claude, ChatGPT o Gemini nang libre</summary>
+          <ol>
+            <li>Buksan si Claude, ang ChatGPT o ang Gemini at ipadala ang utos doon.</li>
+            <li>Kopyahin ang sagot, bumalik dito at i-paste sa ibaba.</li>
+          </ol>
+          <div class="actions"><button id="claudeOpen" type="button" data-chat="Claude">Buksan si Claude</button><button id="chatgptOpen" type="button" data-chat="ChatGPT">Buksan ang ChatGPT</button><button id="geminiOpen" type="button" data-chat="Gemini">Buksan ang Gemini</button></div>
+          <label>Sagot ng AI <textarea id="claudeAnswer" rows="4" maxlength="20000"></textarea></label>
+          <button id="claudeSave" type="button">I-save ang sagot</button>
+        </details>
+        <button id="deskAll" class="quiet" type="button">Mga ginawa niya sa bot log</button>
+        <button id="deskWipe" class="quiet" type="button">Burahin ang usapan</button>
       </details>
-      <div id="deskParts"></div>
-      <section id="deskLog" hidden><h3>Huling ginawa niya</h3><ol></ol><button id="deskAll" class="quiet" type="button">Tingnan lahat sa bot log</button></section>
+      <ol id="deskTalk" aria-label="Usapan" aria-live="polite"></ol>
+      <div class="desk-write">
+        <p id="deskStatus" role="status"></p>
+        <p id="deskFileRow" hidden><span id="deskFileName"></span><button id="deskFileOff" class="quiet" type="button">Alisin</button></p>
+        <label for="deskInput" id="deskLabel"></label>
+        <textarea id="deskInput" rows="2" maxlength="4000"></textarea>
+        <div class="desk-keys"><button id="deskAttach" type="button">Video o larawan</button><button id="deskRun" class="primary" type="button">Ipadala</button></div>
+        <input id="deskFile" type="file" accept="video/*,image/*" hidden>
+      </div>
     </dialog>
     <dialog id="sceneDialog" aria-labelledby="sceneTitle">
       <form id="sceneForm">
