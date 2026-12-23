@@ -515,11 +515,14 @@ function showPose(clip) {
 }
 
 // Every timeline edit goes through here, so captions always follow the footage.
-function setClips(next, time = player.time) {
+function setClips(next, time = player.time, more = {}) { // more: { texts, sounds, overlays } that come along with the new clips
   if (captionsFrom === 'video') captions = remap(clips, next, captions);
   texts = remapTexts(clips, next, texts);
   sounds = remapTexts(clips, next, sounds);
   overlays = remapTexts(clips, next, overlays).map(clampOverlay);
+  if (more.texts) texts = [...texts, ...more.texts];
+  if (more.sounds) sounds = [...sounds, ...more.sounds].sort((a, b) => a.start - b.start);
+  if (more.overlays) overlays = [...overlays, ...more.overlays];
   clips = next;
   player.setClips(clips, time);
   commit();
@@ -1001,6 +1004,7 @@ $('redo').addEventListener('click', () => travel(future, history));
 const FIELDS = ['introText', 'introSeconds', 'outroText', 'outroSeconds', 'script', 'logoCorner', 'logoSize', 'logoOpacity'];
 const LEVELS = ['volume', 'voiceVolume', 'musicVolume', 'sfxVolume'];
 
+let versions = []; // [{ id, name, at, thumb, state, settings }] kept with the project
 function scheduleSave() {
   renderLanes();
   renderPipeline?.();
@@ -1019,6 +1023,7 @@ async function saveNow() {
   if (!clips.length) return;
   await keep('project', {
     ...JSON.parse(snapshot),
+    versions,
     sources: [...sources].map(([id, { name, kind }]) => ({ id, name, kind })),
     fields: Object.fromEntries([...FIELDS, ...LEVELS].map((id) => [id, $(id).value])),
     voice: voice && { start: voice.start, name: voice.name, effect: voice.effect },
@@ -1050,7 +1055,8 @@ $('resume').addEventListener('click', () => working(async () => {
   try {
     for (const { id, name, kind } of project.sources) {
       const blob = await store.read(`src:${id}`);
-      if ([...project.clips, ...(project.overlays || [])].some((c) => c.src === id)) sources.set(id, await loadSource(blob, name, kind));
+      const used = (p) => [...p.clips, ...(p.overlays || [])].some((c) => c.src === id);
+      if (used(project) || project.versions?.some((v) => used(v.state))) sources.set(id, await loadSource(blob, name, kind));
     }
     await setupAudio();
     if (project.voice) {
@@ -1074,7 +1080,7 @@ $('resume').addEventListener('click', () => working(async () => {
   }
   for (const id of FIELDS) if (id in project.fields) $(id).value = project.fields[id];
   for (const id of LEVELS) setLevel(id, Number(project.fields[id] ?? $(id).value));
-  ({ clips, captions, captionsFrom, texts, sounds = [], overlays = [], passed = {} } = project);
+  ({ clips, captions, captionsFrom, texts, sounds = [], overlays = [], passed = {}, versions = [] } = project);
   history = [];
   snapshot = '';
   showEditor();
@@ -3304,7 +3310,7 @@ window.studio = {
   textMoves: TEXT_MOVES,
   // Shows a change without a step to undo, while a finger is still moving; commit() keeps it.
   sketch(values) {
-    ({ clips, texts, sounds, overlays } = { clips, texts, sounds, overlays, ...values });
+    ({ clips, captions, texts, sounds, overlays } = { clips, captions, texts, sounds, overlays, ...values });
     if (values.clips) player.clips = clips;
   },
   commit,
@@ -3330,7 +3336,7 @@ window.studio = {
   value: (id) => valueOf($(id)),
   setClips,
   put(values) {
-    ({ clips, captions, texts, sounds, overlays, passed } = { clips, captions, texts, sounds, overlays, passed, ...values });
+    ({ clips, captions, captionsFrom, texts, sounds, overlays, passed } = { clips, captions, captionsFrom, texts, sounds, overlays, passed, ...values });
     sounds = [...sounds].sort((a, b) => a.start - b.start);
     commit();
   },
@@ -3361,6 +3367,22 @@ window.studio = {
   makeMusic: async (id) => { await setupAudio(); await paintedOnce(); makeMusic(id); },
   beat: async () => (music ? findBeat(await toMono(music.buffer), 16000) : null),
   keepBackdrop: async (file) => { await setBackdrop(file, file.name); await keep('backdrop', file); },
+  // Versions of the project to come back to: the timeline and the settings. The files of the music and the voice are not part of them.
+  get versions() { return versions; },
+  keepVersion(name) {
+    versions = [{ id: newId(), name, at: Date.now(), thumb: stillOf(), state: JSON.parse(snapshot), settings: { ...Object.fromEntries([...saved, ...LEVELS.map($)].map((el) => [el.id, valueOf(el)])), style } }, ...versions].slice(0, 12);
+    scheduleSave();
+  },
+  dropVersion(id) { versions = versions.filter((v) => v.id !== id); scheduleSave(); },
+  openVersion(id) {
+    const { state, settings: { style: look, ...values } } = versions.find((v) => v.id === id);
+    player.pause();
+    chooseStyle(look);
+    this.set(Object.fromEntries(Object.entries(values).filter(([key]) => $(key))));
+    ({ clips, captions, captionsFrom, texts, sounds, overlays, passed } = structuredClone(state));
+    player.setClips(clips, 0);
+    commit();
+  },
   undo: () => travel(history, future),
   redo: () => travel(future, history),
 };

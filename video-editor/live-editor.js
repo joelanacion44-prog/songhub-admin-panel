@@ -1,11 +1,12 @@
 // The live editor: the video, its timeline and nine cursors that show what the bots are changing. The project itself is in the real editor,
 // which runs out of sight (studio.js); this page draws what is in it and passes on what is asked.
-import { textOf } from './captions.js';
+import { fromSrt, groupWords, replaceWords, textOf, toSrt } from './captions.js';
 import { robot, toneOf } from './crew.js';
 import { drawFrame } from './draw.js';
 import { EXTRA } from './effects.js';
 import { createGrab } from './grab.js';
 import { splitPost } from './graph.js';
+import { after, beatsOf, canPick, doubleAll, moveAll, pullToBeats, removeAll, room, splitOnBeats, there } from './group.js';
 import { canPull, createHands, MOVES, paste, place, spanOf, take } from './hands.js';
 import { createInspector } from './inspect.js';
 import { KIT, use } from './kit.js';
@@ -263,7 +264,8 @@ function bar(lane, start, end, text, id, className = '') {
   el.style.width = `${Math.max(5, (end - start) * scale - 2)}px`;
   el.dataset.id = id;
   el.dataset.lane = lane;
-  if (chosen?.lane === lane && chosen.id === String(id)) {
+  if (many && !className.includes('fx') && many.some((p) => p.lane === lane && p.id === String(id))) el.setAttribute('aria-pressed', 'true');
+  else if (chosen?.lane === lane && chosen.id === String(id)) {
     el.setAttribute('aria-pressed', 'true');
     if (canPull(lane) && !running && !className.includes('fx')) for (const side of ['left', 'right']) { const grip = make('i', 'grip'); grip.dataset.pull = side; el.append(grip); }
   }
@@ -282,6 +284,7 @@ function renderTimeline() {
     queued = false;
     if (!ed || hands.holding) return;
     const { clips, captions, texts, sounds, overlays } = ed;
+    if (many) many = there(ed, many);
     const total = totalOf(clips);
     scale = Math.min(MOST, Math.max(9, ($('time').clientWidth - LABEL - 8) / Math.max(1, total)) * zoomed);
     $('lanes').style.width = `${LABEL + total * scale + 8}px`;
@@ -316,6 +319,7 @@ function renderTimeline() {
     rows.get('voice').replaceChildren(...(ed.voice ? [bar('voice', ed.voice.start, Math.min(total, ed.voice.start + ed.voice.buffer.duration), ed.voice.name, 'voice')] : []));
     rows.get('music').replaceChildren(...(ed.music ? [bar('music', 0, total, ed.music.name, 'music')] : []));
     for (const [lane, on] of [['voice', ed.voice], ['music', ed.music]]) if (on) waveOf(lane, on.buffer, rows.get(lane).firstChild, total);
+    showBeats(total);
     for (const [lane, track] of rows) track.parentElement.classList.toggle('empty', !running && lane !== 'clips' && !track.childElementCount); // the bots need all lanes, the owner only what is used
     $('undo').disabled = Boolean(running) || !ed.canUndo;
     $('redo').disabled = Boolean(running) || !ed.canRedo;
@@ -323,6 +327,7 @@ function renderTimeline() {
     showKit();
     reader.show();
     inspector.show();
+    showGroup();
     showHow();
   });
 }
@@ -436,7 +441,7 @@ async function letThemWork() {
   teller.end(result ? '' : 'Hindi natapos ang Live editor.');
   yours();
 }
-const AFTER = ['adder', 'finish', 'kit', 'toKit', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
+const AFTER = ['many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
 function yours() { // the project is in the hands of the owner
   running = null;
   rest();
@@ -518,6 +523,7 @@ $('play').addEventListener('click', async () => {
 });
 function choose(lane, id) {
   chosen = lane ? { lane, id } : null;
+  if (many && lane) many = null; // one part has its own panel
   $('remove').disabled = !chosen || Boolean(running) || ['effects', 'camera'].includes(lane) && id === 'all';
   renderTimeline();
 }
@@ -527,6 +533,7 @@ $('time').addEventListener('click', (e) => {
   const box = $('lanes').getBoundingClientRect();
   if (e.clientX - $('time').getBoundingClientRect().left > LABEL && !(chosen && e.target.closest('[aria-pressed=true]') && e.target.dataset.pull)) { ed.player.pause(); ed.player.seek(Math.max(0, (e.clientX - box.left - LABEL) / scale)); }
   const hit = e.target.closest('[data-lane]');
+  if (!running && (many || e.shiftKey || e.ctrlKey || e.metaKey) && (hit || many)) return void toggle(hit?.dataset);
   choose(hit?.dataset.lane, hit?.dataset.id);
   if (!running && [...shown.keys()].some((b) => b.querySelector('canvas'))) setTimeout(() => { const at = $('kitTools').scrollTop; findTools(); $('kitTools').scrollTop = at; }, 400); // the small pictures follow the line
 });
@@ -545,6 +552,7 @@ $('split').addEventListener('click', () => {
   return say('Nahati ang clip.');
 });
 $('remove').addEventListener('click', () => {
+  if (many?.length) return void $('groupRemove').click();
   if (running || !chosen) return;
   const { lane, id } = chosen;
   if (lane === 'clips' || lane === 'camera') {
@@ -561,8 +569,9 @@ $('remove').addEventListener('click', () => {
   choose(null);
   say('Nabura. Mababawi ito sa Undo.');
 });
-$('undo').addEventListener('click', () => { ed.undo(); choose(null); });
-$('redo').addEventListener('click', () => { ed.redo(); choose(null); });
+$('undo').addEventListener('click', () => { ed.undo(); forget(); });
+$('redo').addEventListener('click', () => { ed.redo(); forget(); });
+const forget = () => { if (many) many = []; choose(null); }; // the numbers of texts and captions may be others now
 
 /* ---------- by hand ---------- */
 
@@ -583,7 +592,7 @@ $('zoomFit').addEventListener('click', () => zoom(0));
 const SAID = { move: 'Nailipat', left: 'Nabago ang simula', right: 'Nabago ang dulo' };
 const hands = createHands({
   box: $('time'), lanes: $('lanes'), choose, zoom, draw: renderTimeline,
-  view: () => ({ ed, scale, label: LABEL, busy: Boolean(running), chosen }),
+  view: () => ({ ed, scale, label: LABEL, busy: Boolean(running), chosen, beats: beats && beats.gap * scale > 26 && beats.list, group: together }),
   done: (lane, how) => { follow = false; if (lane === 'voice') narrator.show(); say(`${SAID[how]}. Mababawi ito sa Undo.`); },
 });
 let copy = null;
@@ -594,6 +603,7 @@ function insert(what, time = ed.player.time) {
   say('Naidagdag ang kopya.');
 }
 function double() { // the copy comes right after it
+  if (many) return void $('groupDouble').click();
   if (!chosen || running) return;
   const span = spanOf(ed, chosen.lane, chosen.id);
   const what = take(ed, chosen.lane, chosen.id);
@@ -609,7 +619,7 @@ document.addEventListener('keydown', (e) => {
   const press = (id) => { if (!$(id).disabled) $(id).click(); };
   const step = { arrowleft: -0.1, arrowright: 0.1 }[key];
   let act = null;
-  if (command) act = { z: () => press(e.shiftKey ? 'redo' : 'undo'), y: () => press('redo'), c: can && !String(getSelection()) && (() => { const what = take(ed, chosen.lane, chosen.id); if (what) { copy = what; say('Nakopya. Pindutin ang Ctrl V kung saan ito ilalagay.'); } }), v: copy && (() => insert(copy)) }[key];
+  if (command) act = { z: () => press(e.shiftKey ? 'redo' : 'undo'), y: () => press('redo'), c: can && !String(getSelection()) && (() => { const what = take(ed, chosen.lane, chosen.id); if (what) { copy = what; say('Nakopya. Pindutin ang Ctrl V kung saan ito ilalagay.'); } }), v: copy && (() => insert(copy)), a: !running && (() => { many = after(ed, 0).filter((p) => p.lane !== 'clips'); choose(null); }) }[key];
   else if (e.altKey) {
     if (step && can && MOVES.has(chosen.lane) && chosen.lane !== 'clips') act = () => { place(ed, chosen.lane, chosen.id, 'move', step); choose(chosen.lane, chosen.id); };
     else if (step && can && chosen.lane === 'clips') act = () => { const { i } = spanOf(ed, 'clips', chosen.id); const to = i + Math.sign(step); if (to >= 0 && to < ed.clips.length) { place(ed, 'clips', chosen.id, 'move', 0, to); choose('clips', chosen.id); } };
@@ -625,6 +635,7 @@ document.addEventListener('keydown', (e) => {
 let swapping = null; // the clip that gets another file
 const inspector = createInspector({
   root: $('inspect'), tell: say, view: () => ({ ed, desk, chosen, busy: Boolean(running) }),
+  beat: beatTools,
   swap(id) { swapping = id; askFile('swap'); },
 });
 $('inspectClose').addEventListener('click', () => choose(null));
@@ -657,6 +668,7 @@ async function listen() { // one file at a time, while nothing else is going on
     if (samples) { peaks.set(next.src, peaksOf(samples, 16000)); renderTimeline(); }
   }
   listening = false;
+  findBeats();
 }
 const shapes = new WeakMap(); // buffer -> its shape
 function waveOf(lane, buffer, el, total) {
@@ -664,6 +676,181 @@ function waveOf(lane, buffer, el, total) {
   const long = lane === 'music' ? total : Math.min(total - ed.voice.start, buffer.duration);
   if (long > 0) el.prepend(wave(shapes.get(buffer), 0, Math.min(long, buffer.duration), Math.min(long, buffer.duration) * scale, 16, '#0005'));
 }
+
+/* ---------- the beat of the music ---------- */
+
+let beats = null; // { buffer, list, gap } of the music there is now
+async function findBeats() {
+  const buffer = ed.music?.buffer;
+  if (!buffer || running || beats?.buffer === buffer) return;
+  beats = { buffer, list: [], gap: 0 };
+  const beat = await ed.beat().catch(() => null);
+  if (ed.music?.buffer !== buffer) return void findBeats();
+  if (beat) { beats.gap = beat.period; beats.of = beat; }
+  if (chosen?.lane === 'music') { chosen = null; renderTimeline(); await new Promise((r) => { setTimeout(r, 40); }); choose('music', 'music'); } else renderTimeline();
+}
+function showBeats(total) {
+  if (beats && beats.buffer !== ed.music?.buffer) beats = null;
+  if (ed.music && !beats && !running) setTimeout(findBeats, 300);
+  if (!beats?.of) return;
+  beats.list = beatsOf(beats.of, beats.buffer.duration, total);
+  if (beats.gap * scale < 5) return; // too close to see
+  const el = make('i', 'beats');
+  const long = beats.buffer.duration;
+  el.style.backgroundImage = `repeating-linear-gradient(90deg,#fffd 0 1.5px,#0000 1.5px ${beats.gap * scale}px)`;
+  for (let from = 0; from < total; from += long) {
+    const part = el.cloneNode();
+    part.style.left = `${(from + beats.of.first) * scale}px`;
+    part.style.width = `${Math.max(0, Math.min(long, total - from) - beats.of.first) * scale}px`;
+    rows.get('music').firstChild.append(part);
+  }
+}
+let every = '2';
+function beatTools() { // in the panel of the music
+  const el = make('div', 'beat-tools wide');
+  if (!beats?.of) { el.append(make('p', '', beats && !beats.of ? 'Walang malinaw na beat ang musikang ito, o hinahanap pa.' : 'Hinahanap ang beat…')); return el; }
+  const label = make('label', '', 'Bawat ilang beat');
+  const pick = make('select');
+  pick.append(...['1', '2', '4', '8'].map((n) => new Option(n, n)));
+  pick.value = every;
+  pick.addEventListener('change', () => { every = pick.value; });
+  label.append(pick);
+  const go = (text, act) => { const b = Object.assign(make('button', '', text), { type: 'button' }); b.addEventListener('click', () => { if (!running) act(beats.list.filter((_, i) => i % Number(every) === 0)); }); return b; };
+  const cut = (zooms) => (list) => {
+    if (list.length > 300) return say('Masyadong maraming putol. Piliin ang mas madalang na beat.');
+    const n = splitOnBeats(ed, list, splitAt, zooms);
+    return say(n || zooms ? `${n} hati sa beat${zooms ? ', may zoom ang bawat pangalawa' : ''}. Mababawi ito sa Undo.` : 'Nakahati na sa beat.');
+  };
+  el.append(make('strong', '', `Beat: ${Math.round(60 / beats.gap)} BPM`), label, go('Hatiin sa beat', cut(false)), go('Hatiin at i-zoom', cut(true)), go('Itapat ang text at tunog', (list) => { const n = pullToBeats(ed, list); say(n ? `${n} bahagi ang nakatapat na sa beat. Mababawi ito sa Undo.` : 'Walang malapit sa beat na kailangang ilipat.'); }));
+  return el;
+}
+
+/* ---------- several parts at once ---------- */
+
+let many = null; // [{ lane, id }] while several are being picked
+function toggle(what) {
+  if (!many) many = chosen && canPick(chosen.lane) ? [{ lane: chosen.lane, id: String(chosen.id) }] : [];
+  if (what && canPick(what.lane)) many = many.some((p) => p.lane === what.lane && p.id === what.id) ? many.filter((p) => !(p.lane === what.lane && p.id === what.id)) : [...many, { lane: what.lane, id: what.id }];
+  else if (what) say('Isa-isa lang mapipili ang bahaging iyon.');
+  choose(null);
+}
+function showGroup() {
+  $('group').hidden = !many || Boolean(running);
+  $('many').setAttribute('aria-pressed', Boolean(many));
+  if (!many) return;
+  $('groupTitle').textContent = many.length ? `${many.length} ang napili` : 'Pumili sa timeline';
+  const [low, high] = room(ed, many);
+  $('groupBack').disabled = low > -0.005;
+  $('groupOn').disabled = high < 0.005;
+  $('groupHere').disabled = high - low < 0.005;
+  $('groupNone').disabled = $('groupRemove').disabled = $('groupDouble').disabled = !many.length;
+  $('remove').disabled = $('double').disabled = !many.length;
+}
+function together(lane, id) { // for a finger that moves the group
+  if (!many || many.length < 2 || !many.some((p) => p.lane === lane && p.id === id)) return null;
+  return { room: room(ed, many), bars: () => many.filter((p) => p.lane !== 'clips').map((p) => rows.get(p.lane).querySelector(`[data-id="${p.id}"]`)).filter(Boolean), move: shift };
+}
+// Sounds are put in order again after a move, but they and the pictures go by id, so the picks stay right.
+function shift(by) {
+  const did = by && moveAll(ed, many, by);
+  follow = false;
+  if (did) say(`Nailipat nang ${Math.abs(did).toFixed(1)} segundo. Mababawi ito sa Undo.`);
+  renderTimeline();
+}
+$('many').addEventListener('click', () => { if (running) return; if (many) { many = null; choose(null); } else { ed.player.pause(); toggle(); } });
+$('groupClose').addEventListener('click', () => { many = null; choose(null); });
+$('groupNone').addEventListener('click', () => { many = []; choose(null); });
+$('groupAfter').addEventListener('click', () => { many = after(ed, ed.player.time); choose(null); });
+$('groupBack').addEventListener('click', () => shift(-0.1));
+$('groupOn').addEventListener('click', () => shift(0.1));
+$('groupHere').addEventListener('click', () => { const starts = many.filter((p) => p.lane !== 'clips').map((p) => spanOf(ed, p.lane, p.id).start); shift(ed.player.time - Math.min(...starts)); });
+$('groupDouble').addEventListener('click', () => {
+  if (!many?.length || running) return;
+  const made = doubleAll(ed, many);
+  if (!made) return void say('Walang kasyang kopya rito. Pahabain muna ang video, o pumili ng iba.');
+  many = made;
+  choose(null);
+  say('Nadoble ang napili. Mababawi ito sa Undo.');
+});
+$('groupRemove').addEventListener('click', () => {
+  if (!many?.length || running) return;
+  const n = many.length;
+  const wrong = removeAll(ed, many);
+  if (wrong) return void say(wrong);
+  many = [];
+  choose(null);
+  say(`${n} bahagi ang nabura. Mababawi ito sa Undo.`);
+});
+
+/* ---------- versions ---------- */
+
+function showVersions() {
+  const list = ed.versions;
+  $('versionName').value = `Bersyon ${list.length + 1}`;
+  $('versionList').replaceChildren(...list.map((v) => {
+    const li = make('li');
+    const text = make('div');
+    text.append(make('strong', '', v.name), make('small', '', `${new Date(v.at).toLocaleString('fil-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}, ${clock(totalOf(v.state.clips))}, ${v.state.clips.length} clip`));
+    const act = (name, run) => { const b = Object.assign(make('button', '', name), { type: 'button' }); b.setAttribute('aria-label', `${name}: ${v.name}`); b.addEventListener('click', run); return b; };
+    if (v.thumb) li.append(Object.assign(make('img'), { src: v.thumb, alt: '' }));
+    li.append(text, act('Buksan', () => {
+      const now = JSON.stringify([ed.clips, ed.captions, ed.texts, ed.sounds, ed.overlays]);
+      const same = ed.versions.some((o) => JSON.stringify([o.state.clips, o.state.captions, o.state.texts, o.state.sounds, o.state.overlays]) === now);
+      if (!same && ed.versions.length < 12) ed.keepVersion(`Bago buksan ang ${v.name}`.slice(0, 40)); // nothing gets lost
+      ed.openVersion(v.id);
+      many = null;
+      choose(null);
+      $('versionsDialog').close();
+      say(`Binuksan ang ${v.name}.${same ? '' : ' Nakatabi rin ang dating edit.'}`);
+    }), act('Burahin', () => { if (!confirm(`Burahin ang ${v.name}?`)) return; ed.dropVersion(v.id); showVersions(); }));
+    return li;
+  }));
+  $('versionSay').textContent = list.length >= 12 ? 'Puno na ang 12 bersyon. Burahin muna ang isa.' : '';
+}
+$('toVersions').addEventListener('click', () => { if (running) return; ed.player.pause(); showVersions(); $('versionsDialog').showModal(); });
+$('versionNew').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (ed.versions.length >= 12) return;
+  const name = $('versionName').value.trim() || `Bersyon ${ed.versions.length + 1}`;
+  ed.keepVersion(name);
+  showVersions();
+  $('versionSay').textContent = `Naitabi ang ${name}.`;
+});
+
+/* ---------- words and files of captions ---------- */
+
+const spare = () => { if (running) return false; follow = false; if (many) many = null; chosen = null; return true; };
+$('swapWords').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!spare()) return;
+  const [captions, n] = replaceWords(ed.captions, $('swapFrom').value, $('swapTo').value);
+  if (n) ed.put({ captions });
+  say(n ? `${n} ang napalitan. Mababawi ito sa Undo.` : 'Wala sa captions ang salitang iyon.');
+});
+$('perCaption').addEventListener('change', () => {
+  const most = Number($('perCaption').value);
+  $('perCaption').value = '';
+  if (!most || !ed.captions.length || !spare()) return;
+  ed.put({ captions: groupWords(ed.captions.flat(), most) });
+  say(`Hanggang ${most} salita na sa bawat caption. Mababawi ito sa Undo.`);
+});
+$('srtSave').addEventListener('click', () => {
+  if (!ed.captions.length) return void say('Wala pang captions na mase-save.');
+  const link = Object.assign(make('a'), { href: URL.createObjectURL(new Blob([toSrt(ed.captions)], { type: 'application/x-subrip' })), download: 'captions.srt' });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  say('Na-save ang captions.srt.');
+});
+$('srtOpen').addEventListener('click', () => $('srtFile').click());
+$('srtFile').addEventListener('change', async () => {
+  const [file] = $('srtFile').files;
+  $('srtFile').value = '';
+  if (!file || !spare()) return;
+  const captions = file.size < 3e6 ? fromSrt(await file.text(), totalOf(ed.clips)) : [];
+  if (!captions.length) return void say('Walang nabasang captions sa file na iyon. SRT o VTT ang kailangan.');
+  ed.put({ captions, captionsFrom: 'video' });
+  say(`${captions.length} caption ang nabuksan. Mababawi ito sa Undo.`);
+});
 
 /* ---------- adding ---------- */
 
@@ -731,7 +918,7 @@ async function add(what, files) {
 
 const reader = createReader({
   root: $('reader'), editor: () => ed, tell: say,
-  free: () => { if (running) say('Hintayin munang matapos ang ginagawa.'); follow = false; chosen = null; return !running; },
+  free: () => { if (running) say('Hintayin munang matapos ang ginagawa.'); follow = false; chosen = null; if (many) many = []; return !running; },
   async captions() {
     if (!await passwordReady()) return;
     await busily('Ginagawang captions ang boses', async () => {

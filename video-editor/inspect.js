@@ -13,7 +13,7 @@ const percent = (v) => `${Math.round(v)}%`;
 const seconds = (v) => `${Number(v.toFixed(1))}s`;
 
 // root: the panel; view(): { ed, desk, chosen, busy }; tell(text); swap(id): asks for another file for a clip
-export function createInspector({ root, view, tell, swap }) {
+export function createInspector({ root, view, tell, swap, beat }) {
   const $ = (id) => root.querySelector(`#${id}`);
   let shown = ''; // what the fields were made for
   const stateOf = ({ ed, chosen }) => {
@@ -231,7 +231,7 @@ export function createInspector({ root, view, tell, swap }) {
       return [s.name, [range('Lakas', (s.volume ?? 1) * 100, [0, 200], percent, (v, last) => set({ volume: v / 100 }, last))], [button('Pakinggan', () => ed.hear(s.key))]];
     },
     music({ ed }) {
-      return [ed.music.name, [range('Lakas ng musika', ed.value('musicVolume'), [0, 100], percent, (v, last) => { ed.set({ musicVolume: v }); if (last) shown = stateOf(view()); })]];
+      return [ed.music.name, [range('Lakas ng musika', ed.value('musicVolume'), [0, 100], percent, (v, last) => { ed.set({ musicVolume: v }); if (last) shown = stateOf(view()); }), beat()]];
     },
   };
   PANELS.camera = PANELS.clips;

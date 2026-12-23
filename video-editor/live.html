@@ -73,6 +73,16 @@
           <div id="inspectFields"></div>
           <div id="inspectButtons" class="actions"></div>
         </section>
+        <section id="group" hidden aria-labelledby="groupTitle">
+          <div class="inspect-head"><h3 id="groupTitle" role="status"></h3><button id="groupClose" type="button">Tapos</button></div>
+          <p id="groupSay">Pindutin sa timeline ang bawat bahagi. Hilahin ang isa para sabay-sabay silang lumipat.</p>
+          <div class="group-ways">
+            <button id="groupAfter" type="button">Lahat mula sa linya</button><button id="groupNone" type="button">Alisin ang pili</button>
+            <button id="groupBack" type="button" aria-label="Paatras nang 0.1 segundo">◀ 0.1s</button><button id="groupOn" type="button" aria-label="Pasulong nang 0.1 segundo">0.1s ▶</button>
+            <button id="groupHere" type="button">Ilipat sa linya</button><button id="groupDouble" type="button">Doblehin</button>
+            <button id="groupRemove" type="button">Burahin ang napili</button>
+          </div>
+        </section>
         <ul id="planList"></ul>
         <div id="finish" hidden>
           <button id="export" class="primary" type="button">I-export ang video</button>
@@ -110,6 +120,12 @@
             <button id="readNone" type="button" hidden>Alisin ang pili</button>
             <button id="readSlips" type="button" hidden></button>
           </div>
+          <details id="readMore"><summary>Palitan ang salita, SRT</summary>
+            <form id="swapWords"><div class="pair"><label>Hanapin <input id="swapFrom" type="text" maxlength="120" autocomplete="off"></label><label>Ipalit <input id="swapTo" type="text" maxlength="120" autocomplete="off"></label></div><button>Palitan lahat</button></form>
+            <label>Salita sa bawat caption <select id="perCaption"><option value="">Huwag baguhin</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option></select></label>
+            <div class="actions"><button id="srtSave" type="button">I-save ang SRT</button><button id="srtOpen" type="button">Magbukas ng SRT</button></div>
+            <input id="srtFile" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip,text/plain" hidden>
+          </details>
         </section>
         <section id="narrator" hidden aria-labelledby="narratorTitle">
           <h3 id="narratorTitle">Narrator</h3>
@@ -149,11 +165,13 @@
         <button id="split" type="button">Hatiin</button>
         <button id="remove" type="button" disabled>Burahin</button>
         <button id="double" type="button" disabled>Doblehin</button>
+        <button id="many" type="button" aria-pressed="false" hidden>Pumili ng marami</button>
         <span class="nearer"><button id="zoomOut" type="button" aria-label="Paliitin ang timeline">−</button><button id="zoomFit" type="button">Kasya</button><button id="zoomIn" type="button" aria-label="Palakihin ang timeline">+</button></span>
         <button id="adder" type="button" hidden>Magdagdag</button>
         <button id="toKit" type="button" hidden>Mga gamit</button>
         <button id="toReader" type="button" hidden>Text</button>
         <button id="toNarrator" type="button" hidden>Narrator</button>
+        <button id="toVersions" type="button" hidden>Mga bersyon</button>
         <button id="stop" type="button" hidden>Itigil ang mga bot</button>
       </div>
       <div id="time" tabindex="0" aria-label="Timeline"><div id="lanes"></div></div>
@@ -172,6 +190,14 @@
       </div>
       <form method="dialog"><button>Isara</button></form>
       <input id="addFile" type="file" hidden>
+    </dialog>
+    <dialog id="versionsDialog" aria-labelledby="versionsTitle">
+      <h2 id="versionsTitle">Mga bersyon</h2>
+      <p>Itabi ang itsura ng edit ngayon, tapos sumubok ng iba. Mababalikan mo ito kahit kailan. Hindi kasama ang mismong file ng musika at boses.</p>
+      <form id="versionNew"><label>Pangalan <input id="versionName" type="text" maxlength="40" autocomplete="off"></label><button class="primary">Itabi ang edit ngayon</button></form>
+      <ul id="versionList"></ul>
+      <p id="versionSay" role="status"></p>
+      <form method="dialog"><button>Isara</button></form>
     </dialog>
     <dialog id="doneDialog" aria-labelledby="doneTitle">
       <h2 id="doneTitle">Tapos na ang video</h2>

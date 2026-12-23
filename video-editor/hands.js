@@ -120,6 +120,7 @@ export function createHands({ box, lanes, view, choose, done, zoom, draw }) {
     const edges = [0, totalOf(ed.clips), ed.player.time];
     ed.clips.forEach((c, i) => { if (!(lane === 'clips' && c.id === id)) edges.push(startOf(ed.clips, i), startOf(ed.clips, i) + lengthOf(c)); });
     ed.texts.forEach((t, i) => { if (!(lane === 'graphics' && i === Number(id))) edges.push(t.start, t.end); });
+    if (view().beats) edges.push(...view().beats);
     return edges;
   }
   box.addEventListener('pointerdown', (e) => {
@@ -128,10 +129,11 @@ export function createHands({ box, lanes, view, choose, done, zoom, draw }) {
     justMoved = false;
     if (!ed || busy || !el || e.button || held || !e.isPrimary || !MOVES.has(el.dataset.lane)) return;
     const { lane, id } = el.dataset;
-    if (e.pointerType === 'touch' && !(chosen?.lane === lane && chosen.id === id)) return; // a finger scrolls, until the part is chosen
+    const group = !e.target.dataset.pull && lane !== 'clips' ? view().group?.(lane, id) : null; // the parts that move along
+    if (e.pointerType === 'touch' && !group && !(chosen?.lane === lane && chosen.id === id)) return; // a finger scrolls, until the part is chosen
     const span = spanOf(ed, lane, id);
     if (!span) return;
-    held = { el, lane, id, span, how: e.target.dataset.pull || 'move', x: xIn(e), clientX: e.clientX, by: 0, moved: false, pointer: e.pointerId, edges: edgesOf(ed, lane, id), over: null, timer: 0 };
+    held = { el, lane, id, span, how: e.target.dataset.pull || 'move', x: xIn(e), clientX: e.clientX, by: 0, moved: false, pointer: e.pointerId, edges: edgesOf(ed, lane, id), over: null, timer: 0, group };
   });
   function follow() {
     const { ed, scale } = view();
@@ -146,7 +148,11 @@ export function createHands({ box, lanes, view, choose, done, zoom, draw }) {
       if (Math.abs(off) < best) { best = Math.abs(off); by = (x - h.x) / scale + off; guide.hidden = false; guide.style.left = `${view().label + edge * scale}px`; }
     }
     let [start, end] = [h.span.start + by, h.span.end + by];
-    if (h.lane !== 'clips') [start, end] = reach(h.span, h.how, by);
+    if (h.group) {
+      const step = clamp(by, ...h.group.room);
+      [start, end] = [h.span.start + step, h.span.end + step];
+      for (const el of h.group.bars()) if (el !== h.el) el.style.transform = `translateX(${step * scale}px)`;
+    } else if (h.lane !== 'clips') [start, end] = reach(h.span, h.how, by);
     else if (h.how !== 'move') {
       const clip = ed.clips[h.span.i];
       const most = clip.kind === 'image' ? Infinity : ed.sources.get(clip.src).duration;
@@ -191,7 +197,7 @@ export function createHands({ box, lanes, view, choose, done, zoom, draw }) {
   });
   function end(e, keep) {
     if (!held || (e && e.pointerId !== held.pointer)) return;
-    const { el, lane, id, how, by, over, moved, timer } = held;
+    const { el, lane, id, how, by, over, moved, timer, group } = held;
     held = null;
     cancelAnimationFrame(timer);
     guide.hidden = label.hidden = true;
@@ -199,6 +205,7 @@ export function createHands({ box, lanes, view, choose, done, zoom, draw }) {
     if (!moved) return void draw();
     justMoved = true;
     setTimeout(() => { justMoved = false; }, 60);
+    if (group) return void group.move(keep ? by : 0);
     const { ed } = view();
     const now = keep ? place(ed, lane, id, how, by, over) : null;
     choose(lane, id);

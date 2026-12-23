@@ -113,6 +113,37 @@ export function sentences(words) {
 
 export const textOf = (words) => words.map((w) => w.word).join(' ');
 
+// Reads an SRT or VTT file. The words of a line share its time evenly. Lines after the end of the video are left out.
+export function fromSrt(text, total = Infinity) {
+  const seconds = (s) => s.replace(',', '.').split(':').reduce((n, p) => n * 60 + Number(p), 0);
+  const out = [];
+  for (const block of text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split(/\n[ \t]*\n/)) {
+    const lines = block.split('\n');
+    const at = lines.findIndex((l) => l.includes('-->'));
+    const times = at >= 0 && lines[at].match(/((?:\d+:)?\d+:\d+[.,]\d+)\s*-->\s*((?:\d+:)?\d+:\d+[.,]\d+)/);
+    const words = at >= 0 ? lines.slice(at + 1).join(' ').replace(/<[^>]*>|\{\\[^}]*\}/g, '').trim() : '';
+    if (!times || !words) continue;
+    const [start, end] = [seconds(times[1]), Math.min(total, seconds(times[2]))];
+    if (end - start > 0.05) out.push(setText([{ word: '', start, end }, { word: '', start: end, end }], words).map((w, i, all) => ({ ...w, start: start + ((end - start) * i) / all.length, end: start + ((end - start) * (i + 1)) / all.length })));
+  }
+  return out.sort((a, b) => a[0].start - b[0].start);
+}
+// Changes a word or a phrase everywhere, whatever its capitals. Returns [captions, how many].
+export function replaceWords(captions, find, by) {
+  const wanted = find.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  if (!wanted) return [captions, 0];
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${wanted}(?![\\p{L}\\p{N}])`, 'giu');
+  let n = 0;
+  const next = captions.flatMap((c) => {
+    const old = textOf(c);
+    let here = 0;
+    const text = old.replace(pattern, () => { here++; return by.trim(); }).replace(/\s+/g, ' ').trim();
+    n += here;
+    return !here ? [c] : text ? [setText(c, text)] : [];
+  });
+  return [next, n];
+}
+
 export function toSrt(captions) {
   const stamp = (s) => {
     const ms = Math.round(s * 1000);
