@@ -1,4 +1,4 @@
-import { captionAt } from './captions.js';
+import { besideAt, captionAt } from './captions.js';
 import { drawBorder } from './borders.js';
 import { cutOut } from './cutout.js';
 import { refine } from './detail.js';
@@ -55,6 +55,26 @@ function box(ctx, x, y, w, h, r) {
   ctx.fill();
 }
 
+// The second language, on one line under the captions.
+function drawSecond(ctx, s, size) {
+  const line = besideAt(s.second, s.time);
+  if (!line) return;
+  const { width, height } = ctx.canvas;
+  ctx.save();
+  ctx.font = fontOf(s.font, size);
+  const wide = ctx.measureText(line.text).width;
+  if (wide > width * 0.86) { size *= (width * 0.86) / wide; ctx.font = fontOf(s.font, size); }
+  ctx.textAlign = 'center';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = size * 0.24;
+  ctx.strokeStyle = '#0b0b0d';
+  ctx.fillStyle = '#ffffff';
+  const y = (height * s.position) / 100;
+  ctx.strokeText(line.text, width / 2, y);
+  ctx.fillText(line.text, width / 2, y);
+  ctx.restore();
+}
+
 function drawCaption(ctx, s) {
   const hit = captionAt(s.captions, s.time);
   if (!hit) return -1;
@@ -66,6 +86,7 @@ function drawCaption(ctx, s) {
   const base = paletteOf[look.text || 'color'];
   const accent = paletteOf[look.activeText || 'highlight'];
   const started = words.filter((w) => w.start <= s.time + 0.001).length;
+  if (s.second?.length) drawSecond(ctx, s, size * 0.62);
   let items = words.map((w, i) => ({
     text: s.upper ? w.word.toUpperCase() : w.word, active: i === hit.active, said: i < started, shown: look.enter !== 'type' || i < started,
   }));
@@ -77,7 +98,8 @@ function drawCaption(ctx, s) {
   ctx.lineWidth = size * (look.outline || 0);
   const lines = wrap(ctx, items, size * 0.3, width * 0.86);
   const lead = size * (look.line ? 1.45 : 1.2);
-  const bottom = (height * s.position) / 100;
+  const under = s.second?.length ? size * 0.62 : 0; // room for the second language, also when it is silent, so nothing jumps
+  const bottom = (height * s.position) / 100 - under * 1.5;
   const middle = bottom - ((lines.length - 1) * lead) / 2 - size * 0.35;
   const enter = Math.min(1, (s.time - words[0].start) / 0.16);
   if (look.enter === 'fade') ctx.globalAlpha = Math.max(0.05, enter);

@@ -901,6 +901,8 @@ body.nodes { height:100dvh; overflow:hidden; display:flex; flex-direction:column
 
 /* ---------- a video in a phone ---------- */
 
+#editor #phoneView { justify-self:start; align-self:flex-start; width:auto; margin-top:6px; }
+#second { margin-bottom:4px; } label:has(> #second) { display:block; margin-top:14px; }
 #phoneDialog { width:min(820px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); padding:18px; overflow-y:auto; }
 #phoneDialog[open] { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 28px; }
 .phone-head { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; } .phone-head h2 { margin:0; }

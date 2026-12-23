@@ -159,9 +159,12 @@ export const onBench = (source, password, onView, signal, work) => backstage(sig
     captions: () => step({ flowCaptions: true }),
     effects: ({ look }) => step({ flowEffects: true, flowLook: look }),
     music: ({ track }) => step({ flowMusic: track }),
-    async translate({ to }) {
+    async translate({ to, how }) {
       $('status').textContent = '';
-      $(to === 'en' ? 'toEnglish' : 'toTagalog').click();
+      if (how === 'both') {
+        $('second').value = to;
+        $('second').dispatchEvent(new view.Event('change', { bubbles: true }));
+      } else $(to === 'en' ? 'toEnglish' : 'toTagalog').click();
       await until(() => idle(page) && $('status').textContent.startsWith('Naisalin na'));
     },
     async clean({ what }) {

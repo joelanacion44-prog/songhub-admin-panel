@@ -1,5 +1,5 @@
 import {
-  groupWords, setText, setRange, encodeWav, splitPoints, splitScript, sentences, textOf, toSrt,
+  beside, groupWords, setText, setRange, encodeWav, splitPoints, splitScript, sentences, textOf, toSrt,
 } from './captions.js';
 import { findBeat, onBeat } from './beats.js';
 import { applyBrand, isBranded, readBrand, removeBrand } from './brand.js';
@@ -337,6 +337,7 @@ function sceneAt(time) {
   return {
     overlays: shownOverlays,
     captions: isOff('captions') ? [] : captions,
+    second: rig.second?.lines,
     texts: isOff('graphics') ? texts.filter(isCover) : texts, // what is covered stays covered
     look: styleOf(style),
     time,
@@ -534,7 +535,10 @@ const withFootage = (old, next, parts, made) => parts.flatMap((p) => (sticks(p) 
 
 // Every timeline edit goes through here, so captions always follow the footage.
 function setClips(next, time = player.time, more = {}) { // more: { texts, sounds, overlays } that come along with the new clips
-  if (captionsFrom === 'video') captions = remap(clips, next, captions);
+  if (captionsFrom === 'video') {
+    captions = remap(clips, next, captions);
+    if (rig.second) rig = { ...rig, second: { ...rig.second, lines: remapTexts(clips, next, rig.second.lines) } };
+  }
   texts = withFootage(clips, next, texts, more.made);
   sounds = remapTexts(clips, next, sounds);
   overlays = withFootage(clips, next, overlays, more.made).map(clampOverlay);
@@ -980,11 +984,27 @@ async function clipVoice(effect, only = null) {
   return count;
 }
 
+// Covers the bad words of the second language too. Returns how many.
+function starSecond(more) {
+  const { second } = rig;
+  if (!second) return 0;
+  const lines = second.lines.map((l) => l.text.split(' '));
+  const bad = swearWords(lines.flat(), more);
+  let i = -1;
+  if (bad.size) rig = { ...rig, second: { ...second, lines: second.lines.map((l, n) => ({ ...l, text: lines[n].map((w) => { i++; return bad.has(i) ? starred(w) : w; }).join(' ') })) } };
+  return bad.size;
+}
 async function bleep() {
   if (!captions.length) throw new Error('Gumawa muna ng captions para malaman kung nasaan ang mga salita.');
   const words = captions.flat();
-  const bad = swearWords(words.map((w) => w.word), $('moreWords').value.split(',').flatMap((p) => p.trim().split(/\s+/)));
-  if (!bad.size) return status('Walang nakitang salitang dapat takpan.');
+  const more = $('moreWords').value.split(',').flatMap((p) => p.trim().split(/\s+/));
+  const bad = swearWords(words.map((w) => w.word), more);
+  if (!bad.size) {
+    const under = starSecond(more);
+    if (!under) return status('Walang nakitang salitang dapat takpan.');
+    commit();
+    return status(`${under} salita ang tinakpan sa pangalawang wika.`);
+  }
   if (captionsFrom === 'video') {
     const ranges = new Map(); // source -> [[start, end]] in its own seconds
     for (const i of bad) {
@@ -1002,6 +1022,7 @@ async function bleep() {
   }
   let i = -1;
   captions = captions.map((line) => line.map((w) => { i++; return bad.has(i) ? { ...w, word: starred(w.word) } : w; }));
+  starSecond(more);
   commit();
   return status(`${bad.size} salita ang tinakpan${captionsFrom === 'video' ? '. Pakinggan muna bago i-post.' : ' sa captions. Hindi nababago ang tunog ng voiceover.'}`);
 }
@@ -2273,7 +2294,8 @@ function field(type, value, label, onChange) {
 function renderList() {
   current = -1;
   $('noCaptions').hidden = captions.length > 0;
-  for (const id of ['toTagalog', 'toEnglish', 'srt']) $(id).disabled = !captions.length;
+  $('second').value = rig.second?.to || '';
+  for (const id of ['toTagalog', 'toEnglish', 'second', 'srt']) $(id).disabled = !captions.length;
   $('captions').replaceChildren(...captions.map((c, i) => {
     const li = document.createElement('li');
     const text = field('text', textOf(c), `Caption ${i + 1}`, (v) => { captions[i] = setText(c, v); });
@@ -2324,21 +2346,44 @@ $('srt').addEventListener('click', () => {
   saveAs(new Blob([toSrt(captions)], { type: 'application/x-subrip' }), `${baseName()}.srt`);
 });
 
-async function translate(to) {
-  // Whole sentences translate better than short caption pieces.
-  const parts = sentences(captions.flat());
+// Whole sentences translate better than short caption pieces.
+async function translated(parts, to) {
   const out = [];
   for (let i = 0; i < parts.length; i += 30) {
     status(`Isinasalin… (${i} sa ${parts.length})`);
     const batch = parts.slice(i, i + 30);
     const response = await api('translate', 'application/json', JSON.stringify({ to, lines: batch.map(textOf) }));
     const { lines } = await response.json();
-    batch.forEach((words, n) => out.push(...setText(words, lines[n])));
+    out.push(...lines);
   }
-  captions = groupWords(out, Number($('max').value));
+  return out;
+}
+async function translate(to) {
+  const parts = sentences(captions.flat());
+  const lines = await translated(parts, to);
+  if (rig.second?.to === to) rig = { ...rig, second: undefined }; // it would say the same twice
+  captions = groupWords(parts.flatMap((words, i) => setText(words, lines[i])), Number($('max').value));
   commit();
   status('Naisalin na. Basahin muna bago i-export. Puwede itong i-undo.');
 }
+// Another language under the captions, or none.
+async function translateUnder(to) {
+  if (!to) {
+    rig = { ...rig, second: undefined };
+    commit();
+    return status('Inalis ang pangalawang wika. Puwede itong i-undo.');
+  }
+  if (!captions.length) throw new Error('Gumawa muna ng captions bago magdagdag ng pangalawang wika.');
+  const parts = sentences(captions.flat());
+  rig = { ...rig, second: { to, lines: beside(parts, await translated(parts, to)) } };
+  commit();
+  status('Naisalin na sa ilalim ng captions. Basahin muna bago i-export. Puwede itong i-undo.');
+}
+$('second').addEventListener('change', async () => {
+  const to = $('second').value;
+  if (!to || await passwordReady()) await working(() => translateUnder(to));
+  $('second').value = rig.second?.to || '';
+});
 for (const [id, to] of [['toTagalog', 'tl'], ['toEnglish', 'en']]) {
   $(id).addEventListener('click', async () => { if (await passwordReady()) await working(() => translate(to)); });
 }
@@ -2413,6 +2458,7 @@ async function makeCaptions() {
   if (!words.length) throw Object.assign(new Error('Walang narinig na salita.'), { silent: true });
   captions = groupWords(words, Number($('max').value));
   captionsFrom = fromVoice ? 'voice' : 'video';
+  rig = { ...rig, second: undefined }; // it was the translation of the old ones
   plan = null;
   passed = { ...passed, captions: undefined }; // new captions have to be read again
   commit();
@@ -2545,7 +2591,7 @@ const REVISE = {
     captions = fixed.captions;
     return fixed.count ? `"${find}" → "${text}" (${fixed.count})` : `Walang nakitang "${find}" sa captions`;
   },
-  removeCaptions: () => { captions = []; return 'Inalis ang captions'; },
+  removeCaptions: () => { captions = []; rig = { ...rig, second: undefined }; return 'Inalis ang captions'; },
   music: async ({ text }) => {
     if (text === 'none') { if (music) removeMusic(); return 'Inalis ang musika'; }
     await setupAudio();
@@ -3471,6 +3517,7 @@ window.studio = {
     const end = start + lengthOf(clips[index]);
     const cut = replaceClip(index, { ...clips[index], out: clips[index].in + lengthOf(fresh) * clips[index].speed });
     if (captionsFrom === 'video') captions = remap(clips, cut, captions.map((c) => c.filter((w) => w.end <= start + 0.01 || w.start >= end - 0.01)).filter((c) => c.length));
+    if (captionsFrom === 'video' && rig.second) rig = { ...rig, second: { ...rig.second, lines: remapTexts(clips, cut, rig.second.lines.filter((l) => l.end <= start + 0.01 || l.start >= end - 0.01)) } };
     texts = withFootage(clips, cut, texts);
     sounds = remapTexts(clips, cut, sounds);
     overlays = withFootage(clips, cut, overlays).map(clampOverlay);
@@ -3497,6 +3544,7 @@ window.studio = {
     if (!made) return;
     captions = made;
     captionsFrom = 'voice';
+    rig = { ...rig, second: undefined };
     commit();
   },
   voiceEffect: setVoiceEffect, clipVoice, voiceOf,
@@ -3511,7 +3559,7 @@ window.studio = {
     resizeCanvas();
     scheduleSave();
   },
-  chooseStyle, monoOf, makeCaptions, makePlan, makeThumbnail, captionColours, loadPerson, setupAudio, withPictures, setBackdrop,
+  chooseStyle, monoOf, makeCaptions, translateUnder, makePlan, makeThumbnail, captionColours, loadPerson, setupAudio, withPictures, setBackdrop,
   findPerson, followPerson, sceneAt, removeMusic, placeShot, watch, hear,
   moveKeys: (clip, name) => moveKeys(clip, MOVES[name]),
   makeMusic: async (id) => { await setupAudio(); await paintedOnce(); makeMusic(id); },

@@ -32,7 +32,7 @@ export function createInspector({ root, view, tell, swap, beat, track, match, st
   const stateOf = ({ ed, chosen }) => {
     if (!chosen) return '';
     const { lane, id } = chosen;
-    const part = lane === 'clips' || lane === 'camera' ? ed.clips.find((c) => c.id === id) : lane === 'graphics' ? ed.texts[id] : lane === 'captions' ? [ed.captions[id] && textOf(ed.captions[id]), ed.styleId, ed.value('size'), ed.value('position'), ed.value('font'), ed.value('color'), ed.value('highlight')]
+    const part = lane === 'clips' || lane === 'camera' ? ed.clips.find((c) => c.id === id) : lane === 'graphics' ? ed.texts[id] : lane === 'captions' ? [ed.captions[id] && textOf(ed.captions[id]), ed.rig.second, ed.styleId, ed.value('size'), ed.value('position'), ed.value('font'), ed.value('color'), ed.value('highlight')]
       : lane === 'sounds' || lane === 'overlays' ? ed[lane].find((p) => p.id === id) : lane === 'music' ? [ed.music?.name, ed.value('musicVolume'), ed.rig.song, ed.value('duck')] : null;
     return part ? JSON.stringify([lane, id, part]) : '';
   };
@@ -314,8 +314,16 @@ export function createInspector({ root, view, tell, swap, beat, track, match, st
       const style = (d, p) => { ed.chooseStyle(`${d}-${p}`); ed.set({}); shown = ''; show(); };
       const own = wrap('Text ng caption na ito', words);
       own.className = 'wide';
+      // The piece of the second language that shares most time with this caption.
+      const { second } = ed.rig;
+      const shared = (l) => Math.min(l.end, ed.captions[i].at(-1).end) - Math.max(l.start, ed.captions[i][0].start);
+      const line = second?.lines.reduce((best, l) => (shared(l) > Math.max(0, best ? shared(best) : 0) ? l : best), null);
+      const other = line && Object.assign(make('input'), { type: 'text', value: line.text, maxLength: 200 });
+      other?.addEventListener('change', () => { const text = other.value.trim(); ed.tune({ second: { ...second, lines: second.lines.flatMap((l) => (l !== line ? [l] : text ? [{ ...l, text }] : [])) } }); tell('Napalitan ang pangalawang wika.'); });
+      const under = other && wrap('Pangalawang wika', other);
+      if (under) under.className = 'wide';
       return ['Captions', [
-        own, make('p', 'wide', 'Para sa lahat ng captions:'),
+        own, ...(under ? [under] : []), make('p', 'wide', 'Para sa lahat ng captions:'),
         select('Disenyo', design, designs, (v) => style(v, palette)),
         select('Mga kulay', palette, palettes, (v) => style(design, v)),
         range('Laki', ed.value('size'), [4, 13, 0.5], String, put('size')),

@@ -34,14 +34,15 @@ export function loudness(samples, rate = RATE) {
 }
 
 // The box around the captions between two times, in percent: [top, bottom], or null when none are shown.
-export function captionBand({ captions, position, size, look = {}, width, height }, from, to) {
+export function captionBand({ captions, position, size, look = {}, second, width, height }, from, to) {
   const shown = captions.filter((c) => c[0].start < to && c.at(-1).end > from);
   if (!shown.length) return null;
   const letter = (Math.min(width, height) * size * (look.scale || 1)) / 100;
   const longest = Math.max(...shown.map((c) => c.reduce((n, w) => n + w.word.length + 0.5, 0)));
   const lines = look.enter === 'single' ? 1 : Math.max(1, Math.ceil((longest * letter * 0.52) / (width * 0.86)));
   const one = (letter / height) * 100;
-  return [position - (lines - 1) * one * 1.2 - one, position + one * 0.25];
+  const under = second?.length ? one * 0.62 * 1.5 : 0;
+  return [position - under - (lines - 1) * one * 1.2 - one, position + one * 0.25];
 }
 
 // Where a text has to go so that all of it can be read: a new { x, y }, or null when it is fine or does not fit.

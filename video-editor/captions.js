@@ -111,6 +111,23 @@ export function sentences(words) {
   return out.filter((s) => s.length);
 }
 
+// The same words in another language, for under the captions: pieces of one line, spread over the time of their sentence.
+export function beside(parts, lines, most = 30) {
+  return parts.flatMap((words, i) => {
+    const pieces = [];
+    for (const word of (lines[i] || '').trim().split(/\s+/).filter(Boolean)) {
+      if (pieces.length && pieces.at(-1).length + 1 + word.length <= most) pieces[pieces.length - 1] += ` ${word}`;
+      else pieces.push(word);
+    }
+    const [from, to] = [words[0].start, words.at(-1).end];
+    const all = pieces.reduce((n, p) => n + p.length, 0);
+    let at = from;
+    return pieces.map((text) => { const start = at; at += ((to - from) * text.length) / all; return { start, end: at, text }; });
+  });
+}
+// Which piece belongs to a moment. Between two pieces the last one stays.
+export const besideAt = (lines, time) => lines.findLast((l) => time >= l.start - 0.05 && time < l.end + 0.4);
+
 export const textOf = (words) => words.map((w) => w.word).join(' ');
 
 // Reads an SRT or VTT file. The words of a line share its time evenly. Lines after the end of the video are left out.

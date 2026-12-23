@@ -112,6 +112,7 @@ function putClips(ed, next, loud = false) {
   ed.setClips(next, 0);
   if (Math.abs(by) < 0.001) return;
   if (captionsFrom === 'voice') ed.put({ captions: captions.map((c) => c.map((w) => ({ ...w, start: w.start + by, end: w.end + by }))) });
+  if (captionsFrom === 'voice' && ed.rig.second) ed.tune({ second: { ...ed.rig.second, lines: ed.rig.second.lines.map((l) => ({ ...l, start: l.start + by, end: l.end + by })) } });
   if (voice) ed.moveVoice(Math.max(0, voice.start + by));
   if (ed.music && (song?.start > 0 || loud)) ed.tune({ song: { ...song, start: Math.max(0, (song?.start || 0) + by) } });
   if (plan?.thumbnail?.time >= 0) ed.plan = { ...plan, thumbnail: { ...plan.thumbnail, time: Math.max(0, plan.thumbnail.time + by) } };

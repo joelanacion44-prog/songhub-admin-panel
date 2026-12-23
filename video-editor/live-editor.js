@@ -368,6 +368,8 @@ function renderTimeline() {
     marks(rows.get('clips'), clips.map((c) => (c.keys || []).filter((k) => k.t >= c.in && k.t <= c.out).map((k) => (k.t - c.in) / c.speed)));
     marks(rows.get('graphics'), texts.map((t) => (t.keys || []).filter((k) => !k.line).map((k) => k.t)));
     marks(rows.get('overlays'), overlays.map((o) => (o.keys || []).filter((k) => !k.line).map((k) => k.t)));
+    $('secondPart').hidden = !captions.length;
+    $('second').value = ed.rig.second?.to || '';
     rows.get('captions').replaceChildren(...captions.map((c, i) => bar('captions', c[0].start, c.at(-1).end, textOf(c), i)));
     const look = [EFFECTS[ed.value('effect')], ed.value('filter') !== 'none' && 'Filter', ed.value('brightness') !== '100' && 'Liwanag'].filter(Boolean).join(', ');
     from = 0;
@@ -622,6 +624,7 @@ $('again').addEventListener('click', () => {
     const captions = origin.captions.length || !heard ? origin.captions : remap(heard.clips, origin.clips, heard.captions);
     if (ed.music?.made) ed.removeMusic();
     ed.setClips(origin.clips, 0);
+    ed.tune({ second: undefined }, false); // the new style may cut elsewhere
     ed.put({ ...origin, captions });
     notes.length = 0;
     chosen = null;
@@ -1210,6 +1213,16 @@ $('swapWords').addEventListener('submit', (e) => {
   if (n) ed.put({ captions });
   say(n ? `${n} ang napalitan. Mababawi ito sa Undo.` : 'Wala sa captions ang salitang iyon.');
 });
+$('second').addEventListener('change', async () => {
+  const to = $('second').value;
+  if (!running && (!to || await passwordReady()) && spare()) {
+    await busily(to ? 'Isinasalin ang captions' : 'Inaalis ang pangalawang wika', async () => {
+      await ed.translateUnder(to);
+      say(to ? 'Dalawang wika na ang captions. Pindutin ang caption sa timeline para itama ang salin.' : 'Inalis ang pangalawang wika. Mababawi ito sa Undo.');
+    });
+  }
+  $('second').value = ed.rig.second?.to || '';
+});
 $('perCaption').addEventListener('change', () => {
   const most = Number($('perCaption').value);
   $('perCaption').value = '';
@@ -1231,6 +1244,7 @@ $('srtFile').addEventListener('change', async () => {
   if (!file || !spare()) return;
   const captions = file.size < 3e6 ? fromSrt(await file.text(), totalOf(ed.clips)) : [];
   if (!captions.length) return void say('Walang nabasang captions sa file na iyon. SRT o VTT ang kailangan.');
+  ed.tune({ second: undefined }, false);
   ed.put({ captions, captionsFrom: 'video' });
   say(`${captions.length} caption ang nabuksan. Mababawi ito sa Undo.`);
 });
