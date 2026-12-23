@@ -15,6 +15,7 @@ import { keepStyle, keptStyles, MOVE_NAMES } from './copystyle.js';
 import { studyVideo } from './mimic.js';
 import { preset } from './mine.js';
 import { applyBrand, isBranded, readBrand, removeBrand } from './brand.js';
+import { latestBrand } from './brand-sync.js';
 import { MOOD_NAMES } from './music.js';
 import { createNarrator } from './narrator.js';
 import { CREW, ownerOf, runCrew } from './nine.js';
@@ -589,6 +590,7 @@ if (window !== parent) {
     recipe = (order.style === 'copy' ? copied[0] : RECIPES.find((r) => r.id === order.style)) || RECIPES[0];
     $('aspect').value = order.shape === 'original' && recipe.style ? recipe.aspect : order.shape;
     $('track').value = order.music === 'none' ? '' : 'ai';
+    brandKnown.then(() => { $('useBrand').checked = false; }); // it goes on at the export
     begin('go', (problem) => resolve({ problem, silent }));
   });
   window.liveState = () => ({ say: $('now').textContent, picture: $('picture'), part: [...crew.values()].filter(({ state }) => ['done', 'skip'].includes(state)).length / crew.size, busy: [...crew.values()].filter(({ state }) => state === 'work').map(({ name }) => name) });
@@ -838,7 +840,7 @@ async function lastLook() {
 
 let brand = null;
 const learnBrand = async () => {
-  brand = await readBrand();
+  brand = await readBrand() || await latestBrand().catch(() => null); // perhaps made on another device
   $('brandRow').hidden = !brand;
   $('brandNew').hidden = Boolean(brand);
   return brand;

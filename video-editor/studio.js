@@ -19,6 +19,7 @@ const STEPS = [
   ['Maglagay ng background', ['music'], 'Gumagawa ng musika'],
   ['Gumawa ng thumbnail', ['editor'], 'Gumagawa ng thumbnail'],
   ['Gumawa ng title', ['seo'], 'Sumusulat ng title at hashtags'],
+  ['Ilagay ang tatak', ['ads'], 'Inilalagay ang tatak'],
   ['I-export', ['export'], 'Ini-export ang video'],
 ];
 
@@ -138,7 +139,7 @@ export const onBench = (source, password, onView, signal, work) => backstage(sig
   $('password').value = password;
 
   const usual = { flowCut: true, flowCaptions: true, flowEffects: true, flowThumbnail: true, flowExport: true, flowTranslate: '', flowPost: 'tl', flowMusic: 'ai', flowLook: '' };
-  const none = { ...usual, flowCut: false, flowCaptions: false, flowEffects: false, flowThumbnail: false, flowExport: false, flowPost: '', flowMusic: '' };
+  const none = { ...usual, flowBrand: false, flowCut: false, flowCaptions: false, flowEffects: false, flowThumbnail: false, flowExport: false, flowPost: '', flowMusic: '' };
   const set = (values) => { for (const [id, value] of Object.entries(values)) $(id)[typeof value === 'boolean' ? 'checked' : 'value'] = value; };
   // One step of the editor's own workflow. Returns why it was skipped, or nothing.
   const step = async (values) => {
@@ -221,10 +222,13 @@ export const onBench = (source, password, onView, signal, work) => backstage(sig
       return $('postText').value;
     },
     async export() {
-      $('download').hidden = true;
-      $('export').click();
-      await until(() => !$('download').hidden && idle(page));
-      return { video: await take($('download')), name: $('download').download };
+      const takeOff = await view.studio.brandForExport(); // the steps that follow work on the video without it
+      try {
+        $('download').hidden = true;
+        $('export').click();
+        await until(() => !$('download').hidden && idle(page));
+        return { video: await take($('download')), name: $('download').download };
+      } finally { takeOff?.(); }
     },
     silent: () => page.documentElement.dataset.silent === '1',
     simple: () => page.documentElement.dataset.simple === '1',

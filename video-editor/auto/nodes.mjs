@@ -5,11 +5,12 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { plantBrand } from './brand.mjs';
 
 const LONGEST = 45 * 60 * 1000;
 
 // folder holds nodes.json ({ graph, results }) and the files, each { node, name }. What is made goes in folder/out: video.mp4, video-2.mp4, video-3.mp4, thumbnail.jpg, post.txt. onStep gets the type of each node when its work starts.
-export async function makeNodes(folder, files, onStep) {
+export async function makeNodes(folder, files, onStep, brand = null) { // brand: from fetchBrand
   const { chromium } = createRequire(import.meta.url)('playwright');
   const { NODES_PORT: port = '3191' } = process.env;
   const plan = JSON.parse(await readFile(join(folder, 'nodes.json'), 'utf8'));
@@ -27,13 +28,15 @@ export async function makeNodes(folder, files, onStep) {
     page.on('dialog', (d) => d.accept());
     await page.goto(`http://localhost:${port}/setup.html`); // a page of the site that does not touch the graph
     await page.evaluate(async ({ graph, results, secret }) => {
-      const blob = async (data) => (typeof data === 'string' && data.startsWith('data:audio/') ? (await fetch(data)).blob() : null);
-      for (const r of Object.values(results)) for (const s of r.scenes || []) s.audio = await blob(s.audio);
+      const { fromText } = await import('./brand.js');
+      const blob = (data) => (typeof data === 'string' && data.startsWith('data:audio/') ? fromText(data) : null);
+      for (const r of Object.values(results)) for (const s of r.scenes || []) s.audio = blob(s.audio);
       localStorage.setItem('editor-nodes', JSON.stringify(graph));
       sessionStorage.setItem('editor-password', secret);
       sessionStorage.setItem('editor-cloud', '1'); // the site posts, not this browser
       await (await import('./store.js')).write('nodes', results);
     }, { ...plan, secret: password });
+    if (brand) await plantBrand(page, brand);
     await page.goto(`http://localhost:${port}/nodes.html`);
     await page.waitForSelector('.node');
     for (const node of new Set(files.map((f) => f.node))) await page.setInputFiles(`.node[data-id="${node}"] input[type=file]`, files.filter((f) => f.node === node).map((f) => join(folder, f.name)));

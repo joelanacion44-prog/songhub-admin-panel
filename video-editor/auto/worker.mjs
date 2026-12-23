@@ -2,12 +2,13 @@
 // SITE is the address of the editor. The editor password goes in WORKER_PASSWORD, or is added to the requests by the network proxy.
 import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { fetchBrand } from './brand.mjs';
 
 const { SITE = 'https://video-caption-editor-fawn.vercel.app', WORKER_PASSWORD: password, LIMIT = '3' } = process.env;
 
@@ -40,7 +41,7 @@ async function runNodes(job, folder) {
   await save(job.plan, 'nodes.json');
   for (const file of job.files) await save(file.url, file.name);
   const { makeNodes } = await import('./nodes.mjs');
-  const exports = await makeNodes(folder, job.files, (step) => box('at', { id: job.id, step }).catch(() => {}));
+  const exports = await makeNodes(folder, job.files, (step) => box('at', { id: job.id, step }).catch(() => {}), job.brand && await fetchBrand(job.brand, folder));
   const made = await readdir(join(folder, 'out'));
   for (const [name, type] of [['video-2.mp4', 'video/mp4'], ['video-3.mp4', 'video/mp4'], ['video.mp4', 'video/mp4'], ['thumbnail.jpg', 'image/jpeg'], ['post.txt', 'text/plain']]) {
     if (!made.includes(name)) continue;
@@ -57,7 +58,9 @@ async function edit(job, folder) {
   const download = await fetch(job.download);
   if (!download.ok) throw new Error(`Hindi makuha ang video (${download.status}).`);
   await pipeline(Readable.fromWeb(download.body), createWriteStream(source));
-  const { ok, output } = await run([fileURLToPath(new URL('edit.mjs', import.meta.url)), folder, source], { SPOKEN: job.spoken, POST: job.texts, MUSIC: job.music || '', LOOK: job.look || '', ASPECT: job.aspect || 'original', SHORTS: job.shorts || '' });
+  const brand = join(folder, 'brand.json');
+  if (job.brand) await writeFile(brand, JSON.stringify(await fetchBrand(job.brand, folder)));
+  const { ok, output } = await run([fileURLToPath(new URL('edit.mjs', import.meta.url)), folder, source], { SPOKEN: job.spoken, POST: job.texts, MUSIC: job.music || '', LOOK: job.look || '', ASPECT: job.aspect || 'original', SHORTS: job.shorts || '', BRAND: job.brand ? brand : '' });
   if (!ok) {
     if (output.includes('Walang narinig na salita') || output.includes('Walang tunog')) return { note: 'walang-boses' };
     throw new Error('Hindi natapos ang edit.');

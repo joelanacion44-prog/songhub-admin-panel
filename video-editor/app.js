@@ -2,6 +2,7 @@ import {
   groupWords, setText, setRange, encodeWav, splitPoints, splitScript, sentences, textOf, toSrt,
 } from './captions.js';
 import { findBeat, onBeat } from './beats.js';
+import { applyBrand, isBranded, readBrand, removeBrand } from './brand.js';
 import { findPerson, loadPerson } from './cutout.js';
 import { compose, MOOD_NAMES, RATE as MUSIC_RATE, trackName } from './music.js';
 import { hit, OverlayPlayer } from './overlays.js';
@@ -2922,6 +2923,20 @@ $('autoThumbnail').addEventListener('click', async () => { if (await passwordRea
 
 let stopFlow = null;
 
+/* ---------- the brand ---------- */
+
+let brand = null;
+const brandKnown = readBrand().then((kept) => {
+  brand = kept;
+  $('flowBrandRow').hidden = !brand;
+  $('flowBrand').checked = Boolean(brand?.auto);
+});
+const brandDesk = { $, async give(_, file) { await setLogo(file, file.name); await keep('logo', file); scheduleSave(); } };
+async function putBrand() {
+  status('Inilalagay ang tatak…');
+  await applyBrand(window.studio, brandDesk, brand, true);
+}
+
 $('runFlow').addEventListener('click', async () => {
   if (stopFlow) return stopFlow();
   if (busy) return;
@@ -2973,9 +2988,16 @@ $('runFlow').addEventListener('click', async () => {
       }
     }]);
   }
+  await brandKnown;
+  if (brand && $('flowBrand').checked) {
+    steps.push(['Ilagay ang tatak', () => putBrand().catch((error) => { // the video is worth more than the brand
+      console.warn(error);
+      status('Hindi nailagay ang tatak.');
+    }), isBranded(window.studio) && 'may tatak na']);
+  }
   const exporting = $('flowExport').checked;
   if (!steps.length && !exporting) return status('Pumili muna ng kahit isang hakbang.', true);
-  if (steps.some(([name, task, skip]) => task !== cutSilence && !skip && name !== 'Maglagay ng background music') && !await passwordReady()) return;
+  if (steps.some(([name, task, skip]) => task !== cutSilence && !skip && !['Maglagay ng background music', 'Ilagay ang tatak'].includes(name)) && !await passwordReady()) return;
 
   const rows = [...steps.map(([name]) => name), ...(exporting ? ['I-export ang video'] : [])].map((name) => {
     const li = document.createElement('li');
@@ -3378,6 +3400,14 @@ window.studio = {
   get shownOverlays() { return shownOverlays; },
   spots: textSpots,
   textMoves: TEXT_MOVES,
+  // For the pages that export with this editor: puts the brand on when the owner wants that for every video. Returns how to take it off again.
+  async brandForExport() {
+    await brandKnown;
+    if (!brand?.auto || isBranded(this)) return null;
+    try { await putBrand(); } catch (error) { console.warn(error); status(''); return null; }
+    status('');
+    return () => removeBrand(this, brandDesk);
+  },
   // Shows a change without a step to undo, while a finger is still moving; commit() keeps it.
   sketch(values) {
     ({ clips, captions, texts, sounds, overlays } = { clips, captions, texts, sounds, overlays, ...values });

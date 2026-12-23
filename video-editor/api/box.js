@@ -11,6 +11,7 @@ import { connectorKey, mcp } from './_mcp.js';
 import { oauth, oauthPart } from './_oauth.js';
 import { ask } from './_gateway.js';
 import { dropLocks, guardActions, guardIsOn, HARD, note, OPEN, unproven } from './_guard.js';
+import { forgetBrand, giveBrand, keepBrand } from './_brand.js';
 import { checkup } from './_checkup.js';
 import { ownVoiceActions } from './_ownvoice.js';
 import { graphOf, isDue, loadPilot, nextVideo, readPilot, savePilot } from './_pilot.js';
@@ -206,19 +207,26 @@ const actions = {
       if (Date.now() - Math.max(0, ...job.tries) < HOUR) continue;
       if (job.tries.length >= 3) { await mark(job.id, 'failed-hindi-natuloy'); continue; }
       await mark(job.id, `try-${Date.now()}`);
+      const own = await giveBrand(sign).catch((error) => console.error('Brand', error)); // a video without it is better than none
+      const brand = own?.auto ? own : undefined;
       if (job.id.endsWith('-nodes')) {
         const upload = Object.fromEntries(await Promise.all(Object.entries({ ...OUTPUTS, ...MORE }).map(async ([name, type]) => [name, await sign('put', `job/${job.id}/out/${name}`, { maximumSizeInBytes: 2 * MAX_BYTES, allowedContentTypes: [type], allowOverwrite: true, ttlDays: DAYS })])));
         const files = await Promise.all(job.parts.sort((a, b) => Number(a.name.split('-')[1].split('.')[0]) - Number(b.name.split('-')[1].split('.')[0])).map(async (p) => ({ node: p.name.split('-')[0], name: p.name, url: await sign('get', p.path) })));
-        return Response.json({ job: { id: job.id, kind: 'nodes', name: job.in.name.replace(GRAPH, ''), plan: await sign('get', job.in.path), files, upload } });
+        return Response.json({ job: { id: job.id, kind: 'nodes', name: job.in.name.replace(GRAPH, ''), plan: await sign('get', job.in.path), files, upload, brand } });
       }
       const [, , spoken, texts, music = 'none', look = 'auto', size = 'original', short = ''] = job.id.split('-');
       const upload = Object.fromEntries(await Promise.all(Object.entries({ ...OUTPUTS, ...(short && MORE) }).map(async ([name, type]) => [
         name, await sign('put', `job/${job.id}/out/${name}`, { maximumSizeInBytes: 2 * MAX_BYTES, allowedContentTypes: [type], allowOverwrite: true, ttlDays: DAYS }),
       ])));
-      return Response.json({ job: { id: job.id, name: job.in.name, spoken: spoken === 'auto' ? '' : spoken, texts, music: music === 'none' ? '' : music, look: look === 'auto' ? '' : look, aspect: size.replace('x', ':'), shorts: short.slice(1), download: await sign('get', job.in.path), upload } });
+      return Response.json({ job: { id: job.id, name: job.in.name, spoken: spoken === 'auto' ? '' : spoken, texts, music: music === 'none' ? '' : music, look: look === 'auto' ? '' : look, aspect: size.replace('x', ':'), shorts: short.slice(1), download: await sign('get', job.in.path), upload, brand } });
     }
     return Response.json({ job: null });
   },
+
+  // The brand: the settings page keeps it here, the worker and other devices of the owner read it.
+  brandSave: async ({ brand }) => Response.json(await keepBrand(brand, sign)),
+  brandLoad: async () => Response.json({ brand: await giveBrand(sign) }, PRIVATE),
+  async brandDrop() { await forgetBrand(); return Response.json({}); },
 
   // Worker: reports the end. The sent copy is deleted, because the original is on the phone and space is limited.
   async finish({ id, note, exports = [] }) {

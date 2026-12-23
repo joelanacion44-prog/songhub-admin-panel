@@ -3,13 +3,14 @@
 // Settings: POST=tl|en (language of the title, hook and thumbnail), SPOKEN=tl|en (guessed when empty), CUT=0 (keep silences), QUALITY=8|4|2, MUSIC=ai or a mood of music.js (none when empty), LOOK=masigla|malinis|kuwento (chosen by the AI when empty), ASPECT=9:16|4:5|1:1|16:9, SHORTS=15|30|60 (up to three short clips of that many seconds)
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { basename, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { plantBrand } from './brand.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const { POST: post = 'tl', SPOKEN: language, CUT: cut = '1', QUALITY: quality = '4', MUSIC: music = '', LOOK: look = '', ASPECT: aspect = 'original', SHORTS: shorts = '', PORT: port = '3190' } = process.env;
+const { POST: post = 'tl', SPOKEN: language, CUT: cut = '1', QUALITY: quality = '4', MUSIC: music = '', LOOK: look = '', ASPECT: aspect = 'original', SHORTS: shorts = '', BRAND: brandFile = '', PORT: port = '3190' } = process.env;
 const [folder, ...videos] = process.argv.slice(2);
 if (!videos.length) throw new Error('Gamit: node auto/edit.mjs <folder ng resulta> <video>...');
 
@@ -52,12 +53,13 @@ async function edit(page, video) {
   const out = join(resolve(folder), name);
   await mkdir(out, { recursive: true });
   page.on('pageerror', (e) => console.error('page:', e.message));
+  if (brandFile) { await page.goto(`http://localhost:${port}/setup.html`); await plantBrand(page, JSON.parse(await readFile(brandFile, 'utf8'))); }
   await page.goto(`http://localhost:${port}`);
   await page.setInputFiles('#file', video);
   await page.waitForSelector('#editor:visible', { timeout: 60000 });
   const seconds = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', video]));
-  const usual = { password, flowCut: cut !== '0', flowCaptions: true, flowEffects: true, flowThumbnail: true, flowExport: true, flowTranslate: '', flowPost: post, flowMusic: music, flowLook: look, aspect, quality, ...(language && { language }) };
-  const nothing = { flowEffects: false, flowThumbnail: false, flowExport: false, flowPost: '', flowMusic: '' };
+  const usual = { password, flowCut: cut !== '0', flowCaptions: true, flowEffects: true, flowThumbnail: true, flowBrand: Boolean(brandFile), flowExport: true, flowTranslate: '', flowPost: post, flowMusic: music, flowLook: look, aspect, quality, ...(language && { language }) };
+  const nothing = { flowBrand: false, flowEffects: false, flowThumbnail: false, flowExport: false, flowPost: '', flowMusic: '' };
   const set = (values) => page.evaluate((all) => {
     for (const [id, value] of Object.entries(all)) {
       const el = document.getElementById(id);

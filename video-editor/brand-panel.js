@@ -1,5 +1,6 @@
 // The part of the settings page where the owner makes the brand.
 import { drawCard, dropBrand, inkOn, newBrand, readBrand, readable, saveBrand } from './brand.js';
+import { dropSent, latestBrand, sendBrand } from './brand-sync.js';
 import { readMine, saveMine } from './mine.js';
 import { FONTS, fontOf, loadFont } from './styles.js';
 
@@ -133,24 +134,46 @@ $('brand').addEventListener('submit', async (event) => {
     saveMine({ ...readMine(), name: kept.name, logo: small });
     $('name').value = kept.name;
     $('brandDrop').hidden = false;
-    say(kept.auto ? 'Na-save. Kusa na itong ilalagay sa susunod na video sa Live editor.' : 'Na-save. Pindutin ang “Ilagay ang tatak ko” sa Live editor para gamitin.');
+    const done = kept.auto ? 'Kusa na itong ilalagay sa susunod na mga video' : 'Pindutin ang “Ilagay ang tatak ko” sa Live editor para gamitin';
+    if (!sessionStorage.getItem('editor-password')) return void say(`Na-save sa device na ito. ${done}. Para makasama rin sa 24/7, ilagay ang password sa itaas, tapos i-save ulit.`);
+    say('Na-save dito. Ipinapadala sa 24/7…');
+    try {
+      kept.at = await sendBrand(kept, say);
+      await saveBrand(kept);
+      say(`Na-save, pati sa 24/7. ${done}.`);
+    } catch (error) { console.warn(error); say(`Na-save dito, pero hindi sa 24/7: ${error.message}`, true); }
   } catch (error) { console.warn(error); say(error.name === 'QuotaExceededError' ? 'Puno na ang storage ng device. Mas maliit na file ang gamitin.' : 'Hindi ma-save sa browser na ito.', true); }
   return undefined;
 });
 $('brandDrop').addEventListener('click', async () => {
   if (!confirm('Burahin ang tatak? Hindi magagalaw ang mga video na tapos na.')) return;
   await dropBrand();
+  let left = '';
+  if (sessionStorage.getItem('editor-password')) await dropSent().catch((error) => { left = ` Hindi ito nabura sa 24/7: ${error.message}`; });
+  else left = ' Kung nasa 24/7 din ito, ilagay ang password at burahin ulit.';
   saveMine({ ...readMine(), logo: '' });
   brand = { ...newBrand(), name: readMine().name || '' };
   logo = null;
   $('brandDrop').hidden = true;
-  say('Nabura na ang tatak.');
+  say(`Nabura na ang tatak.${left}`);
   show();
 });
 
-const kept = await readBrand();
-brand = kept || { ...newBrand(), name: readMine().name || '' };
-$('brandDrop').hidden = !kept;
-if (brand.logo) logo = await pictureOf(brand.logo).catch(() => null);
-await show();
+async function openBrand(kept) {
+  brand = kept || { ...newBrand(), name: readMine().name || '' };
+  $('brandDrop').hidden = !kept;
+  logo = brand.logo ? await pictureOf(brand.logo).catch(() => null) : null;
+  await show();
+}
+const here = await readBrand();
+await openBrand(here);
 if (location.hash === '#brand') $('brand').scrollIntoView();
+// What was saved on another device; not over something that is being changed.
+async function learn() {
+  try {
+    const kept = await latestBrand();
+    if (kept && kept.at !== here?.at && $('brandNote').textContent === '') { await openBrand(kept); say('Kinuha ang tatak na na-save mo sa ibang device.'); }
+  } catch (error) { console.warn(error); }
+}
+await learn();
+document.addEventListener('signed-in', learn);

@@ -42,6 +42,8 @@ const apart = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
 
 const SIDE = 1920; // square: every shape of video shows the middle of it, at least 1080 wide and high
 const ROOM = 860;
+// Not with fetch: the security rules of the site do not allow it for such addresses.
+export const fromText = (data) => { const [head, body] = data.split(';base64,'); return new Blob([Uint8Array.from(atob(body), (c) => c.charCodeAt(0))], { type: head.slice(5) }); };
 async function pictureOf(blob) {
   const image = new Image();
   image.src = URL.createObjectURL(blob);
@@ -176,23 +178,26 @@ function makeWay(ed) {
 }
 const putBack = (ed) => { if (ed.texts.some((t) => t.before)) ed.put({ texts: ed.texts.map(({ before, ...t }) => (before ? { ...t, ...before } : t)) }); };
 
-export async function applyBrand(ed, desk, brand) {
+// gentle: a logo or a name that is on the video already stays.
+export async function applyBrand(ed, desk, brand, gentle = false) {
   ed.player.pause();
+  const given = gentle && !ed.rig.brand ? { logo: Boolean(ed.sceneAt(0).logo), handle: ed.value('handle').trim() !== '' } : {};
   const before = ed.rig.brand?.before || Object.fromEntries(SET.map((id) => [id, ed.value(id)]));
   const ends = [await endOf(ed, brand, 'intro'), await endOf(ed, brand, 'outro')]; // first, so that a file that does not open changes nothing
   removeEnds(ed);
   putBack(ed);
   const color = readable(brand.color);
   ed.set({
-    ...before, handle: brand.name.trim(), barColor: color, logoCorner: brand.corner, logoSize: brand.size,
+    ...before, barColor: color, ...(!given.handle && { handle: brand.name.trim() }), ...(!given.logo && { logoCorner: brand.corner, logoSize: brand.size }),
     ...(apart(color, ed.value('color')) >= 130 && { highlight: color }), ...(brand.font && { font: brand.font }),
   });
-  if (brand.logo) await desk.give('logoFile', new File([brand.logo], 'tatak.png', { type: 'image/png' }));
+  const logo = brand.logo && !given.logo;
+  if (logo) await desk.give('logoFile', new File([brand.logo], 'tatak.png', { type: 'image/png' }));
   const [intro, outro] = ends;
   if (intro || outro) putClips(ed, [intro, ...ed.clips, outro].filter(Boolean), intro?.kind === 'video');
   if (brand.font) await loadFont(brand.font);
   makeWay(ed);
-  ed.tune({ brand: { before, logo: Boolean(brand.logo) } });
+  ed.tune({ brand: { before, logo: Boolean(logo) } });
   ed.player.seek(0);
 }
 export function removeBrand(ed, desk) {

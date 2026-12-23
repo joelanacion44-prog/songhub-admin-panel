@@ -211,6 +211,7 @@ async function open() {
   try {
     showPilot((await askBox({ action: 'pilot' })).pilot);
     $('login').hidden = true;
+    document.dispatchEvent(new Event('signed-in')); // the brand may be on the site
     tell('pilotNote', stateOf());
   } catch (error) {
     $('login').hidden = inside();
