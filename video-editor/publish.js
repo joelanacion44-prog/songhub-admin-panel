@@ -79,7 +79,7 @@ export async function postNow({ platform, video, from, title = '', text = '', pr
 
 // Puts a finished video in the list that Claude takes and posts by himself. where: the apps, in words.
 const CLAUDE_MOST = 100 * 1024 * 1024; // what the YouTube upload of Windsor.ai takes
-export const CLAUDE_SAYS = 'Nasa pila na ni Claude. Kusa niya itong ipo-post, bawat oras siya tumitingin. Makikita ang resulta sa 24/7 page.';
+export const CLAUDE_SAYS = 'Nasa pila na ni Claude. Kusa niya itong ipo-post, bawat oras siya tumitingin. Makikita ang resulta sa 24/7 page. Para sa YouTube, dapat nakasulat muna roon ang pangalan ng channel mo.';
 export async function handToClaude({ where, video, from, title = '', text = '', privacy = 'public', signal, onSay = () => {} }) {
   if (!title.trim()) throw new Error('Isulat muna ang title ng video.');
   if (video?.size > CLAUDE_MOST && /youtube/i.test(where)) throw new Error('Hanggang 100 MB lang ang kaya ni Claude sa YouTube. I-connect ang YouTube sa Settings para site ang mag-post.');

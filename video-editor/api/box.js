@@ -6,7 +6,7 @@ import { MOOD_NAMES } from '../music.js';
 import { readGraph, splitPost, TYPES } from '../graph.js';
 import { LOOKS } from '../plan.js';
 import { SHORT_LENGTHS } from '../shorts.js';
-import { again, drop, give, given, report, take } from './_claude.js';
+import { again, drop, give, given, report, rewrite, rules, take } from './_claude.js';
 import { connectorKey, mcp } from './_mcp.js';
 import { oauth, oauthPart } from './_oauth.js';
 import { ask } from './_gateway.js';
@@ -303,7 +303,9 @@ Object.assign(actions, {
     await note(`Ibinigay kay Claude ang isang video para sa ${apps.join(', ')}`);
     return Response.json({ apps });
   },
-  claudeList: async () => Response.json({ given: await given() }, PRIVATE),
+  claudeList: async () => Response.json(await given(), PRIVATE),
+  async claudeRules(values) { await rules(values); return Response.json(await given(), PRIVATE); },
+  claudeEdit: async ({ id, ...values }) => Response.json({ ok: await rewrite(id, values) }),
   claudeDrop: async ({ id }) => Response.json({ ok: await drop(id) }),
   claudeAgain: async ({ id }) => Response.json({ ok: await again(id) }),
   link: async (from) => Response.json({ url: await sign('get', pathOf(from)) }),
@@ -352,7 +354,10 @@ Object.assign(actions, guardActions, watchActions, placeActions, ownVoiceActions
 const forChat = {
   savePlan: (id, plan) => put(`plan/${id}.json`, JSON.stringify(plan), { access: 'private', contentType: 'application/json', ttlDays: DAYS }),
   videos: async () => (await (await actions.list()).json()).jobs,
-  posts: async () => Promise.all((await take()).map(async ({ id, app, title, text, privacy, place }) => ({ id, app, title, caption: text, privacy, video_url: await sign('get', pathOf(place)) }))),
+  async posts() {
+    const { mine, held } = await take();
+    return { held, posts: await Promise.all(mine.map(async ({ id, app, title, text, privacy, channel, place }) => ({ id, app, ...(channel && { only_to_channel: channel }), title, caption: text, privacy, video_url: await sign('get', pathOf(place)) }))) };
+  },
   report,
 };
 
