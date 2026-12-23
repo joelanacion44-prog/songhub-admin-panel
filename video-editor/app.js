@@ -6,7 +6,6 @@ import { findPerson, loadPerson } from './cutout.js';
 import { compose, MOOD_NAMES, RATE as MUSIC_RATE, trackName } from './music.js';
 import { hit, OverlayPlayer } from './overlays.js';
 import { createPipeline } from './pipeline.js';
-import { startPreview } from './start.js';
 import { createStory, secondsOf, timeWords } from './story.js';
 import { drawFrame, drawSample, drawThumbnail, ENTER_NAMES, SAME_NAMES } from './draw.js';
 import { EXTRA } from './effects.js';
@@ -136,7 +135,6 @@ for (const tab of tabs) {
   }));
   panel.prepend(nav);
 }
-startPreview($('startCanvas'), $('startStyle'));
 
 tabs.forEach((tab, i) => {
   tab.addEventListener('click', () => openTab(tab));

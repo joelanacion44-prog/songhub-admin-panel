@@ -1,5 +1,6 @@
-// The office: one building in 3D. Everybody has a desk inside the big room, the games are upstairs and the main office is on top. It only shows what is really happening:
+// The office: one building in 3D. Everybody has a desk inside the big room; above it are the bedrooms, then the games, and the main office is on top. It only shows what is really happening:
 // office.js says who is working, who has a task and who is done. When idle, the bots walk around, chat and take the lift to play.
+import { asleep, bedrooms, LANE } from './beds.js';
 import { figure } from './crew.js';
 import { paintOf, workplace } from './desk.js';
 import { COURTS, playGame } from './games.js';
@@ -9,14 +10,15 @@ const REST = ['Ganda ng view!', 'Pahinga muna', 'Kape lang saglit', 'Unat-unat m
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 /* Places are in units of the 3D pictures, from the lower left corner of the building; --u is the size of one unit.
-   All floors are 22 wide; the big room is 13.2 high, the floor with the games and the main office are 6.4 each. */
-const UP = 13.2;
-const TOP = 19.6;
-const floorOf = ([, y]) => (y < UP ? 0 : y < TOP ? 1 : 2);
+   All floors are 22 wide; the big room is 13.2 high, the bedrooms, the games and the main office are 6.4 each. */
+const BEDS = 13.2;
+const UP = 19.6;
+const TOP = 26;
+const floorOf = ([, y]) => (y < BEDS ? 0 : y < UP ? 1 : y < TOP ? 2 : 3);
 const ROWS = [0.25, 2.4, 4.55, 6.7];
 const COLUMNS = [1.6, 4.9, 13.7, 17, 20.3]; // two desks on the left, three on the right, a wide way between them
 const AISLES = [7.45, 11.65];
-const LIFTS = [[9.45, 8.8], [9.45, UP + 2.5], [9.45, TOP + 2.1]];
+const LIFTS = [[9.45, 8.8], [9.45, BEDS + 2.5], [9.45, UP + 2.5], [9.45, TOP + 2.1]];
 const TOP_AISLES = [7.95, 11];
 const TOP_DESKS = [[6.3, TOP + 0.45], [12.6, TOP + 0.45], [2.7, TOP + 0.45], [16.2, TOP + 0.45]];
 const HALL = [9.45, 2]; // where the Manager speaks to everybody
@@ -29,7 +31,7 @@ export function createOffice(root, host, chiefs, bots, pick, won) {
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
   const hour = new Date().getHours();
   root.classList.toggle('evening', hour < 6 || hour >= 18);
-  const tower = Object.assign(document.createElement('div'), { className: 'tower', innerHTML: '<div class="level top"></div><div class="level loft"></div><div class="level main"></div><img class="drone one" src="art/drone.webp" width="300" height="240" alt=""><img class="drone two" src="art/drone.webp" width="300" height="240" alt=""><i class="dog"></i>' });
+  const tower = Object.assign(document.createElement('div'), { className: 'tower', innerHTML: '<div class="level top"></div><div class="level loft"></div><div class="level beds"></div><div class="level main"></div><img class="drone one" src="art/drone.webp" width="300" height="240" alt=""><img class="drone two" src="art/drone.webp" width="300" height="240" alt=""><i class="dog"></i>' });
   const put = (el, x, y) => { el.style.left = `calc(var(--u)*${x})`; el.style.bottom = `calc(var(--u)*${y})`; el.style.zIndex = Math.round(400 - y * 10); };
   const place = ([id, title, job], i, spot) => {
     const seat = Object.assign(document.createElement('button'), { type: 'button', className: `seat${i < 0 ? ' host' : ''}` });
@@ -43,7 +45,7 @@ export function createOffice(root, host, chiefs, bots, pick, won) {
     seats.set(id, { id, seat, title, job, host: i < 0, x, y, line: seat.querySelector('.plate small'), screen: seat.querySelector('.monitor canvas'), worker: seat.querySelector('.worker'), say: seat.querySelector('.bubble'), state: '', away: false, trip: 0 });
     return seat;
   };
-  tower.append(place(host, -1, [LIFTS[2][0], TOP + 0.4]), ...chiefs.map((chief, i) => place(chief, i + 1, TOP_DESKS[i])), ...bots.map((bot, i) => place(bot, i)));
+  tower.append(place(host, -1, [LIFTS[3][0], TOP + 0.4]), ...chiefs.map((chief, i) => place(chief, i + 1, TOP_DESKS[i])), ...bots.map((bot, i) => place(bot, i)));
   const courts = COURTS.map((court) => {
     const room = Object.assign(document.createElement('section'), { className: `court ${court.kind}`, innerHTML: `<div class="wall"><h3>${court.name}</h3><button type="button">Maglaro</button><span class="score">0 - 0</span></div><div class="seats">${court.things}</div>` });
     room.setAttribute('aria-label', court.name);
@@ -55,6 +57,15 @@ export function createOffice(root, host, chiefs, bots, pick, won) {
     tower.append(room);
     return c;
   });
+  const rooms = bedrooms().map((room) => {
+    const sign = Object.assign(document.createElement('button'), { type: 'button', className: 'room', innerHTML: `<strong>${room.name}</strong><small>Patulugin</small>` });
+    put(sign, room.x, BEDS + 5.25);
+    tower.append(sign);
+    const own = { ...room, sign, word: sign.querySelector('small') };
+    sign.addEventListener('click', () => bedtime(own));
+    return own;
+  });
+  const bedOf = new Map(rooms.flatMap((room) => [...room.beds].map(([id, [x, y]]) => [id, [x, BEDS + y]])));
   root.replaceChildren(tower);
   // A phone shows a part of the building; it starts at the lift in the middle.
   const middle = () => { root.scrollLeft = tower.offsetWidth * LIFTS[0][0] / 22 - root.clientWidth / 2; };
@@ -66,7 +77,7 @@ export function createOffice(root, host, chiefs, bots, pick, won) {
   const quiet = (s) => { s.say.textContent = s.speech || (s.state === 'alert' ? s.words : ''); };
   function set(id, state = '', words = '') {
     const s = seats.get(id);
-    if (state === 'working' && s.away) goHome(s);
+    if (s.away && (state === 'working' || (state === 'alert' && s.asleep))) goHome(s);
     s.state = state;
     s.words = words;
     s.seat.className = `seat ${s.host ? 'host ' : ''}${state}`;
@@ -87,6 +98,7 @@ export function createOffice(root, host, chiefs, bots, pick, won) {
     s.guest = null;
     s.worker.hidden = false;
     s.away = false;
+    if (s.asleep) { s.asleep = false; showRooms(); }
     quiet(s);
   }
   const free = (s) => s.state !== 'working' && !s.away && !s.host;
@@ -99,15 +111,15 @@ export function createOffice(root, host, chiefs, bots, pick, won) {
     const mine = ++s.trip;
     return () => s.trip === mine;
   }
-  // The way from a desk to a place: along the own row to the wide way, never through a desk. A place on the upper floor is reached with the lift.
+  // The way from a desk to a place: along the own row to the wide way, never through a desk. A place on another floor is reached with the lift.
   function route(s, [x, y]) {
     const lane = s.y - 0.1;
     const start = [[s.x - 0.65, s.y], [s.x - 0.65, lane]];
     const [from, to] = [floorOf([s.x, s.y]), floorOf([x, y])];
-    if (from === 2) {
-      if (to === 2) return [...start, [x, y]];
-      const side = TOP_AISLES[s.x < LIFTS[2][0] ? 0 : 1];
-      return [...start, [side, lane], [side, LIFTS[2][1]], LIFTS[2], ...arrive([x, y])];
+    if (from === 3) {
+      if (to === 3) return [...start, [x, y]];
+      const side = TOP_AISLES[s.x < LIFTS[3][0] ? 0 : 1];
+      return [...start, [side, lane], [side, LIFTS[3][1]], LIFTS[3], ...arrive([x, y])];
     }
     const left = s.x < AISLES[0];
     if (Math.abs(y - lane) < 0.3 && x < AISLES[0] === left) return [...start, [x, y]];
@@ -122,7 +134,8 @@ export function createOffice(root, host, chiefs, bots, pick, won) {
   function arrive([x, y]) {
     const floor = floorOf([x, y]);
     const lift = LIFTS[floor];
-    const side = floor === 1 ? x : (floor ? TOP_AISLES : AISLES)[x < lift[0] ? 0 : 1];
+    if (floor === 1) return [lift, [lift[0], y], [x, y]]; // straight ahead, then between the beds
+    const side = floor === 2 ? x : (floor ? TOP_AISLES : AISLES)[x < lift[0] ? 0 : 1];
     return [lift, [side, lift[1]], [side, y], [x, y]];
   }
   const stand = (guest, [x, y], ms = 0) => {
@@ -154,12 +167,17 @@ export function createOffice(root, host, chiefs, bots, pick, won) {
     guest.classList.replace('walking', 'standing');
     return true;
   }
-  async function leave(s, still, spot, tool = '') {
+  function body(s, tool = '') {
+    s.guest?.remove();
     s.worker.hidden = true;
     const guest = Object.assign(document.createElement('span'), { className: 'worker guest standing', innerHTML: s.worker.innerHTML });
     if (tool) guest.querySelector('.figure').innerHTML = figure(s.id, tool);
     tower.append(guest);
     s.guest = guest;
+    return guest;
+  }
+  async function leave(s, still, spot, tool) {
+    const guest = body(s, tool);
     return await walk(guest, route(s, spot), still) ? guest : null;
   }
   async function comeBack(s, still, spot) {
@@ -200,6 +218,66 @@ export function createOffice(root, host, chiefs, bots, pick, won) {
     }
     await comeBack(s, still, spot);
   }
+
+  /* ---------- the bedrooms ---------- */
+
+  const late = hour < 6 || hour >= 22;
+  const sleepers = () => [...seats.values()].filter((s) => s.asleep);
+  const canSleep = (s) => !s.away && s.state !== 'working' && s.state !== 'alert';
+  const people = (room) => [...room.beds.keys()].map((id) => seats.get(id)).filter(Boolean);
+  function showRooms() {
+    for (const room of rooms) {
+      const count = people(room).filter((s) => s.asleep).length;
+      room.word.textContent = count ? `Gisingin (${count})` : 'Patulugin';
+      room.sign.setAttribute('aria-label', `${room.name}, ${count ? `${count} ang natutulog. Gisingin` : 'patulugin ang mga bot'}`);
+    }
+  }
+  // Goes to the own bed and sleeps until it has slept enough, is woken up or gets work. With there, the bot is in bed already.
+  async function sleep(s, ms, there = false) {
+    const still = getUp(s);
+    const [x, y] = bedOf.get(s.id);
+    const spot = [x, BEDS + LANE];
+    if (!there && !await leave(s, still, spot)) { showRooms(); return; }
+    s.guest?.remove();
+    s.worker.hidden = true;
+    s.guest = Object.assign(document.createElement('button'), { type: 'button', className: 'sleeper', innerHTML: `${asleep(s.id)}<span class="tag"></span>` });
+    s.guest.querySelector('.tag').textContent = s.title;
+    s.guest.setAttribute('aria-label', `${s.title}, natutulog. Gisingin`);
+    put(s.guest, x, y);
+    s.guest.addEventListener('click', () => wake(s));
+    tower.append(s.guest);
+    s.asleep = true;
+    showRooms();
+    await wait(ms);
+    if (still()) wake(s);
+  }
+  async function wake(s) {
+    if (!s.asleep) return;
+    if (calm.matches || document.hidden) { goHome(s); return; }
+    s.asleep = false;
+    showRooms();
+    const still = getUp(s);
+    const spot = [bedOf.get(s.id)[0], BEDS + LANE];
+    const guest = body(s);
+    stand(guest, spot);
+    guest.querySelector('.bubble').textContent = any(['Magandang umaga!', 'Sarap ng tulog!', 'Gising na ako!']);
+    await wait(1300);
+    if (!still()) return;
+    guest.querySelector('.bubble').textContent = '';
+    await comeBack(s, still, spot);
+  }
+  // The button of a room: everybody without work goes to bed, or everybody gets up.
+  function bedtime(room) {
+    const inBed = people(room).filter((s) => s.asleep);
+    if (inBed.length) { inBed.forEach((s, i) => setTimeout(wake, i * 300, s)); return; }
+    const tired = people(room).filter(canSleep);
+    room.word.textContent = tired.length ? 'Papunta na' : 'May gawain sila';
+    if (!tired.length) setTimeout(showRooms, 2500);
+    tired.forEach((s, i) => setTimeout(() => { if (canSleep(s)) sleep(s, 90000); }, i * 350));
+  }
+  const nap = () => sleep(any(idlers()), 25000 + Math.random() * 30000);
+  // Some are in bed when the office opens, more of them at night.
+  bots.map(([id]) => seats.get(id)).filter((s, i) => (late ? i % 2 : i % 5 === 3)).forEach((s) => sleep(s, 20000 + Math.random() * 50000, true));
 
   /* ---------- upstairs ---------- */
 
@@ -242,8 +320,9 @@ export function createOffice(root, host, chiefs, bots, pick, won) {
     if (document.hidden || calm.matches) return undefined;
     const chance = Math.random();
     const open = courts.filter((c) => !c.busy);
-    if (chance < 0.4 && open.length) return game(any(open));
-    return chance < 0.7 ? rest() : visit();
+    if (chance < 0.3 && open.length) return game(any(open));
+    if (chance < 0.5 && idlers().length && sleepers().length < (late ? 12 : 5)) return nap();
+    return chance < 0.75 ? rest() : visit();
   }
   let near = false;
   new IntersectionObserver(([e]) => { near = e.isIntersecting; }).observe(root);
@@ -265,7 +344,7 @@ export function createOffice(root, host, chiefs, bots, pick, won) {
     const boss = seats.get(host[0]);
     const chief = seats.get(chiefs[1][0]);
     const long = Math.min(7000, 2200 + text.length * 45);
-    if (chief.away) goHome(chief);
+    for (const s of [boss, chief]) if (s.away) goHome(s);
     look(host[0]);
     speak(boss, text, long + 1500);
     await wait(long);
