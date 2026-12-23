@@ -10,7 +10,8 @@ const APPS = {
   youtube: { name: 'YouTube', direct: true, claude: true, url: 'https://www.youtube.com/upload', most: 5000 },
   facebook: { name: 'Facebook', direct: true, claude: true, url: 'https://www.facebook.com/reels/create', most: 5000 },
   instagram: { name: 'Instagram', direct: true, claude: true, url: 'https://www.instagram.com/', most: 2200 },
-  tiktok: { name: 'TikTok', url: 'https://www.tiktok.com/upload', most: 2200 },
+  tiktok: { name: 'TikTok', claude: true, url: 'https://www.tiktok.com/upload', most: 2200 },
+  linkedin: { name: 'LinkedIn', claude: true, url: 'https://www.linkedin.com/feed/', most: 3000 },
   share: { name: 'ibang app', most: 5000 },
 };
 // Asks for the six numbers of the authenticator app. Resolves to whether the owner got in.

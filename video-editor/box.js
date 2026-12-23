@@ -34,6 +34,7 @@ const NOTES = { 'walang-boses': 'Walang narinig na nagsasalita sa video.', 'hind
 const FILES = [['video.mp4', 'Video'], ['video-2.mp4', 'Short 2'], ['video-3.mp4', 'Short 3'], ['thumbnail.jpg', 'Thumbnail'], ['post.txt', 'Title at hashtags']];
 
 const APPS = ['youtube', 'facebook', 'instagram'];
+const nameOf = (id) => TYPES[id]?.name || 'LinkedIn';
 const appOf = (name) => `${TYPES[name.split('-')[0]].name}${name.match(/-(\d)/) ? ` (${name.match(/-(\d)/)[1]})` : ''}`;
 // A choice of apps for one finished video. The words come from the file with the title and hashtags.
 function postTo(job, file) {
@@ -41,13 +42,13 @@ function postTo(job, file) {
   const select = document.createElement('select');
   select.className = 'post-to';
   select.setAttribute('aria-label', `I-post ang ${job.name}`);
-  select.append(new Option(job.files['video-2.mp4'] ? `I-post ang video ${number || 1}…` : 'I-post sa…', ''), ...[...APPS, 'tiktok', 'share'].map((id) => new Option(TYPES[id].name, id)));
+  select.append(new Option(job.files['video-2.mp4'] ? `I-post ang video ${number || 1}…` : 'I-post sa…', ''), ...[...APPS, 'tiktok', 'linkedin', 'share'].map((id) => new Option(nameOf(id), id)));
   select.addEventListener('change', async () => {
     const platform = select.value;
     select.value = '';
     const words = job.files['post.txt'] ? await fetch(job.files['post.txt'].url).then((r) => r.text()).catch(() => '') : '';
     const again = (job.posted || []).includes(number ? `${platform}-${number}` : platform);
-    if (again && !confirm(`Na-post na ito sa ${TYPES[platform].name}. Ituloy pa rin?`)) return;
+    if (again && !confirm(`Na-post na ito sa ${nameOf(platform)}. Ituloy pa rin?`)) return;
     // The app on the phone needs the file itself.
     let video = null;
     if (!APPS.includes(platform)) {

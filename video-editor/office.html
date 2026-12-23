@@ -50,7 +50,16 @@
                 <label>Istilo <select id="allStyle"></select></label>
                 <label>Hugis <select id="allShape"></select></label>
               </div>
-              <fieldset id="allApps"><legend>Kusang i-post sa</legend></fieldset>
+              <label>Dagdag na patayong Short <select id="allShort"><option value="">Huwag na</option><option value="15">15 segundo</option><option value="30">30 segundo</option><option value="60">60 segundo</option></select></label>
+              <fieldset id="allWhere" class="picks"><legend>Saan gagawin?</legend>
+                <label class="check"><input type="radio" name="all-where" value="here"><span>Dito, para mapanood ko</span></label>
+                <label class="check"><input type="radio" name="all-where" value="cloud"><span>Sa 24/7, kahit patay ang phone</span></label>
+              </fieldset>
+              <fieldset id="allApps"><legend>I-post sa</legend></fieldset>
+              <fieldset id="allHow" class="picks"><legend>Kailan ipo-post?</legend>
+                <label class="check"><input type="radio" name="all-how" value="now"><span>Kusa, pagkatapos ng edit</span></label>
+                <label class="check"><input type="radio" name="all-how" value="ask"><span>Ipakita muna sa akin</span></label>
+              </fieldset>
               <label>Caption ng post <textarea id="allCaption" rows="2" maxlength="2000" placeholder="Iwanang blangko para AI ang sumulat. Isulat ito kung walang nagsasalita sa video."></textarea></label>
               <p id="allNote" role="status"></p>
               <button id="allGo" class="primary" type="button">Gawin lahat</button>

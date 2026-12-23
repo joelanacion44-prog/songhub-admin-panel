@@ -131,7 +131,8 @@ export function arrange(graph, size, wide) {
 
 export const chain = (list, wires) => ({ nodes: list.map(([type, values], i) => newNode(`n${i + 1}`, type, 0, 0, values)), wires: wires.map(([a, b]) => ({ from: `n${a}`, to: `n${b}` })) });
 // Everything at once, from a video to the posts. apps: names of nodes that post by themselves; claude: where Claude has to post, in words.
-export function planAll({ style = 'auto', shape = 'original', wish = '', caption = '', apps = [], claude = '' } = {}) {
+// look: the owner sees the video before it is posted. short: a second, upright video with the best part.
+export function planAll({ style = 'auto', shape = 'original', wish = '', caption = '', apps = [], claude = '', look = false, short = '' } = {}) {
   const list = [['files', { caption }], ['live', { style, shape }]];
   const wires = [[1, 2]];
   const add = (type, from, values) => { list.push([type, values]); wires.push([from, list.length]); return list.length; };
@@ -139,8 +140,12 @@ export function planAll({ style = 'auto', shape = 'original', wish = '', caption
   add('thumb', at);
   add('post', at);
   const film = add('export', at);
-  for (const app of apps) add(app, film, { when: 'now' });
+  for (const app of apps) add(app, film, { when: look ? 'ask' : 'now' });
   if (claude) add('claude', film, { where: claude });
+  if (short) {
+    const clip = add('export', add('shape', add('short', at, { seconds: short }), { shape: '9:16' }));
+    for (const app of apps) add(app, clip, { when: 'ask' }); // never two posts by themselves
+  }
   return chain(list, wires);
 }
 export const EXAMPLES = {

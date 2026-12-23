@@ -1078,7 +1078,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
     if (!now) return;
     let { silent } = job;
     mark(now.id, 'now', 'Binubuksan ang video…');
-    await onBench(job.open, password, ({ view, say, part }) => showWork(now.id, now.type === 'export' && part ? `Ini-export, ${Math.round(part * 100)}%` : say, view, now.type === 'export' ? part : 0), signal, async (bench) => {
+    const run = onBench(job.open, password, ({ view, say, part }) => showWork(now.id, now.type === 'export' && part ? `Ini-export, ${Math.round(part * 100)}%` : say, view, now.type === 'export' ? part : 0), signal, async (bench) => {
       const known = !job.saved; // the AI's plan is still in the editor, so a silent video can have a thumbnail
       if (made && !job.saved) await bench.shape({ shape: source.values.shape });
       const work = async (node) => {
@@ -1116,6 +1116,12 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         await work(node);
       }
       await bench.saved();
+    });
+    // A second version that fails does not cost the first one its posts.
+    await run.catch((error) => {
+      if (!job.first || signal.aborted || (sessionStorage.getItem('editor-cloud') && /limit ng Groq/.test(error.message))) throw error;
+      console.warn(error);
+      mark(now.id, 'bad', error.message);
     });
   }
 }
@@ -1166,7 +1172,8 @@ const askBox = async (values, signal) => {
 };
 const dataOf = (blob) => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(r.error); r.readAsDataURL(blob); });
 const cloudFiles = () => graph.nodes.filter((n) => n.type === 'files' && isReady(graph, n) && childrenOf(graph, n.id).length).flatMap((n) => (files.get(n.id) || []).map((file) => ({ node: n.id, file })));
-$('cloud').addEventListener('click', () => {
+$('cloud').addEventListener('click', openCloud);
+function openCloud() {
   if (!free()) return;
   endTour();
   const ready = graph.nodes.filter((n) => isReady(graph, n));
@@ -1183,9 +1190,10 @@ $('cloud').addEventListener('click', () => {
   $('cloudPart').hidden = $('cloudOpen').hidden = true;
   $('cloudSend').hidden = false;
   $('cloudDialog').showModal();
-});
+}
 $('cloudDialog').addEventListener('cancel', (e) => { if (stop) e.preventDefault(); });
-$('cloudSend').addEventListener('click', async () => {
+$('cloudSend').addEventListener('click', sendCloud);
+async function sendCloud() {
   if (!await passwordReady()) return;
   const say = (text) => { $('cloudNote').textContent = text; };
   const control = new AbortController();
@@ -1232,7 +1240,7 @@ $('cloudSend').addEventListener('click', async () => {
   teller.end();
   $('cloudSend').disabled = $('cloudClose').disabled = false;
   render();
-});
+}
 
 async function start(sure = false) { // sure: the owner has just chosen where it goes by itself
   endTour();
@@ -1352,6 +1360,6 @@ if (location.hash === '#gawin') {
     startOver(mine(planAll(given)));
     files.set(graph.nodes[0].id, given.files);
     render();
-    await start(true);
+    if (given.cloud) { openCloud(); await sendCloud(); } else await start(true);
   } else status('Hindi nakarating ang video. Piliin ulit ito sa node na Video ko.', true);
 }
