@@ -2,6 +2,7 @@
 import { cutOut, loadPerson } from './cutout.js';
 import { autoOf, maskStroke, stroke, wand } from './photo-brush.js';
 import { carried, cellsOf, drawPhoto, fresh, STRAIGHT, surface, turned } from './photo-draw.js';
+import { createHelpers } from './photo-ai.js';
 import { createPanels, TABS } from './photo-panels.js';
 import * as store from './store.js';
 import { loadFont } from './styles.js';
@@ -93,6 +94,8 @@ let picking = null; // takes the colour that is tapped next
 let view = { z: 1, x: 0, y: 0 };
 let spots = [];
 let comparing = false;
+let busy = false; // the five are working: nothing else may change the photo
+let hole = null; // what one of them is painting over, before it is filled
 
 const usedBy = (d) => [d.pic, d.mask, d.back, ...(d.grid?.cells || []).map((c) => c?.pic), ...d.layers.flatMap((l) => [l.pic, l.mask])].filter(Boolean);
 function tidy() {
@@ -123,6 +126,15 @@ const app = {
     return l.id;
   },
   choose(id) { chosen = id; refresh(); },
+  // For the five of the AI tab, who work on the photo as it is and make one step of all of it.
+  get at() { return past[at]; }, get paper() { return paper; },
+  setBusy(on) { busy = on; if (on) { chosen = ''; brush = null; picking = null; $('spot').hidden = $('ring').hidden = true; } for (const id of ['tabs', 'acts']) $(id).inert = on; document.body.classList.toggle('helping', on); refresh(); },
+  showHole(canvas) { hole = canvas; render(); },
+  ownPic() { const old = pics.get(doc.pic); const c = surface(old.w, old.h); c.drawImage(old.canvas, 0, 0); const id = addPic(c.canvas, old.clear); doc = { ...doc, pic: id }; return pics.get(id); },
+  stroke, maskStroke, wand, freshen: (pic, a, b, wide) => update(pic, a, b, wide),
+  endCrop() { crop = null; layout(); render(); },
+  // The pixels of the photo, with a change when given, small: for the AI and for measuring.
+  pixels(most, patch = {}, only = false) { const d = { ...doc, ...patch, ...(only && { layers: [], fx: 'none', multi: 'none', edging: '', grain: 0 }) }; const [w, h] = sizeOf(d); const k = Math.min(1, most / Math.max(w, h)); const c = surface(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))); drawPhoto(c, d, find); return c; },
   setBrush(b) { brush = b; $('spot').hidden = !b?.source; if (b) chosen = ''; layout(); refresh(); },
   pickColour(done) { picking = done; say('Pindutin sa larawan ang kulay na gusto mo.'); },
   setCrop(patch) { crop = { ...crop, ...patch }; render(); },
@@ -177,7 +189,8 @@ function paint() {
   if (canvas.width !== cw || canvas.height !== ch) Object.assign(canvas, { width: cw, height: ch });
   spots = [];
   drawPhoto(ctx, d, find, spots);
-  if (held?.job?.hole) { ctx.save(); ctx.globalAlpha = 0.5; ctx.drawImage(held.job.hole, 0, 0, cw, ch); ctx.restore(); }
+  const painted = held?.job?.hole || hole;
+  if (painted) { ctx.save(); ctx.globalAlpha = 0.5; ctx.drawImage(painted, 0, 0, cw, ch); ctx.restore(); }
   showFrame();
 }
 // A small picture of the photo with a change, for the buttons.
@@ -325,10 +338,10 @@ function moveBrush(p) {
   if (brush.source) Object.assign($('spot').style, { left: `${(p[0] + brush.offset[0]) * 100}%`, top: `${(p[1] + brush.offset[1]) * 100}%` });
 }
 // Brings the small copy up to date where the brush went.
-function update(pic, a, b) {
+function update(pic, a, b, wide = a ? brushSize(pic) : 0) {
   if (pic.small !== pic.canvas) {
     const k = pic.small.width / pic.w;
-    const r = a ? brushSize(pic) / 2 + 6 : 0;
+    const r = wide / 2 + 6;
     const [x, y, w, h] = a ? [Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r, Math.abs(a[0] - b[0]) + r * 2, Math.abs(a[1] - b[1]) + r * 2] : [0, 0, pic.w, pic.h];
     const [x0, y0, x1, y1] = [Math.max(0, Math.floor(x * k)), Math.max(0, Math.floor(y * k)), Math.min(pic.small.width, Math.ceil((x + w) * k)), Math.min(pic.small.height, Math.ceil((y + h) * k))];
     if (x1 > x0 && y1 > y0) {
@@ -358,7 +371,7 @@ const cancelBrush = (h) => { doc = h.before; pics.delete(h.kind === 'pixels' ? h
 
 $('board').addEventListener('pointerdown', (e) => {
   if (!doc || e.target.closest('#zoom,#was,#drop') || (e.pointerType === 'mouse' && e.button === 2)) return;
-  if (held?.busy) return;
+  if (busy || held?.busy) return;
   e.preventDefault();
   $('board').setPointerCapture(e.pointerId);
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -528,7 +541,7 @@ app.cropTo = (ratio) => {
   app.setCrop({ ratio, rect: { x: (1 - rw) / 2, y: (1 - rh) / 2, w: rw, h: rh } });
 };
 const cropped = () => crop && (JSON.stringify(crop.g) !== JSON.stringify(STRAIGHT) || crop.rect.w < 0.999 || crop.rect.h < 0.999);
-function keepCrop() {
+function keepCrop(quiet = false) { // quiet: no step of its own
   if (!cropped()) return false;
   const { g, rect } = crop;
   const cut = (id) => {
@@ -541,7 +554,7 @@ function keepCrop() {
   };
   const { w, h } = pics.get(doc.pic);
   startCrop();
-  app.put({ pic: cut(doc.pic), mask: doc.mask && cut(doc.mask), layers: doc.size ? doc.layers : carried(doc.layers, w, h, g, rect) });
+  app[quiet ? 'sketch' : 'put']({ pic: cut(doc.pic), mask: doc.mask && cut(doc.mask), layers: doc.size ? doc.layers : carried(doc.layers, w, h, g, rect) });
   return true;
 }
 
@@ -586,13 +599,15 @@ async function begin(d) {
   document.body.classList.add('open');
   tidy();
   layout();
-  go('adjust');
+  helpers.forget();
+  go('ai');
   keep();
   for (const l of d.layers) if (l.font) loadFont(l.font).then(render);
 }
 async function openFiles(files) {
   const list = [...files].filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|avif|bmp|heic)$/i.test(f.name));
   if (!list.length) { say('Larawan lang ang puwede rito. Para sa video, gamitin ang Editor.', true); return; }
+  if (busy) return;
   if (doc) { addPictures(list); return; }
   say('Binubuksan…');
   try {
@@ -759,6 +774,8 @@ function say(text, bad = false) {
   Object.assign($('say'), { textContent: text, hidden: !text, className: bad ? 'bad' : '' });
   if (text && !text.endsWith('…')) quiet = setTimeout(() => { $('say').hidden = true; }, 5000);
 }
+const helpers = createHelpers(app, { sheet: $('sheet'), say });
+app.helpers = helpers;
 const panels = createPanels($('panel'), app);
 $('tabs').append(...TABS.map(([id, name, path]) => {
   const b = Object.assign(document.createElement('button'), { type: 'button', id: `tab-${id}` });
@@ -794,7 +811,7 @@ $('was').addEventListener('contextmenu', (e) => e.preventDefault());
 $('was').addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); compare(true)(); } });
 $('was').addEventListener('keyup', compare(false));
 document.addEventListener('keydown', (e) => {
-  if (!doc || $('saveBox').open) return;
+  if (!doc || busy || $('saveBox').open) return;
   const writing = e.target.matches('textarea,select,input:not([type=range],[type=checkbox],[type=color])');
   if ((e.ctrlKey || e.metaKey) && !writing && ['z', 'y'].includes(e.key.toLowerCase())) { e.preventDefault(); step(at + (e.key.toLowerCase() === 'y' || e.shiftKey ? 1 : -1)); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); $('save').click(); return; }

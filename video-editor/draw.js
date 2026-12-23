@@ -384,6 +384,7 @@ function sameBehind(ctx, m, how, pose) {
     ctx.restore();
     return;
   }
+  if (how === 'soft') ctx.drawImage(rear.canvas, 0, 0); // a blur fades towards the edges of the picture
   ctx.save();
   ctx.filter = (SAME[how] || SAME.gray)(base);
   ctx.drawImage(rear.canvas, 0, 0);

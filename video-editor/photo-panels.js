@@ -14,6 +14,7 @@ import { FONTS, loadFont } from './styles.js';
 import { TONES } from './tone.js';
 
 export const TABS = [
+  ['ai', '5 AI', 'M5 4l9 4-4 2-2 4zM15 12l1.200 2.800L19 16l-2.800 1.200L15 20l-1.200-2.800L11 16l2.800-1.200zM18 4l.7 1.600 1.600.7-1.600.7L18 8.600l-.7-1.600-1.600-.7 1.600-.7z'],
   ['adjust', 'Ayos', 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5'], ['crop', 'Crop', 'M7 3v14h14M3 7h14v14'], ['filter', 'Filter', 'M9 4a5 5 0 1 0 .01 0M15 10a5 5 0 1 0 .01 0'],
   ['touch', 'Retoke', 'M5 19l9-9M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 12l.6 1.400L21 14l-1.400.6L19 16l-.6-1.400L17 14l1.400-.6z'], ['cut', 'Likod', 'M12 5a3.500 3.500 0 1 0 .01 0M5 20c.5-4.500 3-6.500 7-6.500s6.500 2 7 6.500M3 3h2M8 3h2M14 3h2M19 3h2'],
   ['text', 'Text', 'M5 7V5h14v2M12 5v14M9 19h6'], ['sticker', 'Sticker', 'M12 4a8 8 0 1 0 0 16c0-4 4-8 8-8a8 8 0 0 0-8-8zM9 9.500v.01M14 9.500v.01'], ['draw', 'Guhit', 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'],
@@ -33,7 +34,7 @@ const LOOKS = [...Object.entries(NAMES), ...LOOKS_MORE.map(([id, name]) => [id, 
 const OLDER = [['vignette', 'Madilim na gilid'], ['cinema', 'Guhit ng sinehan'], ['scan', 'Lumang TV'], ['glitch', 'Glitch'], ['vhs', 'VHS'], ['grain', 'Butil ng film'], ['light', 'Tagas ng ilaw']];
 const COLOURS = ['#ffffff', '#140a20', '#ff3b5c', '#ff7352', '#ffd968', '#6ddba6', '#2f9bff', '#8f93ff', '#ff8fc4'];
 const EMOJI = ['😂', '😍', '🥰', '😎', '🤔', '😱', '😭', '🤩', '🥳', '😴', '🔥', '💯', '❤️', '💔', '💕', '👍', '👏', '🙏', '💪', '👀', '👉', '👇', '⬆️', '✅', '❌', '❗', '❓', '🎉', '✨', '⭐', '🌟', '💰', '🛒', '🎁', '👑', '🌸', '🌈', '☀️', '🌙', '⚡', '☕', '🍕', '🍔', '🐶', '🐱', '🦋', '🎵', '📍', '📌', '🇵🇭'];
-const WORDSTYLES = [
+export const WORDSTYLES = [
   ['Malinis', { font: 'Poppins', color: '#ffffff', shadow: true }], ['Thumbnail', { font: 'Anton', color: '#ffe14d', line: 16, lineColor: '#140a20', upper: true, shadow: true }], ['Komiks', { font: 'Bangers', color: '#ffffff', color2: '#ffd23f', line: 18, lineColor: '#c81e3a', angle: -5 }],
   ['Tatak', { font: 'Archivo', color: '#ffffff', back: true, backColor: '#ff3b5c', backRound: 12 }], ['Neon', { font: 'Righteous', color: '#ffffff', shadow: true, glow: true, shadowColor: '#ff3fd0' }], ['Ginto', { font: 'Playfair Display', color: '#fff1b8', color2: '#c78a1e', shadow: true }],
   ['Sulat-kamay', { font: 'Caveat', color: '#ffffff', shadow: true }], ['Hollow', { font: 'Montserrat', color: '#ffffff', hollow: true, line: 5, lineColor: '#ffffff', upper: true }], ['Papel', { font: 'Special Elite', color: '#2b2622', back: true, backColor: '#f6efdf', backRound: 0 }],
@@ -107,6 +108,7 @@ export function createPanels(home, app) {
   /* ---------- the tabs ---------- */
 
   const VIEWS = {
+    ai: () => [app.helpers.view],
     adjust() {
       const out = [
         row(button('Awtomatikong ayos', () => setClip(app.autoOf())), ...QUICK.map(([name, patch]) => button(name, () => setClip({ ...Object.fromEntries([...LIGHT, ...COLOUR, ...CRISP].map(([id]) => [id, PLAIN_CLIP[id]])), ...patch }))), button('Ibalik sa dati', () => app.put({ mix: {}, curve: {}, grain: 0, haze: 0, clip: { ...doc().clip, ...Object.fromEntries([...LIGHT, ...COLOUR, ...CRISP].map(([id]) => [id, PLAIN_CLIP[id]])) } }))),

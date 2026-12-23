@@ -1,3 +1,4 @@
+import { edit } from './_photo.js';
 import { denied, fail, groq } from './_shared.js';
 import { DESIGN_IDS } from '../plan.js';
 
@@ -29,11 +30,12 @@ async function words(image) {
   } catch (e) { console.error('Bad words output', e); return fail(502, 'Hindi nabasa ng AI ang text sa video.'); }
 }
 
-// Shows the AI a sheet of numbered pictures and returns { pick }: the number of the best one for a thumbnail. ask: 'words' describes the captions instead.
+// Shows the AI a sheet of numbered pictures and returns { pick }: the number of the best one for a thumbnail. ask: 'words' describes the captions instead, 'edit' plans the work on a photo.
 export async function POST(request) {
   const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
-  const { image, text = '', count = 1, ask } = await request.json().catch(() => ({})) ?? {};
+  const { image, text = '', count = 1, ask, ...more } = await request.json().catch(() => ({})) ?? {};
+  if (ask === 'edit') return edit({ image, ...more });
   if (typeof image !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 3e6
     || typeof text !== 'string' || text.length > 200 || !Number.isInteger(count) || count < 1 || count > 12) {
     return fail(400, 'Hindi tama ang ipinadalang larawan.');

@@ -45,7 +45,7 @@
     <section id="start">
       <div class="begin">
         <h2>Ayusin ang larawan mo.</h2>
-        <p>Kulay, retoke, text, collage at pagtanggal ng likod. Nasa device mo lang ang larawan.</p>
+        <p>Limang AI ang mag-e-edit habang nanonood ka, o ikaw mismo. Kulay, retoke, text, collage at pagtanggal ng likod.</p>
         <div class="actions">
           <button id="open" class="primary" type="button">Pumili ng larawan</button>
           <button id="again" type="button" hidden>Ituloy ang huli</button>
@@ -74,6 +74,14 @@
     <p id="result" class="hint" role="status"></p>
     <div class="actions"><a id="download" class="button">I-save sa device</a><button id="share" type="button">I-share</button><button id="copy" type="button">Kopyahin</button><button id="toVideo" type="button">Gamitin sa video</button><button id="closeSave" type="button">Isara</button></div>
   </dialog>
+  <dialog id="passwordDialog" aria-labelledby="passwordTitle">
+    <form method="dialog">
+      <h2 id="passwordTitle">Password ng editor</h2>
+      <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+      <div class="actions"><button class="primary" value="ok">Ituloy</button><button value="cancel" formnovalidate>Kanselahin</button></div>
+    </form>
+  </dialog>
+  <input id="likeFile" type="file" accept="image/*" hidden>
   <input id="file" type="file" accept="image/*" multiple hidden>
   <input id="camera" type="file" accept="image/*" capture="environment" hidden>
   <script type="module" src="owner.js"></script>

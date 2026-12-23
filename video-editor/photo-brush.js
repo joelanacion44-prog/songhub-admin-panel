@@ -18,7 +18,7 @@ export const BRUSHES = [
   ['mosaic', 'Mosaic', 'Pahiran ang mukha, plaka o numero na itatago.'],
 ];
 const FILTER = { lighter: () => 'brightness(1.45)', darker: () => 'brightness(.6)', blur: (r) => `blur(${r}px)`, rich: () => 'saturate(1.9)', gray: () => 'grayscale(1)', white: () => 'saturate(.35) brightness(1.18)' };
-const PER_STAMP = { smooth: 0.4, blur: 0.5, mosaic: 1, sharp: 0.35, gray: 0.5, rich: 0.3, white: 0.25, lighter: 0.14, darker: 0.14 };
+export const PER_STAMP = { smooth: 0.4, blur: 0.5, mosaic: 1, sharp: 0.35, gray: 0.5, rich: 0.3, white: 0.25, lighter: 0.14, darker: 0.14 };
 
 // The same picture as it would be if the brush had gone over all of it.
 function changedWhole(from, kind, unit) {
