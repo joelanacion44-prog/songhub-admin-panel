@@ -1323,6 +1323,27 @@ else { render(); fit(graph.wide ? 0.6 : 0.8); }
 
 /* ---------- a plan from a chat app ---------- */
 
+async function usePlan(plan) {
+  if (Object.values(results).some((r) => r.video) && !confirm('Papalitan ng plano ng AI chat ang mga node at ang mga natapos na video rito. Ituloy?')) return;
+  remember();
+  const { scenes, ...next } = plan;
+  startOver(next);
+  const script = graph.nodes.find((n) => n.type === 'script');
+  if (script && scenes.length) {
+    results[script.id] = { sign: signOf(graph, script), scenes, note: `${scenes.length} eksena mula sa AI chat` };
+    await saveResults();
+    tidy();
+  }
+  status(script ? 'Handa na ang plano mo. Basahin ang script, tapos pindutin ang Simulan.' : 'Handa na ang plano mo. Piliin ang video mo, tapos pindutin ang Simulan.');
+}
+// From the AI chat of this site: the plan waits in the storage of the browser.
+async function takeChat() {
+  if (location.hash !== '#chat' || stop) return;
+  history.replaceState(null, '', location.pathname);
+  const plan = readPlan(await store.read('chatPlan').catch(() => null));
+  await store.erase('chatPlan').catch(() => {});
+  if (plan) await usePlan(mine(plan)); else status('Hindi nakarating ang script. Pindutin ulit ang Gawing video sa AI chat.', true);
+}
 async function takePlan() {
   const id = location.hash.match(/^#plan=([0-9a-f]{18})$/)?.[1];
   if (!id || stop) return;
@@ -1335,21 +1356,12 @@ async function takePlan() {
     if (!response.ok) throw new Error(body.error);
     const plan = readPlan(body);
     if (!plan) throw new Error('Hindi mabasa ang plano. Humingi ng bagong link sa AI chat.');
-    if (Object.values(results).some((r) => r.video) && !confirm('Papalitan ng plano ng AI chat ang mga node at ang mga natapos na video rito. Ituloy?')) return;
-    remember();
-    const { scenes, ...next } = plan;
-    startOver(next);
-    const script = graph.nodes.find((n) => n.type === 'script');
-    if (script && scenes.length) {
-      results[script.id] = { sign: signOf(graph, script), scenes, note: `${scenes.length} eksena mula sa AI chat` };
-      await saveResults();
-      tidy();
-    }
-    status(script ? 'Handa na ang plano mo. Basahin ang script, tapos pindutin ang Simulan.' : 'Handa na ang plano mo. Piliin ang video mo, tapos pindutin ang Simulan.');
+    await usePlan(plan);
   } catch (error) { status(error instanceof TypeError ? 'Hindi maabot ang server. I-check ang internet.' : error.message, true); }
 }
-addEventListener('hashchange', takePlan);
+addEventListener('hashchange', () => { takePlan(); takeChat(); });
 await takePlan();
+await takeChat();
 
 /* ---------- everything at once, from the page of the bots ---------- */
 

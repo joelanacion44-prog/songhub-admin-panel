@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090f0f">
+  <title>AI chat</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff7d3f'/%3E%3Cpath d='M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z' fill='%2310201e'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="chat">
+  <header>
+    <a class="home" href="./" aria-label="Home"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff7d3f"/><path d="M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z" fill="#10201e"/></svg></a>
+    <h1>AI chat</h1>
+    <nav class="quick" aria-label="Pangunahing page"><a href="chat.html" aria-current="page">AI chat</a><a href="./#editor">Editor</a><a href="live.html">Live editor</a><a href="nodes.html">Nodes</a><a href="office.html">Mga bot</a><a href="box.html">24/7</a><a href="photo.html">Photo</a><a href="projects.html">Mga project</a></nav>
+    <button class="menu" type="button" popovertarget="site"><span>AI chat</span><span class="all">Iba pa</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
+    <nav id="site" class="site" popover aria-label="Mga page">
+        <a href="./"><strong>Home</strong><small>Simula, at lahat ng gamit</small></a>
+        <a href="chat.html" aria-current="page"><strong>AI chat</strong><small>Ideya, script at title ng video, sa usapan lang</small></a>
+        <a href="./#editor"><strong>Editor</strong><small>Ikaw ang mag-e-edit ng video</small></a>
+        <a href="projects.html"><strong>Mga project</strong><small>Lahat ng na-edit mo, naka-save dito</small></a>
+        <a href="live.html"><strong>Live editor</strong><small>Panoorin ang 9 na bot habang nag-e-edit</small></a>
+        <a href="record.html"><strong>Mag-record</strong><small>Camera o screen, may binabasang script</small></a>
+        <a href="photo.html"><strong>Photo editor</strong><small>Mag-ayos ng larawan, gumawa ng thumbnail at collage</small></a>
+        <a href="office.html"><strong>Mga bot</strong><small>Opisina ng mga AI na gumagawa para sa iyo</small></a>
+        <a href="nodes.html"><strong>Nodes</strong><small>Pagkabitin ang mga hakbang ng video</small></a>
+        <a href="box.html"><strong>24/7</strong><small>Nag-e-edit kahit patay ang phone</small></a>
+        <a href="inbox.html"><strong>Inbox</strong><small>Sumasagot sa comment at chat, nagpo-post ng video at larawan</small></a>
+        <a href="security.html"><strong>Security</strong><small>Alarma, mga kandado at bantay sa phishing</small></a>
+        <a href="profile.html"><strong>Profile</strong><small>Account ng may-ari at pag-sign in</small></a>
+        <a href="settings.html"><strong>Settings</strong><small>Auto pilot, mga account at karaniwang ayos</small></a>
+        <a href="setup.html"><strong>Setup</strong><small>Phone, computer at mga koneksiyon</small></a>
+    </nav>
+  </header>
+  <main>
+    <section id="hello">
+      <span class="bot" data-bot="seo"></span>
+      <h2>Anong video ang gagawin natin?</h2>
+      <p>Sabihin mo lang ang nasa isip mo. Isusulat ng AI ang ideya, script, title at plano, tapos puwede mo itong gawing video.</p>
+      <div class="starts">
+        <button data-say="Bigyan mo ako ng 5 ideya ng video tungkol sa " type="button">Mga ideya ng video</button>
+        <button data-say="Isulat ang 30 segundong script tungkol sa " type="button">Script na babasahin</button>
+        <button id="trend" type="button">Uso ngayon</button>
+        <button data-say="Gumawa ng title, caption at hashtags para sa video tungkol sa " type="button">Title at hashtags</button>
+        <button data-say="Bigyan mo ako ng 10 hook na pampahinto sa pag-scroll tungkol sa " type="button">Mga hook</button>
+        <button data-say="Gumawa ng plano ng video sa loob ng 7 araw tungkol sa " type="button">Plano sa 7 araw</button>
+      </div>
+    </section>
+    <div id="talk" aria-live="polite" hidden></div>
+    <form id="write">
+      <div class="chat-keys"><button id="fresh" type="button" hidden>Bagong chat</button><button id="older" type="button" hidden>Mga dating chat</button></div>
+      <label for="say">Mensahe</label>
+      <div class="write-row"><textarea id="say" rows="1" maxlength="4000" placeholder="Isulat dito"></textarea><button id="send" class="primary">Ipadala</button></div>
+    </form>
+    <dialog id="chatsDialog" aria-labelledby="chatsTitle">
+      <h2 id="chatsTitle">Mga dating chat</h2>
+      <p class="hint">Nasa device na ito lang ang mga ito.</p>
+      <ul id="chatList"></ul>
+      <form method="dialog"><button>Isara</button></form>
+    </dialog>
+    <dialog id="passwordDialog" aria-labelledby="passwordTitle">
+      <form method="dialog">
+        <h2 id="passwordTitle">Password ng editor</h2>
+        <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+        <div class="actions"><button class="primary" value="ok">Ituloy</button><button value="cancel" formnovalidate>Kanselahin</button></div>
+      </form>
+    </dialog>
+  </main>
+  <script type="module" src="owner.js"></script>
+  <script type="module" src="crew.js"></script>
+  <script type="module" src="chat.js"></script>
+  <script type="module" src="alarm.js"></script>
+</body>
+</html>

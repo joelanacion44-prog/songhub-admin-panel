@@ -339,5 +339,7 @@ $('toBots').addEventListener('click', () => send('live.html#kuha'));
 $('toEditor').addEventListener('click', () => send('./#kuha'));
 store.read('takes').then((kept) => { if (kept?.length) { takes = [...kept, ...takes]; list(); } }, () => {});
 
+const toRead = sessionStorage.getItem('script-to-read'); // from the AI chat
+if (toRead) { $('script').value = toRead; sessionStorage.removeItem('script-to-read'); }
 written();
 show();

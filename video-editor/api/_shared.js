@@ -91,12 +91,12 @@ function passwordIn(headers) {
   return { given: pair.slice(pair.indexOf(':') + 1).trim(), scheme: 'basic' };
 }
 
-// Every free model of Groq has a number of requests per day of its own, so the smaller one takes over when the first is used up.
-const SPARE = { 'openai/gpt-oss-120b': 'openai/gpt-oss-20b' };
+// Every free model of Groq has a number of requests per day of its own, so the next one takes over when the first is used up.
+const SPARE = { 'openai/gpt-oss-120b': { model: 'openai/gpt-oss-20b' }, 'openai/gpt-oss-20b': { model: 'qwen/qwen3.8-27b', reasoning_effort: 'none' } };
 function spareOf(body) {
   if (typeof body !== 'string') return null;
   const asked = JSON.parse(body);
-  return Object.hasOwn(SPARE, asked.model) ? JSON.stringify({ ...asked, model: SPARE[asked.model] }) : null;
+  return Object.hasOwn(SPARE, asked.model) ? JSON.stringify({ ...asked, ...SPARE[asked.model] }) : null;
 }
 
 // Calls Groq and returns { ok: Response } or { error: Response } ready for the browser.

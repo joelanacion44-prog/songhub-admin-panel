@@ -1,15 +1,18 @@
+import { chat, scenesOf } from './_chat.js';
 import { ask } from './_gateway.js';
 import { denied, fail } from './_shared.js';
 
 const LANGUAGES = { tl: 'natural, conversational Filipino (Taglish is fine)', en: 'natural, conversational English' };
 const LENGTHS = [15, 30, 60, 90];
 
-// Writes a voiceover script about a topic.
+// Writes a voiceover script about a topic. Also the AI chat, and the scenes of a script from it.
 export async function POST(request) {
   const refusal = await denied(request);
   if (refusal) return refusal;
 
-  const { topic, to, seconds } = await request.json().catch(() => ({})) ?? {};
+  const { topic, to, seconds, ...more } = await request.json().catch(() => ({})) ?? {};
+  if (more.turns !== undefined) return chat(request, more);
+  if (more.scenes !== undefined) return scenesOf(request, more.scenes);
   if (typeof topic !== 'string' || !topic.trim() || topic.length > 500 || !Object.hasOwn(LANGUAGES, to) || !LENGTHS.includes(seconds)) {
     return fail(400, 'Isulat muna ang paksa ng video.');
   }

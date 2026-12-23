@@ -8,7 +8,7 @@ const draw = (tag, values, ...inside) => { const el = document.createElementNS('
 const tell = (text = '', bad = false) => { $('placeNote').textContent = text; $('placeNote').classList.toggle('bad', bad); };
 const when = (time) => new Date(time).toLocaleString('fil-PH', { dateStyle: 'medium', timeStyle: 'short' });
 const KINDS = { wrong: 'Maling password', open: 'Nagbukas ng site', in: 'Nakapasok, bagong device' };
-const PAGES = { home: 'Home', live: 'Live editor', photo: 'Photo editor', office: 'Mga bot', nodes: 'Nodes', box: '24/7', inbox: 'Inbox', security: 'Security', profile: 'Profile', settings: 'Settings', setup: 'Setup', projects: 'Mga project' };
+const PAGES = { home: 'Home', chat: 'AI chat', live: 'Live editor', photo: 'Photo editor', office: 'Mga bot', nodes: 'Nodes', box: '24/7', inbox: 'Inbox', security: 'Security', profile: 'Profile', settings: 'Settings', setup: 'Setup', projects: 'Mga project' };
 const VIEWS = { ph: [122.4, -12.2, 20], world: [10, -20, 300] }; // middle x, middle y, width in degrees
 let state = { seen: [], tell: true, here: null };
 let kind = '';

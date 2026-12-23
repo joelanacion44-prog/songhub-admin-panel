@@ -44,7 +44,7 @@ export const connections = () => ({
 });
 
 // Asks Claude, or Groq while the account cannot use Claude yet.
-// Returns { by, data, why } or { error: Response }. Without a schema, data is text.
+// Returns { by, data, why } or { error: Response }. Without a schema, data is text. A task has one text (user) or a conversation (messages).
 export async function ask(request, task) {
   const apiKey = process.env.ANTHROPIC_API_KEY || tokenOf(request);
   let why = 'none';
@@ -57,7 +57,7 @@ export async function ask(request, task) {
   return error ? { error } : { by: 'Groq', data, why };
 }
 
-async function askClaude(apiKey, { system, user, schema }) {
+async function askClaude(apiKey, { system, user, messages, schema }) {
   // Short enough to leave time for Groq before the function itself is stopped.
   const own = Boolean(process.env.ANTHROPIC_API_KEY); // the owner's key goes straight to Claude
   const client = new Anthropic({ apiKey, baseURL: own ? 'https://api.anthropic.com' : HOST, timeout: 38000, maxRetries: 0 });
@@ -67,7 +67,7 @@ async function askClaude(apiKey, { system, user, schema }) {
       max_tokens: 16000,
       output_config: { effort: 'low', ...(schema && { format: { type: 'json_schema', schema } }) },
       system,
-      messages: [{ role: 'user', content: user }],
+      messages: messages || [{ role: 'user', content: user }],
     });
     if (message.stop_reason === 'refusal') return { error: fail(422, 'Hindi ito maisulat ni Claude. Baguhin ang paksa.') };
     if (message.stop_reason !== 'end_turn') throw new Error(`Claude stopped: ${message.stop_reason}`);
@@ -80,7 +80,7 @@ async function askClaude(apiKey, { system, user, schema }) {
   }
 }
 
-async function askGroq({ system, user, schema, temperature = 0.7, limit = 4000 }) {
+async function askGroq({ system, user, messages, schema, temperature = 0.7, limit = 4000, think = 'low' }) {
   // The model now and then returns an empty or broken answer; asking again normally works.
   for (let attempt = 1; ; attempt++) {
     const { ok, error } = await groq('chat/completions', {
@@ -88,9 +88,9 @@ async function askGroq({ system, user, schema, temperature = 0.7, limit = 4000 }
       body: JSON.stringify({
         model: 'openai/gpt-oss-120b',
         temperature,
-        reasoning_effort: 'low',
+        reasoning_effort: think,
         max_completion_tokens: limit,
-        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+        messages: [{ role: 'system', content: system }, ...(messages || [{ role: 'user', content: user }])],
         ...(schema && { response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema } } }),
       }),
     });
