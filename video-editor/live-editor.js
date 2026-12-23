@@ -17,6 +17,7 @@ import { preset } from './mine.js';
 import { MOOD_NAMES } from './music.js';
 import { createNarrator } from './narrator.js';
 import { CREW, ownerOf, runCrew } from './nine.js';
+import { correct, createGuide, isUpright, review } from './check.js';
 import { readableStyle } from './plan.js';
 import { makeRoom } from './projects.js';
 import { openPublish } from './publish.js';
@@ -418,6 +419,7 @@ function mirror() {
   needle.style.transform = `translateX(${x}px)`;
   reader.follow(time);
   grab.draw();
+  guide.follow();
   inspector.follow(time);
   meter(playing);
   if (playing) { const box = $('time'); if (x < box.scrollLeft + LABEL + 20 || x > box.scrollLeft + box.clientWidth - 40) box.scrollLeft = x - box.clientWidth / 2; }
@@ -501,6 +503,8 @@ async function letThemWork() {
       fail: () => stop.abort(),
     }, stop.signal);
     silent = result.silent;
+    await lastLook();
+    result.after = ed.player.duration;
     say(`Tapos na: ${clock(result.before)} naging ${clock(result.after)}`);
     ed.player.seek(Math.min(1, ed.player.duration / 2));
   } catch (error) {
@@ -743,6 +747,77 @@ const grab = createGrab({
   view: () => ({ ed, busy: Boolean(running) || Boolean(ed?.canvas.exporting), chosen }),
   done: (text) => say(`${text}. Mababawi ito sa Undo.`),
 });
+
+/* ---------- mistakes, before the export ---------- */
+
+const guide = createGuide({ canvas: $('picture'), home: $('view') });
+$('guide').addEventListener('change', () => guide.choose($('guide').value));
+let undoFix = null; // puts everything back, the settings too: those are not part of Undo
+let found = []; // the faults on the list
+let checkedAt = ''; // the project as it was checked
+const partsNow = () => { const { clips, captions, captionsFrom, texts, sounds, overlays } = ed; return { clips, captions, captionsFrom, texts, sounds, overlays }; };
+const FIXED = ['position', 'volume', 'musicVolume', 'brightness'];
+const traceNow = () => JSON.stringify([partsNow(), FIXED.concat('aspect').map((id) => ed.value(id)), ed.music?.name]);
+function fixFaults(list) {
+  const [parts, values] = [partsNow(), Object.fromEntries(FIXED.map((id) => [id, ed.value(id)]))];
+  const did = correct(list);
+  if (did.length) undoFix = () => { ed.player.pause(); ed.put(parts); ed.player.setClips(parts.clips, 0); ed.set(values); };
+  return did;
+}
+function showFaults({ faults, missed }, before = '') {
+  checkedAt = traceNow();
+  found = faults;
+  const able = faults.filter((f) => f.fix && !f.ask);
+  $('checkSay').textContent = before + (faults.length ? `${faults.length} ang nakita.` : missed.length ? '' : 'Walang nakitang problema.') + (missed.length ? ` Hindi nasuri ang ${missed.join(' at ')}.` : '');
+  $('checkAll').hidden = able.length < 2;
+  $('checkBack').hidden = !undoFix;
+  $('checkGo').textContent = 'Suriin ulit';
+  $('faults').replaceChildren(...faults.map((fault) => {
+    const li = make('li', fault.bad ? 'bad' : '');
+    const see = Object.assign(make('button', '', clock(fault.time)), { type: 'button' });
+    see.setAttribute('aria-label', `Tingnan sa ${clock(fault.time)}`);
+    see.addEventListener('click', () => { follow = false; ed.player.pause(); ed.player.seek(Math.min(fault.time + 0.4, ed.player.duration - 0.05)); });
+    li.append(make('p', '', fault.text), see);
+    if (fault.fix || fault.make) {
+      const button = Object.assign(make('button', 'fix', fault.name), { type: 'button' });
+      button.addEventListener('click', () => {
+        if (fault.make) return $('readMake').click();
+        return repair([fault]);
+      });
+      li.append(button);
+    }
+    return li;
+  }));
+}
+// A list from before another change may point at parts that are gone, so then it only looks again.
+const repair = (list) => busily('Inaayos ang video', async () => {
+  const same = checkedAt === traceNow();
+  const did = same ? fixFaults(list) : [];
+  say('Sinusuri ulit ang video');
+  showFaults(await review(ed, silent), same ? `Naayos ang ${did.length}. ` : 'Nagbago ang video, kaya sinuri ulit. ');
+  say(same ? 'Naayos na. I-play para makita.' : 'Nagbago ang video, kaya sinuri ulit.');
+});
+$('checkGo').addEventListener('click', () => busily('Sinusuri ang video', async () => { undoFix = null; showFaults(await review(ed, silent)); say('Tapos na ang pagsusuri.'); }));
+$('checkAll').addEventListener('click', () => repair(found.filter((f) => f.fix && !f.ask)));
+$('checkBack').addEventListener('click', () => {
+  if (running || !undoFix) return;
+  undoFix();
+  undoFix = null;
+  $('checkBack').hidden = $('checkAll').hidden = true;
+  $('faults').replaceChildren();
+  $('checkSay').textContent = 'Naibalik ang dati.';
+});
+// The last step of the bots: what is surely wrong is corrected at once, the rest is left to the owner.
+async function lastLook() {
+  setState('plan', 'work', 'Sinusuri ang tapos na edit');
+  undoFix = null;
+  const first = await review(ed, silent);
+  const did = fixFaults(first.faults.filter((f) => f.bad));
+  for (const { text, name, time } of did) notes.push({ bot: 'plan', text: `Naayos: ${text} (${name.toLowerCase()})`, time });
+  showFaults(did.length ? await review(ed, silent) : first, did.length ? `Naayos na ng mga bot ang ${did.length}. ` : '');
+  setState('plan', 'done', did.length ? `${did.length} mali ang naayos` : 'Nasuri na ang edit');
+  showLog();
+}
 
 /* ---------- the sound on the timeline ---------- */
 
@@ -1485,6 +1560,7 @@ $('order').addEventListener('submit', async (e) => {
 // Shape, sharpness and size of the file; the choices are those of the editor itself.
 const HOW = [['howAspect', 'aspect'], ['howSize', 'exportSize'], ['howQuality', 'quality']];
 function showHow() {
+  $('guideRow').hidden = !isUpright(ed.canvas);
   for (const [mine, id] of HOW) {
     const el = $(mine);
     if (!el.options.length) el.append(...[...desk.$(id).options].map((o) => new Option(o.textContent.replace(/ \(mga.*/, ''), o.value)));

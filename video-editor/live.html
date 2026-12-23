@@ -102,6 +102,13 @@
           </details>
           <progress id="exportPart" max="1" value="0" aria-label="Export" hidden></progress>
           <button id="exportStop" type="button" hidden>Itigil ang export</button>
+          <section id="checkup" aria-labelledby="checkTitle">
+            <h3 id="checkTitle">Suriin bago i-export</h3>
+            <p id="checkSay" role="status">Hahanapin ang natatakpang text, mahinang boses, malakas na musika, patlang at iba pa.</p>
+            <ul id="faults"></ul>
+            <div class="actions"><button id="checkGo" type="button">Suriin ang video</button><button id="checkAll" class="primary" type="button" hidden>Ayusin lahat</button><button id="checkBack" type="button" hidden>Ibalik ang dati</button></div>
+            <label id="guideRow">Ipakita kung saan natatakpan <select id="guide"><option value="">Huwag</option><option value="tiktok">TikTok</option><option value="reels">Facebook at Instagram Reels</option><option value="shorts">YouTube Shorts</option></select></label>
+          </section>
           <details id="mixer"><summary>Mixer ng tunog at hanay</summary>
             <div id="mixRows"></div>
             <p>Ipakita sa video</p>

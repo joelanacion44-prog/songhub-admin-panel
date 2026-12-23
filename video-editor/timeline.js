@@ -154,7 +154,7 @@ export function remapTexts(before, after, texts) {
   });
 }
 
-const DUCKED = 0.3;
+export const DUCKED = 0.3;
 
 // Joins the times when someone talks into the stretches where the music should be quieter.
 export function talkRanges(ranges) {
