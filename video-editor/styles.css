@@ -57,7 +57,7 @@ header h1 { margin-right:auto; white-space:nowrap; }
 :is(.quick,.site) a[href="setup.html"] { --i:var(--i-plug); }
 @media (max-width:600px) {
   header { gap:6px; padding:0 12px; }
-  header h1 { width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  header h1 { width:1px; height:1px; overflow:hidden; clip-path:inset(50%); } header .web-name { width:auto; height:auto; clip-path:none; font-size:21px; }
   .site { width:auto; left:12px; } .site a { grid-template-columns:32px minmax(0,1fr); gap:0 8px; min-height:58px; padding:8px 8px 8px 6px; background:var(--lift); } .site a::before { width:32px; height:32px; grid-row:auto; } .site strong { align-self:center; font-size:15px; line-height:1.2; } .site small { display:none; }
 }
 

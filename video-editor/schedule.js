@@ -76,5 +76,5 @@ export function calendarFile(posts, now = Date.now()) {
     `SUMMARY:${clean(`I-post: ${p.title}`)}`, `DESCRIPTION:${clean(p.text)}`,
     'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${clean(`Oras na para i-post: ${p.title}`)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT',
   ]);
-  return `${['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Video Editor//Opisina//TL', ...events, 'END:VCALENDAR'].map(fold).join('\r\n')}\r\n`;
+  return `${['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Eksena//Opisina//TL', ...events, 'END:VCALENDAR'].map(fold).join('\r\n')}\r\n`;
 }

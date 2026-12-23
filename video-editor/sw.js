@@ -23,7 +23,7 @@ async function alarm({ title = 'Security bot', text = '', level = 'warn', tag = 
       await wait(4000);
       if (!(await self.registration.getNotifications({ tag })).length) return;
     }
-    await self.registration.showNotification(title, { body: text, tag, renotify: true, requireInteraction: loud, silent: false, icon: 'icon-192.png', vibrate: loud ? [600, 200, 600, 200, 600, 200, 900] : [250], data: { url } });
+    await self.registration.showNotification(title, { body: text, tag, renotify: true, requireInteraction: loud, silent: false, icon: 'logo-192.png', vibrate: loud ? [600, 200, 600, 200, 600, 200, 900] : [250], data: { url } });
   }
 }
 self.addEventListener('push', (event) => {

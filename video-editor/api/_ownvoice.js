@@ -44,7 +44,7 @@ export const ownVoiceActions = {
     const now = await read();
     if (!now.key) throw new Problem('Ilagay muna ang API key ng ElevenLabs.');
     const form = new FormData();
-    form.set('name', 'Boses ko (Video Editor)');
+    form.set('name', 'Boses ko (Eksena)');
     form.append('files', new Blob([bytes], { type: kind }), `boses.${TYPES[kind]}`);
     form.set('remove_background_noise', 'true');
     const { voice_id: id } = await (await eleven(now.key, 'voices/add', { method: 'POST', body: form })).json();

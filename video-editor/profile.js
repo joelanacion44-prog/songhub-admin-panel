@@ -145,7 +145,7 @@ on('loginMake', 'loginNote', async () => {
 const pair = () => `User ID: ${$('newId').textContent}\nPassword: ${$('newPassword').textContent}`;
 on('loginCopy', 'loginNote', async () => { await navigator.clipboard.writeText(pair()); tell('loginNote', 'Nakopya. I-paste ito sa ligtas na lugar.'); });
 on('loginFile', 'loginNote', async () => {
-  const link = Object.assign(make('a'), { href: URL.createObjectURL(new Blob([`Video Editor\n${location.origin}\n${pair()}\n`], { type: 'text/plain' })), download: 'video-editor-login.txt' });
+  const link = Object.assign(make('a'), { href: URL.createObjectURL(new Blob([`Eksena\n${location.origin}\n${pair()}\n`], { type: 'text/plain' })), download: 'eksena-login.txt' });
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10e3);
   tell('loginNote', 'Nasa Downloads na. Huwag itong ipasa sa iba.');
@@ -167,7 +167,7 @@ on('aboutForm', 'aboutNote', async () => { await save(); tell('aboutNote', count
 on('keyAdd', 'waysNote', async () => {
   const made = await askBox({ action: 'ownerKeyNew' });
   const got = await navigator.credentials.create({ publicKey: {
-    challenge: unpack(made.challenge), rp: { id: made.site, name: 'Video Editor' }, user: { id: unpack(made.user), name: made.email, displayName: info.name || made.email },
+    challenge: unpack(made.challenge), rp: { id: made.site, name: 'Eksena' }, user: { id: unpack(made.user), name: made.email, displayName: info.name || made.email },
     pubKeyCredParams: [-7, -257].map((alg) => ({ type: 'public-key', alg })), timeout: 60e3, attestation: 'none', excludeCredentials: made.keys.map((id) => ({ type: 'public-key', id: unpack(id) })),
     authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
   } });

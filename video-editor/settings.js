@@ -186,7 +186,7 @@ guard('guardSetup', async () => {
   $('guardPicture').removeAttribute('src');
   $('guardKey').value = '';
   $('guardList').textContent = codes.join('\n');
-  $('guardSave').href = URL.createObjectURL(new Blob([`Recovery codes ng Video Editor\n\n${codes.join('\n')}\n`], { type: 'text/plain' }));
+  $('guardSave').href = URL.createObjectURL(new Blob([`Recovery codes ng Eksena\n\n${codes.join('\n')}\n`], { type: 'text/plain' }));
   $('guardCodes').hidden = false;
   tell('guardNote', 'Naka-on na ang 2-step verification.');
 });

@@ -52,9 +52,9 @@ function page(values, app, problem = '', status = 200) {
   const inside = app ? `<p>Papayagan mo ang ${app} na maghanda ng plano ng video at tingnan ang mga video mo sa 24/7. Hindi ito makakapag-post at hindi nito makikita ang password mo.</p><p>Ituloy lang kung ikaw mismo ang nagsimula nito sa ${app}, ngayon lang.</p>
   <form method="post" action="/oauth/authorize">${ASKED.map((k) => (values[k] ? `<input type="hidden" name="${k}" value="${safe(values[k])}">` : '')).join('')}
   <label>Password ng editor <input name="password" type="password" autocomplete="current-password" required autofocus></label>${problem && `<p class="bad" role="alert">${problem}</p>`}<button>Payagan ang ${app}</button></form>` : `<p class="bad">${problem}</p>`;
-  return new Response(`<!DOCTYPE html><html lang="fil"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>I-connect ang Video Editor</title>
+  return new Response(`<!DOCTYPE html><html lang="fil"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>I-connect ang Eksena</title>
 <style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#090f0f;color:#f7f2e8;font:17px/1.5 system-ui,sans-serif}main{width:100%;max-width:420px;padding:28px;border-radius:20px;background:#172423}h1{margin:0 0 10px;font-size:26px;line-height:1.2}label{display:block;font-weight:600}input{display:block;width:100%;margin:8px 0 14px;padding:13px;border:1px solid #3f5753;border-radius:12px;background:#090f0f;color:inherit;font:inherit}button{width:100%;padding:14px;border:0;border-radius:12px;background:#ff7d3f;color:#10201e;font:700 17px system-ui,sans-serif;cursor:pointer}.bad{color:#ffa9b9}:focus-visible{outline:3px solid #62e6e6;outline-offset:2px}</style>
-<main><h1>I-connect ang Video Editor</h1>${inside}</main></html>`, {
+<main><h1>I-connect ang Eksena</h1>${inside}</main></html>`, {
     status,
     headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'" },
   });
@@ -96,7 +96,7 @@ function token(form, header) {
 export async function oauth(request, part) {
   const origin = originOf(request);
   const post = request.method === 'POST';
-  if (part === 'resource') return json({ resource: `${origin}/mcp`, authorization_servers: [origin], scopes_supported: ['video'], bearer_methods_supported: ['header'], resource_name: 'Video Editor' });
+  if (part === 'resource') return json({ resource: `${origin}/mcp`, authorization_servers: [origin], scopes_supported: ['video'], bearer_methods_supported: ['header'], resource_name: 'Eksena' });
   if (part === 'server') {
     return json({
       issuer: origin, authorization_endpoint: `${origin}/oauth/authorize`, token_endpoint: `${origin}/oauth/token`, registration_endpoint: `${origin}/oauth/register`,

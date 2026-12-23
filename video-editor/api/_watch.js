@@ -48,7 +48,7 @@ export async function event(kind, text, level = 'info') {
       const next = { ...s, events };
       return { data: next, result: { state: next, fresh: !same } };
     });
-    if (fresh && level !== 'info') await ring(state, { title: level === 'alarm' ? 'ALARMA sa Video Editor' : 'Security bot', text, level, tag: kind });
+    if (fresh && level !== 'info') await ring(state, { title: level === 'alarm' ? 'ALARMA sa Eksena' : 'Security bot', text, level, tag: kind });
   } catch (error) { console.error('Watch', kind, error); }
 }
 

@@ -196,7 +196,7 @@ async function call(name, given, origin, box) {
 }
 
 export async function mcp(request, box) {
-  if (!allowed(request) && await denied(request)) return Response.json({ error: 'Mali o wala ang connector key. Kunin ito sa Setup ng Video Editor.' }, { status: 401, headers: { 'www-authenticate': `Bearer resource_metadata="${originOf(request)}/.well-known/oauth-protected-resource"` } });
+  if (!allowed(request) && await denied(request)) return Response.json({ error: 'Mali o wala ang connector key. Kunin ito sa Setup ng Eksena.' }, { status: 401, headers: { 'www-authenticate': `Bearer resource_metadata="${originOf(request)}/.well-known/oauth-protected-resource"` } });
   const message = await request.json().catch(() => null);
   const { id = null, method, params = {} } = message ?? {};
   const answer = (body, status = 200) => Response.json({ jsonrpc: '2.0', id, ...body }, { status });
@@ -210,8 +210,8 @@ export async function mcp(request, box) {
       result: {
         protocolVersion: VERSIONS.includes(params?.protocolVersion) ? params.protocolVersion : VERSIONS[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'video-editor', title: 'Video Editor', version: '1.0.0' },
-        instructions: 'Makes and edits short videos for the user in their own Video Editor. Write scripts in natural Tagalog unless the user asks for another language. The tools return a link; the video itself is made when the user opens it, so never say that a video is finished.',
+        serverInfo: { name: 'video-editor', title: 'Eksena', version: '1.0.0' },
+        instructions: 'Makes and edits short videos for the user in their own video site, Eksena. Write scripts in natural Tagalog unless the user asks for another language. The tools return a link; the video itself is made when the user opens it, so never say that a video is finished.',
       },
     });
   }
@@ -222,7 +222,7 @@ export async function mcp(request, box) {
       return answer({ result: await call(params.name, params.arguments ?? {}, originOf(request), box) });
     } catch (error) {
       console.error('Connector error', params.name, error);
-      return answer({ result: text('May problema sa server ng Video Editor. Subukan ulit mamaya.', true) });
+      return answer({ result: text('May problema sa server ng Eksena. Subukan ulit mamaya.', true) });
     }
   }
   return wrong(-32601, 'Method not found');

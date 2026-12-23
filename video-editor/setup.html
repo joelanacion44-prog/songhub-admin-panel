@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090f0f">
-  <title>Setup</title>
+  <title>Setup | Eksena</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff7d3f'/%3E%3Cpath d='M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z' fill='%2310201e'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="logo-full.png">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="setup">
   <header>
-    <a class="home" href="./" aria-label="Home"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff7d3f"/><path d="M6 20h9v4H6zM17 20h9v4h-9zM9 12h14v4H9z" fill="#10201e"/></svg></a>
+    <a class="home" href="./" aria-label="Home"><img class="logo" src="logo.svg" alt="" width="32" height="32"></a>
     <h1>Setup</h1>
     <nav class="quick" aria-label="Pangunahing page"><a href="chat.html">AI chat</a><a href="./#editor">Editor</a><a href="live.html">Live editor</a><a href="nodes.html">Nodes</a><a href="office.html">Mga bot</a><a href="box.html">24/7</a><a href="photo.html">Photo</a><a href="projects.html">Mga project</a></nav>
     <button class="menu" type="button" popovertarget="site"><span>Setup</span><span class="all">Iba pa</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
@@ -68,10 +68,10 @@
       <div class="cards">
         <div>
           <h3>Connector: utusan ang ChatGPT na gumawa ng video</h3>
-          <ol><li>Pindutin ang <b>Kopyahin ang address</b> sa ibaba.</li><li>Sa computer, buksan ang <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener">Plugins ng ChatGPT</a>. Pindutin ang <b>Add</b>, tapos <b>Create MCP App</b>. Kung wala nito, pumunta sa <b>Settings</b>, <b>Apps</b>, <b>Advanced settings</b> at i-on ang <b>Developer mode</b>.</li><li>Pangalanan itong <b>Video Editor</b> at i-paste ang address.</li><li>Sa Authentication, piliin ang <b>OAuth</b>. Walang key na ilalagay.</li><li>Bubukas ang page ng Video Editor. Ilagay ang password ng editor at pindutin ang <b>Payagan ang ChatGPT</b>.</li></ol>
+          <ol><li>Pindutin ang <b>Kopyahin ang address</b> sa ibaba.</li><li>Sa computer, buksan ang <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener">Plugins ng ChatGPT</a>. Pindutin ang <b>Add</b>, tapos <b>Create MCP App</b>. Kung wala nito, pumunta sa <b>Settings</b>, <b>Apps</b>, <b>Advanced settings</b> at i-on ang <b>Developer mode</b>.</li><li>Pangalanan itong <b>Eksena</b> at i-paste ang address.</li><li>Sa Authentication, piliin ang <b>OAuth</b>. Walang key na ilalagay.</li><li>Bubukas ang page ng Eksena. Ilagay ang password ng editor at pindutin ang <b>Payagan ang ChatGPT</b>.</li></ol>
           <div class="copies"><label>Address <input id="chatgptUrl" readonly></label><button class="primary" type="button" data-copy="chatgptUrl" data-say="chatgptStatus">Kopyahin ang address</button></div>
           <p id="chatgptStatus" role="status"></p>
-          <p>Subukan: “Gamitin ang Video Editor. Gumawa ka ng 30 segundong video tungkol sa pag-iipon, style na Cinematic block.”</p>
+          <p>Subukan: “Gamitin ang Eksena. Gumawa ka ng 30 segundong video tungkol sa pag-iipon, style na Cinematic block.”</p>
         </div>
         <div>
           <h3>Kung hindi puwede sa plan mo</h3>
@@ -85,10 +85,10 @@
       <div class="cards">
         <div>
           <h3>Connector: utusan ang Gemini na gumawa ng video</h3>
-          <ol><li>Pindutin ang <b>Kopyahin ang address</b> sa ibaba.</li><li>Sa browser ng computer, buksan ang <a href="https://gemini.google.com" target="_blank" rel="noopener">gemini.google.com</a> at mag-sign in. Hindi ito naidadagdag sa Gemini app ng phone.</li><li>Buksan ang <b>Settings</b>, tapos <b>Connected Apps</b>. Kung wala, tingnan muna sa <b>Personal Intelligence</b>.</li><li>Sa <b>Custom apps</b>, pindutin ang <b>Add a custom app</b> at i-paste ang address.</li><li>Bubukas ang page ng Video Editor. Ilagay ang password ng editor at pindutin ang <b>Payagan ang Gemini</b>.</li><li>Sa chat, i-type ang <b>@</b> at piliin ang Video Editor.</li></ol>
+          <ol><li>Pindutin ang <b>Kopyahin ang address</b> sa ibaba.</li><li>Sa browser ng computer, buksan ang <a href="https://gemini.google.com" target="_blank" rel="noopener">gemini.google.com</a> at mag-sign in. Hindi ito naidadagdag sa Gemini app ng phone.</li><li>Buksan ang <b>Settings</b>, tapos <b>Connected Apps</b>. Kung wala, tingnan muna sa <b>Personal Intelligence</b>.</li><li>Sa <b>Custom apps</b>, pindutin ang <b>Add a custom app</b> at i-paste ang address.</li><li>Bubukas ang page ng Eksena. Ilagay ang password ng editor at pindutin ang <b>Payagan ang Gemini</b>.</li><li>Sa chat, i-type ang <b>@</b> at piliin ang Eksena.</li></ol>
           <div class="copies"><label>Address <input id="geminiUrl" readonly></label><button class="primary" type="button" data-copy="geminiUrl" data-say="geminiStatus">Kopyahin ang address</button></div>
           <p id="geminiStatus" role="status"></p>
-          <p>Subukan: “@Video Editor Gumawa ka ng 30 segundong video tungkol sa pag-iipon.”</p>
+          <p>Subukan: “@Eksena Gumawa ka ng 30 segundong video tungkol sa pag-iipon.”</p>
         </div>
         <div>
           <h3>Kung walang Custom apps sa account mo</h3>
@@ -102,7 +102,7 @@
       <div class="cards">
         <div>
           <h3>Connector: utusan si Claude na gumawa ng video</h3>
-          <ol><li>Pindutin ang <b>Ipakita ang connector key</b> sa ibaba.</li><li>Buksan ang <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Connectors ng Claude</a> sa browser. Pindutin ang <b>Add</b>, tapos <b>Add custom connector</b>.</li><li>I-paste ang address, tapos pindutin ang <b>Continue</b>.</li><li>Sa <b>Sign-in method</b>, piliin ang <b>API key</b>. I-paste ang key at piliin ang <b>Bearer</b> sa Send as.</li><li>Pindutin ang <b>Add</b>. Sa chat, pindutin ang <b>+</b>, <b>Connectors</b>, at i-on ang Video Editor.</li></ol>
+          <ol><li>Pindutin ang <b>Ipakita ang connector key</b> sa ibaba.</li><li>Buksan ang <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Connectors ng Claude</a> sa browser. Pindutin ang <b>Add</b>, tapos <b>Add custom connector</b>.</li><li>I-paste ang address, tapos pindutin ang <b>Continue</b>.</li><li>Sa <b>Sign-in method</b>, piliin ang <b>API key</b>. I-paste ang key at piliin ang <b>Bearer</b> sa Send as.</li><li>Pindutin ang <b>Add</b>. Sa chat, pindutin ang <b>+</b>, <b>Connectors</b>, at i-on ang Eksena.</li></ol>
           <p>Subukan: “Gumawa ka ng 30 segundong animated na video tungkol sa pag-iipon.” Magbibigay si Claude ng link na bubukas sa Nodes.</p>
           <div id="connector" class="copies" hidden>
             <label>Address <input id="connectorUrl" readonly></label><button type="button" data-copy="connectorUrl">Kopyahin ang address</button>
@@ -137,7 +137,7 @@
         </div>
         <div>
           <h3>Ibang site: Google Flow, Dreamina, Kling at iba pa</h3>
-          <ol><li>Piliin ang site sa <b>Plugin</b>.</li><li>Kopyahin ang utos ng bawat eksena at i-paste doon.</li><li>I-download ang video.</li><li>Sa phone: sa Gallery, pindutin ang <b>Share</b> at piliin ang <b>Video Editor</b>. Kailangang naka-install ang app.</li><li>Sa computer: pindutin ang <b>Bantayan ang folder</b> para kusang makuha ang bagong download.</li></ol>
+          <ol><li>Piliin ang site sa <b>Plugin</b>.</li><li>Kopyahin ang utos ng bawat eksena at i-paste doon.</li><li>I-download ang video.</li><li>Sa phone: sa Gallery, pindutin ang <b>Share</b> at piliin ang <b>Eksena</b>. Kailangang naka-install ang app.</li><li>Sa computer: pindutin ang <b>Bantayan ang folder</b> para kusang makuha ang bagong download.</li></ol>
           <p>Kung wala ang mga ito sa browser mo, gamitin ang <b>Kunin sa file manager</b>.</p>
         </div>
       </div>
