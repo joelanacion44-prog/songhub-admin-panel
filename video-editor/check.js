@@ -64,7 +64,7 @@ async function soundFaults(ed, faults) {
   const heard = new Map(); // src -> { level, volume, time }
   const gaps = [];
   for (const [i, clip] of ed.clips.entries()) {
-    if (clip.kind !== 'video' || !clip.volume || ed.sources.get(clip.src).file.size > BIG) continue;
+    if (clip.brand || clip.kind !== 'video' || !clip.volume || ed.sources.get(clip.src).file.size > BIG) continue;
     const mono = await ed.monoOf(clip.src);
     if (!mono) continue;
     const part = mono.subarray(Math.round(clip.in * RATE), Math.round(clip.out * RATE));
@@ -168,7 +168,7 @@ async function pictureFaults(ed, faults) {
     }
   });
   const light = seen.find((s) => !s.black);
-  if (light && light !== seen[0] && light.time < 1.5 && !ed.voice) {
+  if (!ed.clips[0].brand && light && light !== seen[0] && light.time < 1.5 && !ed.voice) {
     const { src } = ed.clips[0];
     faults.push({ id: 'black', time: 0, ask: true, text: 'Itim ang simula ng video', name: 'Putulin', fix: () => { if (ed.clips[0].src === src) ed.setClips(dropRange(ed.clips, 0, light.time, ed.newId), 0); } });
   }

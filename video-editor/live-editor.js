@@ -14,6 +14,7 @@ import { createTeller } from './live.js';
 import { keepStyle, keptStyles, MOVE_NAMES } from './copystyle.js';
 import { studyVideo } from './mimic.js';
 import { preset } from './mine.js';
+import { applyBrand, isBranded, readBrand, removeBrand } from './brand.js';
 import { MOOD_NAMES } from './music.js';
 import { createNarrator } from './narrator.js';
 import { CREW, ownerOf, runCrew } from './nine.js';
@@ -499,6 +500,8 @@ async function letThemWork() {
   try {
     desk.fresh();
     if ($('back').value === 'image' && backFile) await ed.keepBackdrop(backFile);
+    await brandKnown;
+    if (isBranded(ed)) removeBrand(ed, desk); // the bots only work on the video itself
     ed.set(PLAIN);
     const stop = running;
     result = await runCrew(ed, {
@@ -514,6 +517,7 @@ async function letThemWork() {
     }, stop.signal);
     silent = result.silent;
     await lastLook();
+    if ($('useBrand').checked && brand) await putBrand();
     result.after = ed.player.duration;
     say(`Tapos na: ${clock(result.before)} naging ${clock(result.after)}`);
     ed.player.seek(Math.min(1, ed.player.duration / 2));
@@ -539,6 +543,7 @@ function yours() { // the project is in the hands of the owner
   listen();
   $('narrateCaptions').checked = !ed.captions.length;
   narrator.show();
+  showBrand();
   $('leave').hidden = false;
   renderTimeline();
 }
@@ -828,6 +833,34 @@ async function lastLook() {
   setState('plan', 'done', did.length ? `${did.length} mali ang naayos` : 'Nasuri na ang edit');
   showLog();
 }
+
+/* ---------- the brand ---------- */
+
+let brand = null;
+const learnBrand = async () => {
+  brand = await readBrand();
+  $('brandRow').hidden = !brand;
+  $('brandNew').hidden = Boolean(brand);
+  return brand;
+};
+const brandKnown = learnBrand().then((there) => { $('useBrand').checked = Boolean(there?.auto); });
+const showBrand = () => { $('brandPut').textContent = isBranded(ed) ? 'Ilagay ulit ang tatak ko' : 'Ilagay ang tatak ko'; $('brandOff').hidden = !isBranded(ed); };
+async function putBrand() {
+  try {
+    await applyBrand(ed, desk, brand);
+    notes.push({ bot: 'plan', text: 'Inilagay ang tatak mo', time: 0 });
+  } catch (error) { // the video itself is done
+    if (error.name === 'AbortError') throw error;
+    console.warn(error);
+    notes.push({ bot: 'plan', text: `Hindi nailagay ang tatak: ${error.message}`, time: 0 });
+  }
+  showLog();
+}
+$('brandPut').addEventListener('click', async () => {
+  if (!await learnBrand()) { say('Wala ka pang tatak. Gawin muna ito sa Settings.'); open('settings.html#brand', '_blank', 'noopener'); return; } // this page would lose the undo steps
+  await busily('Inilalagay ang tatak', async () => { await applyBrand(ed, desk, brand); undoFix = null; showBrand(); say('Nailagay na ang tatak mo.'); });
+});
+$('brandOff').addEventListener('click', () => busily('Inaalis ang tatak', async () => { removeBrand(ed, desk); undoFix = null; showBrand(); say('Inalis ang tatak. Ibinalik ang dating kulay at font.'); }));
 
 /* ---------- the sound on the timeline ---------- */
 

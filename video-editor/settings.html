@@ -38,7 +38,7 @@
       <div class="inner">
         <h2>Isang lugar para sa lahat ng ayos</h2>
         <p>Dito ang auto pilot, mga account mo, at ang karaniwang gusto mo sa bawat video.</p>
-        <nav class="jump" aria-label="Mga bahagi"><a href="#mine">Karaniwang ayos</a><a href="#pilot">Auto pilot</a><a href="#accounts">Mga account</a><a href="#security">Google Authenticator</a><a href="#device">Device at koneksiyon</a></nav>
+        <nav class="jump" aria-label="Mga bahagi"><a href="#mine">Karaniwang ayos</a><a href="#brand">Tatak mo</a><a href="#pilot">Auto pilot</a><a href="#accounts">Mga account</a><a href="#security">Google Authenticator</a><a href="#device">Device at koneksiyon</a></nav>
       </div>
     </section>
     <section class="inner">
@@ -68,6 +68,28 @@
         </div>
         <button class="primary" type="submit">I-save</button>
         <p id="mineNote" role="status"></p>
+      </form>
+      <form id="brand" class="panel">
+        <h2>Tatak mo</h2>
+        <p>Isang beses mo lang itong aayusin. Ilalagay ito ng Live editor sa bawat video: logo, pangalan, kulay, font, simula at dulo.</p>
+        <div class="brand-look" aria-hidden="true"><figure><canvas id="brandVideo" width="270" height="480"></canvas><figcaption>Sa video</figcaption></figure><figure><canvas id="brandCard" width="270" height="480"></canvas><figcaption>Sa dulo</figcaption></figure></div>
+        <div class="actions"><button id="brandLogo" type="button">Pumili ng logo</button><button id="brandLogoDrop" type="button" hidden>Alisin ang logo</button><input id="brandLogoFile" type="file" accept="image/*" hidden></div>
+        <div class="fields">
+          <label>Pangalan o @username <input id="brandName" maxlength="40" autocomplete="off"></label>
+          <label>Font <select id="brandFont"></select></label>
+          <label>Kulay ng tatak <input id="brandColor" type="color"></label>
+          <label>Kulay ng likod sa simula at dulo <input id="brandBack" type="color"></label>
+          <label>Puwesto ng logo <select id="brandCorner"><option value="top-left">Kaliwang itaas</option><option value="top-right">Kanang itaas</option><option value="bottom-left">Kaliwang ibaba</option><option value="bottom-right">Kanang ibaba</option></select></label>
+          <label>Laki ng logo <input id="brandSize" type="range" min="8" max="40"></label>
+          <label>Simula ng video <select id="brandIntro"><option value="">Wala, diretso sa video</option><option value="card">Logo at pangalan, 1.5 segundo</option><option value="file">Sarili kong intro</option></select></label>
+          <label>Dulo ng video <select id="brandOutro"><option value="card">Logo, pangalan at paalala</option><option value="">Wala</option><option value="file">Sarili kong outro</option></select></label>
+        </div>
+        <div class="actions"><button id="introPick" type="button" hidden>Pumili ng intro</button><span id="introName"></span><input id="introFile" type="file" accept="video/*,image/*" hidden></div>
+        <div class="actions"><button id="outroPick" type="button" hidden>Pumili ng outro</button><span id="outroName"></span><input id="outroFile" type="file" accept="video/*,image/*" hidden></div>
+        <label id="brandLinePart">Paalala sa dulo <input id="brandLine" maxlength="80" autocomplete="off"></label>
+        <label class="check"><input id="brandAuto" type="checkbox"> Kusang ilagay sa bawat video sa Live editor</label>
+        <div class="actions"><button class="primary" type="submit">I-save ang tatak</button><button id="brandDrop" type="button" hidden>Burahin ang tatak</button></div>
+        <p id="brandNote" role="status"></p>
       </form>
       <form id="pilot" class="panel">
         <h2>Auto pilot</h2>
@@ -105,7 +127,7 @@
         <div class="cards">
           <div>
             <h3>Pinakamadali: kay Claude</h3>
-            <ol><li>Buksan ang <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Connectors ng Claude</a> at i-connect ang <b>Windsor.ai for Social Media</b>.</li><li>Sa chat, sabihin: “I-connect mo ang Facebook at Instagram ko sa Windsor.” Mag-login sa link na ibibigay niya.</li><li>Sa tapos na video, pindutin ang <b>I-post</b>, tapos <b>Ihanda para kay Claude</b>.</li></ol>
+            <ol><li>Buksan ang <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Connectors ng Claude</a> at i-connect ang <b>Windsor.ai for Social Media</b>.</li><li>Sa chat, sabihin: “I-connect mo ang Facebook at Instagram ko sa Windsor.” Mag-login sa link na ibibigay niya.</li><li>Sa tapos na video, pindutin ang <b>I-post</b>, tapos <b>Ipadala kay Claude</b>.</li></ol>
             <p>Walang API key. Hiwalay na kompanya ang Windsor.ai at may sarili itong limit.</p>
           </div>
           <div>
@@ -191,6 +213,7 @@
   </main>
   <script type="module" src="owner.js"></script>
   <script type="module" src="settings.js"></script>
+  <script type="module" src="brand-panel.js"></script>
   <script type="module" src="alarm.js"></script>
 </body>
 </html>

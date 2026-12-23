@@ -88,7 +88,8 @@ function status(message, bad = false) {
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const newId = () => Math.random().toString(36).slice(2, 10);
-const baseName = () => (sources.get(clips[0]?.src)?.name || 'video').replace(/\.[^.]+$/, '');
+const mainClip = () => clips.find((c) => !c.brand) || clips[0]; // not what the brand puts before it
+const baseName = () => (sources.get(mainClip()?.src)?.name || 'video').replace(/\.[^.]+$/, '');
 
 // Runs a slow task with the controls locked.
 async function working(task) {
@@ -306,9 +307,10 @@ $('password').value = sessionStorage.getItem('editor-password') || '';
 /* ---------- drawing ---------- */
 
 function resizeCanvas() {
-  const first = sources.get(clips[0]?.src);
+  const clip = mainClip();
+  const first = sources.get(clip?.src);
   if (!first) return;
-  const own = (clips[0].rotate || 0) % 180 ? [first.h, first.w] : [first.w, first.h];
+  const own = (clip.rotate || 0) % 180 ? [first.h, first.w] : [first.w, first.h];
   const [w, h] = $('aspect').value === 'original' ? own : $('aspect').value.split(':').map(Number);
   // Aim for 1080 on the short side; cap the long side for very wide originals.
   const fit = Math.min(1080 / Math.min(w, h), 1920 / Math.max(w, h));

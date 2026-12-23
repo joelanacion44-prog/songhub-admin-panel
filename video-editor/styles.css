@@ -894,3 +894,7 @@ body.nodes { height:100dvh; overflow:hidden; display:flex; flex-direction:column
 .recorder #takes { display:grid; gap:12px; margin:0 0 14px; padding:0; list-style:none; } .recorder #takes li { display:grid; gap:8px; padding:12px; border-radius:14px; background:var(--panel); } .recorder #takes video { width:100%; max-height:260px; border-radius:8px; background:#000; }
 .recorder.recording header,.recorder.recording #side,.recorder.recording :is(#turn,#shut) { display:none; } .recorder.recording #studio { height:100dvh; } .recorder.recording #prompter { height:40%; }
 @media (min-width:860px) { .recorder main { grid-template-columns:minmax(0,1fr) 400px; } .recorder #studio { height:calc(100dvh - var(--head)); position:sticky; top:0; } .recorder #side { padding:22px 24px 60px; } .recorder.recording main { grid-template-columns:minmax(0,1fr); } }
+
+/* ---------- the brand ---------- */
+.brand-look { display:flex; gap:14px; margin:16px 0 4px; } .brand-look figure { flex:0 1 200px; margin:0; } .brand-look canvas { width:100%; height:auto; border-radius:12px; } .brand-look figcaption { margin-top:6px; color:var(--muted); font-size:14px; text-align:center; }
+#brand input[type=color] { width:100%; } #introName:empty,#outroName:empty { display:none; } #brand .actions span { align-self:center; overflow-wrap:anywhere; } #brand .actions:not(:has(> :not([hidden],:empty))) { display:none; } #brandRow { margin-bottom:12px; } #brand #brandLinePart { margin-top:14px; }

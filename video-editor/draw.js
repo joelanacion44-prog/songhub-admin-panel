@@ -759,7 +759,9 @@ function filterOf(s) {
 }
 
 // Draws one frame and returns the index of the visible caption, or -1.
-export function drawFrame(ctx, media, s) {
+export function drawFrame(ctx, media, given) {
+  // What the brand puts at the beginning and the end keeps its own colours, and has no second logo on it.
+  const s = media.clip.brand ? { ...given, filter: 'none', brightness: 100, contrast: 100, saturate: 100, effect: 'none', logo: null, handle: '' } : given;
   const { width, height } = ctx.canvas;
   ctx.save();
   ctx.lineJoin = 'round';
