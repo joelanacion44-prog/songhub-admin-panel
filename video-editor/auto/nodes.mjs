@@ -44,7 +44,7 @@ export async function makeNodes(folder, files, onStep, brand = null) { // brand:
     for (let tries = 1; ; tries++) {
       await page.evaluate(() => { document.getElementById('status').textContent = ''; document.getElementById('run').click(); });
       const end = await follow(page, limit, onStep);
-      if (!end.bad) break;
+      if (!end.bad || end.text.startsWith('Tapos na')) break; // a missing extra, such as the B-roll, does not cost the video
       if (!/limit ng Groq/.test(end.text) || tries >= 4) throw new Error(end.text);
       console.log('Naabot ang limit ng Groq, uulitin pagkalipas ng isang minuto.'); // what is done stays done
       await page.waitForTimeout(60000);

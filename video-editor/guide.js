@@ -1,8 +1,6 @@
 // Knows where a node belongs and what the user has to do next. No page, so it can be tested on its own.
-import { ancestors, childrenOf, connect, isReady, nodeOf, parentOf, problems, refusal, TYPES } from './graph.js';
+import { ancestors, childrenOf, connect, isReady, nodeOf, ORDER, parentOf, problems, refusal, TYPES } from './graph.js';
 
-// The sensible order of the steps in one line.
-const ORDER = ['trend', 'idea', 'script', 'voice', 'files', 'live', 'toon', 'cut', 'captions', 'clean', 'translate', 'short', 'effects', 'music', 'revise', 'shape', 'brand', 'thumb', 'post', 'export', 'youtube', 'facebook', 'instagram', 'tiktok', 'claude', 'share'];
 const rank = (node) => ORDER.indexOf(node.type);
 const depth = (graph, n) => ancestors(graph, n.id).length;
 

@@ -25,6 +25,15 @@ const PATHS = {
   revise: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3M13 20h7',
   thumb: 'M4 5h16v14H4zM10 9l5 3-5 3z',
   post: 'M9 4L7 20M17 4l-2 16M4.500 9H20M4 15h15.500',
+  research: 'M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13zM15.500 15.500L20 20M8 10.500h5M10.500 8v5',
+  broll: 'M7 4h13v11H7zM4 8v12h13M10 12l3-3 4 4',
+  sfx: 'M4 10v4h3l5 4V6L7 10zM15 9.500a4 4 0 0 1 0 5M17.500 7a7.500 7.500 0 0 1 0 10',
+  ads: 'M4 10v4h3l9 5V5l-9 5zM8 14.500l1.500 5M19 10v4',
+  schedule: 'M4 6h16v14H4zM4 10.500h16M8 3.500V7M16 3.500V7M12 13v3h2.500',
+  comment: 'M4 5h16v11H11l-4 4v-4H4zM8 9h8M8 12h5',
+  dm: 'M3 5h18v14H3zM3 6l9 7 9-7',
+  analysis: 'M4 20h16M7 20v-7M12 20V6M17 20v-10',
+  night: 'M19.500 14.500A8 8 0 1 1 9.500 4.500a6.500 6.500 0 0 0 10 10z',
   export: 'M12 3v11M8 10.500l4 4 4-4M4 16v4h16v-4',
 };
 const SVG = 'http://www.w3.org/2000/svg';

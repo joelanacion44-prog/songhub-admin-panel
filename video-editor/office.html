@@ -84,6 +84,17 @@
         <p id="count" role="status"></p>
         <time id="clock"></time>
       </div>
+      <div id="runBar">
+        <button id="officeRun" class="primary" type="button">Run bot office</button>
+        <p id="runSay" role="status"></p>
+        <label>Pagkatapos <select id="handHow"><option value="ask">Ipakita muna, tapos kay Claude</option><option value="now">Kusang ipasa kay Claude</option><option value="">Huwag ipasa kay Claude</option></select></label>
+        <label>I-post sa <select id="handWhere"><option>YouTube</option><option>TikTok</option><option>Facebook</option><option>Instagram</option><option>LinkedIn</option></select></label>
+        <div id="handBox" hidden>
+          <label>Title ng video <input id="handTitle" maxlength="100" autocomplete="off"></label>
+          <button id="handWatch" type="button">Panoorin</button>
+          <button id="handGo" class="primary" type="button">Ipadala kay Claude</button>
+        </div>
+      </div>
       <div id="floor"></div>
       <div class="bench">
       <div id="screen">

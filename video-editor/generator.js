@@ -548,7 +548,29 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
   $('genPlugin').value = Object.hasOwn(PLUGINS, localStorage.getItem('gen-plugin')) ? localStorage.getItem('gen-plugin') : 'toon';
   showPlugin();
 
+  // Makes what is still missing and edits it, for the button that runs the whole office. Returns why it could not go on, or nothing.
+  async function complete() {
+    if (!gen || gen.done) return '';
+    if (gen.hold) return 'Basahin muna ang script ng AI video, tapos pindutin ang Gawin ang mga clip.';
+    if (gen.voiced && gen.scenes.some((s) => s.say && !s.audio)) return 'Hinihintay ang boses mo sa mga eksena.';
+    if (!direct() && missing().length) return `Hinihintay ang ${missing().length} clip mula sa ${PLUGINS[gen.plugin].name}.`;
+    if (needsKey() && missing().length) return 'Kailangan ng API key ng Agnes AI.';
+    const mine = gen;
+    const { auto } = mine;
+    show('screenShots');
+    mine.auto = false; // the edit is started here, so that it can be waited for
+    if (missing().length && !running) await run();
+    while (gen === mine && running) await pause(300);
+    mine.auto = auto;
+    if (gen !== mine) return 'Napalitan ang ideya.';
+    if (missing().length) return halt || 'Nahinto ang mga clip.';
+    stopWatching();
+    return await edit(mine.scenes.filter((s) => s.video), mine.shape) || '';
+  }
   return {
+    complete,
+    halt() { if (running) { running = false; working(''); render(); } },
+    left: () => (gen && !gen.done ? missing().length || 'edit' : 0),
     receive,
     active: () => Boolean(gen && !gen.done),
     kept: () => Boolean(gen?.done),

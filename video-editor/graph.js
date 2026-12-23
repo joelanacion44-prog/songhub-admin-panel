@@ -7,10 +7,12 @@ const SHAPES = [['9:16', '9:16 (TikTok, Reels)'], ['16:9', '16:9 (YouTube)'], ['
 const WHEN = ['when', 'Kailan ipo-post?', [['ask', 'Hintayin ang OK ko'], ['now', 'Kusa, pagkatapos ng Export']], 'ask'];
 
 // posts: sends a finished video to an app. out: what comes out; takes: what may go in; ends: nothing follows; words: works only on a video with captions.
+// office: done for the page after the video is finished, by a bot that does not touch the video.
 // fields: [name, label, kind or options, first value]
 export const TYPES = {
   idea: { name: 'Ideya', about: 'Paksa ng video', group: 'Simula', out: 'idea', fields: [['topic', 'Tungkol saan?', 'text', '']] },
   trend: { name: 'Trend research', about: 'Hinahanap ng AI ang uso ngayon at pinipili ang magandang ideya', group: 'Simula', out: 'idea', fields: [['niche', 'Niche mo (puwedeng blangko)', 'text', ''], ['place', 'Uso saan?', [['PH', 'Pilipinas'], ['US', 'Amerika']], 'PH'], ['angle', 'Paano ikukuwento?', [['', 'Pipiliin ng AI'], ['paliwanag', 'Paliwanag'], ['tips', 'Tips'], ['kuwento', 'Kuwento'], ['alam', 'Alam mo ba?']], '']] },
+  research: { name: 'Research', about: 'Hinahanapan ng AI ng anggulo at hook ang ideya bago isulat', group: 'Simula', takes: ['idea'], out: 'idea', fields: [['wish', 'Dagdag na utos (puwedeng blangko)', 'text', '']] },
   files: { name: 'Video ko', about: 'Video mula sa device mo', group: 'Simula', out: 'clips', fields: [['caption', 'Caption ng post (puwedeng blangko, AI ang susulat)', 'text', '']] },
   live: { name: 'Live editor bots', about: 'Siyam na bot ang sabay-sabay na mag-e-edit, at mapapanood mo sila', group: 'Edit', takes: ['clips'], out: 'edit', fields: [['style', 'Istilo', [...RECIPES.map((r) => [r.id, r.name]), ['copy', 'Huling kinopya (Copy style)']], 'auto'], ['shape', 'Hugis', [['original', 'Gaya ng video'], ...SHAPES], 'original'], ['music', 'Musika', [['ai', 'Bagay sa istilo'], ['none', 'Huwag']], 'ai']] },
   script: { name: 'Script', about: 'Isinusulat ng AI ang mga eksena', group: 'Gawa ng AI', takes: ['idea'], out: 'scenes', fields: [['to', 'Wika', LANGUAGES, 'tl'], ['seconds', 'Haba', [['15', '15 segundo'], ['30', '30 segundo'], ['45', '45 segundo'], ['60', '60 segundo']], '30']] },
@@ -20,6 +22,8 @@ export const TYPES = {
   captions: { name: 'Captions', about: 'Ginagawang captions ang boses', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [] },
   translate: { name: 'Salin', about: 'Isinasalin ang captions', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['to', 'Isalin sa', LANGUAGES, 'en'], ['how', 'Paano?', [['only', 'Palitan ang captions'], ['both', 'Dalawang wika nang sabay']], 'only']] },
   effects: { name: 'Effects', about: 'Galaw, transition, tunog at design ng captions', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['look', 'Istilo', [['', 'Pipiliin ng AI'], ['masigla', 'Masigla'], ['malinis', 'Malinis'], ['kuwento', 'Pangkuwento']], '']] },
+  broll: { name: 'B-roll', about: 'Naglalagay ng dagdag na larawan sa sinasabi', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [] },
+  sfx: { name: 'Sound effects', about: 'Naglalagay ng tunog sa mga cut at linya', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [] },
   music: { name: 'Musika', about: 'Background music', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['track', 'Tugtog', [['ai', 'Bagay sa kuwento'], ['masaya', 'Masaya'], ['chill', 'Chill'], ['suspense', 'Suspense'], ['malungkot', 'Malungkot'], ['epic', 'Epic'], ['hiphop', 'Hip-hop'], ['sayaw', 'Sayaw'], ['relax', 'Relax'], ['nakakatawa', 'Nakakatawa'], ['kuwento', 'Kuwento']], 'ai']] },
   shape: { name: 'Hugis', about: 'Sukat ng video para sa bawat app', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['shape', 'Hugis', SHAPES, '9:16'], ['follow', 'Kapag napuputol ang gilid', [['1', 'Sundan ang tao'], ['', 'Gitna lang']], '1']] },
   short: { name: 'Short clip', about: 'Pinipili ng AI ang magandang bahagi ng mahabang video', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['seconds', 'Haba', [['15', '15 segundo'], ['30', '30 segundo'], ['60', '60 segundo']], '30'], ['rank', 'Alin?', [['1', 'Pinakamaganda'], ['2', 'Pangalawa'], ['3', 'Pangatlo']], '1']] },
@@ -28,6 +32,7 @@ export const TYPES = {
   revise: { name: 'Utos mo', about: 'Isulat ang gusto mong baguhin ng AI', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['wish', 'Ano ang babaguhin?', 'text', '']] },
   thumb: { name: 'Thumbnail', about: 'Larawan para sa post', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [] },
   post: { name: 'Title at hashtags', about: 'Handa nang i-paste sa post', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [['to', 'Wika', LANGUAGES, 'tl']] },
+  ads: { name: 'Ads', about: 'Isinusulat ang text ng ads. Walang gagastusin', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [['wish', 'Ano ang ibinebenta? (puwedeng blangko)', 'text', '']] },
   export: { name: 'Export', about: 'Ginagawa ang tapos na video', group: 'Tapos', takes: ['clips', 'edit'], out: 'video', ends: true, fields: [] },
   youtube: { name: 'YouTube', about: 'Ipo-post ang video sa channel mo', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [['privacy', 'Sino ang makakakita?', [['public', 'Lahat'], ['unlisted', 'May link lang'], ['private', 'Ako lang']], 'public'], WHEN] },
   facebook: { name: 'Facebook', about: 'Ipo-post ang video sa Page mo', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [WHEN] },
@@ -35,9 +40,14 @@ export const TYPES = {
   tiktok: { name: 'TikTok', about: 'Ibinibigay ang video at caption sa TikTok app', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [] },
   claude: { name: 'Ipasa kay Claude', about: 'Si Claude ang magpo-post, gamit ang Windsor.ai connector mo', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [['where', 'Saan niya ipo-post?', 'text', 'TikTok'], WHEN] },
   share: { name: 'Ibang app', about: 'Threads, X, Messenger, LinkedIn at iba pa', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [] },
+  schedule: { name: 'Schedule', about: 'Inilalagay ang post sa kalendaryo ng opisina', group: 'Opisina', takes: ['video'], ends: true, office: true, fields: [['day', 'Kailan?', [['0', 'Ngayon'], ['1', 'Bukas'], ['2', 'Sa makalawa'], ['7', 'Sa isang linggo']], '1'], ['hour', 'Oras', [['8', '8 ng umaga'], ['12', '12 ng tanghali'], ['17', '5 ng hapon'], ['19', '7 ng gabi'], ['21', '9 ng gabi']], '19'], ['app', 'Saan?', [['all', 'TikTok at Facebook'], ['youtube', 'YouTube'], ['tiktok', 'TikTok'], ['facebook', 'Facebook'], ['instagram', 'Instagram']], 'all']] },
+  comment: { name: 'Mga comment', about: 'Sinasagot ang mga bagong comment, ayon sa pinili mo sa Inbox', group: 'Opisina', takes: ['video'], ends: true, office: true, fields: [] },
+  dm: { name: 'Mga DM', about: 'Sinasagot ang mga bagong chat, ayon sa pinili mo sa Inbox', group: 'Opisina', takes: ['video'], ends: true, office: true, fields: [] },
+  analysis: { name: 'Analysis', about: 'Binabasa ang numbers ng YouTube at Facebook mo', group: 'Opisina', takes: ['video'], ends: true, office: true, fields: [] },
+  night: { name: 'Dagdag sa 24/7', about: 'Nagpapagawa ng iba pang video sa cloud', group: 'Opisina', takes: ['video'], ends: true, office: true, fields: [['topics', 'Mga paksa, isa bawat linya (hanggang 5)', 'text', '']] },
 };
 const LOGO = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
-const ENDS = ['thumb', 'post', 'export', 'youtube', 'facebook', 'instagram', 'tiktok', 'claude', 'share']; // the order in which they are made
+const ENDS = ['thumb', 'post', 'ads', 'export', 'youtube', 'facebook', 'instagram', 'tiktok', 'claude', 'share', 'schedule', 'comment', 'dm', 'analysis', 'night']; // the order in which they are made
 
 export const newNode = (id, type, x = 0, y = 0, values = {}) => ({
   id, type, x, y, values: { ...Object.fromEntries(TYPES[type].fields.map(([name, , , first]) => [name, first])), ...values },
@@ -148,7 +158,59 @@ export function planAll({ style = 'auto', shape = 'original', wish = '', caption
   }
   return chain(list, wires);
 }
+// The sensible order of the steps in one line.
+export const ORDER = ['trend', 'idea', 'research', 'script', 'voice', 'files', 'live', 'toon', 'cut', 'captions', 'clean', 'translate', 'short', 'effects', 'broll', 'sfx', 'music', 'revise', 'shape', 'brand', ...ENDS];
+export const CHECK = 'Itama ang mga maling spelling sa captions'; // may find nothing to change
+// Gives every bot of the office its place on the main line, the one that ends in the first Export. What is there already stays as it is.
+// skip: types to leave out. Returns the types that were added.
+export function wholeOffice(graph, skip = []) {
+  const rank = (type) => ORDER.indexOf(type);
+  const added = [];
+  const add = (type, from, values) => {
+    let i = 1;
+    while (nodeOf(graph, `n${i}`)) i++;
+    const node = newNode(`n${i}`, type, 0, 0, values);
+    graph.nodes.push(node);
+    connect(graph, from.id, node.id);
+    added.push(type);
+    return node;
+  };
+  const deep = (n) => ancestors(graph, n.id).length;
+  const ready = graph.nodes.filter((n) => isReady(graph, n));
+  let film = ready.find((n) => n.type === 'export');
+  if (!film) {
+    const last = ready.filter((n) => TYPES.export.takes.includes(TYPES[n.type].out)).reduce((a, b) => (a && deep(a) >= deep(b) ? a : b), null);
+    if (!last) return added;
+    film = add('export', last);
+  }
+  const line = () => [...ancestors(graph, film.id).reverse(), film];
+  const has = line().map((n) => n.type);
+  const live = has.includes('live'); // its nine bots do these themselves
+  const wanted = [['research'], ['cut'], ['captions'], ['translate', { how: 'both' }], ['effects'], ['broll'], ['sfx'], ['music'], ['revise', { wish: CHECK }]]
+    .filter(([type]) => !has.includes(type) && !skip.includes(type) && !(live && ['cut', 'captions', 'effects', 'sfx', 'music'].includes(type)) && !(type === 'cut' && has.includes('toon')) && !(type === 'research' && !has.includes('script')));
+  for (const [type, values] of wanted) {
+    const now = line();
+    const from = now.findLastIndex((n, i) => i < now.length - 1 && TYPES[type].takes.includes(TYPES[n.type].out) && rank(n.type) <= rank(type));
+    const at = from < 0 ? now.findIndex((n) => TYPES[type].takes.includes(TYPES[n.type].out)) : from;
+    if (at < 0) continue;
+    const later = childrenOf(graph, now[at].id).filter((n) => n === now[at + 1] || (now[at + 1] === film && TYPES[n.type].ends)); // the title and thumbnail stay beside the Export
+    const node = add(type, now[at], values);
+    for (const n of later) connect(graph, node.id, n.id);
+  }
+  const last = parentOf(graph, film.id);
+  const missing = (type) => !skip.includes(type) && !graph.nodes.some((n) => n.type === type);
+  for (const type of ['thumb', 'post', 'ads']) if (missing(type)) add(type, last);
+  for (const [type, values] of [['claude', { where: 'YouTube' }], ['schedule'], ['comment'], ['dm'], ['analysis'], ['night']]) {
+    const made = missing(type) && add(type, film, values);
+    if (made && TYPES[type].office) made.small = true; // folded, so that the rest stays easy to see
+  }
+  if (missing('short')) add('export', add('shape', add('short', last), { shape: '9:16' }));
+  return added;
+}
+const office = (list) => { const graph = chain(list, list.slice(1).map((_, i) => [i + 1, i + 2])); wholeOffice(graph); return graph; };
 export const EXAMPLES = {
+  opisina: ['Buong opisina, mula sa ideya', () => office([['idea'], ['script'], ['toon'], ['export']])],
+  opisinaVideo: ['Buong opisina, mula sa video ko', () => office([['files'], ['export']])],
   lahat: ['Upload hanggang auto post', () => planAll({ apps: ['youtube', 'facebook', 'instagram'], claude: 'TikTok' })],
   uso: ['Trend hanggang upload', () => chain([['trend'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export'], ['youtube'], ['facebook'], ['instagram'], ['tiktok']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [8, 9], [8, 10], [8, 11], [8, 12]])],
   ideya: ['Ideya hanggang tapos na video', () => chain([['idea'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
