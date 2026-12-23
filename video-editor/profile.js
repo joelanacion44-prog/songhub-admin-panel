@@ -113,7 +113,7 @@ function render() {
   const named = info.name || 'May-ari';
   $('hello').textContent = `Kumusta, ${named}`;
   $('helloSay').textContent = info.only ? 'Ikaw at ang mga pinayagan mo lang ang makakagamit ng site na ito.' : count(ways) ? 'May sarili ka nang pag-sign in. Buksan ang “May-ari lang” para ikaw lang ang makapasok.' : 'Gumawa ng User ID at password para sa pag-sign in mo.';
-  $('photo').src = `art/px-${info.face}-face.webp`;
+  $('photo').src = `art/hq-${info.face}.webp`;
   $('name').value = info.name;
   $('email').value = info.email;
   face = info.face;
@@ -207,8 +207,8 @@ for (const id of FACES) {
   const b = Object.assign(make('button'), { type: 'button', value: id });
   b.setAttribute('role', 'radio');
   b.setAttribute('aria-label', `Larawan ${FACES.indexOf(id) + 1}`);
-  b.append(Object.assign(document.createElement('img'), { src: `art/px-${id}-face.webp`, alt: '', width: 52, height: 52, loading: 'lazy' }));
-  b.addEventListener('click', () => { face = id; $('photo').src = `art/px-${id}-face.webp`; for (const other of $('faces').children) other.setAttribute('aria-checked', other === b); });
+  b.append(Object.assign(document.createElement('img'), { src: `art/hq-${id}.webp`, alt: '', width: 52, height: 52, loading: 'lazy' }));
+  b.addEventListener('click', () => { face = id; $('photo').src = `art/hq-${id}.webp`; for (const other of $('faces').children) other.setAttribute('aria-checked', other === b); });
   $('faces').append(b);
 }
 const save = async (more = {}) => { info = await askBox({ action: 'ownerSave', email: $('email').value, name: $('name').value, face, ...more }); render(); };

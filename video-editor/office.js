@@ -702,6 +702,7 @@ $('deskAll').addEventListener('click', () => { const bot = desk; $('desk').close
 
 /* ---------- the panel beside the office: chat, log, video ---------- */
 
+const wide = matchMedia('(min-width:1200px)'); // there the panel stands beside the office, which takes the whole page without it
 const TABS = { chat: 'sideChat', log: 'sideLog', video: 'sideVideo' };
 function setTab(tab) {
   $('side').dataset.tab = tab;
@@ -711,6 +712,7 @@ function setTab(tab) {
 // On a small screen the panel lies over the office until it is closed.
 function showSide(tab) {
   document.body.classList.add('side-open');
+  if (wide.matches) localStorage.setItem('office-side', '1');
   setTab(tab);
 }
 function tidySide() {
@@ -718,7 +720,8 @@ function tidySide() {
   if ($('screen').hidden && $('side').dataset.tab === 'video') setTab('chat');
 }
 for (const [name, id] of Object.entries(TABS)) $(id).addEventListener('click', () => { if (name === 'video') $('screen').hidden = false; setTab(name); });
-$('sideClose').addEventListener('click', () => document.body.classList.remove('side-open'));
+$('sideClose').addEventListener('click', () => { document.body.classList.remove('side-open'); localStorage.removeItem('office-side'); });
+if (wide.matches && localStorage.getItem('office-side')) document.body.classList.add('side-open');
 $('toChat').addEventListener('click', () => { showSide('chat'); if (matchMedia('(pointer:fine)').matches) $('groupInput').focus({ preventScroll: true }); });
 $('toLog').addEventListener('click', () => showSide('log'));
 for (const [button, dialog] of [['toUpload', 'upDialog'], ['toPosts', 'postsDialog'], ['toHand', 'handDialog']]) {

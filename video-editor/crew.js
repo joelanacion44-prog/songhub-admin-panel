@@ -1,10 +1,9 @@
-// The robots in pixels: art/px-<id>-face.webp is a head; the ones that stand in the office have a body too, art/px-<id>.webp.
+// The robots of the office: art/hq-<id>.webp is the head of each, cut from the picture of the office.
 // An element with data-bot="<id>" gets its robot when the page loads. The tones carry white text.
 const TONES = {
-  admin: '#b05200', security: '#3d4659', it: '#5b6472',
-  manager: '#1d4fd8', gen: '#7c2fd0', editor: '#8f6a00', export: '#5a7600', research: '#1f7f2b', repurpose: '#1872a3', analysis: '#0b7a5c',
-  comment: '#c2366b', dm: '#ad5338', ads: '#a83216', edit: '#c92a2a', caption: '#3463d8', revise: '#1b7a59', broll: '#7a5538', music: '#b5259b',
-  sfx: '#0b7888', translate: '#9333c9', seo: '#55606e', schedule: '#a81f45', posting: '#1c6fb5', night: '#4a35a0',
+  night: '#2a52c4', music: '#c03a86', sfx: '#3f7a1a', broll: '#637300', gen: '#b05200', repurpose: '#a92f8f', seo: '#b8336a', analysis: '#a14c00', security: '#1f4aa8', it: '#5b6076',
+  revise: '#0f7a55', posting: '#1c6fb5', admin: '#9a5b00', ads: '#bb2f5c', manager: '#1d4fd8', comment: '#0b7770', caption: '#7a35c9', editor: '#8a6a00', edit: '#c22f1f', dm: '#0a7a80',
+  research: '#2f7d12', translate: '#b52a6e', export: '#8c5f00', schedule: '#2458c9',
 };
 // What everybody does, in a few words.
 export const JOBS = {
@@ -14,5 +13,5 @@ export const JOBS = {
   music: 'Naglalagay ng musika', sfx: 'Naglalagay ng tunog', translate: 'Tagalog at English', seo: 'Title at keywords', schedule: 'Oras ng pag-post', posting: 'Naghahanda ng post', night: 'Edit kahit tulog ka',
 };
 export const toneOf = (id) => TONES[id];
-export const robot = (id) => `<img src="art/px-${id}-face.webp" width="160" height="160" alt="" decoding="async">`;
+export const robot = (id) => `<img src="art/hq-${id}.webp" width="160" height="160" alt="" decoding="async">`;
 for (const place of document.querySelectorAll('[data-bot]')) place.innerHTML = robot(place.dataset.bot);
