@@ -32,6 +32,8 @@ async function ring(state, message) {
   if (gone.length) await change(FILE, (data) => ({ data: { ...shape(data), push: shape(data).push.filter((d) => !gone.includes(d.id)) } })).catch(() => {});
   return sent.map(([, how]) => how);
 }
+// A message without an event of its own.
+export const ringAll = async (message) => { const s = shape((await load(FILE)).data); if (s.push.length) await ring(s, message); };
 const told = new Map(); // what this copy of the server wrote down last, so that an attack cannot use up the storage
 // level: info is only written down, warn also sends a message, alarm makes the phone ring. Never throws: the work of the owner goes on.
 export async function event(kind, text, level = 'info') {

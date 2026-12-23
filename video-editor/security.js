@@ -2,6 +2,7 @@
 import './crew.js';
 import { patternPad, pinField } from './locks.js';
 import { inspect } from './phish.js';
+import { showPlaces } from './places.js';
 import { askBox } from './publish.js';
 
 const $ = (id) => document.getElementById(id);
@@ -231,6 +232,7 @@ async function open() {
     if (!inside()) return tell('loginNote', error.message, true);
     return tell('eventNote', error.message, true);
   }
+  showPlaces().catch((error) => { $('placeNote').textContent = error.message; });
   return check().catch((error) => tell('checkNote', error.message, true));
 }
 on('login', 'loginNote', async () => { sessionStorage.setItem(PASSWORD, $('password').value); tell('loginNote', 'Tinitingnan…'); await open(); });

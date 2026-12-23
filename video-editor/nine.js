@@ -1,6 +1,7 @@
 // The nine bots of the live editor. Every step really changes the project in the editor (`ed`, window.studio of app.js);
 // `stage` only shows it: the cursor goes to the place, then the change is made.
 import { slice } from './beats.js';
+import { atWords, inRhythm, wearWords, withJoins, withLook, withMoves } from './copystyle.js';
 import { lookOf, meanLook } from './mimic.js';
 import { applyPlan, checkFacts, denser, readableStyle, simpleFacts, simplePlan, soundOf } from './plan.js';
 import { chooseRecipe } from './recipes.js';
@@ -156,7 +157,13 @@ export async function runCrew(ed, options, stage, signal) {
     plan.graphics = recipe.facts ? checkFacts(plan.graphics?.length ? plan.graphics : simpleFacts(lines()), ed.captions.length) : [];
   }
   ed.plan = plan;
-  if (silent && jumps) await cutOnBeat();
+  const copied = recipe.style; // read shot by shot from another video, see copystyle.js
+  const high = copied?.words?.shown && copied.words.y < 45; // captions at the top: titles go below them
+  if (copied) { plan.sections = []; plan.moments = plan.moments.map((m) => ({ ...m, move: 'none' })); }
+  if (silent && jumps) await (copied ? cutLikeIt() : cutOnBeat());
+  else if (copied) {
+    await act('cut', 'Ginagaya ang haba ng mga shot', () => ({ time: 0, lane: 'clips' }), () => ed.setClips(atWords(ed.clips, copied.shots, ed.captions.map((c) => c[0].start), ed.newId), 0), () => `${ed.clips.length} shot, malapit sa haba ng ginagaya`);
+  }
   stage.plan([
     `Istilo: ${recipe.name}`,
     silent ? 'Walang nagsasalita: sa beat ang mga cut' : `${plan.moments.length} galaw ng kamera at ${plan.sections.length} transition`,
@@ -173,6 +180,14 @@ export async function runCrew(ed, options, stage, signal) {
     await act('music', 'Gumagawa ng musika', () => ({ time: 0, lane: 'music' }), () => ed.makeMusic(`${mood}-0`), () => `Musika: ${ed.music.name}`);
     await act('music', 'Inaayos ang lakas', () => ({ time: Math.min(3, totalOf(ed.clips) / 2), lane: 'music' }), () => ed.set({ musicVolume: silent ? 70 : recipe.quiet ? 12 : 16 }), silent ? '' : 'Humihina ang musika kapag may nagsasalita');
     done('music', ed.music.name);
+  }
+  async function cutLikeIt() {
+    await act('cut', 'Ginagaya ang haba ng bawat shot', () => ({ time: 0, lane: 'clips' }), () => {
+      ed.setClips(inRhythm(ed.clips, copied.shots, ed.newId), 0);
+      facts.cuts += ed.clips.length - 1;
+    }, () => `${ed.clips.length} shot na kasinghaba ng sa ginagaya`);
+    done('cut', `${ed.clips.length} shot, gaya ng kinopya`);
+    await putMusic();
   }
   // Without speech the music leads: it comes first and the cuts fall on its beat.
   async function cutOnBeat() {
@@ -255,6 +270,10 @@ export async function runCrew(ed, options, stage, signal) {
       await ed.followPerson(160).then(() => stage.log('camera', 'Inilagay sa gitna ang tao'), () => {});
       check();
     }
+    if (copied) {
+      await act('camera', 'Ginagaya ang galaw ng bawat shot', () => ({ time: 0, lane: 'camera' }), () => { ed.setClips(withMoves(ed, ed.clips, copied, { talking: !silent, keep: true })); facts.moves = ed.clips.filter((c) => c.keys?.length).length; }, () => `${facts.moves} galaw na gaya ng kinopya`);
+      return void done('camera', facts.moves ? `${facts.moves} galaw ng kamera` : 'Panatag ang kamera, gaya ng kinopya');
+    }
     if (recipe.jump && ed.clips.length > 2) {
       await act('camera', 'Zoom sa bawat ikalawang cut', () => ({ time: startOf(ed.clips, 1), lane: 'camera' }), () => {
         ed.setClips(ed.clips.map((c, i) => (i % 2 && !c.keys?.length && !c.zoom ? { ...c, zoom: recipe.jump } : c)));
@@ -305,7 +324,7 @@ export async function runCrew(ed, options, stage, signal) {
         behind = Boolean(person);
       }
       const lower = recipe.hook === 'lower';
-      await add({ text: plan.hook.trim(), start: 0, end: Math.min(lower ? 4 : 3, total()), y: lower ? 60 : behind ? 34 : 22, x: 50, size: lower ? 8 : behind ? 13 : 10, color: '#ffffff', accent: look.highlight, kind: recipe.hook, ...(behind && { behind }) },
+      await add({ text: plan.hook.trim(), start: 0, end: Math.min(lower ? 4 : 3, total()), y: high ? 72 : lower ? 60 : behind ? 34 : 22, x: 50, size: lower ? 8 : behind ? 13 : 10, color: '#ffffff', accent: look.highlight, kind: recipe.hook, ...(behind && { behind }) },
         'Inilalagay ang panimulang title', behind ? `Title sa likod ng tao: ${plan.hook.trim()}` : `Title: ${plan.hook.trim()}`);
     }
     const seconds = { count: 2.6, list: 4.2, bars: 4.2, quote: 2.8, big: 1.8, kinetic: 2.6 };
@@ -319,7 +338,7 @@ export async function runCrew(ed, options, stage, signal) {
       const behind = kind === 'big' && recipe.behind && Boolean(person);
       free = end + 0.4;
       const names = { count: 'Umaakyat na bilang', list: 'Listahan', bars: 'Tsart', quote: 'Linyang may marker', big: 'Dambuhalang salita', kinetic: 'Lumilipad na salita' };
-      await add({ text: g.text, start, end, x: 50, y: kind === 'list' || kind === 'bars' ? 32 : behind ? 34 : 25, size: 10, color: '#ffffff', accent: look.highlight, kind, ...(behind && { behind }) }, `Gumagawa: ${names[kind]}`, `${names[kind]}: ${g.text.split('\n').join(', ')}`);
+      await add({ text: g.text, start, end, x: 50, y: high ? 68 : kind === 'list' || kind === 'bars' ? 32 : behind ? 34 : 25, size: 10, color: '#ffffff', accent: look.highlight, kind, ...(behind && { behind }) }, `Gumagawa: ${names[kind]}`, `${names[kind]}: ${g.text.split('\n').join(', ')}`);
       turned++;
     }
     if (recipe.marks) { // an arrow where somebody says "here" or "this"
@@ -337,6 +356,14 @@ export async function runCrew(ed, options, stage, signal) {
   }
 
   async function colours() {
+    if (copied && stage.render) {
+      stage.state('colour', 'work', 'Kinokopya ang kulay');
+      await stage.go('colour', middle());
+      const wear = await withLook(ed, copied, stage.render, (text) => stage.state('colour', 'work', text));
+      await act('colour', 'Kinokopya ang kulay', middle, () => { ed.setClips(wear(ed.clips)); facts.colours++; }, 'Itinugma ang liwanag at kulay');
+      await act('colour', 'Kinokopya ang transition', () => ({ time: 0, lane: 'effects' }), () => { ed.set({ transition: 'none', effect: recipe.effect || 'none' }); ed.setClips(withJoins(ed.clips, copied)); facts.colours++; }, 'Transition na gaya ng kinopya');
+      return void done('colour', 'Itinugma ang kulay at transition');
+    }
     stage.state('colour', 'work', 'Sinusukat ang liwanag at kulay');
     await stage.go('colour', middle());
     const looks = [];
@@ -381,6 +408,7 @@ export async function runCrew(ed, options, stage, signal) {
     check();
     const design = recipe.chosen && plan.design ? plan.design : recipe.design;
     await act('caption', 'Pinipili ang estilo ng captions', () => ({ x: 50, y: ed.value('position') }), () => ed.chooseStyle(readableStyle(design, recipe.chosen ? plan.palette : recipe.palette, colors)), () => `Estilo: ${ed.style.name}`);
+    if (copied?.words?.shown) await act('caption', 'Kinokopya ang puwesto ng captions', () => ({ x: 50, y: copied.words.y }), () => wearWords(ed, copied), 'Captions sa parehong puwesto');
     done('caption', `${ed.captions.length} caption, ${ed.style.name}`);
   }
 

@@ -10,7 +10,7 @@
       { "key": "x-content-type-options", "value": "nosniff" },
       { "key": "x-frame-options", "value": "SAMEORIGIN" },
       { "key": "referrer-policy", "value": "strict-origin-when-cross-origin" },
-      { "key": "permissions-policy", "value": "geolocation=(), payment=(), usb=(), serial=()" },
+      { "key": "permissions-policy", "value": "geolocation=(self), payment=(), usb=(), serial=()" },
       { "key": "cross-origin-opener-policy", "value": "same-origin-allow-popups" }
     ] },
     { "source": "/(settings|inbox|security|profile).html", "headers": [

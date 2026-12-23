@@ -45,15 +45,17 @@
           <input id="file" type="file" accept="video/*,image/*" multiple hidden>
         </div>
       </div>
-      <h3>Istilo</h3>
-      <div id="recipes" role="radiogroup" aria-label="Istilo ng edit"></div>
-      <div class="copy">
-        <button id="copy" type="button">Gayahin ang isang video</button>
-        <p id="copySay">Pumili ng video na gusto mong gayahin. Susukatin ang bilis ng cut, kulay, galaw at beat. Hindi kokopyahin ang laman.</p>
+      <div class="copy" id="copyStyle">
+        <h3>Copy style</h3>
+        <p id="copySay">Pumili ng video na gusto mong gayahin. Kokopyahin ang haba ng bawat shot, galaw ng camera, transition, kulay, musika at estilo ng captions. Hindi gagamitin ang laman o tunog nito.</p>
+        <button id="copy" class="primary" type="button">Pumili ng gagayahin</button>
         <progress id="copyPart" max="1" value="0" aria-label="Pagsusuri ng video" hidden></progress>
+        <ol id="copyShots" aria-label="Mga shot ng ginagaya"></ol>
         <ul id="copyFound"></ul>
         <input id="copyFile" type="file" accept="video/*" hidden>
       </div>
+      <h3>Istilo</h3>
+      <div id="recipes" role="radiogroup" aria-label="Istilo ng edit"></div>
       <div class="begin-choices">
         <label>Sukat <select id="aspect"><option value="original">Gaya ng video</option><option value="9:16">TikTok, Reels</option><option value="16:9">YouTube</option><option value="1:1">Parisukat</option><option value="4:5">Facebook feed</option></select></label>
         <label>Musika <select id="track"><option value="ai">Bagay sa istilo</option><option value="">Huwag</option></select></label>
@@ -112,7 +114,7 @@
           </form>
         </div>
         <div id="kit" hidden>
-          <div class="kit-head"><h3>456 na gamit</h3><button id="kitStar" type="button" aria-pressed="false">★ Pumili ng paborito</button></div>
+          <div class="kit-head"><h3>464 na gamit</h3><button id="kitStar" type="button" aria-pressed="false">★ Pumili ng paborito</button></div>
           <label class="find">Hanapin <input id="kitFind" type="search" autocomplete="off" placeholder="Hal. multi frame, berde, puso"></label>
           <div id="kitTabs" role="tablist" aria-label="Uri ng gamit"></div>
           <label class="check"><input id="kitAll" type="checkbox"> Ilapat sa buong video</label>

@@ -11,6 +11,7 @@ import { canPull, createHands, MOVES, paste, place, spanOf, take } from './hands
 import { createInspector } from './inspect.js';
 import { KIT, use } from './kit.js';
 import { createTeller } from './live.js';
+import { keepStyle, keptStyles, MOVE_NAMES } from './copystyle.js';
 import { studyVideo } from './mimic.js';
 import { preset } from './mine.js';
 import { MOOD_NAMES } from './music.js';
@@ -45,7 +46,7 @@ const PASSWORD = 'editor-password';
 let files = [];
 let saved = false; // go on with the saved project
 let recipe = RECIPES[0];
-let copied = null; // the recipe measured from another video
+let copied = keptStyles(); // recipes measured from other videos, the newest first
 let backFile = null;
 const hasSaved = store.read('project').then((p) => Boolean(p?.clips?.length), () => false);
 hasSaved.then((there) => { $('resume').hidden = !there; });
@@ -126,7 +127,7 @@ function drawRecipe(canvas, r, time) {
 }
 const cards = new Map(); // recipe -> its canvas
 function renderRecipes() {
-  const list = [...(copied ? [copied] : []), ...RECIPES];
+  const list = [...copied, ...RECIPES];
   cards.clear();
   $('recipes').replaceChildren(...list.map((r) => {
     const card = Object.assign(make('button'), { type: 'button' });
@@ -134,6 +135,7 @@ function renderRecipes() {
     card.setAttribute('role', 'radio');
     card.setAttribute('aria-checked', r === recipe);
     card.dataset.recipe = r.id;
+    if (r.style) card.classList.add('copied');
     card.append(canvas, make('strong', '', r.name), make('small', '', r.about));
     card.addEventListener('click', () => { recipe = r; for (const other of $('recipes').children) other.setAttribute('aria-checked', other === card); });
     card.addEventListener('pointerenter', () => { hovered = r; });
@@ -151,6 +153,26 @@ setInterval(() => {
 }, 80);
 renderRecipes();
 
+// The AI only looks at six small pictures, and only with the password; everything else is measured on this device.
+async function readWords(image) {
+  const given = sessionStorage.getItem(PASSWORD);
+  const response = await fetch('/api/pick', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(given) }, body: JSON.stringify({ ask: 'words', image }), signal: AbortSignal.timeout(30000) });
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Hindi sumagot ang AI.');
+  return response.json();
+}
+const study = (file, onStep, signal) => studyVideo(file, onStep, signal, sessionStorage.getItem(PASSWORD) ? readWords : null);
+const LETTERS = { in: '+', out: '−', left: '←', right: '→', up: '↑', down: '↓', shake: '≈', punch: '!' };
+function showShots(home, { shots }, thumbs = []) { // as wide as they are long
+  home.replaceChildren(...shots.slice(0, 40).map((s, i) => {
+    const li = make('li');
+    li.style.flexGrow = Math.max(0.6, Math.min(4, s.seconds)).toFixed(2);
+    if (thumbs[i]) li.style.backgroundImage = `url(${thumbs[i]})`;
+    li.append(make('b', '', `${s.seconds.toFixed(1)}s`));
+    if (LETTERS[s.move]) li.append(make('i', '', LETTERS[s.move]));
+    li.title = `Shot ${i + 1}: ${s.seconds.toFixed(1)} segundo, ${MOVE_NAMES[s.move]}`;
+    return li;
+  }));
+}
 $('copy').addEventListener('click', () => $('copyFile').click());
 $('copyFile').addEventListener('change', async () => {
   const file = $('copyFile').files[0];
@@ -158,15 +180,20 @@ $('copyFile').addEventListener('change', async () => {
   if (!file) return;
   $('copy').disabled = true;
   $('copyPart').hidden = false;
-  $('copySay').textContent = 'Pinapanood ang video at sinusukat ang edit…';
+  $('copyShots').replaceChildren();
+  $('copyFound').replaceChildren();
+  $('copySay').textContent = 'Pinapanood ang video at sinusukat ang bawat shot…';
   try {
-    const { recipe: made, found } = await studyVideo(file, (part) => { $('copyPart').value = part; });
-    copied = recipe = made;
+    const { recipe: made, found, thumbs, wordsProblem } = await study(file, (part) => { $('copyPart').value = part; });
+    recipe = made;
+    keepStyle(made);
+    copied = [made, ...copied.filter((r) => r.name !== made.name)].slice(0, 6);
     $('aspect').value = made.aspect;
     renderRecipes();
+    showShots($('copyShots'), made.style, thumbs);
     $('copyFound').replaceChildren(...found.map((text) => make('li', '', text)));
-    $('copySay').textContent = 'Handa na ang istilong ito at napili na. Hindi nasusukat ang font at mga drawing, kaya bagay na kapalit ang gagamitin.';
-  } catch (error) { $('copySay').textContent = error.message; }
+    $('copySay').textContent = `Nakopya at napili na ang istilo. Pumili ng video mo sa itaas, tapos simulan.${wordsProblem ? ` Hindi nabasa ang estilo ng text: ${wordsProblem}` : made.style.words ? '' : ' Ilagay ang password ng editor kung gusto mong basahin din ng AI ang estilo ng text.'}`;
+  } catch (error) { console.warn(error); $('copySay').textContent = error.message; }
   $('copy').disabled = false;
   $('copyPart').hidden = true;
 });
@@ -468,6 +495,7 @@ async function letThemWork() {
       state: setState,
       log: (bot, text, time) => { notes.push({ bot, text, time }); showLog(); },
       plan: (lines) => $('planList').replaceChildren(...lines.map((text) => make('li', '', text))),
+      render: bare,
       heard: (clips, captions) => { heard = { clips, captions }; },
       fail: () => stop.abort(),
     }, stop.signal);
@@ -1140,7 +1168,7 @@ const reader = createReader({
 });
 $('toReader').addEventListener('click', () => $('reader').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }));
 
-/* ---------- the 456 tools ---------- */
+/* ---------- the 464 tools ---------- */
 
 let group = KIT[0];
 let opened = null; // the tool whose choices are shown
@@ -1303,7 +1331,7 @@ async function useTool(tool, option, home = KIT.find((g) => g.tools.includes(too
   const ask = (text) => { $('kitSay').textContent = text; $('kitSay').classList.remove('bad'); say(text); };
   if (tool.files) {
     ed.player.pause();
-    ask(tool.files > 1 ? `Pumili ng ${tool.files} video o larawan nang sabay. Kung kulang, uulitin ang mga ito.` : tool.only ? 'Pumili ng larawan.' : 'Pumili ng video o larawan.');
+    ask(tool.files > 1 ? `Pumili ng ${tool.files} video o larawan nang sabay. Kung kulang, uulitin ang mga ito.` : tool.only ? (tool.only.startsWith('video') ? 'Pumili ng video na gagayahin.' : 'Pumili ng larawan.') : 'Pumili ng video o larawan.');
     given.files = await askFiles(tool);
     if (!given.files.length || running) return;
   }
@@ -1329,7 +1357,7 @@ async function useTool(tool, option, home = KIT.find((g) => g.tools.includes(too
     tell(`${tool.name}…`);
     setState(bot, 'work', tool.name);
     if (!calm.matches) put(crew.get(bot).cursor, spotOf({ lane, time: ed.player.time }));
-    const done = await use(tool, { ed, desk, ...at, ...given, signal: running.signal, tell, time: ed.player.time, all: $('kitAll').checked, pick: (l, id) => { chosen = { lane: l, id: String(id) }; } }, option);
+    const done = await use(tool, { ed, desk, ...at, ...given, signal: running.signal, tell, render: bare, study, time: ed.player.time, all: $('kitAll').checked, pick: (l, id) => { chosen = { lane: l, id: String(id) }; } }, option);
     clearInterval(reading);
     notes.push({ bot, text: done.text, time: ed.player.time });
     showLog();

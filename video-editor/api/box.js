@@ -18,6 +18,7 @@ import { onlyOwner, outside, ownerActions, ownerBack, ownerByCode } from './_own
 import { denied, fail } from './_shared.js';
 import { accounts, choosePage, connectFacebook, connectMeta, connectYoutube, DIRECT, facebookBack, forget, numbers, Problem, publish, publishPhotos, youtubeBack } from './_social.js';
 import { trends } from './_trend.js';
+import { placeActions, placeOutside, seen } from './_where.js';
 import { askAboutPhishing, event, later, newcomer, watchActions, whoIs } from './_watch.js';
 
 const DAYS = 7;
@@ -297,7 +298,7 @@ Object.assign(actions, {
   },
 });
 
-Object.assign(actions, guardActions, watchActions, ownVoiceActions, {
+Object.assign(actions, guardActions, watchActions, placeActions, ownVoiceActions, {
   ...ownerActions,
   /* ---------- Security bot and IT bot ---------- */
   phishAsk: ({ text }, request) => askAboutPhishing(request, ask, text),
@@ -360,6 +361,7 @@ export async function POST(request) {
   if (new URL(request.url).searchParams.has('mcp') || new URL(request.url).pathname === '/mcp') return mcp(request, forChat);
   const body = await request.json().catch(() => null) ?? {};
   try {
+    if (Object.hasOwn(placeOutside, body.action)) return await placeOutside[body.action](body, request);
     if (Object.hasOwn(outside, body.action)) return await outside[body.action](body, request);
     const refusal = await denied(request, { worker: WORKER.has(body.action), sure: true, alone: body.action === 'ownerCode' });
     if (refusal) return refusal;
@@ -372,6 +374,7 @@ export async function POST(request) {
     const card = WORKER.has(body.action) ? '' : newcomer(request);
     if (card) {
       later(event('device', `May bagong device na pumasok gamit ang password: ${whoIs(request)}. Ikaw ba ito?`, 'warn'));
+      later(seen(request, 'in', 'password'));
       response.headers.append('set-cookie', card);
     }
     if (response.ok && Object.hasOwn(TELL, body.action)) later(event(body.action, TELL[body.action](body), 'warn'));

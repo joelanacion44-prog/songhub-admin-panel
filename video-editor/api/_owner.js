@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { guardActions, guardCookie, guardIsOn } from './_guard.js';
 import { originOf } from './_oauth.js';
 import { changeOwner, cookieOf, isOwner, NO_OWNER, ownerCookie, readOwner, same, signOf } from './_session.js';
-import { fail, guessing } from './_shared.js';
+import { guessing, held } from './_shared.js';
 import { ask, clients, form } from './_social.js';
 import { Problem } from './_store.js';
 import { event, later, whoIs } from './_watch.js';
@@ -199,7 +199,8 @@ export const outside = {
   },
   // With the authenticator on, the right ID and password are answered with a question for the code.
   async ownerLogin({ id, password, code, remember }, request) {
-    if (guessing(request)) return fail(429, 'Maraming maling subok. Maghintay ng 10 minuto.');
+    const wait = held(request);
+    if (wait) return wait;
     const o = shape(await readOwner(true));
     const login = o.login || NOBODY;
     const hash = await mangle(password, login.salt);

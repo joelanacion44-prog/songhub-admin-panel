@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { isOwner, OWNER, readOwner } from './_session.js';
-import { event, later, whoIs } from './_watch.js';
+import { event, later, newcomer, whoIs } from './_watch.js';
+import { addressOf, seen, sharedPlace } from './_where.js';
 
 const digest = (s) => createHash('sha256').update(s).digest();
 export const fail = (status, error) => Response.json({ error }, { status });
@@ -8,19 +9,28 @@ export const fail = (status, error) => Response.json({ error }, { status });
 // Guessing the password is slowed down: after ten wrong ones an address has to wait. Every copy of the server counts for itself.
 const WRONG = new Map();
 const TRIES = 10;
+const ASK = 3; // after this many, a browser has to say where it is before it may go on
 const PAUSE = 10 * 60e3;
 export function guessing(request, wrong) {
-  const from = request.headers.get('x-real-ip') || request.headers.get('x-forwarded-for')?.split(',')[0].trim();
+  const from = addressOf(request);
   if (!from) return false;
   const now = Date.now();
   for (const [ip, { until }] of WRONG) if (until < now) WRONG.delete(ip);
   const { count = 0 } = WRONG.get(from) || {};
   if (wrong) {
     WRONG.set(from, { count: count + 1, until: now + PAUSE });
-    if (count + 1 === TRIES / 2) later(event('password', `May 5 maling password mula sa ${whoIs(request)}. Baka may nanghuhula.`, 'alarm'));
+    const more = { 1: 1, [ASK]: ASK - 1, [TRIES]: TRIES - ASK }[count + 1]; // written down at the first, third and tenth
+    if (more) later(seen(request, 'wrong', '', more));
+    if (count + 1 === ASK) later(event('password', `May ${ASK} maling password mula sa ${whoIs(request)}. Baka may nanghuhula.`, newcomer(request) ? 'alarm' : 'warn'));
     if (count + 1 === TRIES) later(event('password-lock', `Hinarang nang 10 minuto ang nanghuhula ng password: ${whoIs(request)}`, 'alarm'));
   }
-  return count >= TRIES;
+  return count >= TRIES ? 'full' : count >= ASK && !sharedPlace(request) ? 'ask' : '';
+}
+// The answer for somebody who has to wait or to share a place first, or null.
+export function held(request, browser = true) {
+  const how = guessing(request);
+  if (how === 'ask' && browser) return Response.json({ error: 'Tatlong beses nang mali. Ibahagi ang lokasyon ng device na ito, o maghintay ng 10 minuto.' }, { status: 429, headers: { 'x-share-place': '1', 'x-wait': '1', 'cache-control': 'no-store' } });
+  return how === 'full' ? Response.json({ error: 'Maraming maling subok. Maghintay ng 10 minuto.' }, { status: 429, headers: { 'x-wait': '1' } }) : null;
 }
 
 // Returns an error response, or null when the request may continue.
@@ -40,8 +50,11 @@ export async function denied(request, { worker = false, sure = false, alone = fa
     if (sure || given === OWNER) return fail(503, 'Hindi maabot ang lalagyan ng mga settings. Subukan ulit mamaya.');
   }
   if (scheme === 'browser' && given === OWNER) return isOwner(request, owner) ? null : ownerFirst('Tapos na ang pag-sign in mo. Mag-sign in ulit sa Profile.');
-  if (guessing(request)) return fail(429, 'Maraming maling password. Maghintay ng 10 minuto.');
-  if (timingSafeEqual(digest(given), digest(wanted))) {
+  const right = timingSafeEqual(digest(given), digest(wanted));
+  // A device that got in before keeps working while somebody on the same internet is guessing.
+  const wait = right && !newcomer(request) ? null : held(request, scheme === 'browser');
+  if (wait) return wait;
+  if (right) {
     if (!owner?.only || alone || (worker && scheme !== 'browser')) return null;
     if (scheme === 'browser') later(event('owner-only', `May gumamit ng tamang password, pero may-ari lang ang puwede: ${whoIs(request)}`, 'warn'));
     return ownerFirst('Para sa may-ari lang ang site na ito. Mag-sign in sa Profile.');

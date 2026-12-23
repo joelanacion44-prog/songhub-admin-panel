@@ -2,8 +2,9 @@
 import { findBeat } from './beats.js';
 import { soundRanges } from './timeline.js';
 import { recipeOf } from './recipes.js';
+import { describe, paletteLike, readShots } from './copystyle.js';
 
-const WIDE = 48;
+const WIDE = 96;
 const LONGEST = 60; // seconds that are looked at
 
 // The numbers of one small picture: light, contrast, colour, warmth and whether it has black bars.
@@ -61,7 +62,7 @@ export function recipeFrom(seen, name = 'video') {
   const filter = FILTERS.find(([fits]) => fits(look))?.[1] || 'none';
   const beats = bpm ? Math.max(1, Math.min(8, Math.round(shot / (60 / bpm)))) : base.slices[0];
   const recipe = {
-    ...base, id: 'copy', name: `Gaya ng ${name}`, about: `Cut kada ${shot.toFixed(1)} segundo`, filter, tones: null, match: look, aspect,
+    ...base, person: null, id: 'copy', name: `Gaya ng ${name}`, about: `Cut kada ${shot.toFixed(1)} segundo`, filter, tones: null, match: look, aspect,
     effect: look.bars ? 'cinema' : 'none', every: Math.max(1.5, Math.min(8, shot)), jump: shot < 4 ? 1.12 : shot < 7 ? 1.06 : 0,
     pause: talk > 0.93 ? [0.3, 0.06] : talk > 0.8 ? [0.5, 0.12] : [0.9, 0.3],
     moves: motion > 0.05 ? ['punch', 'shake', 'zoomIn'] : shot < 4 ? ['punch', 'zoomIn'] : ['zoomIn'],
@@ -78,8 +79,20 @@ export function recipeFrom(seen, name = 'video') {
   return { recipe, found };
 }
 
-// onStep(part, picture) shows the work.
-export async function studyVideo(file, onStep, signal) {
+// Six pictures of the video side by side, for the AI that looks at the words.
+async function sheetOf(video, go, shots, seconds) {
+  const [w, h] = [300, Math.round((300 * video.videoHeight) / video.videoWidth)];
+  const page = Object.assign(document.createElement('canvas'), { width: w * 3, height: h * 2 }).getContext('2d');
+  for (let i = 0; i < 6; i++) {
+    const shot = shots.length >= 6 ? shots[Math.floor(((i + 0.5) * shots.length) / 6)] : null;
+    await go(shot ? shot.start + shot.seconds * 0.6 : ((i + 0.5) / 6) * seconds);
+    page.drawImage(video, (i % 3) * w, Math.floor(i / 3) * h, w, h);
+  }
+  return page.canvas.toDataURL('image/jpeg', 0.72);
+}
+
+// onStep(part, picture) shows the work. readWords(sheet) asks the AI how the words look; without it that part is left out.
+export async function studyVideo(file, onStep, signal, readWords) {
   const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'auto', src: URL.createObjectURL(file) });
   const event = (name) => new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Hindi mabasa ang video na gagayahin. Subukan ang MP4.')), 15000);
@@ -92,10 +105,12 @@ export async function studyVideo(file, onStep, signal) {
     if (!width) throw new Error('Walang larawan ang file na ito.');
     const seconds = Math.min(LONGEST, Number.isFinite(video.duration) ? video.duration : LONGEST);
     const ctx = Object.assign(document.createElement('canvas'), { width: WIDE, height: Math.max(8, Math.round((WIDE * height) / width)) }).getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingQuality = 'high'; // else fine patterns flicker and look like movement
     const looks = [];
     const steps = [];
     let before = null;
-    const step = Math.max(0.2, seconds / 220);
+    const step = Math.max(0.1, seconds / 300);
+    const frames = [];
     for (let time = 0.01; time < seconds; time += step) {
       if (signal?.aborted) throw Object.assign(new Error('Itinigil.'), { stopped: true });
       const there = event('seeked');
@@ -106,11 +121,12 @@ export async function studyVideo(file, onStep, signal) {
       looks.push(lookOf(image));
       if (before) { const [colours, points] = change(before, image.data); steps.push({ time, colours, points }); }
       before = image.data;
-      onStep(time / seconds, video);
+      frames.push({ time, data: image.data, width: image.width, height: image.height });
+      onStep((time / seconds) * 0.6, video);
     }
     const cuts = cutsIn(steps);
     const calm = steps.filter((s) => !cuts.includes(s.time));
-    const motion = calm.reduce((n, s) => n + s.points, 0) / Math.max(1, calm.length);
+    const motion = (calm.reduce((n, s) => n + s.points, 0) / Math.max(1, calm.length)) * (0.2 / step) ** 0.7;
     let [bpm, talk] = [0, 1];
     try {
       const sound = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await file.arrayBuffer());
@@ -120,7 +136,33 @@ export async function studyVideo(file, onStep, signal) {
       const ranges = soundRanges(samples, 16000, 0.3, 0.05);
       if (ranges) talk = ranges.reduce((n, [a, b]) => n + b - a, 0) / (samples.length / 16000);
     } catch { /* no sound */ }
-    return recipeFrom({ seconds, cuts, look: meanLook(looks), motion, bpm, talk, width, height }, file.name.replace(/\.[^.]+$/, '').slice(0, 24));
+    const go = async (time) => {
+      if (signal?.aborted) throw Object.assign(new Error('Itinigil.'), { stopped: true });
+      if (Math.abs(video.currentTime - time) < 0.001) return;
+      const there = event('seeked');
+      video.currentTime = time;
+      await there;
+    };
+    const shots = await readShots(async (time) => {
+      await go(time);
+      ctx.drawImage(video, 0, 0, ctx.canvas.width, ctx.canvas.height);
+      return ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
+    }, frames, seconds, (part) => onStep(0.6 + part * 0.35, video));
+    const thumbs = [];
+    const small = Object.assign(document.createElement('canvas'), { height: 96, width: Math.max(40, Math.round((96 * width) / height)) }).getContext('2d');
+    for (const s of shots.slice(0, 24)) { await go(s.start + s.seconds / 2); small.drawImage(video, 0, 0, small.canvas.width, 96); thumbs.push(small.canvas.toDataURL('image/jpeg', 0.6)); }
+    let words = null;
+    let wordsProblem = '';
+    if (readWords) {
+      try {
+        const seen = await readWords(await sheetOf(video, go, shots, seconds));
+        words = { shown: seen.shown, design: seen.design, palette: paletteLike(seen.color, seen.highlight), y: seen.y };
+      } catch (error) { if (error.stopped || error.name === 'AbortError') throw error; wordsProblem = error.message; }
+    }
+    const { recipe, found } = recipeFrom({ seconds, cuts: shots.slice(1).map((s) => s.start), look: meanLook(looks), motion, bpm, talk, width, height }, file.name.replace(/\.[^.]+$/, '').slice(0, 24));
+    const style = { shots: shots.map((s) => ({ ...s, start: +s.start.toFixed(3), seconds: +s.seconds.toFixed(3) })), aspect: recipe.aspect, words, mood: recipe.music };
+    if (words?.shown) Object.assign(recipe, { design: words.design, palette: words.palette });
+    return { recipe: { ...recipe, about: `${shots.length} shot na kinopya`, style }, found: [...describe(style), ...found.slice(1)], thumbs, wordsProblem };
   } finally {
     URL.revokeObjectURL(video.src);
     video.removeAttribute('src');

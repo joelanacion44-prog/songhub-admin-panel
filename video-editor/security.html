@@ -38,7 +38,7 @@
         <div>
           <h2 id="verdict">Nakabantay ang Security bot at IT bot</h2>
           <p id="verdictSay">Ilagay ang password para makita ang nangyayari sa mga account mo.</p>
-          <nav class="jump" aria-label="Mga bahagi"><a href="#alarm">Alarma sa phone</a><a href="#locks">Mga kandado</a><a href="#phish">Phishing</a><a href="#checks">IT bot</a><a href="#events">Mga nangyari</a></nav>
+          <nav class="jump" aria-label="Mga bahagi"><a href="#alarm">Alarma sa phone</a><a href="#locks">Mga kandado</a><a href="#phish">Phishing</a><a href="#checks">IT bot</a><a href="#places">Mga lokasyon</a><a href="#events">Mga nangyari</a></nav>
         </div>
         <div class="pairbots" aria-hidden="true"><span class="bot" data-bot="security"></span><span class="bot" data-bot="it"></span></div>
       </div>
@@ -50,6 +50,20 @@
         <button class="primary" type="submit">Buksan</button>
         <p id="loginNote" role="status"></p>
       </form>
+    </section>
+    <section class="inner" id="places" aria-labelledby="placesTitle">
+      <div class="places-head"><div><h2 id="placesTitle">Mga lokasyon</h2><p id="placesSay">Kung saan binuksan ang site at kung saan may nagkamali ng password.</p></div>
+        <div class="actions" id="placeKinds" role="group" aria-label="Ipakita"><button type="button" data-kind="" aria-pressed="true">Lahat</button><button type="button" data-kind="wrong" aria-pressed="false">Maling password</button><button type="button" data-kind="open" aria-pressed="false">Nagbukas</button><button type="button" data-kind="in" aria-pressed="false">Nakapasok</button></div></div>
+      <div class="places">
+        <div class="map"><svg id="map" role="group" aria-label="Mapa ng mga lokasyon" preserveAspectRatio="xMidYMid slice"></svg>
+          <div class="map-zoom" id="mapZoom"><button type="button" data-view="ph">Pilipinas</button><button type="button" data-view="world">Mundo</button><button type="button" data-view="in" aria-label="Palakihin">+</button><button type="button" data-view="out" aria-label="Paliitin">−</button></div>
+          <ul class="map-key" aria-hidden="true"><li class="wrong">Maling password</li><li class="open">Nagbukas</li><li class="in">Nakapasok</li><li class="gps">May GPS</li></ul></div>
+        <ul id="placeList"><li>Ilagay muna ang password.</li></ul>
+      </div>
+      <label class="switch"><input id="placeTell" type="checkbox" disabled> Abisuhan ang phone kapag may bagong device na nagbukas ng site</label>
+      <div class="actions"><button id="placeNow" type="button">I-refresh</button><button id="placeClear" type="button" hidden>Burahin ang listahan</button></div>
+      <p id="placeNote" role="status"></p>
+      <details><summary>Gaano katumpak ito?</summary><p>Galing sa internet address ang lungsod, kaya puwedeng mali ito, lalo na kapag mobile data o VPN ang gamit. Ang GPS lang ang eksakto, at makukuha lang iyon kapag pumayag ang nasa device. Pagkatapos ng tatlong maling password, hinihingi ang GPS bago makasubok ulit; kapag tumanggi, 10 minutong naghihintay. Itinatago ang listahan nang 30 araw. Kung may totoong umaatake, ibigay ang oras at IP address sa <a href="https://cybercrime.gov.ph/" target="_blank" rel="noopener">Cybercrime Office</a> o PNP Anti-Cybercrime Group.</p></details>
     </section>
     <div class="inner desk-pair">
       <section class="panel" id="alarm" aria-labelledby="alarmTitle">

@@ -1,8 +1,9 @@
-// The 456 tools of the live editor. Each one changes the clip under the line, or every clip, and shows itself on the timeline.
+// The 464 tools of the live editor. Each one changes the clip under the line, or every clip, and shows itself on the timeline.
 // tool: { id, name, bot, run(k) } or { ..., on(clip), values(clip) } for a setting of a clip that can be switched off again.
 // files and point: what the tool asks for first (kit-more.js). fits(clip): the setting needs something else first.
 // k: { ed, desk, clip, index, start, end, source, time, all, pick }. run returns what was done, in words.
 import { PLAIN, refine } from './detail.js';
+import { copyOnto, keepStyle, keptStyles, PARTS } from './copystyle.js';
 import { drawExtra, EXTRA } from './effects.js';
 import { ENTER_NAMES, FILTERS, maskPath } from './draw.js';
 import { GRAPHICS, PLACE, WORDS, drawGraphic } from './graphics.js';
@@ -241,7 +242,25 @@ KIT.splice(1, 0, { name: 'Tatag at linaw', bot: 'colour', lane: 'clips', picture
   } },
   ...Object.entries(FIXES).map(([id, [name, values]]) => setting(id, name, (c) => fixing(c, values), { ...PLAIN, ...values }, PLAIN)),
 ] });
-KIT.splice(1, 0, ...KIT_MORE);
+// The way another video is edited, put on this one (copystyle.js).
+const EVERY = new Set(PARTS.map(([id]) => id));
+const wear = async ({ ed, render, tell, signal }, recipe, parts) => {
+  const did = await copyOnto(ed, recipe.style, parts, { render, tell, signal });
+  if (!did.length) stop(parts.has('words') ? (ed.captions.length ? 'Walang nabasang captions sa ginagaya. Kopyahin ulit ito nang may password ng editor.' : 'Gumawa muna ng captions sa video mo.') : parts.has('music') ? 'May musika na ang video mo, o walang malinaw na beat ang ginagaya.' : 'Walang nagbago.');
+  return { text: `${recipe.name}: ${did.join(', ')}`, play: 0 };
+};
+KIT.splice(1, 0, ...KIT_MORE, { name: 'Copy style', bot: 'plan', lane: 'clips', tools: [
+  { id: 'styleNew', name: 'Pumili ng video na gagayahin', files: 1, only: 'video/*', stops: true, many: true, run: async (k) => {
+    const { recipe } = await k.study(k.files[0], (part) => k.tell(`Pinapanood ang gagayahin: ${Math.round(part * 100)}%`), k.signal);
+    keepStyle(recipe);
+    return wear(k, recipe, EVERY);
+  } },
+  ...[['All', 'Ulitin ang huling kinopya', EVERY], ...PARTS.map(([id, name]) => [id, `${name} lang`, new Set([id])])].map(([id, name, parts]) => ({ id: `style${id}`, name, stops: true, many: true, run: (k) => {
+    const [last] = keptStyles();
+    if (!last) stop('Pumili muna ng video na gagayahin, ang unang gamit dito.');
+    return wear(k, last, parts);
+  } })),
+] });
 export const TOOLS = KIT.flatMap((g) => g.tools);
 
 // Uses a tool. Returns { text, watch }: what was done and whether it is worth playing.
