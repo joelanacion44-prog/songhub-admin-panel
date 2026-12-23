@@ -1393,7 +1393,10 @@ $('handOpen').addEventListener('click', () => $('handDialog').showModal());
 // Takes away what was said, and the work that still waits.
 $('runClear').addEventListener('click', () => {
   const waiting = office.plan.filter((s) => !s.done);
-  if (waiting.length && !confirm(`Alisin ang ${waiting.length} gawain na naghihintay? (${waiting.map((s) => nameOf(s.bot)).join(', ')})`)) return;
+  const film = generator?.left();
+  const names = [...(film ? ['ang AI video na hindi pa na-e-edit'] : []), ...waiting.map((s) => nameOf(s.bot))];
+  if (names.length && !confirm(`Alisin ang mga naghihintay? (${names.join(', ')})`)) return;
+  if (film) { generator.drop(); showScreen(result ? 'screenDone' : 'screenStart'); $('screen').hidden = true; tidySide(); }
   office.plan = office.plan.filter((s) => s.done);
   after = [];
   officeSaid = '';

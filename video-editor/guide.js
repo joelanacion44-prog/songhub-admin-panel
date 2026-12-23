@@ -42,7 +42,7 @@ export function nextStep(graph, hasFiles, wide = true) {
   const starts = graph.nodes.filter((n) => !TYPES[n.type].takes);
   const loose = looseOf(graph);
   if (!starts.length) {
-    const type = graph.nodes.some((n) => ['script', 'voice', 'toon'].includes(n.type)) ? 'idea' : 'files';
+    const type = graph.nodes.some((n) => ['script', 'voice', 'myvoice', 'toon'].includes(n.type)) ? 'idea' : 'files';
     return { text: `Wala pang simula. Kailangan ng node na ${TYPES[type].name}. Pindutin ang Gawin para idagdag ko.`, act: `add:${type}` };
   }
   for (const n of loose.sort((a, b) => rank(a) - rank(b))) {

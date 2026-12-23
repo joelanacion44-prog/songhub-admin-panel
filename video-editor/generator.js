@@ -72,9 +72,11 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     if (first && after > Date.now()) return [`${full ? `Puno ang pila ng ${maker()}. Subok ${full + 1}` : 'Ipapadala'} sa loob ng ${clock(after - Date.now() + 999)}`, 'busy'];
     return ['Kasunod sa pila', ''];
   }
+  // A generator that works by itself needs no list of clips: only how far it is. The list is for the other sites, and for changing scenes.
+  const brief = () => direct() && !gen.open;
   function noteText() {
     if (!direct()) return 'Gawin ang bawat eksena, i-download, tapos kunin dito.';
-    if (!missing().length) return gen.voiced && gen.scenes.some((s) => s.say && !s.audio) ? 'Handa na ang mga clip. I-record ang boses mo, tapos pindutin ang I-edit na.' : 'Kumpleto na ang mga clip.';
+    if (!missing().length) return brief() ? 'Pindutin ang I-edit na, at ang mga bot na ang bahala.' : 'Kumpleto na ang mga eksena.';
     if (!running) return halt || 'Nakahinto. Pindutin ang button sa ibaba para ituloy.';
     if (local()) return 'Iginuguhit ng bot ang mga eksena sa device mo.';
     if (here()) return 'Gumagawa ng larawan ang AI, tapos pinagagalaw ng device mo.';
@@ -146,7 +148,8 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     if (!gen) return;
     const done = gen.scenes.length - missing().length;
     const { name, site } = PLUGINS[gen.plugin];
-    $('shotsTitle').textContent = `${done} sa ${gen.scenes.length} clip ang handa`;
+    $('screenShots').classList.toggle('brief', brief());
+    $('shotsTitle').textContent = !brief() ? 'Mga eksena' : missing().length ? 'Ginagawa ang AI video' : 'Handa na ang AI video';
     $('shotsPart').value = done / gen.scenes.length;
     $('shotsPlugin').value = gen.plugin;
     $('shots').replaceChildren(...gen.scenes.map((scene, i) => {
@@ -202,14 +205,14 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     $('shotsFolder').hidden = direct() || !window.showDirectoryPicker || !missing().length;
     $('shotsFolder').textContent = watching ? 'Itigil ang pagbabantay' : 'Bantayan ang folder ng downloads';
     $('shotsShare').hidden = direct();
-    $('shotsEdit').hidden = !done;
+    $('shotsEdit').hidden = !done || (brief() && running);
     $('shotsEdit').disabled = Boolean(recording);
-    $('shotsEdit').textContent = missing().length ? `I-edit na ang ${done} clip` : 'I-edit na';
+    $('shotsEdit').textContent = missing().length ? `I-edit na ang ${done} eksena` : 'I-edit na';
   }
 
   async function finish() {
     render();
-    if (missing().length || !gen.auto || gen.voiced || recording) return;
+    if (missing().length || !gen.auto || recording) return;
     while (isBusy()) await pause(1000);
     if (gen && !missing().length && !recording) startEdit();
   }
@@ -560,15 +563,14 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
       }
       running = false;
       stopWatching();
-      gen = { topic, shape: $('genShape').value, plugin, auto: $('genAuto').checked, keep: $('genKeep').checked, voiced: $('genVoice').checked, who: $('genWho').value, style: $('genStyle').value, scenes };
+      gen = { topic, shape: $('genShape').value, plugin, auto: true, keep: $('genKeep').checked, who: $('genWho').value, style: $('genStyle').value, scenes };
       if (kind === 'image') shareOut(scenes.length, seconds).forEach((lead, i) => { if (lead !== i) scenes[i].like = scenes[lead]; });
-      const review = $('genReview').checked;
-      if (review) { Object.assign(gen, { auto: false, hold: true }); halt = 'Basahin at ayusin muna ang script. Pindutin ang Gawin ang mga clip kapag ayos na.'; } else halt = '';
+      halt = '';
       localStorage.setItem('gen-plugin', plugin);
       await save();
       show('screenShots');
       render();
-      if (direct() && !review) run();
+      if (direct()) run();
     } catch (error) {
       note(`Hindi natuloy: ${error.message}`, true);
       if (error.status === 403) setKey(plugin, '');
@@ -619,8 +621,6 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
   // Makes what is still missing and edits it, for the button that runs the whole office. Returns why it could not go on, or nothing.
   async function complete() {
     if (!gen || gen.done) return '';
-    if (gen.hold) return 'Basahin muna ang script ng AI video, tapos pindutin ang Gawin ang mga clip.';
-    if (gen.voiced && gen.scenes.some((s) => s.say && !s.audio)) return 'Hinihintay ang boses mo sa mga eksena.';
     if (!direct() && missing().length) return `Hinihintay ang ${missing().length} clip mula sa ${PLUGINS[gen.plugin].name}.`;
     if (needsKey() && missing().length) return `Kailangan ng API key ng ${keyName(gen.plugin)}.`;
     const mine = gen;
@@ -646,22 +646,32 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     open() { showPlugin(); show(gen && !gen.done ? 'screenShots' : 'screenGen'); render(); },
     // Back to the scenes of the finished video, to change them and edit again.
     async again() {
-      Object.assign(gen, { done: false, auto: false });
+      Object.assign(gen, { done: false, auto: false, open: true });
       halt = '';
       await save();
       show('screenShots');
       render();
     },
+    // The owner does not want this video any more.
+    async drop() {
+      running = false;
+      turn++;
+      [drawing, gen, halt] = [null, null, ''];
+      stopWatching();
+      working('');
+      await store.write('gen', null).catch(() => {});
+    },
     // The scenes stay after the edit, so that they can still be changed.
     async ended(well) {
       if (!gen) return;
-      gen.done = well;
+      Object.assign(gen, { done: well, open: false });
       await save();
     },
     async restore() {
       gen = await store.read('gen').catch(() => null) || null;
       if (gen?.done) return false;
-      if (gen && !gen.hold && direct() && missing().length) {
+      if (gen) Object.assign(gen, { hold: false, auto: true }); // of an older version, which waited for the owner to read or to record
+      if (gen && direct() && missing().length) {
         if (local() || sessionStorage.getItem('editor-password')) run();
         else halt = 'Nakahinto dahil isinara o ni-refresh ang page. Pindutin ang Ituloy at ilagay ang password.';
       }

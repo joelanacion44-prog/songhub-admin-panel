@@ -9,6 +9,8 @@ import { editScenes, measure, recordScenes } from './lines.js';
 import { PLATFORMS } from './seo.js';
 import { addPost, soon } from './schedule.js';
 import { workOn } from './team.js';
+import { loadVoice } from './myvoice.js';
+import { heard, readLike, sampleNow, voicePart } from './voicecopy.js';
 import { applyMine } from './mine.js';
 import { CLAUDE_SAYS, handToClaude, openPublish, postNow } from './publish.js';
 import { askPicture, dollars, falKey, may, overLimit, PRICE, shareOut } from './paid.js';
@@ -266,9 +268,9 @@ function outcome(node) {
     });
     out.push(change);
   }
-  if (node.type === 'voice' && r.scenes) out.push(...r.scenes.filter((s) => s.audio).map((s) => Object.assign(make('audio'), { src: linkOf(s.audio), controls: true, preload: 'metadata', title: s.say })));
+  if (['voice', 'myvoice'].includes(node.type) && r.scenes) out.push(...r.scenes.filter((s) => s.audio).map((s) => Object.assign(make('audio'), { src: linkOf(s.audio), controls: true, preload: 'metadata', title: s.say })));
   if ((r.scenes || r.clips || r.ideas || node.type === 'research') && !stop) {
-    const again = Object.assign(make('button', node.type === 'voice' ? 'Ulitin ang mga boses' : r.ideas ? 'Maghanap ng bago' : 'Gumawa ng bago'), { type: 'button' });
+    const again = Object.assign(make('button', ['voice', 'myvoice'].includes(node.type) ? 'Ulitin ang mga boses' : r.ideas ? 'Maghanap ng bago' : 'Gumawa ng bago'), { type: 'button' });
     again.addEventListener('click', () => { delete results[node.id]; states.delete(node.id); saveResults(); render(); status('Gagawa ng bago sa susunod na pagsimula.'); });
     out.push(again);
   }
@@ -333,6 +335,7 @@ function cardFor(node) {
     if (chosen.length) inside.append(make('p', chosen.map((f) => f.name).join(', '), 'line'));
     inside.append(pick, input);
   }
+  if (node.type === 'myvoice') inside.append(voicePart({ how: node.values.how, tagalog: ancestors(graph, node.id).some((n) => n.type === 'script' && n.values.to === 'tl'), busy: Boolean(stop), ready: passwordReady, again: () => { if (stop) return; if (loadVoice() && states.get(node.id)?.kind === 'bad') states.delete(node.id); render(); } }));
   if (node.type === 'live' && watching) {
     const watch = Object.assign(make('button', 'Panoorin sila', 'primary'), { type: 'button' });
     watch.addEventListener('click', () => watchLive(true));
@@ -351,7 +354,7 @@ function cardFor(node) {
     field.dataset.field = name;
     field.addEventListener('focus', () => { field.before_ = JSON.stringify(graph); });
     field.addEventListener('input', () => { node.values[name] = field.value; saveGraph(); });
-    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } if (node.type === 'toon') inside.querySelector('.sample').replaceWith(sample(node)); renderGuide(); });
+    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } if (node.type === 'toon') inside.querySelector('.sample').replaceWith(sample(node)); if (node.type === 'myvoice') render(); renderGuide(); });
     const box = make('label', label);
     box.append(field);
     inside.append(box);
@@ -1002,7 +1005,9 @@ async function speak(line, voice, signal) {
   throw new Error((await response.json().catch(() => ({}))).error || `Hindi nagawa ang boses (${response.status}).`);
 }
 async function makeVoices(node, signal) {
-  const { who } = node.values;
+  const copies = node.type === 'myvoice';
+  // Another sample is another voice. In the cloud there is no sample, only what was made with it.
+  const who = copies ? ((await sampleNow()) ? `${node.values.how} ${heard().at}` : results[node.id]?.who || node.values.how) : node.values.who;
   const { scenes } = results[parentOf(graph, node.id).id];
   const before = results[node.id]?.who === who ? results[node.id].scenes : [];
   // Lines that did not change keep their sound.
@@ -1018,13 +1023,13 @@ async function makeVoices(node, signal) {
     if (!done) { stop(); throw new Error('Itinigil.'); }
     return save(done);
   }
-  const long = next.findIndex((s) => s.say.length > 200);
+  const long = copies ? -1 : next.findIndex((s) => s.say.length > 200);
   if (long >= 0) throw new Error(`Masyadong mahaba ang eksena ${long + 1} para sa AI na boses. Hanggang 200 letra lang.`);
   mark(node.id, 'now', 'Ginagawa ang boses…');
   for (const [i, scene] of next.entries()) {
     if (scene.audio) continue;
     showWork(node.id, `Boses ${i + 1} sa ${next.length}`, null, (i + 0.5) / next.length);
-    const audio = await speak(scene.say, who, signal);
+    const audio = copies ? await patient(node, signal, () => readLike(scene.say, node.values.how, signal)) : await speak(scene.say, who, signal);
     Object.assign(scene, { audio, voiceSeconds: await measure(audio), take: Date.now() });
     results[node.id] = { who, scenes: next.filter((s) => s.audio) }; // what is done stays when a later one fails
   }
@@ -1411,6 +1416,7 @@ function whyNot(ready) {
   const wrong = problems(graph);
   const used = (n) => TYPES[n.type].ends || childrenOf(graph, n.id).length > 0;
   for (const n of ready) if (n.type === 'files' && used(n) && !files.get(n.id)?.length) wrong.push({ id: n.id, text: 'Pumili muna ng video.' });
+  for (const n of ready) if (n.type === 'myvoice' && used(n) && n.values.how === 'like' && !loadVoice() && !results[n.id]?.scenes) wrong.push({ id: n.id, text: 'Mag-upload muna ng boses mo.' });
   states.clear();
   if (!wrong.length) return '';
   for (const { id, text } of wrong) if (id) states.set(id, { kind: 'bad', say: text });
@@ -1467,7 +1473,7 @@ async function sendCloud() {
     for (const n of ready) if (n.type === 'trend' && childrenOf(graph, n.id).length) await findTrends(n, control.signal);
     for (const n of ready) if (n.type === 'research' && childrenOf(graph, n.id).length) await doResearch(n, control.signal);
     for (const n of ready) if (n.type === 'script') await writeScript(n, control.signal);
-    const voices = ready.filter((n) => n.type === 'voice' && n.values.who === 'ako' && parentOf(graph, n.id).type === 'script');
+    const voices = ready.filter((n) => (n.type === 'myvoice' || (n.type === 'voice' && n.values.who === 'ako')) && parentOf(graph, n.id).type === 'script');
     if (voices.length) $('cloudDialog').close();
     for (const n of voices) await makeVoices(n, control.signal);
     if (voices.length) $('cloudDialog').showModal();
@@ -1475,7 +1481,7 @@ async function sendCloud() {
     for (const n of ready) {
       const { clips, video, picture, ...r } = results[n.id] || {};
       if ((n.type === 'trend' && r.ideas) || (n.type === 'research' && r.parts)) parts[n.id] = r;
-      if (['script', 'voice'].includes(n.type) && r.scenes) parts[n.id] = { ...r, scenes: await Promise.all(r.scenes.map(async (s) => ({ ...s, audio: s.audio ? await dataOf(s.audio) : null }))) };
+      if (['script', 'voice', 'myvoice'].includes(n.type) && r.scenes) parts[n.id] = { ...r, scenes: await Promise.all(r.scenes.map(async (s) => ({ ...s, audio: s.audio ? await dataOf(s.audio) : null }))) };
     }
     const list = cloudFiles();
     const topic = ready.filter((n) => ['idea', 'trend'].includes(n.type)).map(topicOf)[0] || list[0]?.file.name.replace(/\.[^.]*$/, '') || 'video';
@@ -1527,7 +1533,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
     for (const n of ready) if (n.type === 'trend' && childrenOf(graph, n.id).length) await findTrends(n, control.signal);
     for (const n of ready) if (n.type === 'research' && childrenOf(graph, n.id).length) await doResearch(n, control.signal);
     for (const n of ready) if (n.type === 'script') await writeScript(n, control.signal);
-    for (const n of ready.filter((x) => x.type === 'voice').sort((a, b) => ancestors(graph, a.id).length - ancestors(graph, b.id).length)) await makeVoices(n, control.signal);
+    for (const n of ready.filter((x) => ['voice', 'myvoice'].includes(x.type)).sort((a, b) => ancestors(graph, a.id).length - ancestors(graph, b.id).length)) await makeVoices(n, control.signal);
     for (const n of ready) if (n.type === 'toon') await drawScenes(n, control.signal);
     for (const n of ready) {
       if (TYPES[n.type].out !== 'clips') continue;

@@ -1,17 +1,16 @@
 // The office: a building of six floors and a park, with a button on every robot. It only shows what is really happening:
-// office.js says who is working, who has a task and who is done. The rooms are pictures (art/go-<id>.webp); play.js puts the robots in them and moves them.
+// office.js says who is working, who has a task and who is done. The rooms are pictures (art/ho-<id>.webp); play.js puts the robots in them and moves them.
 import { toneOf } from './crew.js';
-import { createPlay } from './play.js';
+import { createPlay, HIGH, WIDE } from './play.js';
 
-const WIDE = 1156; // of every picture; all places are in its pixels
-const FLOORS = [ // from the top; seats: bot -> [left, top, width, height] of the robot in the picture
-  { id: 'f6', sign: '6F', name: 'Palaruan', high: 385, seats: { night: [200, 234, 76, 86], music: [474, 252, 86, 80], sfx: [862, 226, 50, 68] } },
-  { id: 'f5', sign: '5F', name: 'Studio', high: 227, seats: { broll: [344, 103, 72, 112], gen: [568, 88, 84, 82], repurpose: [792, 111, 66, 106] } },
-  { id: 'f4', sign: '4F', name: 'Control room', high: 228, seats: { seo: [416, 114, 90, 92], analysis: [559, 91, 102, 72], security: [796, 114, 74, 90] } },
-  { id: 'f3', sign: '3F', name: 'Lab', high: 203, seats: { it: [214, 96, 66, 72], revise: [560, 92, 92, 90], posting: [1002, 85, 56, 78] } },
-  { id: 'f2', sign: '2F', name: 'Opisina at kapihan', high: 217, seats: { admin: [192, 93, 66, 64], ads: [568, 89, 76, 72], manager: [680, 93, 68, 70], comment: [862, 107, 66, 70] } },
-  { id: 'f1', sign: '1F', name: 'Editing at reception', high: 349, seats: { caption: [188, 88, 70, 64], editor: [310, 74, 58, 56], edit: [396, 80, 64, 54], dm: [828, 50, 84, 72], research: [193, 196, 56, 74], translate: [314, 176, 48, 66], export: [440, 190, 92, 94], schedule: [766, 190, 48, 68] } },
-  { id: 'park', sign: 'Labas', name: 'Badminton, basketball, pool, ping-pong at soccer', high: 566, seats: {} }, // the robots here only play; all of them are in play.js
+const FLOORS = [ // from the top; bots: who has a desk there
+  { id: 'f6', sign: '6F', name: 'Palaruan', high: 385, bots: [] },
+  { id: 'f5', sign: '5F', name: 'Studio', high: 227, bots: ['broll', 'gen', 'music', 'sfx', 'export', 'repurpose'] },
+  { id: 'f4', sign: '4F', name: 'Control room', high: 228, bots: ['seo', 'analysis', 'security', 'research', 'schedule', 'night'] },
+  { id: 'f3', sign: '3F', name: 'Lab', high: 203, bots: ['it', 'revise', 'translate', 'comment', 'posting'] },
+  { id: 'f2', sign: '2F', name: 'Opisina at kapihan', high: 217, bots: ['admin', 'manager', 'ads'] },
+  { id: 'f1', sign: '1F', name: 'Editing at reception', high: 349, bots: ['caption', 'editor', 'edit', 'dm'] },
+  { id: 'park', sign: 'Labas', name: 'Dito sila naglalaro kapag walang gawa', high: 566, bots: [] },
 ];
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -19,31 +18,29 @@ const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 export function createOffice(root, host, chiefs, bots, pick) {
   const seats = new Map();
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
-  const people = new Map([host, ...chiefs, ...bots].map((p) => [p[0], p]));
   const scene = Object.assign(document.createElement('div'), { className: 'floors' });
   const lift = Object.assign(document.createElement('nav'), { className: 'lift' });
   lift.setAttribute('aria-label', 'Mga palapag');
-  const pictures = {};
-  const levels = FLOORS.map(({ id: floor, sign, name, high, seats: places }, i) => {
-    const level = Object.assign(document.createElement('div'), { className: 'pixels', innerHTML: `<img src="art/go-${floor}-1400.webp" srcset="art/go-${floor}-1400.webp 1400w, art/go-${floor}.webp 2312w" sizes="max(1000px, 100vw)" width="${WIDE}" height="${high}" alt="" decoding="async"${i > 1 ? ' loading="lazy"' : ''}><p class="level"><b>${sign}</b> ${name}</p>` });
-    Object.assign(level.dataset, { floor, high });
-    pictures[floor] = level;
-    for (const [id, [x, y, w, h]] of Object.entries(places)) {
-      const [, title, job] = people.get(id);
-      const seat = Object.assign(document.createElement('button'), { type: 'button', className: 'seat', innerHTML: '<canvas hidden></canvas><svg class="mark" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 0h16v5h-3v3h-3v4H6V8H3V5H0z" fill="#0d0a1f"/><path d="M2 2h12v1.500h-3v3H9V10H7V6.500H5v-3H2z" fill="var(--sign)"/></svg><span class="bubble" aria-hidden="true"></span>' });
-      Object.assign(seat.dataset, { id, y, h });
-      Object.assign(seat.style, { left: `${x / WIDE * 100}%`, top: `${y / high * 100}%`, width: `${w / WIDE * 100}%`, height: `${h / high * 100}%`, zIndex: y + h });
-      seat.style.setProperty('--tone', toneOf(id));
-      seat.addEventListener('click', () => pick(id));
-      seats.set(id, { seat, title, job, screen: seat.querySelector('canvas'), say: seat.querySelector('.bubble'), state: null, words: '', speech: '' });
-      level.append(seat);
-    }
+  const pictures = [];
+  let top = 0;
+  const levels = FLOORS.map(({ id: floor, sign, name, high, bots: ids }, i) => {
+    const level = Object.assign(document.createElement('div'), { className: 'pixels', innerHTML: `<img src="art/ho-${floor}-1400.webp" srcset="art/ho-${floor}-1400.webp 1400w, art/ho-${floor}.webp 2312w" sizes="max(1000px, 100vw)" width="${WIDE}" height="${high}" alt="" decoding="async"${i > 1 ? ' loading="lazy"' : ''}><p class="level"><b>${sign}</b> ${name}</p>` });
+    Object.assign(level.style, { top: `${(top / HIGH) * 100}%`, height: `${(high / HIGH) * 100}%` });
+    pictures.push({ el: level, top, high });
+    top += high;
     const go = Object.assign(document.createElement('button'), { type: 'button', textContent: sign });
     go.addEventListener('click', () => level.scrollIntoView({ block: 'start', behavior: calm.matches || working() ? 'auto' : 'smooth' }));
     lift.append(go);
     scene.append(level);
-    return { sign, name, go, ids: Object.keys(places) };
+    return { sign, name, go, ids };
   });
+  for (const [id, title, job] of [host, ...chiefs, ...bots]) {
+    const seat = Object.assign(document.createElement('button'), { type: 'button', className: 'seat', innerHTML: '<canvas hidden></canvas><svg class="mark" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 0h16v5h-3v3h-3v4H6V8H3V5H0z" fill="#0d0a1f"/><path d="M2 2h12v1.500h-3v3H9V10H7V6.500H5v-3H2z" fill="var(--sign)"/></svg><span class="bubble" aria-hidden="true"></span>' });
+    seat.dataset.id = id;
+    seat.style.setProperty('--tone', toneOf(id));
+    seat.addEventListener('click', () => pick(id));
+    seats.set(id, { seat, title, job, screen: seat.querySelector('canvas'), say: seat.querySelector('.bubble'), state: null, words: '', speech: '' });
+  }
   root.before(lift);
   root.replaceChildren(scene);
   // They move, unless the computer asks for calm or the owner stopped them.
@@ -69,6 +66,7 @@ export function createOffice(root, host, chiefs, bots, pick) {
     s.seat.className = `seat ${state}`;
     quiet(s);
     if (state !== 'working') s.screen.hidden = true;
+    play.work(id, state === 'working');
     s.seat.title = `${s.title}: ${words || s.job}`;
     s.seat.setAttribute('aria-label', [s.title, LABEL[state], words || s.job].filter(Boolean).join(', '));
     root.classList.toggle('busy', working());
@@ -80,6 +78,7 @@ export function createOffice(root, host, chiefs, bots, pick) {
   }
 
   for (const id of seats.keys()) set(id);
+  play.ready();
 
   let near = false;
   new IntersectionObserver(([e]) => { near = e.isIntersecting; }).observe(root);
@@ -118,8 +117,13 @@ export function createOffice(root, host, chiefs, bots, pick) {
   }
   // Brings a robot into view.
   function look(id) {
-    const { top, bottom, left, right } = seats.get(id).seat.getBoundingClientRect();
-    if (top < 60 || bottom > innerHeight || left < 0 || right > innerWidth) seats.get(id).seat.scrollIntoView({ block: 'center', inline: 'center', behavior: calm.matches || working() ? 'auto' : 'smooth' });
+    const [x, y] = play.place(id);
+    const box = scene.getBoundingClientRect();
+    const unit = box.width / WIDE;
+    const [across, down] = [box.left + x * unit, box.top + y * unit];
+    const behavior = calm.matches || working() ? 'auto' : 'smooth';
+    if (down < 190 || down > innerHeight - 60) scrollBy({ top: down - innerHeight / 2, behavior });
+    if (across < 40 || across > root.getBoundingClientRect().right - 40) root.scrollBy({ left: across - innerWidth / 2, behavior });
   }
   // Puts the picture that is being made on a small screen above a working robot.
   function show(id, picture) {
@@ -130,6 +134,7 @@ export function createOffice(root, host, chiefs, bots, pick) {
     if (screen.width !== w || screen.height !== h) Object.assign(screen, { width: w, height: h });
     screen.hidden = false;
     screen.getContext('2d').drawImage(picture, 0, 0, w, h);
+    play.screen(id, picture);
   }
   return { set, pass, look, show, announce };
 }
