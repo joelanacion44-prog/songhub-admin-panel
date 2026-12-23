@@ -201,6 +201,7 @@
         <ul id="boardNow"></ul>
         <h4 id="boardLast">Huling natapos</h4>
         <ul id="boardDone"></ul>
+        <button id="boardLog" type="button">Buong bot log</button>
       </section>
       </div>
       <p class="hint">Pindutin ang isang bot para bigyan ng gawain o makita ang gawa niya. Umiilaw ang screen kapag gumagawa siya. Nasa 2nd floor ang mga kuwarto; pindutin ang Patulugin o ang natutulog na bot para gisingin. Nasa 3rd floor ang laruan; pindutin ang Maglaro. Nasa 4th floor ang main office ng Admin, SEO at Manager. Sa phone, i-swipe pakaliwa o pakanan para makita ang buong opisina.</p>
@@ -214,9 +215,18 @@
         <p class="hint">Ang mga bot na pang-edit ay kikilos sa video na nakabukas. Ang mga bagong video ay gagawin sa cloud. Walang ipo-post o babayaran nang kusa.</p>
       </div>
     </section>
-    <section class="inner" id="diary" hidden>
-      <h2>Talaan ng opisina</h2>
-      <ol id="log"></ol>
+    <section class="inner" id="logbook" aria-labelledby="logTitle">
+      <h2 id="logTitle">Bot log</h2>
+      <dl><div><dt>Natapos ngayon</dt><dd id="logDone">0</dd></div><div><dt>May problema</dt><dd id="logBad">0</dd></div><div><dt>Oras ng trabaho</dt><dd id="logTime">0</dd></div></dl>
+      <div class="sift">
+        <label>Bot <select id="logBot"><option value="">Lahat ng bot</option></select></label>
+        <label>Kalagayan <select id="logState"><option value="">Lahat</option><option value="now">Gumagawa o nakapila</option><option value="done">Tapos</option><option value="bad">May problema</option><option value="stop">Itinigil</option></select></label>
+        <label>Hanapin <input id="logFind" type="search" maxlength="80" placeholder="Hal. captions"></label>
+      </div>
+      <div id="logList"></div>
+      <button id="logMore" type="button" hidden>Ipakita pa</button>
+      <div class="actions"><button id="logSave" type="button">I-download ang log</button><button id="logClear" class="quiet" type="button">Burahin ang log</button></div>
+      <p class="hint">Kasama rito ang ginawa sa Nodes at Live editor sa browser na ito, at ang mga video sa 24/7. Huling 300 gawain ang itinatago.</p>
     </section>
     <section class="inner">
       <details>
@@ -269,6 +279,7 @@
         <button id="claudeSave" type="button">I-save ang sagot</button>
       </details>
       <div id="deskParts"></div>
+      <section id="deskLog" hidden><h3>Huling ginawa niya</h3><ol></ol><button id="deskAll" class="quiet" type="button">Tingnan lahat sa bot log</button></section>
     </dialog>
     <dialog id="sceneDialog" aria-labelledby="sceneTitle">
       <form id="sceneForm">

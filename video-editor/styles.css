@@ -433,8 +433,6 @@ dialog::backdrop { background:rgba(8,7,9,.75); }
 #log li { display:grid; grid-template-columns:44px minmax(0,1fr); gap:12px; align-items:center; padding:8px 0; }
 #log p { margin:0; color:var(--muted); font-size:15px; }
 #log small { margin-left:8px; color:var(--muted); font-size:14px; }
-#diary { padding-top:34px; }
-#diary h2 { margin:0 0 8px; font-size:24px; font-weight:800; }
 #deskEditor { display:block; margin-top:8px; }
 #deskEditor[hidden] { display:none; }
 #deskShort { width:100%; margin-top:8px; }
@@ -630,7 +628,6 @@ dialog::backdrop { background:rgba(8,7,9,.75); }
   .roof { grid-template-columns:minmax(0,1fr) auto auto; gap:0 20px; }
   #count { grid-column:auto; }
   .roof #clock { grid-area:auto; }
-  #log { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 32px; }
 }
 @media (min-width:860px) {
   .setup .cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -1040,3 +1037,15 @@ html:has(.chat) { scroll-padding:0 0 150px; }
 .chat #chatList li { display:flex; gap:8px; } .chat #chatList li > :first-child { flex:1; min-width:0; text-align:left; } .chat #chatList .here { box-shadow:inset 0 0 0 2px var(--glow),0 3px 0 var(--edge); } .chat #chatList strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .chat #chatList small { color:var(--muted); font-weight:500; }
 @media (min-width:700px) { .chat .starts { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 .prices { width:100%; margin:14px 0; border-collapse:collapse; } .prices caption { padding-bottom:6px; text-align:left; font-weight:700; } .prices th,.prices td { padding:9px 0; border-bottom:1px solid var(--line); text-align:left; } .prices :is(th,td):last-child { padding-left:14px; text-align:right; font-weight:700; font-variant-numeric:tabular-nums; } .prices thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+
+/* The bot log of the office. */
+html:has(#logbook) { scroll-padding-top:var(--head); } #logbook { padding-top:34px; } #logbook h2 { margin:0 0 12px; font-size:24px; font-weight:800; letter-spacing:-.01em; } #logbook h3 { margin:22px 0 4px; font-size:16px; color:var(--muted); }
+#logbook dl { display:flex; flex-wrap:wrap; gap:8px 32px; margin:0 0 18px; } #logbook dt { color:var(--muted); font-size:15px; } #logbook dd { margin:0; font-size:24px; font-weight:800; line-height:1.2; font-variant-numeric:tabular-nums; }
+.sift { display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; } .sift label { min-width:0; margin:0; } .sift label:last-child { grid-column:1/-1; } .sift select,.sift input { width:100%; }
+#logList > ol { margin:0; padding:0; list-style:none; } #logList > ol > li { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:12px; align-items:start; padding:12px 0; border-top:1px solid var(--line); }
+#logList p { margin:0; line-height:1.4; } #logList .task,#logList small { color:var(--muted); font-size:15px; } #logList small { font-variant-numeric:tabular-nums; } #logList > ol > li > button { min-height:44px; }
+#logList .state { margin-left:8px; font-size:15px; font-weight:650; color:var(--muted); } #logList .done .state { color:var(--leaf); } #logList .bad .state { color:var(--bad); } #logList .now .state { color:var(--glow); }
+#logList details { margin-top:2px; } #logList summary { min-height:44px; display:flex; align-items:center; color:var(--sky); cursor:pointer; } #logList details ol { display:grid; gap:4px; margin:0 0 6px; padding:0; list-style:none; color:var(--muted); font-size:15px; } #logList time { color:var(--text); font-variant-numeric:tabular-nums; }
+#logMore { width:100%; margin-top:8px; } #logbook .actions { margin-top:16px; } #boardLog { margin-top:12px; }
+#deskLog { margin-top:18px; } #deskLog h3 { margin:0 0 6px; font-size:16px; } #deskLog ol { display:grid; gap:8px; margin:0; padding:0; list-style:none; font-size:15px; } #deskLog li small { display:block; color:var(--muted); font-size:14px; } #deskLog .bad { color:var(--bad); }
+@media (min-width:860px) { .sift { grid-template-columns:220px 220px minmax(0,1fr); } .sift label:last-child { grid-column:auto; } }

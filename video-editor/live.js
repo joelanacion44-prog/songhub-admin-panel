@@ -1,4 +1,7 @@
 // What the node page and the live editor tell the office: which node or bot is at work, with its words and picture. The pages are open in the same browser.
+import { createLog } from './botlog.js';
+import { TYPES } from './graph.js';
+
 const NAME = 'nodes-work';
 // The bot that does the work of a node.
 export const BOT_OF = {
@@ -10,6 +13,9 @@ export const BOT_OF = {
 
 export function createTeller() {
   const line = new BroadcastChannel(NAME);
+  const log = createLog(new URL(location.href).pathname.includes('live') ? 'Live editor' : 'Nodes');
+  const named = (type, say) => (TYPES[type] ? `${TYPES[type].name}: ${say}` : say);
+  const OLD = /^(Tapos na ang|Nasa editor na|Naisalin na)/; // what the editor said about the step before
   let now = null; // { type, say, part }
   let open = false; // work was told and has not ended
   let heard = false; // an office is open
@@ -23,14 +29,16 @@ export function createTeller() {
       const next = !now || now.type !== type;
       now = { type, say, part };
       open = true;
+      log.work(BOT_OF[type], say && !OLD.test(say) ? say : 'Ginagawa…');
       if (next) tell({ kind: 'now', ...now });
       if (!heard || !picture?.width || Date.now() - sent < 160) return;
       sent = Date.now();
       const scale = Math.min(1, 360 / picture.width);
       createImageBitmap(picture, { resizeWidth: Math.round(picture.width * scale), resizeHeight: Math.round(picture.height * scale) }).then((small) => { if (now) tell({ kind: 'picture', type, say, part, small }); small.close(); }, () => {});
     },
-    done(type, say) { tell({ kind: 'done', type, say }); if (now?.type === type) now = null; },
-    end(problem = '') { if (open) tell({ kind: 'end', problem }); now = null; open = false; },
+    done(type, say) { log.work(BOT_OF[type], 'Ginagawa…'); log.end(BOT_OF[type], named(type, say && !OLD.test(say) ? say : 'Tapos na')); log.leave(BOT_OF[type]); tell({ kind: 'done', type, say }); if (now?.type === type) now = null; },
+    fail(type, say) { log.end(BOT_OF[type], named(type, say), { state: 'bad' }); log.leave(BOT_OF[type]); if (now?.type === type) now = null; },
+    end(problem = '') { log.close(problem); if (open) tell({ kind: 'end', problem }); now = null; open = false; },
   };
 }
 

@@ -537,7 +537,7 @@ async function letThemWork() {
     for (const [id, { state }] of crew) if (['work', 'wait'].includes(state)) setState(id, 'skip', 'Itinigil');
   }
   ed.signal = null;
-  teller.end(result ? '' : 'Hindi natapos ang Live editor.');
+  teller.end(result ? '' : problem || 'Hindi natapos ang Live editor.');
   yours();
   return problem;
 }

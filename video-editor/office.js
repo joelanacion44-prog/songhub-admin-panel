@@ -6,7 +6,9 @@ import { JOBS } from './desk.js';
 import { createOffice } from './floor.js';
 import { splitPost, TYPES } from './graph.js';
 import { BOT_OF, listen } from './live.js';
+import { createLog, onLog, readLog } from './botlog.js';
 import { createGenerator } from './generator.js';
+import { createLogbook } from './logbook.js';
 import { preset } from './mine.js';
 import { PLATFORMS, postFor } from './seo.js';
 import { askBox, CLAUDE_SAYS, handToClaude, openPublish } from './publish.js';
@@ -74,7 +76,7 @@ const open = (bot, task = '') => (has ? `./#${new URLSearchParams({ bot, ...(tas
 /* ---------- memory of the office ---------- */
 
 const KEY = 'editor-office';
-let office = { goal: '', notice: null, plan: [], results: {}, log: [], sign: '', wins: {} }; // notice: { text, at }, the announcement; plan: { bot, task, page, at, done, said }; results: bot -> { task, parts, at }
+let office = { goal: '', notice: null, plan: [], results: {}, sign: '', wins: {} }; // notice: { text, at }, the announcement; plan: { bot, task, page, at, done, said }; results: bot -> { task, parts, at }
 try { office = { ...office, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* nothing usable saved */ }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(office)); } catch { status('Hindi ma-save ang gawa ng mga bot sa browser na ito.', true); }
@@ -97,10 +99,13 @@ function passwordReady() {
     dialog.showModal();
   });
 }
-function note(bot, text) {
-  office.log = [{ bot, text, at: Date.now() }, ...office.log].slice(0, 30);
+const log = createLog('Opisina');
+for (const old of (office.log || []).reverse()) log.say(old.bot, old.text, old.at); // of an older version
+delete office.log;
+// How the work of a bot went. bad: it did not go well; task: what was asked.
+function note(bot, text, { bad = false, task = '' } = {}) {
+  log.end(bot, text, { task, state: !bad ? 'done' : /^Itinigil/.test(text) ? 'stop' : 'bad' });
   save();
-  renderLog();
   renderBoard();
 }
 async function askBot(values) {
@@ -196,13 +201,16 @@ function finish(bot, task, parts) {
   office.results[bot] = { task, parts, by: parts.by, at: Date.now() };
   const step = office.plan.find((s) => s.bot === bot && s.task === task);
   if (step) step.done = true;
-  note(bot, task ? `Natapos: ${task.replace(/\n/g, '; ').slice(0, 160)}` : 'Natapos ang gawa.');
+  note(bot, EDITS(bot) ? parts[0].text : `Natapos: ${parts.slice(0, 4).map((p) => p.title).join(', ')}`, { task: task.replace(/\n/g, '; ') });
 }
 async function doTask(bot, task, video, earlier = '', page = false) {
   working.set(bot, 'Ginagawa…');
   showFloor();
   try {
     finish(bot, task, await answer(bot, page ? '' : task, video, earlier));
+  } catch (error) {
+    note(bot, `Hindi natuloy: ${error.message}`, { bad: true, task });
+    throw error;
   } finally {
     working.delete(bot);
     showFloor();
@@ -247,6 +255,9 @@ function openDesk(bot) {
   $('useVideo').checked = needs === 'video' && Boolean(transcript);
   sayDesk(edits && !has ? 'Wala pang video. Pindutin ang Gawin sa video para mag-upload; itutuloy niya ito pagkatapos.' : needs === 'video' && !transcript ? 'Wala pang captions ang project. Gumawa muna sa Caption bot.' : '');
   renderParts();
+  const past = logbook.all().filter((e) => e.bot === bot).slice(0, 4);
+  $('deskLog').hidden = !past.length;
+  $('deskLog').querySelector('ol').replaceChildren(...past.map((e) => { const li = make('li', '', e.state); li.append(make('small', when(e.at)), ` ${e.text}`); return li; }));
   $('claude').open = false;
   $('claudeAnswer').value = '';
   $('desk').showModal();
@@ -373,7 +384,7 @@ $('announce').addEventListener('click', async () => {
   if (office.goal === text && office.plan.some((s) => s.done) && !confirm('Naipagawa na ito kanina. Ipagawa ulit?')) return undefined;
   if (!await passwordReady()) return undefined;
   office.notice = { text, at: Date.now() };
-  note('admin', `Announcement: ${text}`);
+  log.say('admin', `Announcement: ${text}`);
   renderNotice();
   if ($('aloud').checked && window.speechSynthesis) {
     speechSynthesis.cancel();
@@ -410,10 +421,10 @@ async function planFor(goal) {
     save();
     renderPlan();
     ok = plan.length > 0;
-    note('manager', ok ? `Nagbigay ng ${plan.length} gawain para sa: ${goal}` : 'Walang gawain sa announcement. Naiparating na sa lahat.');
+    note('manager', ok ? `Nagbigay ng ${plan.length} gawain` : 'Walang gawain sa announcement. Naiparating na sa lahat.', { task: goal });
     plan.forEach(({ bot }, i) => floor.pass('manager', bot, i * 250));
     status(ok ? 'Handa na ang plano.' : 'Naiparating na sa lahat. Walang gawain dito.');
-  } catch (error) { status(error.message, true); }
+  } catch (error) { note('manager', `Hindi nakapagplano: ${error.message}`, { bad: true, task: goal }); status(error.message, true); }
   working.delete('manager');
   lockPlan(false);
   showFloor();
@@ -573,9 +584,10 @@ function renderBoard() {
     return line(bot, text, stamp((Date.now() - since.get(bot)) / 1000));
   }));
   if (!now.size) $('boardNow').append(make('li', 'Walang gumagawa. Mag-upload o magbigay ng gawain.', 'none'));
-  const last = office.log.slice(0, 8);
+  log.watch(working);
+  const last = readLog().filter((e) => e.state === 'done' || e.state === 'bad').slice(0, 8);
   $('boardLast').hidden = !last.length;
-  $('boardDone').replaceChildren(...last.map(({ bot, text, at }) => line(bot, text, new Date(at).toLocaleTimeString('fil-PH', { hour: 'numeric', minute: '2-digit' }))));
+  $('boardDone').replaceChildren(...last.map(({ bot, text, at, end }) => line(bot, text, new Date(end || at).toLocaleTimeString('fil-PH', { hour: 'numeric', minute: '2-digit' }))));
 }
 setInterval(() => { if (!document.hidden && (atWork().size || nightWorks)) renderBoard(); }, 1000);
 function renderSign() {
@@ -586,18 +598,16 @@ function renderSign() {
   $('count').textContent = [busyNow ? `${busyNow} gumagawa ngayon` : 'Walang gumagawa ngayon', tasks.length > 0 && `${finished} sa ${tasks.length} gawain ang tapos`].filter(Boolean).join(', ');
   $('clock').textContent = new Date().toLocaleTimeString('fil-PH', { hour: 'numeric', minute: '2-digit' });
 }
-function renderLog() {
-  $('diary').hidden = !office.log.length;
-  $('log').replaceChildren(...office.log.slice(0, 8).map(({ bot, text, at }) => {
-    const li = make('li', '');
-    const face = make('span', '', 'bot');
-    face.innerHTML = robot(bot);
-    const words = make('div', '');
-    words.append(make('strong', nameOf(bot)), make('small', when(at)), make('p', text));
-    li.append(face, words);
-    return li;
-  }));
-}
+// Work that did not go well can be asked for again, at the desk of the bot.
+const logbook = createLogbook({
+  nameOf,
+  say: status,
+  again: ({ bot, state, task }) => (Object.hasOwn(BOTS, bot) && (state === 'bad' || (state === 'done' && office.results[bot]))
+    ? [state === 'bad' ? 'Ulitin' : 'Tingnan', () => { openDesk(bot); if (state === 'bad' && task && !BOTS[bot].reads) $('deskInput').value = task; }] : null),
+});
+onLog(renderBoard);
+$('boardLog').addEventListener('click', () => $('logbook').scrollIntoView({ block: 'start', behavior: 'smooth' }));
+$('deskAll').addEventListener('click', () => { const bot = desk; $('desk').close(); logbook.only(bot); });
 $('sign').value = office.sign;
 $('sign').addEventListener('change', () => { office.sign = $('sign').value.trim(); save(); });
 setInterval(renderSign, 15000);
@@ -753,6 +763,7 @@ async function onScreen(work) {
     }, control.signal);
   } catch (error) {
     problem = error.stopped ? 'Itinigil.' : error.message;
+    note(last[0] || 'editor', problem, { bad: true });
   }
   clearInterval(mirror);
   last.forEach((id) => working.delete(id));
@@ -812,9 +823,10 @@ async function returnStory(old) {
 
 /* ---------- AI video bot ---------- */
 
+let genMade = ''; // what it finished last, told when it stops
 generator = createGenerator({
-  $, make, status, ready: passwordReady, show: showScreen, note: (text) => note('gen', text), isBusy: () => busy || nodesHere || Boolean(stopEdit),
-  working: (words) => { if (words) working.set('gen', words); else working.delete('gen'); showFloor(); },
+  $, make, status, ready: passwordReady, show: showScreen, note: (text, bad = false) => { if (bad || !working.has('gen')) { genMade = ''; note('gen', text, { bad }); } else genMade = text; }, isBusy: () => busy || nodesHere || Boolean(stopEdit),
+  working: (words) => { if (words) working.set('gen', words); else { if (genMade) note('gen', genMade); genMade = ''; working.delete('gen'); } showFloor(); },
   edit: (scenes, shape) => editChosen({ scenes, shape }),
   async ask(path, body, headers = {}) {
     const response = await fetch(`api/${path}`, {
@@ -927,7 +939,7 @@ async function editProject(steps) {
       if (step) step.said = text;
     }
     for (const { bot, text } of bad) {
-      note(bot, `Hindi natuloy: ${text}`);
+      note(bot, `Hindi natuloy: ${text}`, { bad: true, task: todo.find((s) => s.bot === bot)?.task });
       const step = office.plan.find((s) => s.bot === bot && !s.done);
       if (step) step.said = `Hindi natuloy: ${text}`;
     }
@@ -982,7 +994,7 @@ $('sendNight').addEventListener('click', async () => {
       chosen.shift();
     }
     status('Naipadala na. Puwede mo nang patayin ang phone. Nasa 24/7 page ang resulta.');
-  } catch (error) { problem = error.message; }
+  } catch (error) { problem = error.message; note('night', `Hindi naipadala: ${problem}`, { bad: true }); }
   working.delete('night');
   stopEdit = null;
   busy = false;
@@ -1114,7 +1126,6 @@ $('add').addEventListener('submit', (e) => {
 });
 
 render();
-renderLog();
 // A post becomes due while the page is open.
 setInterval(() => { if (!document.hidden && !$('queue').contains(document.activeElement)) render(); }, 60000);
 
@@ -1127,6 +1138,10 @@ async function refreshNight() {
   const { step, nodes } = jobs.find((j) => j.status === 'working') || {};
   nightWorks = count('working') > 0 && (nodes ? 'Ginagawa ang Nodes mo sa cloud' : 'Nag-e-edit ng video sa cloud');
   if (!nodesHere) { nodeWork.clear(); if (step) nodeWork.set(BOT_OF[step], `${TYPES[step].name}, sa cloud`); }
+  logbook.cloud(jobs.map(({ id, sent, name, status: state, nodes: graph, step: at, note: why, posted = [], missed = [] }) => ({
+    id, bot: 'night', from: '24/7', at: sent, state: { working: 'now', waiting: 'wait', failed: 'bad' }[state] || 'done',
+    text: [graph ? name.replaceAll('-', ' ') : name, state === 'working' && at && `Ginagawa: ${TYPES[at]?.name || 'Nodes'}`, why && (why === 'walang-boses' ? 'Walang narinig na nagsasalita' : 'Hindi natuloy ang edit'), posted.length && `Na-post sa ${posted.length} app`, missed.length && `Hindi na-post sa ${missed.length} app`].filter(Boolean).join('. '),
+  })));
   waitingNight = count('working', 'waiting') > 0;
   cloud = `${count('waiting', 'working')} nakapila, ${count('done')} tapos na.`;
   renderBots();
@@ -1183,7 +1198,7 @@ async function giveClaude(title) {
     note('posting', `Ipinasa kay Claude ang video para sa ${video.handed}`);
     officeSaid = CLAUDE_SAYS;
     return true;
-  } catch (error) { officeSaid = `Hindi naipasa kay Claude: ${error.message}`; status(error.message, true); return false; } finally {
+  } catch (error) { officeSaid = `Hindi naipasa kay Claude: ${error.message}`; note('posting', officeSaid, { bad: true }); status(error.message, true); return false; } finally {
     handing = false;
     working.delete('posting');
     showFloor();
@@ -1218,7 +1233,7 @@ async function runOffice() {
   const held = [];
   const before = result;
   const had = office.plan.filter((s) => s.done).length;
-  note('manager', `Run bot office: ${names(list)}`);
+  log.say('manager', `Run bot office: ${names(list)}`);
   showFloor();
   try {
     if (!$('screenPlan').hidden && chosen.length) { // an uploaded video first, the steps of the plan work on it
@@ -1260,15 +1275,13 @@ function takeDesks() {
 }
 addEventListener('storage', (e) => { if (e.key === KEY) { takeDesks(); renderBots(); } else if (e.key === 'editor-posts') render(); });
 
-let from = 'Nodes'; // which page is at work
 const embedded = window.parent !== window; // the minimized node page shows the office
 document.body.classList.toggle('embedded', embedded);
 listen({
   now({ type, say, part }) {
     const bot = BOT_OF[type];
     const live = type.startsWith('live-'); // the nine bots of the live editor work side by side
-    from = live ? 'Live editor' : 'Nodes';
-    const text = `${live ? from : TYPES[type].name}: ${say}${part > 0 && !say.includes('%') ? ` ${Math.round(part * 100)}%` : ''}`;
+    const text = `${live ? 'Live editor' : TYPES[type].name}: ${say}${part > 0 && !say.includes('%') ? ` ${Math.round(part * 100)}%` : ''}`;
     if (nodeWork.get(bot) === text) return;
     const next = !nodesHere || !nodeWork.has(bot);
     nodesHere = true;
@@ -1281,16 +1294,14 @@ listen({
     floor.show(BOT_OF[message.type], message.small);
     message.small.close();
   },
-  done({ type, say }) {
+  done({ type }) { // the page at work writes in the log by itself
     takeDesks();
     if (type.startsWith('live-')) { nodeWork.delete(BOT_OF[type]); showFloor(); }
-    note(BOT_OF[type], type.startsWith('live-') ? `Live editor: ${say}` : `Nodes, ${TYPES[type].name}: ${say}`);
   },
-  end({ problem }) {
+  end() {
     takeDesks();
     nodesHere = false;
     nodeWork.clear();
-    if (problem) note('manager', `${from}: ${problem}`);
     showFloor();
   },
 });

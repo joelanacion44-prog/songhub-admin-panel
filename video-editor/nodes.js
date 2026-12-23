@@ -924,6 +924,7 @@ function mark(id, kind, say = '') {
   // The live editor tells the office about its nine bots by itself.
   if (kind === 'now') { if (type !== 'live') teller.work(type, say); showTray(type, say); }
   if (kind === 'done' && type !== 'live') { tellDesk(BOT_OF[type], id, say); teller.done(type, say); }
+  if (kind === 'bad' && type !== 'live') teller.fail(type, say);
   if (kind === 'done') finished.add(id);
   render();
   if (kind !== 'now') return;

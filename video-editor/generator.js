@@ -395,6 +395,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
       console.warn(error);
       if (error.status === 403 && /API key/.test(error.message) && paid()) setKey(mine.plugin, '');
       halt = error.message;
+      note(`Hindi natuloy: ${error.message}`, true);
       status(error.message, true);
     }
     lock?.release().catch(() => {});
@@ -459,6 +460,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
           } else if ([400, 401, 402, 403].includes(error.status) || ++failures >= 6) {
             running = false;
             halt = `${error.message} Nakahinto muna.`;
+            note(`Hindi natuloy: ${error.message}`, true);
             status(error.message, true);
             if (error.status === 403 && /API key/.test(error.message)) setKey(mine.plugin, '');
             break;
@@ -568,6 +570,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
       render();
       if (direct() && !review) run();
     } catch (error) {
+      note(`Hindi natuloy: ${error.message}`, true);
       if (error.status === 403) setKey(plugin, '');
       status(error.message, true);
       showPlugin();
