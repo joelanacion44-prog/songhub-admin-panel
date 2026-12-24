@@ -12,15 +12,33 @@ import { fetchBrand } from './brand.mjs';
 
 const { SITE = 'https://video-caption-editor-fawn.vercel.app', WORKER_PASSWORD: password, LIMIT = '3' } = process.env;
 
+// The protection of the host sometimes stops a computer in the cloud for some minutes, and the internet drops now and then. Neither is an answer of the
+// site, so the worker waits and comes back, and an hour or a finished video is not lost. All waiting of one run together stays under twenty minutes.
+const WAITS = (process.env.WAITS || '30,60,120,180,300,480').split(',').map(Number); // seconds
+const resting = (seconds) => new Promise((resolve) => { setTimeout(resolve, seconds * 1000); });
 async function box(action, values = {}) {
-  const response = await fetch(`${SITE}/api/box`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${password || 'proxy-injected'}` },
-    body: JSON.stringify({ action, ...values }),
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(`Inbox ${action}: ${response.status} ${result.error || ''}`);
-  return result;
+  for (;;) {
+    let problem;
+    try {
+      const response = await fetch(`${SITE}/api/box`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${password || 'proxy-injected'}` },
+        body: JSON.stringify({ action, ...values }),
+      });
+      const result = await response.json().catch(() => null);
+      if (response.ok && result) return result;
+      if (result) throw Object.assign(new Error(`Inbox ${action}: ${response.status} ${result.error || ''}`), { answered: true });
+      problem = response.status === 403 || response.status === 429 ? `pansamantalang hinarang ng proteksyon ng Vercel (${response.status})` : `hindi sumagot nang tama ang site (${response.status})`;
+    } catch (error) {
+      if (error.answered) throw error;
+      problem = `hindi maabot ang site (${error.cause?.code || error.message})`;
+    }
+    if (action === 'at') return {}; // only tells how far it is
+    if (!WAITS.length) throw new Error(`Inbox ${action}: ${problem}. Susubukan ulit sa susunod na oras.`);
+    const seconds = WAITS.shift();
+    console.log(`Naghihintay ng ${seconds} segundo: ${problem}.`);
+    await resting(seconds);
+  }
 }
 
 const run = (args, env) => new Promise((resolve, reject) => {
