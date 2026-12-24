@@ -21,6 +21,7 @@ import { use } from './kit.js';
 import { homeOf, named, offered, timeOfStep, toolSteps, useStep } from './live-order.js';
 import { createTeller } from './live.js';
 import { keepStyle, keptStyles, MOVE_NAMES } from './copystyle.js';
+import { bringReady } from './ready-styles.js';
 import { studyVideo } from './mimic.js';
 import { preset } from './mine.js';
 import { applyBrand, isBranded, readBrand, removeBrand } from './brand.js';
@@ -67,6 +68,7 @@ const PASSWORD = 'editor-password';
 let files = [];
 let saved = false; // go on with the saved project
 let recipe = RECIPES[0];
+bringReady();
 let copied = keptStyles(); // recipes measured from other videos, the newest first
 let backFile = null;
 const hasSaved = store.read('project').then((p) => Boolean(p?.clips?.length), () => false);

@@ -267,7 +267,7 @@ KIT.splice(1, 0, ...KIT_MORE, { name: 'Copy style', bot: 'plan', lane: 'clips', 
 ] });
 KIT.splice(1, 0, ...kitPro(setting, voiceTools));
 // The look of the captions, in twenty designs, each in every colour of the catalogue.
-KIT.splice(KIT.findIndex((g) => g.name === 'Text at tunog'), 0, { name: 'Estilo ng captions', bot: 'caption', lane: 'captions', picture: (ctx, id) => drawSample(ctx, styleOf(`${id}-0`), { words: ['Ganito', 'ang', 'dating'], time: 1.5 }), tools: designs.map(([id, name]) => ({ id, name: `Captions: ${name}`, options: palettes, run: ({ ed }, palette) => {
+KIT.splice(KIT.findIndex((g) => g.name === 'Text at tunog'), 0, { name: 'Estilo ng captions', bot: 'caption', lane: 'captions', picture: (ctx, id) => drawSample(ctx, styleOf(`${id}-0`), { words: ['Ganito', 'ang', 'dating'], time: 1.5 }), tools: designs.filter(([id]) => id !== 'komiks').map(([id, name]) => ({ id, name: `Captions: ${name}`, options: palettes, run: ({ ed }, palette) => {
   if (!ed.captions.length) stop('Gumawa muna ng captions sa tab na Text.');
   ed.chooseStyle(`${id}-${palette}`);
   return { text: `Captions: ${name}, ${palettes.find(([p]) => p === palette)[1]}`, play: Math.max(0, ed.captions[0][0].start - 0.2) };

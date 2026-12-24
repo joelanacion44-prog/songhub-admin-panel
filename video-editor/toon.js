@@ -2,6 +2,7 @@
 import { drawBlocks } from './block.js';
 import { drawCine } from './cine.js';
 import { drawCraft } from './craft.js';
+import { drawKomiks, readyKomiks } from './komiks.js';
 import { drawStick } from './stick.js';
 import { ambienceOf } from './ambience.js';
 import { keyOf } from './art.js';
@@ -40,7 +41,7 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
   const seed = [...story].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
   const stage = planStage(scene, i, count, story, who, seed);
   return {
-    ...stage, style, seed, chosen: set.things || [],
+    ...stage, say, style, seed, chosen: set.things || [],
     things: set.things?.length ? set.things : things, place: set.place || scene.draw?.place ? toOld(stage.at, stage.time) : place, paper: COLORS[(seed + i) % COLORS.length],
     layout: set.layout || (i === count - 1 && count > 1 ? 'finish' : ['side', 'arc', 'hero'][i % 3]),
     camera: /pull|out|away/i.test(motion) ? 'out' : /side|left|right|pan|orbit/i.test(motion) ? 'pan' : 'in',
@@ -52,17 +53,18 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
 }
 
 // The styles somebody can choose, besides flat.
-const STYLES = { block: drawBlocks, craft: drawCraft, stick: drawStick, cine: drawCine };
+const STYLES = { block: drawBlocks, craft: drawCraft, stick: drawStick, cine: drawCine, komiks: drawKomiks };
 
 // Gets the pictures of a scene; before that a scene is drawn without its things.
 export async function readyScene(plan) {
   await prepare(plan);
+  if (plan.style === 'komiks') await readyKomiks(plan);
   if (plan.style && plan.items?.length && !plan.chosen.length) plan.things = plan.items.slice(0, 3).filter(keyOf);
   return plan;
 }
 // The picture of a scene at time t, of so many seconds.
 export function drawToon(ctx, w, h, t, seconds, plan) {
-  if (STYLES[plan.style]) STYLES[plan.style](ctx, w, h, t, clamp(t / seconds), plan.style === 'cine' ? plan : { ...plan, person: plan.who, colors: plan.paper }); else drawStage(ctx, w, h, t, seconds, plan);
+  if (STYLES[plan.style]) STYLES[plan.style](ctx, w, h, t, clamp(t / seconds), ['cine', 'komiks'].includes(plan.style) ? plan : { ...plan, person: plan.who, colors: plan.paper }); else drawStage(ctx, w, h, t, seconds, plan);
 }
 
 // Makes the clip of a scene. onFrame(canvas, part) sees every picture; stopped() ends it early with null.

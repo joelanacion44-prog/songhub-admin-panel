@@ -1,4 +1,4 @@
-// 20 caption designs in 25 colour sets: 500 styles.
+// 21 caption designs in 25 colour sets.
 // active: how the spoken word stands out. enter: how a caption appears. line: a bar behind the text.
 const DESIGNS = [
   { id: 'classic', name: 'Classic', font: 'Archivo', upper: true, outline: 0.2 },
@@ -21,6 +21,7 @@ const DESIGNS = [
   { id: 'sticker', name: 'Sticker', font: 'Titan One', outline: 0.34, outlineColor: 'highlight', text: 'ink', activeText: 'color', enter: 'pop' },
   { id: 'soft', name: 'Bula', font: 'Nunito', line: 'color', text: 'ink', active: 'marker', activeText: 'ink' },
   { id: 'cinema', name: 'Sine', font: 'Playfair Display', glow: 'ink', slant: true, enter: 'fade' },
+  { id: 'komiks', name: 'Komiks na pahilig', font: 'Bangers', upper: true, outline: 0.27, slant: true },
 ];
 
 // name, text, spoken word, dark colour

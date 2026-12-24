@@ -30,6 +30,11 @@ export function cameraKeys(clip, from, captions, kind, f, n = 0) {
   if (kind === 'slow') return [key(0), key(long, { zoom: 1.06 + 0.12 * f })];
   if (kind === 'calm') return n % 2 ? [key(0, { zoom: 1.04 + 0.05 * f }), key(long)] : [key(0), key(long, { zoom: 1.04 + 0.05 * f })];
   const near = 1.08 + 0.2 * f;
+  if (kind === 'shots') { // one picture cut into views, about one and a half seconds each, on the phrases
+    const cuts = [0, ...beatsOf(captions, from, from + long, 1.15).map((at) => at - from)];
+    const views = [{ zoom: 1.02 }, { zoom: 1.16 + 0.16 * f, y: -18 }, { zoom: 1.3 + 0.34 * f, x: n % 2 ? 24 : -24, y: -30 }, { zoom: 1.12 + 0.1 * f, x: n % 2 ? -46 : 46 }];
+    return tidy(cuts.flatMap((at, i) => { const v = views[(i + n) % views.length]; const end = (cuts[i + 1] ?? long + 0.04) - 0.04; return [key(at, v), key(end, { ...v, zoom: v.zoom * 1.055 })]; }));
+  }
   if (kind === 'story') {
     const beats = [0, ...beatsOf(captions, from, from + long, 1.9).map((at) => at - from)];
     const keys = [];
@@ -64,7 +69,7 @@ export function cameraKeys(clip, from, captions, kind, f, n = 0) {
   return tidy(keys);
 }
 // Puts a style on the open project. parts: a set of ids from EDIT_PARTS; strength 0 to 100. Returns what was done, in words.
-export async function applyEdit(ed, id, { parts = new Set(EDIT_PARTS.map(([p]) => p)), strength = 60, tell = () => {}, signal } = {}) {
+export async function applyEdit(ed, id, { parts = new Set(EDIT_PARTS.map(([p]) => p)), strength = 60, drawn = false, tell = () => {}, signal } = {}) { // drawn: the clips are drawn scenes that have their own shots
   const style = EDITS[id];
   if (!style) throw new Error('Pumili ng istilo.');
   const f = clamp(Number(strength) || 0, 0, 100) / 100;
@@ -81,8 +86,8 @@ export async function applyEdit(ed, id, { parts = new Set(EDIT_PARTS.map(([p]) =
   let next = ed.clips;
   if (parts.has('camera')) {
     tell('Inaayos ang kamera');
-    next = next.map((c, i) => ({ ...c, keys: cameraKeys(c, startOf(ed.clips, i), ed.captions, style.camera, f, i) }));
-    did.push('galaw ng kamera');
+    next = next.map((c, i) => ({ ...c, keys: drawn ? [] : cameraKeys(c, startOf(ed.clips, i), ed.captions, style.camera, f, i) }));
+    if (!drawn) did.push('galaw ng kamera');
   }
   if (parts.has('joins')) {
     ed.set({ transition: style.join[0], transitionSeconds: style.join[1] });
