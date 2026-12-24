@@ -43,6 +43,8 @@ import { beatOnTime } from './song.js';
 import * as store from './store.js';
 import { onLive } from './studio.js';
 import { createFlows } from './live-flow.js';
+import { dressNew, openNew, takeNew } from './new-project.js';
+import { openRvs } from './rvs.js';
 import { loadFont, styleOf } from './styles.js';
 import { lengthOf, locate, remap, splitAt, startOf, totalOf } from './timeline.js';
 import { peaksOf, wave } from './wave.js';
@@ -82,6 +84,11 @@ $('resume').addEventListener('click', () => { saved = true; files = []; showPick
 if (location.hash === '#huling') { // from the page of projects
   history.replaceState(null, '', location.pathname);
   hasSaved.then((there) => { if (there) $('resume').click(); });
+}
+let fresh = null; // a project from the window for new ones
+if (location.hash === '#bago') {
+  history.replaceState(null, '', location.pathname);
+  Promise.all([takeNew(), hasSaved]).then(([made]) => { if (!made) return; fresh = made; files = made.files; saved = false; showPicked(); begin('alone'); });
 }
 if (location.hash === '#kuha') { // from the page that records
   history.replaceState(null, '', location.pathname);
@@ -675,7 +682,7 @@ async function letThemWork() {
   yours();
   return problem;
 }
-const AFTER = ['cutLeft', 'cutRight', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'flow', 'toFlow', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
+const AFTER = ['cutLeft', 'cutRight', 'rvs', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'flow', 'toFlow', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
 function yours() { // the project is in the hands of the owner
   running = null;
   ed.live = true;
@@ -714,7 +721,7 @@ async function begin(id, done = () => {}) {
       origin = { clips: ed.clips, captions: ed.captions, texts: ed.texts, sounds: ed.sounds, overlays: ed.overlays };
       renderTimeline();
       if (id === 'go') { const problem = await letThemWork(); await made.saved(); if (!problem && window === parent) await flows.wake('bots'); done(problem); }
-      else { yours(); say('Ikaw ang mag-e-edit. Pindutin ang bahagi sa timeline, tapos hilahin.'); if (!saved && window === parent) await flows.wake('open'); }
+      else { yours(); if (fresh) { await dressNew(ed, fresh); ed.player.seek(fresh.slides ? 1.2 : 0); renderTimeline(); } $('projectName').value = ed.projectName; say(fresh ? `Handa na ang ${fresh.name}.${fresh.slides?.some(([, , t]) => t.length) ? ' Pindutin ang text sa timeline para palitan ang nakasulat.' : ''}` : 'Ikaw ang mag-e-edit. Pindutin ang bahagi sa timeline, tapos hilahin.'); if (!saved && window === parent) await flows.wake('open'); }
       await new Promise(() => {}); // the editor stays open until the page is left
     });
   } catch (error) {
@@ -765,7 +772,10 @@ allProjects().then((all) => {
     return li;
   }));
 }, () => {});
-$('leave').addEventListener('click', () => location.reload());
+$('leave').addEventListener('click', () => openNew('live'));
+$('startNew').addEventListener('click', () => openNew('live'));
+$('projectName').addEventListener('change', () => { if (ed) ed.projectName = $('projectName').value.trim(); });
+$('rvs').addEventListener('click', () => { if (!running && ed) openRvs((way, sound) => busily('RVS: inihahanda', async () => { const watch = setInterval(() => { if (desk.say()) say(desk.say()); }, 300); let done; try { done = await ed.goBackwards(way, sound); } finally { clearInterval(watch); } say(done); listen(); })); });
 
 $('again').addEventListener('click', () => {
   ed.player.pause();
@@ -909,7 +919,7 @@ document.addEventListener('keydown', (e) => {
     if (step && can && MOVES.has(chosen.lane) && chosen.lane !== 'clips') act = () => { place(ed, chosen.lane, chosen.id, 'move', step); choose(chosen.lane, chosen.id); };
     else if (step && can && chosen.lane === 'clips') act = () => { const { i } = spanOf(ed, 'clips', chosen.id); const to = i + Math.sign(step); if (to >= 0 && to < ed.clips.length) { place(ed, 'clips', chosen.id, 'move', 0, to); choose('clips', chosen.id); } };
   } else if (key === ' ') act = e.target.closest('button,a') && !e.target.closest('#time') ? null : () => press('play');
-  else act = { s: () => press('split'), m: () => press('mark'), f: () => press('full'), q: () => press('cutLeft'), w: () => press('cutRight'), k: () => press('keyHere'), n: () => press('snap'), d: double, delete: () => press('remove'), backspace: () => press('remove'), '+': () => zoom(1.6), '=': () => zoom(1.6), '-': () => zoom(1 / 1.6), home: () => ed.player.seek(0), end: () => ed.player.seek(Math.max(0, ed.player.duration - 0.05)) }[key];
+  else act = { s: () => press('split'), m: () => press('mark'), f: () => press('full'), q: () => press('cutLeft'), w: () => press('cutRight'), k: () => press('keyHere'), r: () => press('rvs'), n: () => press('snap'), d: double, delete: () => press('remove'), backspace: () => press('remove'), '+': () => zoom(1.6), '=': () => zoom(1.6), '-': () => zoom(1 / 1.6), home: () => ed.player.seek(0), end: () => ed.player.seek(Math.max(0, ed.player.duration - 0.05)) }[key];
   if (!act) return;
   e.preventDefault();
   act();

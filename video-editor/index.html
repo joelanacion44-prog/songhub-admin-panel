@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="editor.css">
   <link rel="stylesheet" href="kit.css">
+  <link rel="stylesheet" href="new-project.css">
 </head>
 <body>
   <header>
@@ -57,6 +58,7 @@
           <p class="lead">24 na bot ang bahala sa captions, effects, musika, title at thumbnail.</p>
           <div class="ways">
             <button id="pick" class="primary" type="button">Pumili ng mga video o larawan</button>
+            <button id="startNew" type="button">Bagong project</button>
             <button id="resume" type="button" hidden>Ituloy ang huling project</button>
           </div>
         </div>
@@ -111,6 +113,7 @@
         <button id="barTwice" type="button" disabled title="Doblehin ang napili (D)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM16 8V4H4v12h4"/></svg>Doblehin</button>
         <button id="barKey" type="button" title="Keyframe sa linya (K)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l8 8-8 8-8-8z"/></svg>Punto</button>
         <button id="barSnap" type="button" aria-pressed="true" title="Dumidikit ang hinihila (N)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v8a6 6 0 0 0 12 0V4M6 8h3M15 8h3"/></svg>Dikit</button>
+        <button id="barRvs" type="button" title="RVS: pabaliktad o boomerang (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6l-7 6 7 6zM20 6l-7 6 7 6z"/></svg>RVS</button>
         <button id="barAdd" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Magdagdag</button>
         <span class="bar-zoom"><button id="barOut" type="button" aria-label="Paliitin ang timeline">−</button><button id="barFit" type="button">Kasya</button><button id="barIn" type="button" aria-label="Palakihin ang timeline">+</button></span>
       </div>
@@ -135,6 +138,7 @@
               <button id="addClips" type="button">Magdagdag ng clip</button>
               <button data-story type="button">Gumawa gamit ang AI</button>
             </div>
+            <label class="project-name">Pangalan ng project <input id="projectName" type="text" maxlength="60" autocomplete="off" placeholder="Walang pangalan"></label>
           </section>
         </fieldset>
         <section>

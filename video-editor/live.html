@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="live.css">
   <link rel="stylesheet" href="live-look.css">
   <link rel="stylesheet" href="kit.css">
+  <link rel="stylesheet" href="new-project.css">
   <link rel="stylesheet" href="flow.css">
 </head>
 <body class="live">
@@ -20,7 +21,7 @@
     <a class="home" href="./" aria-label="Home"><img class="logo" src="logo.svg" alt="" width="32" height="32"></a>
     <h1>Live editor</h1>
     <span id="saved" role="status" hidden></span>
-    <button id="leave" type="button" hidden>Bagong video</button>
+    <button id="leave" type="button" hidden>Bagong project</button>
     <button id="topExport" class="primary" type="button">Export</button>
     <nav class="quick" aria-label="Pangunahing page"><a href="chat.html">AI chat</a><a href="./#editor">Editor</a><a href="live.html" aria-current="page">Live editor</a><a href="nodes.html">Nodes</a><a href="office.html">Mga bot</a><a href="box.html">24/7</a><a href="photo.html">Photo</a><a href="projects.html">Mga project</a></nav>
     <button class="menu" type="button" popovertarget="site"><span>Live editor</span><span class="all">Iba pa</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
@@ -53,6 +54,7 @@
         <div class="begin-files">
           <p class="drop-say">Hilahin dito ang mga video o larawan</p>
           <button id="pick" class="primary" type="button">Pumili ng video</button>
+          <button id="startNew" type="button">Bagong project</button>
           <button id="resume" type="button" hidden>Ituloy ang huling project</button>
           <a class="button" href="projects.html">Mga project</a>
           <ol id="picked"></ol>
@@ -129,6 +131,7 @@
           <p class="hint wide-only">Hilahin ang file papunta sa timeline, o pindutin para makita ang mga pagpipilian.</p>
           <ul id="mediaList" aria-label="Mga file ng project"></ul>
           <h3>Project</h3>
+          <label class="project-name">Pangalan <input id="projectName" type="text" maxlength="60" autocomplete="off" placeholder="Walang pangalan"></label>
           <dl id="projectFacts"></dl>
         </section>
         <section id="styles" data-in="styles" aria-labelledby="stylesTitle">
@@ -306,6 +309,7 @@
         <button id="double" type="button" disabled>Doblehin</button>
         <button id="pickAll" type="button" title="Piliin lahat" hidden>Lahat</button>
         <button id="many" type="button" aria-pressed="false" title="Pumili ng marami" hidden>Marami</button>
+        <button id="rvs" type="button" title="RVS: pabaliktad o boomerang (R)" hidden>RVS</button>
         <button id="keyHere" type="button" title="Keyframe: punto ng galaw sa linya" hidden>Punto</button>
         <button id="snap" type="button" aria-pressed="true" title="Dumidikit sa ibang bahagi ang hinihila" hidden>Dikit</button>
         <span class="nearer"><button id="zoomOut" type="button" aria-label="Paliitin ang timeline">−</button><button id="zoomFit" type="button">Kasya</button><button id="zoomIn" type="button" aria-label="Palakihin ang timeline">+</button></span>

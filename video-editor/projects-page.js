@@ -1,4 +1,5 @@
 // The page with all projects.
+import { openNew } from './new-project.js';
 import { current, copy, list, load, pack, remove, rename, shelve, unpack } from './projects.js';
 
 const $ = (id) => document.getElementById(id);
@@ -69,6 +70,7 @@ async function show() {
   $('room').textContent = room?.quota && all.length ? `Gamit na storage ng site: ${megas(room.usage)} sa ${megas(room.quota)}.` : '';
 }
 $('find').addEventListener('input', () => { if (shown.length) show(); });
+$('new').addEventListener('click', () => openNew('both'));
 $('import').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', () => {
   const [file] = $('file').files;

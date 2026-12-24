@@ -20,6 +20,8 @@ import { RATE as SFX_RATE, soundName, SOUNDS, synth } from './sfx.js';
 import { CATALOG, designs, FONTS, loadFont, palettes, styleOf } from './styles.js';
 import { checkSteps, fixWords } from './revise.js';
 import { reverseVideo } from './reverse.js';
+import { openRvs } from './rvs.js';
+import { dressNew, openNew, takeNew } from './new-project.js';
 import { addPost, fieldTime, soon } from './schedule.js';
 import { checkPost, PLATFORMS, postFor } from './seo.js';
 import { LAYOUTS, TEMPLATES } from './templates.js';
@@ -94,7 +96,8 @@ function status(message, bad = false) {
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const newId = () => Math.random().toString(36).slice(2, 10);
 const mainClip = () => clips.find((c) => !c.brand) || clips[0]; // not what the brand puts before it
-const baseName = () => (sources.get(mainClip()?.src)?.name || 'video').replace(/\.[^.]+$/, '');
+let projectName = ''; // given by the owner
+const baseName = () => (projectName.replace(/[\\/:*?"<>|]/g, ' ').trim() || sources.get(mainClip()?.src)?.name || 'video').replace(/\.(mp4|mov|webm|m4v|mkv|jpe?g|png|webp)$/i, '');
 
 // Runs a slow task with the controls locked.
 async function working(task) {
@@ -652,26 +655,33 @@ $('freeze').addEventListener('click', () => {
   });
 });
 
-$('reverse').addEventListener('click', () => {
+// A copy of a clip that plays backwards, with a file of its own.
+async function backwardClip(clip, sound, say) {
+  const file = await reverseVideo(sources.get(clip.src).file, clip.in, clip.out, { sound, onProgress: (p) => say(Math.round(p * 100)) });
+  const source = await loadSource(file, `Pabaliktad: ${sources.get(clip.src).name}`, 'video');
+  const src = newId();
+  sources.set(src, source);
+  await keep(`src:${src}`, file);
+  const keys = clip.keys?.map((k) => ({ ...k, t: clip.out - k.t })).reverse();
+  const steady = clip.steady && backwards(clip.steady, clip.out);
+  return { ...clip, ...(steady && { steady }), id: newId(), src, in: 0, out: Math.min(source.duration, clip.out - clip.in), ...(keys && { keys }) };
+}
+// RVS. way: 'one' the clip under the line, 'all' the whole video from its end, 'boomerang' the clip and then back. Returns what was done.
+async function goBackwards(way, sound) {
   player.pause();
   const { index, start } = here();
-  const clip = clips[index];
-  if (clip.out - clip.in > 60) return status('Hanggang 60 segundo lang ang kayang baliktarin. Hatiin muna ang clip.', true);
-  working(async () => {
-    const file = await reverseVideo(sources.get(clip.src).file, clip.in, clip.out, {
-      onProgress: (p) => status(`Binabaliktad ang clip… ${Math.round(p * 100)}%`),
-    });
-    const source = await loadSource(file, `Pabaliktad: ${sources.get(clip.src).name}`, 'video');
-    const src = newId();
-    sources.set(src, source);
-    await keep(`src:${src}`, file);
-    const keys = clip.keys?.map((k) => ({ ...k, t: clip.out - k.t })).reverse();
-    const id = newId();
-    const steady = clip.steady && backwards(clip.steady, clip.out);
-    setClips(replaceClip(index, { ...clip, ...(steady && { steady }), id, src, in: 0, out: Math.min(source.duration, clip.out - clip.in), ...(keys && { keys }) }), start + 0.001, { made: { [id]: { at: start + lengthOf(clip) - 0.001, rate: -1 } } });
-    status('Pabaliktad na ang clip.');
-  });
-});
+  const wanted = way === 'all' ? clips : [clips[index]];
+  if (wanted.some((c) => c.kind !== 'image' && c.out - c.in > 60)) throw new Error('Hanggang 60 segundo lang bawat clip ang kayang baliktarin. Hatiin muna ang mahabang clip.');
+  if (way !== 'all' && wanted[0].kind === 'image') throw new Error('Larawan ang clip na ito, kaya walang babaliktarin. Ilipat ang linya sa isang video.');
+  const made = [];
+  for (const [i, clip] of wanted.entries()) made.push(clip.kind === 'image' ? clip : await backwardClip(clip, sound, (p) => status(`RVS: binabaliktad${wanted.length > 1 ? ` ang clip ${i + 1} sa ${wanted.length}` : ''}… ${p}%`)));
+  if (way === 'all') { setClips(made.reverse(), 0); return 'Pabaliktad na ang buong video.'; }
+  if (way === 'boomerang') { setClips([...clips.slice(0, index + 1), { ...made[0], transition: 'none' }, ...clips.slice(index + 1)], start + 0.001); return 'Boomerang na ang clip: aabante, tapos babalik.'; }
+  setClips(replaceClip(index, made[0]), start + 0.001, { made: { [made[0].id]: { at: start + lengthOf(clips[index]), rate: -clips[index].speed } } });
+  return 'Pabaliktad na ang clip.';
+}
+$('reverse').addEventListener('click', () => working(async () => { status(await goBackwards('one', false)); }));
+$('barRvs').addEventListener('click', () => { if (!busy && clips.length) openRvs((way, sound) => working(async () => { status(await goBackwards(way, sound)); })); });
 $('clipFit').addEventListener('change', () => change({ fit: $('clipFit').value }, player.time));
 for (const id of ['fadeIn', 'fadeOut']) {
   $(id).addEventListener('input', () => {
@@ -1169,6 +1179,7 @@ async function saveNow() {
   if (!clips.length) return;
   await keep('project', {
     ...JSON.parse(snapshot),
+    name: projectName,
     versions,
     sources: [...sources].map(([id, { name, kind }]) => ({ id, name, kind })),
     fields: Object.fromEntries([...FIELDS, ...LEVELS].map((id) => [id, $(id).value])),
@@ -1229,6 +1240,7 @@ $('resume').addEventListener('click', () => working(async () => {
   for (const id of FIELDS) if (id in project.fields) $(id).value = project.fields[id];
   for (const id of LEVELS) setLevel(id, Number(project.fields[id] ?? $(id).value));
   ({ clips, captions, captionsFrom, texts, sounds = [], overlays = [], passed = {}, rig = {}, versions = [] } = project);
+  nameProject(project.name || '');
   applyLevels();
   history = [];
   latest = null;
@@ -1239,15 +1251,21 @@ $('resume').addEventListener('click', () => working(async () => {
   status('Naibalik ang huling project mo.');
 }));
 
-$('fresh').addEventListener('click', async () => {
-  if (!confirm('Magsimula ng bagong project? Itatabi ang kasalukuyan sa Mga project.')) return;
-  player.pause();
-  await saveNow();
-  if (!await makeRoom()) return;
-  await store.erase().catch(() => {});
+function nameProject(name) { projectName = String(name).slice(0, 60); $('projectName').value = projectName; }
+$('projectName').addEventListener('change', () => { projectName = $('projectName').value.trim(); scheduleSave(); });
+$('fresh').addEventListener('click', async () => { player.pause(); await saveNow(); openNew('editor'); });
+$('startNew').addEventListener('click', () => openNew('editor'));
+// A project that was made in the window for new ones; the one that is here goes to the library first.
+async function openMade() {
+  window.history.replaceState(null, '', location.pathname);
+  const made = await takeNew();
+  await lastProject;
+  if (!made || clips.length) return;
   forgetTemplate();
-  location.reload();
-});
+  await addFiles(made.files);
+  if (!clips.length) return; // the reason is on the page
+  await working(async () => { await setupAudio(); await dressNew(window.studio, made); player.seek(made.slides ? 1.2 : 0); history = []; showHistory(); status('Handa na ang bagong project mo.'); });
+}
 
 /* ---------- sound ---------- */
 
@@ -3529,6 +3547,7 @@ async function openDesk() {
     if (!clips.length && (await lastProject)?.clips?.length) $('resume').click();
     return undefined;
   }
+  if (location.hash === '#bago') return openMade();
   if (location.hash === '#larawan') { // from the photo editor
     window.history.replaceState(null, '', location.pathname);
     const photo = await store.read('photoOut').catch(() => null);
@@ -3656,6 +3675,9 @@ window.studio = {
     commitSoon();
   },
   get step() { return latest; },
+  get projectName() { return projectName; },
+  set projectName(name) { nameProject(name); scheduleSave(); },
+  goBackwards,
   chooseStyle, monoOf, makeCaptions, translateUnder, makePlan, makeThumbnail, captionColours, loadPerson, setupAudio, withPictures, setBackdrop,
   findPerson, followPerson, sceneAt, removeMusic, placeShot, watch, hear,
   moveKeys: (clip, name) => moveKeys(clip, MOVES[name]),

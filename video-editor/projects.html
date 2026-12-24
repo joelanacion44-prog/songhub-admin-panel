@@ -10,6 +10,7 @@
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="new-project.css">
 </head>
 <body class="projects">
   <header>
@@ -39,12 +40,12 @@
     <div class="shelf-head">
       <h2>Mga project mo</h2>
       <p>Kusang naitatabi rito ang ine-edit mo kapag nagsimula ka ng bago. Nasa device na ito lang ang mga file.</p>
-      <div class="actions"><a class="button primary" href="./#editor">Bagong project</a><button id="import" type="button">Magbukas ng file ng project</button></div>
+      <div class="actions"><button id="new" class="primary" type="button">Bagong project</button><button id="import" type="button">Magbukas ng file ng project</button></div>
       <input id="file" type="file" accept=".videoproject,application/octet-stream" hidden>
       <p id="note" role="status"></p>
       <label id="findPart" hidden>Hanapin <input id="find" type="search" autocomplete="off"></label>
     </div>
-    <p id="none" hidden>Wala pang project. Maglagay ng video sa Editor para magsimula.</p>
+    <p id="none" hidden>Wala pang project. Pindutin ang Bagong project para magsimula.</p>
     <ul id="list"></ul>
     <p id="room"></p>
   </main>

@@ -37,7 +37,7 @@ async function put(id, parts, { name, thumb, project }) {
     if (key.startsWith('src:') && old?.sizes[key] === sizes[key]) continue; // a video in a project never changes
     await run('files', 'readwrite', (s) => s.put(value, `${id}/${key}`));
   }
-  const entry = { id, name: old?.name || name, thumb: thumb || old?.thumb || '', at: Date.now(), seconds: lengthOf(project), clips: project.clips.length, sizes };
+  const entry = { id, name: project.name || old?.name || name, thumb: thumb || old?.thumb || '', at: Date.now(), seconds: lengthOf(project), clips: project.clips.length, sizes };
   await run('list', 'readwrite', (s) => s.put(entry));
   for (const key of Object.keys(old?.sizes || {})) if (!(key in sizes)) await run('files', 'readwrite', (s) => s.delete(`${id}/${key}`));
   return entry;
@@ -80,12 +80,18 @@ async function partsOf(id) {
 }
 export async function rename(id, name) {
   const entry = await get(id);
-  if (entry && name.trim()) await run('list', 'readwrite', (s) => s.put({ ...entry, name: name.trim().slice(0, 60) }));
+  const next = name.trim().slice(0, 60);
+  if (!entry || !next) return;
+  await run('list', 'readwrite', (s) => s.put({ ...entry, name: next }));
+  const project = await run('files', 'readonly', (s) => s.get(`${id}/project`)); // the project knows its name too
+  if (project) await run('files', 'readwrite', (s) => s.put({ ...project, name: next }, `${id}/project`));
+  if (await store.read('id') === id) { const open_ = await store.read('project'); if (open_) await store.write('project', { ...open_, name: next }); }
 }
 export async function copy(id) {
   const [entry, parts] = [await get(id), await partsOf(id)];
-  const project = parts.find(([key]) => key === 'project')[1];
-  return put(crypto.randomUUID(), parts, { name: `${entry.name.slice(0, 52)} (kopya)`, thumb: entry.thumb, project });
+  const name = `${entry.name.slice(0, 52)} (kopya)`;
+  const project = { ...parts.find(([key]) => key === 'project')[1], name };
+  return put(crypto.randomUUID(), parts.map(([key, value]) => [key, key === 'project' ? project : value]), { name, thumb: entry.thumb, project });
 }
 export async function remove(id) {
   await run('list', 'readwrite', (s) => s.delete(id));

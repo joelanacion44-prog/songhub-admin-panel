@@ -276,7 +276,7 @@ export function createTimebar({ ed, say, open, busy }) {
     else if (e.altKey) return;
     else if (key === ' ') act = e.target.closest('button,a') && !e.target.closest('#laneBox') ? null : () => $('play').click();
     else if (arrow) act = () => { ed.player.pause(); ed.player.seek(Math.min(last(), Math.max(0, ed.player.time + arrow * (e.shiftKey ? 1 : 1 / 30)))); };
-    else act = { s: split, q: () => trim('left'), w: () => trim('right'), d: twice, k: TOOLS.barKey, n: TOOLS.barSnap, delete: drop, backspace: drop, '+': () => zoom(1.6), '=': () => zoom(1.6), '-': () => zoom(1 / 1.6), home: () => ed.player.seek(0), end: () => ed.player.seek(last()) }[key];
+    else act = { s: split, q: () => trim('left'), w: () => trim('right'), d: twice, k: TOOLS.barKey, r: () => $('barRvs').click(), n: TOOLS.barSnap, delete: drop, backspace: drop, '+': () => zoom(1.6), '=': () => zoom(1.6), '-': () => zoom(1 / 1.6), home: () => ed.player.seek(0), end: () => ed.player.seek(last()) }[key];
     if (!act) return;
     e.preventDefault();
     act();
