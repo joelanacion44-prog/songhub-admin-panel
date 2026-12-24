@@ -116,7 +116,7 @@ export async function workOn(bot, task, bench, ask, onSay, signal) {
     const words = `B-roll ${i + 1} sa ${good.length}: ${shot.why}`;
     onSay(words);
     const blob = ((freePictures || payBroll()) && await ask.picture(shot.picture, shape).catch(() => null))
-      || await makeToon(planScene({ say: shot.why, picture: `${shot.picture} ${shot.find}` }, i + 1, good.length + 2), shape, shot.seconds + 0.1, (picture) => onSay(words, picture), () => signal.aborted);
+      || await makeToon(planScene({ say: shot.why, picture: `${shot.picture} ${shot.find}` }, i + 1, good.length + 2), shape, shot.seconds + 0.1, (picture) => onSay(words, picture), () => signal.aborted, true);
     if (!blob) throw Object.assign(new Error('Itinigil ang edit.'), { stopped: true });
     const before = ed.overlays.length;
     ed.placeShot(new Own([blob], `B-roll ${shot.find}`, { type: blob.type || 'video/mp4' }), shot);

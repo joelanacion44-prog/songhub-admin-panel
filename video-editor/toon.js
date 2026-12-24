@@ -2,6 +2,7 @@
 import { drawBlocks } from './block.js';
 import { drawCraft } from './craft.js';
 import { drawStick } from './stick.js';
+import { ambienceOf } from './ambience.js';
 import { keyOf } from './art.js';
 import { drawStage, PLACES as STAGES, planStage, prepare, toOld } from './stage.js';
 import { clamp } from './things.js';
@@ -64,9 +65,14 @@ export function drawToon(ctx, w, h, t, seconds, plan) {
 }
 
 // Makes the clip of a scene. onFrame(canvas, part) sees every picture; stopped() ends it early with null.
-export const makeToon = async (plan, shape, seconds, onFrame, stopped) => { await readyScene(plan); return filmOf((ctx, width, height, time) => drawToon(ctx, width, height, time, seconds, plan), shape, seconds, onFrame, stopped); };
+// quiet: without the sound of the place.
+export const makeToon = async (plan, shape, seconds, onFrame, stopped, quiet = false) => {
+  await readyScene(plan);
+  const sound = quiet ? null : await ambienceOf(plan, seconds).catch((error) => { console.warn('No sound', error); return null; });
+  return filmOf((ctx, width, height, time) => drawToon(ctx, width, height, time, seconds, plan), shape, seconds, onFrame, stopped, sound);
+};
 // Any drawing as a video. draw(ctx, width, height, time) paints one frame.
-export async function filmOf(draw, shape, seconds, onFrame, stopped) {
+export async function filmOf(draw, shape, seconds, onFrame, stopped, sound = null) {
   if (!('VideoEncoder' in window)) throw new Error('Hindi kaya ng browser na ito ang animation. Gamitin ang bagong Brave, Chrome o Edge.');
   const mb = await import('./vendor/mediabunny.js');
   const [width, height] = SIZES[shape];
@@ -78,8 +84,15 @@ export async function filmOf(draw, shape, seconds, onFrame, stopped) {
   const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target });
   const video = new mb.CanvasSource(canvas, { codec: 'avc', bitrate });
   output.addVideoTrack(video, { frameRate: FPS });
+  let voice = null;
+  if (sound) {
+    const kind = { numberOfChannels: 2, sampleRate: sound.sampleRate, bitrate: 128e3 };
+    const codec = await mb.canEncodeAudio('aac', kind) ? 'aac' : await mb.canEncodeAudio('opus', kind) ? 'opus' : '';
+    if (codec) { voice = new mb.AudioBufferSource({ codec, bitrate: kind.bitrate }); output.addAudioTrack(voice); }
+  }
   await output.start();
   try {
+    if (voice) { await voice.add(sound); voice.close(); }
     const frames = Math.round(seconds * FPS);
     for (let i = 0; i < frames; i++) {
       if (stopped()) { await output.cancel(); return null; }

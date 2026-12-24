@@ -133,7 +133,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     $('genKeyName').textContent = $('genKeyMaker').textContent = keyName(plugin);
     $('genKeyPart').hidden = !auto || Boolean(key(plugin));
     $('genKeyChange').hidden = !auto || !key(plugin);
-    for (const id of ['genStyle', 'genWho']) $(id).parentElement.hidden = !here;
+    for (const id of ['genStyle', 'genWho', 'genSounds']) $(id).parentElement.hidden = !here;
     $('genKeep').parentElement.hidden = !auto && !here;
     $('genKeySite').href = site || '#';
     $('genAbout').textContent = here ? 'Iguguhit ng bot ang mga eksena sa device mo. Walang key, walang pila at walang bayad.' : kind === 'image'
@@ -163,6 +163,8 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     showVoice();
   }
   $('genLanguage').addEventListener('change', showVoices);
+  $('genSounds').checked = localStorage.getItem('gen-quiet') !== '1';
+  $('genSounds').addEventListener('change', () => localStorage.setItem('gen-quiet', $('genSounds').checked ? '0' : '1'));
   $('genVoice').addEventListener('change', showVoice);
   // The voice that will read, after asking for what it needs; null when the owner has to do something first.
   async function chosenVoice(to) {
@@ -456,7 +458,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
         if (local()) {
           working(`${verb} ang eksena ${i + 1}`);
           render();
-          video = await makeToon(planScene(scene, i, mine.scenes.length, story, mine.who, mine.style), mine.shape, seconds, onFrame, stopped);
+          video = await makeToon(planScene(scene, i, mine.scenes.length, story, mine.who, mine.style), mine.shape, seconds, onFrame, stopped, mine.quiet);
         } else {
           const lead = scene.like || scene;
           if (!lead.still) {
@@ -663,7 +665,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
       }
       running = false;
       stopWatching();
-      gen = { topic, shape: $('genShape').value, plugin, auto: true, keep: $('genKeep').checked, voice, to, who: $('genWho').value, style: $('genStyle').value, scenes };
+      gen = { topic, shape: $('genShape').value, plugin, auto: true, keep: $('genKeep').checked, quiet: !$('genSounds').checked, voice, to, who: $('genWho').value, style: $('genStyle').value, scenes };
       if (kind === 'image') shareOut(scenes.length, seconds).forEach((lead, i) => { if (lead !== i) scenes[i].like = scenes[lead]; });
       halt = '';
       localStorage.setItem('gen-plugin', plugin);
@@ -757,7 +759,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     }
     const kept = voiceKept(to);
     const voice = (needsGoogle(kept, to === 'tl') && !geminiKey()) || (kept === 'like' && !loadVoice()) || (kept === 'copy' && !(await lookForCopy().catch(() => ({}))).name) ? '' : kept;
-    gen = { topic, shape, plugin: 'toon', auto: false, keep: false, voice, to, who: $('genWho').value, style: $('genStyle').value, scenes };
+    gen = { topic, shape, plugin: 'toon', auto: false, keep: false, quiet: !$('genSounds').checked, voice, to, who: $('genWho').value, style: $('genStyle').value, scenes };
     await save();
     const problem = await complete();
     return { problem, voice };
