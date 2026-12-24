@@ -16,7 +16,7 @@ export function parted(lines, two) {
 export async function speakLines(lines, { voice, second = '', mood = '', language = 'tl' }, { hard = 0, signal, tell = () => {} } = {}) {
   const english = language === 'en';
   // With a mood only "clear and direct" is added: the firmest order has a mood of its own.
-  const manner = [orderFor(mood, english), !english && mood !== 'matigas' && orderOf(mood ? Math.min(hard, 50) : hard)].filter(Boolean).join(english ? ', ' : ', at ');
+  const manner = [orderFor(mood), mood !== 'matigas' && orderOf(mood ? Math.min(hard, 50) : hard)].filter(Boolean).join(', ');
   const parts = parted(lines, second);
   const out = [];
   for (const [who, name] of [[false, voice], [true, second]]) {

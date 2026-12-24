@@ -1057,6 +1057,7 @@ function ttsKeys(node) {
   row.append(hear);
   return [row, make('p', `Libre ang AI Studio pero kaunti lang bawat araw. Isang request ang bawat boses sa isang takbo${node.type === 'tts' && node.values.second ? ', kaya dalawa ito' : ''}. ${node.type === 'tts' && node.values.second ? 'Lagyan ng A: at B: ang simula ng linya para pumili kung sino ang magsasalita.' : ''}`)];
 }
+const READING = 2; // another number makes the voices anew: the first ones could have the order to the voice in them
 async function makeTts(node, signal) {
   const { values } = node;
   const parent = parentOf(graph, node.id);
@@ -1064,7 +1065,7 @@ async function makeTts(node, signal) {
   const given = own ? splitScript(own, 150).map((say) => ({ say, picture: say, motion: '' })) : results[parent.id]?.scenes;
   if (!given?.length) throw new Error('Walang babasahin ang Text to speech. Isulat ang sasabihin, o ikabit ito sa Script.');
   const hard = hardAfter(node);
-  const sign = JSON.stringify([values.voice, values.second, values.mood, values.language, levelOf(hard), given.map((s) => s.say)]);
+  const sign = JSON.stringify([READING, values.voice, values.second, values.mood, values.language, levelOf(hard), given.map((s) => s.say)]);
   if (results[node.id]?.scenes?.every((s) => s.audio) && (results[node.id].sign === sign || sessionStorage.getItem('editor-cloud'))) return mark(node.id, 'done', results[node.id].note);
   mark(node.id, 'now', 'Ginagawa ang boses…');
   const lines = own && values.second ? own.split(/\n+/).map((l) => l.trim()).filter(Boolean) : given.map((s) => s.say); // a conversation goes line by line
@@ -1105,7 +1106,7 @@ async function makeVoices(node, signal) {
   const copies = node.type === 'myvoice';
   // Another sample is another voice. In the cloud there is no sample, only what was made with it.
   const hard = hardAfter(node);
-  const spoken = copies ? ((await sampleNow()) ? `${node.values.how} ${heard().at}` : results[node.id]?.who || node.values.how) : node.values.who;
+  const spoken = copies ? ((await sampleNow()) ? `${node.values.how} ${heard().at}` : results[node.id]?.who || node.values.how) : needsGoogle(node.values.who, true) ? `${node.values.who} b${READING}` : node.values.who;
   const who = levelOf(hard) && spoken !== 'ako' && !sessionStorage.getItem('editor-cloud') ? `${spoken} matigas ${levelOf(hard)}` : results[node.id]?.who?.startsWith(`${spoken} matigas`) && sessionStorage.getItem('editor-cloud') ? results[node.id].who : spoken;
   const { scenes } = results[parentOf(graph, node.id).id];
   const before = results[node.id]?.who === who ? results[node.id].scenes : [];

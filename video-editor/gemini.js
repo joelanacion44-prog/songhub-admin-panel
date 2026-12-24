@@ -1,5 +1,7 @@
 // Free Tagalog voices from Google Gemini, with the owner's own free key. The key stays on this device and goes from the browser straight to Google.
 // Google allows only a few requests a day for free, so all lines of a video go in one request and are cut apart here.
+import { alignLines, cutSpans } from './align.js';
+import { encodeWav } from './captions.js';
 import { TTS_VOICES } from './tts-voices.js';
 
 const KEY = 'gemini-key';
@@ -112,17 +114,36 @@ export async function hearStyle(wav, signal) {
 
 /* ---------- speaking ---------- */
 
+// What was really said, word by word, by the free ear of the site (Groq Whisper). Null when nobody can listen now.
+async function hearWords(sound, rate, english, signal) {
+  let password = '';
+  try { password = sessionStorage.getItem('editor-password') || ''; } catch { /* no storage */ }
+  const seconds = sound.length / rate;
+  const to = seconds < 120 ? 16000 : 8000;
+  if (!password || seconds > 240) return null;
+  const small = Float32Array.from({ length: Math.floor(seconds * to) }, (_, i) => { const at = (i * rate) / to; const k = Math.floor(at); return sound[k] + ((sound[k + 1] ?? sound[k]) - sound[k]) * (at - k); });
+  try {
+    const response = await fetch(`/api/transcribe?language=${english ? 'en' : 'tl'}`, { method: 'POST', signal, headers: { 'content-type': 'audio/wav', 'x-editor-password': encodeURIComponent(password) }, body: encodeWav(small, to) });
+    if (!response.ok) return null;
+    const { words } = await response.json();
+    return words?.length ? words : null;
+  } catch (error) { if (error.name === 'AbortError') throw error; console.warn(error); return null; }
+}
+
 const bytesOf = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-// manner: how to read it, in Filipino words (delivery.js). voice: a name of GEMINI_VOICES, or the measured voice of the owner { pitch, google, style }. Reads the lines and gives { rate, parts: Float32Array[] }, one part for each line.
+// manner: how to read it, in English words (delivery.js, tts-voices.js). voice: a name of GEMINI_VOICES, or the measured voice of the owner { pitch, google, style }. Reads the lines and gives { rate, parts: Float32Array[] }, one part for each line.
 export async function speakTagalog(lines, voice, signal, again = true, manner = '', english = false) {
   const key = geminiKey();
   if (!key) throw new Error('Ilagay muna ang libreng Google key.');
   const models = await speakersOf(key, signal);
   const own = typeof voice === 'object' ? voice : null;
   const name = own ? own.google || (own.pitch < 165 ? 'Orus' : 'Leda') : GEMINI_VOICES[voice] || 'Kore';
-  const text = english ? `Read this aloud in natural English${manner ? ` as ${manner}` : ', as if telling a story to a friend'}. Rest for two seconds between the paragraphs. Read only the paragraphs, nothing else:\n\n${lines.join('\n\n')}` : `Basahin nang natural sa wikang Filipino, ${own?.style ? `sa ganitong paraan ng pagsasalita: ${own.style.replace(/[.\s]+$/, '')}${manner && `, pero ${manner}`}.` : manner ? `sa boses ng narrator na ${manner}.` : 'parang nagkukuwento sa isang kaibigan.'} Huminto nang dalawang segundo sa pagitan ng mga talata. Basahin lang ang mga talata, wala nang iba:\n\n${lines.join('\n\n')}`;
+  // Short, in English, and with a clear mark where the script begins: a longer order in Filipino was sometimes read aloud.
+  const how = [own?.style?.replace(/[.\s]+$/, ''), manner].filter(Boolean).join('; ') || 'natural, as if telling a story to a friend';
+  const text = `Synthesize speech in ${english ? 'English' : 'Filipino (Tagalog)'}. Voice: ${how}. Pause between paragraphs. Speak only the transcript.\n\n### TRANSCRIPT\n${lines.join('\n\n')}`;
   const body = { contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: name } } } } };
   let busy = null;
+  let unsure = false;
   for (const model of models.slice(0, 5)) { // each model has its own free share
     let answer;
     try { answer = await google(`models/${model}:generateContent`, key, body, signal); } catch (error) {
@@ -139,8 +160,15 @@ export async function speakTagalog(lines, voice, signal, again = true, manner = 
       sound = (await context.decodeAudioData(bytes.buffer)).getChannelData(0);
       ({ sampleRate: rate } = context);
     }
-    return { rate, parts: cutLines(sound, rate, lines.map((l) => l.length + 6)).map(([a, b]) => sound.slice(a, b)) };
+    const words = await hearWords(sound, rate, english, signal);
+    const spans = words && alignLines(words, lines);
+    if (spans) { if (spans.lead > 1) console.warn(`${spans.lead} words before the script were left out`); return { rate, parts: cutSpans(sound, rate, spans) }; }
+    const plainly = { rate, parts: cutLines(sound, rate, lines.map((l) => l.length + 6)).map(([a, b]) => sound.slice(a, b)) };
+    if (!words) return plainly; // nobody could listen to it: cut by the rests
+    if (words.length <= lines.join(' ').split(/\s+/).length * 1.35) return plainly; // only heard badly: there are not more words than in the script
+    unsure = true; // something else was said; another model may do better
   }
+  if (unsure) throw new Error('Hindi tama ang nabasa ng Google. Pindutin ulit, o paikliin ang script.');
   if (again && busy?.soon > 0 && busy.soon <= 65) {
     await new Promise((resolve) => { setTimeout(resolve, busy.soon * 1000 + 1000); });
     signal?.throwIfAborted();

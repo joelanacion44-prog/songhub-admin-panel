@@ -13,7 +13,7 @@ export const mannerOf = (given = {}) => ({ speed: clamp(given.speed, SPEED, 100)
 // 0, 1 or 2: another reading is only asked for when the difference is large, because the free AI voices have a share a day.
 export const levelOf = (hard) => (hard >= 55 ? 2 : hard >= 25 ? 1 : 0);
 export const tagOf = (hard) => ['', '[firm]', '[firm and serious]'][levelOf(hard)]; // for the English voice; it does not read this aloud
-export const orderOf = (hard) => ['', 'madiin at diretso', 'matigas, seryoso at diretso, madiin ang bawat salita, halos pantay ang tono, maiikli ang hinto at walang lambing'][levelOf(hard)]; // for the Tagalog voice
+export const orderOf = (hard) => ['', 'clear and direct', 'firm, serious and direct, every word stressed, an almost even tone and very short rests'][levelOf(hard)]; // for the voices of Google
 
 // Quiet stretches inside the words, made shorter. hard 0 to 1.
 export function tighten(samples, rate, hard) {
