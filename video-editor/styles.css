@@ -147,9 +147,9 @@ dialog::backdrop { background:rgba(8,7,9,.75); }
   --i-check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.500l5 5L20 6.500'/%3E%3C/svg%3E");
 }
 .site a::before,.quick a::before { content:''; }
-:is(#pick,#open,#allPick,#pickVideo,#copy,.start-file,#run,#go,#allGo,#editNow,#deskRun,#runFlow,#genStart,#guideDo,#export,#getVideo,#phoneView,#phoneDone,.phone-key,#revise,#autoEdit,#narrateWrite,#writeStory,#tellAll,#transcribe,#readMake,#resume,#again.resume,#shoot,#approveCaptions,#checkAll,.button[href="projects.html"],.actions #closeKeep,.button[href="./#editor"],#add.tray,#more,.to-video,.to-camera,.to-script,#fresh)::before { content:''; display:inline-block; width:1.25em; height:1.25em; margin:-.2em .5em -.05em 0; vertical-align:-.18em; background:currentColor; mask:var(--i) 50%/contain no-repeat; }
+:is(#pick,#open,#allPick,#pickVideo,#copy,.start-file,#run,#go,#allGo,#editNow,#deskRun,#runFlow,#genStart,#export,#getVideo,#phoneView,#phoneDone,.phone-key,#revise,#autoEdit,#narrateWrite,#writeStory,#tellAll,#transcribe,#readMake,#resume,#again.resume,#shoot,#approveCaptions,#checkAll,.button[href="projects.html"],.actions #closeKeep,.button[href="./#editor"],#add.tray,#more,.to-video,.to-camera,.to-script,#fresh)::before { content:''; display:inline-block; width:1.25em; height:1.25em; margin:-.2em .5em -.05em 0; vertical-align:-.18em; background:currentColor; mask:var(--i) 50%/contain no-repeat; }
 :is(#pick,#open,#allPick,#pickVideo,#copy,.start-file) { --i:var(--i-up); }
-:is(#run,#go,#allGo,#editNow,#deskRun,#runFlow,#genStart,#guideDo,.to-video) { --i:var(--i-play); }
+:is(#run,#go,#allGo,#editNow,#deskRun,#runFlow,#genStart,.to-video) { --i:var(--i-play); }
 :is(#export,#getVideo) { --i:var(--i-down); }
 :is(#phoneView,#phoneDone,.phone-key) { --i:var(--i-phone); }
 :is(#revise,#autoEdit,#narrateWrite,#writeStory,#tellAll,.to-script) { --i:var(--i-spark); }
@@ -566,14 +566,7 @@ body.nodes { height:100dvh; overflow:hidden; display:flex; flex-direction:column
 #hint { position:absolute; left:50%; top:12px; width:max-content; max-width:calc(100% - 24px); margin:0; padding:8px 14px; transform:translateX(-50%); border-radius:12px; background:var(--text); color:var(--ink); font-weight:600; pointer-events:none; }
 .node .sample { display:block; width:100%; height:auto; margin:0 0 10px; border-radius:10px; } .node .sample[hidden] { display:none; }
 .zoom { position:absolute; right:12px; bottom:12px; display:flex; gap:6px; }
-#guide { position:absolute; left:12px; bottom:12px; z-index:2; display:flex; align-items:flex-end; gap:10px; max-width:min(560px,calc(100% - 250px)); cursor:auto; touch-action:auto; pointer-events:none; }
-#guide > * { pointer-events:auto; } #guideOpen { flex:none; width:64px; height:64px; padding:6px 6px 0; border-radius:18px; background:var(--lift); overflow:hidden; } #guideOpen .bot { width:100%; }
-#guideBox { padding:14px 16px; border-radius:18px 18px 18px 4px; background:var(--text); color:var(--ink); box-shadow:0 12px 32px rgba(0,0,0,.45); }
-#guideBox p { margin:0; } #guideText { font-size:17px; font-weight:600; line-height:1.4; } #guideBox .actions { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 0; } #guideBox button:not(.primary) { --edge:#ab9c80; --shine:#ffffff80; background:#dccfb9; color:var(--ink); }
-#guideNote:not([hidden]) { margin-top:10px; font-size:14px; line-height:1.4; color:#46505c; }
-.node.told { box-shadow:0 0 0 3px var(--sun),0 14px 34px rgba(0,0,0,.5); } #run.told { box-shadow:0 0 0 3px var(--deep),0 0 0 6px var(--sun); }
 .port.point::before { background:var(--sun); box-shadow:0 0 0 3px var(--deep),0 0 0 6px var(--sun); animation:point .8s ease-in-out infinite alternate; } @keyframes point { to { transform:scale(1.45); } }
-@media (max-width:700px) { #guide { right:12px; bottom:68px; max-width:none; } #guideOpen { width:52px; height:52px; border-radius:14px; } #guideBox { flex:1; padding:10px 12px; } #guideText { font-size:15px; } #guideBox button { min-height:44px; padding-inline:10px; font-size:14px; } }
 #kinds { display:grid; gap:8px; margin-bottom:16px; } #kinds h3 { margin:8px 0 0; font-size:15px; color:var(--muted); }
 #kinds button { display:grid; grid-template-columns:32px 1fr; gap:0 12px; align-items:center; padding:10px 14px; border-radius:12px; text-align:left; } #kinds .glyph { grid-row:span 2; } #kinds small { color:var(--muted); font-weight:400; font-size:14px; }
 #addDialog { max-height:88dvh; overflow-y:auto; }

@@ -1,0 +1,80 @@
+// Automations: graphs of the node page that the cloud makes again and again, at the days and hours that the owner chose.
+import { get, put } from '@vercel/blob';
+import { isReady, readGraph, TYPES } from '../graph.js';
+import { trends } from './_trend.js';
+
+const FILE = 'settings/auto.json';
+const HOUR = 3600e3;
+const MANILA = 8 * HOUR; // the hours are those of the Philippines, which has no summer time
+const DAY = 24 * HOUR;
+export const MOST = 8;
+const line = (value, most) => (typeof value === 'string' ? value.trim().slice(0, most) : '');
+const numbers = (list, below) => [...new Set((Array.isArray(list) ? list : []).filter((n) => Number.isInteger(n) && n >= 0 && n < below))].sort((a, b) => a - b);
+
+// Everything is checked, because it comes from a page. Returns null when there is no graph.
+export function readAuto(given) {
+  const a = given && typeof given === 'object' ? given : {};
+  const graph = readGraph(a.graph);
+  if (!graph || !/^[a-z0-9]{8}$/.test(a.id)) return null;
+  return {
+    id: a.id, name: line(a.name, 60) || 'Automation', on: a.on === true, days: numbers(a.days, 7), hours: numbers(a.hours, 24).slice(0, 4),
+    topics: (Array.isArray(a.topics) ? a.topics : []).map((t) => line(t, 400)).filter(Boolean).slice(0, 50), again: a.again === true,
+    at: Math.max(0, Math.floor(Number(a.at)) || 0), last: Number(a.last) || 0, made: Math.max(0, Math.floor(Number(a.made)) || 0), lastTopic: line(a.lastTopic, 120), note: line(a.note, 200), graph,
+  };
+}
+// Why it cannot run by itself, in words; empty when it can.
+export function autoProblem(auto) {
+  const ready = auto.graph.nodes.filter((n) => isReady(auto.graph, n));
+  const has = (type) => ready.some((n) => n.type === type);
+  if (!auto.days.length || !auto.hours.length) return 'Pumili ng araw at oras.';
+  if (has('files')) return 'Hindi puwede ang Video ko sa automation, dahil walang pipili ng video. Gamitin ang Ideya o Trend research.';
+  if (!has('idea') && !has('trend')) return 'Kailangan ng Ideya o Trend research sa simula.';
+  if (has('idea') && !auto.topics.length) return 'Maglagay ng kahit isang paksa.';
+  if (has('myvoice') || ready.some((n) => n.type === 'voice' && n.values.who === 'ako')) return 'Hindi ka makakapag-record sa automation. Pumili ng boses ng AI, o alisin ang node ng boses.';
+  if (!has('export')) return 'Kailangan ng Export para may lumabas na video.';
+  return '';
+}
+export async function loadAutos() {
+  const found = await get(FILE, { access: 'private', useCache: false });
+  const saved = found?.stream ? await new Response(found.stream).json().catch(() => null) : null;
+  return (Array.isArray(saved?.list) ? saved.list : []).map(readAuto).filter(Boolean).slice(0, MOST);
+}
+export const saveAutos = (list) => put(FILE, JSON.stringify({ list }), { access: 'private', allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 60 });
+
+// The times it has to run, from the days before now to the week after, in milliseconds.
+function slots(auto, now) {
+  const today = Math.floor((now + MANILA) / DAY);
+  const out = [];
+  for (let d = today - 1; d <= today + 7; d++) if (auto.days.includes((d + 4) % 7)) for (const h of auto.hours) out.push(d * DAY + h * HOUR - MANILA); // day 0 was a Thursday
+  return out;
+}
+export const nextRun = (auto, now = Date.now()) => (auto.on ? slots(auto, now).find((t) => t > now) || 0 : 0);
+// The worker looks once an hour. A time that was missed for longer than three hours is left out, so nothing comes at a strange hour.
+export const isDueNow = (auto, now = Date.now()) => auto.on && slots(auto, now).some((t) => t <= now && now - t < 3 * HOUR && t > auto.last);
+
+// Makes the graph for the next video: { topic, graph, auto } with the automation as it is after it, or { note, auto } with the reason when there is none.
+export async function nextOfAuto(request, auto) {
+  const why = autoProblem(auto);
+  if (why) return { note: why, auto: { ...auto, note: why } };
+  const graph = structuredClone(auto.graph);
+  const ready = graph.nodes.filter((n) => isReady(graph, n));
+  const trend = ready.find((n) => n.type === 'trend');
+  let topic = '';
+  let { at } = auto;
+  if (trend) {
+    const { ideas, error } = await trends(request, trend.values);
+    if (!ideas) { const note = (await error.json()).error; return { note, auto: { ...auto, note } }; }
+    topic = (ideas.find((i) => i.topic.slice(0, 120) !== auto.lastTopic) || ideas[0]).topic;
+    for (const n of ready) if (n.type === 'trend') Object.assign(n, { type: 'idea', values: { topic: topic.slice(0, 500) } }); // the cloud gets the idea, not the question
+  } else {
+    if (at >= auto.topics.length) {
+      if (!auto.again) { const note = 'Ubos na ang mga paksa. Magdagdag ng bago.'; return { note, auto: { ...auto, note } }; }
+      at = 0;
+    }
+    topic = auto.topics[at];
+    at += 1;
+    for (const n of ready) if (n.type === 'idea') n.values.topic = topic;
+  }
+  return { topic, graph, auto: { ...auto, at, last: Date.now(), made: auto.made + 1, lastTopic: topic.slice(0, 120), note: '' } };
+}
+export const shown = (auto) => ({ ...auto, next: nextRun(auto), alone: auto.graph.nodes.filter((n) => TYPES[n.type].posts && n.values.when === 'now').map((n) => TYPES[n.type].name) });

@@ -1,11 +1,14 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
 import { toSrt } from './captions.js';
 import { ancestors, arrange, CHECK, childrenOf, connect, EXAMPLES, filmNode, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, parentOf, planAll, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, wholeOffice } from './graph.js';
-import { nextStep, pickVoice, tourOf, wireAll, wireIn } from './guide.js';
+import { flowProblem, loadFlows, parseFlow } from './flow.js';
+import { nameOfStep, runFlow } from './flow-run.js';
+import { wireAll, wireIn } from './guide.js';
 import './crew.js';
 import { icon } from './icons.js';
 import { secondsFor } from './generator.js';
 import { robot } from './crew.js';
+import { bareOf } from './kit-panel.js';
 import { fitTo } from './kit-pro.js';
 import { BOT_OF, createTeller } from './live.js';
 import { postFor } from './seo.js';
@@ -311,6 +314,23 @@ function logoField(node, name, label) {
   } else box.append(pick, input);
   return box;
 }
+// The owner's own node: made in the Live editor, chosen here. The steps come along, so that the cloud can do them too.
+function flowField(node, name, label) {
+  const made = loadFlows();
+  const now = parseFlow(node.values[name]);
+  const box = make('label', label);
+  const field = Object.assign(make('select'), { disabled: Boolean(stop) });
+  field.append(new Option('Pumili', ''), ...made.map((f) => new Option(f.name, f.id)), ...(now && !made.some((f) => f.id === now.id) ? [new Option(now.name, now.id)] : []));
+  field.value = now?.id || '';
+  field.dataset.field = name;
+  field.addEventListener('change', () => { remember(); const next = made.find((f) => f.id === field.value) || (field.value && now); node.values[name] = next ? JSON.stringify(next) : ''; states.delete(node.id); saveGraph(); render(); });
+  box.append(field);
+  const fresh = now && made.find((f) => f.id === now.id);
+  if (fresh && !stop && JSON.stringify(fresh) !== node.values[name] && !flowProblem(fresh)) { node.values[name] = JSON.stringify(fresh); saveGraph(); } // it was changed in the Live editor
+  const list = make('ol', '', 'flow-steps');
+  list.append(...(parseFlow(node.values[name])?.steps || []).map((s) => make('li', nameOfStep(s))));
+  return [box, ...(list.childElementCount ? [list] : []), Object.assign(make('a', made.length ? 'Baguhin o gumawa ng bago' : 'Gumawa sa Live editor', 'button'), { href: 'live.html' })];
+}
 const arrived = new Set(); // nodes that were added just now
 const finished = new Set(); // nodes that got ready just now
 // What goes along the wires, in words.
@@ -372,6 +392,7 @@ function cardFor(node) {
   for (const [name, label, kind] of type.fields) {
     if (poster && name === 'when') continue;
     if (kind === 'image') { inside.append(logoField(node, name, label)); continue; }
+    if (kind === 'flow') { inside.append(...flowField(node, name, label)); continue; }
     const field = make(kind === 'text' ? 'textarea' : 'select');
     if (kind === 'text') field.maxLength = name === 'name' ? 40 : name === 'caption' ? 2000 : name === 'niche' ? 200 : 500; else field.append(...kind.map(([value, text]) => new Option(text, value)));
     field.value = node.values[name];
@@ -379,7 +400,7 @@ function cardFor(node) {
     field.dataset.field = name;
     field.addEventListener('focus', () => { field.before_ = JSON.stringify(graph); });
     field.addEventListener('input', () => { node.values[name] = field.value; saveGraph(); });
-    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } if (node.type === 'toon') inside.querySelector('.sample').replaceWith(sample(node)); if (node.type === 'myvoice') render(); renderGuide(); });
+    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } if (node.type === 'toon') inside.querySelector('.sample').replaceWith(sample(node)); if (node.type === 'myvoice') render(); });
     const box = make('label', label);
     box.append(field);
     inside.append(box);
@@ -453,11 +474,10 @@ function render() {
   drawWires();
   $('run').textContent = stop ? 'Itigil' : 'Simulan';
   for (const id of ['add', 'tidy', 'example', 'whole']) $(id).disabled = Boolean(stop);
-  $('cloud').hidden = $('goOffice').hidden = Boolean(stop);
+  $('auto').hidden = $('cloud').hidden = $('goOffice').hidden = Boolean(stop);
   $('mini').hidden = !stop;
   $('fold').textContent = graph.nodes.every((x) => x.small) ? 'Ibuka lahat' : 'Liitan lahat';
   $('undo').disabled = Boolean(stop) || !past.length;
-  renderGuide();
 }
 const wires = $('wires');
 function changed() { held = ''; $('hint').hidden = true; saveGraph(); render(); }
@@ -476,121 +496,6 @@ function join(from, to) {
   states.delete(to);
   changed();
 }
-
-/* ---------- the guide: says and shows what comes next ---------- */
-
-const VOICE = 'editor-guide-voice';
-const HIDDEN = 'editor-guide-hidden';
-const speech = window.speechSynthesis;
-const remembered = (key) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
-const noteDown = (key, on) => { try { localStorage.setItem(key, on ? '1' : '0'); } catch { /* only for this visit */ } };
-let talks = remembered(VOICE);
-let step = null;
-let tour = null; // { list, at } while the nodes are explained one by one
-let lastSaid = '';
-function sayAloud(text, done) {
-  if (!speech || !talks) return false;
-  const voice = pickVoice(speech.getVoices());
-  if (!voice) return false;
-  speech.cancel();
-  // Abbreviations are read wrongly by the voices of phones and computers.
-  const words = new SpeechSynthesisUtterance(text.replace(/2D/g, 'tu di').replace(/\bAI\b/g, 'ey ay'));
-  Object.assign(words, { voice, lang: voice.lang, rate: 0.95 });
-  if (done) words.onend = done;
-  speech.speak(words);
-  return true;
-}
-function voiceNote() {
-  const voice = speech && pickVoice(speech.getVoices());
-  const filipino = voice && /^(fil|tl)/i.test(voice.lang);
-  $('guideNote').hidden = !talks || filipino;
-  $('guideNote').textContent = voice ? 'Walang Filipino na boses ang device na ito, kaya iba ang punto ng nagsasalita. Sa computer, may Filipino na boses ang Microsoft Edge.' : 'Walang boses na magagamit sa browser na ito. Basahin na lang ang gabay.';
-}
-function showGuide(text, ids = []) {
-  $('guideText').textContent = text;
-  for (const card of $('world').querySelectorAll('.node')) card.classList.toggle('told', ids.includes(card.dataset.id));
-}
-function renderGuide() {
-  const working = stop && [...states].find(([, s]) => s.kind === 'now')?.[0];
-  if (stop) step = { text: working ? `Ginagawa na ang ${TYPES[nodeOf(graph, working).type].name}. Iwanang bukas ang page.` : 'Sinisimulan na.', id: working };
-  else step = nextStep(graph, (id) => Boolean(files.get(id)?.length), graph.wide);
-  $('guideTour').disabled = Boolean(stop);
-  if (tour) return;
-  $('guideDo').hidden = !step.act;
-  $('run').classList.toggle('told', Boolean(step.ready));
-  showGuide(step.text, [step.id, step.from]);
-  for (const [id, side] of [[step.from, 'out'], [step.act === 'wire' && step.id, 'in']]) if (id) cardOf(id)?.querySelector(`.port.${side}`)?.classList.add('point');
-  // Not before the first tap or key: browsers do not let a page talk by itself.
-  if (step.text !== lastSaid && navigator.userActivation?.hasBeenActive !== false) { lastSaid = step.text; sayAloud(step.text); }
-}
-function endTour() {
-  if (!tour) return;
-  clearTimeout(tour.timer);
-  tour = null;
-  speech?.cancel();
-  $('guideTour').textContent = 'Ipaliwanag';
-  lastSaid = step.text;
-  renderGuide();
-}
-function explain() {
-  if (!tour) return;
-  const now = tour.list[tour.at++];
-  if (!now) { endTour(); return; }
-  if (nodeOf(graph, now.id)) { showGuide(now.text, [now.id]); goTo(now.id); }
-  const mine = tour;
-  const next = () => { if (tour === mine) { clearTimeout(mine.timer); mine.timer = setTimeout(explain, 500); } };
-  // Some voices never tell that they are finished, so there is a longest time too.
-  mine.timer = setTimeout(explain, sayAloud(now.text, next) ? 4000 + now.text.length * 130 : 1800 + now.text.length * 55);
-}
-$('guideTour').addEventListener('click', () => {
-  if (tour) { endTour(); return; }
-  const list = tourOf(graph);
-  if (!list.length) return;
-  $('guideDo').hidden = true;
-  $('guideTour').textContent = 'Itigil';
-  tour = { list, at: 0 };
-  explain();
-});
-function showVoice() {
-  $('guideVoice').setAttribute('aria-pressed', String(talks));
-  $('guideVoice').textContent = talks ? 'Boses: bukas' : 'Boses: patay';
-  voiceNote();
-}
-$('guideVoice').addEventListener('click', () => {
-  talks = !talks;
-  noteDown(VOICE, talks);
-  if (talks) sayAloud($('guideText').textContent); else speech?.cancel();
-  showVoice();
-});
-speech?.addEventListener?.('voiceschanged', voiceNote); // the list comes later than the page
-function openGuide(open) {
-  $('guideOpen').setAttribute('aria-expanded', String(open));
-  $('guideBox').hidden = !open;
-  noteDown(HIDDEN, !open);
-}
-$('guideOpen').addEventListener('click', () => openGuide($('guideBox').hidden));
-$('guideDo').addEventListener('click', () => {
-  if (!free() || !step?.act) return;
-  remember();
-  let id = step.id;
-  if (step.act.startsWith('add:')) {
-    id = newId();
-    graph.nodes.push(applyMine(newNode(id, step.act.slice(4))));
-    arrived.add(id);
-    if (TYPES[step.act.slice(4)].takes) wireIn(graph, id);
-  }
-  const made = wireAll(graph);
-  states.clear();
-  held = '';
-  tidy();
-  goTo(id);
-  if (made.length > 1) status(`${made.length} node ang ikinabit ko. Puwede itong i-undo.`);
-});
-$('guide').addEventListener('pointerdown', (e) => e.stopPropagation());
-$('guide').addEventListener('wheel', (e) => e.stopPropagation());
-addEventListener('pagehide', () => speech?.cancel());
-showVoice();
-openGuide(!remembered(HIDDEN));
 
 /* ---------- fingers and mouse ---------- */
 
@@ -1327,6 +1232,21 @@ async function quickEdit(node, bench) {
     return mark(node.id, 'done', say);
   } catch (error) { return mark(node.id, 'skip', error.message); } // the video is short enough, or a voice over is on it
 }
+// The steps of the owner's own node, on the editor that is out of sight.
+async function ownSteps(node, bench, signal) {
+  const { ed } = bench;
+  const page = ed.canvas.ownerDocument;
+  const $$ = (id) => page.getElementById(id);
+  const press = async (id) => { bench.fresh(); ed.player.pause(); $$(id).click(); await bench.until(() => !page.querySelector('.tools').disabled && $$('status').textContent !== ''); return $$('status').textContent.replace(/ (Puwede|Mababawi) .*/, ''); };
+  const desk = { $: $$, fresh: bench.fresh, say: () => $$('status').textContent, press, async sticker(emoji) { $$('ownSticker').value = emoji; await press('addSticker'); } };
+  const flow = parseFlow(node.values.flow);
+  const render = (media, time, clip, short) => bareOf(ed, media, time, clip, short);
+  const { did, missed, stopped } = await runFlow(ed, flow, { desk, render, signal, study: () => { throw new Error('Sa Live editor lang ito gumagana.'); }, captions: () => bench.captions(), onStep: (i, state) => { if (state === 'now') showWork(node.id, `${i + 1} sa ${flow.steps.length}: ${nameOfStep(flow.steps[i])}`, ed.canvas); } });
+  bench.fresh(); // a step that did not work must not stop the nodes after this one
+  await bench.saved();
+  if (!did.length && missed.length) return mark(node.id, 'bad', missed.join('; '));
+  return mark(node.id, 'done', `${flow.name}: ${did.length} nagawa${missed.length ? `. Hindi natuloy: ${missed.join('; ')}` : ''}${stopped ? '. Itinigil ng Kung' : ''}`);
+}
 // What a bot can do after the video is there. What is not set up yet is only left out: the video is finished anyway.
 const AFTER = {
   schedule(node) {
@@ -1462,6 +1382,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         if (['broll', 'sfx'].includes(node.type)) return deskWork(node, bench, signal);
         if (WRITES.includes(node.type)) return writeFor(node, bench, signal);
         if (['colour', 'fit'].includes(node.type)) return quickEdit(node, bench);
+        if (node.type === 'custom') return ownSteps(node, bench, signal);
         const looked = node.type === 'export' && graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node) && await lookOver(bench, silent, (say) => showWork(node.id, say));
         let out;
         try { out = await (node.type === 'revise' ? patient(node, signal, () => { bench.fresh(); return bench.revise(node.values); }, (ms) => { bench.fresh(); const end = Date.now() + ms; return bench.until(() => Date.now() > end); }) : node.type === 'thumb' && node.values.how !== 'frame' ? coverOf(node, bench, signal) : bench[node.type](node.values)); } catch (error) {
@@ -1556,7 +1477,6 @@ const cloudFiles = () => graph.nodes.filter((n) => n.type === 'files' && isReady
 $('cloud').addEventListener('click', openCloud);
 function openCloud() {
   if (!free()) return;
-  endTour();
   const ready = graph.nodes.filter((n) => isReady(graph, n));
   const exports = ready.filter((n) => n.type === 'export').length;
   const why = whyNot(ready) || (!exports ? 'Maglagay ng Export para may video na babalik mula sa 24/7.' : exports > 3 ? 'Hanggang 3 Export lang ang kaya ng 24/7 sa isang padala.' : '');
@@ -1624,8 +1544,109 @@ async function sendCloud() {
   render();
 }
 
+/* ---------- automation: the cloud makes this graph again and again ---------- */
+
+const DAYS = ['Linggo', 'Lunes', 'Martes', 'Miyerkules', 'Huwebes', 'Biyernes', 'Sabado'];
+const hourName = (h) => new Date(2026, 0, 1, h).toLocaleTimeString('fil-PH', { hour: 'numeric' });
+const whenName = (t) => new Date(t).toLocaleString('fil-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' });
+let autos = null; // as the server knows them
+let autoNow = null; // the one that is being changed: { id, name, days, hours, topics, again, on, graph }
+const autoSay = (text, bad = false) => { $('autoSay').textContent = text; $('autoSay').classList.toggle('bad', bad); };
+function showAutoChip() {
+  const next = (autos || []).filter((a) => a.on && a.next).sort((a, b) => a.next - b.next)[0];
+  $('autoChip').hidden = !next;
+  if (next) $('autoChip').textContent = `Automation: ${next.name}, sa ${whenName(next.next)}`;
+}
+function showAutos() {
+  showAutoChip();
+  $('autoList').replaceChildren(...(autos || []).map((a) => {
+    const li = make('li');
+    const words = make('div');
+    words.append(make('strong', a.name), make('small', a.note || (a.on ? `Susunod: ${whenName(a.next)}` : 'Naka-off')), make('small', `${a.made} na ang nagawa${a.lastTopic ? `. Huli: ${a.lastTopic}` : ''}`));
+    if (a.note) words.children[1].className = 'bad';
+    const press = (text, run) => { const b = Object.assign(make('button', text), { type: 'button' }); b.addEventListener('click', () => autoWork(b, run)); return b; };
+    const keys = make('div', '', 'actions');
+    keys.append(
+      press('Gumawa ngayon', async () => { const { topic, list } = await askBox({ action: 'autoNow', id: a.id }); autos = list; showAutos(); autoSay(`Nasa pila na: ${topic}. Lalabas ito sa 24/7 page.`); }),
+      press(a.on ? 'I-off' : 'I-on', async () => { autos = (await askBox({ action: 'autoSave', auto: { ...a, on: !a.on } })).list; showAutos(); autoSay(a.on ? 'Naka-off na.' : 'Naka-on na.'); }),
+      press('Buksan', async () => { if (!mayReplace()) return; remember(); startOver(readGraph(a.graph)); autoNow = a; fillAuto(); autoSay('Nasa board na ang mga node nito. I-save ulit pagkatapos mong baguhin.'); }),
+      press('Burahin', async () => { if (!confirm(`Burahin ang automation na "${a.name}"?`)) return; autos = (await askBox({ action: 'autoDrop', id: a.id })).list; if (autoNow?.id === a.id) autoNow = null; showAutos(); fillAuto(); autoSay('Nabura na.'); }),
+    );
+    li.append(words, keys);
+    return li;
+  }));
+  $('autoMine').hidden = !autos?.length;
+}
+async function autoWork(button, run) {
+  button.disabled = true;
+  autoSay('Sandali lang…');
+  try { await run(); } catch (error) { autoSay(error.message, true); }
+  button.disabled = false;
+}
+const startsWith = (type) => graph.nodes.some((n) => n.type === type && isReady(graph, n) && childrenOf(graph, n.id).length);
+function fillAuto() {
+  const idea = graph.nodes.find((n) => n.type === 'idea');
+  const now = autoNow || { name: '', days: [0, 1, 2, 3, 4, 5, 6], hours: [18], topics: idea?.values.topic.trim() ? [idea.values.topic.trim()] : [], again: false };
+  $('autoName').value = now.name;
+  for (const box of $('autoDays').querySelectorAll('input')) box.checked = now.days.includes(Number(box.value));
+  $('autoHour').value = String(now.hours[0] ?? 18);
+  $('autoTimes').value = String(now.hours.length || 1);
+  $('autoTopics').value = now.topics.join('\n');
+  $('autoAgain').checked = now.again;
+  $('autoIdeas').hidden = !startsWith('idea');
+  $('autoTrend').hidden = !startsWith('trend');
+  $('autoSave').textContent = autoNow ? 'I-save ang pagbabago' : 'I-on ang automation';
+  $('autoFresh').hidden = !autoNow;
+  const ready = graph.nodes.filter((n) => isReady(graph, n));
+  const own = ready.filter((n) => goesAlone(graph, n)).map((n) => TYPES[n.type].name);
+  $('autoPosts').textContent = own.length ? `Kusang ipo-post ang bawat video sa ${own.join(', ')}, nang hindi mo muna napapanood.` : 'Hindi ito magpo-post nang kusa. Hihintayin ka ng mga video sa 24/7 page.';
+}
+$('autoDays').append(...DAYS.map((name, i) => { const l = make('label', '', 'day'); l.append(Object.assign(make('input'), { type: 'checkbox', value: i }), make('span', name.slice(0, 3))); l.title = name; return l; }));
+$('autoHour').append(...Array.from({ length: 24 }, (_, h) => new Option(hourName(h), h)));
+async function loadAutoList(ask) {
+  if (!sessionStorage.getItem(PASSWORD) && (!ask || !await passwordReady())) return false;
+  autos = (await askBox({ action: 'autos' })).list;
+  showAutos();
+  return true;
+}
+$('auto').addEventListener('click', async () => {
+  if (!free()) return;
+  autoSay('');
+  fillAuto();
+  if (!await passwordReady()) return;
+  $('autoDialog').showModal();
+  if (!autos) { autoSay('Kinukuha ang mga automation…'); await loadAutoList(true).then(() => autoSay(''), (error) => autoSay(error.message, true)); }
+});
+$('autoChip').addEventListener('click', () => $('auto').click());
+$('autoFresh').addEventListener('click', () => { autoNow = null; fillAuto(); autoSay('Bagong automation mula sa mga node na nasa board.'); });
+$('autoForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  autoWork($('autoSave'), async () => {
+    const first = Number($('autoHour').value);
+    const hours = Array.from({ length: Number($('autoTimes').value) }, (_, i) => (first + i * 4) % 24); // four hours apart
+    const topics = $('autoTopics').value.split('\n').map((t) => t.trim()).filter(Boolean);
+    if (startsWith('idea') && !topics.length) throw new Error('Maglagay ng kahit isang paksa.');
+    // The idea of the board is only the place where the topics go; the check of the graph wants a word there.
+    const copy = structuredClone(graph);
+    for (const n of copy.nodes) if (n.type === 'idea' && !n.values.topic.trim()) n.values.topic = topics[0] || '';
+    const [wrong] = problems(copy);
+    if (wrong) throw new Error(wrong.text);
+    const own = copy.nodes.filter((n) => isReady(copy, n) && goesAlone(copy, n)).map((n) => TYPES[n.type].name);
+    if (own.length && !confirm(`Kusang ipo-post ang bawat video ng automation na ito sa ${own.join(', ')}, nang hindi mo muna napapanood. Ituloy?`)) { autoSay('Hindi pa naka-on.'); return; }
+    const auto = {
+      id: autoNow?.id || Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => 'abcdefghijklmnopqrstuvwxyz0123456789'[n % 36]).join(''), on: true,
+      name: $('autoName').value.trim() || topics[0]?.slice(0, 40) || 'Uso araw-araw', days: [...$('autoDays').querySelectorAll('input:checked')].map((b) => Number(b.value)), hours, topics, again: $('autoAgain').checked, graph: copy,
+    };
+    autos = (await askBox({ action: 'autoSave', auto })).list;
+    autoNow = autos.find((a) => a.id === auto.id);
+    showAutos();
+    fillAuto();
+    autoSay(`Naka-on na. Unang video: ${whenName(autoNow.next)}. Puwede mong patayin ang phone o PC.`);
+  });
+});
+if (!sessionStorage.getItem('editor-cloud')) loadAutoList(false).catch(() => {}); // only the line at the top; the window says what is wrong
+
 async function start(sure = false) { // sure: the owner has just chosen where it goes by itself
-  endTour();
   const ready = graph.nodes.filter((n) => isReady(graph, n));
   const why = whyNot(ready);
   if (why) return status(why, true);
@@ -1678,7 +1699,6 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   const film = graph.nodes.find((n) => results[n.id]?.video);
   const sent = graph.nodes.filter((n) => results[n.id]?.url).map((n) => TYPES[n.type].name);
   if (!problem && film) { goTo(film.id); showOutcome(); }
-  if (!problem) { lastSaid = step.text; sayAloud(sent.length ? 'Tapos na ang video at na-post na.' : 'Tapos na ang video. Panoorin muna bago i-post.'); }
   const missed = !problem && [...states].flatMap(([id, state]) => (state.kind === 'bad' ? [TYPES[graph.nodes.find((n) => n.id === id)?.type]?.name] : [])).filter(Boolean);
   if (!problem && graph.nodes.some((n) => results[n.id]?.held)) return status('Tapos na ang video, pero hindi muna ipinost: may nakita ang Manager check. Nasa node ang dahilan.', true);
   if (missed?.length) return status(`Tapos na ang video, pero hindi natuloy ang ${missed.join(', ')}. Nasa node ang dahilan.`, true);

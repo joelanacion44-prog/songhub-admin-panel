@@ -39,6 +39,7 @@
   <main>
     <div class="nodebar">
       <button id="add" type="button">Magdagdag</button>
+      <button id="auto" type="button">Automation</button>
       <label><span>Mga ayos</span> <select id="example"><option value="">Pumili ng ayos</option></select></label>
       <button id="whole" type="button">Ikabit lahat ng bot</button>
       <button id="tidy" type="button">Ihanay</button>
@@ -58,18 +59,7 @@
         <button id="zoomIn" type="button" aria-label="Palakihin">+</button>
         <button id="fit" type="button">Makita lahat</button>
       </div>
-      <section id="guide" aria-label="Gabay">
-        <button id="guideOpen" type="button" aria-expanded="true" aria-label="Itago o ipakita ang gabay"><span class="bot" data-bot="manager"></span></button>
-        <div id="guideBox">
-          <p id="guideText" role="status"></p>
-          <div class="actions">
-            <button id="guideDo" class="primary" type="button" hidden>Gawin</button>
-            <button id="guideVoice" type="button" aria-pressed="false">Boses: patay</button>
-            <button id="guideTour" type="button">Ipaliwanag</button>
-          </div>
-          <p id="guideNote" hidden></p>
-        </div>
-      </section>
+      <button id="autoChip" type="button" hidden></button>
     </div>
     <section id="liveRun" aria-label="Live editor" hidden>
       <div class="live-bar"><ol id="liveChain" aria-label="Dadaanan ng video"></ol><button id="liveBack" type="button">Nodes</button></div>
@@ -82,6 +72,22 @@
         <button id="trayOpen" class="primary" type="button">Buksan ang Nodes</button>
       </div>
     </section>
+    <dialog id="autoDialog" aria-labelledby="autoTitle">
+      <h2 id="autoTitle">Automation</h2>
+      <p>Ang cloud ang magpapatakbo ng mga node na nasa board, sa araw at oras na pipiliin mo. Puwedeng patay ang phone at PC.</p>
+      <div id="autoMine" hidden><h3>Mga automation mo</h3><ul id="autoList"></ul></div>
+      <form id="autoForm">
+        <label>Pangalan <input id="autoName" type="text" maxlength="60" autocomplete="off" placeholder="Hal. Tips tuwing gabi"></label>
+        <fieldset><legend>Anong araw?</legend><div id="autoDays"></div></fieldset>
+        <div class="pair"><label>Anong oras? <select id="autoHour"></select></label><label>Ilang video sa isang araw? <select id="autoTimes"><option value="1">1</option><option value="2">2, may pagitang 4 na oras</option><option value="3">3, may pagitang 4 na oras</option></select></label></div>
+        <div id="autoIdeas"><label>Mga paksa, isa bawat linya <textarea id="autoTopics" rows="5" placeholder="Paano mag-ipon kahit maliit ang kita&#10;Tatlong paraan para bumaba ang bayad sa kuryente"></textarea></label><label class="check"><input id="autoAgain" type="checkbox"> Umulit sa simula kapag naubos ang mga paksa</label></div>
+        <p id="autoTrend" class="hint" hidden>Ang AI ang hahanap ng uso para sa bawat video.</p>
+        <p id="autoPosts" class="hint"></p>
+        <div class="actions"><button id="autoSave" class="primary" type="submit">I-on ang automation</button><button id="autoFresh" type="button" hidden>Gawing bagong automation</button></div>
+      </form>
+      <p id="autoSay" role="status"></p>
+      <form method="dialog"><button>Isara</button></form>
+    </dialog>
     <dialog id="cloudDialog" aria-labelledby="cloudTitle">
       <form method="dialog">
         <h2 id="cloudTitle">Gawin sa 24/7</h2>

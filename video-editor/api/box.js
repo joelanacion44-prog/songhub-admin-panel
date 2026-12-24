@@ -9,6 +9,7 @@ import { SHORT_LENGTHS } from '../shorts.js';
 import { again, drop, give, given, report, rewrite, rules, take } from './_claude.js';
 import { connectorKey, mcp } from './_mcp.js';
 import { oauth, oauthPart } from './_oauth.js';
+import { autoProblem, isDueNow, loadAutos, MOST as MOST_AUTOS, nextOfAuto, readAuto, saveAutos, shown } from './_auto.js';
 import { ask } from './_gateway.js';
 import { dropLocks, guardActions, guardIsOn, HARD, note, OPEN, unproven } from './_guard.js';
 import { forgetBrand, giveBrand, keepBrand } from './_brand.js';
@@ -118,6 +119,20 @@ async function pilotJob(request, now) {
   await queue(next.topic, next.graph);
   return { topic: next.topic };
 }
+// The automations of the node page. Every one that is due puts one video in the line.
+async function autoJobs(request) {
+  const autos = await loadAutos();
+  const due = autos.filter((a) => isDueNow(a));
+  if (!due.length) return;
+  let room = MAX_WAITING - (await jobs()).filter(waiting).length;
+  for (const auto of due) {
+    if (room <= 0) break; // later in the hour that follows
+    const next = await nextOfAuto(request, auto);
+    autos[autos.indexOf(auto)] = next.auto;
+    await saveAutos(autos); // first, so that it is never made twice
+    if (next.graph) { await queue(next.topic, next.graph); room -= 1; }
+  }
+}
 async function queue(topic, graph) {
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-nodes`;
   await put(`job/${id}/in/${slug(topic)}${GRAPH}`, JSON.stringify({ graph, results: {} }), { access: 'private', contentType: 'application/json', ttlDays: DAYS });
@@ -210,6 +225,7 @@ const actions = {
   // Worker: takes the oldest waiting video. One that was started over an hour ago without a result is tried again, three times at most.
   async take(_, request) {
     await pilotJob(request).catch((error) => console.error('Auto pilot', error));
+    await autoJobs(request).catch((error) => console.error('Automation', error));
     for (const job of (await jobs()).filter(waiting)) {
       if (Date.now() - Math.max(0, ...job.tries) < HOUR) continue;
       if (job.tries.length >= 3) { await mark(job.id, 'failed-hindi-natuloy'); continue; }
@@ -268,6 +284,38 @@ Object.assign(actions, {
     if (next.on && next.source === 'topics' && !next.topics.length) return fail(400, 'Maglagay muna ng kahit isang paksa.');
     await savePilot(next);
     return Response.json({ pilot: next });
+  },
+  autos: async () => Response.json({ list: (await loadAutos()).map(shown) }, PRIVATE),
+  // The page does not know what the cloud has made in the meantime, so that part is kept.
+  async autoSave({ auto }) {
+    const autos = await loadAutos();
+    const old = autos.find((a) => a.id === auto?.id);
+    const next = readAuto({ ...auto, last: old?.last || Date.now(), made: old?.made || 0, lastTopic: old?.lastTopic || '', note: '', at: old && JSON.stringify(old.topics) === JSON.stringify(auto.topics) ? old.at : 0 });
+    if (!next) return fail(400, 'Hindi mabasa ang mga node.');
+    const why = next.on && autoProblem(next);
+    if (why) return fail(400, why);
+    if (!old && autos.length >= MOST_AUTOS) return fail(429, `Hanggang ${MOST_AUTOS} automation lang. Burahin muna ang isa.`);
+    const list = old ? autos.map((a) => (a === old ? next : a)) : [...autos, next];
+    await saveAutos(list);
+    return Response.json({ list: list.map(shown) }, PRIVATE);
+  },
+  async autoDrop({ id }) {
+    const list = (await loadAutos()).filter((a) => a.id !== id);
+    await saveAutos(list);
+    return Response.json({ list: list.map(shown) }, PRIVATE);
+  },
+  // One video now, whatever its days and hours are.
+  async autoNow({ id }, request) {
+    const autos = await loadAutos();
+    const auto = autos.find((a) => a.id === id);
+    if (!auto) return fail(404, 'Wala na ang automation na ito.');
+    if ((await jobs()).filter(waiting).length >= MAX_WAITING) return fail(429, 'Puno pa ang pila ng 24/7. Hintayin munang matapos ang ilan.');
+    const next = await nextOfAuto(request, auto);
+    const list = autos.map((a) => (a === auto ? { ...next.auto, last: next.graph ? auto.last : next.auto.last } : a)); // its next time stays
+    await saveAutos(list);
+    if (!next.graph) return fail(409, next.note);
+    await queue(next.topic, next.graph);
+    return Response.json({ topic: next.topic, list: list.map(shown) }, PRIVATE);
   },
   pilotNow: async (_, request) => {
     const { topic, note } = await pilotJob(request, true);

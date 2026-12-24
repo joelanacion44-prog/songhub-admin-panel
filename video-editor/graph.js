@@ -1,4 +1,5 @@
 // What a node graph is and which wires make sense. No page and no network, so it can be tested on its own.
+import { flowProblem, parseFlow } from './flow.js';
 import { RECIPES } from './recipes.js';
 import { COLOURS } from './writers.js';
 
@@ -34,6 +35,7 @@ export const TYPES = {
   colour: { name: 'Kulay at ilaw', about: 'Pang-pelikulang kulay sa buong video', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['look', 'Anong kulay?', Object.entries(COLOURS).map(([id, [name]]) => [id, name]), 'hollywood']] },
   fit: { name: 'Ikasya sa oras', about: 'Pinabibilis nang kaunti at pinuputol ang sobra', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['seconds', 'Gaano kahaba?', [['15', '15 segundo'], ['30', '30 segundo'], ['60', '60 segundo']], '60']] },
   revise: { name: 'Utos mo', about: 'Isulat ang gusto mong baguhin ng AI', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['wish', 'Ano ang babaguhin?', 'text', '']] },
+  custom: { name: 'Sariling node', about: 'Mga hakbang na ikaw ang gumawa sa Live editor, sa tab na Nodes', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['flow', 'Alin sa mga ginawa mo?', 'flow', '']] },
   thumb: { name: 'Thumbnail', about: 'AI ang gagawa ng sariling larawan, hindi kuha sa video', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [['how', 'Paano gagawin?', [['design', 'Iguguhit ng AI, libre'], ['picture', 'AI larawan ($0.003)'], ['frame', 'Kuha sa video']], 'design'], ['wish', 'Salita o gusto mo (puwedeng blangko)', 'text', '']] },
   post: { name: 'Title at hashtags', about: 'Handa nang i-paste sa post', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [['to', 'Wika', LANGUAGES, 'tl']] },
   seo: { name: 'SEO bot', about: 'Keywords, title at caption na madaling mahanap, para sa app na pipiliin mo', group: 'Pagsulat ng post', takes: ['clips', 'edit'], ends: true, words: true, fields: [['platform', 'Para saan?', [['youtube', 'YouTube'], ['tiktok', 'TikTok'], ['facebook', 'Facebook'], ['instagram', 'Instagram']], 'youtube'], ['to', 'Wika', LANGUAGES, 'tl']] },
@@ -120,6 +122,7 @@ export function problems(graph) {
     if (n.type === 'idea' && !n.values.topic.trim() && childrenOf(graph, n.id).length) return [{ id: n.id, text: 'Isulat muna ang ideya.' }];
     if (n.type === 'claude' && !n.values.where.trim()) return [{ id: n.id, text: 'Isulat kung saan ipo-post ni Claude.' }];
     if (n.type === 'revise' && !n.values.wish.trim()) return [{ id: n.id, text: 'Isulat muna ang gusto mong baguhin.' }];
+    if (n.type === 'custom') { const why = flowProblem(parseFlow(n.values.flow)); if (why) return [{ id: n.id, text: n.values.flow ? why : 'Pumili muna ng sariling node. Gumagawa nito sa Live editor, sa tab na Nodes.' }]; }
     if (n.type === 'brand' && !n.values.name.trim() && !n.values.logo) return [{ id: n.id, text: 'Isulat ang pangalan o pumili ng logo.' }];
     if (n.type === 'clean' && n.values.what !== 'voice' && !hasWords(before)) return [{ id: n.id, text: 'Maglagay ng Captions bago takpan ang mura.' }];
     if (TYPES[n.type].words && !hasWords(before)) return [{ id: n.id, text: `Maglagay ng Captions bago ang ${TYPES[n.type].name}.` }];
@@ -184,7 +187,7 @@ export function planAll({ style = 'auto', shape = 'original', wish = '', caption
   return chain(list, wires);
 }
 // The sensible order of the steps in one line.
-export const ORDER = ['trend', 'idea', 'research', 'script', 'voice', 'myvoice', 'files', 'live', 'toon', 'cut', 'captions', 'clean', 'translate', 'short', 'effects', 'broll', 'sfx', 'music', 'colour', 'fit', 'revise', 'shape', 'brand', ...ENDS];
+export const ORDER = ['trend', 'idea', 'research', 'script', 'voice', 'myvoice', 'files', 'live', 'toon', 'cut', 'captions', 'clean', 'translate', 'short', 'effects', 'broll', 'sfx', 'music', 'colour', 'fit', 'revise', 'custom', 'shape', 'brand', ...ENDS];
 export const CHECK = 'Itama ang mga maling spelling sa captions'; // may find nothing to change
 // Gives every bot of the office its place on the main line, the one that ends in the first Export. What is there already stays as it is.
 // skip: types to leave out. Returns the types that were added.
@@ -270,7 +273,7 @@ export function readGraph(saved) {
     const node = newNode(n.id, n.type, Number(n.x) || 0, Number(n.y) || 0);
     for (const [name, , kind] of TYPES[n.type].fields) {
       const value = String(n.values?.[name] ?? node.values[name]);
-      if (kind === 'image') { if (LOGO.test(value) && value.length <= 200000) node.values[name] = value; } else if (kind === 'text' || kind.some(([v]) => v === value)) node.values[name] = value;
+      if (kind === 'flow') { const flow = value.length <= 12000 && parseFlow(value); node.values[name] = flow ? JSON.stringify(flow) : ''; } else if (kind === 'image') { if (LOGO.test(value) && value.length <= 200000) node.values[name] = value; } else if (kind === 'text' || kind.some(([v]) => v === value)) node.values[name] = value;
     }
     if (n.small) node.small = true; // folded on the page; no part of the result
     graph.nodes.push(node);

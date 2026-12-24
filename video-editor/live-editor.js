@@ -42,6 +42,7 @@ import { lookOf, matchTo } from './tone.js';
 import { beatOnTime } from './song.js';
 import * as store from './store.js';
 import { onLive } from './studio.js';
+import { createFlows } from './live-flow.js';
 import { loadFont, styleOf } from './styles.js';
 import { lengthOf, locate, remap, splitAt, startOf, totalOf } from './timeline.js';
 import { peaksOf, wave } from './wave.js';
@@ -674,7 +675,7 @@ async function letThemWork() {
   yours();
   return problem;
 }
-const AFTER = ['cutLeft', 'cutRight', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
+const AFTER = ['cutLeft', 'cutRight', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'flow', 'toFlow', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
 function yours() { // the project is in the hands of the owner
   running = null;
   ed.live = true;
@@ -712,8 +713,8 @@ async function begin(id, done = () => {}) {
       ed.changed = () => { renderTimeline(); showSaved(made); };
       origin = { clips: ed.clips, captions: ed.captions, texts: ed.texts, sounds: ed.sounds, overlays: ed.overlays };
       renderTimeline();
-      if (id === 'go') { const problem = await letThemWork(); await made.saved(); done(problem); }
-      else { yours(); say('Ikaw ang mag-e-edit. Pindutin ang bahagi sa timeline, tapos hilahin.'); }
+      if (id === 'go') { const problem = await letThemWork(); await made.saved(); if (!problem && window === parent) await flows.wake('bots'); done(problem); }
+      else { yours(); say('Ikaw ang mag-e-edit. Pindutin ang bahagi sa timeline, tapos hilahin.'); if (!saved && window === parent) await flows.wake('open'); }
       await new Promise(() => {}); // the editor stays open until the page is left
     });
   } catch (error) {
@@ -1644,6 +1645,14 @@ async function runTool({ tool, home, option, given, at, all, tell }) {
   if (played !== null) ed.watch(played, Math.min(3, ed.player.duration - played));
   return well;
 }
+
+/* ---------- the owner's own nodes ---------- */
+
+const flows = createFlows({
+  editor: () => ed, busy: () => Boolean(running), tell: say, film: () => $('export').click(),
+  async work(text, task) { await busily(text, async () => { $('stop').hidden = false; try { await task(); } finally { $('stop').hidden = true; } }); },
+  more: () => ({ desk, study, render: bare, signal: running?.signal, captions: async () => { if (!await passwordReady()) throw new Error('Kailangan ang password.'); await ed.makeCaptions(); listen(); } }),
+});
 
 /* ---------- the narrator ---------- */
 

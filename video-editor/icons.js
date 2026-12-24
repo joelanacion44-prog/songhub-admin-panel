@@ -23,6 +23,7 @@ const PATHS = {
   short: 'M4 7h16v10H4zM9 4v16M15 4v16',
   clean: 'M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4',
   brand: 'M12 3l2.600 5.600 6 .7-4.500 4.100 1.200 6-5.300-3-5.300 3 1.200-6L3.400 9.300l6-.7z',
+  custom: 'M4 4h6v6H4zM14 14h6v6h-6zM10 7h4a3 3 0 0 1 3 3v4M17 3.5v4M15 5.500h4',
   revise: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3M13 20h7',
   thumb: 'M4 5h16v14H4zM10 9l5 3-5 3z',
   post: 'M9 4L7 20M17 4l-2 16M4.500 9H20M4 15h15.500',

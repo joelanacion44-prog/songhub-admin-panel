@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="live.css">
   <link rel="stylesheet" href="live-look.css">
   <link rel="stylesheet" href="kit.css">
+  <link rel="stylesheet" href="flow.css">
 </head>
 <body class="live">
   <header>
@@ -98,6 +99,7 @@
         <button id="toEdit" type="button" role="tab" hidden>Ayos</button>
         <button id="toOrder" type="button" role="tab" hidden>AI bot</button>
         <button id="toKit" type="button" role="tab" hidden>Gamit</button>
+        <button id="toFlow" type="button" role="tab" hidden>Nodes</button>
         <button id="toStyles" type="button" role="tab">Istilo</button>
         <button id="toReader" type="button" role="tab" hidden>Text</button>
         <button id="toClean" type="button" role="tab">Linis</button>
@@ -190,6 +192,19 @@
           <div id="kitOptions" hidden></div>
           <p id="kitSay" role="status">Pindutin ang timeline para piliin ang bahagi, tapos pumili ng gamit.</p>
         </div>
+        <section id="flow" data-in="flow" hidden aria-labelledby="flowTitle">
+          <div class="panel-head"><h3 id="flowTitle">Mga node ko</h3><label id="flowMine" hidden><span>Buksan</span> <select id="flowPick"></select></label><button id="flowNew" type="button">Bagong node</button></div>
+          <div id="flowNone">
+            <p>Pagsunod-sunurin ang mga gamit nang isang beses. Pagkatapos, isang pindot na lang sa bawat video, o kusa itong gagana.</p>
+            <div class="actions"><button id="flowFirst" class="primary" type="button">Gumawa ng node</button></div>
+          </div>
+          <div id="flowNamed" hidden><label>Pangalan <input id="flowName" type="text" maxlength="40" autocomplete="off"></label><button id="flowTwice" type="button">Kopyahin</button><button id="flowDrop" type="button">Burahin</button></div>
+          <ol id="flowBoard" aria-label="Mga hakbang" hidden></ol>
+          <div id="flowDo" class="actions" hidden><button id="flowRun" class="primary" type="button">Patakbuhin sa video na ito</button><button id="flowBack" type="button" hidden>Ibalik ang dati</button><a class="button" href="nodes.html">Gamitin sa Nodes page</a></div>
+          <p id="flowSay" role="status"></p>
+          <p class="hint">O magsimula sa handa na:</p>
+          <div id="flowStarters" class="ideas"></div>
+        </section>
         <section id="reader" data-in="text" hidden aria-labelledby="readerTitle">
           <h3 id="readerTitle">Transcript</h3>
           <div class="pair"><label>Wika sa video <select id="scriptFrom"><option value="">Kusang alamin</option><option value="tl">Tagalog o Taglish</option><option value="en">English</option></select></label><button id="scriptAgain" class="primary" type="button">I-transcribe</button></div>
@@ -304,6 +319,12 @@
       <ul id="crew" aria-label="Ang siyam na bot"></ul>
       <div id="cursors" aria-hidden="true"></div>
     </section>
+    <dialog id="stepDialog" aria-labelledby="stepTitle">
+      <h2 id="stepTitle">Ano ang gagawin?</h2>
+      <div class="step-find"><label>Hanapin <input id="stepFind" type="search" autocomplete="off" placeholder="Hal. niyebe, zoom, elevator"></label><label>Grupo <select id="stepGroup"></select></label></div>
+      <div id="stepList"></div>
+      <form method="dialog"><button>Isara</button></form>
+    </dialog>
     <dialog id="addDialog" aria-labelledby="addTitle">
       <h2 id="addTitle">Ano ang idaragdag?</h2>
       <div class="add-ways">

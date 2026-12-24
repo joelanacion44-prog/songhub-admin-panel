@@ -17,6 +17,9 @@ export const offered = () => {
   out.narrate = ['read']; // not a tool: the narrator does it
   return out;
 };
+// For the page where the owner makes a node: every tool with its name, its group and its choices.
+export const toolList = () => [...tools].map(([key, { tool, home }]) => ({ key, name: tool.name, group: home.name, options: tool.options || null }));
+export const toolNamed = (key) => { const t = tools.get(key); return t && { key, name: t.tool.name, group: t.home.name, options: t.tool.options || null }; };
 const plain = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 // Without AI: the tool whose whole name is in the sentence, the longest name first.
 export function named(wish) {
@@ -53,10 +56,14 @@ export const homeOf = (step) => tools.get(step.name);
 export async function useStep(ed, step, more) {
   const { tool } = homeOf(step);
   const time = timeOfStep(ed, step, more.time);
-  const whole = groupOf(step) === 'auto'; // goes through the video by itself, so it is used once
+  const whole = ['auto', 'join'].includes(groupOf(step)); // goes through the video by itself, so it is used once
   const all = step.clip === 0 && !whole && !TIMED.includes(groupOf(step)) && groupOf(step) !== 'clip';
   const { index } = locate(ed.clips, time);
   const off = step.off === true;
+  if (off && groupOf(step) === 'join') {
+    ed.setClips(ed.clips.map((c, i) => (step.clip === 0 || i === (index || 1) ? { ...c, transition: 'none' } : c)));
+    return { text: 'Inalis ang transition' };
+  }
   const places = all && !tool.values ? ed.clips.map((_, i) => i) : [index]; // what has no switch is done clip by clip
   let done = null;
   for (const i of places.reverse()) {
@@ -71,7 +78,7 @@ export async function useStep(ed, step, more) {
     if (!more.still) ed.player.seek(at);
     const option = tool.options && (tool.options.find((o) => String(o[0]).toLowerCase() === String(step.words).toLowerCase()) || tool.options[0])[0];
     const before = ed.texts.length;
-    done = await use(tool, { ed, ...more, index: ed.clips.indexOf(clip), clip, start, time: at, all: (whole && step.clip === 0) || (all && Boolean(tool.values)) }, option);
+    done = await use(tool, { ed, ...more, put: true, index: ed.clips.indexOf(clip), clip, start, time: at, all: (whole && step.clip === 0) || (all && Boolean(tool.values)) }, option);
     if (step.words && !off && !tool.options && ed.texts.length > before) { const last = ed.texts.length - 1; ed.put({ texts: ed.texts.map((t, k) => (k === last ? { ...t, text: step.words.slice(0, 120) } : t)) }); }
   }
   return { text: `${done.text}${all && ed.clips.length > 1 && !off ? ', sa buong video' : ''}` };

@@ -80,10 +80,10 @@ const EDITS = [
 const transition = (id) => {
   const [name] = TRANSITIONS[id];
   const place = (clips, index) => (index ? index : 1);
-  return { id, name, many: true, run: ({ ed, index, all }) => {
+  return { id, name, many: true, run: ({ ed, index, all, put }) => { // put: an order, so a second time does not take it away
     if (ed.clips.length < 2) stop('Kailangan ng dalawang clip. Hatiin muna ang clip sa Hiwa.');
     const at = place(ed.clips, index);
-    const off = !all && ed.clips[at].transition === id;
+    const off = !all && !put && ed.clips[at].transition === id;
     ed.setClips(ed.clips.map((c, i) => (i && (all || i === at) ? { ...c, transition: off ? 'none' : id } : c)));
     return { text: off ? `Inalis: ${name}` : `Transition: ${name}`, play: off ? undefined : Math.max(0, startOf(ed.clips, at) - 0.8) };
   } };
