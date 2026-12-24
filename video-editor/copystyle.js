@@ -192,6 +192,7 @@ export function describe(style) {
   const lengths = shots.map((s) => s.seconds);
   const joins = { fade: 'dahan-dahang dilim', flash: 'puting flash', dissolve: 'paghahalo', slide: 'pagdulas' };
   const [moves, turns] = [count('move'), count('join')];
+  if (style.partial) return ['Kulay at text lang ang mula sa link', 'Karaniwan ang bilis at galaw', ...(style.words?.shown ? [`Text: ${style.words.palette}`] : [])];
   return [
     `${shots.length} shot: pinakamaikli ${Math.min(...lengths).toFixed(1)}s, pinakamahaba ${Math.max(...lengths).toFixed(1)}s`,
     moves.length ? `Camera: ${moves.map(([id, n]) => `${n} ${MOVE_NAMES[id]}`).join(', ')}` : 'Camera: walang galaw',
@@ -284,7 +285,7 @@ export function withJoins(clips, style) {
     if (!i) return c;
     const shot = shotOf(style, i);
     const room = Math.min(lengthOf(c), lengthOf(clips[i - 1]));
-    return { ...c, transition: i % style.shots.length && room > 0.5 ? shot.join : 'none' };
+    return { ...c, transition: (i % style.shots.length || style.custom?.join) && room > 0.5 ? shot.join : 'none' };
   });
 }
 // The colours. render(clip, values, time) gives the pixels of a clip with those values.
@@ -310,8 +311,24 @@ export async function withLook(ed, style, render, tell = () => {}) {
   });
   return (clips) => clips.map((c, i) => { const [key] = pick(c, i); return { ...c, ...(made.get(key) || [...made.values()][0]) }; });
 }
+// What the owner changed on a copied style: { pace: how fast, moves: how strong, join, light, contrast, colour, warm: more or less, mood, y, size }.
+export const USUAL = { pace: 100, moves: 100, join: '', light: 0, contrast: 0, colour: 0, warm: 0, mood: '', y: 0, size: 0 };
+export function worn(style) {
+  const c = { ...USUAL, ...style.custom };
+  return {
+    ...style, mood: c.mood === 'none' ? '' : c.mood || style.mood, words: style.words && { ...style.words, y: c.y || style.words.y },
+    shots: style.shots.map((s) => ({ ...s, seconds: clamp((s.seconds * 100) / c.pace, 0.25, 60), ...(c.moves ? { amount: (s.amount * c.moves) / 100 } : { move: 'still', amount: 0 }), join: c.join || s.join })),
+  };
+}
+// The colours of the owner over the copied ones.
+export function tinted(clips, custom) {
+  const c = { ...USUAL, ...custom };
+  if (!c.light && !c.contrast && !c.colour && !c.warm) return clips;
+  return clips.map((x) => ({ ...x, light: clamp((x.light ?? 100) + c.light, 40, 180), contrast: clamp((x.contrast ?? 100) + c.contrast, 40, 180), color: clamp((x.color ?? 100) + c.colour, 0, 220), warm: clamp((x.warm ?? 0) + c.warm, -100, 100) }));
+}
 // Everything at once on the project that is open. parts: a set of the ids in PARTS. Returns what was done.
-export async function copyOnto(ed, style, parts, { render, tell = () => {}, signal } = {}) {
+export async function copyOnto(ed, given, parts, { render, tell = () => {}, signal } = {}) {
+  const style = worn(given);
   const did = [];
   const talking = ed.captions.length > 0 || Boolean(ed.voice);
   const stopped = () => { if (signal?.aborted) throw Object.assign(new Error('Itinigil.'), { stopped: true }); };
@@ -323,7 +340,7 @@ export async function copyOnto(ed, style, parts, { render, tell = () => {}, sign
   }
   stopped();
   let next = ed.clips; // together one step for Undo
-  if (parts.has('look')) { const wear = await withLook(ed, style, render, tell); stopped(); next = wear(next); did.push('kulay'); }
+  if (parts.has('look')) { const wear = await withLook(ed, style, render, tell); stopped(); next = tinted(wear(next), given.custom); did.push('kulay'); }
   if (parts.has('moves')) { next = withMoves(ed, next, style, { talking }); did.push('galaw'); }
   if (parts.has('joins')) { ed.set({ transition: 'none' }); next = withJoins(next, style); did.push('transition'); }
   if (next !== ed.clips) ed.setClips(next, 0);
@@ -331,9 +348,10 @@ export async function copyOnto(ed, style, parts, { render, tell = () => {}, sign
   if (parts.has('music') && style.mood && !ed.music) { tell('Gumagawa ng musika'); await ed.makeMusic(`${style.mood}-0`); ed.set({ musicVolume: talking ? 14 : 70 }); did.push('musika'); }
   return did;
 }
-export function wearWords(ed, style) {
+export function wearWords(ed, given) {
+  const style = worn(given);
   ed.chooseStyle(readableStyle(style.words.design, style.words.palette, []));
-  ed.set({ position: clamp(Math.round(style.words.y), 10, 95) });
+  ed.set({ position: clamp(Math.round(style.words.y), 10, 95), ...(style.custom?.size && { size: style.custom.size }) });
 }
 
 /* ---------- kept on this device ---------- */

@@ -1,13 +1,15 @@
 // The Istilo tab of the Live editor: studies another video shot by shot, keeps its style as a card, and puts it on the open project.
 // The colours and the font of every card can be changed for the brand of the owner.
-import { copyOnto, describe, forgetStyle, keepStyle, keptStyles, PARTS, updateStyle } from './copystyle.js';
+import { copyOnto, describe, forgetStyle, keepStyle, keptStyles, PARTS } from './copystyle.js';
 import { readableStyle } from './plan.js';
-import { FONTS, loadFont, styleOf } from './styles.js';
+import { createLinkStyle } from './link-style.js';
+import { filterOf, fitting, usualOf } from './style-fit.js';
+import { loadFont } from './styles.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 
-export function createStyles({ editor, study, sample, work, snapshot, tell, render, signal }) {
+export function createStyles({ editor, link, study, sample, work, snapshot, tell, render, signal }) {
   const parts = new Set(PARTS.map(([id]) => id));
   let undo = null;
   $('styleParts').append(...PARTS.map(([id, name]) => {
@@ -17,7 +19,6 @@ export function createStyles({ editor, study, sample, work, snapshot, tell, rend
     label.append(input, name);
     return label;
   }));
-  const usual = (r) => { const s = styleOf(readableStyle(r.style.words?.design || r.design, r.style.words?.palette || r.palette, [])); return { color: s.color, highlight: s.highlight, font: s.font }; };
   function apply(r) {
     if (!parts.size) { tell('Pumili ng kahit isang gagayahin.'); return; }
     work('Ginagaya ang istilo', async () => {
@@ -27,7 +28,7 @@ export function createStyles({ editor, study, sample, work, snapshot, tell, rend
       const did = await copyOnto(ed, r.style, parts, { render, tell, signal: signal() });
       if (parts.has('words') && ed.captions.length && (own || !r.style.words?.shown)) {
         if (!r.style.words?.shown) ed.chooseStyle(readableStyle(r.design, r.palette, []));
-        const c = { ...usual(r), ...own };
+        const c = { ...usualOf(r), ...own };
         await loadFont(c.font).catch(() => {});
         ed.set({ color: c.color, highlight: c.highlight, font: c.font });
         did.push('kulay at font ng tatak');
@@ -44,16 +45,7 @@ export function createStyles({ editor, study, sample, work, snapshot, tell, rend
     const li = make('li');
     const canvas = Object.assign(document.createElement('canvas'), { width: 216, height: 270 });
     const body = make('div', 'style-body');
-    const own = { ...usual(r), ...r.style.own };
-    const set = (patch) => { r.style.own = { ...usual(r), ...r.style.own, ...patch }; updateStyle(r); draw(); };
-    const draw = () => sample(canvas, r, { ...usual(r), ...r.style.own });
-    const swatch = (name, key) => { const input = Object.assign(make('input'), { type: 'color', value: own[key] }); input.addEventListener('input', () => set({ [key]: input.value })); const label = make('label', 'swatch'); label.append(input, name); return label; };
-    const fonts = make('select');
-    fonts.setAttribute('aria-label', `Font ng ${r.name}`);
-    fonts.append(...Object.keys(FONTS).map((f) => new Option(f, f, false, f === own.font)));
-    fonts.addEventListener('change', () => { loadFont(fonts.value).catch(() => {}).then(draw); set({ font: fonts.value }); });
-    const row = make('div', 'style-own');
-    row.append(swatch('Salita', 'color'), swatch('Diin', 'highlight'), fonts);
+    const draw = () => { sample(canvas, r, { ...usualOf(r), ...r.style.own }); canvas.style.filter = filterOf(r.style.custom); };
     const list = make('ul');
     list.append(...describe(r.style).map((text) => make('li', '', text)));
     const ways = make('div', 'actions');
@@ -62,9 +54,9 @@ export function createStyles({ editor, study, sample, work, snapshot, tell, rend
     const drop = Object.assign(make('button', 'quiet', 'Burahin'), { type: 'button' });
     drop.addEventListener('click', () => { if (confirm(`Burahin ang istilong "${r.name}"?`)) { forgetStyle(r.name); show(true); } });
     ways.append(use, drop);
-    body.append(make('h4', '', r.name), row, list, ways);
+    body.append(make('h4', '', r.name), fitting(r, draw), list, ways);
     li.append(canvas, body);
-    loadFont(own.font).catch(() => {}).then(draw);
+    loadFont((r.style.own || usualOf(r)).font).catch(() => {}).then(draw);
     return li;
   }
   let shown = '';
@@ -95,5 +87,6 @@ export function createStyles({ editor, study, sample, work, snapshot, tell, rend
   }
   $('stylePick').addEventListener('click', () => $('styleFile').click());
   $('styleFile').addEventListener('change', () => { const [file] = $('styleFile').files; $('styleFile').value = ''; if (file) learn(file); });
+  createLinkStyle($('styleLink'), { ...link, study, pick: () => $('styleFile').click(), done: ({ recipe }) => { const name = $('styleName').value.trim().slice(0, 40); if (name) recipe.name = name; $('styleName').value = ''; keepStyle(recipe); show(true); $('styleList').firstElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } });
   return { show };
 }

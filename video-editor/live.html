@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="kit.css">
   <link rel="stylesheet" href="new-project.css">
   <link rel="stylesheet" href="flow.css">
+  <link rel="stylesheet" href="link-style.css">
 </head>
 <body class="live">
   <header>
@@ -55,6 +56,8 @@
           <p class="drop-say">Hilahin dito ang mga video o larawan</p>
           <button id="pick" class="primary" type="button">Pumili ng video</button>
           <button id="startNew" type="button">Bagong project</button>
+          <button id="startRevise" type="button">Revise video</button>
+          <input id="reviseFile" type="file" accept="video/*" hidden>
           <button id="resume" type="button" hidden>Ituloy ang huling project</button>
           <a class="button" href="projects.html">Mga project</a>
           <ol id="picked"></ol>
@@ -64,11 +67,13 @@
       <section id="recent" hidden aria-labelledby="recentTitle"><h3 id="recentTitle">Mga dating project</h3><ul id="recentList"></ul></section>
       <div class="copy" id="copyStyle">
         <h3>Copy style</h3>
-        <p id="copySay">Pumili ng video na gusto mong gayahin. Kokopyahin ang haba ng bawat shot, galaw ng camera, transition, kulay, musika at estilo ng captions. Hindi gagamitin ang laman o tunog nito.</p>
-        <button id="copy" class="primary" type="button">Pumili ng gagayahin</button>
+        <p id="copySay">Ilagay ang link o pumili ng video na gusto mong gayahin. Kokopyahin ang haba ng bawat shot, galaw ng camera, transition, kulay, musika at estilo ng captions. Hindi gagamitin ang laman o tunog nito.</p>
+        <button id="copy" type="button">Pumili ng naka-save na video</button>
+        <div id="copyLink" class="link-style"></div>
         <progress id="copyPart" max="1" value="0" aria-label="Pagsusuri ng video" hidden></progress>
         <ol id="copyShots" aria-label="Mga shot ng ginagaya"></ol>
         <ul id="copyFound"></ul>
+        <div id="copyFit"></div>
         <input id="copyFile" type="file" accept="video/*" hidden>
       </div>
       <h3>Istilo</h3>
@@ -100,6 +105,7 @@
         <button id="toMedia" type="button" role="tab">Media</button>
         <button id="toEdit" type="button" role="tab" hidden>Ayos</button>
         <button id="toOrder" type="button" role="tab" hidden>AI bot</button>
+        <button id="toRevise" type="button" role="tab" hidden>Revise</button>
         <button id="toKit" type="button" role="tab" hidden>Gamit</button>
         <button id="toFlow" type="button" role="tab" hidden>Nodes</button>
         <button id="toStyles" type="button" role="tab">Istilo</button>
@@ -136,9 +142,9 @@
         </section>
         <section id="styles" data-in="styles" aria-labelledby="stylesTitle">
           <h3 id="stylesTitle">Gayahin ang editing style</h3>
-          <p>Pumili ng video na gusto mong gayahin. Aaralin ito nang frame by frame: haba ng shot, galaw ng camera, transition, kulay, captions at musika. Hindi gagamitin ang laman nito.</p>
-          <div class="learn"><label>Pangalan (opsyonal) <input id="styleName" type="text" maxlength="40" placeholder="Hal. Mabilis na paliwanag" autocomplete="off"></label><button id="stylePick" class="primary" type="button">Pumili ng video</button></div>
-          <p class="hint">Galing sa TikTok, Reels, YouTube o Facebook? I-save muna ang video sa device mo, tapos piliin dito. Hindi makakapag-download ang site mula sa link.</p>
+          <p>Ilagay ang link o pumili ng video na gusto mong gayahin. Aaralin ito nang frame by frame: haba ng shot, galaw ng camera, transition, kulay, captions at musika. Hindi gagamitin ang laman nito.</p>
+          <div class="learn"><label>Pangalan (opsyonal) <input id="styleName" type="text" maxlength="40" placeholder="Hal. Mabilis na paliwanag" autocomplete="off"></label><button id="stylePick" type="button">Naka-save na video</button></div>
+          <div id="styleLink" class="link-style"></div>
           <progress id="stylePart" max="1" value="0" aria-label="Pag-aaral ng video" hidden></progress>
           <p id="styleSay" role="status"></p>
           <input id="styleFile" type="file" accept="video/*" hidden>
@@ -186,6 +192,16 @@
           </details>
           <button id="again" data-in="order" type="button">Subukan ang ibang istilo</button>
         </div>
+        <section id="reviseBox" data-in="revise" hidden aria-labelledby="reviseTitle">
+          <h3 id="reviseTitle">Revise video</h3>
+          <form id="reviseForm">
+            <label>Mga babaguhin, isa bawat linya <textarea id="reviseText" rows="5" maxlength="2000" placeholder="0:03 Palakihin ang text&#10;0:08 Burahin ang bahaging ito&#10;Gawing mas masaya ang musika"></textarea></label>
+            <div class="actions"><button id="reviseGo" class="primary" type="submit">I-revise</button><button id="reviseHere" type="button">Idagdag ang oras ng linya</button><button id="reviseStop" type="button" hidden>Itigil</button><button id="reviseBack" type="button" hidden>Ibalik ang dati</button></div>
+          </form>
+          <ol id="reviseList" aria-live="polite"></ol>
+          <p class="hint">Madalas na revise. Pindutin para idagdag:</p>
+          <div id="reviseIdeas" class="ideas"><button type="button">Bilisan ang buong video</button><button type="button">Lakihan ang captions</button><button type="button">Hinaan ang musika</button><button type="button">Mas maliwanag na kulay</button><button type="button">Alisin ang mga transition</button><button type="button">Palitan ang musika ng masaya</button></div>
+        </section>
         <div id="kit" data-in="kit" hidden>
           <div class="kit-head"><h3>806 na gamit</h3><button id="kitStar" type="button" aria-pressed="false">★ Pumili ng paborito</button></div>
           <label class="find">Hanapin <input id="kitFind" type="search" autocomplete="off" placeholder="Hal. multi frame, berde, puso"></label>

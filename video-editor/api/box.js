@@ -7,6 +7,7 @@ import { ancestors, filmNode, goesAlone, readGraph, splitPost, TYPES } from '../
 import { LOOKS } from '../plan.js';
 import { SHORT_LENGTHS } from '../shorts.js';
 import { again, drop, give, given, report, rewrite, rules, take } from './_claude.js';
+import { linkInfo } from './_link.js';
 import { connectorKey, mcp } from './_mcp.js';
 import { oauth, oauthPart } from './_oauth.js';
 import { autoProblem, isDueNow, loadAutos, MOST as MOST_AUTOS, nextOfAuto, readAuto, saveAutos, shown } from './_auto.js';
@@ -359,6 +360,7 @@ Object.assign(actions, {
     for (const topic of topics) made.push({ id: await queue(topic, graphOf(pilot, topic.trim())), topic: topic.trim() });
     return Response.json({ made });
   },
+  linkInfo, // what a video site tells about a link, for Copy style
   numbers: async () => Response.json({ text: await numbers() }, PRIVATE),
   accounts: async () => Response.json(await accounts()),
   connectYoutube: async (values, request) => Response.json(await connectYoutube(request, values)),

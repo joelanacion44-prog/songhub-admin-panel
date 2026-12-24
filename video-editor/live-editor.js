@@ -45,6 +45,10 @@ import { onLive } from './studio.js';
 import { createFlows } from './live-flow.js';
 import { dressNew, openNew, takeNew } from './new-project.js';
 import { openRvs } from './rvs.js';
+import { obey as doOrder } from './flow-run.js';
+import { createRevise } from './live-revise.js';
+import { createLinkStyle } from './link-style.js';
+import { fitting } from './style-fit.js';
 import { loadFont, styleOf } from './styles.js';
 import { lengthOf, locate, remap, splitAt, startOf, totalOf } from './timeline.js';
 import { peaksOf, wave } from './wave.js';
@@ -85,6 +89,7 @@ if (location.hash === '#huling') { // from the page of projects
   history.replaceState(null, '', location.pathname);
   hasSaved.then((there) => { if (there) $('resume').click(); });
 }
+let toRevise = false; // a finished video that only needs changes
 let fresh = null; // a project from the window for new ones
 if (location.hash === '#bago') {
   history.replaceState(null, '', location.pathname);
@@ -203,6 +208,28 @@ function showShots(home, { shots }, thumbs = []) { // as wide as they are long
     return li;
   }));
 }
+// A style that was learned on the start page: chosen at once, and ready to be changed.
+function learned({ recipe: made, found, thumbs, wordsProblem }) {
+  recipe = made;
+  keepStyle(made);
+  copied = [made, ...copied.filter((r) => r.name !== made.name)].slice(0, 6);
+  $('aspect').value = made.aspect;
+  renderRecipes();
+  $('copyShots').replaceChildren();
+  if (thumbs.length) showShots($('copyShots'), made.style, thumbs);
+  $('copyFound').replaceChildren(...found.map((text) => make('li', '', text)));
+  $('copyFit').replaceChildren(fitting(made));
+  $('copySay').textContent = `Nakopya at napili na ang istilo. Pumili ng video mo sa itaas, tapos simulan.${wordsProblem ? ` Hindi nabasa ang estilo ng text: ${wordsProblem}` : made.style.words ? '' : ' Ilagay ang password para mabasa rin ang estilo ng text.'}`;
+}
+async function linkInfo(url) {
+  const response = await fetch('/api/box', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD) || '') }, body: JSON.stringify({ action: 'linkInfo', url }), signal: AbortSignal.timeout(30000) }).catch(() => { throw new Error('Hindi maabot ang server. I-check ang internet.'); });
+  if (response.status === 401) sessionStorage.removeItem(PASSWORD);
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(answer.error || 'Hindi mabuksan ang link.');
+  return answer;
+}
+const linkTools = { ready: () => passwordReady(), info: linkInfo, readWords: () => (sessionStorage.getItem(PASSWORD) ? readWords : null) };
+createLinkStyle($('copyLink'), { ...linkTools, study, done: learned, pick: () => $('copyFile').click() });
 $('copy').addEventListener('click', () => $('copyFile').click());
 $('copyFile').addEventListener('change', async () => {
   const file = $('copyFile').files[0];
@@ -213,16 +240,7 @@ $('copyFile').addEventListener('change', async () => {
   $('copyShots').replaceChildren();
   $('copyFound').replaceChildren();
   $('copySay').textContent = 'Pinapanood ang video at sinusukat ang bawat shot…';
-  try {
-    const { recipe: made, found, thumbs, wordsProblem } = await study(file, (part) => { $('copyPart').value = part; });
-    recipe = made;
-    keepStyle(made);
-    copied = [made, ...copied.filter((r) => r.name !== made.name)].slice(0, 6);
-    $('aspect').value = made.aspect;
-    renderRecipes();
-    showShots($('copyShots'), made.style, thumbs);
-    $('copyFound').replaceChildren(...found.map((text) => make('li', '', text)));
-    $('copySay').textContent = `Nakopya at napili na ang istilo. Pumili ng video mo sa itaas, tapos simulan.${wordsProblem ? ` Hindi nabasa ang estilo ng text: ${wordsProblem}` : made.style.words ? '' : ' Ilagay ang password ng editor kung gusto mong basahin din ng AI ang estilo ng text.'}`;
+  try { learned(await study(file, (part) => { $('copyPart').value = part; }));
   } catch (error) { console.warn(error); $('copySay').textContent = error.message; }
   $('copy').disabled = false;
   $('copyPart').hidden = true;
@@ -682,7 +700,7 @@ async function letThemWork() {
   yours();
   return problem;
 }
-const AFTER = ['cutLeft', 'cutRight', 'rvs', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'flow', 'toFlow', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
+const AFTER = ['cutLeft', 'cutRight', 'rvs', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'reviseBox', 'toRevise', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'flow', 'toFlow', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
 function yours() { // the project is in the hands of the owner
   running = null;
   ed.live = true;
@@ -721,7 +739,7 @@ async function begin(id, done = () => {}) {
       origin = { clips: ed.clips, captions: ed.captions, texts: ed.texts, sounds: ed.sounds, overlays: ed.overlays };
       renderTimeline();
       if (id === 'go') { const problem = await letThemWork(); await made.saved(); if (!problem && window === parent) await flows.wake('bots'); done(problem); }
-      else { yours(); if (fresh) { await dressNew(ed, fresh); ed.player.seek(fresh.slides ? 1.2 : 0); renderTimeline(); } $('projectName').value = ed.projectName; say(fresh ? `Handa na ang ${fresh.name}.${fresh.slides?.some(([, , t]) => t.length) ? ' Pindutin ang text sa timeline para palitan ang nakasulat.' : ''}` : 'Ikaw ang mag-e-edit. Pindutin ang bahagi sa timeline, tapos hilahin.'); if (!saved && window === parent) await flows.wake('open'); }
+      else { yours(); if (toRevise) { toRevise = false; panes.show('revise', true); } if (fresh) { await dressNew(ed, fresh); ed.player.seek(fresh.slides ? 1.2 : 0); renderTimeline(); } $('projectName').value = ed.projectName; say(fresh ? `Handa na ang ${fresh.name}.${fresh.slides?.some(([, , t]) => t.length) ? ' Pindutin ang text sa timeline para palitan ang nakasulat.' : ''}` : 'Ikaw ang mag-e-edit. Pindutin ang bahagi sa timeline, tapos hilahin.'); if (!saved && window === parent) await flows.wake('open'); }
       await new Promise(() => {}); // the editor stays open until the page is left
     });
   } catch (error) {
@@ -774,6 +792,8 @@ allProjects().then((all) => {
 }, () => {});
 $('leave').addEventListener('click', () => openNew('live'));
 $('startNew').addEventListener('click', () => openNew('live'));
+$('startRevise').addEventListener('click', () => $('reviseFile').click());
+$('reviseFile').addEventListener('change', () => { const [file] = $('reviseFile').files; $('reviseFile').value = ''; if (!file) return; files = [file]; saved = false; toRevise = true; showPicked(); begin('alone'); });
 $('projectName').addEventListener('change', () => { if (ed) ed.projectName = $('projectName').value.trim(); });
 $('rvs').addEventListener('click', () => { if (!running && ed) openRvs((way, sound) => busily('RVS: inihahanda', async () => { const watch = setInterval(() => { if (desk.say()) say(desk.say()); }, 300); let done; try { done = await ed.goBackwards(way, sound); } finally { clearInterval(watch); } say(done); listen(); })); });
 
@@ -1328,7 +1348,12 @@ function snapshot() {
   const made = ed.music;
   return () => { ed.player.pause(); if (ed.music && ed.music !== made) ed.removeMusic(); ed.put(parts); ed.player.setClips(parts.clips, 0); ed.looksBack(look); forget(); };
 }
+createRevise({
+  editor: () => ed, ready: () => passwordReady(), work: busily, snapshot, tell: say, signal: () => running, refresh: () => { showLog(); renderTimeline(); },
+  obey: (text) => doOrder(ed, text, { desk, study, render: bare, tell: say, signal: running.signal }),
+});
 const styles = createStyles({
+  link: linkTools,
   editor: () => ed, study, work: busily, snapshot, tell: say, render: (...a) => bare(...a), signal: () => running?.signal,
   sample: (canvas, r, own) => drawRecipe(canvas, r, 1.62, own),
 });

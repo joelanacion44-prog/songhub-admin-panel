@@ -1,15 +1,15 @@
 // Does the steps of a node of the owner's own on a video that is open: in the Live editor, or in the editor that the page of the nodes has out of sight.
 import { flowProblem, KINDS, passes } from './flow.js';
 import { homeOf, named, offered, timeOfStep, toolNamed, toolSteps, useStep } from './live-order.js';
-import { lengthOf, startOf, totalOf } from './timeline.js';
+import { lengthOf, locate, startOf, totalOf } from './timeline.js';
 
 export const nameOfStep = (step) => (step.do === 'tool' ? toolNamed(step.name)?.name || 'Hindi na mahanap na gamit' : KINDS[step.do][0]);
 
 // An order in words: the AI picks the tools and the settings. Returns what was done.
-async function obey(ed, wish, more) {
+export async function obey(ed, wish, more) {
   const here = ed.player.time;
   let answer;
-  try { answer = await ed.askRevise(wish, offered(), { line: Number(here.toFixed(1)), clipUnderLine: 1 }); } catch (error) {
+  try { answer = await ed.askRevise(wish, offered(), { line: Number(here.toFixed(1)), clipUnderLine: locate(ed.clips, here).index + 1 }); } catch (error) {
     answer = { tools: named(wish), actions: [] }; // the free AI is used up: a tool that is called by its name still works
     if (!answer.tools.length || error.status === 401 || error.name === 'AbortError') throw error;
   }

@@ -1,7 +1,8 @@
 // The nine bots of the live editor. Every step really changes the project in the editor (`ed`, window.studio of app.js);
 // `stage` only shows it: the cursor goes to the place, then the change is made.
 import { slice } from './beats.js';
-import { atWords, inRhythm, wearWords, withJoins, withLook, withMoves } from './copystyle.js';
+import { loadFont } from './styles.js';
+import { atWords, inRhythm, tinted, wearWords, withJoins, withLook, withMoves, worn } from './copystyle.js';
 import { lookOf, meanLook } from './mimic.js';
 import { applyPlan, checkFacts, denser, readableStyle, simpleFacts, simplePlan, soundOf } from './plan.js';
 import { chooseRecipe } from './recipes.js';
@@ -157,7 +158,7 @@ export async function runCrew(ed, options, stage, signal) {
     plan.graphics = recipe.facts ? checkFacts(plan.graphics?.length ? plan.graphics : simpleFacts(lines()), ed.captions.length) : [];
   }
   ed.plan = plan;
-  const copied = recipe.style; // read shot by shot from another video, see copystyle.js
+  const copied = recipe.style && worn(recipe.style); // read shot by shot from another video, see copystyle.js
   const high = copied?.words?.shown && copied.words.y < 45; // captions at the top: titles go below them
   if (copied) { plan.sections = []; plan.moments = plan.moments.map((m) => ({ ...m, move: 'none' })); }
   if (silent && jumps) await (copied ? cutLikeIt() : cutOnBeat());
@@ -360,7 +361,7 @@ export async function runCrew(ed, options, stage, signal) {
       stage.state('colour', 'work', 'Kinokopya ang kulay');
       await stage.go('colour', middle());
       const wear = await withLook(ed, copied, stage.render, (text) => stage.state('colour', 'work', text));
-      await act('colour', 'Kinokopya ang kulay', middle, () => { ed.setClips(wear(ed.clips)); facts.colours++; }, 'Itinugma ang liwanag at kulay');
+      await act('colour', 'Kinokopya ang kulay', middle, () => { ed.setClips(tinted(wear(ed.clips), copied.custom)); facts.colours++; }, 'Itinugma ang liwanag at kulay');
       await act('colour', 'Kinokopya ang transition', () => ({ time: 0, lane: 'effects' }), () => { ed.set({ transition: 'none', effect: recipe.effect || 'none' }); ed.setClips(withJoins(ed.clips, copied)); facts.colours++; }, 'Transition na gaya ng kinopya');
       return void done('colour', 'Itinugma ang kulay at transition');
     }
@@ -409,6 +410,10 @@ export async function runCrew(ed, options, stage, signal) {
     const design = recipe.chosen && plan.design ? plan.design : recipe.design;
     await act('caption', 'Pinipili ang estilo ng captions', () => ({ x: 50, y: ed.value('position') }), () => ed.chooseStyle(readableStyle(design, recipe.chosen ? plan.palette : recipe.palette, colors)), () => `Estilo: ${ed.style.name}`);
     if (copied?.words?.shown) await act('caption', 'Kinokopya ang puwesto ng captions', () => ({ x: 50, y: copied.words.y }), () => wearWords(ed, copied), 'Captions sa parehong puwesto');
+    if (copied?.own) {
+      await loadFont(copied.own.font).catch(() => {});
+      await act('caption', 'Inilalagay ang kulay at font mo', () => ({ x: 50, y: ed.value('position') }), () => ed.set({ color: copied.own.color, highlight: copied.own.highlight, font: copied.own.font }), 'Kulay at font na pinili mo');
+    }
     done('caption', `${ed.captions.length} caption, ${ed.style.name}`);
   }
 

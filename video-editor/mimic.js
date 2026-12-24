@@ -30,6 +30,21 @@ export function meanLook(looks) {
   const mean = (key) => looks.reduce((sum, l) => sum + l[key], 0) / Math.max(1, looks.length);
   return { light: mean('light'), contrast: mean('contrast'), colour: mean('colour'), warm: mean('warm'), bars: looks.filter((l) => l.bars).length > looks.length * 0.6 };
 }
+// The five colours that are seen most, apart from each other; strong ones count more. pictures: [{ data }].
+export function coloursIn(pictures) {
+  const bins = new Map();
+  for (const { data } of pictures) for (let i = 0; i < data.length; i += 16) {
+    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+    const key = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5);
+    const bin = bins.get(key) || [0, 0, 0, 0];
+    bin[0] += r; bin[1] += g; bin[2] += b; bin[3]++;
+    bins.set(key, bin);
+  }
+  const list = [...bins.values()].map(([r, g, b, n]) => { const c = [r / n, g / n, b / n]; return { c, weight: n * (0.25 + (Math.max(...c) - Math.min(...c)) / 160) }; }).sort((a, b) => b.weight - a.weight);
+  const kept = [];
+  for (const { c } of list) if (kept.length < 5 && kept.every((k) => Math.hypot(...k.map((v, i) => v - c[i])) > 70)) kept.push(c);
+  return kept.map((c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`);
+}
 // How different two small pictures are: [in colours, point by point], 0 to 1.
 export function change(a, b) {
   const [ha, hb] = [new Float64Array(48), new Float64Array(48)];
@@ -101,6 +116,7 @@ export async function studyVideo(file, onStep, signal, readWords) {
   });
   try {
     if (video.readyState < 2) await event('loadeddata');
+    if (video.duration === Infinity) { const known = event('durationchange'); video.currentTime = 1e7; await known; } // a recording made in a browser does not tell its length
     const { videoWidth: width, videoHeight: height } = video;
     if (!width) throw new Error('Walang larawan ang file na ito.');
     const seconds = Math.min(LONGEST, Number.isFinite(video.duration) ? video.duration : LONGEST);
@@ -160,7 +176,7 @@ export async function studyVideo(file, onStep, signal, readWords) {
       } catch (error) { if (error.stopped || error.name === 'AbortError') throw error; wordsProblem = error.message; }
     }
     const { recipe, found } = recipeFrom({ seconds, cuts: shots.slice(1).map((s) => s.start), look: meanLook(looks), motion, bpm, talk, width, height }, file.name.replace(/\.[^.]+$/, '').slice(0, 24));
-    const style = { shots: shots.map((s) => ({ ...s, start: +s.start.toFixed(3), seconds: +s.seconds.toFixed(3) })), aspect: recipe.aspect, words, mood: recipe.music };
+    const style = { shots: shots.map((s) => ({ ...s, start: +s.start.toFixed(3), seconds: +s.seconds.toFixed(3) })), aspect: recipe.aspect, words, mood: recipe.music, colours: coloursIn(frames.filter((_, i) => i % Math.ceil(frames.length / 40) === 0)) };
     if (words?.shown) Object.assign(recipe, { design: words.design, palette: words.palette });
     return { recipe: { ...recipe, about: `${shots.length} shot na kinopya`, style }, found: [...describe(style), ...found.slice(1)], thumbs, wordsProblem };
   } finally {
