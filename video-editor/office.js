@@ -20,7 +20,7 @@ import { makeRoom } from './projects.js';
 import * as store from './store.js';
 import { editVideo, onBench, upload } from './studio.js';
 import { DOING, EDIT_ORDER, workOn } from './team.js';
-import { MODES, setMode, unlock, voiceMode } from './bot-voice.js';
+import { forget, ownerNotes, remember } from './owner-notes.js';
 import { aboutScenes, gameIn, orderIn, stepsIn, topicOf, wishesIn } from './orders.js';
 import { guess, loadArt } from './art.js';
 import { geminiKey } from './gemini.js';
@@ -238,7 +238,7 @@ function sayDesk(message, bad = false) {
   $('deskStatus').textContent = message;
   $('deskStatus').classList.toggle('bad', bad);
 }
-const talk = createTalk($('deskTalk'), { heard: (id, m) => floor.tell(id, m.text), say: sayDesk });
+const talk = createTalk($('deskTalk'), { pick: (text) => { $('deskInput').value = text; $('deskRun').click(); }, heard: (id, m) => floor.tell(id, m.text), say: sayDesk });
 let chatting = null; // { bot, room, from, many, set, done }: the message that is being answered. from: who speaks in the chat of the office
 // What a bot made for the plan or for the nodes also stands in its conversation, once.
 function showMade(bot) {
@@ -555,11 +555,12 @@ async function answerChat(bot, text, file) {
   let task = text;
   const desks = ['security', 'it'].includes(bot);
   if (desks || SMALL.test(text) || ABOUT.test(text) || (!writer && ASKS.test(text))) {
-    const said = await askBot({ kind: 'talk', name: who(bot).name, job: who(bot).about || who(bot).warn || JOBS[bot], facts: factsOf(bot),
-      turns: past().map((m) => ({ me: Boolean(m.me), text: m.text.slice(0, 1200) })) });
+    const said = await askBot({ kind: 'talk', id: bot, name: who(bot).name, job: who(bot).about || who(bot).warn || JOBS[bot], facts: factsOf(bot),
+      turns: past().map((m) => ({ me: Boolean(m.me), text: m.text.slice(0, 2000) })) });
+    if (remember(said.remember)) showNotes();
     if (!said.task && (said.move === 'desk' || said.move === 'play')) stay([bot], said.move === 'desk');
     if (desks) return reply(said.reply || 'Nasa Security page ang mga setting nito.', { link: who(bot).link });
-    if (!said.task) return reply(said.reply);
+    if (!said.task) return reply(said.reply, { next: said.next });
     task = said.task;
   }
   if (picture) return editPicture(bot, task);
@@ -569,7 +570,15 @@ function factsOf(bot) {
   const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const past = logbook.all().filter((e) => e.bot === bot).slice(0, 3).map((e) => `${when(e.at)}: ${e.text}`);
   return [`Today is ${today}.`, has ? `A video is open in the editor: ${project.clips.length} clips, ${project.captions?.length || 0} captions.` : 'No video is open.', result?.video ? 'A finished video is ready to download.' : 'There is no finished video yet.',
-    atWork().size ? `Working now: ${[...atWork().keys()].map(nameOf).join(', ')}.` : 'Nobody is working now.', past.length ? `Last work of this bot: ${past.join('; ')}` : 'This bot has not worked yet.', 'The owner can send a video or a picture here with what to change.'].join(' ').slice(0, 1500);
+    atWork().size ? `Working now: ${[...atWork().keys()].map(nameOf).join(', ')}.` : 'Nobody is working now.', past.length ? `Last work of this bot: ${past.join('; ')}` : 'This bot has not worked yet.', 'The owner can send a video or a picture here with what to change.',
+    ownerNotes().length ? `What the owner told before: ${ownerNotes().join(' ')}` : '', aboutVideo()].filter(Boolean).join(' ').slice(0, 3400);
+}
+// The open video for the AI: how long, what is said and when, and what is on it.
+function aboutVideo() {
+  if (!has || !project?.clips?.length) return '';
+  const total = project.clips.reduce((n, c) => n + (c.out - c.in) / (c.speed || 1), 0);
+  const lines = (project.captions || []).map((c) => `[${c[0].start.toFixed(1)}] ${c.map((w) => w.word.trim()).join(' ')}`);
+  return [`The open video: ${total.toFixed(1)} seconds, ${project.texts?.length || 0} texts, ${project.sounds?.length || 0} sounds.`, lines.length ? `What is said in it, with the second: ${lines.join(' ').slice(0, 1700)}` : 'Its words are not transcribed yet.'].filter(Boolean).join(' ');
 }
 const videoOf = () => (result?.video ? { media: { kind: 'video', name: result.name } } : {});
 function sayEdit() { // after editProject or editChosen
@@ -900,7 +909,7 @@ for (const [button, dialog] of [['toUpload', 'upDialog'], ['toPosts', 'postsDial
 /* ---------- the chat of the whole office ---------- */
 
 const ALL = 'office';
-const group = createTalk($('groupTalk'), { say: sayGroup, key: 'office-group', scrolls: true, heard: (id, m) => floor.tell(m.from || 'manager', m.text), faceOf: (id) => ({ face: robot(id), name: nameOf(id) }) });
+const group = createTalk($('groupTalk'), { say: sayGroup, key: 'office-group', scrolls: true, pick: (text) => { $('groupInput').value = text; $('groupRun').click(); }, heard: (id, m) => floor.tell(m.from || 'manager', m.text), faceOf: (id) => ({ face: robot(id), name: nameOf(id) }) });
 const everyone = ['manager', 'admin', ...FRONT, ...Object.keys(BOTS), 'security', 'it'].filter((id, i, all) => all.indexOf(id) === i);
 $('groupTo').append(...everyone.map((id) => new Option(nameOf(id), id)));
 group.open(ALL);
@@ -940,12 +949,15 @@ function calledIn(text) {
   const [id, start] = found.sort((a, b) => b[1].length - a[1].length)[0] || ['', ''];
   return { id, rest: text.slice(start.length).trim() };
 }
-$('botVoice').append(...MODES.map(([id, name]) => new Option(name, id)));
-$('botVoice').value = voiceMode();
-$('botVoice').addEventListener('change', () => { setMode($('botVoice').value); unlock(); if (voiceMode() !== '0') floor.tell('manager', voiceMode() === '2' ? 'Maririnig mo na ang lahat ng usapan namin.' : 'Ganito ang boses ko, Boss. Sasagot kami nang malakas.'); });
+// What they remember of the owner, to read and to take away.
+function showNotes() {
+  const all = ownerNotes();
+  $('ownerNotes').replaceChildren(...all.map((note) => { const li = document.createElement('li'); const b = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Kalimutan' }); b.addEventListener('click', () => { forget(note); showNotes(); }); li.append(note, b); return li; }));
+  $('ownerNone').hidden = all.length > 0;
+}
+showNotes();
 let asked = ''; // the bot of this chat that waits for a video
 $('groupRun').addEventListener('click', async () => {
-  unlock();
   const typed = $('groupInput').value.trim();
   const file = groupFile;
   const called = calledIn(typed);
@@ -972,17 +984,18 @@ async function answerAll(text) {
   wantsTopic = false;
   if (await forScenes(text)) { chatting.from = 'gen'; return changeScenes(text); }
   const facts = [factsOf('manager'), office.plan.some((s) => !s.done) && `Waiting work: ${office.plan.filter((s) => !s.done).map((s) => nameOf(s.bot)).join(', ')}.`,
-    `Newest work of the office: ${logbook.all().slice(0, 6).map((e) => `${nameOf(e.bot)}, ${when(e.at)}: ${e.text.slice(0, 90)}`).join('; ') || 'none'}`].filter(Boolean).join(' ').slice(0, 1500);
-  const { replies, task, move } = await askBot({
+    `Newest work of the office: ${logbook.all().slice(0, 6).map((e) => `${nameOf(e.bot)}, ${when(e.at)}: ${e.text.slice(0, 90)}`).join('; ') || 'none'}`].filter(Boolean).join(' ').slice(0, 4000);
+  const { replies, task, move, next, remember: fact } = await askBot({
     kind: 'group', facts, staff: everyone.map((id) => ({ id, name: nameOf(id), job: JOBS[id] })),
-    turns: past().map((m) => ({ me: Boolean(m.me), text: m.text.slice(0, 1200), ...(!m.me && { from: nameOf(m.from) }) })),
+    turns: past().map((m) => ({ me: Boolean(m.me), text: m.text.slice(0, 2000), ...(!m.me && { from: nameOf(m.from) }) })),
   }).catch((error) => {
     if (error.status === 401 || !stepsIn(text).length) throw error;
     return { replies: [], task: text }; // the AI is used up: the Manager divides it by the words
   });
+  if (remember(fact)) showNotes();
   if (!task && (move === 'desk' || move === 'play')) stay(floor.everybody, move === 'desk');
   if (task) { chatting.from = 'manager'; return work('manager', task || text); }
-  for (const { bot, text: said } of replies) { chatting.from = bot; reply(said); }
+  replies.forEach(({ bot, text: said }, i) => { chatting.from = bot; reply(said, i === replies.length - 1 ? { next } : {}); });
   return undefined;
 }
 

@@ -344,4 +344,5 @@ export function keptStyles() { try { return JSON.parse(localStorage.getItem(KEPT
 export function keepStyle(recipe) {
   try { localStorage.setItem(KEPT, JSON.stringify([recipe, ...keptStyles().filter((r) => r.name !== recipe.name)].slice(0, 6))); } catch { /* it works until the page is closed */ }
 }
+export const updateStyle = (recipe) => { try { localStorage.setItem(KEPT, JSON.stringify(keptStyles().map((r) => (r.name === recipe.name ? recipe : r)))); } catch { /* it works until the page is closed */ } };
 export const forgetStyle = (name) => { try { localStorage.setItem(KEPT, JSON.stringify(keptStyles().filter((r) => r.name !== name))); } catch { /* nothing kept */ } };

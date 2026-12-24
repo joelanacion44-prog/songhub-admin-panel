@@ -16,6 +16,7 @@
   <header>
     <a class="home" href="./" aria-label="Home"><img class="logo" src="logo.svg" alt="" width="32" height="32"></a>
     <h1>Live editor</h1>
+    <span id="saved" role="status" hidden></span>
     <button id="leave" type="button" hidden>Bagong video</button>
     <nav class="quick" aria-label="Pangunahing page"><a href="chat.html">AI chat</a><a href="./#editor">Editor</a><a href="live.html" aria-current="page">Live editor</a><a href="nodes.html">Nodes</a><a href="office.html">Mga bot</a><a href="box.html">24/7</a><a href="photo.html">Photo</a><a href="projects.html">Mga project</a></nav>
     <button class="menu" type="button" popovertarget="site"><span>Live editor</span><span class="all">Iba pa</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
@@ -54,6 +55,7 @@
           <input id="file" type="file" accept="video/*,image/*" multiple hidden>
         </div>
       </div>
+      <section id="recent" hidden aria-labelledby="recentTitle"><h3 id="recentTitle">Mga dating project</h3><ul id="recentList"></ul></section>
       <div class="copy" id="copyStyle">
         <h3>Copy style</h3>
         <p id="copySay">Pumili ng video na gusto mong gayahin. Kokopyahin ang haba ng bawat shot, galaw ng camera, transition, kulay, musika at estilo ng captions. Hindi gagamitin ang laman o tunog nito.</p>
@@ -79,11 +81,21 @@
     </section>
 
     <section id="stage" hidden aria-label="Live editor">
-      <div id="view"><canvas id="picture" role="img" aria-label="Preview ng video"></canvas><span id="viewTools"><button id="phoneView" type="button">Phone preview</button><button id="full" type="button" hidden>Full screen</button></span><button id="before" type="button" aria-pressed="false" hidden>Tingnan ang dati</button><button id="fullPlay" type="button" aria-label="I-play o i-pause" hidden></button><button id="fullEnd" type="button" hidden>Isara</button></div>
+      <div id="left">
+        <div id="view"><div id="scan" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><b></b></div><canvas id="picture" role="img" aria-label="Preview ng video"></canvas><button id="fullPlay" type="button" aria-label="I-play o i-pause" hidden></button><button id="fullEnd" type="button" hidden>Isara</button></div>
+        <div id="transport">
+          <button id="play" class="icon" type="button" aria-label="I-play">▶</button>
+          <span id="clock">0:00 / 0:00</span>
+          <label id="guideRow"><span>Safe zone</span> <select id="guide"><option value="">Safe zone</option><option value="tiktok">TikTok</option><option value="reels">Facebook at Instagram Reels</option><option value="shorts">YouTube Shorts</option></select></label>
+          <span id="viewTools"><button id="before" type="button" aria-pressed="false" hidden>Tingnan ang dati</button><button id="phoneView" type="button">Phone preview</button><button id="full" type="button" hidden>Full screen</button></span>
+        </div>
+      </div>
       <div id="tabs" role="tablist" aria-label="Mga panel" hidden>
+        <button id="toMedia" type="button" role="tab">Media</button>
         <button id="toEdit" type="button" role="tab" hidden>Ayos</button>
         <button id="toOrder" type="button" role="tab" hidden>AI bot</button>
         <button id="toKit" type="button" role="tab" hidden>Gamit</button>
+        <button id="toStyles" type="button" role="tab">Istilo</button>
         <button id="toReader" type="button" role="tab" hidden>Text</button>
         <button id="toClean" type="button" role="tab">Linis</button>
         <button id="toNarrator" type="button" role="tab" hidden>Tunog</button>
@@ -107,6 +119,28 @@
             <button id="groupRemove" type="button">Burahin ang napili</button>
           </div>
         </section>
+        <section id="media" data-in="media" aria-labelledby="mediaTitle">
+          <div class="panel-head"><h3 id="mediaTitle">Media</h3><button id="mediaIn" class="primary" type="button">+ Mag-import</button><button id="mediaMusic" type="button">+ Musika</button><button id="mediaSound" type="button">+ Tunog</button></div>
+          <p class="hint wide-only">Hilahin ang file papunta sa timeline, o pindutin para makita ang mga pagpipilian.</p>
+          <ul id="mediaList" aria-label="Mga file ng project"></ul>
+          <h3>Project</h3>
+          <dl id="projectFacts"></dl>
+        </section>
+        <section id="styles" data-in="styles" aria-labelledby="stylesTitle">
+          <h3 id="stylesTitle">Gayahin ang editing style</h3>
+          <p>Pumili ng video na gusto mong gayahin. Aaralin ito nang frame by frame: haba ng shot, galaw ng camera, transition, kulay, captions at musika. Hindi gagamitin ang laman nito.</p>
+          <div class="learn"><label>Pangalan (opsyonal) <input id="styleName" type="text" maxlength="40" placeholder="Hal. Mabilis na paliwanag" autocomplete="off"></label><button id="stylePick" class="primary" type="button">Pumili ng video</button></div>
+          <p class="hint">Galing sa TikTok, Reels, YouTube o Facebook? I-save muna ang video sa device mo, tapos piliin dito. Hindi makakapag-download ang site mula sa link.</p>
+          <progress id="stylePart" max="1" value="0" aria-label="Pag-aaral ng video" hidden></progress>
+          <p id="styleSay" role="status"></p>
+          <input id="styleFile" type="file" accept="video/*" hidden>
+          <h3>Mga nakopyang istilo</h3>
+          <details><summary>Ano ang gagayahin</summary><div id="styleParts"></div></details>
+          <p id="styleNone">Wala pa. Mase-save rito ang bawat istilong makokopya mo.</p>
+          <button id="styleBack" type="button" hidden>Ibalik ang dating edit</button>
+          <ul id="styleList"></ul>
+        </section>
+        <div id="score" data-in="log" hidden aria-label="Nagawa ng mga bot"></div>
         <ul id="planList" data-in="log"></ul>
         <div id="finish" hidden>
           <form id="order" data-in="order">
@@ -136,7 +170,6 @@
             <p id="checkSay" role="status">Hahanapin ang natatakpang text, mahinang boses, malakas na musika, patlang at iba pa.</p>
             <ul id="faults"></ul>
             <div class="actions"><button id="checkGo" type="button">Suriin ang video</button><button id="checkAll" class="primary" type="button" hidden>Ayusin lahat</button><button id="checkBack" type="button" hidden>Ibalik ang dati</button></div>
-            <label id="guideRow">Ipakita kung saan natatakpan <select id="guide"><option value="">Huwag</option><option value="tiktok">TikTok</option><option value="reels">Facebook at Instagram Reels</option><option value="shorts">YouTube Shorts</option></select></label>
           </section>
           <details id="mixer" data-in="sound"><summary>Mixer ng tunog at hanay</summary>
             <div id="mixRows"></div>
@@ -239,20 +272,24 @@
           </div>
         </section>
         <details id="keysHelp" data-in="log"><summary>Mga shortcut sa keyboard</summary>
-          <dl><dt>Space</dt><dd>I-play o itigil</dd><dt>S</dt><dd>Hatiin</dd><dt>Delete</dt><dd>Burahin ang napili</dd><dt>D</dt><dd>Doblehin</dd><dt>Ctrl C, Ctrl V</dt><dd>Kopyahin at i-paste sa linya</dd><dt>Ctrl Z, Ctrl Y</dt><dd>Undo at redo</dd><dt>Alt ← →</dt><dd>Igalaw ang napili</dd><dt>← →</dt><dd>Ilipat ang linya</dd><dt>+ −</dt><dd>Laki ng timeline</dd></dl>
+          <dl><dt>Space</dt><dd>I-play o itigil</dd><dt>S</dt><dd>Hatiin</dd><dt>Q, W</dt><dd>Alisin ang kaliwa o kanan ng linya</dd><dt>K</dt><dd>Punto ng galaw</dd><dt>N</dt><dd>Dikit</dd><dt>Ctrl A</dt><dd>Piliin lahat</dd><dt>Delete</dt><dd>Burahin ang napili</dd><dt>D</dt><dd>Doblehin</dd><dt>Ctrl C, Ctrl V</dt><dd>Kopyahin at i-paste sa linya</dd><dt>Ctrl Z, Ctrl Y</dt><dd>Undo at redo</dd><dt>Alt ← →</dt><dd>Igalaw ang napili</dd><dt>← →</dt><dd>Ilipat ang linya</dd><dt>+ −</dt><dd>Laki ng timeline</dd></dl>
         </details>
         <h3 data-in="log">Talaan</h3>
         <ol id="log" data-in="log"></ol>
       </aside>
+      <div id="sash" role="separator" aria-orientation="horizontal" aria-label="Taas ng timeline" tabindex="0"></div>
       <div id="tools">
-        <button id="play" class="icon" type="button" aria-label="I-play">▶</button>
-        <span id="clock">0:00 / 0:00</span>
         <button id="undo" type="button">Undo</button>
         <button id="redo" type="button">Redo</button>
         <button id="split" type="button">Hatiin</button>
+        <button id="cutLeft" type="button" title="Alisin ang nasa kaliwa ng linya" hidden>Putol ◀</button>
+        <button id="cutRight" type="button" title="Alisin ang nasa kanan ng linya" hidden>Putol ▶</button>
         <button id="remove" type="button" disabled>Burahin</button>
         <button id="double" type="button" disabled>Doblehin</button>
+        <button id="pickAll" type="button" title="Piliin lahat" hidden>Lahat</button>
         <button id="many" type="button" aria-pressed="false" title="Pumili ng marami" hidden>Marami</button>
+        <button id="keyHere" type="button" title="Keyframe: punto ng galaw sa linya" hidden>Punto</button>
+        <button id="snap" type="button" aria-pressed="true" title="Dumidikit sa ibang bahagi ang hinihila" hidden>Dikit</button>
         <span class="nearer"><button id="zoomOut" type="button" aria-label="Paliitin ang timeline">−</button><button id="zoomFit" type="button">Kasya</button><button id="zoomIn" type="button" aria-label="Palakihin ang timeline">+</button></span>
         <button id="mark" type="button" hidden>Tanda</button>
         <button id="adder" type="button" hidden>Magdagdag</button>
@@ -260,6 +297,7 @@
         <button id="stop" type="button" hidden>Itigil ang mga bot</button>
       </div>
       <div id="time" tabindex="0" aria-label="Timeline"><div id="lanes"></div></div>
+      <progress id="workPart" max="1" value="0" aria-label="Gawa ng mga bot" hidden></progress>
       <ul id="crew" aria-label="Ang siyam na bot"></ul>
       <div id="cursors" aria-hidden="true"></div>
     </section>

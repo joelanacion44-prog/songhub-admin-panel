@@ -1,6 +1,8 @@
 // The live editor: the video, its timeline and nine cursors that show what the bots are changing. The project itself is in the real editor,
 // which runs out of sight (studio.js); this page draws what is in it and passes on what is asked.
+import { createMedia, place as placeMedia } from './live-media.js';
 import { createPanes } from './live-panes.js';
+import { createStyles } from './live-styles.js';
 import { voiceWish } from './voiceover.js';
 import { fromSrt, groupWords, replaceWords, textOf, toSrt } from './captions.js';
 import { robot, toneOf } from './crew.js';
@@ -25,7 +27,7 @@ import { createNarrator } from './narrator.js';
 import { CREW, ownerOf, runCrew } from './nine.js';
 import { correct, createGuide, isUpright, review } from './check.js';
 import { readableStyle } from './plan.js';
-import { makeRoom } from './projects.js';
+import { list as allProjects, load as loadProject, makeRoom } from './projects.js';
 import { openPublish } from './publish.js';
 import { createCleaner } from './clean-panel.js';
 import { createReader } from './reader.js';
@@ -128,9 +130,9 @@ function drawScene(time) {
   own.drawImage(robotSheet, w * 0.14, h * (step ? 0.27 : 0.25), w * 0.72, w * 0.72 * (144 / 118));
   ctx.drawImage(person, 0, 0);
 }
-function drawRecipe(canvas, r, time) {
+function drawRecipe(canvas, r, time, own = null) { // own: the colours and the font of the owner
   drawScene(time);
-  const look = styleOf(readableStyle(r.design, r.palette, []));
+  const look = { ...styleOf(readableStyle(r.design, r.palette, [])), ...own };
   const words = ['ganito', 'ang', 'dating'].map((word, i) => ({ word, start: i * 0.7, end: (i + 1) * 0.7 }));
   const beat = Math.max(0, 1 - ((time * 1.6) % 1) * 3);
   const p = r.person;
@@ -141,7 +143,7 @@ function drawRecipe(canvas, r, time) {
     overlays: [], captions: [words], look, time, total: 5, font: look.font, size: 9, position: 88, color: look.color, highlight: look.highlight, upper: look.upper, filter: r.filter || 'none',
     brightness: r.tones?.[0] ?? 100, contrast: r.tones?.[1] ?? 100, saturate: r.tones?.[2] ?? 100, transition: 'none', transitionSeconds: 0.3, effect: r.effect || 'none', bar: r.bar || 'none', barColor: look.highlight,
     introText: '', outroText: '', handle: '', logo: null,
-    texts: [{ text: r.words, start: 0, end: 9, y: r.hook === 'lower' ? 66 : r.behind ? 36 : 17, x: 50, size: r.hook === 'lower' ? 9 : 10, color: '#ffffff', kind: r.hook, behind: r.behind }],
+    texts: [{ text: r.words, start: 0, end: 9, y: r.hook === 'lower' ? 66 : r.behind ? 36 : 17, x: 50, size: r.hook === 'lower' ? 9 : 10, color: own?.color || '#ffffff', ...(own && { accent: own.highlight }), kind: r.hook, behind: r.behind }],
   });
 }
 const cards = new Map(); // recipe -> its canvas
@@ -264,7 +266,7 @@ function showLog() {
 function noteLine({ bot, text, time }) {
     const li = make('li');
     li.style.setProperty('--tone', toneOf(crew.get(bot).face));
-    li.append(make('strong', '', crew.get(bot).name), ` ${text}`);
+    li.append(make('strong', '', crew.get(bot).name), make('span', '', ` ${text}`));
     if (time === undefined) return li;
     const jump = Object.assign(make('button', '', clock(time)), { type: 'button' });
     jump.setAttribute('aria-label', `Tingnan sa ${clock(time)}`);
@@ -295,6 +297,7 @@ let chosen = null; // { lane, id } what is selected
 let origin = null; // the project before the bots, to try another style
 let heard = null; // { clips, captions } just after the captions were made
 let silent = false;
+const wideStage = matchMedia('(min-width:860px)');
 const LANES = [
   ['clips', 'Clips'], ['camera', 'Camera'], ['graphics', 'Graphics'], ['overlays', 'Larawan'], ['captions', 'Captions'], ['effects', 'Effects'], ['voice', 'Narrator'], ['sounds', 'Tunog'], ['music', 'Musika'],
 ];
@@ -308,12 +311,39 @@ function turn(lane) { // silent, or not shown; in the preview and in the export
   say(LANE_CAN[lane] === 'sound' ? `${NAMES[lane]}: ${off ? 'walang tunog' : 'may tunog na ulit'}.` : `${NAMES[lane]}: ${off ? 'nakatago, pati sa export' : 'makikita na ulit'}.`);
 }
 const rows = new Map();
+const locks = new Set(); // lanes that nothing may change by hand
+const SHAPES = { // the small buttons in front of a lane
+  sound: '<path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="no" d="M16 9.5l5 5M21 9.5l-5 5"/>',
+  show: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path class="no" d="M4 4l16 16"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path class="no" d="M8 11V8a4 4 0 0 1 8 0v3"/><path class="on" d="M8 11V8a4 4 0 0 1 7.5-2"/>',
+};
+const LEVEL = { clips: 'volume', voice: 'voiceVolume', music: 'musicVolume', sounds: 'sfxVolume' };
+const levels = new Map(); // lane -> its slider
 for (const [id, name] of LANES) {
   const row = make('div', `lane ${id}`);
   const track = make('div', 'track-line');
+  const head = make('div', 'lane-head');
   const label = make('span', 'lane-name', name); // the mixer has the same switches as real buttons
-  if (LANE_CAN[id]) { label.setAttribute('role', 'button'); label.addEventListener('click', (e) => { e.stopPropagation(); turn(id); }); }
-  row.append(label, track);
+  const small = (kind, press) => { const b = Object.assign(make('button', `lane-key ${kind}`), { type: 'button', innerHTML: `<svg viewBox="0 0 24 24" aria-hidden="true">${SHAPES[kind]}</svg>` }); b.addEventListener('click', (e) => { e.stopPropagation(); press(); }); return b; };
+  if (LANE_CAN[id]) label.addEventListener('click', (e) => { e.stopPropagation(); if (!wideStage.matches) turn(id); });
+  head.append(label);
+  if (LANE_CAN[id]) head.append(small(LANE_CAN[id], () => turn(id)));
+  if (id !== 'camera' && id !== 'effects') head.append(small('lock', () => {
+    if (locks.has(id)) locks.delete(id); else { locks.add(id); if (chosen?.lane === id) choose(null); }
+    say(locks.has(id) ? `${name}: naka-lock. Hindi ito magagalaw sa timeline.` : `${name}: puwede na ulit galawin.`);
+    showMixer();
+  }));
+  if (LEVEL[id]) {
+    const slide = Object.assign(make('input'), { type: 'range', min: 0, max: 100, step: 1 });
+    slide.setAttribute('aria-label', `Lakas: ${name}`);
+    const value = make('output');
+    slide.addEventListener('click', (e) => e.stopPropagation());
+    slide.addEventListener('input', () => { if (running) return; ed.set({ [LEVEL[id]]: Number(slide.value) }); value.textContent = slide.value; });
+    levels.set(id, { slide, value });
+    head.append(slide, value);
+  }
+  head.addEventListener('click', (e) => e.stopPropagation());
+  row.append(head, track);
   rows.set(id, track);
   $('lanes').append(row);
 }
@@ -329,7 +359,12 @@ const deadMarks = make('div', 'deads');
 $('lanes').append(deadMarks);
 const needle = make('i', 'needle');
 $('lanes').append(needle);
-const LABEL = 78;
+let LABEL = 78; // how wide the names of the lanes are
+const fitLabel = () => { LABEL = wideStage.matches ? 186 : 78; $('lanes').style.setProperty('--label', `${LABEL}px`); };
+fitLabel();
+wideStage.addEventListener('change', () => { fitLabel(); renderTimeline(); });
+let snaps = true; // what is dragged sticks to its neighbours
+try { snaps = localStorage.getItem('live-snap') !== 'off'; } catch { /* the usual */ }
 let scale = 20; // pixels for a second
 let zoomed = 1; // 1: the whole video fits
 const xOf = (time) => LABEL + time * scale;
@@ -351,6 +386,21 @@ const EFFECTS = { vignette: 'Madilim na gilid', cinema: 'Pang-sine', scan: 'Luma
 // The points of movement, on the bars they belong to.
 function marks(track, lists) {
   lists.forEach((times, i) => { for (const t of times) { const mark = make('i', 'point'); mark.style.left = `${t * scale}px`; track.children[i].append(mark); } });
+}
+// Every text, picture and sound is a layer of its own while there is room; else only what lies on something else goes to another row.
+function layers(lane, spans) {
+  const track = rows.get(lane);
+  const each = wideStage.matches && spans.length <= 7;
+  const ends = [];
+  const high = wideStage.matches ? 24 : 26;
+  spans.forEach(([start, end], i) => {
+    let row = each ? i : ends.findIndex((e) => e <= start + 0.01);
+    if (row < 0) row = ends.length;
+    if (row > 7) row = 7;
+    ends[row] = Math.max(ends[row] || 0, end);
+    Object.assign(track.children[i].style, { top: `${row * high + 2}px`, bottom: 'auto', height: `${high - 4}px` });
+  });
+  track.parentElement.style.height = spans.length ? `${Math.max(1, ends.length) * high}px` : '';
 }
 let queued = false;
 let drawnAt = 0;
@@ -404,7 +454,11 @@ function drawTimeline() {
     rows.get('voice').replaceChildren(...(ed.voice ? [bar('voice', ed.voice.start, Math.min(total, ed.voice.start + ed.voice.buffer.duration), ed.voice.name, 'voice')] : []));
     rows.get('music').replaceChildren(...(ed.music ? [bar('music', ed.song.start, total, ed.music.name, 'music')] : []));
     for (const [lane, on] of [['voice', ed.voice], ['music', ed.music]]) if (on) waveOf(lane, on.buffer, rows.get(lane).firstChild, total);
+    layers('graphics', texts.map((t) => [t.start, t.end]));
+    layers('overlays', overlays.map((o) => [o.start, o.end]));
+    layers('sounds', sounds.map((o) => [o.start, o.start + Math.max(0.5, wideStage.matches ? 46 / scale : 0)]));
     showBeats(total);
+    showScore();
     for (const [lane, track] of rows) track.parentElement.classList.toggle('empty', !running && lane !== 'clips' && !track.childElementCount); // the bots need all lanes, the owner only what is used
     $('undo').disabled = Boolean(running) || !ed.canUndo;
     $('redo').disabled = Boolean(running) || !ed.canRedo;
@@ -420,6 +474,9 @@ function drawTimeline() {
     showMixer();
     showMarks();
     showHow();
+    media.show();
+    styles.show();
+    for (const id of ['cutLeft', 'cutRight']) $(id).disabled = false;
 }
 addEventListener('resize', renderTimeline);
 
@@ -468,6 +525,7 @@ function mirror(now) {
   const { width, height } = ed.canvas; // an export can be 4K, the picture here stays as it is
   const fresh = from !== ed.canvas || ed.canvas.painted !== shownPicture;
   if ((fresh || before) && (canvas.width !== width || canvas.height !== height)) Object.assign(canvas, { width, height });
+  if (stage.classList.contains('broad') !== width > height * 1.05) stage.classList.toggle('broad');
   if (before) { drawBefore(); shownPicture = -1; } else if (from.width && fresh) { shownPicture = ed.canvas.painted; picture.drawImage(from, 0, 0, width, height); }
   const { time, duration, playing } = ed.player;
   write($('clock'), `${clock(time)} / ${clock(duration)}`);
@@ -539,6 +597,7 @@ async function letThemWork() {
   for (const id of AFTER) $(id).hidden = true;
   $('planList').replaceChildren();
   panes.working(true);
+  $('score').hidden = $('scan').hidden = $('workPart').hidden = false;
   $('leave').hidden = true;
   follow = true;
   small = false;
@@ -585,14 +644,14 @@ async function letThemWork() {
   yours();
   return problem;
 }
-const AFTER = ['before', 'toOrder', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
+const AFTER = ['cutLeft', 'cutRight', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
 function yours() { // the project is in the hands of the owner
   running = null;
   ed.live = true;
   small = false;
   ed.ease(false, 720);
   rest();
-  $('stop').hidden = true;
+  $('stop').hidden = $('score').hidden = $('scan').hidden = $('workPart').hidden = true;
   for (const id of AFTER) $(id).hidden = false;
   panes.working(false);
   listen();
@@ -620,7 +679,7 @@ async function begin(id, done = () => {}) {
     await onLive(saved ? { saved } : { files }, sessionStorage.getItem(PASSWORD), session.signal, async (made) => {
       desk = made;
       ed = made.ed;
-      ed.changed = renderTimeline;
+      ed.changed = () => { renderTimeline(); showSaved(made); };
       origin = { clips: ed.clips, captions: ed.captions, texts: ed.texts, sounds: ed.sounds, overlays: ed.overlays };
       renderTimeline();
       if (id === 'go') { const problem = await letThemWork(); await made.saved(); done(problem); }
@@ -650,6 +709,31 @@ if (window !== parent) {
   window.liveState = () => ({ say: $('now').textContent, picture: $('picture'), part: [...crew.values()].filter(({ state }) => ['done', 'skip'].includes(state)).length / crew.size, busy: [...crew.values()].filter(({ state }) => state === 'work').map(({ name }) => name) });
   window.liveStop = () => running?.abort();
 }
+let savedTurn = 0;
+function showSaved(made) { // when the last change is safe
+  const turn = savedTurn += 1;
+  $('saved').hidden = false;
+  write($('saved'), 'Sine-save…');
+  setTimeout(() => { if (turn === savedTurn) made.saved().then(() => { if (turn === savedTurn) write($('saved'), made.$('status').classList.contains('bad') ? 'Hindi na-save' : 'Naka-save ✓'); }, () => { if (turn === savedTurn) write($('saved'), 'Hindi na-save'); }); }, 700);
+}
+// The projects of before, on the first page.
+allProjects().then((all) => {
+  $('recent').hidden = !all.length || window !== parent;
+  $('recentList').replaceChildren(...all.slice(0, 8).map((p) => {
+    const b = Object.assign(make('button'), { type: 'button', title: p.name });
+    const pic = make('span', 'recent-pic');
+    if (p.thumb) pic.style.backgroundImage = `url("${p.thumb}")`;
+    pic.append(make('small', '', clock(p.seconds)));
+    b.append(pic, make('strong', '', p.name));
+    b.addEventListener('click', async () => {
+      $('beginSay').textContent = 'Binubuksan ang project…';
+      try { await loadProject(p.id); saved = true; files = []; $('beginSay').textContent = ''; begin('alone'); } catch (error) { console.warn(error); $('beginSay').textContent = error.message; }
+    });
+    const li = make('li');
+    li.append(b);
+    return li;
+  }));
+}, () => {});
 $('leave').addEventListener('click', () => location.reload());
 
 $('again').addEventListener('click', () => {
@@ -701,7 +785,8 @@ $('time').addEventListener('click', (e) => {
   follow = false;
   const box = $('lanes').getBoundingClientRect();
   if (e.clientX - $('time').getBoundingClientRect().left > LABEL && !(chosen && e.target.closest('[aria-pressed=true]') && e.target.dataset.pull)) { ed.player.pause(); ed.player.seek(Math.max(0, (e.clientX - box.left - LABEL) / scale)); }
-  const hit = e.target.closest('[data-lane]');
+  let hit = e.target.closest('[data-lane]');
+  if (hit && locks.has(hit.dataset.lane)) { say(`${NAMES[hit.dataset.lane]}: naka-lock. Pindutin ang lock para magalaw.`); hit = null; if (many) return; }
   if (!running && (many || e.shiftKey || e.ctrlKey || e.metaKey) && (hit || many)) return void toggle(hit?.dataset);
   choose(hit?.dataset.lane, hit?.dataset.id);
   if (!running && [...shown.keys()].some((b) => b.querySelector('canvas'))) setTimeout(() => { const at = $('kitTools').scrollTop; findTools(); $('kitTools').scrollTop = at; }, 400); // the small pictures follow the line
@@ -761,7 +846,7 @@ $('zoomFit').addEventListener('click', () => zoom(0));
 const SAID = { move: 'Nailipat', left: 'Nabago ang simula', right: 'Nabago ang dulo' };
 const hands = createHands({
   box: $('time'), lanes: $('lanes'), choose, zoom, draw: renderTimeline,
-  view: () => ({ ed, scale, label: LABEL, busy: Boolean(running), chosen, beats: beats && beats.gap * scale > 26 && beats.list, group: together }),
+  view: () => ({ ed, scale, label: LABEL, busy: Boolean(running), chosen, beats: beats && beats.gap * scale > 26 && beats.list, group: together, snap: snaps, locked: (lane) => locks.has(lane) }),
   done: (lane, how) => { follow = false; if (lane === 'voice') narrator.show(); say(`${SAID[how]}. Mababawi ito sa Undo.`); },
 });
 let copy = null;
@@ -793,7 +878,7 @@ document.addEventListener('keydown', (e) => {
     if (step && can && MOVES.has(chosen.lane) && chosen.lane !== 'clips') act = () => { place(ed, chosen.lane, chosen.id, 'move', step); choose(chosen.lane, chosen.id); };
     else if (step && can && chosen.lane === 'clips') act = () => { const { i } = spanOf(ed, 'clips', chosen.id); const to = i + Math.sign(step); if (to >= 0 && to < ed.clips.length) { place(ed, 'clips', chosen.id, 'move', 0, to); choose('clips', chosen.id); } };
   } else if (key === ' ') act = e.target.closest('button,a') && !e.target.closest('#time') ? null : () => press('play');
-  else act = { s: () => press('split'), m: () => press('mark'), f: () => press('full'), d: double, delete: () => press('remove'), backspace: () => press('remove'), '+': () => zoom(1.6), '=': () => zoom(1.6), '-': () => zoom(1 / 1.6), home: () => ed.player.seek(0), end: () => ed.player.seek(Math.max(0, ed.player.duration - 0.05)) }[key];
+  else act = { s: () => press('split'), m: () => press('mark'), f: () => press('full'), q: () => press('cutLeft'), w: () => press('cutRight'), k: () => press('keyHere'), n: () => press('snap'), d: double, delete: () => press('remove'), backspace: () => press('remove'), '+': () => zoom(1.6), '=': () => zoom(1.6), '-': () => zoom(1 / 1.6), home: () => ed.player.seek(0), end: () => ed.player.seek(Math.max(0, ed.player.duration - 0.05)) }[key];
   if (!act) return;
   e.preventDefault();
   act();
@@ -1108,8 +1193,19 @@ function showMixer() {
   for (const lane of Object.keys(LANE_CAN)) {
     const row = rows.get(lane).parentElement;
     row.classList.toggle('off', isOff(lane));
-    row.firstChild.setAttribute('aria-pressed', isOff(lane));
-    row.firstChild.setAttribute('aria-label', `${LANE_CAN[lane] === 'sound' ? 'Patayin ang tunog' : 'Itago'}: ${NAMES[lane]}`);
+    const key = row.querySelector('.lane-key:not(.lock)');
+    key.setAttribute('aria-pressed', isOff(lane));
+    key.setAttribute('aria-label', `${LANE_CAN[lane] === 'sound' ? 'Patayin ang tunog' : 'Itago'}: ${NAMES[lane]}`);
+  }
+  for (const { id, slide } of bars) slide.max = desk.$(id).max || 100;
+  for (const [lane, { slide }] of levels) slide.max = desk.$(LEVEL[lane]).max || 100;
+  for (const [lane, { slide, value }] of levels) { if (document.activeElement !== slide) slide.value = ed.value(LEVEL[lane]); value.textContent = ed.value(LEVEL[lane]); }
+  for (const [lane, track] of rows) {
+    const key = track.parentElement.querySelector('.lock');
+    if (!key) continue;
+    key.setAttribute('aria-pressed', locks.has(lane));
+    key.setAttribute('aria-label', `${locks.has(lane) ? 'Alisin ang lock' : 'I-lock'}: ${NAMES[lane]}`);
+    track.parentElement.classList.toggle('locked', locks.has(lane));
   }
 }
 let still = true;
@@ -1159,6 +1255,90 @@ document.addEventListener('fullscreenchange', () => {
 $('fullPlay').addEventListener('click', () => $('play').click());
 $('fullEnd').addEventListener('click', () => document.exitFullscreen());
 
+/* ---------- the toolbar, media, styles and the score of the bots ---------- */
+
+// Takes away what is on one side of the line, of the chosen part or of the clip under the line.
+function trim(side) {
+  if (running) return;
+  const time = ed.player.time;
+  const part = chosen && canPull(chosen.lane) ? chosen : { lane: 'clips', id: underLine().clip.id };
+  if (locks.has(part.lane)) { say(`${NAMES[part.lane]}: naka-lock.`); return; }
+  const span = spanOf(ed, part.lane, part.id);
+  if (!span || time < span.start + 0.05 || time > span.end - 0.05) { say('Ilagay muna ang linya sa loob ng bahaging puputulin.'); return; }
+  place(ed, part.lane, part.id, side, side === 'left' ? time - span.start : time - span.end);
+  choose(part.lane, part.id);
+  say(side === 'left' ? 'Inalis ang nasa kaliwa ng linya.' : 'Inalis ang nasa kanan ng linya.');
+}
+$('cutLeft').addEventListener('click', () => trim('left'));
+$('cutRight').addEventListener('click', () => trim('right'));
+$('pickAll').addEventListener('click', () => { if (running) return; ed.player.pause(); many = after(ed, 0).filter((p) => !locks.has(p.lane)); choose(null); });
+$('keyHere').addEventListener('click', () => {
+  if (running) return;
+  if (!['clips', 'graphics', 'overlays'].includes(chosen?.lane)) choose('clips', underLine().clip.id);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const point = [...$('inspect').querySelectorAll('button')].find((b) => /ang punto$|ng punto$/.test(b.textContent));
+    if (point) point.click(); else say('Walang galaw ang bahaging ito. Pumili ng clip, text o larawan.');
+  }));
+});
+const showSnap = () => $('snap').setAttribute('aria-pressed', snaps);
+$('snap').addEventListener('click', () => { snaps = !snaps; try { localStorage.setItem('live-snap', snaps ? 'on' : 'off'); } catch { /* until the page is closed */ } showSnap(); say(snaps ? 'Dumidikit na ang hinihila mo.' : 'Malaya na ang galaw ng hinihila mo.'); });
+showSnap();
+
+const media = createMedia({
+  home: $('mediaList'), facts: $('projectFacts'), editor: () => ed, pick: (what) => { if (!running) askFile(what); },
+  seek: (time) => { if (time === undefined) return; follow = false; ed.player.pause(); ed.player.seek(Math.min(time, ed.player.duration - 0.02)); },
+  timeAt: (x) => Math.max(0, (x - $('lanes').getBoundingClientRect().left - LABEL) / scale),
+  put: (src, how, time = ed.player.time) => { if (running) return; follow = false; const { lane, id } = placeMedia(ed, src, how, time); choose(lane, id); say(how === 'over' ? 'Nasa ibabaw na ng video. Hilahin para ilipat.' : 'Naidagdag ang clip.'); },
+});
+// Everything as it is now; the function that is given brings it back.
+function snapshot() {
+  const [parts, look] = [partsNow(), ed.looksNow()];
+  const made = ed.music;
+  return () => { ed.player.pause(); if (ed.music && ed.music !== made) ed.removeMusic(); ed.put(parts); ed.player.setClips(parts.clips, 0); ed.looksBack(look); forget(); };
+}
+const styles = createStyles({
+  editor: () => ed, study, work: busily, snapshot, tell: say, render: (...a) => bare(...a), signal: () => running?.signal,
+  sample: (canvas, r, own) => drawRecipe(canvas, r, 1.62, own),
+});
+
+// What the bots have made so far, in numbers.
+const SCORE = [['cut', 'Putol', () => Math.max(0, ed.clips.length - 1)], ['caption', 'Captions', () => ed.captions.length], ['graphics', 'Text', () => ed.texts.length], ['camera', 'Galaw', () => ed.clips.filter((c) => c.keys?.length || c.zoom > 1).length], ['sfx', 'Tunog', () => ed.sounds.length + (ed.music ? 1 : 0)]];
+const scores = SCORE.map(([bot, name, count]) => {
+  const box = make('div');
+  const n = make('b', '', '0');
+  box.style.setProperty('--tone', toneOf(crew.get(bot)?.face || CREW[0].face));
+  box.append(n, make('span', '', name));
+  $('score').append(box);
+  return { n, count };
+});
+const whole = make('div', 'whole');
+const wholeN = make('b', '', '0%');
+whole.append(wholeN, make('span', '', 'Tapos'));
+$('score').append(whole);
+function showScore() {
+  if (!running || $('score').hidden) return;
+  for (const { n, count } of scores) write(n, String(count()));
+  const part = [...crew.values()].reduce((sum, { state }) => sum + (['done', 'skip'].includes(state) ? 1 : state === 'work' ? 0.5 : 0), 0) / crew.size;
+  write(wholeN, `${Math.round(part * 100)}%`);
+  $('workPart').value = part;
+  $('scan').style.aspectRatio = `${ed.canvas.width} / ${ed.canvas.height}`;
+}
+// The line between the panel and the timeline can be moved.
+const TALL = 'live-tall';
+function setTall(px) { stage.style.setProperty('--tall', `${Math.round(Math.min(innerHeight * 0.7, Math.max(130, px)))}px`); renderTimeline(); }
+try { const kept = Number(localStorage.getItem(TALL)); if (kept) stage.style.setProperty('--tall', `${kept}px`); } catch { /* the usual height */ }
+$('sash').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  $('sash').setPointerCapture(e.pointerId);
+  const [y, high] = [e.clientY, $('time').offsetHeight];
+  const move = (m) => setTall(high + y - m.clientY);
+  const end = () => { $('sash').removeEventListener('pointermove', move); try { localStorage.setItem(TALL, $('time').offsetHeight); } catch { /* until the page is closed */ } };
+  $('sash').addEventListener('pointermove', move);
+  $('sash').addEventListener('pointerup', end, { once: true });
+  $('sash').addEventListener('pointercancel', end, { once: true });
+});
+$('sash').addEventListener('keydown', (e) => { const by = { ArrowUp: 24, ArrowDown: -24 }[e.key]; if (by) { e.preventDefault(); setTall($('time').offsetHeight + by); } });
+
 /* ---------- several parts at once ---------- */
 
 let many = null; // [{ lane, id }] while several are being picked
@@ -1194,7 +1374,7 @@ function shift(by) {
 $('many').addEventListener('click', () => { if (running) return; if (many) { many = null; choose(null); } else { ed.player.pause(); toggle(); } });
 $('groupClose').addEventListener('click', () => { many = null; choose(null); });
 $('groupNone').addEventListener('click', () => { many = []; choose(null); });
-$('groupAfter').addEventListener('click', () => { many = after(ed, ed.player.time); choose(null); });
+$('groupAfter').addEventListener('click', () => { many = after(ed, ed.player.time).filter((p) => !locks.has(p.lane)); choose(null); });
 $('groupBack').addEventListener('click', () => shift(-0.1));
 $('groupOn').addEventListener('click', () => shift(0.1));
 $('groupHere').addEventListener('click', () => { const starts = many.filter((p) => p.lane !== 'clips').map((p) => spanOf(ed, p.lane, p.id).start); shift(ed.player.time - Math.min(...starts)); });
@@ -1297,12 +1477,12 @@ $('srtFile').addEventListener('change', async () => {
 
 /* ---------- adding ---------- */
 
-const KINDS = { clips: 'video/*,image/*', over: 'video/*,image/*', swap: 'video/*,image/*', music: 'audio/*', sound: 'audio/*', logo: 'image/*' };
+const KINDS = { bin: 'video/*,image/*', clips: 'video/*,image/*', over: 'video/*,image/*', swap: 'video/*,image/*', music: 'audio/*', sound: 'audio/*', logo: 'image/*' };
 let adding = '';
 function askFile(what) {
   adding = what;
   $('addFile').accept = KINDS[what];
-  $('addFile').multiple = what === 'clips';
+  $('addFile').multiple = what === 'clips' || what === 'bin';
   $('addFile').click();
 }
 $('adder').addEventListener('click', () => { if (running) return; ed.player.pause(); $('addDialog').showModal(); });
@@ -1339,6 +1519,7 @@ async function add(what, files) {
   const { index, clip } = underLine();
   const made = [];
   for (const file of files) made.push(await ed.openFile(file));
+  if (what === 'bin') return say(`${files.length} file ang nasa Media. Hilahin sa timeline, o pindutin para idagdag.`);
   if (what === 'over') {
     const [{ src, kind, source }] = made;
     const start = Math.min(ed.player.time, Math.max(0, ed.player.duration - 0.5));

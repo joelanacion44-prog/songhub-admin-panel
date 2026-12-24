@@ -5,9 +5,10 @@ const make = (tag, text = '', className = '') => Object.assign(document.createEl
 const button = (text, action, className = '') => { const b = Object.assign(make('button', text, className), { type: 'button' }); b.addEventListener('click', action); return b; };
 
 // A message: { id, me, text, parts: [{ title, text }], made, bad, media: { kind, name }, link: [href, words], from, at }. Only while it is being worked on: stop.
+// next: what the owner could say now, as buttons under the last message; pick(text) says it.
 // heard(id, message): a bot has said something that is not only "wait".
 // from: the bot that says it, where many bots talk; faceOf(from) gives its face and name. key: where it is kept. scrolls: the list scrolls by itself.
-export function createTalk(list, { say, key = 'office-chats', faceOf = null, scrolls = false, heard = () => {} }) {
+export function createTalk(list, { say, key = 'office-chats', faceOf = null, scrolls = false, heard = () => {}, pick = null }) {
   let chats = {};
   try { chats = JSON.parse(localStorage.getItem(key)) || {}; } catch { /* nothing usable saved */ }
   const files = new Map(); // message id -> { blob, url }; pictures and videos stay only while the page is open
@@ -45,6 +46,7 @@ export function createTalk(list, { say, key = 'office-chats', faceOf = null, scr
     }
     if (m.media && !m.me && files.has(m.id)) li.append(Object.assign(make('a', 'I-download', 'button'), { href: files.get(m.id).url, download: m.media.name }));
     if (m.link) li.append(Object.assign(make('a', m.link[1], 'button'), { href: m.link[0] }));
+    if (m.next?.length && pick) { const row = make('div', '', 'next'); row.append(...m.next.map((text) => button(text, () => pick(text)))); li.append(row); }
     if (m.stop) li.append(button('Itigil', m.stop, 'quiet'));
     return li;
   }

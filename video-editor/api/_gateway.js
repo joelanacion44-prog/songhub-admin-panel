@@ -80,15 +80,15 @@ async function askClaude(apiKey, { system, user, messages, schema }) {
   }
 }
 
-async function askGroq({ system, user, messages, schema, temperature = 0.7, limit = 4000, think = 'low' }) {
+async function askGroq({ system, user, messages, schema, temperature = 0.7, limit = 4000, think = 'low', model = 'openai/gpt-oss-120b' }) {
   // The model now and then returns an empty or broken answer; asking again normally works.
   for (let attempt = 1; ; attempt++) {
     const { ok, error } = await groq('chat/completions', {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-oss-120b',
+        model,
         temperature,
-        reasoning_effort: think,
+        reasoning_effort: model.startsWith('qwen') ? 'none' : think,
         max_completion_tokens: limit,
         messages: [{ role: 'system', content: system }, ...(messages || [{ role: 'user', content: user }])],
         ...(schema && { response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema } } }),

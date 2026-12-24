@@ -1,6 +1,5 @@
 // The office: a building of six floors and a park, with a button on every robot. It only shows what is really happening:
 // office.js says who is working, who has a task and who is done. The rooms are pictures (art/ho-<id>.webp); heads.js puts the furniture and the flying heads in them.
-import { speak as aloud } from './bot-voice.js';
 import { robot, toneOf } from './crew.js';
 import { createHeads, HIGH, WIDE } from './heads.js';
 
@@ -48,8 +47,8 @@ export function createOffice(root, host, chiefs, bots, pick) {
   // They move, unless the computer asks for calm or the owner stopped them.
   const chosen = localStorage.getItem('office-still');
   let still = chosen === null ? calm.matches : chosen === '1';
-  const play = createHeads(scene, pictures, new Map([...seats].map(([id, s]) => [id, s.seat])), still, (id, text, ms, talk) => { speak(seats.get(id), text, ms); if (talk) aloud(id, text, { own: false, on: (on) => talks(id, on) }); });
-  const talks = (id, on) => seats.get(id).seat.classList.toggle('talks', on);
+  const play = createHeads(scene, pictures, new Map([...seats].map(([id, s]) => [id, s.seat])), still, (id, text, ms, talk) => { speak(seats.get(id), text, ms); if (talk) talks(id, ms); });
+  const talks = (id, ms) => { const { seat } = seats.get(id); seat.classList.add('talks'); clearTimeout(seat.quiet); seat.quiet = setTimeout(() => seat.classList.remove('talks'), ms); }; // it moves as if it speaks
   const rest = Object.assign(document.createElement('button'), { type: 'button', className: 'rest' });
   const label = () => { rest.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${still ? 'M7 4l13 8-13 8z' : 'M6 4h4v16H6zM14 4h4v16h-4z'}"/></svg>${still ? '<span>Pagalawin</span>' : ''}`; rest.title = still ? 'Pagalawin sila' : 'Ihinto ang galaw nila'; rest.setAttribute('aria-label', rest.title); };
   rest.addEventListener('click', () => { still = !still; localStorage.setItem('office-still', still ? '1' : '0'); play.still(still); label(); });
@@ -157,7 +156,7 @@ export function createOffice(root, host, chiefs, bots, pick) {
     screen.getContext('2d').drawImage(picture, 0, 0, w, h);
     play.screen(id, picture);
   }
-  // An answer to the owner: the bot comes to the front, and its words are seen and heard.
+  // An answer to the owner: the bot comes to the front, and its words are seen.
   function tell(id, text) {
     const s = seats.get(id);
     if (!s) return;
@@ -166,7 +165,7 @@ export function createOffice(root, host, chiefs, bots, pick) {
     const ms = Math.max(2800, 1600 + short.length * 60);
     play.front(id, ms + 600);
     speak(s, short, ms);
-    aloud(id, text, { on: (on) => { talks(id, on); if (on) { play.front(id, 9000); if (s.speech !== short) speak(s, short, ms); } else play.front(id, 500); } });
+    talks(id, Math.min(ms, 4200));
   }
   return { set, pass, look, show, announce, call, duty, tell, game: (kind) => play.play(kind), kind: play.kind, everybody: [...seats.keys()] };
 }

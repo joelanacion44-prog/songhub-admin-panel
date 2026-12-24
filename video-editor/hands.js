@@ -130,7 +130,7 @@ export function createHands({ box, lanes, view, choose, done, zoom, draw }) {
     const { ed, busy, chosen } = view();
     const el = e.target.closest('[data-lane]');
     justMoved = false;
-    if (!ed || busy || !el || e.button || held || !e.isPrimary || !MOVES.has(el.dataset.lane)) return;
+    if (!ed || busy || !el || e.button || held || !e.isPrimary || !MOVES.has(el.dataset.lane) || view().locked?.(el.dataset.lane)) return;
     const { lane, id } = el.dataset;
     const group = !e.target.dataset.pull && lane !== 'clips' ? view().group?.(lane, id) : null; // the parts that move along
     if (e.pointerType === 'touch' && !group && !(chosen?.lane === lane && chosen.id === id)) return; // a finger scrolls, until the part is chosen
@@ -145,7 +145,7 @@ export function createHands({ box, lanes, view, choose, done, zoom, draw }) {
     let by = (x - h.x) / scale;
     guide.hidden = true;
     const ends = h.how === 'move' ? (h.lane === 'clips' ? [] : [h.span.start, h.span.end]) : [h.how === 'left' ? h.span.start : h.span.end];
-    let best = 8 / scale;
+    let best = view().snap === false ? 0 : 8 / scale;
     for (const end of ends) for (const edge of h.edges) {
       const off = edge - (end + (x - h.x) / scale);
       if (Math.abs(off) < best) { best = Math.abs(off); by = (x - h.x) / scale + off; guide.hidden = false; guide.style.left = `${view().label + edge * scale}px`; }

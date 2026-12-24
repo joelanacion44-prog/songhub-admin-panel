@@ -97,15 +97,17 @@ function passwordIn(headers) {
 }
 
 // Every free model of Groq has a number of requests per day of its own, so the next one takes over when the first is used up.
-const SPARE = { 'openai/gpt-oss-120b': { model: 'openai/gpt-oss-20b' }, 'openai/gpt-oss-20b': { model: 'qwen/qwen3.8-27b', reasoning_effort: 'none' } };
-function spareOf(body) {
+const MODELS = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
+const settings = (model, effort) => ({ model, reasoning_effort: model.startsWith('qwen') ? 'none' : ['low', 'medium', 'high'].includes(effort) ? effort : 'low' });
+function spareOf(body, tried) {
   if (typeof body !== 'string') return null;
   const asked = JSON.parse(body);
-  return Object.hasOwn(SPARE, asked.model) ? JSON.stringify({ ...asked, ...SPARE[asked.model] }) : null;
+  const next = MODELS.includes(asked.model) && MODELS.find((m) => m !== asked.model && !tried.includes(m));
+  return next ? { body: JSON.stringify({ ...asked, ...settings(next, asked.reasoning_effort) }), tried: [...tried, asked.model] } : null;
 }
 
 // Calls Groq and returns { ok: Response } or { error: Response } ready for the browser.
-export async function groq(path, init) {
+export async function groq(path, init, tried = []) {
   let upstream;
   try {
     for (let attempt = 1; ; attempt++) {
@@ -130,8 +132,8 @@ export async function groq(path, init) {
     return { error: fail(403, 'Tanggapin muna ang terms ng AI voice sa console.groq.com (Playground, piliin ang orpheus-v1-english).') };
   }
   if (upstream.status === 429 && detail.includes('per day')) { // 503, not 429: waiting a minute does not help
-    const spare = spareOf(init.body);
-    if (spare) return groq(path, { ...init, body: spare });
+    const spare = spareOf(init.body, tried);
+    if (spare) return groq(path, { ...init, body: spare.body }, spare.tried);
     const [, hours, minutes] = detail.match(/try again in (?:(\d+)h)?(?:(\d+)m)?/) || [];
     const wait = [hours && `${hours} oras`, minutes && `${Number(minutes) + 1} minuto`].filter(Boolean).join(' at ') || 'ilang minuto';
     return { error: fail(503, `Ubos na ang libreng AI ngayong araw. Subukan ulit pagkalipas ng ${wait}.`) };
