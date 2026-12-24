@@ -1,5 +1,7 @@
 // Stickman v3: thick ink lines that move like a hand drawing, on paper under a warm lamp.
-import { castOf, ease, INK, pathOf, THINGS } from './things.js';
+import { shapeOf } from './art.js';
+import { around } from './craft.js';
+import { castOf, ease, INK, paint, pathOf, THINGS } from './things.js';
 
 const PAPER = { room: ['#fbe9cf', '#f0cfa4'], city: ['#e6e3f4', '#c3bfe0'], field: ['#e4f4dc', '#b9dfae'], sea: ['#dff2fb', '#a9d8ee'], night: ['#39406e', '#232849'], plain: ['#fdf1d8', '#f6d58f'] };
 const wobble = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; };
@@ -36,6 +38,7 @@ function sketch(ctx, { name, x, y, size, turn }, beat) {
   Object.assign(ctx, { lineJoin: 'round', lineCap: 'round', strokeStyle: INK });
   // One thick line around the whole thing, then thin lines inside.
   ctx.lineWidth = 11;
+  if (!THINGS[name]) { around(ctx, shapeOf(name, INK), 3.5); paint(ctx, name); ctx.restore(); return; }
   for (const [, d] of THINGS[name]) ctx.stroke(pathOf(d));
   for (const [color, d] of THINGS[name]) { ctx.fillStyle = color; ctx.fill(pathOf(d)); ctx.lineWidth = 1.8; ctx.stroke(pathOf(d)); }
   ctx.restore();

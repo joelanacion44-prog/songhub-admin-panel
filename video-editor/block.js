@@ -1,5 +1,5 @@
 // Cinematic block: a small world of cubes in real 3D, with sunlight, soft shadows and haze. Needs WebGL 2, which every current phone has.
-import { castOf, ease, pathOf, THINGS } from './things.js';
+import { castOf, ease, paint } from './things.js';
 
 const SHADOW = 1536;
 const CORNERS = `const vec3 P[36]=vec3[36](vec3(-1,-1,1),vec3(1,-1,1),vec3(1,1,1),vec3(-1,-1,1),vec3(1,1,1),vec3(-1,1,1), vec3(1,-1,-1),vec3(-1,-1,-1),vec3(-1,1,-1),vec3(1,-1,-1),vec3(-1,1,-1),vec3(1,1,-1),
@@ -59,7 +59,7 @@ function voxelsOf(name) {
   const canvas = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.scale(0.64, 0.64);
-  for (const [color, d] of THINGS[name]) { ctx.fillStyle = color; ctx.fill(pathOf(d)); }
+  paint(ctx, name);
   const { data } = ctx.getImageData(0, 0, 64, 64);
   const cells = [];
   for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {

@@ -20,7 +20,7 @@ import { makeRoom } from './projects.js';
 import { phoneButton } from './phone.js';
 import * as store from './store.js';
 import { onBench, upload } from './studio.js';
-import { drawToon, makeToon, planScene } from './toon.js';
+import { drawToon, makeToon, planScene, readyScene } from './toon.js';
 
 // The live editor works in its own page, so it is no step of the hidden editor.
 const nextOf = (graph, id) => { const { ends, lines } = allNext(graph, id); return { ends, lines: lines.filter((n) => n.type !== 'live') }; };
@@ -398,9 +398,13 @@ function sample(node) {
   if (style === 'larawan') { canvas.hidden = true; return canvas; } // unknown until the AI has made it
   if (!samples.has(key)) {
     const big = Object.assign(make('canvas'), { width: 960, height: 600 });
-    try { drawToon(big.getContext('2d'), 960, 600, 2.3, 5, planScene({ set: { place: 'city', layout: 'side', things: ['car', 'heart'] } }, 1, 5, 'halimbawa', who, style)); } catch (error) { console.warn(error); canvas.hidden = true; return canvas; }
+    const plan = planScene({ set: { place: 'city', layout: 'side', things: ['car', 'heart'] } }, 1, 5, 'halimbawa', who, style);
+    const paint = () => drawToon(big.getContext('2d'), 960, 600, 2.3, 5, plan);
+    try { paint(); } catch (error) { console.warn(error); canvas.hidden = true; return canvas; }
     samples.set(key, big);
+    readyScene(plan).then(() => { paint(); for (const seen of document.querySelectorAll(`.sample[data-key="${CSS.escape(key)}"]`)) seen.getContext('2d').drawImage(big, 0, 0, 480, 300); }).catch(console.warn); // its pictures come a little later
   }
+  canvas.dataset.key = key;
   canvas.getContext('2d').drawImage(samples.get(key), 0, 0, 480, 300);
   return canvas;
 }

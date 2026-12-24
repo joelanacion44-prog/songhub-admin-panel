@@ -1,5 +1,6 @@
 // Cinematic craft: a little theatre of cut paper. Layers stand behind each other, things hang on threads and puppets move twelve times a second.
-import { castOf, ease, INK, pathOf, THINGS } from './things.js';
+import { shapeOf } from './art.js';
+import { castOf, ease, INK, paint, pathOf, THINGS } from './things.js';
 
 const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.ceil(w), height: Math.ceil(h) });
 const noise = (n) => { const v = Math.sin(n * 91.7) * 43758.5453; return v - Math.floor(v); };
@@ -111,6 +112,8 @@ function layersOf(plan, w, h, u, ground) {
   kept = { key, layers, mx, my, sprites: new Map() };
   return kept;
 }
+// A border around a picture, by drawing its shape a little to every side.
+export function around(ctx, shape, wide) { if (shape) for (let i = 0; i < 16; i++) ctx.drawImage(shape, Math.cos(i * Math.PI / 8) * wide, Math.sin(i * Math.PI / 8) * wide, 100, 100); }
 function spriteOf(name) {
   if (kept.sprites.has(name)) return kept.sprites.get(name);
   const sprite = canvasOf(420, 420);
@@ -118,11 +121,13 @@ function spriteOf(name) {
   ctx.translate(60, 60);
   ctx.scale(3, 3);
   Object.assign(ctx, { lineJoin: 'round', strokeStyle: '#fffaf2', lineWidth: 9, shadowColor: 'rgba(35,18,12,.45)', shadowBlur: 22, shadowOffsetX: 10, shadowOffsetY: 16 });
-  const all = new Path2D();
-  for (const [, d] of THINGS[name]) all.addPath(pathOf(d));
-  ctx.stroke(all);
+  if (THINGS[name]) {
+    const all = new Path2D();
+    for (const [, d] of THINGS[name]) all.addPath(pathOf(d));
+    ctx.stroke(all);
+  } else around(ctx, shapeOf(name, '#fffaf2'), 5);
   Object.assign(ctx, { shadowBlur: 7, shadowOffsetX: 2, shadowOffsetY: 5, shadowColor: 'rgba(35,18,12,.36)' });
-  for (const [color, d] of THINGS[name]) { ctx.fillStyle = color; ctx.fill(pathOf(d)); }
+  paint(ctx, name);
   kept.sprites.set(name, sprite);
   return sprite;
 }

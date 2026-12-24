@@ -1,4 +1,6 @@
-// The things of the animations and the tools that every drawing style shares. No page is needed to load it.
+// The things of the animations and the tools that every drawing style shares.
+import { stamp } from './art.js';
+
 export const INK = '#1d1a20';
 
 // Things in a field of 100 by 100: pairs of colour and path.
@@ -36,6 +38,8 @@ export const pathOf = (d) => {
   if (!paths.has(d)) paths.set(d, new Path2D(d));
   return paths.get(d);
 };
+// A thing in its field of 100 by 100: one of these, or a picture of art.js.
+export function paint(ctx, name) { if (THINGS[name]) for (const [color, d] of THINGS[name]) { ctx.fillStyle = color; ctx.fill(pathOf(d)); } else stamp(ctx, name, 50, 50, 100); }
 export const clamp = (n) => Math.min(1, Math.max(0, n));
 export const pop = (t) => { const p = clamp(t) - 1; return Math.max(0, 1 + 2.7 * p ** 3 + 1.7 * p ** 2); }; // a little too far, then back
 export const ease = (t) => { const p = clamp(t); return p * p * (3 - 2 * p); };
@@ -47,7 +51,7 @@ export function thing(ctx, name, x, y, size, turn = 0) {
   ctx.rotate(turn);
   ctx.scale(size / 100, size / 100);
   ctx.translate(-50, -50);
-  for (const [color, d] of THINGS[name]) { ctx.fillStyle = color; ctx.fill(pathOf(d)); }
+  paint(ctx, name);
   ctx.restore();
 }
 export const oval = (ctx, x, y, rx, ry, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); };

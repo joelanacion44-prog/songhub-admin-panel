@@ -338,6 +338,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
       running = false;
       working('');
     }
+    if (picture !== scene.picture) scene.draw = null; // the things of the old picture
     Object.assign(scene, { say, picture, set, error: '' });
     Object.assign(gen, { who, style });
     if (!gen.scenes.includes(scene)) { redraw(gen.scenes.slice(-1)); gen.scenes.push(scene); }
@@ -419,7 +420,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
       for (let scene; !stopped() && (scene = missing()[0]);) {
         const i = mine.scenes.indexOf(scene);
         const seconds = secondsFor(scene);
-        const sign = () => JSON.stringify([secondsFor(scene), scene.say, scene.picture, scene.set, mine.who]);
+        const sign = () => JSON.stringify([secondsFor(scene), scene.say, scene.picture, scene.set, scene.draw, mine.who]);
         const before = sign();
         const canvas = Object.assign(document.createElement('canvas'), { width: 168, height: 224 });
         const small = canvas.getContext('2d');
