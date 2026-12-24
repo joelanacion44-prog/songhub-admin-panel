@@ -10,6 +10,7 @@
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="live.css">
 </head>
 <body class="live">
   <header>
@@ -39,8 +40,13 @@
   <main>
     <section id="begin">
       <div class="begin-head">
-        <h2>Siyam na bot, sabay-sabay sa video mo</h2>
+        <div class="begin-say">
+          <h2>Siyam na bot, sabay-sabay sa video mo</h2>
+          <p>Pumili ng video at istilo. Mapapanood mo silang mag-edit, tapos ikaw ang magpapasya.</p>
+          <div id="beginCrew" aria-hidden="true"></div>
+        </div>
         <div class="begin-files">
+          <p class="drop-say">Hilahin dito ang mga video o larawan</p>
           <button id="pick" class="primary" type="button">Pumili ng video</button>
           <button id="resume" type="button" hidden>Ituloy ang huling project</button>
           <a class="button" href="projects.html">Mga project</a>
@@ -73,15 +79,24 @@
     </section>
 
     <section id="stage" hidden aria-label="Live editor">
-      <div id="view"><canvas id="picture" role="img" aria-label="Preview ng video"></canvas><button id="before" type="button" aria-pressed="false" hidden>Tingnan ang dati</button><button id="fullPlay" type="button" aria-label="I-play o i-pause" hidden></button><button id="fullEnd" type="button" hidden>Isara</button></div>
+      <div id="view"><canvas id="picture" role="img" aria-label="Preview ng video"></canvas><span id="viewTools"><button id="phoneView" type="button">Phone preview</button><button id="full" type="button" hidden>Full screen</button></span><button id="before" type="button" aria-pressed="false" hidden>Tingnan ang dati</button><button id="fullPlay" type="button" aria-label="I-play o i-pause" hidden></button><button id="fullEnd" type="button" hidden>Isara</button></div>
+      <div id="tabs" role="tablist" aria-label="Mga panel" hidden>
+        <button id="toEdit" type="button" role="tab" hidden>Ayos</button>
+        <button id="toOrder" type="button" role="tab" hidden>AI bot</button>
+        <button id="toKit" type="button" role="tab" hidden>Gamit</button>
+        <button id="toReader" type="button" role="tab" hidden>Text</button>
+        <button id="toNarrator" type="button" role="tab" hidden>Tunog</button>
+        <button id="toExport" type="button" role="tab">Export</button>
+        <button id="toLog" type="button" role="tab">Talaan</button>
+      </div>
       <aside id="notes">
         <h2 id="now" role="status">Binubuksan ang video</h2>
-        <section id="inspect" hidden aria-labelledby="inspectTitle">
+        <section id="inspect" data-in="edit" hidden aria-labelledby="inspectTitle">
           <div class="inspect-head"><h3 id="inspectTitle"></h3><button id="inspectClose" type="button">Isara</button></div>
           <div id="inspectFields"></div>
           <div id="inspectButtons" class="actions"></div>
         </section>
-        <section id="group" hidden aria-labelledby="groupTitle">
+        <section id="group" data-in="edit" hidden aria-labelledby="groupTitle">
           <div class="inspect-head"><h3 id="groupTitle" role="status"></h3><button id="groupClose" type="button">Tapos</button></div>
           <p id="groupSay">Pindutin sa timeline ang bawat bahagi. Hilahin ang isa para sabay-sabay silang lumipat.</p>
           <div class="group-ways">
@@ -91,16 +106,16 @@
             <button id="groupRemove" type="button">Burahin ang napili</button>
           </div>
         </section>
-        <ul id="planList"></ul>
+        <ul id="planList" data-in="log"></ul>
         <div id="finish" hidden>
-          <form id="order">
+          <form id="order" data-in="order">
             <label>Utusan ang mga bot <textarea id="wish" rows="2" maxlength="1000" placeholder="Hal. Lagyan ng ulan ang clip 2 at gawing mabagal ang dulo"></textarea></label>
             <div id="orderIdeas" class="ideas" role="group" aria-label="Mga halimbawang utos"><button type="button">Pagandahin ang kulay ng buong video</button><button type="button">Dahan-dahang lumapit dito</button><button type="button">Palabuin ang likod ng tao</button><button type="button">Lagyan ng Subscribe button sa dulo</button></div>
             <div class="actions"><button class="primary" type="submit">Ipagawa</button><button id="orderBack" type="button" hidden>Ibalik ang dati</button></div>
             <ul id="orderDid" aria-live="polite"></ul>
           </form>
-          <button id="export" class="primary" type="button">I-export ang video</button>
-          <details id="how"><summary>Hugis at linaw ng video</summary>
+          <button id="export" data-in="export" class="primary" type="button">I-export ang video</button>
+          <details id="how" data-in="export"><summary>Hugis at linaw ng video</summary>
             <label>Hugis <select id="howAspect"></select></label>
             <label>Linaw <select id="howSize"></select></label>
             <label>Frame bawat segundo <select id="howFps"></select></label>
@@ -112,24 +127,24 @@
             <p id="howSay" role="status"></p>
             <button id="cleanVoice" type="button">Linisin ang boses sa video</button>
           </details>
-          <progress id="exportPart" max="1" value="0" aria-label="Export" hidden></progress>
-          <button id="exportStop" type="button" hidden>Itigil ang export</button>
-          <div id="brandWays" class="actions"><button id="brandPut" type="button">Ilagay ang tatak ko</button><button id="brandOff" type="button" hidden>Alisin ang tatak</button></div>
-          <section id="checkup" aria-labelledby="checkTitle">
+          <progress id="exportPart" data-in="export" max="1" value="0" aria-label="Export" hidden></progress>
+          <button id="exportStop" data-in="export" type="button" hidden>Itigil ang export</button>
+          <div id="brandWays" data-in="export" class="actions"><button id="brandPut" type="button">Ilagay ang tatak ko</button><button id="brandOff" type="button" hidden>Alisin ang tatak</button></div>
+          <section id="checkup" data-in="export" aria-labelledby="checkTitle">
             <h3 id="checkTitle">Suriin bago i-export</h3>
             <p id="checkSay" role="status">Hahanapin ang natatakpang text, mahinang boses, malakas na musika, patlang at iba pa.</p>
             <ul id="faults"></ul>
             <div class="actions"><button id="checkGo" type="button">Suriin ang video</button><button id="checkAll" class="primary" type="button" hidden>Ayusin lahat</button><button id="checkBack" type="button" hidden>Ibalik ang dati</button></div>
             <label id="guideRow">Ipakita kung saan natatakpan <select id="guide"><option value="">Huwag</option><option value="tiktok">TikTok</option><option value="reels">Facebook at Instagram Reels</option><option value="shorts">YouTube Shorts</option></select></label>
           </section>
-          <details id="mixer"><summary>Mixer ng tunog at hanay</summary>
+          <details id="mixer" data-in="sound"><summary>Mixer ng tunog at hanay</summary>
             <div id="mixRows"></div>
             <p>Ipakita sa video</p>
             <div id="mixShow" class="actions"></div>
           </details>
-          <button id="again" type="button">Subukan ang ibang istilo</button>
+          <button id="again" data-in="order" type="button">Subukan ang ibang istilo</button>
         </div>
-        <div id="kit" hidden>
+        <div id="kit" data-in="kit" hidden>
           <div class="kit-head"><h3>464 na gamit</h3><button id="kitStar" type="button" aria-pressed="false">★ Pumili ng paborito</button></div>
           <label class="find">Hanapin <input id="kitFind" type="search" autocomplete="off" placeholder="Hal. multi frame, berde, puso"></label>
           <div id="kitTabs" role="tablist" aria-label="Uri ng gamit"></div>
@@ -138,7 +153,7 @@
           <div id="kitOptions" hidden></div>
           <p id="kitSay" role="status">Pindutin ang timeline para piliin ang bahagi, tapos pumili ng gamit.</p>
         </div>
-        <section id="reader" hidden aria-labelledby="readerTitle">
+        <section id="reader" data-in="text" hidden aria-labelledby="readerTitle">
           <h3 id="readerTitle">I-edit gamit ang text</h3>
           <p id="readSay"></p>
           <button id="readMake" type="button">Gumawa ng captions</button>
@@ -157,7 +172,7 @@
             <input id="srtFile" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip,text/plain" hidden>
           </details>
         </section>
-        <section id="narrator" hidden aria-labelledby="narratorTitle">
+        <section id="narrator" data-in="sound" hidden aria-labelledby="narratorTitle">
           <h3 id="narratorTitle">Narrator</h3>
           <div class="pair"><label>Tungkol saan? <input id="narrateTopic" type="text" maxlength="180" placeholder="Hal. murang ulam"></label>
           <label>Wika <select id="narrateLanguage"><option value="tl">Tagalog</option><option value="en">English</option></select></label></div>
@@ -182,11 +197,11 @@
             <div class="actions"><button id="narrateMove" type="button">Ilipat sa linya</button><button id="narrateRemove" type="button">Alisin</button></div>
           </div>
         </section>
-        <details id="keysHelp"><summary>Mga shortcut sa keyboard</summary>
+        <details id="keysHelp" data-in="log"><summary>Mga shortcut sa keyboard</summary>
           <dl><dt>Space</dt><dd>I-play o itigil</dd><dt>S</dt><dd>Hatiin</dd><dt>Delete</dt><dd>Burahin ang napili</dd><dt>D</dt><dd>Doblehin</dd><dt>Ctrl C, Ctrl V</dt><dd>Kopyahin at i-paste sa linya</dd><dt>Ctrl Z, Ctrl Y</dt><dd>Undo at redo</dd><dt>Alt ← →</dt><dd>Igalaw ang napili</dd><dt>← →</dt><dd>Ilipat ang linya</dd><dt>+ −</dt><dd>Laki ng timeline</dd></dl>
         </details>
-        <h3>Talaan</h3>
-        <ol id="log"></ol>
+        <h3 data-in="log">Talaan</h3>
+        <ol id="log" data-in="log"></ol>
       </aside>
       <div id="tools">
         <button id="play" class="icon" type="button" aria-label="I-play">▶</button>
@@ -196,17 +211,11 @@
         <button id="split" type="button">Hatiin</button>
         <button id="remove" type="button" disabled>Burahin</button>
         <button id="double" type="button" disabled>Doblehin</button>
-        <button id="many" type="button" aria-pressed="false" hidden>Pumili ng marami</button>
+        <button id="many" type="button" aria-pressed="false" title="Pumili ng marami" hidden>Marami</button>
         <span class="nearer"><button id="zoomOut" type="button" aria-label="Paliitin ang timeline">−</button><button id="zoomFit" type="button">Kasya</button><button id="zoomIn" type="button" aria-label="Palakihin ang timeline">+</button></span>
         <button id="mark" type="button" hidden>Tanda</button>
-        <button id="phoneView" type="button">Phone preview</button>
-        <button id="full" type="button" hidden>Full screen</button>
         <button id="adder" type="button" hidden>Magdagdag</button>
-        <button id="toOrder" type="button" hidden>Utusan ang bot</button>
-        <button id="toKit" type="button" hidden>Mga gamit</button>
-        <button id="toReader" type="button" hidden>Text</button>
-        <button id="toNarrator" type="button" hidden>Narrator</button>
-        <button id="toVersions" type="button" hidden>Mga bersyon</button>
+        <button id="toVersions" type="button" title="Mga bersyon" hidden>Bersyon</button>
         <button id="stop" type="button" hidden>Itigil ang mga bot</button>
       </div>
       <div id="time" tabindex="0" aria-label="Timeline"><div id="lanes"></div></div>

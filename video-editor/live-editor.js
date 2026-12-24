@@ -1,5 +1,6 @@
 // The live editor: the video, its timeline and nine cursors that show what the bots are changing. The project itself is in the real editor,
 // which runs out of sight (studio.js); this page draws what is in it and passes on what is asked.
+import { createPanes } from './live-panes.js';
 import { fromSrt, groupWords, replaceWords, textOf, toSrt } from './captions.js';
 import { robot, toneOf } from './crew.js';
 import { drawFrame } from './draw.js';
@@ -249,6 +250,8 @@ for (const bot of CREW) {
   crew.set(bot.id, entry);
   chip.addEventListener('click', () => { only = only === bot.id ? '' : bot.id; showLog(); });
 }
+$('beginCrew').innerHTML = CREW.map(({ face }) => `<span class="bot">${robot(face)}</span>`).join('');
+const panes = createPanes((pane, byHand) => { if (pane === 'order' && byHand && matchMedia('(pointer:fine)').matches) $('wish').focus({ preventScroll: true }); });
 let only = ''; // the bot whose lines are shown
 const notes = [];
 function showLog() {
@@ -311,6 +314,14 @@ for (const [id, name] of LANES) {
   rows.set(id, track);
   $('lanes').append(row);
 }
+const ruler = make('div', 'ruler');
+ruler.setAttribute('aria-hidden', 'true');
+$('lanes').prepend(ruler);
+function showRuler(total) {
+  const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120].find((s) => s * scale >= 56) || 300;
+  ruler.style.backgroundSize = `${(step * scale) / 5}px 5px`;
+  ruler.replaceChildren(...Array.from({ length: Math.floor(total / step) + 1 }, (_, i) => { const tick = make('span', '', step < 1 ? `${(i * step).toFixed(1)}s` : clock(i * step)); tick.style.left = `${i * step * scale}px`; return tick; }));
+}
 const needle = make('i', 'needle');
 $('lanes').append(needle);
 const LABEL = 78;
@@ -353,6 +364,7 @@ function drawTimeline() {
     const total = totalOf(clips);
     scale = Math.min(MOST, Math.max(9, ($('time').clientWidth - LABEL - 8) / Math.max(1, total)) * zoomed);
     $('lanes').style.width = `${LABEL + total * scale + 8}px`;
+    showRuler(total);
     let from = 0;
     const camera = [];
     rows.get('clips').replaceChildren(...clips.map((c, i) => {
@@ -396,6 +408,7 @@ function drawTimeline() {
     reader.show();
     inspector.show();
     showGroup();
+    panes.choose(!$('group').hidden ? 'group' : !$('inspect').hidden ? `${chosen.lane} ${chosen.id}` : '');
     showMixer();
     showMarks();
     showHow();
@@ -504,7 +517,7 @@ function rest() { // back to the row at the bottom
   for (const { chip, cursor } of crew.values()) {
     const box = chip.getBoundingClientRect();
     cursor.classList.remove('on');
-    put(cursor, [box.left - home.left + box.width / 2, box.top - home.top]);
+    put(cursor, box.width ? [box.left - home.left + box.width / 2, box.top - home.top] : [home.width / 2, home.height]); // the crew is not always shown
   }
 }
 
@@ -517,6 +530,7 @@ async function letThemWork() {
   $('stop').hidden = false;
   for (const id of AFTER) $(id).hidden = true;
   $('planList').replaceChildren();
+  panes.working(true);
   $('leave').hidden = true;
   follow = true;
   small = false;
@@ -572,6 +586,7 @@ function yours() { // the project is in the hands of the owner
   rest();
   $('stop').hidden = true;
   for (const id of AFTER) $(id).hidden = false;
+  panes.working(false);
   listen();
   $('narrateCaptions').checked = !ed.captions.length;
   narrator.show();
@@ -1357,7 +1372,6 @@ const reader = createReader({
     });
   },
 });
-$('toReader').addEventListener('click', () => $('reader').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }));
 
 /* ---------- the 464 tools ---------- */
 
@@ -1585,7 +1599,6 @@ $('kitTabs').addEventListener('keydown', (e) => {
   $('kitTabs').querySelector('[aria-selected=true]').focus();
 });
 openKit(group);
-$('toKit').addEventListener('click', () => $('kit').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }));
 
 /* ---------- the narrator ---------- */
 
@@ -1615,7 +1628,6 @@ const narrator = createNarrator({
     if (done?.play !== undefined) ed.player.seek(done.play);
   },
 });
-$('toNarrator').addEventListener('click', () => $('narrator').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }));
 
 async function busily(text, work) {
   if (running) return;
@@ -1634,7 +1646,6 @@ let undoOrder = null; // everything as it was before the last order, the setting
 $('order').addEventListener('submit', (e) => { e.preventDefault(); obey($('wish').value.trim()); });
 $('wish').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('order').requestSubmit(); } });
 for (const b of $('orderIdeas').children) b.addEventListener('click', () => { if (!running) obey(b.textContent); });
-$('toOrder').addEventListener('click', () => { $('order').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'center' }); $('wish').focus({ preventScroll: true }); });
 $('orderBack').addEventListener('click', () => { if (!running) undoOrder?.(); });
 async function obey(wish) {
   if (running || !ed) return undefined;
