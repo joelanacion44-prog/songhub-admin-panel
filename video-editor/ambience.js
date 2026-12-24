@@ -19,7 +19,8 @@ export function soundsOf(plan, seconds) {
   const events = [];
   const beat = (i) => 0.35 + i * Math.min(1.15, seconds * 0.19); // when stage.js shows the things
   items.forEach((key, i) => {
-    const own = [[/🐓|🐔/u, 'rooster'], [/🐕|🐶|🐩/u, 'bark'], [/🐈|🐱/u, 'meow'], [/🐄|🐃|🐂/u, 'moo'], [/🐖/u, 'oink'], [/🐐|🐑|🐏/u, 'baa'], [/🐸/u, 'ribbit'], [/🦆/u, 'quack'], [/🚗|🚌|🚕|🛺|🚚|🏍|🛵/u, 'horn'], [/🔔|🛎|🏫|⛪/u, 'bell'], [/🪙|💰/u, 'coin'], [/⏰|⌛|⏱|⏲|🕰/u, 'tick'], [/⚡|🌩|⛈/u, 'thunder'], [/💧|🌊|🚿/u, 'drop']].find(([words]) => words.test(key))?.[1];
+    const own = [[/🐓|🐔/u, 'rooster'], [/🐕|🐶|🐩/u, 'bark'], [/🐈|🐱/u, 'meow'], [/🐄|🐃|🐂/u, 'moo'], [/🐖/u, 'oink'], [/🐐|🐑|🐏/u, 'baa'], [/🐸/u, 'ribbit'], [/🦆/u, 'quack'], [/🚗|🚌|🚕|🛺|🚚|🏍|🛵/u, 'horn'], [/🔔|🛎|🏫|⛪/u, 'bell'], [/🪙|💰/u, 'coin'], [/⏰|⌛|⏱|⏲|🕰/u, 'tick'], [/⚡|🌩|⛈/u, 'thunder'], [/💧|🚿|☔/u, 'drop'], [/🐘/u, 'trumpet'], [/🦁|🐅|🐆|🐻|🦖|🐉/u, 'roar'], [/🐦|🐤|🐥|🦜|🦅|🦉/u, 'chirp'], [/🐝|🦟/u, 'buzz'], [/🚜|🚤/u, 'motor'], [/✈|🚀|🛸|🚁|💨|🌪/u, 'rush'], [/🚢|⛴/u, 'ship'],
+      [/📱|📞|☎/u, 'ring'], [/🔥|🌋/u, 'fire'], [/🌊|🐋|🐳|🐬|🐟|🐠|🦈/u, 'splash'], [/🎁|🏆|💎|👑|❤|🌟|⭐|✨/u, 'shine'], [/🎵|🎶|🎸|🎹|🎤|🎷|🎺|🎻|🥁/u, 'tune'], [/🔨|🪓|🪵|🚪/u, 'knock'], [/📖|📚|📝|📄|📰|🧾/u, 'paper']].find(([words]) => words.test(key))?.[1];
     events.push([beat(i), 'pop']);
     if (own && beat(i) + 0.5 < seconds) events.push([beat(i) + 0.3, own]);
   });
@@ -98,6 +99,20 @@ const EVENTS = {
   bell: (c, o, t) => [[880, 0.09], [1760, 0.04], [2637, 0.025]].forEach(([f, l]) => tone(c, o, t, 1.1, l, [[0, f], [1, f]])),
   coin: (c, o, t) => [[0, 988], [0.08, 1319]].forEach(([d, f]) => tone(c, o, t + d, d ? 0.4 : 0.09, 0.075, [[0, f], [1, f]], 'triangle')),
   tick: (c, o, t) => { for (let k = 0; k < 4; k++) hush(c, o, t + k * 0.5, 0.03, 0.2, filter(c, 'bandpass', k % 2 ? 1900 : 2600, 4)); },
+  trumpet: (c, o, t) => { tone(c, o, t, 0.8, 0.11, [[0, 420], [0.3, 800], [0.7, 860], [1, 520]], 'sawtooth', filter(c, 'bandpass', 1500, 1)); hush(c, o, t, 0.6, 0.05, filter(c, 'bandpass', 1800, 1)); },
+  roar: (c, o, t) => { tone(c, o, t, 1.1, 0.24, [[0, 95], [0.3, 150], [1, 65]], 'sawtooth', filter(c, 'lowpass', 480)); hush(c, o, t, 1, 0.2, filter(c, 'bandpass', 330, 0.9)); },
+  chirp: (c, o, t) => [0, 0.14, 0.28].forEach((d) => tone(c, o, t + d, 0.1, 0.08, [[0, 2700], [0.5, 3700], [1, 2500]])),
+  buzz: (c, o, t) => { for (let k = 0; k < 14; k++) tone(c, o, t + k * 0.065, 0.075, 0.05 + 0.02 * (k % 3), [[0, 205 + (k % 4) * 14], [1, 222]], 'sawtooth', filter(c, 'lowpass', 1500)); },
+  motor: (c, o, t) => { for (let k = 0; k < 16; k++) hush(c, o, t + k * (0.085 - k * 0.0016), 0.07, 0.3, filter(c, 'lowpass', 300)); },
+  rush: (c, o, t) => { const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.26, t + 0.7); g.gain.linearRampToValueAtTime(0, t + 1.5); const f = filter(c, 'bandpass', 300, 0.8); f.frequency.setValueAtTime(300, t); f.frequency.linearRampToValueAtTime(1500, t + 0.7); f.frequency.linearRampToValueAtTime(260, t + 1.5); const n = noiseBuffer(c); chain(n, f, g, o); n.start(t); n.stop(t + 1.5); },
+  ship: (c, o, t) => [110, 138].forEach((f) => tone(c, o, t, 1.2, 0.1, [[0, f], [1, f * 0.98]], 'sawtooth', filter(c, 'lowpass', 420))),
+  ring: (c, o, t) => { for (let k = 0; k < 8; k++) tone(c, o, t + k * 0.08, 0.075, 0.07, [[0, k % 2 ? 1250 : 1560], [1, k % 2 ? 1250 : 1560]]); },
+  fire: (c, o, t) => { hush(c, o, t, 1.4, 0.16, filter(c, 'lowpass', 600)); for (let k = 0; k < 11; k++) hush(c, o, t + 0.05 + k * 0.11 + ((k * 0.61) % 1) * 0.06, 0.025, 0.24, filter(c, 'highpass', 1900)); },
+  splash: (c, o, t) => { hush(c, o, t, 0.9, 0.24, filter(c, 'bandpass', 1300, 0.5)); [0.2, 0.33, 0.5].forEach((d) => tone(c, o, t + d, 0.08, 0.06, [[0, 500 + d * 900], [1, 1300]])); },
+  shine: (c, o, t) => [1047, 1319, 1568, 2093].forEach((f, k) => tone(c, o, t + k * 0.07, 0.4, 0.045, [[0, f], [1, f]])),
+  tune: (c, o, t) => [523, 659, 784, 659].forEach((f, k) => tone(c, o, t + k * 0.17, 0.26, 0.08, [[0, f], [1, f]], 'triangle')),
+  knock: (c, o, t) => [0, 0.2].forEach((d) => { tone(c, o, t + d, 0.09, 0.26, [[0, 230], [1, 105]]); hush(c, o, t + d, 0.04, 0.14, filter(c, 'bandpass', 1300, 1)); }),
+  paper: (c, o, t) => [0, 0.13].forEach((d) => hush(c, o, t + d, 0.15, 0.13, filter(c, 'highpass', 2700))),
   drop: (c, o, t) => [0, 0.21].forEach((d) => tone(c, o, t + d, 0.09, 0.12, [[0, 700], [1, 1500]])),
 };
 
