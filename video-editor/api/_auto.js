@@ -31,6 +31,7 @@ export function autoProblem(auto) {
   if (!has('idea') && !has('trend')) return 'Kailangan ng Ideya o Trend research sa simula.';
   if (has('idea') && !auto.topics.length && !auto.refill) return 'Maglagay ng kahit isang paksa.';
   if (has('myvoice') || ready.some((n) => n.type === 'voice' && n.values.who === 'ako')) return 'Hindi ka makakapag-record sa automation. Pumili ng boses ng AI, o alisin ang node ng boses.';
+  if (ready.some((n) => ['tts', 'dub'].includes(n.type) || (n.type === 'voice' && !['hannah', 'troy'].includes(n.values.who)))) return 'Naka-save lang sa device mo ang Google key, kaya hindi ito magagamit ng automation. Piliin ang AI na boses sa English, o alisin ang node ng boses.';
   if (!has('export')) return 'Kailangan ng Export para may lumabas na video.';
   return '';
 }

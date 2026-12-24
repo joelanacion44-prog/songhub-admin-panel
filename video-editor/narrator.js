@@ -9,15 +9,18 @@ import { stretch } from './stretch.js';
 import { chooseVoice, dropSaved, MINE, savedVoices, takeSample } from './voicecopy.js';
 import { VOICE_EFFECTS } from './voicefx.js';
 import { call, joinLines, lengthFor, sound, toWav } from './voiceover.js';
+import { TTS_CHOICES, TTS_VOICES } from './tts-voices.js';
 import { isGoogle, needsGoogle, readLines, voiceReady } from './voices.js';
 
 const $ = (id) => document.getElementById(id);
 const READ = 'Magandang araw! Ito ang totoong boses ko. Kapag nagkukuwento ako, minsan mabagal, minsan mabilis, at minsan natatawa pa ako. Ngayon, pakinggan mo kung paano ako magbilang: isa, dalawa, tatlo, apat, lima. Mahilig akong gumawa ng video tungkol sa pagkain, biyahe, at mga simpleng bagay sa bahay. Salamat sa panonood, at huwag kalimutang mag-follow!';
 
+const manly = (who) => TTS_VOICES.find(([id]) => id === who)?.[2] === 'lalaki';
 // editor(): the editor behind the page. work(name, task): runs a slow task while nothing else can run. ready(): asks for the password.
 export function createNarrator({ editor, work, ready }) {
   const say = (text, bad = false) => { $('narrateSay').textContent = text; $('narrateSay').classList.toggle('bad', bad); };
   let copy = { key: false, name: '' }; // the paid copy of the own voice
+  $('freeVoices').append(...TTS_CHOICES.map(([id, name]) => new Option(name, id)));
   let voices = []; // the saved ones
   const KEPT = 'narrate-voice';
   const saved = (who) => voices.find((v) => `my:${v.id}` === who);
@@ -223,11 +226,11 @@ export function createNarrator({ editor, work, ready }) {
     const now = $('narrateVoice').value;
     let who = /\b(lalaki|male)\b/i.test(voice) ? 'puck' : /\b(babae|female)\b/i.test(voice) ? 'kore' : saved(now) || isGoogle(now) || ['like', 'copy'].includes(now) ? now : voices[0] ? `my:${voices[0].id}` : 'kore';
     if (/\bboses (ko|natin)\b|\bsarili|\bakin/i.test(voice) && !saved(who) && voices[0]) who = `my:${voices[0].id}`;
-    if (!tagalog && isGoogle(who)) who = who === 'puck' ? 'daniel' : 'hannah';
+    if (!tagalog && isGoogle(who)) who = manly(who) ? 'daniel' : 'hannah';
     if (isGoogle(who)) {
       const ready = await voiceReady(who, true, 'Gamitin ang English na boses');
       if (!ready) throw new Error('Kailangan ng libreng Google key para sa boses na Tagalog. O mag-upload ng boses mo sa tab na Tunog.');
-      if (ready === 'skip') who = who === 'puck' ? 'daniel' : 'hannah';
+      if (ready === 'skip') who = manly(who) ? 'daniel' : 'hannah';
     }
     const { name, over } = await put({ text, who, tagalog, start: 0, captions: !ed.captions.length || text === spoken(), fit: true, signal });
     show();

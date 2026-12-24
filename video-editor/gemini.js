@@ -1,8 +1,10 @@
 // Free Tagalog voices from Google Gemini, with the owner's own free key. The key stays on this device and goes from the browser straight to Google.
 // Google allows only a few requests a day for free, so all lines of a video go in one request and are cut apart here.
+import { TTS_VOICES } from './tts-voices.js';
+
 const KEY = 'gemini-key';
 const API = 'https://generativelanguage.googleapis.com/v1beta';
-export const GEMINI_VOICES = { kore: 'Kore', leda: 'Leda', puck: 'Puck', orus: 'Orus' };
+export const GEMINI_VOICES = Object.fromEntries(TTS_VOICES.map(([id, name]) => [id, name]));
 export const geminiKey = () => localStorage.getItem(KEY) || '';
 export const dropGeminiKey = () => localStorage.removeItem(KEY);
 
@@ -26,13 +28,13 @@ async function google(path, key, body, signal) {
   const soon = response.status === 429 && !/PerDay/i.test(detail) ? Number(detail.match(/"retryDelay":\s*"(\d+)/)?.[1]) || 0 : 0; // only too many in one minute
   throw Object.assign(new Error(said || (response.status === 429 ? 'Ubos na ang libreng boses ng Google sa ngayon. Subukan ulit bukas, o gamitin ang English na boses.' : `Hindi nagawa ng Google ang boses (${response.status}). Subukan ulit.`)), { status: response.status, soon });
 }
-// The models that speak change their names now and then, so Google is asked which there are. The quick ones come first.
-export const speakersIn = (models) => (models || []).filter((m) => /tts/i.test(m.name) && (!m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent')))
-  .map((m) => m.name.replace(/^models\//, '')).sort((a, b) => /pro/i.test(a) - /pro/i.test(b) || b.localeCompare(a, 'en', { numeric: true }));
+// The models that speak change their names now and then, so Google is asked which there are. The Pro ones have no free share, so they are never used.
+export const speakersIn = (models) => (models || []).filter((m) => /tts/i.test(m.name) && !/pro/i.test(m.name) && (!m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent')))
+  .map((m) => m.name.replace(/^models\//, '')).sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
 let speakers = null;
 async function speakersOf(key, signal) {
   if (!speakers?.length) speakers = speakersIn((await google('models?pageSize=1000', key, null, signal)).models);
-  if (!speakers.length) throw new Error('Walang boses na magagamit ang Google key na ito.');
+  if (!speakers.length) throw new Error('Walang libreng boses na magagamit ang Google key na ito.');
   return speakers;
 }
 
@@ -112,13 +114,13 @@ export async function hearStyle(wav, signal) {
 
 const bytesOf = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 // manner: how to read it, in Filipino words (delivery.js). voice: a name of GEMINI_VOICES, or the measured voice of the owner { pitch, google, style }. Reads the lines and gives { rate, parts: Float32Array[] }, one part for each line.
-export async function speakTagalog(lines, voice, signal, again = true, manner = '') {
+export async function speakTagalog(lines, voice, signal, again = true, manner = '', english = false) {
   const key = geminiKey();
   if (!key) throw new Error('Ilagay muna ang libreng Google key.');
   const models = await speakersOf(key, signal);
   const own = typeof voice === 'object' ? voice : null;
   const name = own ? own.google || (own.pitch < 165 ? 'Orus' : 'Leda') : GEMINI_VOICES[voice] || 'Kore';
-  const text = `Basahin nang natural sa wikang Filipino, ${own?.style ? `sa ganitong paraan ng pagsasalita: ${own.style.replace(/[.\s]+$/, '')}${manner && `, pero ${manner}`}.` : manner ? `sa boses ng narrator na ${manner}.` : 'parang nagkukuwento sa isang kaibigan.'} Huminto nang dalawang segundo sa pagitan ng mga talata. Basahin lang ang mga talata, wala nang iba:\n\n${lines.join('\n\n')}`;
+  const text = english ? `Read this aloud in natural English${manner ? ` as ${manner}` : ', as if telling a story to a friend'}. Rest for two seconds between the paragraphs. Read only the paragraphs, nothing else:\n\n${lines.join('\n\n')}` : `Basahin nang natural sa wikang Filipino, ${own?.style ? `sa ganitong paraan ng pagsasalita: ${own.style.replace(/[.\s]+$/, '')}${manner && `, pero ${manner}`}.` : manner ? `sa boses ng narrator na ${manner}.` : 'parang nagkukuwento sa isang kaibigan.'} Huminto nang dalawang segundo sa pagitan ng mga talata. Basahin lang ang mga talata, wala nang iba:\n\n${lines.join('\n\n')}`;
   const body = { contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: name } } } } };
   let busy = null;
   for (const model of models.slice(0, 5)) { // each model has its own free share
@@ -142,7 +144,7 @@ export async function speakTagalog(lines, voice, signal, again = true, manner = 
   if (again && busy?.soon > 0 && busy.soon <= 65) {
     await new Promise((resolve) => { setTimeout(resolve, busy.soon * 1000 + 1000); });
     signal?.throwIfAborted();
-    return speakTagalog(lines, voice, signal, false, manner);
+    return speakTagalog(lines, voice, signal, false, manner, english);
   }
   throw busy;
 }
@@ -171,7 +173,7 @@ export function geminiReady(skip = '') {
   const go = make('button', { type: 'submit', className: 'primary', textContent: 'I-save' });
   const no = make('button', { type: 'button', textContent: 'Isara' });
   const pass = skip && make('button', { type: 'button', textContent: skip });
-  const form = make('form', { method: 'dialog' }, title, make('p', { textContent: 'Galing ito sa Google. Kailangan lang ng libreng key, isang beses.' }),
+  const form = make('form', { method: 'dialog' }, title, make('p', { textContent: 'Galing ito sa Google AI Studio. Kailangan lang ng libreng key, isang beses. Huwag lagyan ng billing o card ang project ng key, para siguradong walang bayad.' }),
     make('ol', {}, make('li', {}, make('a', { href: 'https://aistudio.google.com/apikey', target: '_blank', rel: 'noopener', textContent: 'Buksan ang Google AI Studio' }), ' at mag-sign in.'), make('li', { textContent: 'Pindutin ang Create API key, tapos Copy.' }), make('li', { textContent: 'I-paste dito.' })),
     make('label', {}, 'Google key ', input), say,
     make('p', { className: 'hint', textContent: 'Sa device na ito lang naka-save ang key. Kaunti lang ang libreng gamit bawat araw. Sa libreng key, puwedeng gamitin ng Google ang text para pagandahin ang serbisyo nila.' }), make('div', { className: 'actions' }, go, pass, no));
