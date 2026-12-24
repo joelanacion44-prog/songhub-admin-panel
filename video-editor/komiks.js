@@ -119,7 +119,7 @@ function behind(plan, w, h, kind, side) {
   });
 }
 // Light from above on one side and a dark edge.
-const lightOf = (w, h, side, night) => kept(['light', w, h, side, night].join('|'), w, h, (ctx) => {
+export const lightOf = (w, h, side, night) => kept(['light', w, h, side, night].join('|'), w, h, (ctx) => {
   const x = w * (side > 0 ? 0.85 : 0.15);
   const lamp = ctx.createRadialGradient(x, 0, 0, x, 0, h * 0.55);
   lamp.addColorStop(0, night ? 'rgba(255,236,150,.3)' : 'rgba(255,248,220,.24)'); lamp.addColorStop(1, 'rgba(255,248,220,0)');

@@ -1,4 +1,4 @@
-// Styles that are there from the beginning in the list of copied ones, measured from a video that the owner gave as an example. Only numbers: no picture, no sound.
+// Styles that are there from the beginning in the list of copied ones, measured from videos that the owner gave as examples. Only numbers: no picture, no sound.
 import { goneStyles, keptStyles, putStyles } from './copystyle.js';
 
 // Every shot: seconds, movement, how far, and the light, contrast, colour and warmth of its picture. The camera of the example never stands quite still.
@@ -35,24 +35,52 @@ const SHOTS = [
   [2.21, "in", 0.06, 209, 48, 29, 24],
 ];
 const AT = 1798125976326; // one time for all devices, so that a style that was removed on one stays away on the other
-let at = 0;
+// A film in a world of blocks: one word at a time, straight cuts, the camera flies.
+const BLOCKS = [
+  [1.1, 'punch', 0.1, 126, 39, 86, -52],
+  [1.13, 'punch', 0.1, 126, 39, 86, -52],
+  [1.44, 'in', 0.38, 121, 42, 52, -25],
+  [1.73, 'in', 0.08, 99, 39, 53, -21],
+  [0.7, 'in', 0.16, 157, 51, 54, 18],
+  [1.1, 'in', 0.08, 130, 43, 79, -10],
+  [1.4, 'in', 0.08, 156, 53, 55, 7],
+  [1.63, 'in', 0.08, 127, 46, 77, -14],
+  [1.97, 'punch', 0.08, 115, 45, 57, -29],
+  [1.2, 'in', 0.08, 90, 35, 75, 56],
+  [2.4, 'in', 0.08, 122, 40, 42, -38],
+  [2.1, 'in', 0.08, 122, 40, 42, -38],
+  [1.25, 'in', 0.26, 126, 43, 65, 1],
+  [0.65, 'in', 0.08, 115, 37, 72, -54],
+  [1.0, 'punch', 0.14, 118, 50, 43, -26],
+  [1.8, 'punch', 0.14, 118, 50, 43, -26],
+  [1.53, 'punch', 0.14, 118, 50, 43, -26],
+  [1.1, 'in', 0.12, 123, 50, 68, -23],
+  [1.07, 'down', 0.08, 120, 47, 59, 0],
+];
+const shotsFrom = (rows) => { let at = 0; return rows.map(([seconds, move, amount, light, contrast, colour, warm]) => { const start = at; at += seconds; return { start, seconds, join: 'none', joinSeconds: 0.3, move, amount, look: { light, contrast, colour, warm, bars: false }, edge: 0 }; }); };
 export const READY = [{
   id: 'copy', name: 'Komiks na kuwento', about: '30 shot mula sa reference mo', words: 'Pang-lima na yon', design: 'komiks', palette: 'Puti', filter: 'none', pause: [0.3, 0.06], every: 1.62, jump: 1.12, moves: ['punch', 'zoomIn'], hook: 'big', facts: true,
   transition: 'none', bar: 'none', music: 'suspense', hits: ['Swoosh', 'Pop', 'Sub drop'], pops: false, slices: [3, [1]], person: null, tones: null, aspect: '9:16', effect: 'none', pulse: false, at: AT, made: AT,
   match: { light: 128, contrast: 61, colour: 58, warm: -5, bars: false },
   style: {
     aspect: '9:16', mood: 'suspense', custom: { size: 11 }, words: { shown: true, design: 'komiks', palette: 'Puti', y: 66 }, colours: ['#5273b1', '#eaecf0', '#2a3451', '#ef162f', '#14abf1'],
-    shots: SHOTS.map(([seconds, move, amount, light, contrast, colour, warm]) => { const start = at; at += seconds; return { start, seconds, join: 'none', joinSeconds: 0.3, move, amount, look: { light, contrast, colour, warm, bars: false }, edge: 0 }; }),
+    shots: shotsFrom(SHOTS),
   },
+}, {
+  id: 'copy', name: '3D bloke na kuwento', about: '19 shot mula sa reference mo', words: 'mas malaki sa langit.', design: 'isa', palette: 'Puti', filter: 'none', pause: [0.3, 0.06], every: 1.38, jump: 1.12, moves: ['zoomIn'], hook: 'big', facts: false,
+  transition: 'none', bar: 'none', music: 'epic', hits: ['Swoosh', 'Sub drop', 'Pop'], pops: false, slices: [1, [1]], person: null, tones: null, aspect: '9:16', effect: 'none', pulse: false, at: AT + 1, made: AT + 1,
+  match: { light: 118, contrast: 42, colour: 58, warm: -17, bars: false },
+  style: { aspect: '9:16', mood: 'epic', custom: { size: 7 }, words: { shown: true, design: 'isa', palette: 'Puti', y: 69 }, colours: ['#334a8d', '#7887b1', '#2d284c', '#d4acb1', '#01b1c8'], shots: shotsFrom(BLOCKS) },
 }];
-const FLAG = 'ready-styles';
-// Puts them in the list once; what the owner removes stays away.
+const FLAG = 'ready-styles'; // how many of them were brought already
+// Puts each in the list once; what the owner removes stays away.
 export function bringReady() {
   try {
-    if (localStorage.getItem(FLAG) === '1') return;
+    const had = Number(localStorage.getItem(FLAG)) || 0;
+    if (had >= READY.length) return;
     const [kept, gone] = [keptStyles(), goneStyles()];
-    const fresh = READY.filter((r) => !kept.some((k) => k.name === r.name) && !gone.some((g) => g.name === r.name));
+    const fresh = READY.slice(had).reverse().filter((r) => !kept.some((k) => k.name === r.name) && !gone.some((g) => g.name === r.name));
     if (fresh.length) putStyles({ styles: [...fresh, ...kept], gone });
-    localStorage.setItem(FLAG, '1');
+    localStorage.setItem(FLAG, String(READY.length));
   } catch { /* no storage */ }
 }

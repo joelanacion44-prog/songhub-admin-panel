@@ -157,7 +157,7 @@ const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 // Returns the wanted style, or the same design in the colour that stands out most when it would blend into the footage.
 export function readableStyle(design, paletteName, footage) {
-  if (design === 'komiks') return `komiks-${palettes.find(([, name]) => name === 'Puti')[0]}`; // plain white with a thick line: no word is marked
+  if (['komiks', 'isa'].includes(design)) return `${design}-${palettes.find(([, name]) => name === 'Puti')[0]}`; // plain white with a thick line: no word is marked
   // The spoken word must also differ from the other words.
   const apart = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
   const known = DESIGN_IDS.includes(design) ? design : 'pop';

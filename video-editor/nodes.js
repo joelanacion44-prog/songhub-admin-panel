@@ -1392,7 +1392,7 @@ async function styleWork(node, bench, signal) {
   try {
     const did = [];
     const { applyEdit, putCta, putNames, putTitle } = await import('./style-edit.js');
-    if (node.type === 'styleedit') did.push(EDITS[values.style].name, ...await applyEdit(ed, values.style, { strength: values.strength, drawn: values.style === 'komiks' && ancestors(graph, node.id).some((n) => n.type === 'toon' && n.values.style === 'komiks'), tell, signal }));
+    if (node.type === 'styleedit') did.push(EDITS[values.style].name, ...await applyEdit(ed, values.style, { strength: values.strength, drawn: ancestors(graph, node.id).some((n) => n.type === 'toon' && ['komiks', 'bloke'].includes(n.values.style)), tell, signal }));
     if (node.type === 'podcast') {
       if (values.voice) { const why = await bench.clean({ what: 'voice' }); if (!why) did.push('malinis na boses'); bench.fresh(); }
       did.push(...await applyEdit(ed, 'podcast', { strength: values.strength, tell, signal }), putNames(ed, [values.host, values.topic]));

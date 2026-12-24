@@ -1,4 +1,5 @@
 // Animated 2D scenes made on this device: no key, no queue, no cost. The words of a scene choose the place, the person and the things.
+import { drawBloke, readyBloke } from './bloke.js';
 import { drawBlocks } from './block.js';
 import { drawCine } from './cine.js';
 import { drawCraft } from './craft.js';
@@ -53,18 +54,19 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
 }
 
 // The styles somebody can choose, besides flat.
-const STYLES = { block: drawBlocks, craft: drawCraft, stick: drawStick, cine: drawCine, komiks: drawKomiks };
+const STYLES = { block: drawBlocks, craft: drawCraft, stick: drawStick, cine: drawCine, komiks: drawKomiks, bloke: drawBloke };
 
 // Gets the pictures of a scene; before that a scene is drawn without its things.
 export async function readyScene(plan) {
   await prepare(plan);
   if (plan.style === 'komiks') await readyKomiks(plan);
+  if (plan.style === 'bloke') await readyBloke(plan);
   if (plan.style && plan.items?.length && !plan.chosen.length) plan.things = plan.items.slice(0, 3).filter(keyOf);
   return plan;
 }
 // The picture of a scene at time t, of so many seconds.
 export function drawToon(ctx, w, h, t, seconds, plan) {
-  if (STYLES[plan.style]) STYLES[plan.style](ctx, w, h, t, clamp(t / seconds), ['cine', 'komiks'].includes(plan.style) ? plan : { ...plan, person: plan.who, colors: plan.paper }); else drawStage(ctx, w, h, t, seconds, plan);
+  if (STYLES[plan.style]) STYLES[plan.style](ctx, w, h, t, clamp(t / seconds), ['cine', 'komiks', 'bloke'].includes(plan.style) ? plan : { ...plan, person: plan.who, colors: plan.paper }); else drawStage(ctx, w, h, t, seconds, plan);
 }
 
 // Makes the clip of a scene. onFrame(canvas, part) sees every picture; stopped() ends it early with null.
