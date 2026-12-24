@@ -242,6 +242,13 @@ const ENTER = {
   tick: (s) => [0, 0, 1, (Math.floor(s * 2) % 2 ? 0.05 : -0.05) * (1 - Math.min(1, (s * 2) % 1 * 0.3))],
 };
 
+// Where a text is, so many seconds after it came: for the samples on the tools.
+export function enterPose(id, since, width, height) {
+  const p = Math.min(1, since / 0.4);
+  const [dx = 0, dy = 0, grow = 1, turn = 0, alpha = 1] = ENTER[id](since, p, 1 - (1 - p) ** 3, width, height, 1);
+  return [dx, dy, grow, turn, alpha];
+}
+
 // Draws one timed text with its own way of appearing.
 export function drawText(ctx, s, given) {
   const t = moved(given, s.time);

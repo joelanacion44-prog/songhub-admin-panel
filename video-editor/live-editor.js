@@ -1,5 +1,6 @@
 // The live editor: the video, its timeline and nine cursors that show what the bots are changing. The project itself is in the real editor,
 // which runs out of sight (studio.js); this page draws what is in it and passes on what is asked.
+import { clearFaces, face, groupIcon, hush } from './kit-face.js';
 import { createMedia, place as placeMedia } from './live-media.js';
 import { createPanes } from './live-panes.js';
 import { createStyles } from './live-styles.js';
@@ -529,6 +530,8 @@ function mirror(now) {
   if (before) { drawBefore(); shownPicture = -1; } else if (from.width && fresh) { shownPicture = ed.canvas.painted; picture.drawImage(from, 0, 0, width, height); }
   const { time, duration, playing } = ed.player;
   write($('clock'), `${clock(time)} / ${clock(duration)}`);
+  showSeek(time, duration);
+  hush(moving);
   write($('play'), playing ? '❚❚' : '▶');
   const x = xOf(time);
   needle.style.transform = `translateX(${x}px)`;
@@ -540,6 +543,33 @@ function mirror(now) {
   if (playing) { const box = $('time'); if (x < box.scrollLeft + LABEL + 20 || x > box.scrollLeft + box.clientWidth - 40) box.scrollLeft = x - box.clientWidth / 2; }
 }
 requestAnimationFrame(mirror);
+// The bar under the picture: where the video is, and a way to go anywhere in it.
+let seekShown = '';
+function showSeek(time, duration) {
+  const part = duration ? Math.min(1, time / duration) : 0;
+  const next = (part * 100).toFixed(1);
+  if (next === seekShown) return;
+  seekShown = next;
+  if (!$('seek').matches(':active')) $('seek').value = Math.round(part * 1000);
+  $('seek').style.setProperty('--at', `${next}%`);
+  $('seek').setAttribute('aria-valuetext', clock(time));
+}
+$('seek').addEventListener('input', () => { if (!ed || running) return; ed.player.pause(); ed.player.seek(Math.min(ed.player.duration - 0.02, ($('seek').value / 1000) * ed.player.duration)); });
+// To the beginning of this clip or the one before it, and to the next one.
+function jumpClip(way) {
+  if (!ed || running) return;
+  const { index, start } = locate(ed.clips, ed.player.time);
+  const to = way > 0 ? index + 1 : ed.player.time - start > 0.4 ? index : index - 1;
+  if (to >= ed.clips.length) return void ed.player.seek(ed.player.duration - 0.02);
+  ed.player.seek(to <= 0 ? 0 : startOf(ed.clips, to) + 0.001);
+}
+$('clipBack').addEventListener('click', () => jumpClip(-1));
+$('clipNext').addEventListener('click', () => jumpClip(1));
+$('topExport').addEventListener('click', () => { if ($('toExport').getAttribute('aria-selected') !== 'true') $('toExport').click(); });
+// What the page says is shown for a moment over the timeline, and longer while something is being made.
+let saidAt = 0;
+const hideSaid = () => { clearTimeout(saidAt); saidAt = setTimeout(() => { if (running) hideSaid(); else document.body.classList.remove('telling'); }, 5000); };
+new MutationObserver(() => { document.body.classList.add('telling'); hideSaid(); }).observe($('now'), { childList: true, characterData: true, subtree: true });
 
 /* ---------- cursors ---------- */
 
@@ -1628,6 +1658,16 @@ function mineButtons() {
     ...(last.length ? [make('p', 'none', 'Huling ginamit'), ...buttons(last)] : []),
   ];
 }
+// Before other tools are shown: the picture of this moment is on the samples of the camera moves.
+function freshFaces() {
+  shown.clear();
+  clearFaces();
+  const { width, height } = picture.canvas;
+  if (!width || !ed) return;
+  const small = Object.assign(make('canvas'), { width: 150, height: Math.round((150 * height) / width) });
+  small.getContext('2d').drawImage(picture.canvas, 0, 0, small.width, small.height);
+  $('kitTools').style.setProperty('--still', `url("${small.toDataURL('image/jpeg', 0.8)}")`);
+}
 // where: the group is named under the tool, for what the search finds in all groups
 function toolButton(tool, home, where = false) {
   const button = Object.assign(make('button'), { type: 'button' });
@@ -1642,6 +1682,7 @@ function toolButton(tool, home, where = false) {
     ctx.canvas.setAttribute('aria-hidden', 'true');
     button.append(ctx.canvas);
   }
+  if (!home.picture) button.append(face(tool.id, home.name));
   button.append(tool.name);
   if (where) button.append(make('small', '', home.name));
   if (tool.options) button.setAttribute('aria-expanded', 'false');
@@ -1656,7 +1697,7 @@ function findTools() {
   opened = null;
   $('kitOptions').hidden = true;
   for (const tab of $('kitTabs').children) tab.setAttribute('aria-selected', false);
-  shown.clear();
+  freshFaces();
   const found = KIT.flatMap((g) => g.tools.filter((t) => wanted.every((w) => plainText(`${t.name} ${g.name}`).includes(w))).map((t) => [t, g])).slice(0, 48);
   $('kitTools').replaceChildren(...(found.length ? found.map(([t, g]) => toolButton(t, g, true)) : [make('p', 'none', 'Walang ganyang gamit. Subukan ang ibang salita.')]));
   $('kitTools').scrollTop = 0;
@@ -1669,7 +1710,7 @@ function openKit(next) {
   $('kitFind').value = '';
   $('kitOptions').hidden = true;
   for (const tab of $('kitTabs').children) { const on = tab.textContent === group.name; tab.setAttribute('aria-selected', on); tab.tabIndex = on ? 0 : -1; if (on && !$('kit').hidden) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
-  shown.clear();
+  freshFaces();
   $('kitTools').replaceChildren(...(group === MINE ? mineButtons() : group.tools.map((tool) => toolButton(tool, group))));
   $('kitTools').scrollTop = 0;
   showKit();
@@ -1796,13 +1837,15 @@ async function useTool(tool, option, home = KIT.find((g) => g.tools.includes(too
 }
 for (const g of TABS) {
   const tab = Object.assign(make('button', '', g.name), { type: 'button' });
+  if (g !== MINE) tab.prepend(groupIcon(g.name)); // that one has a star in its name
   tab.setAttribute('role', 'tab');
   tab.addEventListener('click', () => openKit(g));
   $('kitTabs').append(tab);
 }
 $('kitTabs').addEventListener('keydown', (e) => {
-  const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
   if (!step) return;
+  e.preventDefault();
   openKit(TABS[(TABS.indexOf(group) + step + TABS.length) % TABS.length]);
   $('kitTabs').querySelector('[aria-selected=true]').focus();
 });
