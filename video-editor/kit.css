@@ -1,0 +1,25 @@
+/* The panel with the 806 tools, in the Live editor and in the Editor. */
+#kit { --k-find:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa6b2' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.300 15.300L20.500 20.500'/%3E%3C/svg%3E"); }
+:is(.live,.workshop) #kitTabs button { display:flex; align-items:center; gap:8px; min-height:42px; padding:0 14px 0 11px; border-radius:10px; background:var(--lift); font-size:14.5px; white-space:nowrap; } #kitTabs svg { flex:none; width:19px; height:19px; } #kitTabs svg,.face svg { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+:is(.live,.workshop) #kitTabs button:hover { background:var(--raise); } :is(.live,.workshop) #kitTabs button[aria-selected=true] { background:var(--glow); color:#06281d; }
+:is(.live,.workshop) #kitTools { gap:9px; } :is(.live,.workshop) #kitTools button { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:7px; padding:6px 6px 9px; border-radius:12px; font-size:13.5px; } :is(.live,.workshop) #kitTools canvas { height:80px; margin:0; } :is(.live,.workshop) #kitTools small { margin:-4px 0 0; }
+:is(.live,.workshop) #kitTools button:hover :is(canvas,.face) { filter:brightness(1.12); }
+.face { position:relative; display:grid; place-items:center; width:100%; height:64px; overflow:hidden; border-radius:8px; background:var(--deep); color:var(--glow); } .face.sign svg { width:28px; height:28px; }
+.face.camera { height:80px; background:#000; } .face.camera i { width:100%; height:100%; background:var(--still,linear-gradient(135deg,#4fe3b4,#7a6bff)) 50%/cover; will-change:transform; }
+.face.letters { height:72px; color:#fff; } .face.letters b { font-size:30px; font-weight:850; line-height:1; } .face.letters b::before { content:attr(data-say); }
+.face.curve { color:var(--sun); } .face.curve svg { width:calc(100% - 14px); height:44px; stroke-width:2.6; background:linear-gradient(#ffffff17,#ffffff17) 50% 50%/100% 1px no-repeat; }
+.face.colour i { width:34px; height:34px; border-radius:50%; box-shadow:0 0 0 3px #ffffff2e; }
+:is(.live,.workshop) #kitOptions { padding:10px; border-radius:12px; background:var(--deep); box-shadow:inset 0 0 0 1px var(--glow); max-height:34dvh; overflow-y:auto; }
+:is(.live,.workshop) #kit .find { margin:0; font-size:0; } :is(.live,.workshop) #kitFind { margin:0; padding-left:40px; background-image:var(--k-find); background-position:12px 50%; background-repeat:no-repeat; background-size:19px; }
+@media (min-width:860px) {
+  :is(.live,.workshop) #kit:not([hidden]) { height:100%; grid-template:auto minmax(0,1fr) auto auto/176px minmax(0,1fr) auto auto; gap:10px 14px; }
+  :is(.live,.workshop) .kit-head { display:contents; } :is(.live,.workshop) .kit-head h3 { grid-area:1/1; align-self:center; white-space:nowrap; } :is(.live,.workshop) #kitStar { grid-area:1/4; min-height:44px; margin-right:16px; white-space:nowrap; } :is(.live,.workshop) #kit .find { grid-area:1/2; } :is(.live,.workshop) #kitFind { min-height:44px; } :is(.live,.workshop) #kit > .check { grid-area:1/3; white-space:nowrap; font-size:14px; }
+  :is(.live,.workshop) #kitTabs { grid-area:2/1/5/2; flex-direction:column; gap:2px; margin:0; padding:0 6px 14px 0; overflow:hidden auto; scrollbar-width:thin; } :is(.live,.workshop) #kitTabs button { min-height:36px; padding:0 10px 0 8px; background:none; box-shadow:none; color:var(--muted); font-size:13.5px; font-weight:600; text-align:left; white-space:normal; line-height:1.15; } :is(.live,.workshop) #kitTabs button:hover { background:var(--lift); color:var(--text); } :is(.live,.workshop) #kitTabs button[aria-selected=true] { background:var(--glow); color:#06281d; font-weight:750; }
+  :is(.live,.workshop) #kitTools { grid-area:2/2/3/5; max-height:none; padding:2px 14px 12px 2px; scrollbar-width:thin; grid-template-columns:repeat(auto-fill,minmax(108px,1fr)) !important; } :is(.live,.workshop) #kitOptions:not([hidden]) { grid-area:3/2/4/5; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); max-height:150px; margin-right:16px; } :is(.live,.workshop) #kitSay { grid-area:4/2/5/5; min-height:0; padding:0 16px 10px 0; font-size:14px; }
+}
+@media (min-width:860px) and (max-width:1180px) { :is(.live,.workshop) #kitStar { width:44px; padding:0; font-size:0; } :is(.live,.workshop) #kitStar::before { content:'★'; font-size:19px; } :is(.live,.workshop) #kitStar[aria-pressed=true] { color:var(--sun); } :is(.live,.workshop) .kit-head h3 { font-size:16px; } }
+
+/* in the Editor */
+.workshop #kit { margin:0; } .workshop #kitStop { justify-self:start; min-height:42px; background:var(--bad); color:var(--ink); }
+@media (max-width:859px) { .workshop #panel-kit { padding-top:14px; } .workshop #kitTabs { margin:0 -12px; padding:2px 12px; } .workshop .tabs button { letter-spacing:-.02em; } }
+@media (min-width:860px) { .workshop .controls > #panel-kit:not([hidden]) { padding:14px 0 0 16px; overflow:hidden; } .workshop #kitStop { grid-area:4/4/5/5; margin:0 16px 8px 0; } }

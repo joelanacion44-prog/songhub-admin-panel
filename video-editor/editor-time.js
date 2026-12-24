@@ -172,10 +172,11 @@ export function createTimebar({ ed, say, open, busy }) {
 
   /* ---------- choosing ---------- */
 
+  // While the tools are open they stay: a tool is for the part that is chosen.
   function choose(lane, id) {
     chosen = lane ? { lane, id: String(id) } : null;
     render();
-    if (lane) showHome(lane, id);
+    if (lane && $('panel-kit').hidden) showHome(lane, id);
   }
   // The settings of a part come into view, without taking the page away on a phone.
   function showHome(lane, id) {
@@ -295,5 +296,5 @@ export function createTimebar({ ed, say, open, busy }) {
   new ResizeObserver(render).observe(box);
   ed.changed = render;
   render();
-  return { render };
+  return { render, choose };
 }

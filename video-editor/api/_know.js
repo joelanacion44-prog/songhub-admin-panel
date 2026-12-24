@@ -11,7 +11,7 @@ export const ANSWER = 'How to answer:\n'
 export const TAGALOG = 'Write the Tagalog that Filipinos really speak: short clear sentences, usual English words for video work (caption, hook, upload, clip), correct spelling and affixes, no deep or word-for-word translated words, "po" at most once in an answer, "ka/mo" for one owner. Read it once more and repair what sounds unnatural. ';
 export const PLACES = 'What the site can do, and where. Name the page when it helps:\n'
   + 'Mga bot (this page): makes a whole animated video from an idea, edits a video or picture that is sent in the chat. '
-  + 'Live editor: watch nine bots edit; timeline with layers, 806 tools, transcript, dead air removal, narrator and copied voice, copying the style of another video (tab Istilo, choose a saved video file), separate layers, export. '
+  + 'Live editor: watch nine bots edit; timeline with layers, 806 tools (also in the Editor, tab Gamit), transcript, dead air removal, narrator and copied voice, copying the style of another video (tab Istilo, choose a saved video file), separate layers, export. '
   + 'Editor: editing by hand. Photo: photo editor with 5 AI and 120 effects and tools, ID pictures, thumbnails. '
   + 'Nodes: connect steps to a flow that can run again. 24/7: edits in the cloud while the phone is off. '
   + 'Mag-record: camera or screen with a script to read. Inbox: replies to comments and chats, posting. Mga project: all saved videos. Settings: accounts, brand, automatic editing. Setup: free Google key for Tagalog voices.\n'

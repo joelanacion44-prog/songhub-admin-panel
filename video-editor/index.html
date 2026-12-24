@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="editor.css">
+  <link rel="stylesheet" href="kit.css">
 </head>
 <body>
   <header>
@@ -119,6 +120,7 @@
     <div class="controls">
       <div class="tabs" role="tablist" aria-label="Mga gamit">
         <button role="tab" id="tab-clips" aria-controls="panel-clips" aria-selected="true" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM9 6v12M15 6v12"/></svg>Clips</button>
+        <button role="tab" id="tab-kit" aria-controls="panel-kit" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6"/></svg>Gamit</button>
         <button role="tab" id="tab-captions" aria-controls="panel-captions" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM7.500 11h4M13.500 11h3M7.500 15h2M11.500 15h5"/></svg>Captions</button>
         <button role="tab" id="tab-look" aria-controls="panel-look" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16c1.500 0 2-1 1.500-2.200-.6-1.500.3-2.800 2-2.800H18a2 2 0 0 0 2-2c0-5-3.600-9-8-9zM8 11h.01M12 8h.01M16 11h.01"/></svg>Itsura</button>
         <button role="tab" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg>Text</button>
@@ -335,6 +337,19 @@
         </fieldset>
       </div>
 
+      <div role="tabpanel" id="panel-kit" aria-labelledby="tab-kit" hidden>
+        <div id="kit">
+          <div class="kit-head"><h3>806 na gamit</h3><button id="kitStar" type="button" aria-pressed="false">★ Pumili ng paborito</button></div>
+          <label class="find">Hanapin <input id="kitFind" type="search" autocomplete="off" placeholder="Hal. multi frame, berde, puso"></label>
+          <div id="kitTabs" role="tablist" aria-label="Uri ng gamit"></div>
+          <label class="check"><input id="kitAll" type="checkbox"> Ilapat sa buong video</label>
+          <div id="kitTools" role="group" aria-label="Mga gamit"></div>
+          <div id="kitOptions" hidden></div>
+          <p id="kitSay" role="status">Ilagay ang linya sa clip na babaguhin, tapos pumili ng gamit.</p>
+          <button id="kitStop" type="button" hidden>Itigil</button>
+          <input id="toolFile" type="file" hidden>
+        </div>
+      </div>
       <div role="tabpanel" id="panel-captions" aria-labelledby="tab-captions" hidden>
         <fieldset class="tools">
           <section>

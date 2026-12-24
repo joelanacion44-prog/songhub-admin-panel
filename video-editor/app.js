@@ -3657,5 +3657,13 @@ window.studio = {
 // The large timeline, on the page itself; the pages that open this one out of sight have their own.
 if (window === window.parent) import('./editor-time.js').then(({ createTimebar }) => {
   document.body.classList.add('workshop');
-  createTimebar({ ed: window.studio, say: status, open: (id) => openTab($(id)), busy: () => busy });
+  let kit = null; // the 806 tools, when their tab was opened
+  const bar = createTimebar({ ed: window.studio, say: status, open: (id) => openTab($(id)), busy: () => busy || Boolean(kit?.busy()) });
+  let loading = null;
+  const openKit = () => {
+    if (kit) return void kit.refresh();
+    loading ||= import('./kit-editor.js').then(({ openKitHere }) => { kit = openKitHere({ ed: window.studio, status, busy: () => busy, bar, openText: () => openTab($('tab-text')) }); }).catch((error) => { console.warn(error); loading = null; $('kitSay').textContent = 'Hindi mabuksan ang mga gamit. I-check ang internet, tapos pindutin ulit ang Gamit.'; });
+  };
+  $('tab-kit').addEventListener('click', openKit);
+  new MutationObserver(() => { if (!$('panel-kit').hidden) openKit(); }).observe($('panel-kit'), { attributes: true, attributeFilter: ['hidden'] });
 }).catch((error) => console.warn('timeline', error));
