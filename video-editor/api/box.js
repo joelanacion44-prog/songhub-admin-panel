@@ -425,6 +425,6 @@ export async function POST(request) {
     if (error instanceof Problem) return fail(422, error.message);
     if (error?.name === 'TimeoutError') return fail(504, 'Matagal sumagot ang kabila. Subukan ulit.');
     console.error('Box error', body.action, error);
-    return fail(502, 'May problema sa lalagyan ng video. Subukan ulit.');
+    return fail(502, 'May problema sa storage ng site, hindi sa password mo. Subukan ulit pagkalipas ng isang minuto.');
   }
 }
