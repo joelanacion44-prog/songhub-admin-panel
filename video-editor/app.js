@@ -51,7 +51,8 @@ let clips = [];
 let captions = [];
 let captionsFrom = 'video'; // captions of a voiceover stay in place when clips are cut
 let texts = []; // { text, start, end, y, size, color }
-let snapshot = '';
+let snapshot = ''; // the timeline of the last step, as text
+let latest = null; // the last step: { state, looks, voice, music }
 let history = [];
 let future = []; // undone versions, for redo
 let style = 'classic-0';
@@ -214,7 +215,7 @@ try {
 } catch { /* ignore damaged settings */ }
 saved.forEach((el) => el.addEventListener('change', saveSettings));
 $('font').addEventListener('change', () => loadFont($('font').value));
-function chooseStyle(id) {
+function chooseStyle(id, travelling = false) {
   style = id;
   const look = styleOf(style);
   $('color').value = look.color;
@@ -224,6 +225,7 @@ function chooseStyle(id) {
   loadFont(look.font);
   showStyle();
   saveSettings();
+  if (!travelling) commitSoon();
 }
 $('styles').addEventListener('click', (e) => {
   const button = e.target.closest('button');
@@ -252,7 +254,6 @@ $('templates').append(...TEMPLATES.map((t) => {
 markTemplate(null);
 const valueOf = (el) => (el.type === 'checkbox' ? el.checked : el.value);
 const setValue = (el, value) => { if (el.type === 'checkbox') el.checked = value; else el.value = value; };
-// Settings are not part of undo, so what is about to change is remembered here.
 const rememberLook = (ids) => ({ style, fields: ids.map((id) => [id, valueOf($(id))]), music });
 function restoreLook(before) {
   chooseStyle(before.style);
@@ -260,10 +261,10 @@ function restoreLook(before) {
   loadFont($('font').value);
   saveSettings();
   if (music !== before.music && (!music || music.made)) { // music the user added since then stays
-    if (before.music) setMusic(before.music.buffer, before.music.name, null, before.music.made); else removeMusic();
+    showMusic(before.music);
   }
   resizeCanvas();
-  scheduleSave();
+  commitSoon();
 }
 async function applyTemplate(t) {
   beforeTemplate ??= rememberLook(TEMPLATE_FIELDS);
@@ -282,7 +283,7 @@ async function applyTemplate(t) {
     await paintedOnce();
     await makeMusic(t.music);
   }
-  scheduleSave();
+  commitSoon();
   markTemplate(t.id);
   $('templateUndo').hidden = false;
   status(`Nailapat ang template na ${t.name}. I-play para makita.`);
@@ -1054,16 +1055,47 @@ function settle() {
   const sizeOf = (src) => sources.get(src);
   [texts, overlays] = [texts, overlays].map((parts) => carryAll(before, clips, parts, sizeOf, canvas.width / canvas.height));
 }
+// A step of undo is the timeline, the settings that are seen or heard, and the voice and the music.
+const LOOKS = () => [...new Set([...TEMPLATE_FIELDS, ...LEVELS, 'size', 'position', 'max', 'aspect', 'handle', 'duck', 'introText', 'introSeconds', 'outroText', 'outroSeconds', 'logoCorner', 'logoSize', 'logoOpacity'])];
+const stepNow = () => ({
+  state: JSON.stringify({ clips, captions, captionsFrom, texts, sounds, overlays, passed, rig }),
+  looks: JSON.stringify({ style, fields: LOOKS().map((id) => [id, String(valueOf($(id)))]) }),
+  voice: voice && { ...voice }, music,
+});
+const sameVoice = (a, b) => a === b || Boolean(a && b && a.buffer === b.buffer && a.start === b.start);
+const sameStep = (a, b) => a.state === b.state && a.looks === b.looks && a.music === b.music && sameVoice(a.voice, b.voice);
+let stepTimer = 0;
 function commit() {
+  clearTimeout(stepTimer);
+  stepTimer = 0;
   settle();
-  const next = JSON.stringify({ clips, captions, captionsFrom, texts, sounds, overlays, passed, rig });
-  if (next !== snapshot) {
-    if (snapshot) history.push(snapshot);
+  const next = stepNow();
+  if (!latest || !sameStep(next, latest)) {
+    if (latest) history.push(latest);
     if (history.length > 50) history.shift();
-    snapshot = next;
+    latest = next;
+    snapshot = next.state;
     future = [];
+    forgetSounds();
   }
   refresh();
+}
+// Changes of the settings and the sound become one step together, a moment after the last one.
+function commitSoon() {
+  clearTimeout(stepTimer);
+  scheduleSave();
+  if (clips.length) stepTimer = setTimeout(commit, 250);
+}
+// Songs take a lot of memory: only the last ones are kept for undo. In older steps the sound stays as it is.
+function forgetSounds() {
+  const known = new Set();
+  for (const step of [...history].reverse()) {
+    for (const part of ['voice', 'music']) {
+      const { buffer } = step[part] || {};
+      if (!buffer) continue;
+      if (known.size < 6 || known.has(buffer)) known.add(buffer); else step[part] = undefined;
+    }
+  }
 }
 function showHistory() {
   $('undo').disabled = busy || !history.length;
@@ -1087,14 +1119,27 @@ function renderLists() {
   renderOverlays();
 }
 function travel(from, to) {
+  if (stepTimer) commit();
   if (!from.length || busy) return;
   player.pause();
-  to.push(snapshot);
-  snapshot = from.pop();
+  to.push(latest);
+  const old = latest;
+  latest = from.pop();
+  snapshot = latest.state;
+  if (latest.looks !== old.looks) wearLooks(latest.looks);
+  if (latest.music === undefined) latest.music = music; else if (latest.music !== music) showMusic(latest.music);
+  if (latest.voice === undefined) latest.voice = voice && { ...voice }; else if (!sameVoice(latest.voice, voice)) showVoice(latest.voice);
   ({ clips, captions, captionsFrom, texts, sounds, overlays = [], passed = {}, rig = {} } = JSON.parse(snapshot));
   player.setClips(clips);
   applyLevels();
   refresh();
+}
+function wearLooks(text) {
+  const { style: look, fields } = JSON.parse(text);
+  chooseStyle(look, true);
+  for (const [id, value] of fields) if (LEVELS.includes(id)) setLevel(id, Number(value)); else setValue($(id), $(id).type === 'checkbox' ? value === 'true' : value);
+  loadFont($('font').value);
+  saveSettings();
 }
 $('undo').addEventListener('click', () => travel(history, future));
 $('redo').addEventListener('click', () => travel(future, history));
@@ -1146,6 +1191,7 @@ async function keep(key, value) {
 }
 for (const id of FIELDS) $(id).addEventListener('change', scheduleSave);
 for (const id of LEVELS) $(id).addEventListener('change', scheduleSave);
+for (const id of LOOKS()) $(id).addEventListener('change', commitSoon);
 
 let lastProject = store.read('project').catch(() => null);
 lastProject.then((p) => { $('resume').hidden = !p?.clips?.length; });
@@ -1161,7 +1207,8 @@ $('resume').addEventListener('click', () => working(async () => {
     }
     await setupAudio();
     if (project.voice) {
-      setVoice(await decode(await store.read('voice')), project.voice.start, project.voice.name);
+      const blob = await store.read('voice');
+      setVoice(await decode(blob), project.voice.start, project.voice.name, blob);
       if (project.voice.effect) await setVoiceEffect(project.voice.effect);
     }
     if (project.backdrop) await setBackdrop(await store.read('backdrop'), project.backdrop.name);
@@ -1171,7 +1218,7 @@ $('resume').addEventListener('click', () => working(async () => {
     }
     if (project.logo) await setLogo(await store.read('logo'), project.logo.name);
     if (project.music?.made) await makeMusic(project.music.made);
-    else if (project.music) setMusic(await decode(await store.read('music')), project.music.name);
+    else if (project.music) { const blob = await store.read('music'); setMusic(await decode(blob), project.music.name, blob); }
   } catch (error) {
     console.warn(error);
     if ([...project.clips, ...(project.overlays || [])].some((c) => !sources.has(c.src))) {
@@ -1184,6 +1231,7 @@ $('resume').addEventListener('click', () => working(async () => {
   ({ clips, captions, captionsFrom, texts, sounds = [], overlays = [], passed = {}, rig = {}, versions = [] } = project);
   applyLevels();
   history = [];
+  latest = null;
   snapshot = '';
   showEditor();
   player.setClips(clips, 0);
@@ -1526,20 +1574,26 @@ function showError(error) {
 function setVoice(buffer, start, name, blob) {
   // Lower the clips once so the voiceover is easy to hear; the slider still overrides it.
   if (!voice) setLevel('volume', 20);
-  voice = { buffer, start, name, raw: buffer, effect: '' };
-  $('voiceEffect').value = '';
-  if (blob) keep('voice', blob);
-  $('voiceName').textContent = `${name} (${buffer.duration.toFixed(1)} segundo)`;
-  $('voiceStart').value = Number(start.toFixed(2));
-  $('voiceInfo').hidden = false;
-  $('source').options[1].disabled = false;
-  $('source').value = 'voice';
-  startTracks();
-  scheduleSave();
+  showVoice({ buffer, start, name, raw: buffer, effect: '', blob });
+  commitSoon();
   const extra = start + buffer.duration - player.duration;
   status(extra > 0.3
     ? `Naidagdag ang voiceover, pero sobra ito ng ${extra.toFixed(1)} segundo sa video at mapuputol sa dulo.`
     : 'Naidagdag ang voiceover. Hininaan ang tunog ng mga clip.');
+}
+// Puts a voice on the page, or takes it away; also for undo. The file of a voice from before is saved again.
+function showVoice(next) {
+  if (next?.blob && voice?.blob !== next.blob) keep('voice', next.blob);
+  voice = next && { ...next };
+  $('voiceInfo').hidden = !voice;
+  $('source').options[1].disabled = !voice;
+  $('source').value = voice ? 'voice' : 'video';
+  if (voice) {
+    $('voiceEffect').value = voice.effect;
+    $('voiceName').textContent = `${voice.name} (${voice.buffer.duration.toFixed(1)} segundo)`;
+    $('voiceStart').value = Number(voice.start.toFixed(2));
+  }
+  startTracks();
 }
 $('voiceEffect').append(...VOICE_EFFECTS.map(([value, name]) => new Option(name, value)));
 async function setVoiceEffect(effect) {
@@ -1548,7 +1602,7 @@ async function setVoiceEffect(effect) {
   Object.assign(now, { buffer, effect });
   $('voiceEffect').value = effect;
   startTracks();
-  scheduleSave();
+  commitSoon();
 }
 $('voiceEffect').addEventListener('change', () => working(async () => {
   status('Binabago ang boses…');
@@ -1556,37 +1610,34 @@ $('voiceEffect').addEventListener('change', () => working(async () => {
   status('Tapos na. I-play para marinig.');
 }));
 $('removeVoice').addEventListener('click', () => {
-  voice = null;
+  showVoice(null);
   setLevel('volume', 100);
-  $('voiceInfo').hidden = true;
-  $('source').value = 'video';
-  $('source').options[1].disabled = true;
-  startTracks();
-  scheduleSave();
+  commitSoon();
   status('Inalis ang voiceover.');
 });
 $('voiceStart').addEventListener('change', () => {
   voice.start = Math.max(0, Number($('voiceStart').value) || 0);
   $('voiceStart').value = voice.start;
   startTracks();
-  scheduleSave();
+  commitSoon();
 });
 
 function setMusic(buffer, name, blob, made) {
   if (music && rig.song) rig = { ...rig, song: undefined }; // the part was chosen for another song
-  music = { buffer, name, made };
-  if (blob) keep('music', blob);
-  $('musicName').textContent = name;
-  $('musicInfo').hidden = false;
-  startTracks();
-  scheduleSave();
+  showMusic({ buffer, name, made, blob });
+  commitSoon();
   status('Naidagdag ang musika.');
 }
-function removeMusic() {
-  music = null;
-  $('musicInfo').hidden = true;
+function showMusic(next) {
+  if (next?.blob && music?.blob !== next.blob) keep('music', next.blob);
+  music = next;
+  $('musicInfo').hidden = !music;
+  $('musicName').textContent = music?.name || '';
   startTracks();
-  scheduleSave();
+}
+function removeMusic() {
+  showMusic(null);
+  commitSoon();
 }
 $('removeMusic').addEventListener('click', () => {
   removeMusic();
@@ -2688,6 +2739,12 @@ $('revise').addEventListener('click', async () => {
   const wish = $('wish').value.trim();
   if (!wish) return status('Isulat muna kung ano ang gusto mong baguhin.', true);
   if (!await passwordReady()) return;
+  const tools = window === window.parent && await toolsHere();
+  if (tools) { // on the page itself the AI can use the 806 tools too
+    const before = { look: rememberLook(REVISE_FIELDS), snapshot };
+    if (await tools.order(wish)) { beforeRevise = before; $('reviseUndo').hidden = false; }
+    return;
+  }
   await working(async () => {
     player.pause();
     status('Iniisip ng Revise bot ang gagawin…');
@@ -2716,19 +2773,17 @@ $('revise').addEventListener('click', async () => {
     status('Tapos na ang revise. I-play para makita.');
   });
 });
+for (const b of $('wishIdeas').children) b.addEventListener('click', () => { $('wish').value = b.textContent; $('revise').click(); });
 $('reviseUndo').addEventListener('click', () => working(async () => {
   const { look, snapshot: old } = beforeRevise;
   player.pause();
   if (snapshot !== old) {
-    history.push(snapshot);
-    future = [];
-    snapshot = old;
     ({ clips, captions, captionsFrom, texts, sounds, overlays = [], passed = {}, rig = {} } = JSON.parse(old));
     applyLevels();
     player.setClips(clips, 0);
   }
   restoreLook(look);
-  refresh();
+  commit();
   beforeRevise = null;
   $('reviseUndo').hidden = true;
   $('revised').replaceChildren();
@@ -3598,8 +3653,9 @@ window.studio = {
     }
     saveSettings();
     resizeCanvas();
-    scheduleSave();
+    commitSoon();
   },
+  get step() { return latest; },
   chooseStyle, monoOf, makeCaptions, translateUnder, makePlan, makeThumbnail, captionColours, loadPerson, setupAudio, withPictures, setBackdrop,
   findPerson, followPerson, sceneAt, removeMusic, placeShot, watch, hear,
   moveKeys: (clip, name) => moveKeys(clip, MOVES[name]),
@@ -3654,16 +3710,19 @@ window.studio = {
   undo: () => travel(history, future),
   redo: () => travel(future, history),
 };
+let toolsHere = async () => null; // gives what kit-editor.js made
 // The large timeline, on the page itself; the pages that open this one out of sight have their own.
 if (window === window.parent) import('./editor-time.js').then(({ createTimebar }) => {
   document.body.classList.add('workshop');
-  let kit = null; // the 806 tools, when their tab was opened
+  let kit = null; // the 806 tools, when they were needed for the first time
   const bar = createTimebar({ ed: window.studio, say: status, open: (id) => openTab($(id)), busy: () => busy || Boolean(kit?.busy()) });
   let loading = null;
-  const openKit = () => {
-    if (kit) return void kit.refresh();
-    loading ||= import('./kit-editor.js').then(({ openKitHere }) => { kit = openKitHere({ ed: window.studio, status, busy: () => busy, bar, openText: () => openTab($('tab-text')) }); }).catch((error) => { console.warn(error); loading = null; $('kitSay').textContent = 'Hindi mabuksan ang mga gamit. I-check ang internet, tapos pindutin ulit ang Gamit.'; });
+  toolsHere = () => {
+    loading ||= import('./kit-editor.js').then(({ openKitHere }) => { kit = openKitHere({ ed: window.studio, status, busy: () => busy, bar, openText: () => openTab($('tab-text')) }); return kit; })
+      .catch((error) => { console.warn(error); loading = null; $('kitSay').textContent = 'Hindi mabuksan ang mga gamit. I-check ang internet, tapos pindutin ulit ang Gamit.'; return null; });
+    return loading;
   };
+  const openKit = () => { if (kit) kit.refresh(); else toolsHere(); };
   $('tab-kit').addEventListener('click', openKit);
   new MutationObserver(() => { if (!$('panel-kit').hidden) openKit(); }).observe($('panel-kit'), { attributes: true, attributeFilter: ['hidden'] });
 }).catch((error) => console.warn('timeline', error));

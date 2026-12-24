@@ -2,6 +2,7 @@
 import { hush } from './kit-face.js';
 import { bareOf, createKitPanel } from './kit-panel.js';
 import { use } from './kit.js';
+import { homeOf, named, offered, timeOfStep, toolSteps, useStep } from './live-order.js';
 import { studyVideo } from './mimic.js';
 
 const $ = (id) => document.getElementById(id);
@@ -56,13 +57,13 @@ export function openKitHere({ ed, status, busy, bar, openText }) {
     const reading = tool.slow && setInterval(() => { if (desk.say()) tell(desk.say()); }, 300);
     try {
       tell(`${tool.name}…`);
-      const parts = () => [ed.clips, ed.texts, ed.overlays, ed.captions, ed.sounds];
-      const before = parts();
+      const before = ed.step;
       const done = await use(tool, { ed, desk, ...at, ...given, signal: running.signal, tell, render: (...what) => bareOf(ed, ...what), study, time: ed.player.time, all, pick: (lane, id) => { picked = [lane, id]; } }, option);
       clearInterval(reading);
       const text = `${done.text.replace(/\.$/, '').replace(' sa itaas ng timeline', '')}.`;
       tell(text);
-      status(parts().some((p, i) => p !== before[i]) ? `${text} Mababawi ito sa I-undo.` : text);
+      ed.commit(); // the settings and the music are a step of undo too
+      status(ed.step !== before ? `${text} Mababawi ito sa I-undo.` : text);
       if (done.watch) played = Math.min(at.start + 0.001, Math.max(0, ed.player.duration - 0.1));
       if (done.play !== undefined) played = done.play;
       if (tool.id === 'replay') played = ed.player.time;
@@ -82,6 +83,44 @@ export function openKitHere({ ed, status, busy, bar, openText }) {
     return well;
   }
   const kit = createKitPanel({ editor: () => (ed.clips.length ? ed : null), shown: () => ed.canvas, view: ed.canvas, busy: () => Boolean(running) || busy(), say: () => {}, run });
+  // An order in words: the AI picks tools and settings, and they are used one by one. Returns whether something was changed.
+  async function order(wish) {
+    if (running || busy()) return false;
+    running = new AbortController();
+    ed.signal = running.signal;
+    ed.player.pause();
+    const here = ed.player.time;
+    const [did, missed] = [[], []];
+    for (const id of ['revise', 'reviseUndo']) $(id).disabled = true;
+    $('revised').replaceChildren();
+    status('Iniisip ng AI ang gagawin…');
+    try {
+      let answer;
+      try { answer = await ed.askRevise(wish, offered(), { line: Number(here.toFixed(1)), clipUnderLine: kit.under().index + 1 }); } catch (error) {
+        answer = { tools: named(wish), actions: [], cannot: '' }; // the free AI is used up: a tool that is called by its name still works
+        if (!answer.tools.length || error.status === 401 || error.name === 'AbortError') throw error;
+      }
+      const attempt = async (name, work) => { try { did.push(...await work()); } catch (error) { console.warn(error); if (error.name === 'AbortError') throw error; missed.push(name ? `${name}: ${error.message}` : error.message); } };
+      for (const step of toolSteps(ed, (answer.tools || []).filter((t) => { if (t.name !== 'narrate/read') return true; missed.push('Boses: gamitin ang Voiceover sa tab na Tunog.'); return false; }), here, wish)) {
+        const { tool } = homeOf(step);
+        ed.player.seek(timeOfStep(ed, step, here));
+        await attempt(tool.name, async () => [(await useStep(ed, step, { desk, study, render: (...what) => bareOf(ed, ...what), tell: () => {}, signal: running.signal, time: here, pick: () => {} })).text]);
+      }
+      for (const step of answer.actions || []) await attempt('', () => ed.reviseNow([step]));
+      if (answer.cannot?.trim()) missed.push(`Hindi ko nagawa: ${answer.cannot.trim()}`);
+      ed.commit();
+      ed.player.seek(Math.min(here, Math.max(0, ed.player.duration - 0.05)));
+      if (did.length) { $('wish').value = ''; status(`Tapos na: ${did.length} pagbabago. I-play para makita.`); } else status(missed[0] || 'Walang nabago. Linawin ang gusto mong baguhin.', true);
+    } catch (error) {
+      console.warn(error);
+      status(error.name === 'AbortError' ? 'Itinigil.' : error instanceof TypeError ? 'Hindi maabot ang server. I-check ang internet.' : error.message, error.name !== 'AbortError');
+    }
+    $('revised').replaceChildren(...[...did, ...missed].map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+    for (const id of ['revise', 'reviseUndo']) $(id).disabled = false;
+    ed.signal = null;
+    running = null;
+    return did.length > 0;
+  }
   $('kitStop').addEventListener('click', () => running?.abort());
   const { changed } = ed;
   ed.changed = () => { changed?.(); kit.show(); };
@@ -89,5 +128,5 @@ export function openKitHere({ ed, status, busy, bar, openText }) {
   ed.player.addEventListener('seeked', () => { clearTimeout(later); if (!ed.player.playing) later = setTimeout(kit.refresh, 450); kit.show(); });
   ed.player.addEventListener('play', () => { hush(true); const wait = setInterval(() => { if (!ed.player.playing) { clearInterval(wait); hush(false); kit.show(); } }, 300); });
   kit.show();
-  return { busy: () => Boolean(running), refresh: kit.refresh };
+  return { busy: () => Boolean(running), refresh: kit.refresh, order };
 }

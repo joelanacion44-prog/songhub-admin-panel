@@ -34,3 +34,4 @@
   #bench .lane-key { display:grid; } #bench .lane-head { padding-right:6px; border-right:1px solid #222a33; } #bench .lane-head input { display:block; flex:0 0 52px; width:52px; height:16px; margin:0 2px 0 0; order:1; } #bench .lane-key { order:2; }
   .workshop #editor:not([hidden]) ~ #status { inset:auto auto 84px 24px; max-width:min(420px,28vw); }
 }
+#wishIdeas { margin:12px 0 10px; }
