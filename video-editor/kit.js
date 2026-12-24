@@ -1,13 +1,14 @@
-// The 506 tools of the live editor. Each one changes the clip under the line, or every clip, and shows itself on the timeline.
+// The 806 tools of the live editor. Each one changes the clip under the line, or every clip, and shows itself on the timeline.
 // tool: { id, name, bot, run(k) } or { ..., on(clip), values(clip) } for a setting of a clip that can be switched off again.
 // files and point: what the tool asks for first (kit-more.js). fits(clip): the setting needs something else first.
 // k: { ed, desk, clip, index, start, end, source, time, all, pick }. run returns what was done, in words.
 import { PLAIN, refine } from './detail.js';
 import { copyOnto, keepStyle, keptStyles, PARTS } from './copystyle.js';
 import { drawExtra, EXTRA } from './effects.js';
-import { ENTER_NAMES, FILTERS, maskPath } from './draw.js';
+import { ENTER_NAMES, FILTERS, drawSample, maskPath, MASKS_MORE } from './draw.js';
 import { GRAPHICS, PLACE, WORDS, drawGraphic } from './graphics.js';
 import { KIT_MORE, PEOPLE, voiceTools } from './kit-more.js';
+import { KIT_LAB } from './kit-lab.js';
 import { kitPro } from './kit-pro.js';
 import { LOOKS_3D } from './pro-shader.js';
 import { LOOKS_MORE } from './looks.js';
@@ -15,9 +16,10 @@ import { lookOf, meanLook } from './mimic.js';
 import { MOVES_MORE } from './moves.js';
 import { MOOD_NAMES } from './music.js';
 import { soundOf } from './plan.js';
+import { designs, palettes, styleOf } from './styles.js';
 import { POWERS, steadyClips, steadySay } from './steady.js';
 import { lengthOf, RAMP_NAMES, rampClip, splitAt, startOf } from './timeline.js';
-import { NEWER, NEWEST, TRANSITIONS } from './transitions.js';
+import { LATEST, NEWER, NEWEST, TRANSITIONS } from './transitions.js';
 
 const stop = (text) => { throw new Error(text); };
 const swap = (list, index, ...now) => [...list.slice(0, index), ...now, ...list.slice(index + 1)];
@@ -102,7 +104,7 @@ const entrance = ([id, name]) => ({ id, name, many: true, words: true, run: ({ e
   pick('graphics', old < 0 ? ed.texts.length - 1 : old);
   return { text: old < 0 ? `Naglagay ng text: ${name}` : `Galaw ng text: ${name}`, play: start };
 } });
-const SHAPES = [['circle', 'Bilog'], ['square', 'Parisukat'], ['rounded', 'Bilugang kanto'], ['heart', 'Puso'], ['star', 'Bituin'], ['diamond', 'Diyamante'], ['triangle', 'Tatsulok'], ['hexagon', 'Heksagono'], ['wide', 'Malapad'], ['tall', 'Makitid']];
+const SHAPES = [['circle', 'Bilog'], ['square', 'Parisukat'], ['rounded', 'Bilugang kanto'], ['heart', 'Puso'], ['star', 'Bituin'], ['diamond', 'Diyamante'], ['triangle', 'Tatsulok'], ['hexagon', 'Heksagono'], ['wide', 'Malapad'], ['tall', 'Makitid'], ...MASKS_MORE];
 const music = ([id, name]) => ({ id, name, slow: true, run: async ({ ed }) => {
   const now = Number(ed.music?.made?.match(new RegExp(`^${id}-(\\d)`))?.[1] ?? -1); // pressing it again gives the next version
   const version = (now + 1) % 5;
@@ -221,7 +223,7 @@ export const KIT = [
     press('bleep', 'Takpan ang mura', 'bleep', { bot: 'sfx', lane: 'sounds' }),
   ] },
   { name: 'Filter', bot: 'colour', lane: 'clips', picture: preview.look, tools: LOOKS_MORE.map(([id, name]) => setting(id, name, (c) => c.look === id, { look: id }, { look: 'none' })) },
-  { name: 'Transition', bot: 'cut', lane: 'clips', picture: preview.transition, tools: [...NEWER, ...Object.keys(NEWEST)].map(transition) },
+  { name: 'Transition', bot: 'cut', lane: 'clips', picture: preview.transition, tools: [...NEWER, ...Object.keys(NEWEST), ...Object.keys(LATEST)].map(transition) },
   { name: 'Hugis', bot: 'back', lane: 'clips', picture: preview.shape, tools: SHAPES.map(([id, name]) => setting(id, name, (c) => c.mask === id, { mask: id, maskSize: 80 }, { mask: 'none' })) },
   { name: 'Galaw ng text', bot: 'motion', lane: 'graphics', tools: ENTER_NAMES.map(entrance) },
   { name: 'Graphics', bot: 'motion', lane: 'graphics', picture: preview.graphic, tools: NEW_GRAPHICS.map(graphic) },
@@ -264,6 +266,13 @@ KIT.splice(1, 0, ...KIT_MORE, { name: 'Copy style', bot: 'plan', lane: 'clips', 
   } })),
 ] });
 KIT.splice(1, 0, ...kitPro(setting, voiceTools));
+// The look of the captions, in twenty designs, each in every colour of the catalogue.
+KIT.splice(KIT.findIndex((g) => g.name === 'Text at tunog'), 0, { name: 'Estilo ng captions', bot: 'caption', lane: 'captions', picture: (ctx, id) => drawSample(ctx, styleOf(`${id}-0`), { words: ['Ganito', 'ang', 'dating'], time: 1.5 }), tools: designs.map(([id, name]) => ({ id, name: `Captions: ${name}`, options: palettes, run: ({ ed }, palette) => {
+  if (!ed.captions.length) stop('Gumawa muna ng captions sa tab na Text.');
+  ed.chooseStyle(`${id}-${palette}`);
+  return { text: `Captions: ${name}, ${palettes.find(([p]) => p === palette)[1]}`, play: Math.max(0, ed.captions[0][0].start - 0.2) };
+} })) });
+KIT.splice(3, 0, ...KIT_LAB);
 export const TOOLS = KIT.flatMap((g) => g.tools);
 
 // Uses a tool. Returns { text, watch }: what was done and whether it is worth playing.

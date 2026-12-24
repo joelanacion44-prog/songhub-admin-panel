@@ -1581,7 +1581,7 @@ const cleaner = createCleaner({
   async work(text, task) { let bad = null; await busily(text, () => task(running.signal).catch((error) => { bad = error; throw error; })); if (bad) throw bad; },
 });
 
-/* ---------- the 506 tools ---------- */
+/* ---------- the 806 tools ---------- */
 
 let group = KIT[0];
 let opened = null; // the tool whose choices are shown

@@ -6,6 +6,7 @@ import { lengthOf, locate, startOf, totalOf } from './timeline.js';
 const GROUPS = {
   Hiwa: 'clip', 'Multi frame': 'frames', 'Green screen': 'key', Background: 'behind', Border: 'border', Boses: 'voice', 'Tatag at linaw': 'repair', Bilis: 'speed', Galaw: 'camera', Effects: 'fx', 'Kulay at likod': 'colour',
   'Text at tunog': 'add', Filter: 'look', Transition: 'join', Hugis: 'shape', 'Galaw ng text': 'textmove', 'Kusang edit': 'auto', 'Pro na kulay at ilaw': 'grade', '3D at istilo': 'three', 'Pro na tunog': 'studio', Graphics: 'graphic',
+  'Studio: kulay at liwanag': 'tint', 'Studio: ilaw at lente': 'lamp', 'Studio: sining': 'art', 'Studio: retro at hugis': 'retro', 'Lakas ng studio': 'strength',
 };
 const NOT = new Set(['replay', 'keyPoint', 'keyOver', 'ownBack']); // these ask for a file or a finger, or change nothing
 const tools = new Map(); // 'fx/snow' -> { tool, home }

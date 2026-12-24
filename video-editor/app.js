@@ -10,7 +10,7 @@ import { openPhone } from './phone.js';
 import { splitPost } from './graph.js';
 import { createStory, secondsOf, timeWords } from './story.js';
 import { makeCover } from './coverart.js';
-import { drawFrame, drawSample, drawThumbnail, ENTER_NAMES, SAME_NAMES } from './draw.js';
+import { drawFrame, drawSample, drawThumbnail, ENTER_NAMES, MASKS_MORE, SAME_NAMES } from './draw.js';
 import { EXTRA } from './effects.js';
 import { SCENES } from './scenes.js';
 import { GRAPHICS } from './graphics.js';
@@ -331,6 +331,7 @@ const overlayPlayer = new OverlayPlayer(sources);
 const COLOURS = [['light', 'light', 100], ['clipContrast', 'contrast', 100], ['clipColor', 'color', 100], ['warm', 'warm', 0]]; // slider, key in the clip, normal value
 $('fill').append(...SAME_NAMES.map(([v, name]) => new Option(name, v)), ...SCENES.map(([v, name]) => new Option(name, `scene:${v}`)));
 for (const id of ['fx', 'effect']) $(id).append(...EXTRA.map(([value, name]) => new Option(name, value)));
+$('mask').append(...MASKS_MORE.map(([value, name]) => new Option(name, value)));
 $('filter').append(...LOOKS_MORE.map(([value, name]) => new Option(name, value)));
 $('look').append(...[...$('filter').options].map((o) => new Option(o.textContent, o.value)));
 const textSpots = []; // where the texts are on the preview, for dragging

@@ -157,14 +157,14 @@ function programOf(id) {
   return programs.get(id);
 }
 let small = null;
-function drawOne(ctx, step, time) {
+function drawOne(ctx, step, time, most) {
   if (!Object.hasOwn(BODY, step.id) || !(step.power > 0)) return;
   if (gl && gl.isContextLost()) gl = null;
   if (gl === null && !start()) gl = false;
   const found = gl && programOf(step.id);
   if (!found) return;
   const { width: w, height: h } = ctx.canvas;
-  const scale = Math.min(1, Math.min(8192, gl.getParameter(gl.MAX_TEXTURE_SIZE)) / Math.max(w, h));
+  const scale = Math.min(1, Math.min(most, gl.getParameter(gl.MAX_TEXTURE_SIZE)) / Math.max(w, h));
   const [width, height] = [Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale))];
   let from = ctx.canvas;
   if (scale < 1) {
@@ -198,6 +198,7 @@ function drawOne(ctx, step, time) {
   ctx.drawImage(canvas, 0, 0, w, h);
   ctx.restore();
 }
-export function drawLab(ctx, steps, time) {
-  for (const step of steps || []) { try { drawOne(ctx, step, time); } catch (error) { console.warn('lab', step.id, error); } }
+// most: the longest side that is worked on; a video needs less than a photo.
+export function drawLab(ctx, steps, time, most = 8192) {
+  for (const step of steps || []) { try { drawOne(ctx, step, time, most); } catch (error) { console.warn('lab', step.id, error); } }
 }

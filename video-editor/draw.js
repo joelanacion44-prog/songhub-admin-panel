@@ -12,6 +12,7 @@ import { carry } from './pin.js';
 import { drawTone, toned } from './tone.js';
 import { drawGraphic, isGraphic } from './graphics.js';
 import { fontOf } from './styles.js';
+import { drawClipLab } from './kit-lab.js';
 import { LOOKS_MORE } from './looks.js';
 import { boxOf, SQUARE } from './overlays.js';
 import { steadyAt } from './steady.js';
@@ -197,6 +198,8 @@ export function drawSample(ctx, look, line) {
 const settle = (since, fast = 12, soft = 5) => Math.exp(-since * soft) * Math.cos(since * fast);
 export const ENTER_NAMES = [
   ['drop', 'Bagsak mula sa itaas'], ['bounce', 'Talbog'], ['slam', 'Lagapak'], ['elastic', 'Goma'], ['roll', 'Gulong papasok'], ['spin', 'Ikot papasok'], ['tilt', 'Tumatabingi'], ['heart', 'Tibok'],
+  ['jumpIn', 'Luksong papasok'], ['skid', 'Dulas na may preno'], ['corner', 'Mula sa sulok'], ['spiral', 'Paikot na pasok'], ['deep', 'Mula sa malayo'], ['flicker', 'Sirang ilaw'], ['pendulum', 'Palawit'], ['pant', 'Hingal'], ['orbit', 'Umiikot sa puwesto'], ['sea', 'Alon pataas-baba'],
+  ['driftR', 'Anod pakanan'], ['driftL', 'Anod pakaliwa'], ['rise', 'Dahan-dahang umaangat'], ['sink', 'Dahan-dahang bumababa'], ['nervy', 'Kabadong text'], ['hop', 'Patalon-talon'], ['knock', 'Tatlong katok'], ['steps', 'Hakbang papasok'], ['boomerang', 'Boomerang'], ['parachute', 'Parachute'], ['rocketUp', 'Lipad mula sa ibaba'], ['compass', 'Kompas'],
   ['float', 'Lumulutang'], ['blink', 'Kumukurap'], ['wobble', 'Alog'], ['grow', 'Dahan-dahang lumalaki'], ['down', 'Lubog pababa'], ['throw', 'Hagis pahilis'], ['tick', 'Tik ng orasan'],
 ];
 const ENTER = {
@@ -208,6 +211,28 @@ const ENTER = {
   spin: (s, p, e, w, h, l) => [0, 0, Math.max(0.05, e), (1 - e) * 6.3, l],
   tilt: (s, p, e, w, h, l) => [0, 0, 1, settle(s, 11, 3) * 0.5, l],
   heart: (s) => [0, 0, 1 + 0.12 * Math.max(0, Math.sin(s * 7)) ** 3 + 0.07 * Math.max(0, Math.sin(s * 7 - 1.1)) ** 3],
+  jumpIn: (s, p, e, w, h, l) => { const q = Math.min(1, s / 0.55); return [(q - 1) * w * 0.9, -Math.sin(q * Math.PI) * h * 0.22, 1, (1 - q) * -0.4, l]; },
+  skid: (s, p, e, w, h, l) => [s < 0.3 ? (s / 0.3 - 1) * w : settle(s - 0.3, 16, 7) * w * 0.05, 0, 1, s < 0.3 ? -0.18 : -0.18 * settle(s - 0.3, 10, 7), l],
+  corner: (s, p, e, w, h, l) => [(e - 1) * w * 0.8, (e - 1) * h * 0.5, 1, 0, l],
+  spiral: (s, p, e, w, h, l) => { const q = Math.min(1, s / 0.8); const r = (1 - q) ** 2 * w * 0.5; return [Math.cos(q * 9) * r, Math.sin(q * 9) * r, 0.2 + 0.8 * q, (1 - q) * 5, l]; },
+  deep: (s, p, e, w, h, l) => [0, 0, Math.max(0.02, Math.min(1, s / 0.7) ** 3), 0, Math.min(l, s / 0.3)],
+  flicker: (s, p, e, w, h, l) => [0, 0, 1, 0, l * (s < 0.9 ? (Math.sin(s * 61) * Math.sin(s * 23) > -0.1 ? 1 : 0.08) : Math.sin(s * 3.1) > 0.985 ? 0.3 : 1)],
+  pendulum: (s, p, e, w, h, l) => [Math.sin(s * 3.2) * w * 0.07 * Math.exp(-s * 0.35), 0, 1, Math.sin(s * 3.2) * 0.28 * Math.exp(-s * 0.35), l],
+  pant: (s) => [0, 0, 1 + 0.045 * Math.sin(s * 3)],
+  orbit: (s, p, e, w, h) => [Math.cos(s * 2.6) * w * 0.03, Math.sin(s * 2.6) * w * 0.03],
+  sea: (s, p, e, w, h) => [0, Math.sin(s * 2.2) * h * 0.02, 1, Math.cos(s * 2.2) * 0.04],
+  driftR: (s, p, e, w) => [Math.min(0.16, s * 0.035) * w - w * 0.06],
+  driftL: (s, p, e, w) => [w * 0.06 - Math.min(0.16, s * 0.035) * w],
+  rise: (s, p, e, w, h) => [0, h * 0.04 - Math.min(0.1, s * 0.022) * h],
+  sink: (s, p, e, w, h) => [0, Math.min(0.1, s * 0.022) * h - h * 0.04],
+  nervy: (s, p, e, w) => [Math.sin(s * 53) * w * 0.004, Math.cos(s * 71) * w * 0.004, 1, Math.sin(s * 43) * 0.012],
+  hop: (s, p, e, w, h) => [0, -Math.abs(Math.sin(s * 4.6)) * h * 0.035, 1 + 0.03 * Math.cos(s * 9.2)],
+  knock: (s, p, e, w, h, l) => [0, 0, 1 + 0.2 * [0, 0.28, 0.56].reduce((n, at) => n + (s > at ? Math.exp(-(s - at) * 14) : 0), 0), 0, l],
+  steps: (s, p, e, w, h, l) => [(Math.min(5, Math.floor(s / 0.1)) / 5 - 1) * w * 0.7, 0, 1, 0, l],
+  boomerang: (s, p, e, w, h, l) => { const q = Math.min(1, s / 0.9); return [Math.sin(q * Math.PI * 1.5) * -w * 0.45 * (1 - q), 0, 1, (1 - q) * 12, l]; },
+  parachute: (s, p, e, w, h, l) => { const q = Math.min(1, s / 1.6); return [Math.sin(s * 3) * w * 0.05 * (1 - q * 0.8), (q - 1) * h * 0.55, 1, Math.sin(s * 3) * 0.12 * (1 - q * 0.8), l]; },
+  rocketUp: (s, p, e, w, h, l) => [s < 0.4 ? Math.sin(s * 80) * w * 0.004 : 0, (1 - Math.min(1, (s / 0.4) ** 2)) * h * 0.7, 1, 0, l],
+  compass: (s, p, e, w, h, l) => [0, 0, 1, settle(s, 7, 1.6) * 1.3, l],
   float: (s, p, e, w, h) => [Math.sin(s * 1.1) * w * 0.012, Math.sin(s * 1.9) * h * 0.012],
   blink: (s, p, e, w, h, l) => [0, 0, 1, 0, l * (s % 0.8 < 0.5 ? 1 : 0.15)],
   wobble: (s) => [0, 0, 1 + 0.03 * Math.sin(s * 9), 0.05 * Math.sin(s * 11)],
@@ -424,12 +449,19 @@ const star = (points, inner) => Array.from({ length: points * 2 }, (_, i) => {
   const a = (Math.PI * i) / points - Math.PI / 2;
   return [Math.cos(a) * r, Math.sin(a) * r];
 });
+const round = (n, turn = 0) => Array.from({ length: n }, (_, i) => { const a = turn - Math.PI / 2 + (i / n) * Math.PI * 2; return [Math.cos(a), Math.sin(a)]; });
 const POLYGONS = {
   diamond: [[0, -1], [1, 0], [0, 1], [-1, 0]],
   triangle: [[0, -0.9], [1, 0.8], [-1, 0.8]],
   hexagon: star(3, 1),
   star: star(5, 0.45),
+  pentagon: round(5), octagon: round(8, Math.PI / 8), spark4: star(4, 0.32), star6: star(6, 0.58), seal: star(16, 0.86), burst: star(12, 0.62),
+  arrow: [[-1, -0.42], [0.1, -0.42], [0.1, -0.9], [1, 0], [0.1, 0.9], [0.1, 0.42], [-1, 0.42]], plus: [[-0.36, -1], [0.36, -1], [0.36, -0.36], [1, -0.36], [1, 0.36], [0.36, 0.36], [0.36, 1], [-0.36, 1], [-0.36, 0.36], [-1, 0.36], [-1, -0.36], [-0.36, -0.36]],
+  shield: [[-0.85, -0.8], [0, -1], [0.85, -0.8], [0.85, 0.05], [0.62, 0.52], [0, 1], [-0.62, 0.52], [-0.85, 0.05]], house: [[0, -1], [1, -0.15], [0.78, -0.15], [0.78, 0.9], [-0.78, 0.9], [-0.78, -0.15], [-1, -0.15]],
+  flower: Array.from({ length: 96 }, (_, i) => { const a = (i / 96) * Math.PI * 2; const r = 0.74 + 0.26 * Math.cos(a * 6); return [Math.cos(a) * r, Math.sin(a) * r]; }),
+  gear: Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * Math.PI * 2; const r = i % 4 < 2 ? 1 : 0.8; return [Math.cos(a) * r, Math.sin(a) * r]; }),
 };
+export const MASKS_MORE = [['pentagon', 'Pentagono'], ['octagon', 'Oktagono'], ['spark4', 'Kislap na hugis'], ['star6', 'Bituing anim ang dulo'], ['seal', 'Selyong bilog'], ['burst', 'Putok na hugis'], ['arrow', 'Palaso'], ['plus', 'Krus na hugis'], ['shield', 'Kalasag'], ['house', 'Hugis-bahay'], ['flower', 'Bulaklak na hugis'], ['gear', 'Gear']];
 
 export function maskPath(ctx, ...how) { tracePath(ctx, ...how); ctx.fill(); }
 function tracePath(ctx, shape, w, h, size) {
@@ -539,6 +571,12 @@ function coversOf({ canvas }, m, s) {
 // Hides on the footage itself, before a transition moves it or an effect copies it. What only shows something better is drawn once, at the end.
 function hide(ctx, m, s) { for (const [, t] of coversOf(ctx, m, s)) if (!['light', 'lens'].includes(t.mode)) drawCover(ctx, t); }
 
+// The grading and the studio effects of one clip.
+function wearLooks(ctx, m, s) {
+  if (m.clip.grade) drawPro(ctx, m.clip.grade, s.time);
+  if (m.clip.lab?.length) drawClipLab(ctx, m, s.time);
+}
+// Returns whether a transition was drawn: then each of the two clips has its own looks already.
 function drawFootage(ctx, m, s) {
   const { width, height } = ctx.canvas;
   const name = m.clip.transition || s.transition;
@@ -552,14 +590,16 @@ function drawFootage(ctx, m, s) {
     drawMedia(incoming, m, s);
     if (toned(m.clip)) drawTone(incoming, m.clip);
     hide(incoming, m, s);
+    wearLooks(incoming, m, s);
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, width, height);
     drawTransition(ctx, name, before.canvas, incoming.canvas, Math.max(0, p), m.index);
-  } else {
-    drawMedia(ctx, m, s);
-    if (toned(m.clip)) drawTone(ctx, m.clip);
-    hide(ctx, m, s);
+    return true;
   }
+  drawMedia(ctx, m, s);
+  if (toned(m.clip)) drawTone(ctx, m.clip);
+  hide(ctx, m, s);
+  return false;
 }
 
 const sameCovers = (a, b) => a.length === b.length && a.every((t, i) => t === b[i]);
@@ -571,7 +611,9 @@ function rememberEnding(ctx, m, s) {
   entry.covers = s.texts.filter(isCover);
   entry.canvas.width = ctx.canvas.width;
   entry.canvas.height = ctx.canvas.height;
-  entry.canvas.getContext('2d').drawImage(ctx.canvas, 0, 0);
+  const kept = entry.canvas.getContext('2d');
+  kept.drawImage(ctx.canvas, 0, 0);
+  wearLooks(kept, m, s);
 }
 
 export function drawOverlay(ctx, given, time) {
@@ -791,23 +833,24 @@ export function drawFrame(ctx, media, given) {
   ctx.lineJoin = 'round';
   ctx.textBaseline = 'alphabetic';
   const filter = filterOf(s);
+  let worn;
   if (filter) {
     // Filter the finished picture once; transitions and masks draw it in several steps.
     whole.canvas.width = width;
     whole.canvas.height = height;
-    drawFootage(whole, media, s);
-    rememberEnding(whole, media, s);
+    worn = drawFootage(whole, media, s);
+    if (!worn) rememberEnding(whole, media, s);
     ctx.filter = filter;
     ctx.drawImage(whole.canvas, 0, 0);
     ctx.filter = 'none';
   } else {
-    drawFootage(ctx, media, s);
-    rememberEnding(ctx, media, s);
+    worn = drawFootage(ctx, media, s);
+    if (!worn) rememberEnding(ctx, media, s);
   }
   const texts = s.texts.filter((t) => !isCover(t) && t.text.trim() && s.time >= t.start && s.time < t.end);
   const behind = texts.filter((t) => t.behind);
   if (behind.length) { drawBehind(ctx, media, s, behind, filter); hide(ctx, media, s); }
-  if (media.clip.grade) drawPro(ctx, media.clip.grade, s.time);
+  if (!worn) wearLooks(ctx, media, s);
   if (media.clip.fx === 'echo' || s.effect === 'echo') drawEcho(ctx, s.time);
   if (media.clip.fx === 'glitch') drawGlitch(ctx, s.time, true);
   drawExtra(ctx, media.clip.fx, s.time);

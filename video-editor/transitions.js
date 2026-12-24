@@ -1,4 +1,5 @@
 // Every transition draws `a` (the last picture of the previous clip) turning into `b`; p runs from 0 to 1.
+import { more } from './transitions-more.js';
 const ease = (p) => p * p * (3 - 2 * p);
 
 function clipped(ctx, path, paint) {
@@ -292,10 +293,11 @@ export const NEWEST = {
   colourSlide: ['Tatlong kulay', (ctx, a, b, p, w, h) => { ctx.drawImage(a, 0, 0); ['#ff7352', '#ffd968', '#6ddba6'].forEach((c, i) => { const e = ease(Math.max(0, Math.min(1, p * 1.45 - i * 0.12))); ctx.fillStyle = c; ctx.fillRect(0, 0, w * e, h); }); const e = ease(Math.max(0, Math.min(1, p * 1.45 - 0.45))); clipped(ctx, () => ctx.rect(0, 0, w * e, h), () => ctx.drawImage(b, 0, 0)); }],
   eye: ['Pikit at dilat', (ctx, a, b, p, w, h) => { const open = Math.abs(p * 2 - 1); ctx.fillStyle = '#050408'; ctx.fillRect(0, 0, w, h); const high = h * 0.75 * open ** 1.4; if (high < 1) return; clipped(ctx, () => { if (open > 0.985) ctx.rect(0, 0, w, h); else { ctx.moveTo(-w * 0.3, h / 2); ctx.quadraticCurveTo(w / 2, h / 2 - high * 2, w * 1.3, h / 2); ctx.quadraticCurveTo(w / 2, h / 2 + high * 2, -w * 0.3, h / 2); } }, () => ctx.drawImage(p < 0.5 ? a : b, 0, 0)); }],
 };
-Object.assign(TRANSITIONS, NEWEST);
+export const LATEST = more({ ease, clipped, around, alpha, reveal, polygon, noise, tiles, hump, plainTile });
+Object.assign(TRANSITIONS, NEWEST, LATEST);
 const pixels = globalThis.document?.createElement('canvas');
 export const NEWER = ['heart', 'star', 'cross', 'corners', 'stripes', 'slices', 'shatter', 'flip', 'flipUp', 'squeeze', 'drop', 'shake', 'burn', 'blur', 'blocks', 'zigzag', 'waves', 'split', 'tv', 'fan'];
-const names = Object.keys(TRANSITIONS).filter((id) => !NEWER.includes(id) && !NEWEST[id]); // a saved video with the mix keeps the transitions that it had
+const names = Object.keys(TRANSITIONS).filter((id) => !NEWER.includes(id) && !NEWEST[id] && !LATEST[id]); // a saved video with the mix keeps the transitions that it had
 
 export function drawTransition(ctx, name, a, b, p, seed) {
   const key = name === 'mix' ? names[(seed * 7 + 3) % names.length] : name;
