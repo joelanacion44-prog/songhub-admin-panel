@@ -12,6 +12,7 @@ const FLOORS = [ // from the top; bots: who has a desk there
   { id: 'f1', sign: '1F', name: 'Editing at reception', high: 349, bots: ['caption', 'editor', 'edit', 'dm'] },
   { id: 'park', sign: 'Labas', name: 'Dito sila naglalaro kapag walang gawa', high: 566, bots: [] },
 ];
+const STAYS = 5 * 60000; // ms at the desk after the last message of the owner
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 // host: the bot that speaks to everybody, by way of the second one of chiefs. All are [id, name, job].
@@ -39,7 +40,7 @@ export function createOffice(root, host, chiefs, bots, pick) {
     seat.dataset.id = id;
     seat.style.setProperty('--tone', toneOf(id));
     seat.addEventListener('click', () => pick(id));
-    seats.set(id, { seat, title, job, screen: seat.querySelector('canvas'), say: seat.querySelector('.bubble'), state: null, words: '', speech: '' });
+    seats.set(id, { seat, title, job, screen: seat.querySelector('canvas'), until: 0, duty: false, say: seat.querySelector('.bubble'), state: null, words: '', speech: '' });
   }
   root.before(lift);
   root.replaceChildren(scene);
@@ -58,6 +59,25 @@ export function createOffice(root, host, chiefs, bots, pick) {
   const LABEL = { working: 'gumagawa', todo: 'may gawain', ready: 'may natapos', alert: 'kailangan ka' };
   const working = () => [...seats.values()].some((s) => s.state === 'working');
   const quiet = (s) => { s.say.textContent = s.speech || (s.state === 'alert' ? s.words : ''); };
+  // At the desk: with work, with work that waits, when the owner has just spoken to it, or when the owner wants it there.
+  const sit = (s, id) => play.work(id, s.duty || s.until > Date.now() || ['working', 'todo', 'alert'].includes(s.state), s.state === 'working');
+  const sitAll = () => { for (const [id, s] of seats) sit(s, id); };
+  setInterval(sitAll, 10000);
+  // The owner speaks to these bots: they come to their desks and answer. words: what they say, one after the other.
+  function call(ids, words = ['Opo!', 'Sige po!', 'Nandito na!', 'Papunta na!']) {
+    ids.filter((id) => seats.has(id)).forEach((id, i) => {
+      const s = seats.get(id);
+      s.until = Date.now() + STAYS;
+      sit(s, id);
+      if (words.length) setTimeout(() => speak(s, words[i % words.length], 2600), i * 70);
+    });
+  }
+  // They stay at their desks until the owner lets them play. on = false: they may go right away.
+  function duty(ids, on) {
+    for (const id of ids) { const s = seats.get(id); if (s) Object.assign(s, { duty: on, ...(!on && { until: 0 }) }); }
+    sitAll();
+    return [...seats].filter(([, s]) => s.duty).map(([id]) => id);
+  }
   function set(id, state = '', words = '') {
     const s = seats.get(id);
     if (s.state === state && s.words === words) return; // most calls bring nothing new
@@ -66,7 +86,7 @@ export function createOffice(root, host, chiefs, bots, pick) {
     s.seat.className = `seat ${state}`;
     quiet(s);
     if (state !== 'working') s.screen.hidden = true;
-    play.work(id, state === 'working');
+    sit(s, id);
     s.seat.title = `${s.title}: ${words || s.job}`;
     s.seat.setAttribute('aria-label', [s.title, LABEL[state], words || s.job].filter(Boolean).join(', '));
     root.classList.toggle('busy', working());
@@ -136,5 +156,5 @@ export function createOffice(root, host, chiefs, bots, pick) {
     screen.getContext('2d').drawImage(picture, 0, 0, w, h);
     play.screen(id, picture);
   }
-  return { set, pass, look, show, announce };
+  return { set, pass, look, show, announce, call, duty, everybody: [...seats.keys()] };
 }

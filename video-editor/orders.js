@@ -1,0 +1,63 @@
+// What the owner orders in the chat of the office, read without AI, so that the bots obey at once and also when the free AI is used up.
+const plain = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '').replace(/[^\w\s/:.,?-]/g, ' ').replace(/\s+/g, ' ').trim();
+const count = (text) => text.split(' ').filter(Boolean).length;
+
+const PLAY = /\b(\w*laro\w*|mag-?lalaro|nag-?lalaro|play|pahinga|mag-?pahinga|break)\b/;
+const NO_MORE = /\b(wag|huwag|tigil\w*|itigil|tumigil|tama na|hinto|ihinto|huminto|bawal|stop|puro|bakit|lagi\w*|ayaw|ayoko|hindi|di|instead|quit)\b/;
+const DESK = /\b(balik|bumalik|magbalik|punta|pumunta|upo|umupo|maupo|diretso|pwesto|pumwesto|bumaba|pasok|pumasok)\b.*\b(mesa|lamesa|pwesto|puwesto|desk|trabaho|work|opisina|office|upuan|computer)\b/;
+const AT_DESK = /^(sa |mga )?(mesa|lamesa|pwesto|puwesto|desk)\b/;
+const WORK = /^((sige|cge|oy|hoy|ok|okay|guys|mga bot|lahat|hala|please|paki) )*(mag-?trabaho|mag-?tatrabaho|trabaho|work|mag-?work|kilos|kumilos|galaw|gumawa|gawa|gawin|simulan|umpisahan|start|go|ituloy|tuloy|tapusin|run)( (na|nyo|ninyo|mo|kayo|ka|kayong|lahat|po|muna|ulit|ngayon|now|bot|bots|office|mga|yan|iyan|nga|naman|ang|gawain|gagawin|trabaho|naghihintay|video|to|get))*[.!]*$/;
+const STOP = /^((sige|oy|hoy|ok|okay|guys|please|paki) )*(itigil|tigil|tumigil|stop|hinto|ihinto|huminto|cancel|kanselahin|i-cancel|tama na)( (na|mo|nyo|ninyo|muna|yan|iyan|po|lahat|kayo|ka|ang|edit|video|ginagawa|gawa|ito|nga))*[.!]*$/;
+const STATUS = /\b(ano|anong|kumusta|kamusta|musta)\b.*\b(ginagawa|gawa|balita|update)\b|\b(tapos na ba|nasaan na|asan na|matagal pa ba|gaano pa katagal)\b/;
+const FILL = '(?:ka|kayo|mo|nyo|ninyo|ako|nga|po|na|naman|ng|nang|sana|please|a|an|the|me|us|isa|isang|one|ai|bago|bagong|new|maikli|maikling|short|animated|animation|cartoon|2d|tagalog|english|\\d+[ -]?(?:segundo|seconds?|minuto|minutes?|sec|min|s)(?:ng)?|content|youtube|tiktok|facebook|reels?)';
+const MAKE = new RegExp(`\\b(?:gumawa|gawa|gawan|igawa|gagawa|gawin|make|create|generate)(?: ${FILL})* (?:na )?(?:videos?|vid|reels?|animation|shorts?)\\b(.*)$`);
+const ELSEWHERE = /\b(24\/7|cloud|bukas|mamaya|schedule\w*|i-?skedyul\w*|i-?post|ipost|post mo|upload|lunes|martes|miyerkules|huwebes|biyernes|sabado|linggo|mga video|videos)\b|\b([2-9]|\d\d|dalawa\w*|tatlo\w*|apat|lima\w*) (na |bagong |maikling |ai )*(video|vid|reel)/;
+
+// { kind: 'desk' | 'play' | 'work' | 'stop' | 'status' | 'make', topic }, or null when the AI has to read it.
+export function orderIn(text) {
+  const t = plain(text);
+  const words = count(t);
+  if (!t) return null;
+  if (STOP.test(t)) return { kind: 'stop' };
+  if (words <= 16 && NO_MORE.test(t) && PLAY.test(t)) return { kind: 'desk' };
+  if (words <= 12 && (DESK.test(t) || (AT_DESK.test(t) && words <= 5))) return { kind: 'desk' };
+  if (WORK.test(t)) return { kind: 'work' };
+  if (words <= 7 && PLAY.test(t) && !NO_MORE.test(t) && !/\b(video|music|musika|edit|play button|tungkol)\b/.test(t)) return { kind: 'play' };
+  const made = t.match(MAKE);
+  if (made && !ELSEWHERE.test(t)) return { kind: 'make', topic: topicOf(text) };
+  if (words <= 9 && STATUS.test(t)) return { kind: 'status' };
+  return null;
+}
+// What a video is about: "gumawa ka ng video tungkol sa pag-iipon" -> "pag-iipon". Empty when it is not said.
+export function topicOf(text) {
+  const all = text.replace(/\s+/g, ' ').trim();
+  const about = all.match(/\b(?:tungkol|patungkol|ukol|about)\s+(?:(?:sa|kay|kina|the)\s+)?(.+)$/i)?.[1];
+  const rest = about || all.match(/\b(?:videos?|vid|reels?|animation|shorts?)\b\s*(?:(?:na|ng|nang|kung|for|para sa|of|sa|po|nga|naman|please|:|-)\s*)*(.*)$/i)?.[1] || '';
+  const clean = rest.replace(/[\s.,!]+$/, '').replace(/^(po|nga|naman|please|na|ulit|ngayon|lang)$/i, '').trim();
+  return clean.length > 2 ? clean.slice(0, 500) : '';
+}
+// How long, for which screen, and in which language, when that is said.
+export function wishesIn(text) {
+  const t = plain(text);
+  const [, n, unit] = t.match(/\b(\d+)[ -]?(segundo|seconds?|sec|s|minuto|minutes?|min)\b/) || [];
+  const long = n ? Number(n) * (/^m/.test(unit) ? 60 : 1) : /\bisang minuto\b/.test(t) ? 60 : 0;
+  return {
+    ...(long && { seconds: [15, 30, 60].reduce((a, b) => (Math.abs(b - long) < Math.abs(a - long) ? b : a)) }),
+    ...(/\b(16:9|pahalang|landscape)\b|\byoutube(?! shorts?)\b/.test(t) ? { shape: '16:9' } : /\b(1:1|parisukat|square)\b/.test(t) ? { shape: '1:1' } : /\b(9:16|patayo|tiktok|reels?|shorts?)\b/.test(t) ? { shape: '9:16' } : {}),
+    ...(/\b(sa|in|na) english\b|\benglish (video|na video)\b/.test(t) ? { to: 'en' } : /\btagalog\b/.test(t) ? { to: 'tl' } : {}),
+  };
+}
+
+// Who does what, from the words alone: used when the AI of the Manager cannot answer.
+const WHO = [
+  ['caption', /\b(captions?|subtitles?|subs?)\b/], ['music', /\b(musika|music|tugtog|kanta|bgm)\b/], ['sfx', /\b(sfx|sound ?effects?)\b/], ['broll', /\bb-?roll\b/],
+  ['edit', /\b(effects?|zoom|transitions?|galaw|animation)\b/], ['translate', /\b(translate|isalin|i-?translate)\b/], ['revise', /\b(putulin|putul\w*|i-?cut|bilisan|bagalan|paikliin|haba\w*|kulay|liwanag\w*|alisin|tanggalin|9:16|16:9|voice ?over|text|teksto)\b/],
+  ['seo', /\b(titles?|pamagat|seo|keywords?|hashtags?|description)\b/], ['research', /\b(research|ideya|ideas?|saliksik\w*|trend\w*)\b/], ['ads', /\b(ads?|patalastas|advertisement)\b/],
+  ['schedule', /\b(schedule|iskedyul|i-?schedule)\b/], ['posting', /\b(i-?post|mag-?post|ipost)\b/],
+];
+export function stepsIn(text) {
+  const order = orderIn(text);
+  if (order?.kind === 'make' && order.topic) return [{ bot: 'gen', task: text.slice(0, 500) }];
+  const t = plain(text);
+  return WHO.filter(([, words]) => words.test(t)).map(([bot]) => ({ bot, task: text.slice(0, 1000) })).slice(0, 6);
+}

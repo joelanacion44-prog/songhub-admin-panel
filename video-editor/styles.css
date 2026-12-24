@@ -938,3 +938,4 @@ html:has(#logbook) { scroll-padding-top:var(--head); } #logbook { min-width:0; }
 .brief :is(#shots,#shotsAdd,#shotsPick,#shotsFolder,#shotsShare,#shotsLog,#shotsBack,.by-hand) { display:none; } .brief .pair { grid-template-columns:1fr; }
 .voice-part { display:grid; gap:10px; margin-bottom:10px; } .voice-part p { margin:0; } .voice-part audio { width:100%; height:40px; } .voice-part .pair { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .voice-part button { padding-inline:8px; } .voice-part .line { color:var(--muted); } .voice-part .line.bad { color:var(--bad); } .voice-part a { color:var(--sky); }
 #geminiDialog { margin:auto; } #geminiDialog ol { display:grid; gap:8px; margin:12px 0 16px; padding-left:22px; list-style:decimal; }
+.orders { display:flex; gap:8px; margin:0 -16px 10px; padding:0 16px 4px; overflow-x:auto; scrollbar-width:none; } .orders button { flex:none; min-height:40px; margin:0; padding:6px 14px; font-size:14px; }

@@ -6,6 +6,9 @@ import { checkPicture, PICTURE_ACTIONS } from '../picture-ask.js';
 
 const string = { type: 'string' };
 const object = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+// The robots of the office are drawn at their desks or playing outside; the owner can send them.
+const MOVE = { type: 'string', enum: ['none', 'desk', 'play'] };
+const MOVES = 'move: desk when the owner wants the bots to come, to stop playing, to work or to listen, or complains that they only play or do not obey: then say sorry in a few words, say that everybody is at the desk now, and ask what to make. play when the owner lets them rest or play. Otherwise none. ';
 const short = (value, most) => typeof value === 'string' && value.length <= most;
 
 // turns: the newest messages, { me, text }. facts: what the page knows about the bot and the open video.
@@ -21,13 +24,14 @@ export async function talk(request, { name, job, turns, facts = '' }, language) 
       + 'Read the last message of the owner. work: true only when it asks you to make or change something now, also when it is put as a question such as "puwede bang lakihan ang captions?"; then task is that order as one clear instruction with every detail from the conversation, and reply is one short sentence that you will do it. '
       + `Otherwise work is false, task is empty and reply answers in 1 to 3 short sentences. Write reply in ${language}, friendly and plain, without markdown. `
       + 'Never say that something is finished, posted or sent unless it is written in what is known. When you do not know, say so. You cannot post, pay or change accounts from this chat. '
+      + MOVES
       + 'Never ask for passwords, codes or bank details.',
-    schema: object({ reply: string, work: { type: 'boolean' }, task: string }),
+    schema: object({ reply: string, work: { type: 'boolean' }, task: string, move: MOVE }),
   });
   if (error) return error;
   const reply = String(data.reply || '').trim().slice(0, 1200);
   const task = data.work === true ? String(data.task || '').trim().slice(0, 1000) : '';
-  return reply || task ? Response.json({ reply, task }) : fail(502, 'Walang naisagot ang bot. Subukan ulit.');
+  return reply || task ? Response.json({ reply, task, move: data.move }) : fail(502, 'Walang naisagot ang bot. Subukan ulit.');
 }
 
 // A message to everybody: who answers what, and whether there is work for the Manager to divide.
@@ -48,13 +52,14 @@ export async function group(request, { staff, turns, facts = '' }, language) {
       + `Write in ${language}, mostly Tagalog words when that is Filipino, friendly and plain, without markdown and without the name of the bot in front. The bots speak to the owner, not to each other. `
       + 'Give advice as advice: never claim that a bot looked something up, saw trends or has numbers unless it is in what is known. '
       + 'Never say that something is finished, posted or sent unless it is written in what is known. When nobody knows, say so. The bots cannot pay or change accounts from this chat. '
+      + MOVES + 'The office can make a whole animated video from an idea, with script, captions and music, and can edit a video that is sent. '
       + 'Never ask for passwords, codes or bank details.',
-    schema: object({ replies: { type: 'array', items: object({ bot: { type: 'string', enum: staff.map((b) => b.id) }, text: string }) }, work: { type: 'boolean' }, task: string }),
+    schema: object({ replies: { type: 'array', items: object({ bot: { type: 'string', enum: staff.map((b) => b.id) }, text: string }) }, work: { type: 'boolean' }, task: string, move: MOVE }),
   });
   if (error) return error;
   const replies = (Array.isArray(data.replies) ? data.replies : []).filter((r) => staff.some((b) => b.id === r?.bot) && String(r.text || '').trim()).slice(0, 3).map((r) => ({ bot: r.bot, text: String(r.text).trim().slice(0, 1000) }));
   const task = data.work === true ? String(data.task || '').trim().slice(0, 1000) : '';
-  return replies.length || task ? Response.json({ replies, task }) : fail(502, 'Walang naisagot ang mga bot. Subukan ulit.');
+  return replies.length || task ? Response.json({ replies, task, move: data.move }) : fail(502, 'Walang naisagot ang mga bot. Subukan ulit.');
 }
 
 export async function photo(request, { wish, before = '' }, language) {

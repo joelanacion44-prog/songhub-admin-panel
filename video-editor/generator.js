@@ -5,7 +5,8 @@ import { loadVoice, measureSeconds } from './myvoice.js';
 import * as store from './store.js';
 import { LAYOUT_NAMES, makeToon, PLACE_NAMES, planScene, THING_NAMES } from './toon.js';
 import { copyNow, lookForCopy, voicePart } from './voicecopy.js';
-import { choicesFor, readLines, voiceReady } from './voices.js';
+import { geminiKey } from './gemini.js';
+import { choicesFor, needsGoogle, readLines, voiceReady } from './voices.js';
 
 // local: made on this device. direct: the site orders and downloads by itself. The others are opened with the order already copied.
 export const PLUGINS = {
@@ -23,7 +24,7 @@ export const PLUGINS = {
 const KEY = 'plugin-key-agnes'; // stays on this device
 const LOOK_AGAIN = 8000; // ms between questions about clips that are being made
 const REST = 40000; // ms before ordering again after the generator said it is busy
-const LONG = 4; // so many refusals in a row, and another plugin is suggested
+const LONG = 3; // so many refusals in a row, and the scenes are drawn on this device instead
 const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -85,7 +86,6 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     if (speaking) return speaking;
     if (local()) return 'Iginuguhit ng bot ang mga eksena sa device mo.';
     if (here()) return 'Gumagawa ng larawan ang AI, tapos pinagagalaw ng device mo.';
-    if (full >= LONG) return 'Matagal nang puno ang pila. Tuloy ang pagsubok, o pindutin ang Gawing animation ang kulang.';
     if (missing().some((s) => s.job)) return 'Ginagawa na ang mga clip. Iwanang bukas ang page.';
     return `Humihingi ng puwesto sa ${maker()}. Iwanang bukas ang page.`;
   }
@@ -523,6 +523,13 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
             after = Date.now() + REST;
             full++;
             tell(`Puno ang pila ng ${maker()} (subok ${full})`);
+            if (full >= LONG && !paid() && !missing().some((s) => s.job)) {
+              const name = maker();
+              note(`Puno pa rin ang ${name}, kaya iginuhit na ng bot ang mga eksena.`, true);
+              status(`Puno ang pila ng ${name}. Iguguhit na lang ng bot ang mga eksena para matapos ang video.`);
+              lock?.release().catch(() => {});
+              return change('toon');
+            }
           } else if (error.status === 422) {
             Object.assign(scene, { job: null, error: error.message });
             tell(`Hindi natuloy ang eksena ${mine.scenes.indexOf(scene) + 1}`);
@@ -709,9 +716,35 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     if (gen !== mine) return 'Napalitan ang ideya.';
     return await edit(mine.scenes.filter((s) => s.video), mine.shape) || '';
   }
+  // Makes a whole video from an idea, without questions: drawn on this device, so without a key, a queue or costs.
+  // Returns { problem, voice }: why it did not work, and the voice that read it.
+  async function begin(topic, { seconds = Number($('genSeconds').value), shape = $('genShape').value, to = $('genLanguage').value } = {}) {
+    running = false;
+    turn++;
+    [halt, drawing] = ['', null];
+    stopWatching();
+    working('Isinusulat ang mga eksena…');
+    let scenes;
+    try {
+      ({ scenes } = await (await ask('story', { topic, to, seconds })).json());
+    } catch (error) {
+      if (![429, 503].includes(error.status)) { working(''); return { problem: error.message }; }
+      scenes = simpleScenes(topic, Math.round(seconds / 6));
+      note('Ubos ang libreng AI, kaya simpleng eksena muna at walang captions.', true);
+    }
+    const kept = voiceKept(to);
+    const voice = (needsGoogle(kept, to === 'tl') && !geminiKey()) || (kept === 'like' && !loadVoice()) || (kept === 'copy' && !(await lookForCopy().catch(() => ({}))).name) ? '' : kept;
+    gen = { topic, shape, plugin: 'toon', auto: false, keep: false, voice, to, who: $('genWho').value, style: $('genStyle').value, scenes };
+    await save();
+    const problem = await complete();
+    return { problem, voice };
+  }
   return {
+    begin,
     complete,
+    busy: () => running,
     halt() { if (running) { running = false; working(''); render(); } },
+    topic: () => (gen && !gen.done ? gen.topic : ''),
     left: () => (gen && !gen.done ? missing().length || 'edit' : 0),
     receive,
     active: () => Boolean(gen && !gen.done),

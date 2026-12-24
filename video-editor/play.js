@@ -242,7 +242,7 @@ export function createPlay(scene, levels, seats, still) {
     const shade = Object.assign(document.createElement('i'), { className: 'shade' });
     if (!stays) layer.append(shade);
     layer.append(seat);
-    bots.set(id, { id, seat, art, stays, shade, one: add(art || id), working: false, at: stays ? 'desk' : 'free', since: 0, from: null, x: 0, y: 0, nod: nod((seats.size + bots.size * 0.37) % 1, stays ? 4 : 3) });
+    bots.set(id, { id, seat, art, stays, shade, one: add(art || id), working: false, busy: false, at: stays ? 'desk' : 'free', since: 0, from: null, x: 0, y: 0, nod: nod((seats.size + bots.size * 0.37) % 1, stays ? 4 : 3) });
   }
   const rings = Object.fromEntries(Object.entries(RINGS).map(([id, name]) => [id, [add(`${name}B`, 0, '50% 50%'), add(`${name}F`, 0, '50% 0%')]]));
   const things = Object.entries(THINGS).map(([name, [move, turn, z]]) => ({ one: add(name, PARK + z, turn), move }));
@@ -253,11 +253,11 @@ export function createPlay(scene, levels, seats, still) {
   function atDesk(bot, t) {
     if (bot.art) {
       const [x, y] = artAt(bot.art);
-      const { r, dx, dy } = bot.nod(t, bot.working);
+      const { r, dx, dy } = bot.nod(t, bot.busy);
       return { x: x + dx, y: y + dy, r: bot.stays ? r : r * 0.6, wear: bot.art, z: y + 20 };
     }
     const [x, y] = DESKS[bot.id];
-    return { x: x + 39, y: y - 40 - abs(sin(t * 8)) * 1.3, r: sin(t * 4) * 1.6, flip: LEFT.has(bot.id), z: y - 2 };
+    return { x: x + 39, y: y - 40 - (bot.busy ? abs(sin(t * 8)) * 1.3 : 0), r: bot.busy ? sin(t * 4) * 1.6 : bot.nod(t, false).r * 0.6, flip: LEFT.has(bot.id), z: y - 2 };
   }
   const WAY = 460; // units a second between the desk and the park
   function poseOf(bot, t) {
@@ -299,14 +299,15 @@ export function createPlay(scene, levels, seats, still) {
   function glow(t) {
     for (const [id, s] of screens) {
       if (!shown(s.y) || s.own > performance.now()) continue;
-      const on = bots.get(id).at === 'desk';
-      const now = on ? `on${floor(t * 6)}` : 'off';
+      const { at, busy } = bots.get(id);
+      const on = at === 'desk' && busy;
+      const now = on ? `on${floor(t * 6)}` : at === 'desk' ? 'ready' : 'off';
       if (s.last === now) continue;
       s.last = now;
       const c = s.el.getContext('2d');
-      c.fillStyle = on ? '#0b2a5e' : '#0a1430';
+      c.fillStyle = on ? '#0b2a5e' : now === 'ready' ? '#0e5f8a' : '#0a1430';
       c.fillRect(0, 0, 104, 66);
-      if (!on) { c.strokeStyle = '#4f6fb8'; c.lineWidth = 4; c.lineCap = 'round'; for (const x of [38, 66]) { c.beginPath(); c.arc(x, 36, 8, PI * 1.1, PI * 1.9); c.stroke(); } continue; }
+      if (!on) { c.strokeStyle = now === 'ready' ? '#d8f6ff' : '#4f6fb8'; c.lineWidth = 4; c.lineCap = 'round'; for (const x of [38, 66]) { c.beginPath(); c.arc(x, 36, 8, PI * 1.1, PI * 1.9); c.stroke(); } continue; }
       const beat = floor(t * 6);
       if (['music', 'sfx', 'translate', 'comment'].includes(id)) { c.fillStyle = '#5cf08a'; for (let i = 0; i < 16; i++) { const h = 6 + abs(sin(i * 1.7 + beat * 0.8)) * 40; c.fillRect(6 + i * 6, 33 - h / 2, 4, h); } } else if (['analysis', 'seo', 'ads', 'schedule'].includes(id)) { ['#ffd23f', '#ff7ac0', '#6fe8ff', '#7cf06c', '#ff9a4a'].forEach((color, i) => { const h = 12 + abs(sin(i * 2.1 + beat * 0.25)) * 40; c.fillStyle = color; c.fillRect(10 + i * 18, 60 - h, 12, h); }); } else { for (let i = 0; i < 6; i++) { const n = i + beat; c.fillStyle = ['#6fe8ff', '#ff9ad0', '#ffd86a', '#9bf57c'][n % 4]; c.fillRect(8 + (n % 3) * 8, 6 + i * 10, 24 + ((n * 37) % 48), 5); } }
     }
@@ -362,10 +363,12 @@ export function createPlay(scene, levels, seats, still) {
 
   return {
     still(on) { resting = on; last = performance.now(); if (!on) next(); },
-    // A bot gets work or has finished it: it goes to its desk, or out again.
-    work(id, on) {
+    // A bot gets work, is called, or has finished: it goes to its desk, or out again. busy: it is really making something.
+    work(id, on, busy = on) {
       const bot = bots.get(id);
-      if (!bot || bot.working === on) return;
+      if (!bot) return;
+      bot.busy = busy;
+      if (bot.working === on) return;
       bot.working = on;
       if (bot.stays) return;
       const first = !sheets.men.ready;
