@@ -1,4 +1,4 @@
-// The 464 tools of the live editor. Each one changes the clip under the line, or every clip, and shows itself on the timeline.
+// The 506 tools of the live editor. Each one changes the clip under the line, or every clip, and shows itself on the timeline.
 // tool: { id, name, bot, run(k) } or { ..., on(clip), values(clip) } for a setting of a clip that can be switched off again.
 // files and point: what the tool asks for first (kit-more.js). fits(clip): the setting needs something else first.
 // k: { ed, desk, clip, index, start, end, source, time, all, pick }. run returns what was done, in words.
@@ -7,7 +7,9 @@ import { copyOnto, keepStyle, keptStyles, PARTS } from './copystyle.js';
 import { drawExtra, EXTRA } from './effects.js';
 import { ENTER_NAMES, FILTERS, maskPath } from './draw.js';
 import { GRAPHICS, PLACE, WORDS, drawGraphic } from './graphics.js';
-import { KIT_MORE, PEOPLE } from './kit-more.js';
+import { KIT_MORE, PEOPLE, voiceTools } from './kit-more.js';
+import { kitPro } from './kit-pro.js';
+import { LOOKS_3D } from './pro-shader.js';
 import { LOOKS_MORE } from './looks.js';
 import { lookOf, meanLook } from './mimic.js';
 import { MOVES_MORE } from './moves.js';
@@ -173,7 +175,7 @@ export const KIT = [
     press('follow', 'Sundan ang tao', 'followPerson'),
     ...Object.entries(MOVES_MORE).map(([id, [name]]) => move(id, name)),
   ] },
-  { name: 'Effects', bot: 'colour', lane: 'effects', picture: (ctx, id) => drawExtra(ctx, id, 1.3), tools: EXTRA.map(([id, name]) => setting(id, name, (c) => c.fx === id, { fx: id }, { fx: '' }, { watch: true })) },
+  { name: 'Effects', bot: 'colour', lane: 'effects', picture: (ctx, id) => drawExtra(ctx, id, 1.3), tools: EXTRA.filter(([id]) => !LOOKS_3D.some(([own]) => own === id)).map(([id, name]) => setting(id, name, (c) => c.fx === id, { fx: id }, { fx: '' }, { watch: true })) },
   { name: 'Kulay at likod', bot: 'back', lane: 'clips', tools: [
     { id: 'auto', name: 'Ayusin ang kulay', many: true, slow: true, run: async ({ ed, clip, all }) => {
       const found = new Map();
@@ -261,6 +263,7 @@ KIT.splice(1, 0, ...KIT_MORE, { name: 'Copy style', bot: 'plan', lane: 'clips', 
     return wear(k, last, parts);
   } })),
 ] });
+KIT.splice(1, 0, ...kitPro(setting, voiceTools));
 export const TOOLS = KIT.flatMap((g) => g.tools);
 
 // Uses a tool. Returns { text, watch }: what was done and whether it is worth playing.

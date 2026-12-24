@@ -1374,7 +1374,7 @@ const reader = createReader({
   },
 });
 
-/* ---------- the 464 tools ---------- */
+/* ---------- the 506 tools ---------- */
 
 let group = KIT[0];
 let opened = null; // the tool whose choices are shown
@@ -1490,7 +1490,7 @@ function askFiles(tool) {
 }
 $('toolFile').addEventListener('change', () => { const files = [...$('toolFile').files]; $('toolFile').value = ''; waiting?.(files); waiting = null; });
 // The colour under the next tap on the picture, or null. It is read from the footage itself, without filters.
-const RAW = { cut: 'none', mask: 'none', fx: '', look: 'none', light: 100, contrast: 100, color: 100, warm: 0, tone: 'none', edge: 0, ...NO_DETAIL, transition: 'none' };
+const RAW = { cut: 'none', mask: 'none', fx: '', grade: '', look: 'none', light: 100, contrast: 100, color: 100, warm: 0, tone: 'none', edge: 0, ...NO_DETAIL, transition: 'none' };
 let stopPointing = null;
 function askColour() {
   stopPointing?.();
@@ -1691,7 +1691,7 @@ async function obey(wish) {
     const reading = (answer.tools || []).find((t) => t.name === 'narrate/read');
     if (reading && !spoken) spoken = { voice: wish, quoted: String(reading.words || '').trim() };
     if (spoken) { await show('sfx', 'Nilalagyan ng boses', { lane: 'voice', time: 0 }, () => narrator.read(spoken, running.signal)); parts.spoke = Boolean(ed.voice); }
-    for (const step of toolSteps(ed, answer.tools, here)) {
+    for (const step of toolSteps(ed, answer.tools, here, asked)) {
       const { tool, home } = homeOf(step);
       const time = timeOfStep(ed, step, here);
       await show(tool.bot || home.bot, tool.name, { lane: tool.lane || home.lane, time }, () => useStep(ed, step, { desk, study, render: bare, tell: say, signal: running.signal, time: here, pick: () => {} }));

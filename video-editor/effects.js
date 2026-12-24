@@ -1,10 +1,11 @@
 import { drawers, MORE } from './effects-more.js';
 import { drawers as drawNewest, NEWEST } from './effects-new.js';
+import { drawPro, LOOKS_3D } from './pro-shader.js';
 
-// Ninety-eight effects drawn over the finished footage, for one clip (its fx) or the whole video. Everything follows from the time, so the export is the same as the preview.
+// A hundred and seven effects drawn over the finished footage, for one clip (its fx) or the whole video. Everything follows from the time, so the export is the same as the preview.
 export const EXTRA = [
   ['snow', 'Niyebe'], ['rain', 'Ulan'], ['bokeh', 'Kumikinang na ilaw'], ['confetti', 'Confetti'], ['speed', 'Linya ng anime'],
-  ['comic', 'Komiks'], ['pixel', 'Pixel'], ['mirror', 'Salamin'], ['kaleido', 'Kaleidoscope'], ['rec', 'REC camera'], ...MORE, ...NEWEST,
+  ['comic', 'Komiks'], ['pixel', 'Pixel'], ['mirror', 'Salamin'], ['kaleido', 'Kaleidoscope'], ['rec', 'REC camera'], ...MORE, ...NEWEST, ...LOOKS_3D,
 ];
 export const isExtra = (name) => EXTRA.some(([id]) => id === name);
 
@@ -208,6 +209,6 @@ export function drawExtra(ctx, name, time) {
   const { width, height } = ctx.canvas;
   ctx.save();
   ctx.globalAlpha = 1;
-  DRAW[name](ctx, width, height, Math.min(width, height), time);
+  if (!drawPro(ctx, name, time)) DRAW[name]?.(ctx, width, height, Math.min(width, height), time);
   ctx.restore();
 }

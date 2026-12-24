@@ -5,7 +5,7 @@ import { lengthOf, locate, startOf, totalOf } from './timeline.js';
 // What each group is called for the AI. Copying a style and music by mood have their own ways.
 const GROUPS = {
   Hiwa: 'clip', 'Multi frame': 'frames', 'Green screen': 'key', Background: 'behind', Border: 'border', Boses: 'voice', 'Tatag at linaw': 'repair', Bilis: 'speed', Galaw: 'camera', Effects: 'fx', 'Kulay at likod': 'colour',
-  'Text at tunog': 'add', Filter: 'look', Transition: 'join', Hugis: 'shape', 'Galaw ng text': 'textmove', Graphics: 'graphic',
+  'Text at tunog': 'add', Filter: 'look', Transition: 'join', Hugis: 'shape', 'Galaw ng text': 'textmove', 'Kusang edit': 'auto', 'Pro na kulay at ilaw': 'grade', '3D at istilo': 'three', 'Pro na tunog': 'studio', Graphics: 'graphic',
 };
 const NOT = new Set(['replay', 'keyPoint', 'keyOver', 'ownBack']); // these ask for a file or a finger, or change nothing
 const tools = new Map(); // 'fx/snow' -> { tool, home }
@@ -34,15 +34,26 @@ export function timeOfStep(ed, step, here) {
 }
 // The steps that are there, from the last clip to the first, so that a change of length does not move the others.
 const found = (name) => (tools.has(name) ? name : [...tools.keys()].find((k) => k.split('/')[1] === String(name).split('/').pop()) || ''); // right tool, wrong group
-export const toolSteps = (ed, steps, here) => (steps || []).map((s) => ({ ...s, name: found(String(s.name).trim()) })).filter((s) => s.name).map((s) => ({ ...s, words: String(s.words || '').trim() }))
+export const toolSteps = (ed, steps, here, wish = '') => (steps || []).map((s) => ({ ...s, name: found(String(s.name).trim()) })).filter((s) => s.name).map((s) => ({ ...s, words: String(s.words || '').trim() }))
+  .map((s) => { const { options } = tools.get(s.name).tool; return options ? { ...s, words: choiceIn(options, s.words, wish) } : s; })
   .filter((s) => s.clip <= ed.clips.length).sort((a, b) => timeOfStep(ed, b, here) - timeOfStep(ed, a, here));
+// The choice of a tool that is meant: what the AI gave, else the one of which a word of its own is in the sentence.
+export function choiceIn(options, given, wish) {
+  const exact = options.find((o) => String(o[0]).toLowerCase() === given.toLowerCase());
+  if (given && exact) return String(exact[0]);
+  const names = options.map((o) => plain(String(o[1])).split(' '));
+  const own = names.map((words) => words.filter((w) => w.length > 1 && names.filter((other) => other.includes(w)).length === 1));
+  for (const text of [given, wish]) { const at = own.findIndex((words) => words.some((w) => ` ${plain(text)} `.includes(` ${w} `))); if (at >= 0) return String(options[at][0]); }
+  return '';
+}
 export const homeOf = (step) => tools.get(step.name);
 
 // Uses one tool. clip 0: every clip; off: take it away; words: a choice of the tool, or what a text says.
 export async function useStep(ed, step, more) {
   const { tool } = homeOf(step);
   const time = timeOfStep(ed, step, more.time);
-  const all = step.clip === 0 && !TIMED.includes(groupOf(step)) && groupOf(step) !== 'clip';
+  const whole = groupOf(step) === 'auto'; // goes through the video by itself, so it is used once
+  const all = step.clip === 0 && !whole && !TIMED.includes(groupOf(step)) && groupOf(step) !== 'clip';
   const { index } = locate(ed.clips, time);
   const off = step.off === true;
   const places = all && !tool.values ? ed.clips.map((_, i) => i) : [index]; // what has no switch is done clip by clip
@@ -59,7 +70,7 @@ export async function useStep(ed, step, more) {
     if (!more.still) ed.player.seek(at);
     const option = tool.options && (tool.options.find((o) => String(o[0]).toLowerCase() === String(step.words).toLowerCase()) || tool.options[0])[0];
     const before = ed.texts.length;
-    done = await use(tool, { ed, ...more, index: ed.clips.indexOf(clip), clip, start, time: at, all: all && Boolean(tool.values) }, option);
+    done = await use(tool, { ed, ...more, index: ed.clips.indexOf(clip), clip, start, time: at, all: (whole && step.clip === 0) || (all && Boolean(tool.values)) }, option);
     if (step.words && !off && !tool.options && ed.texts.length > before) { const last = ed.texts.length - 1; ed.put({ texts: ed.texts.map((t, k) => (k === last ? { ...t, text: step.words.slice(0, 120) } : t)) }); }
   }
   return { text: `${done.text}${all && ed.clips.length > 1 && !off ? ', sa buong video' : ''}` };

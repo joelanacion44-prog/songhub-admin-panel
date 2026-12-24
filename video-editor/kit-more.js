@@ -121,13 +121,14 @@ export const PEOPLE = [
   ...SAME_NAMES.map(([fill, name]) => setting(fill.replace(':', '-'), name, (c) => c.cut === 'person' && c.fill === fill, { cut: 'person', fill }, { cut: 'none', fill: '' }, { person: () => true })),
 ];
 
-const voices = VOICES_MORE.map(([id, name]) => ({ id: `voice-${id}`, name, slow: true, footage: true, run: async ({ ed, clip, all, start }) => {
+export const voiceTools = (list) => list.map(([id, name]) => ({ id: `voice-${id}`, name, slow: true, footage: true, run: async ({ ed, clip, all, start }) => {
   if (!all && clip.kind === 'image') stop('Para sa video lang ito. Larawan ang nasa linya.');
   const again = ed.voiceOf(clip.src) === id;
   const count = await ed.clipVoice(again ? '' : id, all ? null : clip.src);
   if (!count) stop('Walang tunog na mababago sa clip na ito.');
   return { text: again ? 'Ibinalik ang dating boses' : `Boses: ${name}`, play: start + 0.001 };
 } }));
+const voices = voiceTools(VOICES_MORE);
 
 const small = (paint) => (ctx, id) => paint(ctx, id.replace(/^\w+-/, ''), 1.3);
 export const KIT_MORE = [

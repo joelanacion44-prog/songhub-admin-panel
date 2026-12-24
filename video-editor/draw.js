@@ -1,3 +1,4 @@
+import { drawPro } from './pro-shader.js';
 import { besideAt, captionAt } from './captions.js';
 import { drawBorder } from './borders.js';
 import { cutOut } from './cutout.js';
@@ -806,6 +807,7 @@ export function drawFrame(ctx, media, given) {
   const texts = s.texts.filter((t) => !isCover(t) && t.text.trim() && s.time >= t.start && s.time < t.end);
   const behind = texts.filter((t) => t.behind);
   if (behind.length) { drawBehind(ctx, media, s, behind, filter); hide(ctx, media, s); }
+  if (media.clip.grade) drawPro(ctx, media.clip.grade, s.time);
   if (media.clip.fx === 'echo' || s.effect === 'echo') drawEcho(ctx, s.time);
   if (media.clip.fx === 'glitch') drawGlitch(ctx, s.time, true);
   drawExtra(ctx, media.clip.fx, s.time);
