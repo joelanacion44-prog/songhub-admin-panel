@@ -43,6 +43,11 @@
 #say { position:fixed; inset:auto 12px calc(84px + env(safe-area-inset-bottom)); z-index:20; max-width:560px; margin:0 auto; padding:12px 16px; border-radius:12px; background:var(--text); color:var(--ink); font-weight:600; box-shadow:0 8px 28px #0008; } #say.bad { background:var(--bad); }
 #saveBox .actions { margin-top:6px; } #saveBox #download { flex:1 1 100%; } #saveBox output { float:right; } #saveBox #closeSave { background:none; }
 
+/* The 120: what lies on the photo, and the tools with one press. */
+.worn { margin:0 0 10px; padding:10px 12px 6px; border-radius:12px; background:var(--lift); } .worn .strip-row { margin:4px 0 6px; padding:0; } .worn .strip-row button { min-height:40px; background:var(--panel); font-size:14px; } .worn .strip-row button[aria-pressed=true] { background:var(--glow); }
+#panel input[type=search],#panel .jobs + input,#panel div > input[type=text] { width:100%; margin:0 0 10px; }
+.jobs { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px; margin-bottom:12px; } .jobs button { display:grid; gap:3px; padding:11px 14px; text-align:left; } .jobs strong { font-size:16px; } .jobs small { color:var(--muted); font-size:13.5px; font-weight:500; line-height:1.3; } .jobs button[aria-pressed=true] small { color:inherit; } .jobs .strip-row { grid-column:1/-1; margin:0; padding:0; }
+
 /* The five and their cursors. */
 .hand { position:absolute; left:50%; top:50%; z-index:5; opacity:0; transform:scale(calc(1/var(--z,1))); transform-origin:0 0; pointer-events:none; transition:left .42s cubic-bezier(.3,.8,.3,1),top .42s cubic-bezier(.3,.8,.3,1),opacity .3s; } .hand.on { opacity:1; } .hand.drag { transition:opacity .3s; }
 .hand svg { display:block; width:24px; height:28px; fill:var(--tone); stroke:#fff; stroke-width:2; stroke-linejoin:round; } .hand span { position:absolute; left:18px; top:22px; padding:3px 9px; border-radius:8px; background:var(--tone); color:#fff; font-size:13px; font-weight:700; white-space:nowrap; } .hand.flip span { left:auto; right:6px; }

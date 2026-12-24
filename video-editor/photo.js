@@ -134,8 +134,19 @@ const app = {
   stroke, maskStroke, wand, freshen: (pic, a, b, wide) => update(pic, a, b, wide),
   endCrop() { crop = null; layout(); render(); },
   // The pixels of the photo, with a change when given, small: for the AI and for measuring.
-  pixels(most, patch = {}, only = false) { const d = { ...doc, ...patch, ...(only && { layers: [], fx: 'none', multi: 'none', edging: '', grain: 0 }) }; const [w, h] = sizeOf(d); const k = Math.min(1, most / Math.max(w, h)); const c = surface(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))); drawPhoto(c, d, find); return c; },
+  pixels(most, patch = {}, only = false) { const d = { ...doc, ...patch, ...(only && { layers: [], lab: [], fx: 'none', multi: 'none', edging: '', grain: 0 }) }; const [w, h] = sizeOf(d); const k = Math.min(1, most / Math.max(w, h)); const c = surface(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))); drawPhoto(c, d, find); return c; },
   setBrush(b) { brush = b; $('spot').hidden = !b?.source; if (b) chosen = ''; layout(); refresh(); },
+  // For the tools: the photo at its full size with a change, with or without its layers; the photo as it was opened; a new picture.
+  full(patch = {}, layers = true) {
+    const d = { ...doc, ...patch, ...(!layers && { layers: [], edging: '' }) };
+    const [w, h] = sizeOf(d);
+    const k = Math.min(1, MOST / Math.max(w, h));
+    const c = surface(Math.round(w * k), Math.round(h * k));
+    drawPhoto(c, d, finder(true));
+    return c;
+  },
+  first: () => past[0], addPic,
+  pickPlace(done) { picking = Object.assign((_, p) => done(p), { place: true }); say('Pindutin sa larawan kung saan ang gitna.'); },
   pickColour(done) { picking = done; say('Pindutin sa larawan ang kulay na gusto mo.'); },
   setCrop(patch) { crop = { ...crop, ...patch }; render(); },
   keepCrop, startCrop, removePerson, startMask, autoOf: () => autoOf(find(doc.pic).el), addPictures, go, newId, size: sizeOf, render, thumb,
@@ -164,7 +175,7 @@ let asked = 0;
 function render() { asked ||= requestAnimationFrame(paint); }
 // While the picture itself is worked on, it lies alone on the stage, so that a finger is where the pixel is.
 const alone = () => brush && brush.kind !== 'draw';
-const shown = () => (alone() ? { ...doc, size: null, grid: null, layers: [], fx: 'none', multi: 'none', edging: '', clip: { ...doc.clip, zoom: 1, x: 0, y: 0, angle: 0, fit: 'cover', mask: 'none' } } : doc);
+const shown = () => (alone() ? { ...doc, size: null, grid: null, layers: [], lab: [], fx: 'none', multi: 'none', edging: '', clip: { ...doc.clip, zoom: 1, x: 0, y: 0, angle: 0, fit: 'cover', mask: 'none' } } : doc);
 let paper = [1, 1]; // the size of what is on the stage, in its own pixels
 function paint() {
   asked = 0;
@@ -198,7 +209,7 @@ function thumb(patch, clip) {
   const [w, h] = sizeOf();
   const k = 120 / Math.min(w, h);
   const c = surface(Math.round(Math.min(220, w * k)), Math.round(Math.min(220, h * k)));
-  const d = { ...doc, layers: [], grid: null, fx: 'none', multi: 'none', edging: '', ...patch, clip: { ...doc.clip, ...clip } };
+  const d = { ...doc, layers: [], grid: null, lab: [], fx: 'none', multi: 'none', edging: '', ...patch, clip: { ...doc.clip, ...clip } };
   drawPhoto(c, d, find);
   return c.canvas;
 }
@@ -389,7 +400,7 @@ $('board').addEventListener('pointerdown', (e) => {
     const done = picking;
     picking = null;
     say('');
-    done(`#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`);
+    done(`#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`, p.map((v) => Math.round(clamp(v, 0, 1) * 100)));
     return;
   }
   if (crop) {

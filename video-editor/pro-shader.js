@@ -12,7 +12,7 @@ export const isGrade = (grade) => GRADES.some(([id]) => id === String(grade || '
 
 const VERTEX = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
 // v: the place, 0 to 1. r: the size of the picture in short sides. q: the place from the middle, in short sides.
-const HEAD = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+export const HEAD = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
@@ -32,7 +32,7 @@ vec3 soft(vec2 u,float far){vec3 s=vec3(0.);for(int i=0;i<24;i++){float f=float(
 vec3 shine(vec2 u,float far,float from){vec3 s=vec3(0.);for(int i=0;i<28;i++){float f=float(i)+.5;float a=f*2.39996;vec3 c=S(u+vec2(cos(a),sin(a))*sqrt(f/28.)*far/r);s+=c*smoothstep(from,1.,lum(c));}return s/28.;}
 vec3 curve(vec3 c,float a){return mix(c,c*c*(3.-2.*c),a);}
 `;
-const BODY = {
+export const BODY = {
   hollywood: 'vec3 c=S(v);float y=lum(c);vec3 g=curve(c,.35)+vec3(-.07,.015,.075)*(1.-smoothstep(0.,.55,y))+vec3(.09,.03,-.075)*smoothstep(.4,1.,y);g=mix(vec3(lum(g)),g,.95);o=mix(g,curve(c,.2)+vec3(.02,.005,-.01),skin(c)*.7);',
   logfix: 'vec3 c=S(v);vec3 s=soft(vec2(.5),.45);float mid=lum(s);c=(c-mid)*1.35+mix(mid,.45,.6);c=curve(clamp(c,0.,1.),.25);float y=lum(c);o=mix(vec3(y),c,1.28);',
   dehaze: 'vec3 c=S(v);float d=1.;for(int i=0;i<16;i++){float f=float(i)+.5;float a=f*2.39996;vec3 e=S(v+vec2(cos(a),sin(a))*sqrt(f/16.)*.045/r);d=min(d,min(e.r,min(e.g,e.b))+.03);}d=mix(d,min(c.r,min(c.g,c.b)),.6);float w=1.-.62*d;o=(c-.93)/max(w,.45)+.93;o=mix(vec3(lum(o)),o,1.12);',

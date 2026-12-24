@@ -5,11 +5,12 @@ import { drawEffect, drawFrame, drawOverlay, drawText, maskPath } from './draw.j
 import { drawExtra } from './effects.js';
 import { drawMulti, GRIDS } from './multi.js';
 import { grade } from './photo-grade.js';
+import { drawLab } from './photo-lab.js';
 import { fontOf } from './styles.js';
 
 export const EMOJI_FONT = '"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif';
 export const PLAIN_CLIP = { zoom: 1, x: 0, y: 0, angle: 0, opacity: 1, fit: 'cover', look: 'none', lookPower: 100, light: 100, contrast: 100, color: 100, warm: 0, sharp: 0, clean: 0, shade: 0, shine: 0, vivid: 0, tint: 0, tone: 'none', tonePower: 60, edge: 0, mask: 'none', maskSize: 80, maskSoft: 0, fill: 'clear', fillColor: '#ffffff', rim: '' };
-export const fresh = (pic) => ({ pic, mask: '', size: null, clip: { ...PLAIN_CLIP }, mix: {}, curve: {}, grain: 0, haze: 0, fx: 'none', multi: 'none', edging: '', moment: 2.3, grid: null, back: '', layers: [] });
+export const fresh = (pic) => ({ pic, mask: '', size: null, clip: { ...PLAIN_CLIP }, mix: {}, curve: {}, grain: 0, haze: 0, lab: [], fx: 'none', multi: 'none', edging: '', moment: 2.3, grid: null, back: '', layers: [] });
 
 export const surface = (width = 1, height = 1) => Object.assign(document.createElement('canvas'), { width, height }).getContext('2d');
 const [base, other, person, sheet] = [0, 1, 2, 3].map(() => surface());
@@ -279,6 +280,7 @@ export function drawPhoto(ctx, doc, find, spots) {
     base.drawImage(person.canvas, 0, 0);
   }
   grade(base, doc);
+  if (doc.lab?.length) drawLab(base, doc.lab, doc.moment);
   if (doc.fx !== 'none') { drawEffect(base, doc.fx, doc.moment); drawExtra(base, doc.fx, doc.moment); }
   if (doc.multi !== 'none') drawMulti(base, doc.multi, doc.moment);
   for (const l of doc.layers) if (!behind.includes(l)) show(l);

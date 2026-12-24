@@ -8,6 +8,7 @@ export const HELPERS = [
   { id: 'design', name: 'Disenyo', face: 'edit', about: 'Crop, text, border at epekto' },
 ];
 export const FILTER_IDS = ['none', 'vivid', 'cinema', 'warm', 'cool', 'mono', 'noir', 'sepia', 'faded', 'dream', 'sunset', 'night', 'punch', 'golden', 'kodak', 'fuji', 'polar', 'matte', 'bleach', 'pastel', 'coffee', 'food', 'skin', 'drama', 'summer', 'winter', 'clean', 'silver'];
+export const ART = ['watercolor', 'oilpaint', 'pencil', 'ink', 'charcoal', 'cel', 'comicdots', 'chalk', 'papercut', 'marble', 'cyberpunk', 'vaporwave', 'golden', 'bluehour', 'autumn', 'snowland', 'daynight', 'technicolor', 'bokehlens', 'orton', 'treeshade', 'windowlight', 'droplets', 'crt', 'shatter', 'pagecurl', 'cracks', 'filmburn'];
 export const WORD_STYLES = ['plain', 'thumbnail', 'comic', 'label', 'neon', 'gold', 'handwriting', 'hollow', 'paper', 'candy', 'retro', 'pixel'];
 const box = true;
 // min and max belong to number; list to text; box: needs a place on the picture.
@@ -41,6 +42,7 @@ export const PHOTO_ACTIONS = {
   write: { bot: 'design', name: 'text', box, words: true, style: WORD_STYLES, min: 5, max: 22, usual: 11, help: 'words on the picture inside an empty box, never over a face; number is the height of the letters; style is the look' },
   border: { bot: 'design', name: 'border', list: ['white', 'blackline', 'thin', 'twice', 'gold', 'wood', 'neonpink', 'rainbowline', 'lights', 'flowers', 'vines', 'tape', 'stamp', 'comicbox', 'brush', 'torn', 'ticket', 'flags'], help: 'a frame around it' },
   effect: { bot: 'design', name: 'epekto', list: ['light', 'grain', 'snow', 'rain', 'bokeh', 'confetti', 'speed', 'hearts', 'stars', 'petals', 'leaves', 'fireflies', 'embers', 'dust', 'sparks', 'balloons', 'fog', 'leak', 'rays', 'flare', 'glow', 'rainbow', 'oldfilm', 'polaroid', 'tilt', 'sketch', 'poster', 'halftone', 'butterflies', 'aurora'], help: 'something drawn over the picture' },
+  art: { bot: 'design', name: 'istilo', list: ART, min: 20, max: 100, usual: 85, help: 'turns the whole photo into this style, light or paper; only when the wish asks for such a look. cel is a cartoon, daynight makes it night, bokehlens blurs around the middle' },
   edge: { bot: 'design', name: 'madilim na gilid', min: 0, max: 60, usual: 0, help: 'dark corners' },
   grain: { bot: 'design', name: 'butil ng film', min: 0, max: 60, usual: 0, help: 'film grain' },
   spotlight: { bot: 'design', name: 'spotlight', box, min: 20, max: 80, usual: 45, help: 'darkens everything except the box' },
@@ -55,7 +57,7 @@ function boxOf(value) {
   const out = [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)];
   return out[2] - out[0] < 0.4 || out[3] - out[1] < 0.4 ? null : out;
 }
-const ONCE = new Set(['light', 'contrast', 'shade', 'shine', 'haze', 'color', 'vivid', 'warm', 'tint', 'filter', 'tone', 'sharp', 'clean', 'background', 'crop', 'straighten', 'border', 'effect', 'edge', 'grain', 'spotlight']);
+const ONCE = new Set(['light', 'contrast', 'shade', 'shine', 'haze', 'color', 'vivid', 'warm', 'tint', 'filter', 'tone', 'sharp', 'clean', 'background', 'crop', 'straighten', 'border', 'effect', 'art', 'edge', 'grain', 'spotlight']);
 export const MOST_STEPS = 16;
 export const ERASE_MOST = 0.035; // a box is a rough shape: a larger one would take good parts with it
 export const tooLarge = (steps) => (Array.isArray(steps) ? steps : []).some((s) => s?.do === 'erase' && boxOf(s.box) && area(boxOf(s.box)) > ERASE_MOST);

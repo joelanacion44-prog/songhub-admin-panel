@@ -2,6 +2,7 @@
 // otherwise they are on the floors where the owner looks, and chase each other, talk, dance, walk in a row, play ball or hide behind the desks.
 // They stay on the ground and take the lift to another floor. Only what is on the screen moves, and slower while a video is being made.
 import { CAST } from './cast.js';
+import { DESK, drawChair, drawDesk, drawLive, SEAT, SHARP } from './desk.js';
 import { DIALOGUES, INVITES, TAGGED } from './chatter.js';
 
 export const WIDE = 1156; // units of the scene; the sheets have two pixels for each
@@ -13,13 +14,14 @@ const mixed = (list) => { const all = [...list]; for (let i = all.length - 1; i 
 
 // Left side and floor of each desk. The others have the furniture of the picture itself: where the chin is on their chair.
 const DESKS = {
-  ...Object.fromEntries(['broll', 'gen', 'music', 'sfx', 'export'].map((id, i) => [id, [74 + i * 134, 601]])),
-  ...Object.fromEntries(['seo', 'analysis', 'security', 'research', 'schedule', 'night'].map((id, i) => [id, [78 + i * 152, 827]])),
-  ...Object.fromEntries(['it', 'revise', 'translate', 'comment', 'posting'].map((id, i) => [id, [82 + i * 187, 1029]])),
-  manager: [392, 1244], ads: [592, 1244],
+  ...Object.fromEntries(['broll', 'gen', 'music', 'sfx', 'export'].map((id, i) => [id, [78 + i * 134, 598]])),
+  ...Object.fromEntries(['seo', 'analysis', 'security', 'research', 'schedule', 'night'].map((id, i) => [id, [84 + i * 152, 824]])),
+  ...Object.fromEntries(['it', 'revise', 'translate', 'comment', 'posting'].map((id, i) => [id, [86 + i * 187, 1026]])),
+  manager: [392, 1241], ads: [592, 1241],
+  ...Object.fromEntries(['caption', 'editor', 'edit'].map((id, i) => [id, [94 + i * 142, 1444]])),
 };
-const PLACED = { repurpose: [822, 580], caption: [226, 1417], editor: [340, 1394], edit: [400, 1395], admin: [190, 1197], dm: [884, 1379] };
-const chairOf = (id) => PLACED[id] || [DESKS[id][0] + 38, DESKS[id][1] - 57];
+const PLACED = { repurpose: [822, 580], admin: [190, 1197], dm: [884, 1379] };
+const chairOf = (id) => PLACED[id] || [DESKS[id][0] + SEAT.x, DESKS[id][1] - SEAT.y];
 // Where the face ends in each picture, as a part of its height: this point stands on the ground, and what is under it (a neck) is not shown.
 const CHIN = { admin: 0.850, ads: 0.806, analysis: 0.787, broll: 0.906, caption: 0.869, comment: 0.812, dm: 0.838, edit: 0.831, editor: 0.819, export: 0.869, gen: 0.850, it: 0.819, manager: 0.806, music: 0.912, night: 0.887, posting: 0.831, repurpose: 0.900, research: 0.856, revise: 0.838, schedule: 0.881, security: 0.775, seo: 0.825, sfx: 0.931, translate: 0.869 };
 // The floors, from the top: the line on which they walk; the last two are places with some depth. lift: where its door is.
@@ -30,6 +32,7 @@ const FLOORS = [
 ];
 const [GROUND, PARK] = [5, 6];
 const floorOf = (y) => FLOORS.findIndex((f, i) => i === PARK || y <= f.y[1] + 6);
+const surface = (width, height) => Object.assign(document.createElement('canvas'), { width, height }).getContext('2d');
 const artAt = (name) => { const [, , , w, h, x, y] = CAST[name]; return [x / 2 + w / 4, y / 2 + h / 2]; }; // the middle of its lower side
 const SIZE = 64; // of a head, in units
 export const GAMES = ['chase', 'talk', 'dance', 'train', 'ball', 'hide'];
@@ -44,41 +47,41 @@ export function createHeads(scene, levels, seats, still, say) {
 
   /* ---------- the furniture ---------- */
 
-  const sheets = Object.fromEntries(['men', 'desks'].map((name) => [name, { img: Object.assign(new Image(), { decoding: 'async' }), ready: false }]));
+  const men = { img: Object.assign(new Image(), { decoding: 'async' }), ready: false };
   const fixed = [];
-  function fix(name, x, y, z, big = 1) {
-    const [, , , w, h] = CAST[name];
-    const el = Object.assign(document.createElement('canvas'), { className: 'one', width: w, height: h });
+  function fix(x, y, w, h, z, sharp = 2, kind = '') { // x: its middle, y: its foot
+    const el = Object.assign(document.createElement('canvas'), { className: `one ${kind}`, width: w * sharp, height: h * sharp });
     el.style.zIndex = Math.round(z);
     layer.append(el);
-    fixed.push({ el, name, x, y, w: (w / 2) * big, h: (h / 2) * big });
+    fixed.push({ el, x, y, w, h });
+    return el.getContext('2d');
   }
-  const screens = new Map();
+  const desks = new Map();
   for (const [id, [x, y]] of Object.entries(DESKS)) {
-    for (const [part, z, big] of [['chair', -4, 1.42], ['desk', 0, 1]]) { const [, , , w, h, ox, oy] = CAST[`${part}_${id}`]; fix(`${part}_${id}`, x + ox / 2 + w / 4, y - 115 + oy / 2 + h / 2, y + z, big); } // the back of the chair is seen behind the head
-    const el = Object.assign(document.createElement('canvas'), { className: 'one glass', width: 104, height: 66 });
-    el.style.zIndex = y + 1;
-    layer.append(el);
-    screens.set(id, { el, x: x + 67.2, y: y - 115 + 13.6, w: 51.8, h: 32.6, own: 0, last: '' });
+    const at = [x + DESK.w / 2, y, DESK.w, DESK.h];
+    const tone = seats.get(id).style.getPropertyValue('--tone').trim() || '#62a8ff';
+    drawChair(fix(x + DESK.w / 2, y, DESK.w, DESK.h, y - 4, SHARP), tone);
+    const halo = Object.assign(document.createElement('i'), { className: 'one halo' });
+    halo.style.setProperty('--tone', tone);
+    halo.style.zIndex = y - 3;
+    layer.append(halo);
+    drawDesk(fix(...at, y, SHARP), tone);
+    const live = fix(...at, y + 1, SHARP);
+    desks.set(id, { live, halo, tone, x, y, picture: null, own: 0, state: '', since: 0, done: -9, drawn: -1 });
   }
-  for (const name of ['lamp0', 'lamp1', 'lamp2', 'lamp3', 'lamp4', 'bed']) { const [x, y] = artAt(name); fix(name, x, y, y); }
-  function furnish() { for (const { el, name } of fixed) { const [sheet, sx, sy, w, h] = CAST[name]; if (sheets[sheet].ready) { const c = el.getContext('2d'); c.clearRect(0, 0, w, h); c.drawImage(sheets[sheet].img, sx, sy, w, h, 0, 0, w, h); } } }
-  // The computers: a quiet face, or the work going by.
+  const things = ['lamp0', 'lamp1', 'lamp2', 'lamp3', 'lamp4', 'bed'].map((name) => { const [x, y] = artAt(name); return [name, fix(x, y, CAST[name][3] / 2, CAST[name][4] / 2, y)]; });
+  men.img.onload = () => { for (const [name, c] of things) { const [, sx, sy, w, h] = CAST[name]; c.drawImage(men.img, sx, sy, w, h, 0, 0, w, h); } };
+  // The computers. Each has its own turn, so that not all are drawn at once.
   function glow(t) {
-    for (const [id, s] of screens) {
-      if (s.own > performance.now() || s.y < view.top - 80 || s.y > view.bottom + 40) continue;
+    for (const [id, d] of desks) {
       const { working, busy } = bots.get(id);
-      const now = busy ? `on${floor(t * 6)}` : working ? 'ready' : 'off';
-      if (s.last === now) continue;
-      s.last = now;
-      const c = s.el.getContext('2d');
-      c.fillStyle = busy ? '#0b2a5e' : working ? '#0e5f8a' : '#0a1430';
-      c.fillRect(0, 0, 104, 66);
-      if (!busy) { c.strokeStyle = working ? '#d8f6ff' : '#4f6fb8'; c.lineWidth = 4; c.lineCap = 'round'; for (const x of [38, 66]) { c.beginPath(); c.arc(x, 36, 8, PI * 1.1, PI * 1.9); c.stroke(); } continue; }
-      const beat = floor(t * 6);
-      c.fillStyle = '#5cf08a';
-      if (['music', 'sfx', 'translate', 'comment'].includes(id)) for (let i = 0; i < 16; i++) { const h = 6 + abs(sin(i * 1.7 + beat * 0.8)) * 40; c.fillRect(6 + i * 6, 33 - h / 2, 4, h); }
-      else for (let i = 0; i < 6; i++) { c.fillStyle = ['#5cf08a', '#7fd0ff', '#ffd05e'][(i + beat) % 3]; c.fillRect(8, 8 + i * 9, 18 + abs(sin((i + beat) * 2.3)) * 68, 4); }
+      const state = busy ? 'busy' : working ? 'ready' : 'off';
+      if (d.state !== state) { if (d.state === 'busy') d.done = t; Object.assign(d, { state, since: d.state ? t : t - 9, drawn: -1 }); d.halo.dataset.on = state; }
+      if (d.y < view.top - 30 || d.y - DESK.h > view.bottom + 30 || d.x > view.right || d.x + DESK.w < view.left) continue;
+      if (d.drawn >= 0 && t - d.drawn < (busy ? 0.09 : 0.14)) continue;
+      d.drawn = t + (d.x % 5) * 0.003;
+      const picture = d.own > performance.now() ? d.picture : null;
+      drawLive(d.live, id, d.tone, { state, since: t - d.since, done: t - d.done, picture }, t + (d.x % 17));
     }
   }
 
@@ -93,15 +96,39 @@ export function createHeads(scene, levels, seats, still, say) {
   function bit(x, y, more = {}) { if (bits.length < 170) bits.push({ x, y, vx: 0, vy: 0, size: 5, colour: pick(COLOURS), fall: 0, ...more, all: more.life || 1, rest: more.life || 1 }); }
   const burst = (x, y, count, more = {}) => { for (let i = 0; i < count; i++) { const a = random() * PI * 2; const v = 60 + random() * 160; bit(x, y, { vx: cos(a) * v, vy: sin(a) * v, life: 0.5 + random() * 0.5, size: 3 + random() * 5, fall: 180, ...more }); } };
   const sign = (x, y, text, more = {}) => bit(x, y, { text, vy: -38, vx: (random() - 0.5) * 30, life: 1.4, size: 20, ...more });
+  // Light that rises from a computer, with a small thing of light that turns in it.
+  function beam(x, y, tone) {
+    const t = time;
+    const [w, h] = [21 * unit, 40 * unit];
+    paper.save();
+    paper.globalCompositeOperation = 'lighter';
+    const g = paper.createLinearGradient(0, y, 0, y - h);
+    g.addColorStop(0, `${tone}90`);
+    g.addColorStop(1, `${tone}00`);
+    paper.fillStyle = g;
+    paper.beginPath(); paper.moveTo(x - w * 0.5, y); paper.lineTo(x + w * 0.5, y); paper.lineTo(x + w * 1.15, y - h); paper.lineTo(x - w * 1.15, y - h); paper.fill();
+    const c = y - h * 0.55 + sin(t * 2.4) * 2 * unit;
+    const r = 8 * unit;
+    paper.lineWidth = 1.6 * unit;
+    paper.strokeStyle = '#ffffff';
+    for (let i = 0; i < 2; i++) { paper.beginPath(); paper.ellipse(x, c, r * 1.7, r * 0.5, i ? -0.5 : 0.5, 0, 7); paper.globalAlpha = 0.45; paper.stroke(); const a = t * 3.4 + i * PI; paper.globalAlpha = 1; paper.beginPath(); paper.arc(x + cos(a) * r * 1.6, c + sin(a) * r * 0.5 + cos(a) * (i ? -1 : 1) * r * 0.75, 2 * unit, 0, 7); paper.fillStyle = '#ffffff'; paper.fill(); }
+    paper.fillStyle = tone;
+    paper.beginPath();
+    for (let i = 0; i < 4; i++) paper.lineTo(x + (i % 2 ? (i === 1 ? 1 : -1) * r * 0.62 * abs(cos(t * 1.8)) : 0), c + (i % 2 ? 0 : (i ? 1 : -1) * r * 0.8));
+    paper.closePath(); paper.fill(); paper.stroke();
+    paper.restore();
+  }
   function sparks(dt) {
-    if (!bits.length && !painted && !ball) return;
+    const busy = [...desks].filter(([id, d]) => bots.get(id).busy && bots.get(id).sits && visible(d.y, 0));
+    if (!bits.length && !painted && !ball && !busy.length) return;
     const left = view.left * unit;
     const top = view.top * unit;
     const [w, h] = [Math.ceil((view.right - view.left) * unit), Math.ceil((view.bottom - view.top) * unit)];
     if (air.width !== w || air.height !== h) Object.assign(air, { width: w, height: h });
     air.style.transform = `translate(${left.toFixed(0)}px,${top.toFixed(0)}px)`;
     paper.clearRect(0, 0, w, h);
-    painted = bits.length > 0 || Boolean(ball);
+    painted = bits.length > 0 || Boolean(ball) || busy.length > 0;
+    for (const [, d] of busy) beam((d.x + 93.5) * unit - left, (d.y - 92) * unit - top, d.tone);
     for (const b of bits) {
       b.rest -= dt;
       b.vy += b.fall * dt;
@@ -162,7 +189,7 @@ export function createHeads(scene, levels, seats, still, say) {
     face.style.clipPath = `inset(-20% -20% ${(100 - chin * 100).toFixed(1)}% -20%)`;
     shade.style.top = `${chin * 100}%`;
     // sits: on the chair. way: the steps that are left to go. beat: how far the walk is. up: how high it is above the ground now.
-    const b = { id, seat, face, shade, chin, x, y, f: floorOf(y), sits: true, way: [], goal: null, vx: 0, beat: n, up: 0, leap: null, seed: (n += 1) * 1.7, working: false, busy: false, until: 0, size: 0.84, held: false, front: 0, rest: 0 };
+    const b = { id, seat, face, shade, chin, x, y, f: floorOf(y), sits: true, way: [], goal: null, vx: 0, beat: n, up: 0, leap: null, seed: (n += 1) * 1.7, working: false, busy: false, until: 0, size: 1, held: false, front: 0, rest: 0 };
     for (const [on, names] of [[true, ['pointerenter', 'focus']], [false, ['pointerleave', 'blur']]]) for (const name of names) seat.addEventListener(name, () => { b.held = on; }); // easy to press
     bots.set(id, b);
   }
@@ -300,7 +327,7 @@ export function createHeads(scene, levels, seats, still, say) {
       game.it = first;
       say(first.id, 'Pagbilang ko ng tatlo, nakatago na kayo!', 2400);
       const desks = mixed(Object.values(DESKS).filter(([x, y]) => floorOf(y) === s.f && x + 66 > s.l && x + 66 < s.r));
-      group.slice(1).forEach((b, i) => { const d = desks[i % desks.length]; Object.assign(b, { found: false, nest: [d[0] + 40 + (i >= desks.length ? 50 : 0), d[1]] }); });
+      group.slice(1).forEach((b, i) => { const d = desks[i % desks.length]; Object.assign(b, { found: false, nest: [d[0] + 40 + (i >= desks.length ? 45 : 0), d[1]] }); });
     }
   }
   const rules = {
@@ -468,7 +495,7 @@ export function createHeads(scene, levels, seats, still, say) {
       const air_ = b.up > 6 ? 0.05 : 0;
       b.tall = 1 + air_ - (walks ? 0 : (1 + sin(t * 2.2 + b.seed)) * 0.012);
       b.wide = 1 - air_;
-      const want = b.front > performance.now() && !b.sits ? 1.3 : b.sits || b.way[0]?.sit ? 0.84 : 1;
+      const want = b.front > performance.now() && !b.sits ? 1.3 : 1;
       b.size += (want - b.size) * min(1, dt * 7);
       if (walks && b.moves > 140 && random() < dt * 9) bit(b.x - Math.sign(b.vx) * 20, b.y - 3, { size: 5, life: 0.4, colour: '#ffffff80', vy: -14, grow: true });
       if (b.busy && b.sits && random() < dt * 2.4) bit(b.x + 24 + random() * 14, b.y + 6, { vy: -60, vx: (random() - 0.5) * 50, size: 3.5, life: 0.7, colour: '#62e6e6' });
@@ -507,7 +534,7 @@ export function createHeads(scene, levels, seats, still, say) {
       const i = party.indexOf(b);
       const to = !b.working && i >= 0 && spots[i] ? spots[(i * 5) % spots.length] : chair(b.id);
       if (to.seat || !spots.includes(to) || to.used) place(b, chair(b.id)); else { to.used = true; place(b, to); }
-      Object.assign(b, { size: b.sits ? 0.84 : 1, goal: null });
+      Object.assign(b, { size: 1, goal: null });
       put(b, true);
     }
     bits = [];
@@ -538,7 +565,7 @@ export function createHeads(scene, levels, seats, still, say) {
     onScreen = e.isIntersecting;
     if (onScreen && first) {
       first = false;
-      for (const [name, sheet] of Object.entries(sheets)) { sheet.img.onload = () => { sheet.ready = true; furnish(); }; sheet.img.src = `art/ho-${name}.webp`; }
+      men.img.src = 'art/ho-men.webp';
       settle();
       next = time + 2;
     }
@@ -549,7 +576,7 @@ export function createHeads(scene, levels, seats, still, say) {
     unit = scene.clientWidth / WIDE;
     scene.style.setProperty('--u', `${unit}px`);
     for (const { el, x, y, w, h } of fixed) Object.assign(el.style, { width: `${w * unit}px`, height: `${h * unit}px`, transform: `translate(${((x - w / 2) * unit).toFixed(1)}px,${((y - h) * unit).toFixed(1)}px)` });
-    for (const s of screens.values()) Object.assign(s.el.style, { left: `${s.x * unit}px`, top: `${s.y * unit}px`, width: `${s.w * unit}px`, height: `${s.h * unit}px` });
+    for (const { halo, x, y } of desks.values()) Object.assign(halo.style, { left: `${(x + 40) * unit}px`, top: `${(y - 124) * unit}px`, width: `${108 * unit}px`, height: `${92 * unit}px` });
     lookAround();
     if (resting) settle(); else for (const b of bots.values()) put(b);
   }).observe(scene);
@@ -586,14 +613,13 @@ export function createHeads(scene, levels, seats, still, say) {
     place(id) { const b = bots.get(id); const [x, y] = b.working ? chairOf(id) : [b.x, b.y]; return [x, y - 30]; },
     // What is being made, on the computer of the bot.
     screen(id, picture) {
-      const s = screens.get(id);
-      if (!s) return;
-      const c = s.el.getContext('2d');
-      const k = min(104 / picture.width, 66 / picture.height);
-      c.fillStyle = '#05080f';
-      c.fillRect(0, 0, 104, 66);
-      c.drawImage(picture, (104 - picture.width * k) / 2, (66 - picture.height * k) / 2, picture.width * k, picture.height * k);
-      Object.assign(s, { own: performance.now() + 3000, last: '' });
+      const d = desks.get(id);
+      if (!d) return;
+      const c = surface(150, 100);
+      const k = min(150 / picture.width, 100 / picture.height); // its own copy: the picture that is given changes
+      Object.assign(c.canvas, { width: max(1, Math.round(picture.width * k)), height: max(1, Math.round(picture.height * k)) });
+      c.drawImage(picture, 0, 0, c.canvas.width, c.canvas.height);
+      Object.assign(d, { picture: c.canvas, own: performance.now() + 3000 });
     },
   };
 }

@@ -4,6 +4,7 @@ import { robot, toneOf } from './crew.js';
 import { botOf, checkSteps, HELPERS, PHOTO_ACTIONS, tell, WORD_STYLES } from './photo-ask.js';
 import { PER_STAMP } from './photo-brush.js';
 import { drawWords, PLAIN_CLIP, STRAIGHT, surface } from './photo-draw.js';
+import { labStep } from './photo-lab.js';
 import { WORDSTYLES } from './photo-panels.js';
 import { copyStyle, readStyle } from './photo-style.js';
 import { loadFont } from './styles.js';
@@ -343,6 +344,7 @@ export function createHelpers(app, { sheet, say }) {
       if (s.do === 'crop') return crop(id, s, list.find((o) => o.do === 'straighten'));
       if (s.do === 'straighten') return list.some((o) => o.do === 'crop') ? undefined : crop(id, null, s);
       if (s.do === 'border') { await point(id, [4, 5], words(s)); app.sketch({ edging: s.text }); return wait(260); }
+      if (s.do === 'art') { await point(id, spots.middle, words(s)); app.sketch({ lab: [...(app.doc.lab || []).filter((o) => o.id !== s.text), { ...labStep(s.text), power: s.number }].slice(-8) }); return wait(260); }
       if (s.do === 'effect') { await point(id, spots.bright, words(s)); app.sketch({ fx: s.text }); return wait(260); }
       return paint(id, s);
     }

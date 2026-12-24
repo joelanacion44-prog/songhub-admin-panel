@@ -9,12 +9,15 @@ import { GRIDS, PANES } from './multi.js';
 import { BRUSHES } from './photo-brush.js';
 import { drawWords, PENS, PLAIN_CLIP, SHAPES, surface } from './photo-draw.js';
 import { CHANNELS, curveOf, HUES } from './photo-grade.js';
+import { LAB, LAB_GROUPS, LAB_NAME, labStep } from './photo-lab.js';
+import { runTool, TOOLS } from './photo-tools.js';
 import { SCENES } from './scenes.js';
 import { FONTS, loadFont } from './styles.js';
 import { TONES } from './tone.js';
 
 export const TABS = [
   ['ai', '5 AI', 'M5 4l9 4-4 2-2 4zM15 12l1.200 2.800L19 16l-2.800 1.200L15 20l-1.200-2.800L11 16l2.800-1.200zM18 4l.7 1.600 1.600.7-1.600.7L18 8.600l-.7-1.600-1.600-.7 1.600-.7z'],
+  ['lab', '120 gamit', 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8'],
   ['adjust', 'Ayos', 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5'], ['crop', 'Crop', 'M7 3v14h14M3 7h14v14'], ['filter', 'Filter', 'M9 4a5 5 0 1 0 .01 0M15 10a5 5 0 1 0 .01 0'],
   ['touch', 'Retoke', 'M5 19l9-9M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 12l.6 1.400L21 14l-1.400.6L19 16l-.6-1.400L17 14l1.400-.6z'], ['cut', 'Likod', 'M12 5a3.500 3.500 0 1 0 .01 0M5 20c.5-4.500 3-6.500 7-6.500s6.500 2 7 6.500M3 3h2M8 3h2M14 3h2M19 3h2'],
   ['text', 'Text', 'M5 7V5h14v2M12 5v14M9 19h6'], ['sticker', 'Sticker', 'M12 4a8 8 0 1 0 0 16c0-4 4-8 8-8a8 8 0 0 0-8-8zM9 9.500v.01M14 9.500v.01'], ['draw', 'Guhit', 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'],
@@ -90,7 +93,7 @@ export function createPanels(home, app) {
     return el('div', { className: 'tiles' }, ...list.map(([id, name]) => {
       const canvas = el('canvas', { width: 1, height: 1 });
       queue.push([canvas, () => paint(id)]);
-      const b = button('', () => choose(id), id === now);
+      const b = button('', () => choose(id), Array.isArray(now) ? now.includes(id) : id === now);
       b.append(canvas, name);
       return b;
     }));
@@ -107,8 +110,82 @@ export function createPanels(home, app) {
 
   /* ---------- the tabs ---------- */
 
+  let group = 'light';
+  let looking = ''; // what is typed in the search
+  let written = ''; // the name or title for the tools that write
+  let worn = ''; // the effect on the photo whose settings are shown
+  let open = ''; // the tool whose choices are shown
+  const steps = () => doc().lab || [];
+  const setStep = (i, patch, done = true) => app[done ? 'put' : 'sketch']({ lab: steps().map((s, n) => (n === i ? { ...s, ...patch } : s)) });
+  function toggle(id) {
+    const now = steps();
+    if (now.some((s) => s.id === id)) { app.put({ lab: now.filter((s) => s.id !== id) }); return; }
+    if (now.length >= 8) { app.say('Walo ang pinakamarami. Mag-alis muna ng isa.', true); return; }
+    worn = id;
+    app.put({ lab: [...now, labStep(id)] });
+  }
+  async function press(tool, option) {
+    if (tool.options && !option) { open = open === tool.id ? '' : tool.id; app.choose(app.chosen); return; }
+    open = '';
+    app.say(`${tool.name}…`);
+    try { const text = await runTool(app, tool.id, written, option); app.say(text || '', Boolean(text)); } catch (error) { console.warn(error); app.say('Hindi natapos. Isara ang ibang app at subukan ulit.', true); }
+  }
+  // Every effect that lies on the photo, with what can be changed of it.
+  const step = (s, i) => {
+    const own = LAB.find((l) => l.id === s.id) || {};
+    const out = el('div', { className: 'worn' }, slider(LAB_NAME(s.id), s.power, [0, 100, own.power || 100], (v) => setStep(i, { power: v }, false)));
+    const tools = row(
+      own.at && button('Ilipat ang gitna', () => app.pickPlace((at) => setStep(i, { at }))),
+      i > 0 && button('Mauna', () => { const next = [...steps()]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; app.put({ lab: next }); }),
+      button('Alisin', () => app.put({ lab: steps().filter((_, n) => n !== i) })), button('Ibang ayos', () => app.put({ moment: Math.round((((doc().moment + 0.77) % 9) + 0.4) * 100) / 100 })),
+    );
+    if (own.k) out.append(row(...own.k.map((name, k) => button(name, () => setStep(i, { k }), (s.k || 0) === k))));
+    if (own.u) out.append(colours('Kulay', s.color, (color, done) => setStep(i, { color }, done)));
+    out.append(tools);
+    return out;
+  };
+
   const VIEWS = {
     ai: () => [app.helpers.view],
+    lab() {
+      const now = steps();
+      const found = now.findIndex((s) => s.id === worn);
+      const at = found < 0 ? now.length - 1 : found;
+      const results = el('div');
+      const plain = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const effects = (list) => tiles(list.map((l) => [l.id, l.name]), now.map((s) => s.id), (id) => app.thumb({ lab: [labStep(id)] }), toggle);
+      const tools = (list) => el('div', { className: 'jobs' }, ...list.flatMap((t) => {
+        const b = button('', () => press(t), t.options ? open === t.id : undefined);
+        b.append(el('strong', { textContent: t.name }), el('small', { textContent: t.about }));
+        return [b, t.options && open === t.id ? row(...t.options.map(([id, name]) => button(name, () => press(t, id)))) : null].filter(Boolean);
+      }));
+      const fill = () => {
+        queue = [];
+        const wish = plain(looking).trim();
+        if (wish) {
+          const fits = (text) => wish.split(/\s+/).every((w) => plain(text).includes(w));
+          const [a, b] = [LAB.filter((l) => fits(`${l.name} ${l.id} ${LAB_GROUPS.find(([id]) => id === l.group)[1]}`)), TOOLS.filter((t) => fits(`${t.name} ${t.about}`))];
+          results.replaceChildren(...[b.length && tools(b), a.length && effects(a), !a.length && !b.length && note('Walang ganyan. Subukan ang ibang salita, gaya ng ilaw, tubig o papel.')].filter(Boolean));
+        } else {
+          const chips = row(...[['tools', 'Isang pindot'], ...LAB_GROUPS].map(([id, name]) => button(name, () => { group = id; app.choose(app.chosen); }, id === group)));
+          chips.classList.add('chips');
+          const name = el('input', { type: 'text', value: written, maxLength: 40, placeholder: 'Pangalan o pamagat na isusulat' });
+          name.setAttribute('aria-label', 'Pangalan o pamagat');
+          name.addEventListener('input', () => { written = name.value; });
+          results.replaceChildren(chips, ...(group === 'tools' ? [name, tools(TOOLS)] : [effects(LAB.filter((l) => l.group === group))]));
+        }
+        if (queue.length && !working) working = requestAnimationFrame(work);
+      };
+      const search = el('input', { type: 'search', value: looking, placeholder: 'Maghanap sa 120' });
+      search.setAttribute('aria-label', 'Maghanap ng gamit');
+      search.addEventListener('input', () => { looking = search.value; fill(); });
+      fill();
+      return [
+        now.length > 1 && row(...now.map((s) => button(LAB_NAME(s.id), () => { worn = s.id; app.choose(app.chosen); }, s === now[at])), button('Alisin lahat', () => app.put({ lab: [] }))),
+        now.length > 0 && step(now[at], at),
+        search, results,
+      ];
+    },
     adjust() {
       const out = [
         row(button('Awtomatikong ayos', () => setClip(app.autoOf())), ...QUICK.map(([name, patch]) => button(name, () => setClip({ ...Object.fromEntries([...LIGHT, ...COLOUR, ...CRISP].map(([id]) => [id, PLAIN_CLIP[id]])), ...patch }))), button('Ibalik sa dati', () => app.put({ mix: {}, curve: {}, grain: 0, haze: 0, clip: { ...doc().clip, ...Object.fromEntries([...LIGHT, ...COLOUR, ...CRISP].map(([id]) => [id, PLAIN_CLIP[id]])) } }))),
