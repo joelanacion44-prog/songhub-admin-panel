@@ -20,8 +20,7 @@ import { makeRoom } from './projects.js';
 import { phoneButton } from './phone.js';
 import * as store from './store.js';
 import { onBench, upload } from './studio.js';
-import { guess, loadArt } from './art.js';
-import { drawCover, shapeOfSize } from './coverart.js';
+import { makeCover } from './coverart.js';
 import { drawToon, makeToon, planScene, readyScene } from './toon.js';
 
 // The live editor works in its own page, so it is no step of the hidden editor.
@@ -1328,40 +1327,17 @@ async function goLive(node, signal) {
 
 // Edits everything that follows one node with clips. Where the line splits, the project is kept so that every branch starts from the same point.
 // The thumbnail that is made and not taken from the video. Returns { blob, note }.
-async function makeCover(node, bench, signal) {
-  const { ed } = bench;
+function coverOf(node, { ed }, signal) {
   const wish = node.values.wish.trim();
   const before = ancestors(graph, node.id);
   const scenes = before.map((n) => results[n.id]?.scenes || results[n.id]?.clips).find((list) => list?.some((s) => s.say)) || [];
   const topic = before.map((n) => n.values.topic).find(Boolean) || '';
   const said = ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ') || scenes.map((s) => s.say).join(' ');
-  const about = [topic && `Paksa: ${topic}`, said].filter(Boolean).join('\n').slice(0, 5500);
-  if (!about && !wish) throw new Error('Walang nagsasalita sa video. Isulat sa node kung ano ang nasa thumbnail.');
-  const shape = shapeOfSize(ed.canvas.width, ed.canvas.height);
-  const to = before.find((n) => n.type === 'script')?.values.to || 'tl';
-  showWork(node.id, 'Iniisip ng AI ang thumbnail');
-  let idea;
-  const notes = [];
-  try { idea = await askApi('post', { kind: 'cover', to, about: about || wish, wish }, signal); if (!idea.text) throw Object.assign(new Error('Walang salita'), { status: 502 }); } catch (error) {
-    if (signal.aborted || ![429, 502, 503].includes(error.status)) throw error;
-    const lead = scenes.find((s) => s.draw) || {};
-    idea = { text: wish || ed.plan?.thumbnail?.text || ed.plan?.hook || (topic || said).split(/\s+/).slice(0, 5).join(' '), badge: '', draw: { show: [], ...lead.draw, act: 'surprised' }, picture: '' };
-    if (!lead.draw) { await loadArt(); idea.draw = { ...idea.draw, show: guess(about || wish, 3) }; }
-    notes.push('Simple muna dahil abala ang AI');
-  }
-  let picture = null;
-  if (node.values.how === 'picture' && idea.picture) {
-    try {
-      if (falKey() && !may(PRICE.image)) throw new Error(overLimit());
-      showWork(node.id, 'Gumagawa ng larawan ang AI');
-      picture = await askPicture(idea.picture, ['9:16', '4:5'].includes(shape) ? '9:16' : shape, { style: 'film', signal });
-    } catch (error) {
-      if (signal.aborted) throw error;
-      notes.push(`Iginuhit muna, dahil walang AI larawan: ${error.message}`);
-    }
-  }
-  showWork(node.id, 'Idinidisenyo ang thumbnail');
-  return { blob: await drawCover(idea, shape, { picture, story: scenes.map((s) => `${s.say} ${s.picture || ''}`).join(' ') || said }), note: notes.join('. ') || 'Gawa ng AI, hindi kuha sa video' };
+  if (!topic && !said && !wish) throw new Error('Walang nagsasalita sa video. Isulat sa node kung ano ang nasa thumbnail.');
+  return makeCover({
+    topic, said, wish, scenes, signal, how: node.values.how, to: before.find((n) => n.type === 'script')?.values.to || 'tl', size: [ed.canvas.width, ed.canvas.height],
+    spare: ed.plan?.thumbnail?.text || ed.plan?.hook, askAi: (values) => askApi('post', values, signal), onSay: (say) => showWork(node.id, say),
+  });
 }
 async function editFrom(source, signal, live = null) { // live: { silent }, when the nine bots have worked on it already
   const password = sessionStorage.getItem(PASSWORD);
@@ -1389,7 +1365,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         if (node.type === 'ads') return writeAds(node, bench, signal);
         const looked = node.type === 'export' && graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node) && await lookOver(bench, silent, (say) => showWork(node.id, say));
         let out;
-        try { out = await (node.type === 'revise' ? patient(node, signal, () => { bench.fresh(); return bench.revise(node.values); }, (ms) => { bench.fresh(); const end = Date.now() + ms; return bench.until(() => Date.now() > end); }) : node.type === 'thumb' && node.values.how !== 'frame' ? makeCover(node, bench, signal) : bench[node.type](node.values)); } catch (error) {
+        try { out = await (node.type === 'revise' ? patient(node, signal, () => { bench.fresh(); return bench.revise(node.values); }, (ms) => { bench.fresh(); const end = Date.now() + ms; return bench.until(() => Date.now() > end); }) : node.type === 'thumb' && node.values.how !== 'frame' ? coverOf(node, bench, signal) : bench[node.type](node.values)); } catch (error) {
           // Without a title or thumbnail there is still a video. After a limit the cloud tries the whole graph again.
           if (!signal.aborted && node.type === 'revise' && node.values.wish.trim() === CHECK && !LIMIT.test(error.message)) { // only a check: the video is good without it
             bench.fresh();

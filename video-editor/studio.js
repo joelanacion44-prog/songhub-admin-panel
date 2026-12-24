@@ -217,7 +217,9 @@ export const onBench = (source, password, onView, signal, work) => backstage(sig
       return [...$('revised').children].map((li) => li.textContent).join('; ');
     },
     async thumb() {
-      await step({ flowThumbnail: true });
+      const before = $('thumbHow').value;
+      $('thumbHow').value = 'frame'; // the node asked for a picture of the video
+      try { await step({ flowThumbnail: true }); } finally { $('thumbHow').value = before; }
       return take($('thumbDownload'));
     },
     async post({ to }) {

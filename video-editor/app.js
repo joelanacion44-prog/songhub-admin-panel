@@ -9,6 +9,7 @@ import { hit, OverlayPlayer } from './overlays.js';
 import { openPhone } from './phone.js';
 import { splitPost } from './graph.js';
 import { createStory, secondsOf, timeWords } from './story.js';
+import { makeCover } from './coverart.js';
 import { drawFrame, drawSample, drawThumbnail, ENTER_NAMES, SAME_NAMES } from './draw.js';
 import { EXTRA } from './effects.js';
 import { SCENES } from './scenes.js';
@@ -1778,6 +1779,7 @@ async function placeStory(scenes, shape) {
   captions = groupWords(words, Number($('max').value));
   captionsFrom = spoken.length ? 'voice' : 'video';
   rig = {};
+  drawnScenes = scenes.filter((s) => s.draw);
   applyLevels();
   [texts, sounds, overlays, passed] = [[], [], [], { cut: 'skip' }]; // made scenes have no silence to cut
   player.setClips(clips, 0);
@@ -2980,8 +2982,19 @@ async function pickPicture(times, mediaAt) {
   }
 }
 
+let drawnScenes = []; // of the AI video that was put here, for its thumbnail
 async function makeThumbnail() {
   if (!plan) await makePlan();
+  const wish = $('thumbWish').value.trim();
+  const said = captions.map(textOf).join(' ');
+  if ($('thumbHow').value !== 'frame' && (said || wish)) { // without words there is nothing to design it from
+    const signal = window.studio.signal;
+    const { blob, note } = await makeCover({
+      said, wish, how: $('thumbHow').value, to: $('flowPost').value || 'tl', size: full, scenes: drawnScenes, spare: plan.thumbnail.text || plan.hook, signal, password: $('password').value,
+      askAi: async (values) => (await api('post', 'application/json', JSON.stringify(values))).json(), onSay: (say) => status(`${say}…`),
+    });
+    return offerThumbnail(blob, note);
+  }
   status('Gumagawa ng thumbnail…');
   await loadFont($('font').value);
   await loadTextFonts();
@@ -3009,11 +3022,14 @@ async function makeThumbnail() {
   });
   const blob = await new Promise((resolve) => { surface.toBlob(resolve, 'image/jpeg', 0.92); });
   if (!blob) throw new Error('Hindi nagawa ang thumbnail. Subukan ulit.');
+  return offerThumbnail(blob);
+}
+function offerThumbnail(blob, note = '') {
   URL.revokeObjectURL($('thumbDownload').href);
   $('thumbDownload').href = $('thumbPreview').src = URL.createObjectURL(blob);
   $('thumbDownload').download = `${baseName()}-thumbnail.jpg`;
   $('thumbInfo').hidden = false;
-  status('Tapos na ang thumbnail.');
+  status(`Tapos na ang thumbnail.${note ? ` ${note}.` : ''}`);
 }
 $('autoThumbnail').addEventListener('click', async () => { if (await passwordReady()) { plan = null; await working(makeThumbnail); } });
 

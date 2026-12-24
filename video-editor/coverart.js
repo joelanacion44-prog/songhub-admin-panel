@@ -1,5 +1,6 @@
 // A thumbnail that is designed, not taken from the video: a place, a big person with a feeling, the thing it is about and large words.
-import { bring, pictureOf } from './art.js';
+import { bring, guess, loadArt, pictureOf } from './art.js';
+import { askPicture, falKey, may, overLimit, PRICE } from './paid.js';
 import { folk } from './folk.js';
 import { drawPlace, planStage, prepare } from './stage.js';
 import { FONTS, loadFont } from './styles.js';
@@ -168,3 +169,36 @@ const square = !wide && H / W < 1.5;
   return blob;
 }
 export const shapeOfSize = (w, h) => Object.entries(COVER_SIZES).sort((a, b) => abs(a[1][0] / a[1][1] - w / h) - abs(b[1][0] / b[1][1] - w / h))[0][0];
+
+// A whole thumbnail for a video, for the nodes, the editor and the bots. how: 'design' or 'picture'. scenes: of a drawn video, else empty.
+// askAi(values) -> the answer of the server, or throws an error with status; onSay tells what is going on. Returns { blob, note }.
+export async function makeCover({ topic = '', said = '', wish = '', how = 'design', to = 'tl', size, scenes = [], spare = '', askAi, onSay = () => {}, signal, password }) {
+  const about = [topic && `Paksa: ${topic}`, said].filter(Boolean).join('\n').slice(0, 5500) || wish;
+  const shape = shapeOfSize(...size);
+  const notes = [];
+  let idea;
+  onSay('Iniisip ng AI ang thumbnail');
+  try {
+    idea = await askAi({ kind: 'cover', to, about, wish });
+    if (!idea.text) throw Object.assign(new Error('Walang salita'), { status: 502 });
+  } catch (error) {
+    if (signal?.aborted || ![429, 502, 503].includes(error.status)) throw error;
+    const lead = scenes.find((s) => s.draw);
+    await loadArt();
+    idea = { text: wish || spare || (topic || said).split(/\s+/).slice(0, 5).join(' '), badge: '', draw: { show: lead ? [] : guess(about, 3), ...lead?.draw, act: 'surprised' }, picture: '' };
+    notes.push('Simple muna dahil abala ang AI');
+  }
+  let picture = null;
+  if (how === 'picture' && idea.picture) {
+    try {
+      if (falKey() && !may(PRICE.image)) throw new Error(overLimit());
+      onSay('Gumagawa ng larawan ang AI');
+      picture = await askPicture(idea.picture, ['9:16', '4:5'].includes(shape) ? '9:16' : shape, { style: 'film', signal, ...(password && { password }) });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      notes.push(`Iginuhit muna, dahil walang AI larawan: ${error.message}`);
+    }
+  }
+  onSay('Idinidisenyo ang thumbnail');
+  return { blob: await drawCover(idea, shape, { picture, story: scenes.map((s) => `${s.say} ${s.picture || ''}`).join(' ') || said }), note: notes.join('. ') || 'Gawa ng AI, hindi kuha sa video' };
+}
