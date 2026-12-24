@@ -1,10 +1,15 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
+import { toSrt } from './captions.js';
 import { ancestors, arrange, CHECK, childrenOf, connect, EXAMPLES, filmNode, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, parentOf, planAll, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, wholeOffice } from './graph.js';
 import { nextStep, pickVoice, tourOf, wireAll, wireIn } from './guide.js';
 import './crew.js';
 import { icon } from './icons.js';
 import { secondsFor } from './generator.js';
+import { robot } from './crew.js';
+import { fitTo } from './kit-pro.js';
 import { BOT_OF, createTeller } from './live.js';
+import { postFor } from './seo.js';
+import { COLOURS } from './writers.js';
 import { editScenes, measure, recordScenes } from './lines.js';
 import { PLATFORMS } from './seo.js';
 import { addPost, soon } from './schedule.js';
@@ -102,7 +107,7 @@ const kindOf = (node) => TYPES[node.type].out || 'end';
 const point = (id, side) => {
   const n = nodeOf(graph, id);
   const { w, h } = sizeOf(id);
-  if (graph.wide) return { x: n.x + (side === 'out' ? w : 0), y: n.y + 26 };
+  if (graph.wide) return { x: n.x + (side === 'out' ? w : 0), y: n.y + 32 };
   return { x: n.x + w / 2, y: n.y + (side === 'out' ? h : 0) };
 };
 function curve(a, b) {
@@ -251,6 +256,7 @@ function outcome(node) {
     copy.addEventListener('click', () => navigator.clipboard.writeText(r.parts.map(({ title, text }) => `${title}\n${text}`).join('\n\n')).then(() => status('Nakopya na.'), () => status('Hindi makopya.', true)));
     out.push(all, copy);
   }
+  if (r.file) out.push(download(r.file, r.fileName, 'I-download ang SRT'));
   if (node.type === 'schedule' && r.parts && !stop) out.push(Object.assign(make('a', 'Tingnan ang kalendaryo', 'button'), { href: 'office.html#posts' }));
   if (['comment', 'dm'].includes(node.type) && !stop) out.push(Object.assign(make('a', 'Buksan ang Inbox', 'button'), { href: 'inbox.html' }));
   if (r.post) {
@@ -307,6 +313,19 @@ function logoField(node, name, label) {
 }
 const arrived = new Set(); // nodes that were added just now
 const finished = new Set(); // nodes that got ready just now
+// What goes along the wires, in words.
+const GOODS = { idea: 'Ideya', scenes: 'Mga eksena', clips: 'Mga clip', edit: 'Video', video: 'Tapos na video', end: 'Resulta' };
+// The bot of a node, with the sign of the work on it.
+function faceOf(type) {
+  const face = make('span', '', 'face');
+  face.innerHTML = robot(BOT_OF[type]);
+  const badge = make('i', '', 'glyph');
+  badge.append(icon(type));
+  face.append(badge);
+  return face;
+}
+const STATE = { now: 'Gumagawa', done: 'Tapos', bad: 'May problema', skip: 'Nilaktawan' };
+const stateName = (node) => STATE[states.get(node.id)?.kind] || (!isReady(graph, node) ? 'Hindi pa nakakabit' : results[node.id] ? 'May resulta' : 'Handa');
 function cardFor(node) {
   const type = TYPES[node.type];
   const card = make('section', '', `node ${kindOf(node)} ${states.get(node.id)?.kind || ''}${isReady(graph, node) ? '' : ' loose'}${node.small ? ' small' : ''}`);
@@ -315,8 +334,7 @@ function cardFor(node) {
   if (arrived.delete(node.id)) card.classList.add('new');
   if (finished.delete(node.id)) card.classList.add('fresh');
   const header = make('header');
-  const badge = make('span', '', 'glyph');
-  badge.append(icon(node.type));
+  const badge = faceOf(node.type);
   const remove = Object.assign(make('button', '×'), { type: 'button', disabled: Boolean(stop) });
   remove.setAttribute('aria-label', `Alisin ang ${type.name}`);
   remove.addEventListener('click', () => { if (!free()) return; remember(); removeNode(graph, node.id); files.delete(node.id); changed(); });
@@ -324,9 +342,14 @@ function cardFor(node) {
   fold.setAttribute('aria-label', `${node.small ? 'Ibuka' : 'Liitan'} ang ${type.name}`);
   fold.setAttribute('aria-expanded', String(!node.small));
   fold.addEventListener('click', () => { node.small = !node.small; saveGraph(); render(); cardOf(node.id).querySelector('.fold').focus(); });
-  header.append(badge, make('h2', type.name), make('span', '', 'tick'), fold, remove);
+  const title = make('div', '', 'title');
+  title.append(make('h2', type.name), make('small', stateName(node)));
+  header.append(badge, title, make('span', '', 'tick'), fold, remove);
   header.addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) dragNode(e, node, card); });
   const inside = make('div', '', 'inside');
+  const io = make('div', '', 'io');
+  const side = (way, kind, text) => { const el = make('span', '', `${way} ${kind}`); el.append(make('b', way === 'in' ? 'IN' : 'OUT'), ` ${text}`); return el; };
+  io.append(type.takes ? side('in', type.takes.at(-1), GOODS[type.takes.at(-1)]) : side('in', 'none', 'Simula'), side('out', type.out || 'end', type.out ? GOODS[type.out] : GOODS.end));
   inside.append(make('p', type.about));
   if (node.type === 'files') {
     const chosen = files.get(node.id) || [];
@@ -366,7 +389,7 @@ function cardFor(node) {
   inside.append(say, ...outcome(node));
   const meter = make('div', '', 'meter');
   meter.append(make('i'));
-  card.append(header, meter, inside);
+  card.append(header, meter, io, inside);
   if (type.takes) {
     const port = Object.assign(make('button', '', 'port in'), { type: 'button' });
     const from = parentOf(graph, node.id);
@@ -689,26 +712,32 @@ function openAdd(at = null) {
   $('addTitle').textContent = from ? `Ano ang kasunod ng ${TYPES[from.type].name}?` : 'Magdagdag ng node';
   $('kinds').replaceChildren();
   let group = '';
-  for (const [type, t] of Object.entries(TYPES)) {
+  const groups = [...new Set(Object.values(TYPES).map((t) => t.group))];
+  for (const [type, t] of Object.entries(TYPES).sort((a, b) => groups.indexOf(a[1].group) - groups.indexOf(b[1].group))) {
     if (from && !t.takes?.includes(TYPES[from.type].out)) continue;
     if (t.group !== group) $('kinds').append(make('h3', group = t.group));
     const b = Object.assign(make('button', '', t.out || 'end'), { type: 'button' });
-    const badge = make('span', '', 'glyph');
-    badge.append(icon(type));
-    b.append(badge, make('strong', t.name), make('small', t.about));
+    b.dataset.find = `${t.name} ${t.about} ${t.group}`.toLowerCase();
+    b.append(faceOf(type), make('strong', t.name), make('small', t.about));
     b.addEventListener('click', () => { $('addDialog').close('added'); addNode(type, from); });
     $('kinds').append(b);
   }
+  $('kindFind').value = '';
   $('addDialog').returnValue = '';
   $('addDialog').showModal();
 }
+$('kindFind').addEventListener('input', () => {
+  const want = $('kindFind').value.trim().toLowerCase();
+  for (const b of $('kinds').querySelectorAll('button')) b.hidden = !b.dataset.find.includes(want);
+  for (const h of $('kinds').querySelectorAll('h3')) { let next = h.nextElementSibling; let seen = false; while (next && next.tagName !== 'H3') { seen ||= !next.hidden; next = next.nextElementSibling; } h.hidden = !seen; }
+});
 function addNode(type, from) {
   remember();
   const id = newId();
   const board = $('space').getBoundingClientRect();
   const middle = inWorld({ clientX: board.left + board.width / 2, clientY: board.top + board.height / 2 });
   const after = from && { x: from.x + (graph.wide ? sizeOf(from.id).w + 92 : 0), y: from.y + (graph.wide ? 0 : sizeOf(from.id).h + 64) };
-  const spot = place ? { x: place.x - (graph.wide ? 0 : 125), y: place.y - (graph.wide ? 26 : 0) } : after || { x: middle.x - 125, y: middle.y - 80 };
+  const spot = place ? { x: place.x - (graph.wide ? 0 : 148), y: place.y - (graph.wide ? 32 : 0) } : after || { x: middle.x - 148, y: middle.y - 80 };
   while (graph.nodes.some((n) => Math.abs(n.x - spot.x) < 40 && Math.abs(n.y - spot.y) < 40)) { if (graph.wide) spot.y += 60; else spot.x += 60; }
   graph.nodes.push(applyMine(newNode(id, type, spot.x, spot.y)));
   arrived.add(id);
@@ -836,6 +865,19 @@ function showOutcome() {
     const save = download(results[node.id].picture, 'thumbnail.jpg', 'I-download', keptLink);
     save.classList.remove('primary');
     card.append(make('h3', 'Thumbnail'), Object.assign(make('img'), { src: keptLink(results[node.id].picture), alt: 'Thumbnail' }), save);
+    cards.push(card);
+  }
+  for (const node of ready.filter((n) => WRITES.includes(n.type) && (results[n.id].parts || results[n.id].file))) {
+    const { parts, file, fileName } = results[node.id];
+    const card = make('section');
+    card.append(make('h3', TYPES[node.type].name));
+    if (file) card.append(download(file, fileName, 'I-download', keptLink));
+    else {
+      const text = parts.map((p) => `${p.title}\n${p.text}`).join('\n\n');
+      const copy = Object.assign(make('button', 'Kopyahin'), { type: 'button' });
+      copy.addEventListener('click', () => navigator.clipboard.writeText(node.type === 'describe' ? results[node.id].words.text : text).then(() => note('Nakopya na.'), () => note('Hindi makopya. Pindutin nang matagal ang text.')));
+      card.append(make('pre', text), copy);
+    }
     cards.push(card);
   }
   for (const node of posts) {
@@ -1098,8 +1140,14 @@ function wordsFor(node) {
   const own = ownWords(node);
   if (own) return own;
   const shared = (n) => pathOf(n).filter((a) => path.includes(a)).length;
-  const posts = graph.nodes.filter((n) => results[n.id]?.post);
-  return splitPost(posts.length ? results[posts.reduce((a, b) => (shared(b) > shared(a) ? b : a)).id].post : '');
+  const nearest = (test) => { const list = graph.nodes.filter((n) => results[n.id] && test(results[n.id])); return list.length ? results[list.reduce((a, b) => (shared(b) > shared(a) ? b : a)).id] : null; };
+  const seo = nearest((r) => r.words?.platform === node.type)?.words; // written for this very app
+  const description = nearest((r) => r.words && !r.words.platform)?.words.text;
+  if (seo && !description) return { title: seo.title, text: seo.text };
+  const post = seo || splitPost(nearest((r) => r.post)?.post || '');
+  if (!description) return post;
+  const tags = post.text.match(/#[\p{L}\p{N}_]+/gu)?.join(' ') || ''; // the title and hashtags of the one, the description of the other
+  return { title: post.title || nearest((r) => r.words?.title)?.words.title || '', text: [description, tags].filter(Boolean).join('\n\n') };
 }
 // Uploads wait for the owner, unless the node says that it may go by itself.
 async function sendOff(node, signal, sure = false) { // sure: the owner has just said yes
@@ -1194,7 +1242,7 @@ const DESKS = 'editor-office';
 // The work also lies on the desk of the bot in the office, open or not.
 function tellDesk(bot, id, say) {
   const { type } = nodeOf(graph, id);
-  if (!['research', 'broll', 'sfx', 'ads', 'schedule', 'comment', 'dm', 'analysis', 'night', 'captions', 'effects', 'music', 'translate', 'revise'].includes(type)) return;
+  if (!['research', 'broll', 'sfx', 'ads', 'seo', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'schedule', 'comment', 'dm', 'analysis', 'night', 'captions', 'effects', 'music', 'translate', 'revise'].includes(type)) return;
   try {
     const office = JSON.parse(localStorage.getItem(DESKS)) || {};
     office.results = { ...office.results, [bot]: { task: '', parts: results[id]?.parts || [{ title: 'Ginawa sa Nodes', text: say || 'Tapos na' }], at: Date.now() } };
@@ -1228,6 +1276,56 @@ async function writeAds(node, bench, signal) {
     if (signal.aborted) throw error;
     return mark(node.id, 'bad', error.message);
   }
+}
+// The bots that write around the video. Without their text there is still a video, so the run goes on.
+const WRITES = ['seo', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads'];
+async function writeFor(node, bench, signal) {
+  if (node.type === 'ads') return writeAds(node, bench, signal);
+  const { values, type } = node;
+  const wait = (ms) => { const end = Date.now() + ms; return bench.until(() => Date.now() > end); };
+  const { captions } = bench.ed;
+  const said = captions.map((c) => c.map((w) => w.word).join(' ')).join(' ').slice(0, 11500);
+  try {
+    if (type === 'subtitle') return keep(node.id, { file: new Blob([toSrt(captions)], { type: 'application/x-subrip' }), fileName: 'subtitle.srt', note: `${captions.length} linya` });
+    if (type === 'seo') {
+      const seo = await patient(node, signal, () => askApi('post', { kind: 'seo', to: values.to, text: said }, signal), wait);
+      const text = postFor(values.platform, seo, seo.titles[0]);
+      const tags = seo.hashtags.slice(0, values.platform === 'youtube' ? 3 : 6).join(' ');
+      return keep(node.id, {
+        parts: [{ title: 'Handa nang i-paste', text }, { title: 'Keywords', text: seo.keywords.join(', ') }, { title: 'Iba pang title', text: seo.titles.slice(1).join('\n') }, { title: 'Mga hashtag', text: seo.hashtags.join(' ') }].filter((p) => p.text),
+        words: { platform: values.platform, title: seo.titles[0], text: `${seo.captions[values.platform]}\n\n${tags}` }, note: `${seo.keywords.length} keyword para sa ${chosen(node)}`,
+      });
+    }
+    if (type === 'chapters') {
+      const rows = grouped(captions, 220);
+      const got = await patient(node, signal, () => askApi('post', { kind: 'digest', to: values.to, lines: rows.map((r) => [Math.round(r.start), r.text.slice(0, 300)]), seconds: Math.round(bench.ed.player.duration) }, signal), wait);
+      const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+      const list = got.chapters.filter((c) => rows[c.line]).map((c, i) => `${clock(i ? rows[c.line].start : 0)} ${c.title}`);
+      return keep(node.id, { parts: [...(list.length ? [{ title: 'Chapters para sa YouTube', text: list.join('\n') }] : []), { title: 'Buod', text: got.summary }], note: list.length ? `${list.length} chapter` : 'Maikli ang video, kaya buod lang' });
+    }
+    const task = type === 'describe' ? `${values.long === 'long' ? 'Haba: 3 maikling talata, mga 80 hanggang 130 salita.' : 'Haba: 2 pangungusap lang.'}${values.links.trim() ? `\nLinks at contact: ${values.links.trim()}` : ''}` : type === 'repurpose' ? values.wish.trim() || 'Gumawa ng iba pang post mula sa video na ito.' : 'Gawin para sa video na ito.';
+    const { parts } = await patient(node, signal, () => askApi('post', { kind: 'bot', bot: type, to: values.to || 'tl', task, video: wordsOf(bench) }, signal), wait);
+    return keep(node.id, { parts, ...(type === 'describe' && { words: { text: parts.map((p) => p.text).join('\n\n') } }), note: type === 'describe' ? 'Ito ang gagamiting description sa pag-post' : `${parts.length} bahagi ang naisulat` });
+  } catch (error) {
+    if (signal.aborted) throw error;
+    console.warn(error);
+    return mark(node.id, 'bad', error.message);
+  }
+}
+// Captions as at most this many rows of { start, text }.
+function grouped(captions, most) {
+  const n = Math.max(1, Math.ceil(captions.length / most));
+  return Array.from({ length: Math.ceil(captions.length / n) }, (_, i) => { const part = captions.slice(i * n, i * n + n); return { start: part[0][0].start, text: part.map((c) => c.map((w) => w.word).join(' ')).join(' ') }; });
+}
+// Edits that need no AI.
+async function quickEdit(node, bench) {
+  const { ed } = bench;
+  try {
+    let say = '';
+    if (node.type === 'fit') say = fitTo(ed, node.values.seconds); else { const [name, look] = COLOURS[node.values.look]; ed.setClips(ed.clips.map((c) => ({ ...c, ...look }))); say = name; }
+    await bench.saved();
+    return mark(node.id, 'done', say);
+  } catch (error) { return mark(node.id, 'skip', error.message); } // the video is short enough, or a voice over is on it
 }
 // What a bot can do after the video is there. What is not set up yet is only left out: the video is finished anyway.
 const AFTER = {
@@ -1362,7 +1460,8 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         if (silent && TYPES[node.type].words && !(node.type === 'thumb' && known)) return mark(node.id, 'skip', 'Nilaktawan: walang nagsasalita sa video');
         mark(node.id, 'now', 'Ginagawa…');
         if (['broll', 'sfx'].includes(node.type)) return deskWork(node, bench, signal);
-        if (node.type === 'ads') return writeAds(node, bench, signal);
+        if (WRITES.includes(node.type)) return writeFor(node, bench, signal);
+        if (['colour', 'fit'].includes(node.type)) return quickEdit(node, bench);
         const looked = node.type === 'export' && graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node) && await lookOver(bench, silent, (say) => showWork(node.id, say));
         let out;
         try { out = await (node.type === 'revise' ? patient(node, signal, () => { bench.fresh(); return bench.revise(node.values); }, (ms) => { bench.fresh(); const end = Date.now() + ms; return bench.until(() => Date.now() > end); }) : node.type === 'thumb' && node.values.how !== 'frame' ? coverOf(node, bench, signal) : bench[node.type](node.values)); } catch (error) {

@@ -119,6 +119,7 @@ const edits = [
   } },
 ];
 
+export const fitTo = (ed, seconds) => edits.find((t) => t.id === 'fit').run({ ed }, seconds).text; // for the nodes
 const paint = (ctx, id) => { drawPro(ctx, id, 1.3); };
 // setting and voiceTools come from the other files of the kit.
 export const kitPro = (setting, voiceTools) => [

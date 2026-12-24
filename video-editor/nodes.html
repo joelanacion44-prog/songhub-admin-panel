@@ -10,6 +10,7 @@
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="nodes.css">
 </head>
 <body class="nodes">
   <header>
@@ -92,7 +93,8 @@
       </form>
     </dialog>
     <dialog id="addDialog" aria-labelledby="addTitle">
-      <h2 id="addTitle">Magdagdag ng node</h2>
+      <h2 id="addTitle" tabindex="-1" autofocus>Magdagdag ng node</h2>
+      <label class="find">Hanapin <input id="kindFind" type="search" autocomplete="off" placeholder="Hal. SEO, boses, YouTube"></label>
       <div id="kinds"></div>
       <form method="dialog"><button>Isara</button></form>
     </dialog>

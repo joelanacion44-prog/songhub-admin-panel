@@ -53,7 +53,7 @@ export async function makeNodes(folder, files, onStep, brand = null) { // brand:
       const text = (blob) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(';base64,') + 8)); r.readAsDataURL(blob); });
       const kept = await (await import('./store.js')).read('nodes');
       const all = Object.values(kept);
-      return { exports: Object.keys(kept).filter((id) => kept[id].video), held: Object.keys(kept).filter((id) => kept[id].held), videos: await Promise.all(all.filter((r) => r.video).map((r) => text(r.video))), picture: await Promise.all(all.filter((r) => r.picture).slice(0, 1).map((r) => text(r.picture))), posts: all.filter((r) => r.post).map((r) => r.post) };
+      return { exports: Object.keys(kept).filter((id) => kept[id].video), held: Object.keys(kept).filter((id) => kept[id].held), videos: await Promise.all(all.filter((r) => r.video).map((r) => text(r.video))), picture: await Promise.all(all.filter((r) => r.picture).slice(0, 1).map((r) => text(r.picture))), posts: all.filter((r) => r.post).map((r) => r.post), description: all.find((r) => r.words && !r.words.platform)?.words.text || '', more: all.filter((r) => r.parts && !(r.words && !r.words.platform)).flatMap((r) => r.parts.map((p) => `${p.title}\n${p.text}`)) };
     });
     if (!made.videos.length) throw new Error('Walang nagawang video.');
     for (const [i, video] of made.videos.slice(0, 3).entries()) {
@@ -63,6 +63,12 @@ export async function makeNodes(folder, files, onStep, brand = null) { // brand:
       execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', join(out, i ? `video-${i + 1}.mp4` : 'video.mp4')]);
     }
     if (made.picture.length) await writeFile(join(out, 'thumbnail.jpg'), Buffer.from(made.picture[0], 'base64'));
+    // The description of its own bot goes in the place of the short one. What the other bots wrote comes after it; the site posts only the first three blocks.
+    if (made.posts.length === 1 && made.description) {
+      const [title, ...rest] = made.posts[0].trim().split(/\n\s*\n/);
+      made.posts[0] = [title, made.description.trim().replace(/\n\s*\n/g, '\n'), rest.findLast((b) => b.trim().startsWith('#')) || ''].filter(Boolean).join('\n\n');
+      if (made.more.length) made.posts[0] += `\n\n${made.more.join('\n\n')}`;
+    }
     if (made.posts.length) await writeFile(join(out, 'post.txt'), `${made.posts.join('\n\n')}\n`);
     return { exports: made.exports, held: made.held }; // the nodes of the videos, in the same order, and the checks that were not passed
   } finally {
