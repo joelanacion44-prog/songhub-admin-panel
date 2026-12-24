@@ -18,7 +18,7 @@ export function readAuto(given) {
   if (!graph || !/^[a-z0-9]{8}$/.test(a.id)) return null;
   return {
     id: a.id, name: line(a.name, 60) || 'Automation', on: a.on === true, days: numbers(a.days, 7), hours: numbers(a.hours, 24).slice(0, 4),
-    topics: (Array.isArray(a.topics) ? a.topics : []).map((t) => line(t, 400)).filter(Boolean).slice(0, 50), again: a.again === true,
+    topics: (Array.isArray(a.topics) ? a.topics : []).map((t) => line(t, 400)).filter(Boolean).slice(0, 50), again: a.again === true, refill: a.refill === true, niche: line(a.niche, 200),
     at: Math.max(0, Math.floor(Number(a.at)) || 0), last: Number(a.last) || 0, made: Math.max(0, Math.floor(Number(a.made)) || 0), lastTopic: line(a.lastTopic, 120), note: line(a.note, 200), graph,
   };
 }
@@ -29,7 +29,7 @@ export function autoProblem(auto) {
   if (!auto.days.length || !auto.hours.length) return 'Pumili ng araw at oras.';
   if (has('files')) return 'Hindi puwede ang Video ko sa automation, dahil walang pipili ng video. Gamitin ang Ideya o Trend research.';
   if (!has('idea') && !has('trend')) return 'Kailangan ng Ideya o Trend research sa simula.';
-  if (has('idea') && !auto.topics.length) return 'Maglagay ng kahit isang paksa.';
+  if (has('idea') && !auto.topics.length && !auto.refill) return 'Maglagay ng kahit isang paksa.';
   if (has('myvoice') || ready.some((n) => n.type === 'voice' && n.values.who === 'ako')) return 'Hindi ka makakapag-record sa automation. Pumili ng boses ng AI, o alisin ang node ng boses.';
   if (!has('export')) return 'Kailangan ng Export para may lumabas na video.';
   return '';
@@ -60,21 +60,26 @@ export async function nextOfAuto(request, auto) {
   const ready = graph.nodes.filter((n) => isReady(graph, n));
   const trend = ready.find((n) => n.type === 'trend');
   let topic = '';
-  let { at } = auto;
+  let { at, topics } = auto;
   if (trend) {
     const { ideas, error } = await trends(request, trend.values);
     if (!ideas) { const note = (await error.json()).error; return { note, auto: { ...auto, note } }; }
     topic = (ideas.find((i) => i.topic.slice(0, 120) !== auto.lastTopic) || ideas[0]).topic;
     for (const n of ready) if (n.type === 'trend') Object.assign(n, { type: 'idea', values: { topic: topic.slice(0, 500) } }); // the cloud gets the idea, not the question
   } else {
-    if (at >= auto.topics.length) {
+    if (at >= topics.length && auto.refill) { // the Research bot brings new ones
+      const { ideas, error } = await trends(request, { niche: auto.niche, used: topics });
+      if (!ideas) { const note = (await error.json()).error; return { note, auto: { ...auto, note } }; }
+      topics = [...topics, ...ideas.map((i) => i.topic.slice(0, 400))].slice(-50);
+      at = topics.length - ideas.length;
+    } else if (at >= topics.length) {
       if (!auto.again) { const note = 'Ubos na ang mga paksa. Magdagdag ng bago.'; return { note, auto: { ...auto, note } }; }
       at = 0;
     }
-    topic = auto.topics[at];
+    topic = topics[at];
     at += 1;
     for (const n of ready) if (n.type === 'idea') n.values.topic = topic;
   }
-  return { topic, graph, auto: { ...auto, at, last: Date.now(), made: auto.made + 1, lastTopic: topic.slice(0, 120), note: '' } };
+  return { topic, graph, auto: { ...auto, topics, at, last: Date.now(), made: auto.made + 1, lastTopic: topic.slice(0, 120), note: '' } };
 }
 export const shown = (auto) => ({ ...auto, next: nextRun(auto), alone: auto.graph.nodes.filter((n) => TYPES[n.type].posts && n.values.when === 'now').map((n) => TYPES[n.type].name) });

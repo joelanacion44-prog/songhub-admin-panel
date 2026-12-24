@@ -11,6 +11,7 @@ import { connectorKey, mcp } from './_mcp.js';
 import { oauth, oauthPart } from './_oauth.js';
 import { autoProblem, isDueNow, loadAutos, MOST as MOST_AUTOS, nextOfAuto, readAuto, saveAutos, shown } from './_auto.js';
 import { ask } from './_gateway.js';
+import { DUTIES, goRound, loadOffice, nextRound, officeIsDue, readOffice, saveOffice } from './_office.js';
 import { dropLocks, guardActions, guardIsOn, HARD, note, OPEN, unproven } from './_guard.js';
 import { forgetBrand, giveBrand, keepBrand } from './_brand.js';
 import { checkup } from './_checkup.js';
@@ -133,6 +134,19 @@ async function autoJobs(request) {
     if (next.graph) { await queue(next.topic, next.graph); room -= 1; }
   }
 }
+// The daily round of the bots of the office.
+async function officeRound(request, now = false) {
+  const office = await loadOffice();
+  if (!now && !officeIsDue(office)) return office;
+  if (!now) await saveOffice({ ...office, last: Date.now() }); // first, so that two workers never do it twice
+  const all = await jobs();
+  const next = await goRound(request, office, { jobs: all, autos: await loadAutos(), waiting, checks: () => checkup({ jobs: all, waiting }) });
+  const kept = { ...next, last: now ? office.last : next.last }; // its own time stays when the owner asks for one now
+  await saveOffice(kept);
+  return kept;
+}
+// What the page of the office shows. safe: the numbers of the accounts are only for who has passed the second step.
+const officeShown = (office, safe) => ({ ...office, next: nextRound(office), reports: office.reports.filter((r) => safe || r.bot !== 'analysis') });
 async function queue(topic, graph) {
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-nodes`;
   await put(`job/${id}/in/${slug(topic)}${GRAPH}`, JSON.stringify({ graph, results: {} }), { access: 'private', contentType: 'application/json', ttlDays: DAYS });
@@ -226,6 +240,7 @@ const actions = {
   async take(_, request) {
     await pilotJob(request).catch((error) => console.error('Auto pilot', error));
     await autoJobs(request).catch((error) => console.error('Automation', error));
+    await officeRound(request).catch((error) => console.error('Office round', error));
     for (const job of (await jobs()).filter(waiting)) {
       if (Date.now() - Math.max(0, ...job.tries) < HOUR) continue;
       if (job.tries.length >= 3) { await mark(job.id, 'failed-hindi-natuloy'); continue; }
@@ -317,6 +332,19 @@ Object.assign(actions, {
     await queue(next.topic, next.graph);
     return Response.json({ topic: next.topic, list: list.map(shown) }, PRIVATE);
   },
+  office: async (_, request) => {
+    const [office, autos] = await Promise.all([loadOffice(), loadAutos()]);
+    return Response.json({ office: officeShown(office, !await unproven(request)), autos: autos.map(shown) }, PRIVATE);
+  },
+  async officeSave({ office }) {
+    const old = await loadOffice();
+    const next = readOffice({ ...office, last: old.last, reports: old.reports });
+    if (next.on && !DUTIES.some((id) => next.duties[id])) return fail(400, 'Pumili ng kahit isang bot.');
+    if (next.on && !old.on) next.last = Date.now(); // the first round is at its next hour
+    await saveOffice(next);
+    return Response.json({ office: officeShown(next, true) }, PRIVATE);
+  },
+  officeNow: async (_, request) => Response.json({ office: officeShown(await officeRound(request, true), true) }, PRIVATE),
   pilotNow: async (_, request) => {
     const { topic, note } = await pilotJob(request, true);
     return topic ? Response.json({ topic }) : fail(409, note || 'Hindi nakagawa ng bagong video. Subukan ulit.');

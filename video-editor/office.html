@@ -38,6 +38,7 @@
   <main>
     <nav class="deck" aria-label="Mga gamit ng opisina">
       <button id="officeRun" class="primary" type="button">Run bot office</button>
+      <button id="toAuto" type="button">Automation</button>
       <button id="toUpload" type="button">Mag-upload</button>
       <button id="openGen" type="button">Gumawa ng AI video</button>
       <button id="toChat" type="button" aria-controls="side">Bot chat</button>
@@ -46,6 +47,7 @@
       <button id="toHand" type="button">Ipasa kay Claude</button>
       <a class="button" id="toNodes" href="nodes.html">Auto post</a>
     </nav>
+    <button id="autoLine" type="button" hidden></button>
     <div id="runBar" hidden>
       <p id="runSay" role="status"></p>
       <button id="handOpen" class="primary" type="button">Tingnan at ipasa</button>
@@ -69,7 +71,7 @@
           </div>
           <ol id="groupTalk" aria-label="Usapan ng buong opisina" aria-live="polite"></ol>
           <div class="group-write">
-            <div class="orders" role="group" aria-label="Mabilis na utos"><button type="button" data-say="Gumawa ng video tungkol sa ">Gumawa ng video</button><button type="button">Magtrabaho na kayo</button><button type="button">Maghabulan kayo</button><button type="button">Sumayaw kayo</button><button type="button">Magkuwentuhan kayo</button><button type="button">Itigil muna</button><button type="button">Maglaro muna kayo</button></div>
+            <div class="orders" role="group" aria-label="Mabilis na utos"><button type="button" data-say="Gumawa ng video tungkol sa ">Gumawa ng video</button><button type="button" data-say="Gumawa araw-araw ng video tungkol sa ">Gumawa araw-araw</button><button type="button">Magtrabaho na kayo</button><button type="button">Maghabulan kayo</button><button type="button">Sumayaw kayo</button><button type="button">Magkuwentuhan kayo</button><button type="button">Itigil muna</button><button type="button">Maglaro muna kayo</button></div>
             <p id="groupStatus" role="status"></p>
             <p id="groupFileRow" hidden><span id="groupFileName"></span><button id="groupFileOff" class="quiet" type="button">Alisin</button></p>
             <label for="groupInput" class="unseen">Mensahe sa mga bot</label>
@@ -259,6 +261,22 @@
       <p class="hint">Paalala ang schedule: ikaw pa rin ang pipindot ng Post. Nasa browser na ito lang naka-save ang listahan, kaya ilagay din sa calendar para tumunog ang phone mo.</p>
       </div>
     </div>
+    </dialog>
+    <dialog id="autoDialog" class="sheet" aria-labelledby="autoTitle">
+      <form method="dialog"><button class="quiet shut">Isara</button></form>
+      <h2 id="autoTitle">Awtomatikong opisina</h2>
+      <label class="check big"><input id="officeOn" type="checkbox"> <span><strong>Magtrabaho araw-araw nang kusa</strong><small>Sa cloud ito gagawin, kaya puwedeng patay ang phone at PC</small></span></label>
+      <div class="pair"><label>Anong oras? <select id="dutyHour"></select></label><label>Tungkol saan ang page mo? <input id="dutyNiche" type="text" maxlength="200" autocomplete="off" placeholder="Hal. tipid tips para sa nanay"></label></div>
+      <div id="dutyList" role="group" aria-label="Mga bot na mag-uulat"></div>
+      <button id="dutyNow" type="button">Paikutin sila ngayon</button>
+      <p id="autoSay" role="status"></p>
+      <h3>Mga automation ng Nodes</h3>
+      <p id="autoNone" class="hint">Wala pa. Gumawa sa Nodes, o isulat sa Bot chat: "Gumawa araw-araw ng video tungkol sa pag-iipon tuwing 7 PM".</p>
+      <ul id="autoList"></ul>
+      <a class="button" href="nodes.html#auto">Gumawa ng automation sa Nodes</a>
+      <h3>Mga ulat ng bot</h3>
+      <p id="reportNone" class="hint">Wala pang ulat.</p>
+      <ol id="reports"></ol>
     </dialog>
     <dialog id="handDialog" class="sheet" aria-labelledby="handName">
       <button class="quiet shut" type="button">Isara</button>

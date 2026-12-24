@@ -35,6 +35,23 @@ export function orderIn(text) {
   if (words <= 9 && STATUS.test(t)) return { kind: 'status' };
   return null;
 }
+// An automation in words: "gumawa araw-araw ng video tungkol sa pag-iipon tuwing 7 pm". Returns null, { off: true } or { topic, days, hour, trend }.
+const DAY_NAMES = [/\blinggo\b/, /\blunes\b/, /\bmartes\b/, /\bmiyerkules\b/, /\bhuwebes\b/, /\bbiyernes\b/, /\bsabado\b/];
+const AGAIN = /\b(araw[ -]?araw|gabi[ -]?gabi|umaga[ -]?umaga|(bawat|kada|tuwing|every) (araw|gabi|umaga|hapon|tanghali|linggo|lunes|martes|miyerkules|huwebes|biyernes|sabado|day|night)|everyday|daily|automation|i-?automate|automatic\w*)\b/;
+export function autoIn(text) {
+  const t = plain(text);
+  if (!AGAIN.test(t.replace(/\baraw[ -]araw na (?!video|gawa|gumawa)/g, ' '))) return null; // "ang araw-araw na buhay" is a subject
+  if (/\b(itigil|patayin|i-?off|ihinto|stop|turn off)\b/.test(t)) return { off: true };
+  if (/^\W*(ano|paano|bakit|kailan|ilan|may|what|how|when)\b/.test(t) || !/\b(video|videos|vid|reels?|shorts?|animation)\b/.test(t)) return null;
+  const [, h, half] = t.match(/\b(?:alas ?|ng |at |tuwing |sa )?(\d{1,2})(?::\d\d)? ?(am|pm|a\.m|p\.m|ng umaga|ng hapon|ng gabi|ng tanghali|umaga|hapon|gabi)\b/) || [];
+  const late = /p|hapon|gabi/.test(half || '');
+  const hour = h ? (Number(h) % 12) + (late || (half?.includes('tanghali')) ? 12 : 0) : /\bumaga\b/.test(t) ? 8 : /\btanghali\b/.test(t) ? 12 : /\bhapon\b/.test(t) ? 15 : 18;
+  const named = /\b(bawat|kada|tuwing|every)\b/.test(t) ? DAY_NAMES.flatMap((test, i) => (test.test(t) ? [i] : [])) : [];
+  // The time and the days are not what the video is about.
+  const about = topicOf(text.replace(/[,.]?\s*\b(tuwing|bawat|kada|every|alas|sa|ng|at)?\s*\d{1,2}(:\d\d)?\s*(am|pm|ng umaga|ng hapon|ng gabi|ng tanghali)\b/gi, ' ').replace(/[,.]?\s*\b(tuwing|bawat|kada|every)\s+(araw|gabi|umaga|hapon|tanghali|linggo|lunes|martes|miyerkules|huwebes|biyernes|sabado|day|night)(\s*(,|at)\s*(linggo|lunes|martes|miyerkules|huwebes|biyernes|sabado))*\b/gi, ' ').replace(/\b(araw[ -]?araw|gabi[ -]?gabi|everyday|daily|automatic\w*|i-?automate|automation)\b/gi, ' '));
+  const trend = !about || /\b(uso|trend\w*)\b/i.test(about);
+  return { topic: trend ? '' : about, trend, days: named.length ? named : [0, 1, 2, 3, 4, 5, 6], hour: hour % 24 };
+}
 // What a video is about: "gumawa ka ng video tungkol sa pag-iipon" -> "pag-iipon". Empty when it is not said.
 export function topicOf(text) {
   const all = text.replace(/\s+/g, ' ').trim();

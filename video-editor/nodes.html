@@ -80,13 +80,13 @@
         <label>Pangalan <input id="autoName" type="text" maxlength="60" autocomplete="off" placeholder="Hal. Tips tuwing gabi"></label>
         <fieldset><legend>Anong araw?</legend><div id="autoDays"></div></fieldset>
         <div class="pair"><label>Anong oras? <select id="autoHour"></select></label><label>Ilang video sa isang araw? <select id="autoTimes"><option value="1">1</option><option value="2">2, may pagitang 4 na oras</option><option value="3">3, may pagitang 4 na oras</option></select></label></div>
-        <div id="autoIdeas"><label>Mga paksa, isa bawat linya <textarea id="autoTopics" rows="5" placeholder="Paano mag-ipon kahit maliit ang kita&#10;Tatlong paraan para bumaba ang bayad sa kuryente"></textarea></label><label class="check"><input id="autoAgain" type="checkbox"> Umulit sa simula kapag naubos ang mga paksa</label></div>
+        <div id="autoIdeas"><label>Mga paksa, isa bawat linya <textarea id="autoTopics" rows="5" placeholder="Paano mag-ipon kahit maliit ang kita&#10;Tatlong paraan para bumaba ang bayad sa kuryente"></textarea></label><label>Kapag naubos ang mga paksa <select id="autoEmpty"><option value="ai">Research bot ang magdadagdag ng bago</option><option value="again">Umulit sa simula</option><option value="">Tumigil</option></select></label></div>
         <p id="autoTrend" class="hint" hidden>Ang AI ang hahanap ng uso para sa bawat video.</p>
         <p id="autoPosts" class="hint"></p>
         <div class="actions"><button id="autoSave" class="primary" type="submit">I-on ang automation</button><button id="autoFresh" type="button" hidden>Gawing bagong automation</button></div>
       </form>
       <p id="autoSay" role="status"></p>
-      <form method="dialog"><button>Isara</button></form>
+      <form method="dialog" class="actions"><a class="button" href="office.html#auto">Tingnan sa Bot office</a><button>Isara</button></form>
     </dialog>
     <dialog id="cloudDialog" aria-labelledby="cloudTitle">
       <form method="dialog">

@@ -10,6 +10,7 @@ import { secondsFor } from './generator.js';
 import { robot } from './crew.js';
 import { bareOf } from './kit-panel.js';
 import { fitTo } from './kit-pro.js';
+import { createAutoList, hourName, newAutoId, nextAuto, whenName } from './auto-list.js';
 import { BOT_OF, createTeller } from './live.js';
 import { postFor } from './seo.js';
 import { COLOURS } from './writers.js';
@@ -1547,41 +1548,21 @@ async function sendCloud() {
 /* ---------- automation: the cloud makes this graph again and again ---------- */
 
 const DAYS = ['Linggo', 'Lunes', 'Martes', 'Miyerkules', 'Huwebes', 'Biyernes', 'Sabado'];
-const hourName = (h) => new Date(2026, 0, 1, h).toLocaleTimeString('fil-PH', { hour: 'numeric' });
-const whenName = (t) => new Date(t).toLocaleString('fil-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' });
 let autos = null; // as the server knows them
 let autoNow = null; // the one that is being changed: { id, name, days, hours, topics, again, on, graph }
 const autoSay = (text, bad = false) => { $('autoSay').textContent = text; $('autoSay').classList.toggle('bad', bad); };
-function showAutoChip() {
-  const next = (autos || []).filter((a) => a.on && a.next).sort((a, b) => a.next - b.next)[0];
+const autoList = createAutoList({
+  home: $('autoList'), ask: (values) => askBox(values), say: (text, bad) => autoSay(text, bad),
+  changed(list, dropped) { autos = list; if (dropped && autoNow?.id === dropped) { autoNow = null; fillAuto(); } showAutos(); },
+  open(a) { if (!mayReplace()) return; remember(); startOver(readGraph(a.graph)); autoNow = a; fillAuto(); autoSay('Nasa board na ang mga node nito. I-save ulit pagkatapos mong baguhin.'); },
+});
+const autoWork = autoList.during;
+function showAutos() {
+  const next = nextAuto(autos);
   $('autoChip').hidden = !next;
   if (next) $('autoChip').textContent = `Automation: ${next.name}, sa ${whenName(next.next)}`;
-}
-function showAutos() {
-  showAutoChip();
-  $('autoList').replaceChildren(...(autos || []).map((a) => {
-    const li = make('li');
-    const words = make('div');
-    words.append(make('strong', a.name), make('small', a.note || (a.on ? `Susunod: ${whenName(a.next)}` : 'Naka-off')), make('small', `${a.made} na ang nagawa${a.lastTopic ? `. Huli: ${a.lastTopic}` : ''}`));
-    if (a.note) words.children[1].className = 'bad';
-    const press = (text, run) => { const b = Object.assign(make('button', text), { type: 'button' }); b.addEventListener('click', () => autoWork(b, run)); return b; };
-    const keys = make('div', '', 'actions');
-    keys.append(
-      press('Gumawa ngayon', async () => { const { topic, list } = await askBox({ action: 'autoNow', id: a.id }); autos = list; showAutos(); autoSay(`Nasa pila na: ${topic}. Lalabas ito sa 24/7 page.`); }),
-      press(a.on ? 'I-off' : 'I-on', async () => { autos = (await askBox({ action: 'autoSave', auto: { ...a, on: !a.on } })).list; showAutos(); autoSay(a.on ? 'Naka-off na.' : 'Naka-on na.'); }),
-      press('Buksan', async () => { if (!mayReplace()) return; remember(); startOver(readGraph(a.graph)); autoNow = a; fillAuto(); autoSay('Nasa board na ang mga node nito. I-save ulit pagkatapos mong baguhin.'); }),
-      press('Burahin', async () => { if (!confirm(`Burahin ang automation na "${a.name}"?`)) return; autos = (await askBox({ action: 'autoDrop', id: a.id })).list; if (autoNow?.id === a.id) autoNow = null; showAutos(); fillAuto(); autoSay('Nabura na.'); }),
-    );
-    li.append(words, keys);
-    return li;
-  }));
+  autoList.show(autos);
   $('autoMine').hidden = !autos?.length;
-}
-async function autoWork(button, run) {
-  button.disabled = true;
-  autoSay('Sandali lang…');
-  try { await run(); } catch (error) { autoSay(error.message, true); }
-  button.disabled = false;
 }
 const startsWith = (type) => graph.nodes.some((n) => n.type === type && isReady(graph, n) && childrenOf(graph, n.id).length);
 function fillAuto() {
@@ -1592,7 +1573,7 @@ function fillAuto() {
   $('autoHour').value = String(now.hours[0] ?? 18);
   $('autoTimes').value = String(now.hours.length || 1);
   $('autoTopics').value = now.topics.join('\n');
-  $('autoAgain').checked = now.again;
+  $('autoEmpty').value = now.refill ? 'ai' : now.again ? 'again' : '';
   $('autoIdeas').hidden = !startsWith('idea');
   $('autoTrend').hidden = !startsWith('trend');
   $('autoSave').textContent = autoNow ? 'I-save ang pagbabago' : 'I-on ang automation';
@@ -1617,6 +1598,23 @@ $('auto').addEventListener('click', async () => {
   $('autoDialog').showModal();
   if (!autos) { autoSay('Kinukuha ang mga automation…'); await loadAutoList(true).then(() => autoSay(''), (error) => autoSay(error.message, true)); }
 });
+// A link from the office: #auto opens the window, #auto=<id> also puts the nodes of that one on the board.
+async function autoFromLink() {
+  const [, id] = location.hash.match(/^#auto(?:=([a-z0-9]{8}))?$/) || [null];
+  if (!location.hash.startsWith('#auto') || stop) return;
+  history.replaceState(null, '', location.pathname);
+  fillAuto();
+  if (!await passwordReady()) return;
+  $('autoDialog').showModal();
+  await loadAutoList(true).catch((error) => autoSay(error.message, true));
+  const found = id && autos?.find((a) => a.id === id);
+  if (!found || !mayReplace()) return;
+  remember();
+  startOver(readGraph(found.graph));
+  autoNow = found;
+  fillAuto();
+  autoSay('Nasa board na ang mga node nito. I-save ulit pagkatapos mong baguhin.');
+}
 $('autoChip').addEventListener('click', () => $('auto').click());
 $('autoFresh').addEventListener('click', () => { autoNow = null; fillAuto(); autoSay('Bagong automation mula sa mga node na nasa board.'); });
 $('autoForm').addEventListener('submit', (e) => {
@@ -1625,17 +1623,18 @@ $('autoForm').addEventListener('submit', (e) => {
     const first = Number($('autoHour').value);
     const hours = Array.from({ length: Number($('autoTimes').value) }, (_, i) => (first + i * 4) % 24); // four hours apart
     const topics = $('autoTopics').value.split('\n').map((t) => t.trim()).filter(Boolean);
-    if (startsWith('idea') && !topics.length) throw new Error('Maglagay ng kahit isang paksa.');
+    const empty = $('autoEmpty').value;
+    if (startsWith('idea') && !topics.length && empty !== 'ai') throw new Error('Maglagay ng kahit isang paksa.');
     // The idea of the board is only the place where the topics go; the check of the graph wants a word there.
     const copy = structuredClone(graph);
-    for (const n of copy.nodes) if (n.type === 'idea' && !n.values.topic.trim()) n.values.topic = topics[0] || '';
+    for (const n of copy.nodes) if (n.type === 'idea' && !n.values.topic.trim()) n.values.topic = topics[0] || 'Paksa mula sa Research bot';
     const [wrong] = problems(copy);
     if (wrong) throw new Error(wrong.text);
     const own = copy.nodes.filter((n) => isReady(copy, n) && goesAlone(copy, n)).map((n) => TYPES[n.type].name);
     if (own.length && !confirm(`Kusang ipo-post ang bawat video ng automation na ito sa ${own.join(', ')}, nang hindi mo muna napapanood. Ituloy?`)) { autoSay('Hindi pa naka-on.'); return; }
     const auto = {
-      id: autoNow?.id || Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => 'abcdefghijklmnopqrstuvwxyz0123456789'[n % 36]).join(''), on: true,
-      name: $('autoName').value.trim() || topics[0]?.slice(0, 40) || 'Uso araw-araw', days: [...$('autoDays').querySelectorAll('input:checked')].map((b) => Number(b.value)), hours, topics, again: $('autoAgain').checked, graph: copy,
+      id: autoNow?.id || newAutoId(), on: true,
+      name: $('autoName').value.trim() || topics[0]?.slice(0, 40) || 'Uso araw-araw', days: [...$('autoDays').querySelectorAll('input:checked')].map((b) => Number(b.value)), hours, topics, again: empty === 'again', refill: empty === 'ai', niche: topics.join(', ').slice(0, 200), graph: copy,
     };
     autos = (await askBox({ action: 'autoSave', auto })).list;
     autoNow = autos.find((a) => a.id === auto.id);
@@ -1765,9 +1764,10 @@ async function takePlan() {
     await usePlan(plan);
   } catch (error) { status(error instanceof TypeError ? 'Hindi maabot ang server. I-check ang internet.' : error.message, true); }
 }
-addEventListener('hashchange', () => { takePlan(); takeChat(); });
+addEventListener('hashchange', () => { takePlan(); takeChat(); autoFromLink(); });
 await takePlan();
 await takeChat();
+autoFromLink();
 
 /* ---------- everything at once, from the page of the bots ---------- */
 

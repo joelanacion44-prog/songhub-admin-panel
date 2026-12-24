@@ -15,13 +15,14 @@ import { PLATFORMS, postFor } from './seo.js';
 import { askBox, CLAUDE_SAYS, handToClaude, openPublish } from './publish.js';
 import { askPicture } from './paid.js';
 import { addPost, calendarFile, calendarLink, fieldTime, isDone, loadPosts, savePosts, soon, timeOf } from './schedule.js';
+import { createAutoOffice } from './office-auto.js';
 import { createAll } from './runall.js';
 import { makeRoom } from './projects.js';
 import * as store from './store.js';
 import { editVideo, onBench, upload } from './studio.js';
 import { DOING, EDIT_ORDER, workOn } from './team.js';
 import { forget, ownerNotes, remember } from './owner-notes.js';
-import { aboutScenes, gameIn, orderIn, stepsIn, topicOf, wishesIn } from './orders.js';
+import { aboutScenes, autoIn, gameIn, orderIn, stepsIn, topicOf, wishesIn } from './orders.js';
 import { guess, loadArt } from './art.js';
 import { geminiKey } from './gemini.js';
 import { putVoice } from './voiceover.js';
@@ -108,7 +109,7 @@ function passwordReady() {
     dialog.returnValue = '';
     dialog.addEventListener('close', () => {
       const ok = dialog.returnValue === 'ok' && $('password').value !== '';
-      if (ok) sessionStorage.setItem(PASSWORD, $('password').value);
+      if (ok) { sessionStorage.setItem(PASSWORD, $('password').value); setTimeout(() => { auto?.load().catch((error) => console.warn(error)); }, 1500); }
       resolve(ok);
     }, { once: true });
     dialog.showModal();
@@ -402,6 +403,7 @@ const stay = (ids, on) => { const now = floor.duty(ids, on); try { localStorage.
 let wantsTopic = false; // the owner asked for a video and has not said yet what it is about
 // Coming to the desk, playing, stopping and starting need no AI and no password. Returns whether the message was such an order.
 function obeys(room, bot, ids, text) {
+  if (autoIn(text)) return false; // for the automation
   const game = gameIn(text);
   if (game) {
     room.add({ me: true, text });
@@ -527,6 +529,8 @@ async function myTurn() {
   }
 }
 async function answerChat(bot, text, file) {
+  const again = !file && autoIn(text);
+  if (again) { wantsTopic = false; return reply(await auto.order(again), { link: again.off ? undefined : ['nodes.html#auto', 'Tingnan sa Nodes'] }); }
   if (!file && !pictures.has(bot) && bot !== 'night') {
     const order = orderIn(text);
     if (order?.kind === 'make' && order.topic) return videoFrom(text);
@@ -569,7 +573,7 @@ async function answerChat(bot, text, file) {
 function factsOf(bot) {
   const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const past = logbook.all().filter((e) => e.bot === bot).slice(0, 3).map((e) => `${when(e.at)}: ${e.text}`);
-  return [`Today is ${today}.`, has ? `A video is open in the editor: ${project.clips.length} clips, ${project.captions?.length || 0} captions.` : 'No video is open.', result?.video ? 'A finished video is ready to download.' : 'There is no finished video yet.',
+  return [`Today is ${today}.`, auto.facts(), has ? `A video is open in the editor: ${project.clips.length} clips, ${project.captions?.length || 0} captions.` : 'No video is open.', result?.video ? 'A finished video is ready to download.' : 'There is no finished video yet.',
     atWork().size ? `Working now: ${[...atWork().keys()].map(nameOf).join(', ')}.` : 'Nobody is working now.', past.length ? `Last work of this bot: ${past.join('; ')}` : 'This bot has not worked yet.', 'The owner can send a video or a picture here with what to change.',
     ownerNotes().length ? `What the owner told before: ${ownerNotes().join(' ')}` : '', aboutVideo()].filter(Boolean).join(' ').slice(0, 3400);
 }
@@ -916,6 +920,7 @@ group.open(ALL);
 // Links in the chats that open something here.
 for (const [list, attachTo] of [['groupTalk', 'groupAttach'], ['deskTalk', 'deskAttach']]) $(list).addEventListener('click', (e) => {
   const to = e.target.closest('a')?.getAttribute('href');
+  if (to === '#auto') { e.preventDefault(); auto.open(); return; }
   if (to === '#attach' || to === '#pick') { e.preventDefault(); if (to === '#attach') $(attachTo).click(); else pickFiles(false); }
 });
 for (const button of document.querySelectorAll('.orders button')) button.addEventListener('click', () => {
@@ -979,6 +984,7 @@ $('groupRun').addEventListener('click', async () => {
   return undefined;
 });
 async function answerAll(text) {
+  if (autoIn(text)) return answerChat('manager', text, null);
   const order = orderIn(text);
   if (order?.kind === 'make' || (wantsTopic && !(/\bang video\b/i.test(text) && stepsIn(text).length))) return answerChat('gen', text, null);
   wantsTopic = false;
@@ -1410,6 +1416,7 @@ async function sendNight() {
   return problem;
 }
 let inbox = null; // of the bots that answer: { comment, dm, today, on }
+let auto = null; // made below, when the page knows the site
 function renderBots() {
   const posts = loadPosts();
   const waiting = posts.filter((p) => !isDone(p));
@@ -1425,7 +1432,7 @@ function renderBots() {
     schedule: waiting.length > 0 && `${waiting.length} naghihintay. Susunod: ${when(waiting[0].at)}`,
     posting: due > 0 && `${due} dapat nang i-post ngayon.`,
   };
-  const line = (...ids) => ids.map((id) => [id, BOTS[id].name, state[id] || (id === 'night' ? cloud : office.results[id] ? `Huling gawa: ${when(office.results[id].at)}` : BOTS[id].about || EDITOR_BOTS[id][1]), `#${id}`, id !== 'night' && id !== 'posting' && Boolean(state[id] || office.results[id]), id === 'posting' && due > 0]);
+  const line = (...ids) => ids.map((id) => [id, BOTS[id].name, state[id] || auto?.planOf(id) || (id === 'night' ? cloud : office.results[id] ? `Huling gawa: ${when(office.results[id].at)}` : BOTS[id].about || EDITOR_BOTS[id][1]), `#${id}`, id !== 'night' && id !== 'posting' && Boolean(state[id] || office.results[id]), id === 'posting' && due > 0]);
   crew = new Map(line(...Object.keys(WRITERS), ...EDITING, 'seo', 'schedule', 'posting', 'night').map((b) => [b[0], b]));
   $('toPosts').textContent = due ? `Schedule (${due})` : 'Schedule';
   $('toPosts').classList.toggle('due', due > 0);
@@ -1511,6 +1518,16 @@ render();
 // A post becomes due while the page is open.
 setInterval(() => { if (!document.hidden && !$('queue').contains(document.activeElement)) render(); }, 60000);
 
+// The daily round and the automations of the nodes, from the site.
+let cloudJobs = [];
+let reported = [];
+auto = createAutoOffice({
+  ask: (values) => askBox(values), ready: passwordReady,
+  tell(r) { if (!chatting?.room.all) group.add(ALL, { from: r.bot, text: r.text, at: r.at, bad: r.bad, link: ['#auto', 'Buksan ang mga ulat'] }); },
+  log(entries) { reported = entries; logbook.cloud([...cloudJobs, ...reported]); },
+  changed: () => renderBots(),
+});
+const loadAuto = () => (sessionStorage.getItem(PASSWORD) ? auto.load().catch((error) => console.warn(error)) : undefined);
 async function refreshNight() {
   if (!sessionStorage.getItem(PASSWORD)) return;
   inbox = await askBox({ action: 'replyCount' }).catch(() => inbox);
@@ -1520,16 +1537,19 @@ async function refreshNight() {
   const { step, nodes } = jobs.find((j) => j.status === 'working') || {};
   nightWorks = count('working') > 0 && (nodes ? 'Ginagawa ang Nodes mo sa cloud' : 'Nag-e-edit ng video sa cloud');
   if (!nodesHere) { nodeWork.clear(); if (step) nodeWork.set(BOT_OF[step], `${TYPES[step].name}, sa cloud`); }
-  logbook.cloud(jobs.map(({ id, sent, name, status: state, nodes: graph, step: at, note: why, posted = [], missed = [] }) => ({
+  cloudJobs = jobs.map(({ id, sent, name, status: state, nodes: graph, step: at, note: why, posted = [], missed = [] }) => ({
     id, bot: 'night', from: '24/7', at: sent, state: { working: 'now', waiting: 'wait', failed: 'bad' }[state] || 'done',
     text: [graph ? name.replaceAll('-', ' ') : name, state === 'working' && at && `Ginagawa: ${TYPES[at]?.name || 'Nodes'}`, why && (why === 'walang-boses' ? 'Walang narinig na nagsasalita' : 'Hindi natuloy ang edit'), posted.length && `Na-post sa ${posted.length} app`, missed.length && `Hindi na-post sa ${missed.length} app`].filter(Boolean).join('. '),
-  })));
+  }));
+  logbook.cloud([...cloudJobs, ...reported]);
   waitingNight = count('working', 'waiting') > 0;
   cloud = `${count('waiting', 'working')} nakapila, ${count('done')} tapos na.`;
   renderBots();
 }
 refreshNight();
 setInterval(() => { if ((waitingNight || inbox?.on) && !document.hidden) refreshNight(); }, 90000);
+loadAuto();
+setInterval(() => { if (!document.hidden) loadAuto(); }, 10 * 60000);
 
 /* ---------- the whole office at once, and then Claude ---------- */
 
@@ -1769,5 +1789,10 @@ function postsFromLink() {
   if (!$('postsDialog').open) $('postsDialog').showModal();
 }
 addEventListener('hashchange', postsFromLink);
+function autoFromLink() { if (location.hash !== '#auto') return; history.replaceState(null, '', location.pathname); auto.open(); }
+addEventListener('hashchange', autoFromLink);
+autoFromLink();
 postsFromLink();
 await runFromLink();
+// What was planned and not finished goes on by itself in an automatic office. Films that may cost money wait for the owner.
+if (auto.isOn() && !officeRun && !embedded && sessionStorage.getItem(PASSWORD) && !generator.left() && $('screenPlan').hidden && office.plan.some((s) => !s.done && !s.said)) { group.add(ALL, { from: 'manager', text: 'Itutuloy namin ang mga gawaing hindi pa tapos.' }); runOffice(); }
