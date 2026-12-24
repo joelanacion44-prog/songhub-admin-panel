@@ -77,7 +77,7 @@ function build(here) {
     const canvas = Object.assign(make('canvas'), { width: 160, height: 90 });
     const ctx = canvas.getContext('2d');
     if (slides) drawScene(ctx, slides[0][0], 1.4);
-    else { ctx.fillStyle = '#ff7d3f'; ctx.fillRect(0, 0, 160, 90); ctx.fillStyle = '#10161d'; ctx.beginPath(); ctx.moveTo(66, 27); ctx.lineTo(100, 45); ctx.lineTo(66, 63); ctx.fill(); }
+    else { ctx.fillStyle = '#ff7d3f'; ctx.fillRect(0, 0, 160, 90); ctx.fillStyle = '#160f26'; ctx.beginPath(); ctx.moveTo(66, 27); ctx.lineTo(100, 45); ctx.lineTo(66, 63); ctx.fill(); }
     if (slides?.[0][2][0]) { ctx.fillStyle = slides[0][2][0].color; ctx.font = '800 15px Archivo,sans-serif'; ctx.textAlign = 'center'; ctx.fillText(slides[0][2][0].text.split('\n')[0].slice(0, 18), 80, 50); }
     canvas.dataset.start = id;
     return card(canvas, words, about);

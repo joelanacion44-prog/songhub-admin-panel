@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#080b0f">
+  <meta name="theme-color" content="#0a0716">
   <title>Live editor | Eksena</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="logo-full.png">
@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="new-project.css">
   <link rel="stylesheet" href="flow.css">
   <link rel="stylesheet" href="link-style.css">
+  <link rel="stylesheet" href="live-ai.css">
 </head>
 <body class="live">
   <header>
@@ -105,6 +106,7 @@
         <button id="toMedia" type="button" role="tab">Media</button>
         <button id="toEdit" type="button" role="tab" hidden>Ayos</button>
         <button id="toOrder" type="button" role="tab" hidden>AI bot</button>
+        <button id="toSmart" type="button" role="tab" hidden>Direktor</button>
         <button id="toRevise" type="button" role="tab" hidden>Revise</button>
         <button id="toKit" type="button" role="tab" hidden>Gamit</button>
         <button id="toFlow" type="button" role="tab" hidden>Nodes</button>
@@ -193,6 +195,34 @@
           </details>
           <button id="again" data-in="order" type="button">Subukan ang ibang istilo</button>
         </div>
+        <section id="smart" data-in="smart" hidden aria-labelledby="smartTitle">
+          <div class="smart-card">
+            <h3 id="smartTitle">AI Direktor</h3>
+            <p>Papanoorin ng AI ang video mo, bibigyan ng marka, at sasabihin kung ano ang dapat ayusin. Isang pindot para gawin.</p>
+            <button id="smartGo" class="primary" type="button">Panoorin ang video ko</button>
+            <div id="smartResult" hidden>
+              <div id="smartMarks" aria-label="Mga marka, hanggang 10"></div>
+              <p id="smartGood"></p>
+              <ol id="smartTips"></ol>
+              <button id="smartAll" class="primary" type="button" hidden></button>
+              <div id="smartHook"><h4>Pamagat sa simula, pindutin para ilagay</h4><div id="smartHooks" class="ideas"></div></div>
+            </div>
+          </div>
+          <form id="smartFind" class="smart-card">
+            <h3>Hanapin ang eksena</h3>
+            <p>Ilarawan ang hinahanap. Titingnan ng AI ang mismong larawan, hindi ang sinasabi.</p>
+            <div class="smart-row"><label>Hinahanap <input id="smartWords" type="text" maxlength="160" autocomplete="off" placeholder="Hal. nakangiti, may aso, pagkain sa mesa"></label><button type="submit">Hanapin</button></div>
+            <p id="smartSaw" role="status"></p>
+            <ul id="smartFound"></ul>
+            <div id="smartCuts" class="actions" hidden><button id="smartKeep" class="primary" type="button">Ito lang ang itira</button><button id="smartDrop" type="button">Alisin ang mga ito</button></div>
+          </form>
+          <div id="smartBest" class="smart-card">
+            <h3>Pinakamagandang bahagi</h3>
+            <p>Paiikliin ang video sa pinakamalakas na bahagi, ayon sa galaw, linaw at tunog. Kung may captions, hindi mapuputol ang pangungusap. Hindi gumagamit ng libreng AI.</p>
+            <div class="actions"><button type="button" value="15">15 segundo</button><button type="button" value="30">30 segundo</button><button type="button" value="60">60 segundo</button></div>
+          </div>
+          <button id="smartBack" type="button" hidden>Ibalik ang dati</button>
+        </section>
         <section id="reviseBox" data-in="revise" hidden aria-labelledby="reviseTitle">
           <h3 id="reviseTitle">Revise video</h3>
           <form id="reviseForm">

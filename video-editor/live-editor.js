@@ -47,6 +47,7 @@ import { createFlows } from './live-flow.js';
 import { dressNew, openNew, takeNew } from './new-project.js';
 import { openRvs } from './rvs.js';
 import { obey as doOrder } from './flow-run.js';
+import { createSmart } from './live-ai.js';
 import { createRevise } from './live-revise.js';
 import { createLinkStyle } from './link-style.js';
 import { fitting } from './style-fit.js';
@@ -190,12 +191,15 @@ setInterval(() => {
 renderRecipes();
 
 // The AI only looks at six small pictures, and only with the password; everything else is measured on this device.
-async function readWords(image) {
+async function askEyes(body, signal) {
   const given = sessionStorage.getItem(PASSWORD);
-  const response = await fetch('/api/pick', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(given) }, body: JSON.stringify({ ask: 'words', image }), signal: AbortSignal.timeout(30000) });
+  const response = await fetch('/api/pick', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(given) }, body: JSON.stringify(body), signal: AbortSignal.any([AbortSignal.timeout(45000), ...(signal ? [signal] : [])]) })
+    .catch((error) => { throw error.name === 'AbortError' ? error : new Error(error.name === 'TimeoutError' ? 'Matagal sumagot ang AI. Subukan ulit.' : 'Hindi maabot ang server. I-check ang internet.'); });
+  if (response.status === 401) sessionStorage.removeItem(PASSWORD);
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Hindi sumagot ang AI.');
   return response.json();
 }
+const readWords = (image) => askEyes({ ask: 'words', image });
 const study = (file, onStep, signal) => studyVideo(file, onStep, signal, sessionStorage.getItem(PASSWORD) ? readWords : null);
 const LETTERS = { in: '+', out: '−', left: '←', right: '→', up: '↑', down: '↓', shake: '≈', punch: '!' };
 function showShots(home, { shots }, thumbs = []) { // as wide as they are long
@@ -701,7 +705,7 @@ async function letThemWork() {
   yours();
   return problem;
 }
-const AFTER = ['cutLeft', 'cutRight', 'rvs', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'reviseBox', 'toRevise', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'flow', 'toFlow', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
+const AFTER = ['cutLeft', 'cutRight', 'rvs', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'smart', 'toSmart', 'reviseBox', 'toRevise', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'flow', 'toFlow', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
 function yours() { // the project is in the hands of the owner
   running = null;
   ed.live = true;
@@ -1352,6 +1356,10 @@ function snapshot() {
 createRevise({
   editor: () => ed, ready: () => passwordReady(), work: busily, snapshot, tell: say, signal: () => running, refresh: () => { showLog(); renderTimeline(); },
   obey: (text) => doOrder(ed, text, { desk, study, render: bare, tell: say, signal: running.signal }),
+});
+createSmart({
+  editor: () => ed, clock, work: busily, tell: say, snapshot, signal: () => running, bare, ready: () => passwordReady(), ask: askEyes,
+  more: () => ({ desk, study, render: bare, tell: say }), changed: () => { showLog(); renderTimeline(); },
 });
 const styles = createStyles({
   link: linkTools,
