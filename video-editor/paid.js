@@ -40,11 +40,11 @@ export function pictureHeaders() {
 export const countPicture = (response) => { if (response.headers.get('x-cost') === 'image') count('image'); };
 
 // One picture as a blob.
-export async function askPicture(prompt, shape, { style = 'photo', signal, password = sessionStorage.getItem('editor-password') || '' } = {}) {
-  const pay = pictureHeaders();
+export async function askPicture(prompt, shape, { style = 'photo', free = false, signal, password = sessionStorage.getItem('editor-password') || '' } = {}) {
+  const pay = free ? {} : pictureHeaders(); // free: only the pictures that cost nothing
   let response;
   try {
-    response = await fetch('/api/picture', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(password), ...pay }, body: JSON.stringify({ prompt, style, shape }) });
+    response = await fetch('/api/picture', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(password), ...pay }, body: JSON.stringify({ prompt, style, shape, ...(free && { free }) }) });
   } catch (error) {
     if (signal?.aborted) throw error;
     throw new Error('Hindi maabot ang server. I-check ang internet.');

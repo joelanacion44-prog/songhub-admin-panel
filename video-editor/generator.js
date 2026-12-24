@@ -14,8 +14,9 @@ import { choicesFor, needsGoogle, readLines, voiceReady } from './voices.js';
 // local: made on this device. direct: the site orders and downloads by itself. The others are opened with the order already copied.
 export const PLUGINS = {
   toon: { name: '2D animation ng bot', local: true },
-  tipid: { name: 'AI larawan', direct: true, paid: 'image', site: FAL_KEYS },
-  wan: { name: 'AI video', direct: true, paid: 'video', site: FAL_KEYS },
+  libre: { name: 'AI larawan', direct: true, free: true },
+  tipid: { name: 'fal.ai larawan', direct: true, paid: 'image', site: FAL_KEYS },
+  wan: { name: 'Wan 2.2 sa lahat', direct: true, paid: 'video', site: FAL_KEYS },
   agnes: { name: 'Agnes AI', direct: true, site: 'https://platform.agnes-ai.com' },
   flow: { name: 'Google Flow', site: 'https://labs.google/fx/tools/flow' },
   dreamina: { name: 'Dreamina', site: 'https://dreamina.capcut.com' },
@@ -27,6 +28,7 @@ export const PLUGINS = {
 const KEY = 'plugin-key-agnes'; // stays on this device
 const LOOK_AGAIN = 8000; // ms between questions about clips that are being made
 const REST = 40000; // ms before ordering again after the generator said it is busy
+const AI_WAIT = 8 * 60000; // the longest that one chosen scene is waited for
 const LONG = 3; // so many refusals in a row, and the scenes are drawn on this device instead
 const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -72,6 +74,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     if (scene.video) return ['Handa na', 'yes'];
     if (scene.error) return [scene.error, 'no'];
     if (!direct()) return ['Wala pa', ''];
+    if (here() && scene.ai && drawing?.scene !== scene) return scene.job ? [`Ginagawa ng Wan 2.2, ${clock(Date.now() - (scene.sent || Date.now()))} na`, 'busy'] : ['Gagawin ng Wan 2.2', running ? 'busy' : ''];
     if (here()) return drawing?.scene === scene ? [drawing.part === null ? 'Ginagawa ng AI ang larawan…' : `${local() ? 'Iginuguhit' : 'Pinagagalaw'}, ${Math.round(drawing.part * 100)}%`, 'busy'] : [running ? 'Kasunod' : 'Hindi pa nagagawa', ''];
     if (!running) return [scene.job ? `Nasa ${maker()} na, hindi pa nakukuha` : 'Hindi pa naipapadala', ''];
     if (scene.job) return [`Ginagawa ng ${maker()}, ${clock(Date.now() - (scene.sent || Date.now()))} na`, 'busy'];
@@ -87,6 +90,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     if (!missing().length) return brief() ? 'Pindutin ang I-edit na, at ang mga bot na ang bahala.' : 'Kumpleto na ang mga eksena.';
     if (!running) return halt || 'Nakahinto. Pindutin ang button sa ibaba para ituloy.';
     if (speaking) return speaking;
+    if (chosen().length && chosen().length === missing().length) return 'Hinihintay ang AI video ng Wan 2.2. Iwanang bukas ang page.';
     if (local()) return 'Iginuguhit ng bot ang mga eksena sa device mo.';
     if (here()) return 'Gumagawa ng larawan ang AI, tapos pinagagalaw ng device mo.';
     if (missing().some((s) => s.job)) return 'Ginagawa na ang mga clip. Iwanang bukas ang page.';
@@ -111,8 +115,10 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
   const local = () => Boolean(PLUGINS[gen.plugin].local);
   const direct = () => local() || Boolean(PLUGINS[gen.plugin].direct); // works by itself
   const paid = () => PLUGINS[gen.plugin].paid;
-  const here = () => local() || paid() === 'image'; // the film itself is made on this device
-  const needsKey = () => Boolean(PLUGINS[gen.plugin].direct) && !key();
+  const here = () => local() || paid() === 'image' || Boolean(PLUGINS[gen.plugin].free); // the film itself is made on this device
+  const asksKey = (plugin) => Boolean(PLUGINS[plugin].direct && !PLUGINS[plugin].free);
+  const needsKey = () => asksKey(gen.plugin) && !key();
+  const chosen = () => (here() ? missing().filter((s) => s.ai) : []); // the scenes that Wan 2.2 makes
   const missing = () => gen.scenes.filter((s) => !s.video);
   const key = (plugin = gen.plugin) => (PLUGINS[plugin].paid ? falKey() : localStorage.getItem(KEY) || '');
   const setKey = (plugin, value) => { if (PLUGINS[plugin].paid) setFalKey(value); else if (value) localStorage.setItem(KEY, value); else localStorage.removeItem(KEY); };
@@ -120,30 +126,38 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
   const keyName = (plugin) => (PLUGINS[plugin].paid ? 'fal.ai' : PLUGINS[plugin].name);
   const noKey = (plugin) => `Ilagay muna ang API key ng ${keyName(plugin)}.`;
   // What the scenes without a clip will still cost.
-  const toPay = () => (paid() === 'image' ? new Set(missing().map((s) => s.like || s).filter((s) => !s.still)).size * PRICE.image
+  const toPay = () => chosen().filter((s) => !s.job).length * PRICE.video + (paid() === 'image' ? new Set(missing().filter((s) => !s.ai).map((s) => s.like || s).filter((s) => !s.still)).size * PRICE.image
     : paid() ? missing().filter((s) => !s.job).length * PRICE.video : 0);
 
-  for (const [id, { name, direct: auto, local: here }] of Object.entries(PLUGINS)) for (const list of ['genPlugin', 'shotsPlugin']) $(list).append(new Option(here ? `${name} (agad, libre)` : PLUGINS[id].paid ? `${name} (${dollars(costOf(PLUGINS[id].paid, 30))}/30s)` : auto ? `${name} (diretso)` : name, id));
+  for (const [id, { name, direct: auto, local: here }] of Object.entries(PLUGINS)) for (const list of ['genPlugin', 'shotsPlugin']) $(list).append(new Option(here ? `${name} (agad, libre)` : PLUGINS[id].free ? `${name} (libre)` : PLUGINS[id].paid ? `${name} (${dollars(costOf(PLUGINS[id].paid, 30))}/30s)` : auto ? `${name} (diretso)` : name, id));
+  // How many scenes of a new video Wan 2.2 will make.
+  const aiCount = (plugin) => (PLUGINS[plugin].local || PLUGINS[plugin].free || PLUGINS[plugin].paid === 'image' ? { first: 1, ends: 2 }[$('genAi').value] || 0 : 0);
   function showPlugin() {
     const plugin = $('genPlugin').value;
-    const { direct: auto, local: here, name, site, paid: kind } = PLUGINS[plugin];
+    const { direct: auto, local: here, name, site, paid: kind, free } = PLUGINS[plugin];
+    const mixes = here || free || kind === 'image';
+    const some = mixes ? aiCount(plugin) : 0;
+    const fal = some > 0 && !falKey(); // the key for the chosen scenes
     const seconds = Number($('genSeconds').value);
-    const cost = kind ? costOf(kind, seconds) : 0;
+    const cost = (kind ? costOf(kind, seconds) : 0) + some * PRICE.video;
     $('genStart').textContent = cost ? `Simulan (mga ${dollars(cost)})` : 'Simulan';
-    $('genKeyName').textContent = $('genKeyMaker').textContent = keyName(plugin);
-    $('genKeyPart').hidden = !auto || Boolean(key(plugin));
-    $('genKeyChange').hidden = !auto || !key(plugin);
+    $('genKeyName').textContent = $('genKeyMaker').textContent = fal ? 'fal.ai' : keyName(plugin);
+    $('genKeyPart').hidden = !fal && (!asksKey(plugin) || Boolean(key(plugin)));
+    $('genKeyChange').hidden = !asksKey(plugin) || !key(plugin);
+    $('genAi').parentElement.hidden = !mixes;
+    $('genAiAbout').hidden = !mixes || !$('genAi').value;
+    $('genAiAbout').textContent = $('genAi').value === 'pick' ? `Ipapakita muna ang mga eksena. Pindutin ang Gawing AI video sa mga gusto mo, ${dollars(PRICE.video)} ang bawat isa. Libre ang iba.` : `${some} eksena ang gagawin ng Wan 2.2, ${dollars(PRICE.video)} ang bawat isa. Libre ang iba.`;
     for (const id of ['genStyle', 'genWho', 'genSounds']) $(id).parentElement.hidden = !here;
     $('genKeep').parentElement.hidden = !auto && !here;
-    $('genKeySite').href = site || '#';
-    $('genAbout').textContent = here ? 'Iguguhit ng bot ang mga eksena sa device mo. Walang key, walang pila at walang bayad.' : kind === 'image'
+    $('genKeySite').href = fal ? FAL_KEYS : site || '#';
+    $('genAbout').textContent = free ? 'Isang AI larawan bawat eksena, at ang device mo ang nagpapagalaw ng camera. Kailangan ng libreng Cloudflare token sa Vercel. Kung wala o ubos na, iguguhit ng bot ang mga eksena.' : here ? 'Iguguhit ng bot ang mga eksena sa device mo. Walang key, walang pila at walang bayad.' : kind === 'image'
       ? `Pinakatipid. ${Math.round(cost / PRICE.image)} AI larawan na pinagagalaw ng device mo sa ${seconds} segundong video, ${dollars(PRICE.image)} ang bawat isa. Ang fal.ai ang naniningil at puwedeng magbago ang presyo.`
       : kind ? `Totoong AI video, 480p. Mga ${Math.round(cost / PRICE.video)} clip sa ${seconds} segundong video, ${dollars(PRICE.video)} ang bawat isa. Ang fal.ai ang naniningil at puwedeng magbago ang presyo.`
       : auto
       ? 'Kusang gagawin at kukunin ang mga clip. Libre ito sa ngayon, pero puwedeng magbago. Huwag maglagay ng pribadong impormasyon.'
       : `Kokopyahin ang utos sa bawat eksena${site ? ` at bubuksan ang ${name}` : ''}. Pagkagawa ng video roon, kukunin ito rito.`;
   }
-  for (const id of ['genPlugin', 'genSeconds']) $(id).addEventListener('change', showPlugin);
+  for (const id of ['genPlugin', 'genSeconds', 'genAi']) $(id).addEventListener('change', showPlugin);
   $('genKeyChange').addEventListener('click', () => { setKey($('genPlugin').value, ''); showPlugin(); $('genKey').focus(); });
 
   /* ---------- the voice ---------- */
@@ -225,6 +239,14 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
         li.append(voice);
       }
       li.append(change);
+      if (here()) {
+        const ai = Object.assign(make('button', scene.ai ? 'Ibalik sa libreng larawan' : `Gawing AI video (${dollars(PRICE.video)})`), { type: 'button', disabled: Boolean(recording) });
+        ai.addEventListener('click', () => toggleAi(scene));
+        const own = Object.assign(make('button', scene.mine ? 'Alisin ang larawan ko' : 'Gamitin ang larawan ko'), { type: 'button', disabled: Boolean(recording) });
+        own.addEventListener('click', () => { if (scene.mine) { Object.assign(scene, { still: null, mine: false, video: null, drawn: false }); changed(); return; } pictureFor = scene; $('scenePhoto').click(); });
+        li.append(ai, own);
+        if (scene.aiNote) li.append(make('p', scene.aiNote, 'ai-note'));
+      }
       return li;
     }));
     for (const el of $('shots').querySelectorAll('video')) el.play().catch(() => {});
@@ -249,6 +271,35 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     $('shotsEdit').disabled = Boolean(recording);
     $('shotsEdit').textContent = missing().length ? `I-edit na ang ${done} eksena` : 'I-edit na';
   }
+
+  // One scene to Wan 2.2 or back. Nothing is ordered before the button with the price is pressed, or while the work is standing still.
+  function toggleAi(scene) {
+    if (!scene.ai && !falKey()) return status('Ilagay muna ang API key ng fal.ai sa Settings, sa bahaging AI. Ang Wan 2.2 ay tumatakbo roon.', true);
+    if (scene.ai && (scene.video || scene.job) && !confirm('Bayad na ang AI video ng eksenang ito at mawawala. Ituloy?')) return undefined;
+    Object.assign(scene, { ai: !scene.ai, video: null, drawn: false, job: null, error: '', aiNote: '' });
+    if (scene.ai && running) { running = false; working(''); } // the owner sees the price first
+    return changed();
+  }
+  let pictureFor = null;
+  $('scenePhoto').addEventListener('change', async () => {
+    const [file] = $('scenePhoto').files;
+    $('scenePhoto').value = '';
+    const scene = pictureFor;
+    if (!file || !scene || !gen?.scenes.includes(scene)) return;
+    if (scene.ai && (scene.video || scene.job) && !confirm('Bayad na ang AI video ng eksenang ito at mawawala. Ituloy?')) return;
+    try {
+      const picture = await createImageBitmap(file);
+      const scale = Math.min(1, 1920 / Math.max(picture.width, picture.height));
+      const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(picture.width * scale), height: Math.round(picture.height * scale) });
+      canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height);
+      const still = await new Promise((done) => { canvas.toBlob(done, 'image/jpeg', 0.9); });
+      const sharing = gen.scenes.filter((s) => s.like === scene); // they keep the picture that they had
+      if (scene.still) for (const s of sharing) Object.assign(s, { still: scene.still, like: null });
+      else sharing.forEach((s, i) => { s.like = i ? sharing[0] : null; });
+      Object.assign(scene, { still, mine: true, like: null, ai: false, video: null, drawn: false, job: null, error: '', aiNote: '' });
+      await changed();
+    } catch (error) { console.warn(error); status('Hindi mabuksan ang larawan. Subukan ang JPG o PNG.', true); }
+  });
 
   async function finish() {
     render();
@@ -354,8 +405,8 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     const all = $('sceneAll').checked && draw.who;
     if (style !== (gen.style || '') || all) redraw(gen.scenes);
     else if (drawn || say !== scene.say || picture !== scene.picture) redraw([scene]);
-    if (paid() === 'image' && (picture !== scene.picture || $('sceneAgain').checked)) { // a new picture, for this scene alone, and only after a press
-      Object.assign(scene, { still: null, like: null });
+    if (here() && !local() && (picture !== scene.picture || $('sceneAgain').checked)) { // a new picture, for this scene alone, and only after a press
+      Object.assign(scene, { still: null, like: null, mine: false });
       running = false;
       working('');
     }
@@ -428,6 +479,45 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     render();
   }
 
+  // The scenes that the owner chose for Wan 2.2. A scene that does not work out becomes a free one, so that the video is always finished.
+  function giveUp(mine, scene, why) {
+    const i = mine.scenes.indexOf(scene) + 1;
+    Object.assign(scene, { ai: false, job: null, tries: 0, aiNote: `Hindi natuloy ang AI video: ${why}` });
+    tell(`Libreng larawan na lang ang eksena ${i}`);
+    note(`Libreng larawan na lang ang eksena ${i}: ${why}`, true);
+  }
+  async function askWan(mine, scene) {
+    if (scene.after > Date.now()) return;
+    if (!scene.job && !falKey()) return void giveUp(mine, scene, 'walang API key ng fal.ai sa Settings.');
+    if (!scene.job && !may(PRICE.video)) return void giveUp(mine, scene, overLimit());
+    if (scene.job && Date.now() - scene.sent > AI_WAIT) return void giveUp(mine, scene, 'masyadong matagal sumagot ang fal.ai.');
+    const i = mine.scenes.indexOf(scene) + 1;
+    try {
+      const answer = await ask('motion', { plugin: 'fal', ...(scene.job ? { job: scene.job } : { prompt: orderOf(scene).slice(0, 1200), seconds: secondsFor(scene), shape: mine.shape }) }, { 'x-fal-key': falKey() });
+      scene.tries = 0;
+      if (!scene.job) {
+        const { job } = await answer.json();
+        count('video'); // it is paid, also when the scene is gone by now
+        if (scene.ai) Object.assign(scene, { job, by: 'wan', sent: Date.now() });
+        tell(`Tinanggap ng Wan 2.2 ang eksena ${i}`);
+      } else if (answer.status === 202) scene.after = Date.now() + 5000;
+      else {
+        const video = await answer.blob();
+        if (!scene.ai) return;
+        Object.assign(scene, { video, drawn: false, job: null, error: '' });
+        if (mine.keep) savedFile(video, i - 1);
+        tell(`Nakuha ang AI video ${i}`);
+        note(`Nakuha ang AI video ng eksena ${i} sa ${mine.scenes.length}`);
+      }
+    } catch (error) {
+      if (error.status === 401) throw error;
+      scene.tries = (scene.tries || 0) + 1;
+      scene.after = Date.now() + (error.status === 429 ? 20000 : 5000);
+      if ([400, 402, 403, 422].includes(error.status) || scene.tries >= 4) giveUp(mine, scene, error.message);
+    }
+    await save();
+  }
+
   // Draws the scenes that have no clip yet, one after the other.
   async function draw() {
     const mine = gen;
@@ -441,10 +531,14 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     render();
     await speak(); // first, because a scene is as long as its voice
     try {
-      for (let scene; !stopped() && (scene = missing()[0]);) {
+      for (let scene; !stopped() && missing().length;) {
+        for (const s of chosen()) { if (stopped()) break; const { job, ai, video } = s; await askWan(mine, s); if (s.job !== job || s.ai !== ai || s.video !== video) render(); }
+        if (stopped()) break;
+        scene = missing().find((s) => !s.ai); // the free ones while Wan 2.2 is at work
+        if (!scene) { if (missing().length) { working('Hinihintay ang AI video'); await pause(1000); } continue; }
         const i = mine.scenes.indexOf(scene);
         const seconds = secondsFor(scene);
-        const sign = () => JSON.stringify([secondsFor(scene), scene.say, scene.picture, scene.set, scene.draw, mine.who]);
+        const sign = () => JSON.stringify([secondsFor(scene), scene.say, scene.picture, scene.set, scene.draw, mine.who, scene.mine && scene.still.size]);
         const before = sign();
         const canvas = Object.assign(document.createElement('canvas'), { width: 168, height: 224 });
         const small = canvas.getContext('2d');
@@ -455,7 +549,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
           if (drawing?.scene === scene) drawing.part = part;
         };
         let video;
-        if (local()) {
+        if (local() && !scene.mine) {
           working(`${verb} ang eksena ${i + 1}`);
           render();
           video = await makeToon(planScene(scene, i, mine.scenes.length, story, mine.who, mine.style), mine.shape, seconds, onFrame, stopped, mine.quiet);
@@ -465,7 +559,8 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
             drawing.part = null;
             working(`Ginagawa ang larawan ${i + 1}`);
             render();
-            lead.still = await askPicture(lead.picture, mine.shape, { style: 'film' }); // kept, so it is paid once
+            lead.still = await freeOr(lead, mine); // kept, so it is paid once
+            if (!lead.still) return void change('toon', true);
             await save();
             if (stopped()) break;
             drawing.part = 0;
@@ -498,10 +593,23 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     finish();
   }
 
+  // The picture of a scene. Without a free one: the picture of a scene before it, seen from another side, or none.
+  async function freeOr(scene, mine) {
+    const free = Boolean(PLUGINS[mine.plugin].free);
+    try { return await askPicture(scene.picture, mine.shape, { style: 'film', free }); } catch (error) {
+      if (!free || error.status === 401) throw error;
+      const other = mine.scenes.findLast((s) => s !== scene && s.still && !s.mine);
+      const words = other ? 'gagamitin ang naunang larawan sa ibang anggulo' : 'iguguhit na lang ng bot ang mga eksena';
+      note(`Walang libreng AI larawan, kaya ${words}: ${error.message}`, true);
+      status(`${error.message} Kaya ${words}.`);
+      return other?.still || null;
+    }
+  }
+
   async function run() {
     if (running) return undefined;
     gen.hold = false;
-    if (local()) return draw();
+    if (local() && !chosen().length) return draw();
     if (!await ready() || running) return undefined;
     if (needsKey()) { halt = noKey(gen.plugin); render(); return undefined; }
     if (here()) return draw();
@@ -636,14 +744,21 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     const topic = $('genIdea').value.trim();
     if (!topic) return status('Isulat muna ang ideya ng video.', true);
     const plugin = $('genPlugin').value;
-    if (PLUGINS[plugin].direct && !key(plugin)) {
+    const some = aiCount(plugin);
+    if (some && !falKey()) {
+      const given = $('genKey').value.trim();
+      if (!given) { $('genKey').focus(); return status(noKey('wan'), true); }
+      setFalKey(given);
+      $('genKey').value = '';
+    }
+    if (asksKey(plugin) && !key(plugin)) {
       const given = $('genKey').value.trim();
       if (!given) { $('genKey').focus(); return status(noKey(plugin), true); }
       setKey(plugin, given);
       $('genKey').value = '';
     }
     const { paid: kind } = PLUGINS[plugin];
-    if (kind && !may(costOf(kind, Number($('genSeconds').value)))) return status(overLimit(), true);
+    if ((kind || some) && !may((kind ? costOf(kind, Number($('genSeconds').value)) : 0) + some * PRICE.video)) return status(overLimit(), true);
     if (!gen?.done && gen?.scenes.some((s) => s.video) && !confirm('Mapapalitan ang mga clip na nakuha na. Ituloy?')) return undefined;
     if (!await ready()) return undefined;
     const to = $('genLanguage').value;
@@ -653,7 +768,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     $('genStart').disabled = true;
     working('Isinusulat ang mga eksena…');
     try {
-      if (PLUGINS[plugin].direct) await ask('motion', { plugin: kind ? 'fal' : plugin, check: true }, keyHeader(plugin));
+      if (asksKey(plugin) || some) await ask('motion', { plugin: kind || some ? 'fal' : plugin, check: true }, keyHeader(some ? 'wan' : plugin));
       const seconds = Number($('genSeconds').value);
       let scenes;
       try {
@@ -667,15 +782,19 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
       stopWatching();
       gen = { topic, shape: $('genShape').value, plugin, auto: true, keep: $('genKeep').checked, quiet: !$('genSounds').checked, voice, to, who: $('genWho').value, style: $('genStyle').value, scenes };
       if (kind === 'image') shareOut(scenes.length, seconds).forEach((lead, i) => { if (lead !== i) scenes[i].like = scenes[lead]; });
-      halt = '';
+      if (some) for (const s of new Set([scenes[0], ...(some > 1 ? [scenes.at(-1)] : [])])) s.ai = true;
+      const picks = here() && $('genAi').value === 'pick';
+      if (picks) Object.assign(gen, { open: true, hold: true, auto: false });
+      halt = picks ? 'Piliin ang mga eksenang gagawing AI video, tapos pindutin ang Gawin ang mga clip.' : '';
       localStorage.setItem('gen-plugin', plugin);
+      localStorage.setItem('gen-ai', $('genAi').value);
       await save();
       show('screenShots');
       render();
-      if (direct()) run();
+      if (direct() && !picks) run();
     } catch (error) {
       note(`Hindi natuloy: ${error.message}`, true);
-      if (error.status === 403) setKey(plugin, '');
+      if (error.status === 403) setKey(some ? 'wan' : plugin, '');
       status(error.message, true);
       showPlugin();
     } finally {
@@ -693,7 +812,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     return run();
   });
   // The same scenes, made by another generator. Clips that are there stay.
-  async function change(plugin) {
+  async function change(plugin, goOn = false) {
     running = false;
     halt = '';
     drawing = null;
@@ -708,7 +827,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     }
     await save();
     render();
-    if (local()) run();
+    if (here() && (goOn || !toPay())) run();
   }
   $('shotsPlugin').addEventListener('change', () => change($('shotsPlugin').value));
   $('shotsToon').addEventListener('click', () => change('toon'));
@@ -718,6 +837,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
   $('shotsEdit').addEventListener('click', startEdit);
   $('shotsNew').addEventListener('click', () => { showPlugin(); show('screenGen'); });
   $('genPlugin').value = Object.hasOwn(PLUGINS, localStorage.getItem('gen-plugin')) ? localStorage.getItem('gen-plugin') : 'toon';
+  $('genAi').value = localStorage.getItem('gen-ai') === 'pick' ? 'pick' : ''; // what costs money is chosen again every time
   showPlugin();
   showVoices();
 
@@ -827,9 +947,9 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     async restore() {
       gen = await store.read('gen').catch(() => null) || null;
       if (gen?.done) return false;
-      if (gen) Object.assign(gen, { hold: false, auto: true }); // of an older version, which waited for the owner to read or to record
-      if (gen && direct() && missing().length) {
-        if (local() || sessionStorage.getItem('editor-password')) run();
+      if (gen && !gen.open) Object.assign(gen, { hold: false, auto: true }); // of an older version, which waited for the owner to read or to record
+      if (gen && direct() && missing().length && !(gen.open && here() && (gen.hold || toPay()))) {
+        if ((local() && !chosen().length) || sessionStorage.getItem('editor-password')) run();
         else halt = 'Nakahinto dahil isinara o ni-refresh ang page. Pindutin ang Ituloy at ilagay ang password.';
       }
       return Boolean(gen);

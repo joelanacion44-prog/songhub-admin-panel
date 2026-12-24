@@ -17,15 +17,16 @@ export async function POST(request) {
   const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
 
-  const { prompt, style, shape } = await request.json().catch(() => ({})) ?? {};
+  const { prompt, style, shape, free: only } = await request.json().catch(() => ({})) ?? {};
   if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 800 || !Object.hasOwn(STYLES, style) || !['9:16', '16:9', '1:1'].includes(shape)) {
     return fail(400, 'Ilarawan muna ang larawan.');
   }
   const full = `${prompt}\n${STYLES[style]} No text, letters or logos.`;
   if (hasCloudflare) {
     const free = await freePicture(full, shape);
-    if (free.ok || !falKey(request)) return free; // the paid one only when the free one cannot
+    if (free.ok || only || !falKey(request)) return free; // the paid one only when the free one cannot
   }
+  if (only) return fail(503, 'Wala pang libreng AI larawan ang site: kulang ang Cloudflare token sa Vercel.');
   if (falKey(request)) return falPicture(request, full, shape);
   const { gateway, error } = connect(request);
   if (error) return error;

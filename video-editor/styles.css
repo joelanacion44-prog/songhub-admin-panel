@@ -963,3 +963,5 @@ header :is(#undo,#redo) { font-size:0; } header :is(#undo,#redo)::before { conte
 #autoSay { min-height:1.5em; margin:12px 0; font-weight:600; } #autoSay.bad { color:var(--bad); }
 #reports { display:grid; gap:12px; margin:0; } #reports li { display:grid; grid-template-columns:44px minmax(0,1fr); gap:12px; } #reports strong { margin-right:8px; } #reports small { color:var(--muted); font-size:13.5px; } #reports p { margin:4px 0 8px; white-space:pre-line; font-size:15px; line-height:1.45; } #reports .bad strong { color:var(--bad); } #reports button { min-height:38px; padding:0 12px; font-size:14px; }
 
+
+#shots .ai-note { grid-column:1/-1; margin:0; color:var(--bad); font-size:14px; }

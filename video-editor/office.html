@@ -136,6 +136,8 @@
           <label>Ideya ng video <textarea id="genIdea" rows="3" maxlength="500" placeholder="Hal. Batang mangingisda na nakahuli ng higanteng isda sa bagyo"></textarea></label>
           <label>Plugin <select id="genPlugin"></select></label>
           <p id="genAbout"></p>
+          <label>Wan 2.2 AI video sa piling eksena <select id="genAi"><option value="">Wala, libre ang lahat</option><option value="first">Unang eksena lang</option><option value="ends">Una at huling eksena</option><option value="pick">Ako ang pipili</option></select></label>
+          <p id="genAiAbout" hidden></p>
           <div id="genKeyPart">
             <label>API key ng <span id="genKeyName"></span> <input id="genKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
             <p><a id="genKeySite" target="_blank" rel="noopener">Kumuha ng key sa <span id="genKeyMaker"></span></a>. Sa device na ito lang naka-save ang key. Mababago ito, pati ang limit sa gastos, sa <a href="settings.html#ai">Settings</a>.</p>
@@ -171,6 +173,7 @@
           <p id="shotsShare">Kung naka-install ang app, puwede ring pindutin ang Share sa Gallery at piliin ang Eksena.</p>
           <div class="pair"><button id="shotsNew" type="button">Bagong ideya</button><button id="shotsBack" type="button">Mag-upload</button></div>
           <ol id="shotsLog" aria-label="Mga nangyari"></ol>
+          <input id="scenePhoto" type="file" accept="image/*" hidden>
           <input id="shotsFile" type="file" accept="video/*" multiple hidden>
         </div>
         <div id="screenWork" hidden>
