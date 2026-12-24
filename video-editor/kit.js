@@ -259,7 +259,7 @@ KIT.splice(1, 0, ...KIT_MORE, { name: 'Copy style', bot: 'plan', lane: 'clips', 
     keepStyle(recipe);
     return wear(k, recipe, EVERY);
   } },
-  ...[['All', 'Ulitin ang huling kinopya', EVERY], ...PARTS.map(([id, name]) => [id, `${name} lang`, new Set([id])])].map(([id, name, parts]) => ({ id: `style${id}`, name, stops: true, many: true, run: (k) => {
+  ...[['All', 'Ulitin ang huling kinopya', EVERY], ...PARTS.filter(([id]) => !['effects', 'sounds'].includes(id)).map(([id, name]) => [id, `${name} lang`, new Set([id])])].map(([id, name, parts]) => ({ id: `style${id}`, name, stops: true, many: true, run: (k) => {
     const [last] = keptStyles();
     if (!last) stop('Pumili muna ng video na gagayahin, ang unang gamit dito.');
     return wear(k, last, parts);

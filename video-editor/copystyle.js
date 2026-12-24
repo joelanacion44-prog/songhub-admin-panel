@@ -1,7 +1,7 @@
 // "Copy style": reads another video shot by shot and edits yours the same way. It takes the rhythm, the camera, the joins, the colour and the look
 // of the words; the pictures and the sound of that video are not used.
 import { change, lookOf as numbersOf, meanLook } from './mimic.js';
-import { readableStyle } from './plan.js';
+import { readableStyle, soundOf } from './plan.js';
 import { palettes, CATALOG } from './styles.js';
 import { lengthOf, splitAt, startOf, totalOf } from './timeline.js';
 import { matchTo } from './tone.js';
@@ -10,7 +10,7 @@ const MOST = 80; // shots that are read one by one
 const mean = (list) => list.reduce((n, v) => n + v, 0) / Math.max(1, list.length);
 const middleOf = (list) => [...list].sort((a, b) => a - b)[list.length >> 1] ?? 0;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-export const PARTS = [['cuts', 'Bilis ng cut'], ['moves', 'Galaw ng camera'], ['joins', 'Transition'], ['look', 'Kulay'], ['words', 'Estilo ng captions'], ['music', 'Musika']];
+export const PARTS = [['cuts', 'Bilis ng cut'], ['moves', 'Galaw ng camera'], ['joins', 'Transition'], ['look', 'Kulay'], ['words', 'Estilo ng captions'], ['music', 'Musika'], ['effects', 'Effects'], ['sounds', 'Sound effects']];
 export const MOVE_NAMES = { still: 'walang galaw', in: 'palapit', out: 'palayo', left: 'pakaliwa', right: 'pakanan', up: 'pataas', down: 'pababa', shake: 'yugyog', punch: 'biglang zoom' };
 
 /* ---------- reading ---------- */
@@ -311,8 +311,9 @@ export async function withLook(ed, style, render, tell = () => {}) {
   });
   return (clips) => clips.map((c, i) => { const [key] = pick(c, i); return { ...c, ...(made.get(key) || [...made.values()][0]) }; });
 }
-// What the owner changed on a copied style: { pace: how fast, moves: how strong, join, light, contrast, colour, warm: more or less, mood, y, size }.
-export const USUAL = { pace: 100, moves: 100, join: '', light: 0, contrast: 0, colour: 0, warm: 0, mood: '', y: 0, size: 0 };
+// What the owner changed on a copied style: { pace: how fast, moves: how strong, join, light, contrast, colour, warm: more or less, mood, y, size,
+// effect and where it is seen, hit: the sound on the cuts, hitLevel and musicLevel in percent }. Empty or 0: as it was copied.
+export const USUAL = { pace: 100, moves: 100, join: '', light: 0, contrast: 0, colour: 0, warm: 0, mood: '', y: 0, size: 0, effect: '', where: 'all', hit: '', hitLevel: 40, musicLevel: 0 };
 export function worn(style) {
   const c = { ...USUAL, ...style.custom };
   return {
@@ -325,6 +326,30 @@ export function tinted(clips, custom) {
   const c = { ...USUAL, ...custom };
   if (!c.light && !c.contrast && !c.colour && !c.warm) return clips;
   return clips.map((x) => ({ ...x, light: clamp((x.light ?? 100) + c.light, 40, 180), contrast: clamp((x.contrast ?? 100) + c.contrast, 40, 180), color: clamp((x.color ?? 100) + c.colour, 0, 220), warm: clamp((x.warm ?? 0) + c.warm, -100, 100) }));
+}
+// The effect that the owner chose: over the whole video, or on some of the clips.
+export function withEffect(ed, clips, custom) {
+  const { effect, where } = { ...USUAL, ...custom };
+  if (!effect) return clips;
+  ed.set({ effect: where === 'all' ? effect : 'none' });
+  const on = (i) => effect !== 'none' && (where === 'other' ? i % 2 === 1 : where === 'fourth' ? i % 4 === 0 : false);
+  return clips.map((c, i) => ({ ...c, fx: on(i) ? effect : '' }));
+}
+// The sound that the owner chose, on the cuts. What an earlier style put there goes first. Returns how many there are.
+export function hitCuts(ed, custom) {
+  const { hit, hitLevel } = { ...USUAL, ...custom };
+  if (!hit) return 0;
+  const rest = ed.sounds.filter((s) => !s.fromStyle);
+  const made = [];
+  let last = -1;
+  for (let i = 1; hit !== 'none' && i < ed.clips.length && made.length < 40; i++) {
+    const start = Math.max(0, startOf(ed.clips, i) - 0.05);
+    if (start - last < 0.6) continue; // quick cuts would only make noise
+    const sound = soundOf(hit, i, start, hitLevel / 100, ed.newId);
+    if (sound) { made.push({ ...sound, fromStyle: true }); last = start; }
+  }
+  if (made.length || rest.length !== ed.sounds.length) ed.put({ sounds: [...rest, ...made] });
+  return made.length;
 }
 // Everything at once on the project that is open. parts: a set of the ids in PARTS. Returns what was done.
 export async function copyOnto(ed, given, parts, { render, tell = () => {}, signal } = {}) {
@@ -343,9 +368,13 @@ export async function copyOnto(ed, given, parts, { render, tell = () => {}, sign
   if (parts.has('look')) { const wear = await withLook(ed, style, render, tell); stopped(); next = tinted(wear(next), given.custom); did.push('kulay'); }
   if (parts.has('moves')) { next = withMoves(ed, next, style, { talking }); did.push('galaw'); }
   if (parts.has('joins')) { ed.set({ transition: 'none' }); next = withJoins(next, style); did.push('transition'); }
+  if (parts.has('effects') && given.custom?.effect) { next = withEffect(ed, next, given.custom); did.push(given.custom.effect === 'none' ? 'walang effect' : 'effect'); }
   if (next !== ed.clips) ed.setClips(next, 0);
   if (parts.has('words') && style.words?.shown && ed.captions.length) { wearWords(ed, style); did.push('captions'); }
-  if (parts.has('music') && style.mood && !ed.music) { tell('Gumagawa ng musika'); await ed.makeMusic(`${style.mood}-0`); ed.set({ musicVolume: talking ? 14 : 70 }); did.push('musika'); }
+  if (parts.has('sounds') && given.custom?.hit) { const n = hitCuts(ed, given.custom); did.push(n ? `${n} sound effect` : 'walang sound effect'); }
+  const level = given.custom?.musicLevel;
+  if (parts.has('music') && level && ed.music) ed.set({ musicVolume: level });
+  if (parts.has('music') && style.mood && (!ed.music || given.custom?.mood)) { tell('Gumagawa ng musika'); await ed.makeMusic(`${style.mood}-0`); ed.set({ musicVolume: level || (talking ? 14 : 70) }); did.push('musika'); }
   return did;
 }
 export function wearWords(ed, given) {
@@ -360,7 +389,7 @@ const KEPT = 'copied-styles';
 const fits = (s) => s && typeof s.name === 'string' && Array.isArray(s.style?.shots) && s.style.shots.length && s.style.shots.every((x) => x.seconds > 0 && MOVE_NAMES[x.move] && x.look);
 export function keptStyles() { try { return JSON.parse(localStorage.getItem(KEPT)).filter(fits); } catch { return []; } }
 export function keepStyle(recipe) {
-  try { localStorage.setItem(KEPT, JSON.stringify([recipe, ...keptStyles().filter((r) => r.name !== recipe.name)].slice(0, 6))); } catch { /* it works until the page is closed */ }
+  try { localStorage.setItem(KEPT, JSON.stringify([recipe, ...keptStyles().filter((r) => r.name !== recipe.name)].slice(0, 20))); } catch { /* it works until the page is closed */ }
 }
 export const updateStyle = (recipe) => { try { localStorage.setItem(KEPT, JSON.stringify(keptStyles().map((r) => (r.name === recipe.name ? recipe : r)))); } catch { /* it works until the page is closed */ } };
 export const forgetStyle = (name) => { try { localStorage.setItem(KEPT, JSON.stringify(keptStyles().filter((r) => r.name !== name))); } catch { /* nothing kept */ } };

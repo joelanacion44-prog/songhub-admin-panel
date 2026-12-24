@@ -2,7 +2,7 @@
 // `stage` only shows it: the cursor goes to the place, then the change is made.
 import { slice } from './beats.js';
 import { loadFont } from './styles.js';
-import { atWords, inRhythm, tinted, wearWords, withJoins, withLook, withMoves, worn } from './copystyle.js';
+import { atWords, hitCuts, inRhythm, tinted, wearWords, withEffect, withJoins, withLook, withMoves, worn } from './copystyle.js';
 import { lookOf, meanLook } from './mimic.js';
 import { applyPlan, checkFacts, denser, readableStyle, simpleFacts, simplePlan, soundOf } from './plan.js';
 import { chooseRecipe } from './recipes.js';
@@ -176,10 +176,12 @@ export async function runCrew(ed, options, stage, signal) {
 
   async function putMusic() {
     if (ed.music) return void done('music', 'May musika na');
+    const picked = copied?.custom?.mood; // the owner chose the music of this style
+    if (picked === 'none') return void skip('music', 'Walang musika, gaya ng pinili mo sa style');
     if (!options.music) return void skip('music', 'Walang musika, gaya ng pinili mo');
-    const mood = options.music === 'ai' ? recipe.music || plan.music || 'kuwento' : options.music;
+    const mood = options.music === 'ai' ? picked || recipe.music || plan.music || 'kuwento' : options.music;
     await act('music', 'Gumagawa ng musika', () => ({ time: 0, lane: 'music' }), () => ed.makeMusic(`${mood}-0`), () => `Musika: ${ed.music.name}`);
-    await act('music', 'Inaayos ang lakas', () => ({ time: Math.min(3, totalOf(ed.clips) / 2), lane: 'music' }), () => ed.set({ musicVolume: silent ? 70 : recipe.quiet ? 12 : 16 }), silent ? '' : 'Humihina ang musika kapag may nagsasalita');
+    await act('music', 'Inaayos ang lakas', () => ({ time: Math.min(3, totalOf(ed.clips) / 2), lane: 'music' }), () => ed.set({ musicVolume: copied?.custom?.musicLevel || (silent ? 70 : recipe.quiet ? 12 : 16) }), silent ? '' : 'Humihina ang musika kapag may nagsasalita');
     done('music', ed.music.name);
   }
   async function cutLikeIt() {
@@ -362,7 +364,7 @@ export async function runCrew(ed, options, stage, signal) {
       await stage.go('colour', middle());
       const wear = await withLook(ed, copied, stage.render, (text) => stage.state('colour', 'work', text));
       await act('colour', 'Kinokopya ang kulay', middle, () => { ed.setClips(tinted(wear(ed.clips), copied.custom)); facts.colours++; }, 'Itinugma ang liwanag at kulay');
-      await act('colour', 'Kinokopya ang transition', () => ({ time: 0, lane: 'effects' }), () => { ed.set({ transition: 'none', effect: recipe.effect || 'none' }); ed.setClips(withJoins(ed.clips, copied)); facts.colours++; }, 'Transition na gaya ng kinopya');
+      await act('colour', 'Kinokopya ang transition', () => ({ time: 0, lane: 'effects' }), () => { ed.set({ transition: 'none', effect: recipe.effect || 'none' }); ed.setClips(withEffect(ed, withJoins(ed.clips, copied), copied.custom)); facts.colours++; }, 'Transition na gaya ng kinopya');
       return void done('colour', 'Itinugma ang kulay at transition');
     }
     stage.state('colour', 'work', 'Sinusukat ang liwanag at kulay');
@@ -418,6 +420,11 @@ export async function runCrew(ed, options, stage, signal) {
   }
 
   async function effectsSounds(graphicsDone) {
+    if (copied?.custom?.hit) { // the owner chose the sound for this style
+      const n = await act('sfx', 'Naglalagay ng tunog sa mga cut', () => ({ time: 0, lane: 'sounds' }), () => { const made = hitCuts(ed, copied.custom); facts.sounds += made; return made; }, (made) => `${made} sound effect sa mga cut`);
+      if (n) done('sfx', `${n} sound effect`); else skip('sfx', 'Walang sound effect, gaya ng pinili mo');
+      return;
+    }
     let n = ed.sounds.length;
     const add = (kind, start, volume, say) => act('sfx', say, () => ({ time: Math.max(0, start()), lane: 'sounds' }), () => {
       const sound = soundOf(kind, n++, Math.max(0, start()), volume, ed.newId);

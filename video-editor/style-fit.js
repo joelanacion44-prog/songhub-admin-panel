@@ -1,12 +1,32 @@
 // The settings of a copied style: its colours, font, speed, movement, joins and music, as the owner wants them.
 import { updateStyle, USUAL } from './copystyle.js';
-import { readableStyle } from './plan.js';
+import { EXTRA } from './effects.js';
+import { readableStyle, soundOf } from './plan.js';
+import { RATE, synth } from './sfx.js';
 import { FONTS, loadFont, styleOf } from './styles.js';
 
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
-const SLIDES = [['pace', 'Bilis ng cut', 50, 200, '%'], ['moves', 'Lakas ng galaw', 0, 200, '%'], ['light', 'Liwanag', -40, 40, ''], ['contrast', 'Contrast', -40, 40, ''], ['colour', 'Tingkad', -60, 60, ''], ['warm', 'Init ng kulay', -50, 50, '']];
+const SLIDES = [['pace', 'Bilis ng cut', 50, 200, '%'], ['moves', 'Lakas ng galaw', 0, 200, '%'], ['light', 'Liwanag', -40, 40, ''], ['contrast', 'Contrast', -40, 40, ''], ['colour', 'Tingkad', -60, 60, ''], ['warm', 'Init ng kulay', -50, 50, ''], ['hitLevel', 'Lakas ng tunog sa cut', 5, 100, '%'], ['musicLevel', 'Lakas ng musika', 0, 100, '%']];
 const JOINS = [['', 'Gaya ng kinopya'], ['none', 'Diretsong cut'], ['dissolve', 'Paghahalo'], ['fade', 'Dahan-dahang dilim'], ['flash', 'Puting flash'], ['slide', 'Pagdulas']];
 const MOODS = [['', 'Gaya ng kinopya'], ['none', 'Walang musika'], ['masaya', 'Masaya'], ['sayaw', 'Sayaw'], ['hiphop', 'Hip-hop'], ['chill', 'Chill'], ['relax', 'Relax'], ['suspense', 'Suspense']];
+const EFFECTS = [['', 'Gaya ng kinopya'], ['none', 'Walang effect'], ['vignette', 'Madilim na gilid'], ['cinema', 'Itim na guhit (sine)'], ['scan', 'Lumang TV'], ['grain', 'Butil ng pelikula'], ['light', 'Tagas ng ilaw'], ['glitch', 'Glitch'], ['vhs', 'VHS (lumang tape)'], ['echo', 'Bakas ng galaw'], ...EXTRA];
+const WHERE = [['all', 'Buong video'], ['other', 'Bawat ikalawang clip'], ['fourth', 'Bawat ikaapat na clip']];
+const HITS = [['', 'Gaya ng kinopya'], ['none', 'Walang tunog'], ...['Whoosh', 'Swoosh', 'Latigo', 'Pop', 'Click', 'Shutter', 'Ding', 'Boom', 'Suntok', 'Tambol', 'Barya', 'Laser'].map((s) => [s, s])];
+let speaker = null;
+function hear(kind, level) { // one example of a sound, when it is chosen
+  const sound = soundOf(kind, 1, 0, 1, () => 'x');
+  if (!sound) return;
+  speaker ??= new AudioContext();
+  speaker.resume();
+  const samples = synth(sound.key);
+  const buffer = speaker.createBuffer(1, samples.length, RATE);
+  buffer.copyToChannel(samples, 0);
+  const node = Object.assign(speaker.createBufferSource(), { buffer });
+  const gain = speaker.createGain();
+  gain.gain.value = level / 100;
+  node.connect(gain).connect(speaker.destination);
+  node.start();
+}
 
 export const usualOf = (r) => { const s = styleOf(readableStyle(r.style.words?.design || r.design, r.style.words?.palette || r.palette, [])); return { color: s.color, highlight: s.highlight, font: s.font }; };
 // The colours of the picture on the example card, as near as a filter can show them.
@@ -57,7 +77,7 @@ export function fitting(r, changed = () => {}) {
     const input = Object.assign(make('input'), { type: 'range', min, max, step: key === 'size' ? 0.5 : 1, value: mine[key] || usual });
     if (!['y', 'size'].includes(key)) input.value = mine[key];
     const out = make('output');
-    const show = () => { out.textContent = `${min < 0 && Number(input.value) > 0 ? '+' : ''}${input.value}${unit}`; };
+    const show = () => { out.textContent = `${min < 0 && Number(input.value) > 0 ? '+' : ''}${input.value}${unit}`; if (key === 'musicLevel' && input.value === '0') out.textContent = 'Kusa'; };
     input.addEventListener('input', () => { show(); fit({ [key]: Number(input.value) }); });
     const label = make('label');
     label.append(make('span', '', name), out, input);
@@ -65,13 +85,13 @@ export function fitting(r, changed = () => {}) {
     show();
     grid.append(label);
   }
-  for (const [key, name, list] of [['join', 'Transition', JOINS], ['mood', 'Musika', MOODS]]) {
+  for (const [key, name, list] of [['join', 'Transition', JOINS], ['effect', 'Effect', EFFECTS], ['where', 'Saan ang effect', WHERE], ['hit', 'Tunog sa bawat cut', HITS], ['mood', 'Musika', MOODS]]) {
     const select = make('select');
     select.append(...list.map(([id, words]) => new Option(words, id, false, id === mine[key])));
-    select.addEventListener('change', () => fit({ [key]: select.value }));
+    select.addEventListener('change', () => { fit({ [key]: select.value }); if (key === 'hit') hear(select.value, mine.hitLevel); });
     const label = make('label', '', name);
     label.append(select);
-    redo.push(() => { select.value = ''; });
+    redo.push(() => { select.value = USUAL[key]; });
     grid.append(label);
   }
   const back = Object.assign(make('button', '', 'Ibalik sa kinopya'), { type: 'button' });

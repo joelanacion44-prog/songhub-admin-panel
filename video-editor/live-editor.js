@@ -155,7 +155,7 @@ function drawRecipe(canvas, r, time, own = null) { // own: the colours and the f
     clip: { id: r.id, in: 0, out: 9, speed: 1, fit: 'cover', fx: r.fx && time % 2.4 > 1.1 ? r.fx : '', ...(p && { cut: 'person', fill: p.fill, fillColor: p.colors?.[Math.floor(time) % p.colors.length], rim: p.rim, clones: p.clones }) },
   }, {
     overlays: [], captions: [words], look, time, total: 5, font: look.font, size: 9, position: 88, color: look.color, highlight: look.highlight, upper: look.upper, filter: r.filter || 'none',
-    brightness: r.tones?.[0] ?? 100, contrast: r.tones?.[1] ?? 100, saturate: r.tones?.[2] ?? 100, transition: 'none', transitionSeconds: 0.3, effect: r.effect || 'none', bar: r.bar || 'none', barColor: look.highlight,
+    brightness: r.tones?.[0] ?? 100, contrast: r.tones?.[1] ?? 100, saturate: r.tones?.[2] ?? 100, transition: 'none', transitionSeconds: 0.3, effect: r.style?.custom?.effect || r.effect || 'none', bar: r.bar || 'none', barColor: look.highlight,
     introText: '', outroText: '', handle: '', logo: null,
     texts: [{ text: r.words, start: 0, end: 9, y: r.hook === 'lower' ? 66 : r.behind ? 36 : 17, x: 50, size: r.hook === 'lower' ? 9 : 10, color: own?.color || '#ffffff', ...(own && { accent: own.highlight }), kind: r.hook, behind: r.behind }],
   });
@@ -212,7 +212,7 @@ function showShots(home, { shots }, thumbs = []) { // as wide as they are long
 function learned({ recipe: made, found, thumbs, wordsProblem }) {
   recipe = made;
   keepStyle(made);
-  copied = [made, ...copied.filter((r) => r.name !== made.name)].slice(0, 6);
+  copied = [made, ...copied.filter((r) => r.name !== made.name)].slice(0, 20);
   $('aspect').value = made.aspect;
   renderRecipes();
   $('copyShots').replaceChildren();
