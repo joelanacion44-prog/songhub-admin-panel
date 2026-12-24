@@ -20,6 +20,8 @@ import { makeRoom } from './projects.js';
 import { phoneButton } from './phone.js';
 import * as store from './store.js';
 import { onBench, upload } from './studio.js';
+import { guess, loadArt } from './art.js';
+import { drawCover, shapeOfSize } from './coverart.js';
 import { drawToon, makeToon, planScene, readyScene } from './toon.js';
 
 // The live editor works in its own page, so it is no step of the hidden editor.
@@ -917,7 +919,7 @@ async function askApi(path, values, signal) {
   if (response.ok) return response.json();
   if (response.status === 401) { sessionStorage.removeItem(PASSWORD); $('password').value = ''; }
   const { error } = await response.json().catch(() => ({}));
-  throw new Error(error || `Nagka-error ang server (${response.status}).`);
+  throw Object.assign(new Error(error || `Nagka-error ang server (${response.status}).`), { status: response.status });
 }
 const askStory = (values, signal) => askApi('story', values, signal);
 const askBot = (values, signal) => askApi('post', { kind: 'bot', to: 'tl', ...values }, signal);
@@ -1325,6 +1327,42 @@ async function goLive(node, signal) {
 }
 
 // Edits everything that follows one node with clips. Where the line splits, the project is kept so that every branch starts from the same point.
+// The thumbnail that is made and not taken from the video. Returns { blob, note }.
+async function makeCover(node, bench, signal) {
+  const { ed } = bench;
+  const wish = node.values.wish.trim();
+  const before = ancestors(graph, node.id);
+  const scenes = before.map((n) => results[n.id]?.scenes || results[n.id]?.clips).find((list) => list?.some((s) => s.say)) || [];
+  const topic = before.map((n) => n.values.topic).find(Boolean) || '';
+  const said = ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ') || scenes.map((s) => s.say).join(' ');
+  const about = [topic && `Paksa: ${topic}`, said].filter(Boolean).join('\n').slice(0, 5500);
+  if (!about && !wish) throw new Error('Walang nagsasalita sa video. Isulat sa node kung ano ang nasa thumbnail.');
+  const shape = shapeOfSize(ed.canvas.width, ed.canvas.height);
+  const to = before.find((n) => n.type === 'script')?.values.to || 'tl';
+  showWork(node.id, 'Iniisip ng AI ang thumbnail');
+  let idea;
+  const notes = [];
+  try { idea = await askApi('post', { kind: 'cover', to, about: about || wish, wish }, signal); } catch (error) {
+    if (signal.aborted || ![429, 502, 503].includes(error.status)) throw error;
+    const lead = scenes.find((s) => s.draw) || {};
+    idea = { text: wish || ed.plan?.thumbnail?.text || ed.plan?.hook || (topic || said).split(/\s+/).slice(0, 5).join(' '), badge: '', draw: { show: [], ...lead.draw, act: 'surprised' }, picture: '' };
+    if (!lead.draw) { await loadArt(); idea.draw = { ...idea.draw, show: guess(about || wish, 3) }; }
+    notes.push('Simple muna dahil abala ang AI');
+  }
+  let picture = null;
+  if (node.values.how === 'picture' && idea.picture) {
+    try {
+      if (falKey() && !may(PRICE.image)) throw new Error(overLimit());
+      showWork(node.id, 'Gumagawa ng larawan ang AI');
+      picture = await askPicture(idea.picture, ['9:16', '4:5'].includes(shape) ? '9:16' : shape, { style: 'film', signal });
+    } catch (error) {
+      if (signal.aborted) throw error;
+      notes.push(`Iginuhit muna, dahil walang AI larawan: ${error.message}`);
+    }
+  }
+  showWork(node.id, 'Idinidisenyo ang thumbnail');
+  return { blob: await drawCover(idea, shape, { picture, story: scenes.map((s) => `${s.say} ${s.picture || ''}`).join(' ') || said }), note: notes.join('. ') || 'Gawa ng AI, hindi kuha sa video' };
+}
 async function editFrom(source, signal, live = null) { // live: { silent }, when the nine bots have worked on it already
   const password = sessionStorage.getItem(PASSWORD);
   const made = results[source.id]?.clips;
@@ -1351,7 +1389,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         if (node.type === 'ads') return writeAds(node, bench, signal);
         const looked = node.type === 'export' && graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node) && await lookOver(bench, silent, (say) => showWork(node.id, say));
         let out;
-        try { out = await (node.type === 'revise' ? patient(node, signal, () => { bench.fresh(); return bench.revise(node.values); }, (ms) => { bench.fresh(); const end = Date.now() + ms; return bench.until(() => Date.now() > end); }) : bench[node.type](node.values)); } catch (error) {
+        try { out = await (node.type === 'revise' ? patient(node, signal, () => { bench.fresh(); return bench.revise(node.values); }, (ms) => { bench.fresh(); const end = Date.now() + ms; return bench.until(() => Date.now() > end); }) : node.type === 'thumb' && node.values.how !== 'frame' ? makeCover(node, bench, signal) : bench[node.type](node.values)); } catch (error) {
           // Without a title or thumbnail there is still a video. After a limit the cloud tries the whole graph again.
           if (!signal.aborted && node.type === 'revise' && node.values.wish.trim() === CHECK && !LIMIT.test(error.message)) { // only a check: the video is good without it
             bench.fresh();
@@ -1363,7 +1401,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         }
         const note = bench.simple() && ['effects', 'post', 'thumb'].includes(node.type) ? 'Simple muna dahil ubos ang libreng AI' : '';
         if (node.type === 'export') return keep(node.id, { ...out, ...(looked && { looked }) });
-        if (node.type === 'thumb') return keep(node.id, { picture: out, note });
+        if (node.type === 'thumb') return keep(node.id, out.blob ? { picture: out.blob, note: out.note } : { picture: out, note });
         if (node.type === 'post') return keep(node.id, { post: out, note });
         if (node.type === 'captions' && bench.silent()) { silent = true; return mark(node.id, 'done', 'Walang nagsasalita, kaya walang captions'); }
         return mark(node.id, out && node.type !== 'revise' ? 'skip' : 'done', out ? (node.type === 'revise' ? out : `Nilaktawan: ${out}`) : note || 'Tapos na');

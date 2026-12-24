@@ -225,6 +225,16 @@ function bubble(ctx, x, y, w, h, p, tail, think) {
 }
 function table(ctx, x, y, w, h, color = '#c98d55', dark = '#a56d3a') { box(ctx, x - w / 2 + 24, y - h, 24, h, dark, 4); box(ctx, x + w / 2 - 48, y - h, 24, h, dark, 4); box(ctx, x - w / 2, y - h - 24, w, 34, color, 10); box(ctx, x - w / 2, y - h + 2, w, 8, 'rgba(0,0,0,.14)', 4); }
 
+// Only the place, for a thumbnail.
+export function drawPlace(ctx, w, h, t, plan) {
+  const u = min(w, h * 0.8) / 720;
+  const [W, H] = [w / u, h / u];
+  const G = H * (w >= h ? 0.86 : 0.7);
+  ctx.save();
+  ctx.scale(u, u);
+  if (INSIDE.has(plan.at)) inside(ctx, plan, W, H, G, t); else outside(ctx, plan, W, H, G, t, 0);
+  ctx.restore();
+}
 // The scene at time t. Everything is in units: the person is about 470 high.
 export function drawStage(ctx, w, h, t, seconds, plan) {
   const u = min(w, h * 0.8) / 720;
