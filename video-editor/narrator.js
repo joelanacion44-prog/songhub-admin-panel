@@ -2,12 +2,13 @@
 import { groupWords, splitScript } from './captions.js';
 import { bufferOf, geminiKey, speakTagalog } from './gemini.js';
 import { recordScenes } from './lines.js';
+import { deliver, keepManner, keptManner, levelOf, mannerOf, orderOf, pace, PRESETS, tagOf } from './delivery.js';
 import { dropVoice, loadVoice, soundLike } from './myvoice.js';
 import { askBox } from './publish.js';
 import { stretch } from './stretch.js';
 import { chooseVoice, dropSaved, MINE, savedVoices, takeSample } from './voicecopy.js';
 import { VOICE_EFFECTS } from './voicefx.js';
-import { call, joinLines, lengthFor, sound } from './voiceover.js';
+import { call, joinLines, lengthFor, sound, toWav } from './voiceover.js';
 import { isGoogle, needsGoogle, readLines, voiceReady } from './voices.js';
 
 const $ = (id) => document.getElementById(id);
@@ -70,11 +71,31 @@ export function createNarrator({ editor, work, ready }) {
     hint(`Nailagay na ang mismong boses mo sa video.${over > 0.5 ? ` Mas mahaba ito nang ${over.toFixed(1)} segundo, kaya mapuputol sa dulo.` : ''}`);
     return { text: `Inilagay ang boses: ${v.name}`, play: start };
   }).catch(failed(hint));
+  // How fast and how firm: kept on this device, the same for the next video. A change is heard at once in the voice that was just made, without asking the AI again.
+  let manner = keptManner();
+  let made = null; // { key, parts, again }: the lines as they came from the voice
+  function showManner() {
+    $('narrateSpeed').value = manner.speed;
+    $('narrateHard').value = manner.hard;
+    $('narrateSpeedNow').textContent = `${manner.speed}%`;
+    $('narrateHardNow').textContent = `${manner.hard}%`;
+    for (const [i, b] of [...$('narratePresets').children].entries()) b.setAttribute('aria-pressed', PRESETS[i][1].speed === manner.speed && PRESETS[i][1].hard === manner.hard);
+  }
+  function setManner(next, done) {
+    manner = mannerOf(next);
+    showManner();
+    if (!done) return;
+    keepManner(manner);
+    if (made?.again && editor()?.voice?.name === made.name) work('Narrator', async () => { say('Binabago ang bilis at tigas…'); const said = await made.again(); show(); say(said); return { text: said, play: made.start }; }).catch(failed(say));
+  }
+  $('narratePresets').append(...PRESETS.map(([name, values]) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: name }); b.addEventListener('click', () => setManner(values, true)); return b; }));
+  for (const id of ['narrateSpeed', 'narrateHard']) for (const type of ['input', 'change']) $(id).addEventListener(type, () => setManner({ speed: $('narrateSpeed').value, hard: $('narrateHard').value }, type === 'change'));
+  showManner();
   const trials = new Map(); // a voice is only made once to listen to, the free share is small
   $('voiceTry').addEventListener('click', () => work('Narrator', async (signal) => {
     const who = $('narrateVoice').value;
     const tagalog = $('narrateLanguage').value === 'tl';
-    const key = `${who} ${tagalog}`;
+    const key = `${who} ${tagalog} ${levelOf(manner.hard)}`;
     if (!trials.has(key)) {
       const mine = saved(who);
       if (mine) await chooseVoice(mine);
@@ -82,9 +103,9 @@ export function createNarrator({ editor, work, ready }) {
       if (!await voiceReady(real, tagalog)) throw new Error('Ilagay ang libreng Google key, o pumili ng ibang boses.');
       say('Ginagawa ang halimbawa…');
       const line = tagalog ? 'Magandang araw! Ganito ang magiging tunog ng boses na ito sa video mo.' : 'Hello! This is how this voice will sound in your video.';
-      trials.set(key, ['babae', 'lalaki'].includes(real) ? await (await call('voice', { text: line, voice: real }, signal)).blob() : (await readLines([line], real, { tagalog, signal }))[0]);
+      trials.set(key, ['babae', 'lalaki'].includes(real) ? await (await call('voice', { text: line, voice: real }, signal)).blob() : (await readLines([line], real, { tagalog, signal, hard: manner.hard }))[0]);
     }
-    playOf(trials.get(key));
+    playOf(who === 'record' ? trials.get(key) : toWav((await deliver(await sound(trials.get(key)), manner)).getChannelData(0)));
     say('Ito ang magiging tunog.');
   }).catch(failed(say)));
   $('narrateRead').addEventListener('click', () => {
@@ -135,7 +156,7 @@ export function createNarrator({ editor, work, ready }) {
     if (!await voiceReady(who, tagalog)) throw new Error('Ilagay ang libreng Google key, o pumili ng ibang boses.');
     if (needsGoogle(who, tagalog) && geminiKey()) {
       say('Ginagawa ang boses…');
-      const { rate, parts } = await speakTagalog(pieces, who === 'like' ? me : who, signal);
+      const { rate, parts } = await speakTagalog(pieces, who === 'like' ? me : who, signal, true, orderOf(manner.hard));
       return Promise.all(pieces.map(async (text, i) => { const buffer = bufferOf(parts[i], rate); return { text, buffer: who === 'like' ? await soundLike(buffer, me) : buffer }; }));
     }
     const made = [];
@@ -144,7 +165,7 @@ export function createNarrator({ editor, work, ready }) {
       let blob;
       if (who === 'copy') blob = await (await call('box', { action: 'voiceSay', text }, signal)).blob();
       else if (['babae', 'lalaki'].includes(who)) blob = await (await call('voice', { text, voice: who }, signal)).blob();
-      else blob = await (await call('speak', { text, voice: who === 'like' ? (me.pitch < 165 ? 'daniel' : 'hannah') : who }, signal)).blob();
+      else blob = await (await call('speak', { text: `${tagOf(manner.hard)} ${text}`.trim(), voice: who === 'like' ? (me.pitch < 165 ? 'daniel' : 'hannah') : who }, signal)).blob();
       const buffer = await sound(blob);
       made.push({ text, buffer: who === 'like' ? await soundLike(buffer, me) : buffer });
     }
@@ -163,22 +184,28 @@ export function createNarrator({ editor, work, ready }) {
     });
   }
   async function put({ text, who, tagalog, start, captions, fit, signal }) {
-    const pieces = splitScript(text);
+    const pieces = splitScript(text, 175);
     if (!pieces.length) throw new Error('Isulat muna ang sasabihin, o ipasulat sa AI.');
     const name = who === 'record' ? 'Boses ko' : [...$('narrateVoice').options].find((o) => o.value === who).textContent.replace(/ \(.*/, '');
-    let parts = await lines(signal, pieces, who, tagalog);
+    const key = JSON.stringify([pieces, who, tagalog, levelOf(manner.hard)]);
+    const parts = who !== 'record' && made?.key === key ? made.parts : await lines(signal, pieces, who, tagalog); // only another speed: the same reading is used again
     if (!parts.length) throw new Error('Walang na-record na boses.');
-    const ed = editor();
-    if (fit) parts = fitted(parts, ed.player.duration - start);
-    const { blob, words, seconds } = joinLines(parts, start);
-    await ed.narrate(blob, start, name, captions ? groupWords(words.filter((w) => w.start < ed.player.duration), Number(ed.value('max'))) : null);
-    return { name, over: start + seconds - 0.18 - ed.player.duration };
+    const lay = async () => {
+      const ed = editor();
+      let next = who === 'record' ? parts : await Promise.all(parts.map(async (p) => ({ ...p, buffer: await deliver(p.buffer, manner) }))); // a recording of the owner stays as it was said
+      if (fit) next = fitted(next, ed.player.duration - start);
+      const { blob, words, seconds } = joinLines(next, start, who === 'record' ? 0 : manner.hard);
+      await ed.narrate(blob, start, name, captions ? groupWords(words.filter((w) => w.start < ed.player.duration), Number(ed.value('max'))) : null);
+      made = { key: who === 'record' ? '' : key, parts, start, name, again: who === 'record' ? null : async () => { const { effect } = ed.voice; const { rate } = await lay(); if (effect) await ed.voiceEffect(effect); return `Bago na ang boses: mga ${rate} salita bawat minuto.`; } };
+      return { rate: pace(text, seconds), over: start + seconds - 0.18 - ed.player.duration };
+    };
+    return { name, ...await lay() };
   }
   $('narrateGo').addEventListener('click', () => work('Narrator', async (signal) => {
     const start = $('narrateHere').checked ? editor().player.time : 0;
-    const { name, over } = await put({ text: $('narrateText').value, who: $('narrateVoice').value, tagalog: $('narrateLanguage').value === 'tl', start, captions: $('narrateCaptions').checked, fit: $('narrateFit').checked, signal });
+    const { name, over, rate } = await put({ text: $('narrateText').value, who: $('narrateVoice').value, tagalog: $('narrateLanguage').value === 'tl', start, captions: $('narrateCaptions').checked, fit: $('narrateFit').checked, signal });
     show();
-    say(over > 0.5 ? `Nailagay na, pero sobra ng ${over.toFixed(1)} segundo sa video. Paikliin ang script o ilagay sa simula.` : 'Nailagay na ang narrator. Hininaan ang tunog ng video.', over > 0.5);
+    say(over > 0.5 ? `Nailagay na, pero sobra ng ${over.toFixed(1)} segundo sa video. Paikliin ang script o ilagay sa simula.` : `Nailagay na ang narrator, mga ${rate} salita bawat minuto. Hininaan ang tunog ng video.`, over > 0.5);
     return { text: `Naglagay ng narrator: ${name}`, play: start };
   }).catch(failed(say)));
   // Asked for in a sentence: { voice, quoted }. The words are those between quotation marks, else the captions, else the AI writes them.

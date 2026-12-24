@@ -1,4 +1,5 @@
 // Reads words aloud with an AI voice and puts them on a video: for the narrator of the Live editor and for the bots of the office.
+import { deliver, keptManner, orderOf, tagOf } from './delivery.js';
 import { encodeWav, groupWords, splitScript } from './captions.js';
 import { bufferOf, geminiKey, speakTagalog } from './gemini.js';
 import { loadVoice, soundLike } from './myvoice.js';
@@ -26,8 +27,8 @@ export async function sound(blob) {
 }
 export const toWav = (samples) => new Blob([encodeWav(samples, RATE)], { type: 'audio/wav' });
 // parts: [{ text, buffer }], the lines one after the other from start. Returns { blob, words, seconds }.
-export function joinLines(parts, start = 0) {
-  const gap = Math.round(GAP * RATE);
+export function joinLines(parts, start = 0, hard = 0) { // hard: a firm reader waits less between the lines
+  const gap = Math.round(GAP * (1 - hard / 150) * RATE);
   const all = new Float32Array(parts.reduce((n, p) => n + p.buffer.length + gap, 0));
   const words = [];
   let at = 0;
@@ -73,18 +74,19 @@ export async function addVoice(ed, { voice, quoted = '' }, say, signal) {
     script = (await (await call('script', { topic: `${topic || 'Ang laman ng video'}${heard ? `. Sinasabi sa video: ${heard}` : ''}`.slice(0, 500), to, seconds: lengthFor(ed.player.duration) }, signal)).json()).text;
   }
   if (!copy.name && !google && (tagalog || mine)) return { text: 'Isinulat ko ang voice over sa Tagalog. Para ako ang bumasa, ilagay ang libreng Google key sa Settings. O basahin mo ito, i-record sa phone, at ipadala rito ang recording. Ako ang maglalagay', script };
-  const pieces = splitScript(script);
+  const pieces = splitScript(script, 175);
+  const manner = keptManner();
   const parts = [];
   if (google) {
     say('Ginagawa ang boses…');
-    const made = await speakTagalog(pieces, me || (/\b(lalaki|male)\b/i.test(voice) ? 'puck' : 'kore'), signal);
+    const made = await speakTagalog(pieces, me || (/\b(lalaki|male)\b/i.test(voice) ? 'puck' : 'kore'), signal, true, orderOf(manner.hard));
     for (const [i, text] of pieces.entries()) { const buffer = bufferOf(made.parts[i], made.rate); parts.push({ text, buffer: me ? await soundLike(buffer, me) : buffer }); }
   } else for (const [i, text] of pieces.entries()) {
     say(`Ginagawa ang boses, ${i + 1} sa ${pieces.length}…`);
-    const blob = await (await (copy.name ? call('box', { action: 'voiceSay', text }, signal) : call('speak', { text, voice: /\b(lalaki|male)\b/i.test(voice) ? 'daniel' : 'hannah' }, signal))).blob();
+    const blob = await (await (copy.name ? call('box', { action: 'voiceSay', text }, signal) : call('speak', { text: `${tagOf(manner.hard)} ${text}`.trim(), voice: /\b(lalaki|male)\b/i.test(voice) ? 'daniel' : 'hannah' }, signal))).blob();
     parts.push({ text, buffer: await sound(blob) });
   }
-  const { blob, words, seconds } = joinLines(parts);
+  const { blob, words, seconds } = joinLines(await Promise.all(parts.map(async (p) => ({ ...p, buffer: await deliver(p.buffer, manner) }))), 0, manner.hard);
   const captions = ed.captions.length ? null : groupWords(words.filter((w) => w.start < ed.player.duration), Number(ed.value('max')));
   await ed.narrate(blob, 0, copy.name ? 'Kopya ng boses ko' : 'Voice over', captions);
   const over = seconds - ed.player.duration;

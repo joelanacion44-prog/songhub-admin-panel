@@ -18,6 +18,8 @@ import { editScenes, measure, recordScenes } from './lines.js';
 import { PLATFORMS } from './seo.js';
 import { addPost, soon } from './schedule.js';
 import { workOn } from './team.js';
+import { sound, toWav } from './voiceover.js';
+import { deliver, levelOf, mannerOf, pace, PRESETS } from './delivery.js';
 import { loadVoice } from './myvoice.js';
 import { heard, sampleNow, voicePart } from './voicecopy.js';
 import { needsGoogle, readLines, voiceReady } from './voices.js';
@@ -280,7 +282,7 @@ function outcome(node) {
     });
     out.push(change);
   }
-  if (['voice', 'myvoice'].includes(node.type) && r.scenes) out.push(...r.scenes.filter((s) => s.audio).map((s) => Object.assign(make('audio'), { src: linkOf(s.audio), controls: true, preload: 'metadata', title: s.say })));
+  if (['voice', 'myvoice', 'speech'].includes(node.type) && r.scenes) out.push(...r.scenes.filter((s) => s.audio).map((s) => Object.assign(make('audio'), { src: linkOf(s.audio), controls: true, preload: 'metadata', title: s.say })));
   if ((r.scenes || r.clips || r.ideas || node.type === 'research') && !stop) {
     const again = Object.assign(make('button', ['voice', 'myvoice'].includes(node.type) ? 'Ulitin ang mga boses' : r.ideas ? 'Maghanap ng bago' : 'Gumawa ng bago'), { type: 'button' });
     again.addEventListener('click', () => { delete results[node.id]; states.delete(node.id); saveResults(); render(); status('Gagawa ng bago sa susunod na pagsimula.'); });
@@ -394,8 +396,8 @@ function cardFor(node) {
     if (poster && name === 'when') continue;
     if (kind === 'image') { inside.append(logoField(node, name, label)); continue; }
     if (kind === 'flow') { inside.append(...flowField(node, name, label)); continue; }
-    const field = make(kind === 'text' ? 'textarea' : 'select');
-    if (kind === 'text') field.maxLength = name === 'name' ? 40 : name === 'caption' ? 2000 : name === 'niche' ? 200 : 500; else field.append(...kind.map(([value, text]) => new Option(text, value)));
+    const field = make(kind === 'text' ? 'textarea' : kind.max ? 'input' : 'select');
+    if (kind.max) Object.assign(field, { type: 'range', min: kind.min, max: kind.max, step: kind.step }); else if (kind === 'text') field.maxLength = name === 'name' ? 40 : name === 'caption' ? 2000 : name === 'niche' ? 200 : 500; else field.append(...kind.map(([value, text]) => new Option(text, value)));
     field.value = node.values[name];
     field.disabled = Boolean(stop);
     field.dataset.field = name;
@@ -403,9 +405,16 @@ function cardFor(node) {
     field.addEventListener('input', () => { node.values[name] = field.value; saveGraph(); });
     field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } if (node.type === 'toon') inside.querySelector('.sample').replaceWith(sample(node)); if (node.type === 'myvoice') render(); });
     const box = make('label', label);
+    if (kind.max) {
+      const now = make('output', `${field.value}${kind.unit}`);
+      field.addEventListener('input', () => { now.textContent = `${field.value}${kind.unit}`; });
+      box.classList.add('slide');
+      box.append(now);
+    }
     box.append(field);
     inside.append(box);
   }
+  if (node.type === 'speech') inside.append(...speechKeys(node));
   const say = make('p', states.get(node.id)?.say || results[node.id]?.note || '', 'line state');
   say.hidden = !say.textContent;
   inside.append(say, ...outcome(node));
@@ -955,10 +964,59 @@ async function voicesReady(ready) {
   for (const n of ready) if (wantsGoogle(n) && !await voiceReady(n.type === 'myvoice' ? 'like' : n.values.who, true)) { status('Ilagay ang libreng Google key, o pumili ng ibang boses.', true); return false; }
   return true;
 }
+// The speech node: ready settings, and the first line to listen to without a run.
+function speechKeys(node) {
+  const row = make('div', '', 'actions');
+  for (const [name, values] of PRESETS) {
+    const now = mannerOf(node.values);
+    const b = Object.assign(make('button', name), { type: 'button', disabled: Boolean(stop) });
+    b.setAttribute('aria-pressed', now.speed === values.speed && now.hard === values.hard);
+    b.addEventListener('click', () => { past.push(JSON.stringify(graph)); node.values.speed = String(values.speed); node.values.hard = String(values.hard); saveGraph(); render(); });
+    row.append(b);
+  }
+  const source = results[parentOf(graph, node.id)?.id]?.scenes?.find((s) => s.audio);
+  const hear = Object.assign(make('button', 'Pakinggan'), { type: 'button', disabled: Boolean(stop) || !source });
+  hear.addEventListener('click', async () => {
+    hear.disabled = true;
+    try {
+      const made = await deliver(await sound(source.audio), node.values);
+      URL.revokeObjectURL(trial.src);
+      trial.src = URL.createObjectURL(toWav(made.getChannelData(0)));
+      await trial.play();
+    } catch (error) { console.warn(error); status(`Hindi mapakinggan: ${error.message}`, true); }
+    hear.disabled = false;
+  });
+  row.append(hear);
+  return source ? [row] : [row, make('p', 'Mapapakinggan ito kapag may nagawa nang boses.')];
+}
+const trial = new Audio();
+// The voices that come in, faster and firmer. The words and the scenes stay the same.
+async function makeSpeech(node, signal) {
+  const { scenes, who } = results[parentOf(graph, node.id).id];
+  const manner = mannerOf(node.values);
+  const sign = JSON.stringify([manner, scenes.map((s) => [s.say, s.take, s.voiceSeconds])]);
+  if (results[node.id]?.sign === sign) return mark(node.id, 'done', results[node.id].note);
+  const next = [];
+  for (const [i, s] of scenes.entries()) {
+    signal.throwIfAborted();
+    showWork(node.id, `Boses ${i + 1} sa ${scenes.length}`, null, i / scenes.length);
+    if (!s.audio) { next.push(s); continue; }
+    const made = await deliver(await sound(s.audio), manner);
+    next.push({ ...s, audio: toWav(made.getChannelData(0)), voiceSeconds: made.duration, take: Date.now() + i });
+  }
+  const spoken = next.filter((s) => s.audio);
+  if (!spoken.length) throw new Error('Walang boses na pumasok sa Speed speech.');
+  const rate = pace(spoken.map((s) => s.say).join(' '), spoken.reduce((n, s) => n + s.voiceSeconds, 0));
+  return keep(node.id, { who, sign, scenes: next, note: `Bilis ${manner.speed}%, tigas ${manner.hard}%. Mga ${rate} salita bawat minuto` });
+}
+// How firm the voice has to read already: the Speed speech node after it says so.
+const hardAfter = (node) => { const next = childrenOf(graph, node.id).find((n) => n.type === 'speech'); return next ? mannerOf(next.values).hard : 0; };
 async function makeVoices(node, signal) {
   const copies = node.type === 'myvoice';
   // Another sample is another voice. In the cloud there is no sample, only what was made with it.
-  const who = copies ? ((await sampleNow()) ? `${node.values.how} ${heard().at}` : results[node.id]?.who || node.values.how) : node.values.who;
+  const hard = hardAfter(node);
+  const spoken = copies ? ((await sampleNow()) ? `${node.values.how} ${heard().at}` : results[node.id]?.who || node.values.how) : node.values.who;
+  const who = levelOf(hard) && spoken !== 'ako' && !sessionStorage.getItem('editor-cloud') ? `${spoken} matigas ${levelOf(hard)}` : results[node.id]?.who?.startsWith(`${spoken} matigas`) && sessionStorage.getItem('editor-cloud') ? results[node.id].who : spoken;
   const { scenes } = results[parentOf(graph, node.id).id];
   const before = results[node.id]?.who === who ? results[node.id].scenes : [];
   // Lines that did not change keep their sound.
@@ -977,8 +1035,8 @@ async function makeVoices(node, signal) {
   mark(node.id, 'now', 'Ginagawa ang boses…');
   const tagalog = isTagalog(node);
   const rest = next.filter((s) => !s.audio);
-  await patient(node, signal, () => readLines(rest.filter((s) => !s.audio).map((s) => s.say), copies ? node.values.how : who, {
-    tagalog, signal,
+  await patient(node, signal, () => readLines(rest.filter((s) => !s.audio).map((s) => s.say), copies ? node.values.how : node.values.who, {
+    tagalog, signal, hard,
     onStep: (i) => showWork(node.id, `Boses ${next.length - rest.length + i + 1} sa ${next.length}`, null, (i + 0.5) / rest.length),
     async onLine(i, audio) {
       const scene = next.filter((s) => !s.audio)[0];
@@ -1670,7 +1728,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
     for (const n of ready) if (n.type === 'trend' && childrenOf(graph, n.id).length) await findTrends(n, control.signal);
     for (const n of ready) if (n.type === 'research' && childrenOf(graph, n.id).length) await doResearch(n, control.signal);
     for (const n of ready) if (n.type === 'script') await writeScript(n, control.signal);
-    for (const n of ready.filter((x) => ['voice', 'myvoice'].includes(x.type)).sort((a, b) => ancestors(graph, a.id).length - ancestors(graph, b.id).length)) await makeVoices(n, control.signal);
+    for (const n of ready.filter((x) => ['voice', 'myvoice', 'speech'].includes(x.type)).sort((a, b) => ancestors(graph, a.id).length - ancestors(graph, b.id).length)) await (n.type === 'speech' ? makeSpeech : makeVoices)(n, control.signal);
     for (const n of ready) if (n.type === 'toon') await drawScenes(n, control.signal);
     for (const n of ready) {
       if (TYPES[n.type].out !== 'clips') continue;

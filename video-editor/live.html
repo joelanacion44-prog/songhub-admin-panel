@@ -325,6 +325,11 @@
             <optgroup label="AI, English, libre"><option value="hannah">Hannah</option><option value="diana">Diana</option><option value="autumn">Autumn</option><option value="daniel">Daniel</option><option value="austin">Austin</option><option value="troy">Troy</option></optgroup>
             <optgroup label="AI, Tagalog, may bayad"><option value="babae">Babae</option><option value="lalaki">Lalaki</option></optgroup>
           </select></label>
+          <fieldset id="narrateManner"><legend>Paraan ng pagsasalita</legend>
+            <div id="narratePresets" class="ideas"></div>
+            <label>Bilis ng salita <b id="narrateSpeedNow"></b><input id="narrateSpeed" type="range" min="80" max="160" step="5"></label>
+            <label>Tigas ng salita <b id="narrateHardNow"></b><input id="narrateHard" type="range" min="0" max="100" step="5"></label>
+          </fieldset>
           <button id="voiceTry" type="button">Pakinggan ang boses</button>
           <label class="check"><input id="narrateCaptions" type="checkbox"> Gawing captions ang sinasabi</label>
           <label class="check"><input id="narrateHere" type="checkbox"> Magsimula kung nasaan ang linya</label>

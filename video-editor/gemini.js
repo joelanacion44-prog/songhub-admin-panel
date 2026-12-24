@@ -111,14 +111,14 @@ export async function hearStyle(wav, signal) {
 /* ---------- speaking ---------- */
 
 const bytesOf = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-// voice: a name of GEMINI_VOICES, or the measured voice of the owner { pitch, google, style }. Reads the lines and gives { rate, parts: Float32Array[] }, one part for each line.
-export async function speakTagalog(lines, voice, signal, again = true) {
+// manner: how to read it, in Filipino words (delivery.js). voice: a name of GEMINI_VOICES, or the measured voice of the owner { pitch, google, style }. Reads the lines and gives { rate, parts: Float32Array[] }, one part for each line.
+export async function speakTagalog(lines, voice, signal, again = true, manner = '') {
   const key = geminiKey();
   if (!key) throw new Error('Ilagay muna ang libreng Google key.');
   const models = await speakersOf(key, signal);
   const own = typeof voice === 'object' ? voice : null;
   const name = own ? own.google || (own.pitch < 165 ? 'Orus' : 'Leda') : GEMINI_VOICES[voice] || 'Kore';
-  const text = `Basahin nang natural sa wikang Filipino, ${own?.style ? `sa ganitong paraan ng pagsasalita: ${own.style.replace(/[.\s]+$/, '')}.` : 'parang nagkukuwento sa isang kaibigan.'} Huminto nang dalawang segundo sa pagitan ng mga talata. Basahin lang ang mga talata, wala nang iba:\n\n${lines.join('\n\n')}`;
+  const text = `Basahin nang natural sa wikang Filipino, ${own?.style ? `sa ganitong paraan ng pagsasalita: ${own.style.replace(/[.\s]+$/, '')}${manner && `, pero ${manner}`}.` : manner ? `sa boses ng narrator na ${manner}.` : 'parang nagkukuwento sa isang kaibigan.'} Huminto nang dalawang segundo sa pagitan ng mga talata. Basahin lang ang mga talata, wala nang iba:\n\n${lines.join('\n\n')}`;
   const body = { contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: name } } } } };
   let busy = null;
   for (const model of models.slice(0, 5)) { // each model has its own free share
@@ -142,7 +142,7 @@ export async function speakTagalog(lines, voice, signal, again = true) {
   if (again && busy?.soon > 0 && busy.soon <= 65) {
     await new Promise((resolve) => { setTimeout(resolve, busy.soon * 1000 + 1000); });
     signal?.throwIfAborted();
-    return speakTagalog(lines, voice, signal, false);
+    return speakTagalog(lines, voice, signal, false, manner);
   }
   throw busy;
 }

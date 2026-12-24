@@ -1,4 +1,5 @@
 // What a node graph is and which wires make sense. No page and no network, so it can be tested on its own.
+import { EXAMPLE, HARD, SPEED } from './delivery.js';
 import { flowProblem, parseFlow } from './flow.js';
 import { RECIPES } from './recipes.js';
 import { COLOURS } from './writers.js';
@@ -20,6 +21,7 @@ export const TYPES = {
   script: { name: 'Script', about: 'Isinusulat ng AI ang mga eksena', group: 'Gawa ng AI', takes: ['idea'], out: 'scenes', fields: [['to', 'Wika', LANGUAGES, 'tl'], ['seconds', 'Haba', [['15', '15 segundo'], ['30', '30 segundo'], ['45', '45 segundo'], ['60', '60 segundo']], '30']] },
   voice: { name: 'Boses', about: 'Boses para sa bawat eksena', group: 'Gawa ng AI', takes: ['scenes'], out: 'scenes', fields: [['who', 'Kaninong boses?', [['ako', 'Boses ko (ire-record)'], ['kore', 'AI na babae, Tagalog'], ['puck', 'AI na lalaki, Tagalog'], ['hannah', 'AI na babae, English'], ['troy', 'AI na lalaki, English']], 'ako']] },
   myvoice: { name: 'Gayahin ang boses', about: 'Mag-upload ng boses mo. Gagayahin ito ng AI sa bawat eksena', group: 'Gawa ng AI', takes: ['scenes'], out: 'scenes', fields: [['how', 'Paano gagayahin?', [['like', 'Kahawig, libre'], ['copy', 'Kopya (Tagalog, may bayad)']], 'like']] },
+  speech: { name: 'Speed speech', about: 'Ginagawang mabilis at matigas ang salita ng narrator. Ikabit pagkatapos ng Boses', group: 'Gawa ng AI', takes: ['scenes'], out: 'scenes', fields: [['speed', 'Bilis ng salita', SPEED, String(EXAMPLE.speed)], ['hard', 'Tigas ng salita', HARD, String(EXAMPLE.hard)]] },
   toon: { name: 'Animation', about: 'Iginuguhit ang mga eksena sa device mo, o pinagagalaw ang AI larawan', group: 'Gawa ng AI', takes: ['scenes'], out: 'clips', fields: [['shape', 'Hugis', SHAPES.slice(0, 3), '9:16'], ['style', 'Style', [['', 'Flat 2D'], ['block', 'Cinematic block'], ['craft', 'Cinematic craft'], ['stick', 'Stickman v3'], ['larawan', 'AI larawan ($0.01 bawat 30s)']], ''], ['who', 'Tauhan', [['', 'Kusa'], ['lalaki', 'Lalaki'], ['babae', 'Babae'], ['bata', 'Bata']], '']] },
   cut: { name: 'Auto cut', about: 'Inaalis ang mga patlang na walang nagsasalita', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [] },
   captions: { name: 'Captions', about: 'Ginagawang captions ang boses', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [] },
@@ -120,6 +122,7 @@ export function problems(graph) {
   return ready.flatMap((n) => {
     const before = ancestors(graph, n.id).map((a) => a.type);
     if (n.type === 'idea' && !n.values.topic.trim() && childrenOf(graph, n.id).length) return [{ id: n.id, text: 'Isulat muna ang ideya.' }];
+    if (n.type === 'speech' && !before.some((t) => ['voice', 'myvoice'].includes(t))) return [{ id: n.id, text: 'Ikabit ang Speed speech pagkatapos ng Boses o Gayahin ang boses, para may babaguhing boses.' }];
     if (n.type === 'claude' && !n.values.where.trim()) return [{ id: n.id, text: 'Isulat kung saan ipo-post ni Claude.' }];
     if (n.type === 'revise' && !n.values.wish.trim()) return [{ id: n.id, text: 'Isulat muna ang gusto mong baguhin.' }];
     if (n.type === 'custom') { const why = flowProblem(parseFlow(n.values.flow)); if (why) return [{ id: n.id, text: n.values.flow ? why : 'Pumili muna ng sariling node. Gumagawa nito sa Live editor, sa tab na Nodes.' }]; }
@@ -187,7 +190,7 @@ export function planAll({ style = 'auto', shape = 'original', wish = '', caption
   return chain(list, wires);
 }
 // The sensible order of the steps in one line.
-export const ORDER = ['trend', 'idea', 'research', 'script', 'voice', 'myvoice', 'files', 'live', 'toon', 'cut', 'captions', 'clean', 'translate', 'short', 'effects', 'broll', 'sfx', 'music', 'colour', 'fit', 'revise', 'custom', 'shape', 'brand', ...ENDS];
+export const ORDER = ['trend', 'idea', 'research', 'script', 'voice', 'myvoice', 'speech', 'files', 'live', 'toon', 'cut', 'captions', 'clean', 'translate', 'short', 'effects', 'broll', 'sfx', 'music', 'colour', 'fit', 'revise', 'custom', 'shape', 'brand', ...ENDS];
 export const CHECK = 'Itama ang mga maling spelling sa captions'; // may find nothing to change
 // Gives every bot of the office its place on the main line, the one that ends in the first Export. What is there already stays as it is.
 // skip: types to leave out. Returns the types that were added.
@@ -256,6 +259,7 @@ export const EXAMPLES = {
   uso: ['Trend hanggang upload', () => chain([['trend'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export'], ['youtube'], ['facebook'], ['instagram'], ['tiktok']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [8, 9], [8, 10], [8, 11], [8, 12]])],
   ideya: ['Ideya hanggang tapos na video', () => chain([['idea'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
   boses: ['Ideya, may boses ko', () => chain([['idea'], ['script'], ['voice'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [6, 8], [6, 9]])],
+  mabilis: ['Kuwento, mabilis at matigas ang narrator', () => chain([['idea'], ['script', { seconds: '45' }], ['voice', { who: 'puck' }], ['speech'], ['toon', { style: 'stick' }], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [7, 9], [7, 10]])],
   gaya: ['Ideya, gagayahin ang boses ko', () => chain([['idea'], ['script'], ['myvoice'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [6, 8], [6, 9]])],
   akin: ['I-edit ang video ko', () => chain([['files'], ['cut'], ['captions'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
   shorts: ['Mahabang video, tatlong short', () => chain([['files'], ['captions'], ['short', { rank: '1' }], ['short', { rank: '2' }], ['short', { rank: '3' }], ['effects'], ['effects'], ['effects'], ['shape'], ['shape'], ['shape'], ['export'], ['export'], ['export']],
@@ -273,6 +277,7 @@ export function readGraph(saved) {
     const node = newNode(n.id, n.type, Number(n.x) || 0, Number(n.y) || 0);
     for (const [name, , kind] of TYPES[n.type].fields) {
       const value = String(n.values?.[name] ?? node.values[name]);
+      if (kind?.max) { const v = Number(value); if (value && Number.isFinite(v)) node.values[name] = String(Math.min(kind.max, Math.max(kind.min, v))); continue; }
       if (kind === 'flow') { const flow = value.length <= 12000 && parseFlow(value); node.values[name] = flow ? JSON.stringify(flow) : ''; } else if (kind === 'image') { if (LOGO.test(value) && value.length <= 200000) node.values[name] = value; } else if (kind === 'text' || kind.some(([v]) => v === value)) node.values[name] = value;
     }
     if (n.small) node.small = true; // folded on the page; no part of the result
