@@ -44,12 +44,13 @@ export const lengthFor = (seconds) => [15, 30, 60, 90].find((s) => s >= seconds 
 /* ---------- asked for in the office ---------- */
 
 const VOICE = /\b(voice[\s-]*overs?|narrat\w*|narasyon|dubbing)\b|\b(lagyan|dagdag\w*|magdagdag|maglagay|lagay)\b.{0,24}\bboses\b/i; // only 'boses' is also what the captions are made of
+const CHANGED = /\b(robot|trailer|halimaw|multo|alien|chipmunk|radyo|radio|telepono|phone|echo|effect)\b/i; // another sound for the voice that is there
 const NOT = /\b(alis\w*|tanggal\w*|burah\w*|remove|delete|hina\w*|lakas\w*|volume|linis\w*|clean|mute|noise)\b/i;
 // Splits a wish into what is about a voiceover and the rest.
 export function voiceWish(wish) {
   const quoted = wish.match(/["“]([^"”]{3,})["”]/)?.[1];
   const parts = quoted ? [wish] : wish.split(/\s*(?:[,;\n]|\btapos\b|\bsaka\b|\bat(?=\s+(?:lagyan|gaw|laki|alis|palit|dagdag|putul|mag|i-)))\s*/i).filter(Boolean);
-  const mine = parts.filter((p) => VOICE.test(p) && !NOT.test(p));
+  const mine = parts.filter((p) => VOICE.test(p) && !NOT.test(p) && !(CHANGED.test(p) && !/over|narrat/i.test(p)));
   return mine.length ? { voice: mine.join(', '), quoted, rest: parts.filter((p) => !mine.includes(p)).join(', ') } : null;
 }
 const topicIn = (wish) => wish.match(/\b(?:tungkol sa|about|paksa:?|topic:?)\s+(.{3,200})/i)?.[1].trim() || '';
@@ -76,7 +77,7 @@ export async function addVoice(ed, { voice, quoted = '' }, say, signal) {
   const parts = [];
   if (google) {
     say('Ginagawa ang boses…');
-    const made = await speakTagalog(pieces, me ? (me.pitch < 165 ? 'orus' : 'leda') : /\b(lalaki|male)\b/i.test(voice) ? 'puck' : 'kore', signal);
+    const made = await speakTagalog(pieces, me || (/\b(lalaki|male)\b/i.test(voice) ? 'puck' : 'kore'), signal);
     for (const [i, text] of pieces.entries()) { const buffer = bufferOf(made.parts[i], made.rate); parts.push({ text, buffer: me ? await soundLike(buffer, me) : buffer }); }
   } else for (const [i, text] of pieces.entries()) {
     say(`Ginagawa ang boses, ${i + 1} sa ${pieces.length}…`);

@@ -2,11 +2,13 @@
 import { groupWords, splitScript } from './captions.js';
 import { bufferOf, geminiKey, speakTagalog } from './gemini.js';
 import { recordScenes } from './lines.js';
-import { dropVoice, loadVoice, measureVoice, saveVoice, soundLike } from './myvoice.js';
+import { dropVoice, loadVoice, soundLike } from './myvoice.js';
 import { askBox } from './publish.js';
+import { stretch } from './stretch.js';
+import { chooseVoice, dropSaved, MINE, savedVoices, takeSample } from './voicecopy.js';
 import { VOICE_EFFECTS } from './voicefx.js';
 import { call, joinLines, lengthFor, sound } from './voiceover.js';
-import { isGoogle, needsGoogle, voiceReady } from './voices.js';
+import { isGoogle, needsGoogle, readLines, voiceReady } from './voices.js';
 
 const $ = (id) => document.getElementById(id);
 const READ = 'Magandang araw! Ito ang totoong boses ko. Kapag nagkukuwento ako, minsan mabagal, minsan mabilis, at minsan natatawa pa ako. Ngayon, pakinggan mo kung paano ako magbilang: isa, dalawa, tatlo, apat, lima. Mahilig akong gumawa ng video tungkol sa pagkain, biyahe, at mga simpleng bagay sa bahay. Salamat sa panonood, at huwag kalimutang mag-follow!';
@@ -15,11 +17,89 @@ const READ = 'Magandang araw! Ito ang totoong boses ko. Kapag nagkukuwento ako, 
 export function createNarrator({ editor, work, ready }) {
   const say = (text, bad = false) => { $('narrateSay').textContent = text; $('narrateSay').classList.toggle('bad', bad); };
   let copy = { key: false, name: '' }; // the paid copy of the own voice
+  let voices = []; // the saved ones
+  const KEPT = 'narrate-voice';
+  const saved = (who) => voices.find((v) => `my:${v.id}` === who);
+  async function showVoices(pick = '') { // pick: the value that is chosen now
+    voices = await savedVoices();
+    const now = pick || (voices.length || !$('narrateVoice').dataset.ready ? localStorage.getItem(KEPT) : '') || $('narrateVoice').value;
+    $('narrateVoice').dataset.ready = 'yes';
+    $('myVoices').hidden = !voices.length;
+    $('myVoices').replaceChildren(...voices.map((v) => new Option(v.name, `my:${v.id}`)));
+    if ([...$('narrateVoice').options].some((o) => o.value === now)) $('narrateVoice').value = now;
+    if (!$('narrateVoice').value) $('narrateVoice').value = voices[0] ? `my:${voices[0].id}` : 'record';
+    if (pick) localStorage.setItem(KEPT, pick);
+    $('voiceTry').hidden = $('narrateVoice').value === 'record';
+    $('voiceList').replaceChildren(...voices.map((v) => {
+      const li = document.createElement('li');
+      const button = (text, run, label = text) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text }); b.setAttribute('aria-label', `${label}: ${v.name}`); b.addEventListener('click', run); return b; };
+      const name = Object.assign(document.createElement('strong'), { textContent: v.name });
+      const about = Object.assign(document.createElement('small'), { textContent: `${v.seconds} segundo${v.google ? ', itinugma ng Google' : ''}` });
+      li.append(name, about, button('Orihinal', () => playOf(v.blob), 'Pakinggan ang orihinal'), button('Ilagay sa video', () => putWhole(v), 'Ilagay mismo ang recording sa video'),
+        button('Burahin', async () => { if (!confirm(`Buburahin ang boses na “${v.name}” sa device na ito. Ituloy?`)) return; await dropSaved(v.id); if ($('narrateVoice').value === `my:${v.id}`) localStorage.removeItem(KEPT); await showVoices(); show(); }));
+      return li;
+    }));
+  }
+  const player = new Audio();
+  const playOf = (blob) => { editor()?.player.pause(); URL.revokeObjectURL(player.src); player.src = URL.createObjectURL(blob); player.play().catch(() => {}); };
+  const hint = (text, bad = false) => { $('voiceFileSay').textContent = text; $('voiceFileSay').classList.toggle('bad', bad); };
+  const failed = (tellIt) => (error) => { console.warn(error); tellIt(error.name === 'AbortError' ? 'Itinigil.' : error.message, true); show(); };
+  $('copyPick').addEventListener('click', () => $('voiceFile').click());
+  $('voiceFile').addEventListener('change', async () => {
+    const [file] = $('voiceFile').files;
+    $('voiceFile').value = '';
+    if (!file || !confirm(MINE)) return;
+    $('copyPick').disabled = true;
+    hint('Pinapakinggan ang boses…');
+    try {
+      await takeSample(file);
+      const [mine] = await savedVoices();
+      await showVoices(`my:${mine.id}`);
+      hint(`Naka-save na ang “${mine.name}” at napili na sa Boses. ${geminiKey() ? 'Pindutin ang Pakinggan ang boses.' : 'Para magsalita ito ng Tagalog, hihingin ang libreng Google key.'}`);
+    } catch (error) { failed(hint)(error); }
+    $('copyPick').disabled = false;
+    show();
+  });
+  // The recording itself, as it is.
+  const putWhole = (v) => work('Narrator', async () => {
+    const ed = editor();
+    const start = $('narrateHere').checked ? ed.player.time : 0;
+    await ed.narrate(v.whole || v.blob, start, v.name, null);
+    show();
+    const over = start + ed.voice.buffer.duration - ed.player.duration;
+    hint(`Nailagay na ang mismong boses mo sa video.${over > 0.5 ? ` Mas mahaba ito nang ${over.toFixed(1)} segundo, kaya mapuputol sa dulo.` : ''}`);
+    return { text: `Inilagay ang boses: ${v.name}`, play: start };
+  }).catch(failed(hint));
+  const trials = new Map(); // a voice is only made once to listen to, the free share is small
+  $('voiceTry').addEventListener('click', () => work('Narrator', async (signal) => {
+    const who = $('narrateVoice').value;
+    const tagalog = $('narrateLanguage').value === 'tl';
+    const key = `${who} ${tagalog}`;
+    if (!trials.has(key)) {
+      const mine = saved(who);
+      if (mine) await chooseVoice(mine);
+      const real = mine ? 'like' : who;
+      if (!await voiceReady(real, tagalog)) throw new Error('Ilagay ang libreng Google key, o pumili ng ibang boses.');
+      say('Ginagawa ang halimbawa…');
+      const line = tagalog ? 'Magandang araw! Ganito ang magiging tunog ng boses na ito sa video mo.' : 'Hello! This is how this voice will sound in your video.';
+      trials.set(key, ['babae', 'lalaki'].includes(real) ? await (await call('voice', { text: line, voice: real }, signal)).blob() : (await readLines([line], real, { tagalog, signal }))[0]);
+    }
+    playOf(trials.get(key));
+    say('Ito ang magiging tunog.');
+  }).catch(failed(say)));
+  $('narrateRead').addEventListener('click', () => {
+    $('narrateText').value = spoken();
+    $('narrateCaptions').checked = true; // they follow the voice
+    say('Nakuha ang mga salita. Itutugma ang captions sa bagong boses.');
+  });
+  const spoken = () => (editor()?.captions || []).map((c) => c.map((w) => w.word).join(' ')).join(' ');
+  showVoices().then(show);
   $('narrateEffect').append(...VOICE_EFFECTS.map(([value, name]) => new Option(name, value)));
 
   function show() {
     const ed = editor();
     const me = loadVoice();
+    $('narrateRead').hidden = !ed?.captions.length;
     const like = $('narrateVoice').querySelector('[value=like]');
     like.textContent = me ? 'Kahawig ng boses ko (libre)' : 'Kahawig ng boses ko (i-record muna)';
     const exact = $('narrateVoice').querySelector('[value=copy]');
@@ -40,21 +120,22 @@ export function createNarrator({ editor, work, ready }) {
 
   /* ---------- making it ---------- */
 
-  async function lines(signal, pieces) {
-    const who = $('narrateVoice').value;
+  async function lines(signal, pieces, who, tagalog) {
     if (who === 'record') {
       const done = await recordScenes(pieces.map((text) => ({ say: text })), signal);
       if (!done) throw new Error('Itinigil ang recording.');
       return Promise.all(done.filter((d) => d.audio).map(async (d) => ({ text: d.say, buffer: await sound(d.audio) })));
     }
+    const mine = saved(who);
+    if (mine) { await chooseVoice(mine); who = 'like'; }
     const me = loadVoice();
-    if (who === 'like' && !me) throw new Error('I-record muna ang sample ng boses mo sa “Sariling boses”.');
-    if (who === 'copy' && !copy.name) throw new Error('Gumawa muna ng kopya ng boses mo sa “Sariling boses”.');
-    const tagalog = $('narrateLanguage').value === 'tl';
+    if (who === 'like' && !me) throw new Error('Mag-upload o mag-record muna ng boses mo.');
+    if (who === 'copy' && !copy.name) copy = await askBox({ action: 'voiceState' });
+    if (who === 'copy' && !copy.name) throw new Error('Wala pang kopya sa ElevenLabs. Pindutin ang I-record, tapos ang “Gusto ko ng eksaktong kopya”.');
     if (!await voiceReady(who, tagalog)) throw new Error('Ilagay ang libreng Google key, o pumili ng ibang boses.');
     if (needsGoogle(who, tagalog) && geminiKey()) {
       say('Ginagawa ang boses…');
-      const { rate, parts } = await speakTagalog(pieces, who !== 'like' ? who : me.pitch < 165 ? 'orus' : 'leda', signal);
+      const { rate, parts } = await speakTagalog(pieces, who === 'like' ? me : who, signal);
       return Promise.all(pieces.map(async (text, i) => { const buffer = bufferOf(parts[i], rate); return { text, buffer: who === 'like' ? await soundLike(buffer, me) : buffer }; }));
     }
     const made = [];
@@ -69,22 +150,62 @@ export function createNarrator({ editor, work, ready }) {
     }
     return made;
   }
-  $('narrateGo').addEventListener('click', () => work('Narrator', async (signal) => {
-    const pieces = splitScript($('narrateText').value);
+  // A little faster when the words are longer than the video, never so fast that it sounds strange.
+  function fitted(parts, room) {
+    const rests = parts.length * 0.18;
+    const speed = Math.min(1.3, parts.reduce((n, p) => n + p.buffer.duration, 0) / Math.max(0.5, room - rests - 0.1));
+    if (speed <= 1.02) return parts;
+    return parts.map(({ text, buffer }) => {
+      const [samples] = stretch([buffer.getChannelData(0)], speed, buffer.sampleRate);
+      const short = new OfflineAudioContext(1, 1, buffer.sampleRate).createBuffer(1, samples.length, buffer.sampleRate);
+      short.copyToChannel(samples, 0);
+      return { text, buffer: short };
+    });
+  }
+  async function put({ text, who, tagalog, start, captions, fit, signal }) {
+    const pieces = splitScript(text);
     if (!pieces.length) throw new Error('Isulat muna ang sasabihin, o ipasulat sa AI.');
-    const parts = await lines(signal, pieces);
+    const name = who === 'record' ? 'Boses ko' : [...$('narrateVoice').options].find((o) => o.value === who).textContent.replace(/ \(.*/, '');
+    let parts = await lines(signal, pieces, who, tagalog);
     if (!parts.length) throw new Error('Walang na-record na boses.');
     const ed = editor();
-    const start = $('narrateHere').checked ? ed.player.time : 0;
+    if (fit) parts = fitted(parts, ed.player.duration - start);
     const { blob, words, seconds } = joinLines(parts, start);
-    const name = $('narrateVoice').value === 'record' ? 'Boses ko' : $('narrateVoice').selectedOptions[0].textContent.replace(/ \(.*/, '');
-    const captions = $('narrateCaptions').checked ? groupWords(words.filter((w) => w.start < ed.player.duration), Number(ed.value('max'))) : null;
-    await ed.narrate(blob, start, name, captions);
-    const over = start + seconds - ed.player.duration;
+    await ed.narrate(blob, start, name, captions ? groupWords(words.filter((w) => w.start < ed.player.duration), Number(ed.value('max'))) : null);
+    return { name, over: start + seconds - 0.18 - ed.player.duration };
+  }
+  $('narrateGo').addEventListener('click', () => work('Narrator', async (signal) => {
+    const start = $('narrateHere').checked ? editor().player.time : 0;
+    const { name, over } = await put({ text: $('narrateText').value, who: $('narrateVoice').value, tagalog: $('narrateLanguage').value === 'tl', start, captions: $('narrateCaptions').checked, fit: $('narrateFit').checked, signal });
     show();
     say(over > 0.5 ? `Nailagay na, pero sobra ng ${over.toFixed(1)} segundo sa video. Paikliin ang script o ilagay sa simula.` : 'Nailagay na ang narrator. Hininaan ang tunog ng video.', over > 0.5);
     return { text: `Naglagay ng narrator: ${name}`, play: start };
-  }).catch((error) => { say(error.name === 'AbortError' ? 'Itinigil.' : error.message, true); show(); }));
+  }).catch(failed(say)));
+  // Asked for in a sentence: { voice, quoted }. The words are those between quotation marks, else the captions, else the AI writes them.
+  async function read({ voice, quoted }, signal) {
+    const ed = editor();
+    await showVoices();
+    const topic = voice.match(/\b(?:tungkol sa|about|paksa:?)\s+(.{3,200})/i)?.[1].trim() || '';
+    let text = quoted || (topic ? '' : spoken());
+    let tagalog = !/\benglish\b/i.test(voice);
+    if (!text) {
+      const about = topic || ed.plan?.hook || ed.texts.map((t) => t.text).join('. ');
+      if (!about) throw new Error('Sabihin kung ano ang babasahin. Halimbawa: lagyan ng boses tungkol sa pag-iipon.');
+      ({ text } = await (await call('script', { topic: about.slice(0, 500), to: tagalog ? 'tl' : 'en', seconds: lengthFor(ed.player.duration) }, signal)).json());
+    } else tagalog = /\b(ang|ng|mga|sa|na|ako|ko|mo|ka|ito|si|ay|at)\b/i.test(text);
+    const now = $('narrateVoice').value;
+    let who = /\b(lalaki|male)\b/i.test(voice) ? 'puck' : /\b(babae|female)\b/i.test(voice) ? 'kore' : saved(now) || isGoogle(now) || ['like', 'copy'].includes(now) ? now : voices[0] ? `my:${voices[0].id}` : 'kore';
+    if (/\bboses (ko|natin)\b|\bsarili|\bakin/i.test(voice) && !saved(who) && voices[0]) who = `my:${voices[0].id}`;
+    if (!tagalog && isGoogle(who)) who = who === 'puck' ? 'daniel' : 'hannah';
+    if (isGoogle(who)) {
+      const ready = await voiceReady(who, true, 'Gamitin ang English na boses');
+      if (!ready) throw new Error('Kailangan ng libreng Google key para sa boses na Tagalog. O mag-upload ng boses mo sa tab na Tunog.');
+      if (ready === 'skip') who = who === 'puck' ? 'daniel' : 'hannah';
+    }
+    const { name, over } = await put({ text, who, tagalog, start: 0, captions: !ed.captions.length || text === spoken(), fit: true, signal });
+    show();
+    return { text: `Nilagyan ng boses: ${name}${over > 0.5 ? `, pero sobra ng ${over.toFixed(1)} segundo` : ''}` };
+  }
 
   $('narrateWrite').addEventListener('click', () => work('Narrator', async (signal) => {
     const ed = editor();
@@ -142,15 +263,15 @@ export function createNarrator({ editor, work, ready }) {
       tell('Sinusuri ang boses…');
       try {
         const blob = new Blob(chunks, { type: mimeType });
-        const me = await measureVoice(await sound(blob));
-        if (!me || me.seconds < 6) throw new Error('Kulang o mahina ang narinig na boses. Lumapit sa mikropono at basahin ang buong text.');
-        saveVoice({ pitch: me.pitch, bands: me.bands, at: Date.now() });
+        await takeSample(blob, `Recording ${new Date().toLocaleString('fil', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`);
+        const [mine] = await savedVoices();
+        await showVoices(`my:${mine.id}`);
         sample = blob;
         URL.revokeObjectURL($('myVoicePlay').src);
         $('myVoicePlay').src = URL.createObjectURL(blob);
         $('myVoicePlay').hidden = false;
         show();
-        tell('Nakuha na ang boses mo. Puwede mo nang piliin ang “Kahawig ng boses ko”.');
+        tell('Naka-save na ang boses mo at napili na sa Boses.');
       } catch (error) { console.warn(error); tell(error.message, true); }
     };
     recorder.start();
@@ -159,8 +280,11 @@ export function createNarrator({ editor, work, ready }) {
   });
   $('myVoiceDialog').addEventListener('close', () => { recorder?.stop(); $('myVoicePlay').pause(); });
   $('myVoiceDrop').addEventListener('click', async () => {
-    if (!confirm('Buburahin ang sample ng boses mo rito, pati ang kopya at API key ng ElevenLabs. Ituloy?')) return;
+    if (!confirm('Buburahin ang lahat ng naka-save na boses mo rito, pati ang kopya at API key ng ElevenLabs. Ituloy?')) return;
+    for (const v of await savedVoices()) await dropSaved(v.id);
     dropVoice();
+    localStorage.removeItem(KEPT);
+    await showVoices();
     sample = null;
     $('myVoicePlay').hidden = true;
     try { if (copy.key) copy = await askBox({ action: 'voiceForget' }); tell('Nabura na.'); } catch (error) { tell(error.message, true); }
@@ -174,7 +298,8 @@ export function createNarrator({ editor, work, ready }) {
   });
   press('copyKeySave', async () => { tell('Tinitingnan ang key…'); copy = await askBox({ action: 'voiceKey', key: $('copyKey').value }); $('copyKey').value = ''; tell('Tama ang key. Mag-record, tapos gumawa ng kopya.'); });
   press('copyGo', async () => {
-    if (!sample) throw new Error('Mag-record muna sa itaas, mga 30 segundo o higit pa.');
+    sample ||= (saved($('narrateVoice').value) || voices[0])?.blob;
+    if (!sample) throw new Error('Mag-upload o mag-record muna, mga 30 segundo o higit pa.');
     if (!$('copyMine').checked) throw new Error('Lagyan muna ng check na boses mo ito.');
     tell('Ginagawa ng ElevenLabs ang kopya…');
     const bytes = new Uint8Array(await sample.arrayBuffer());
@@ -185,8 +310,10 @@ export function createNarrator({ editor, work, ready }) {
   });
   $('narrateVoice').addEventListener('change', () => {
     const who = $('narrateVoice').value;
-    say(who === 'record' ? 'Ipapakita ang bawat linya habang nagre-record ka.' : ['babae', 'lalaki'].includes(who) ? 'Tagalog ito, pero kailangan ng credits sa Vercel AI Gateway.' : who === 'copy' ? 'Gagamitin ang credits mo sa ElevenLabs.' : isGoogle(who) ? 'Tagalog ito at libre, gamit ang Google key mo.' : who === 'like' && geminiKey() ? 'Tagalog o English, ayon sa napiling Wika.' : 'English lang ang boses na ito. Kapag Tagalog ang script, may accent.');
+    localStorage.setItem(KEPT, who);
+    $('voiceTry').hidden = who === 'record';
+    say(saved(who) ? 'Gagayahin ang naka-save na boses. Kahawig ito, hindi eksaktong kopya.' : who === 'record' ? 'Ipapakita ang bawat linya habang nagre-record ka.' : ['babae', 'lalaki'].includes(who) ? 'Tagalog ito, pero kailangan ng credits sa Vercel AI Gateway.' : who === 'copy' ? 'Gagamitin ang credits mo sa ElevenLabs.' : isGoogle(who) ? 'Tagalog ito at libre, gamit ang Google key mo.' : who === 'like' && geminiKey() ? 'Tagalog o English, ayon sa napiling Wika.' : 'English lang ang boses na ito. Kapag Tagalog ang script, may accent.');
     if ((who === 'like' && !loadVoice()) || (who === 'copy' && !copy.name)) $('myVoice').click();
   });
-  return { show };
+  return { show, read };
 }

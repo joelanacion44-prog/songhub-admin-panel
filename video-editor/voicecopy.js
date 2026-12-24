@@ -1,17 +1,19 @@
 // The voice of the owner from a file: it keeps the sample, for a voice like it (free) or a real copy (ElevenLabs). voices.js reads with it.
-import { geminiKey, geminiReady } from './gemini.js';
-import { measureVoice, saveVoice } from './myvoice.js';
+import { geminiKey, geminiReady, hearStyle } from './gemini.js';
+import { dropVoice, loadVoice, measureVoice, saveVoice } from './myvoice.js';
 import { askBox } from './publish.js';
 import * as store from './store.js';
 import { sound, toWav } from './voiceover.js';
 import { readLines } from './voices.js';
 
+const MOST = 12; // voices that are kept
 const LONGEST = 60; // seconds of the sample that are kept; more does not make the copy better
 const RATE = 24000;
 let sample; // { blob, seconds, pitch, name, at }, undefined until it was looked up
 let copy = { key: false, name: '' };
 
 export const sampleNow = async () => { sample ??= await store.read('voiceSample').catch(() => null) ?? null; return sample; };
+export const MINE = 'Boses mo ba ito? Sarili mong boses lang ang puwedeng gayahin. Kung may Google key ka, papakinggan din ng Google ang sample para itugma ang paraan mo ng pagsasalita.';
 export const heard = () => sample;
 export const copyNow = () => copy;
 export const lookForCopy = async () => { copy = await askBox({ action: 'voiceState' }); return copy; };
@@ -28,10 +30,37 @@ export async function takeSample(file, name = file.name || 'Recording') {
   while (from < all.length && Math.abs(all[from]) < 0.03) from++;
   const part = all.slice(Math.max(0, from - RATE / 5), Math.max(0, from - RATE / 5) + LONGEST * RATE);
   const at = Date.now();
-  saveVoice({ pitch: me.pitch, bands: me.bands, at });
-  sample = { blob: toWav(part), seconds: Math.round(part.length / RATE), pitch: Math.round(me.pitch), name: name.slice(0, 60), at };
-  await store.write('voiceSample', sample);
+  const voice = {
+    id: `v${at}`, blob: toWav(part), seconds: Math.round(part.length / RATE), pitch: Math.round(me.pitch), name: (name.replace(/\.\w{2,4}$/, '').trim() || 'Boses ko').slice(0, 40), at, bands: me.bands,
+    whole: file.size < 2e7 ? file : null, ...await hearStyle(toWav(part.slice(0, 25 * RATE))), // the free key of Google hears how the owner speaks
+  };
+  await store.write('voices', [voice, ...await savedVoices()].slice(0, MOST));
+  await chooseVoice(voice);
   return sample;
+}
+
+/* ---------- the saved voices ---------- */
+
+// Newest first: { id, name, blob, seconds, pitch, bands, whole, google, style }.
+export async function savedVoices() {
+  const list = await store.read('voices').catch(() => null);
+  if (list) return list;
+  const [old, me] = [await sampleNow(), loadVoice()]; // from before there was a list
+  return old && me ? [{ ...old, id: 'v1', bands: me.bands }] : [];
+}
+// The voice that is read with from now on, here and on the other pages.
+export async function chooseVoice(voice) {
+  const { pitch, bands, at, google, style, blob, seconds, name } = voice;
+  saveVoice({ pitch, bands, at, google, style });
+  sample = { blob, seconds, pitch, name, at };
+  await store.write('voiceSample', sample);
+}
+export async function dropSaved(id) {
+  const list = await savedVoices();
+  const [gone, left] = [list.find((v) => v.id === id), list.filter((v) => v.id !== id)];
+  await store.write('voices', left);
+  if (gone?.at !== sample?.at) return;
+  if (left[0]) await chooseVoice(left[0]); else { dropVoice(); sample = null; await store.erase('voiceSample'); }
 }
 export async function saveKey(key) { copy = await askBox({ action: 'voiceKey', key }); return copy; }
 export async function makeCopy() {
@@ -56,7 +85,7 @@ export function voicePart({ how, tagalog, busy, again, ready }) {
   const box = make('div', { className: 'voice-part' });
   const say = (text, bad = false) => { note = [text, bad]; again(); };
   const press = (text, run, className = '') => { const b = make('button', { type: 'button', textContent: text, className, disabled: busy }); b.addEventListener('click', async () => { b.disabled = true; try { await run(); } catch (error) { console.warn(error); say(error.message, true); } b.disabled = busy; }); return b; };
-  const mine = () => confirm('Boses mo ba ito? Sarili mong boses lang ang puwedeng gayahin.');
+  const mine = () => confirm(MINE);
   const take = async (file, name) => { say('Pinapakinggan ang boses…'); const got = await takeSample(file, name); say(`Nakuha na ang boses mo, ${got.seconds} segundo.`); };
   if (sample === undefined) sampleNow().then(again);
   const input = make('input', { type: 'file', accept: 'audio/*,video/*', hidden: true });

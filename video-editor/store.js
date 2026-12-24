@@ -24,7 +24,7 @@ async function run(mode, action) {
 export const read = (key) => run('readonly', (s) => s.get(key));
 export const write = (key, value) => run('readwrite', (s) => s.put(value, key));
 // Without a key: everything of the project. The AI story and the AI clips are kept, because they cost credit or a long wait, the photo and the recordings have their own page, the picture belongs to the chat with the bots, and the brand is for every project.
-const KEPT = ['brand', 'chatPicture', 'gen', 'nodes', 'photo', 'photoOut', 'recorded', 'story', 'storyKeep', 'takes', 'voiceSample']; // sorted
+const KEPT = ['brand', 'chatPicture', 'gen', 'nodes', 'photo', 'photoOut', 'recorded', 'story', 'storyKeep', 'takes', 'voiceSample', 'voices']; // sorted
 export const erase = (key) => run('readwrite', (s) => {
   if (key) return s.delete(key);
   s.delete(IDBKeyRange.upperBound(KEPT[0], true));

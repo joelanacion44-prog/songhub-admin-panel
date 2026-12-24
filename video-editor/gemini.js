@@ -77,16 +77,49 @@ export function cutLines(sound, rate, weights) {
   return weights.map((_, i) => [Math.max(0, edges[i][1] - pad) * step, Math.min(sound.length, Math.min(edges[i + 1][0] + pad, i === n ? loud.length : edges[i + 1][1] || Infinity) * step)]);
 }
 
+/* ---------- listening to the owner ---------- */
+
+// The voices of Google and how each sounds; the one that is nearest to the owner is changed the least.
+const NEAR = 'Women: Zephyr bright, Kore firm, Leda youthful, Aoede breezy, Callirrhoe easy-going, Autonoe bright, Despina smooth, Erinome clear, Laomedeia upbeat, Achernar soft, Gacrux mature, Pulcherrima forward, Vindemiatrix gentle, Sulafat warm. '
+  + 'Men: Puck upbeat, Charon informative, Fenrir excitable, Orus firm, Enceladus breathy, Iapetus clear, Umbriel easy-going, Algieba smooth, Algenib gravelly, Rasalgethi informative, Alnilam firm, Schedar even, Achird friendly, Zubenelgenubi casual, Sadachbia lively, Sadaltager knowledgeable.';
+export const NEAR_NAMES = [...NEAR.matchAll(/([A-Z][a-z]+) [a-z]/g)].map((m) => m[1]).filter((n) => !['Women', 'Men'].includes(n));
+const listenersIn = (models) => (models || []).filter((m) => /gemini.*flash/i.test(m.name) && !/tts|image|live|audio|embed/i.test(m.name) && (!m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent')))
+  .map((m) => m.name.replace(/^models\//, '')).sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
+// wav: a short sample of the owner, who agreed to it. Gives { google, style }, or nothing when Google cannot do it now.
+export async function hearStyle(wav, signal) {
+  const key = geminiKey();
+  if (!key) return null;
+  try {
+    const models = listenersIn((await google('models?pageSize=1000', key, null, signal)).models);
+    const bytes = new Uint8Array(await wav.arrayBuffer());
+    let data = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) data += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    for (const model of models.slice(0, 3)) {
+      const answer = await google(`models/${model}:generateContent`, key, {
+        contents: [{ parts: [{ inlineData: { mimeType: 'audio/wav', data: btoa(data) } }, { text: `This is a narrator. voice: the name from this list that sounds most like this person. ${NEAR} style: in English, at most 35 words, how this person speaks, for an actor who has to read in the same way: pace, energy, mood, accent, where the voice rises, rests. Do not say who it is and do not repeat what is said.` }] }],
+        generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { voice: { type: 'STRING', enum: NEAR_NAMES }, style: { type: 'STRING' } }, required: ['voice', 'style'] } },
+      }, signal).catch((error) => { if ([404, 429, 500, 503].includes(error.status)) return null; throw error; });
+      const text = answer?.candidates?.[0]?.content?.parts?.find((p) => p.text)?.text;
+      if (!text) continue;
+      const { voice, style } = JSON.parse(text);
+      if (NEAR_NAMES.includes(voice)) return { google: voice, style: String(style || '').replace(/\s+/g, ' ').slice(0, 300) };
+    }
+  } catch (error) { if (error.name === 'AbortError') throw error; console.warn(error); }
+  return null;
+}
+
 /* ---------- speaking ---------- */
 
 const bytesOf = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-// Reads the lines and gives { rate, parts: Float32Array[] }, one part for each line.
+// voice: a name of GEMINI_VOICES, or the measured voice of the owner { pitch, google, style }. Reads the lines and gives { rate, parts: Float32Array[] }, one part for each line.
 export async function speakTagalog(lines, voice, signal, again = true) {
   const key = geminiKey();
   if (!key) throw new Error('Ilagay muna ang libreng Google key.');
   const models = await speakersOf(key, signal);
-  const text = `Basahin nang natural sa wikang Filipino, parang nagkukuwento sa isang kaibigan. Huminto nang dalawang segundo sa pagitan ng mga talata. Basahin lang ang mga talata, wala nang iba:\n\n${lines.join('\n\n')}`;
-  const body = { contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEMINI_VOICES[voice] || 'Kore' } } } } };
+  const own = typeof voice === 'object' ? voice : null;
+  const name = own ? own.google || (own.pitch < 165 ? 'Orus' : 'Leda') : GEMINI_VOICES[voice] || 'Kore';
+  const text = `Basahin nang natural sa wikang Filipino, ${own?.style ? `sa ganitong paraan ng pagsasalita: ${own.style.replace(/[.\s]+$/, '')}.` : 'parang nagkukuwento sa isang kaibigan.'} Huminto nang dalawang segundo sa pagitan ng mga talata. Basahin lang ang mga talata, wala nang iba:\n\n${lines.join('\n\n')}`;
+  const body = { contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: name } } } } };
   let busy = null;
   for (const model of models.slice(0, 5)) { // each model has its own free share
     let answer;

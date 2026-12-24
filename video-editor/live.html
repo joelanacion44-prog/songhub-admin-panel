@@ -173,20 +173,30 @@
           </details>
         </section>
         <section id="narrator" data-in="sound" hidden aria-labelledby="narratorTitle">
+          <div id="copyVoice">
+            <h3>Kopyahin ang boses ko</h3>
+            <p>Mag-upload ng voice over mo, mga 30 segundo at walang musika. Kusa itong mase-save sa listahan ng boses.</p>
+            <div class="actions"><button id="copyPick" class="primary" type="button">Mag-upload ng boses</button><button id="myVoice" type="button">I-record</button></div>
+            <input id="voiceFile" type="file" accept="audio/*,video/*" hidden>
+            <p id="voiceFileSay" role="status"></p>
+            <ul id="voiceList" aria-label="Mga naka-save na boses"></ul>
+          </div>
           <h3 id="narratorTitle">Narrator</h3>
           <div class="pair"><label>Tungkol saan? <input id="narrateTopic" type="text" maxlength="180" placeholder="Hal. murang ulam"></label>
           <label>Wika <select id="narrateLanguage"><option value="tl">Tagalog</option><option value="en">English</option></select></label></div>
-          <button id="narrateWrite" type="button">Ipasulat sa AI</button>
+          <div class="actions"><button id="narrateWrite" type="button">Ipasulat sa AI</button><button id="narrateRead" type="button">Kunin sa captions</button></div>
           <label>Sasabihin ng narrator <textarea id="narrateText" rows="5" maxlength="3000" placeholder="Isulat dito ang sasabihin"></textarea></label>
           <label>Boses <select id="narrateVoice">
+            <optgroup id="myVoices" label="Mga naka-save kong boses" hidden></optgroup>
             <optgroup label="Sarili kong boses"><option value="record">Ako ang magre-record</option><option value="like">Kahawig ng boses ko</option><option value="copy">Kopya ng boses ko</option></optgroup>
             <optgroup label="AI, Tagalog, libre (Google key)"><option value="kore">Kore, babae</option><option value="leda">Leda, babae</option><option value="puck">Puck, lalaki</option><option value="orus">Orus, lalaki</option></optgroup>
             <optgroup label="AI, English, libre"><option value="hannah">Hannah</option><option value="diana">Diana</option><option value="autumn">Autumn</option><option value="daniel">Daniel</option><option value="austin">Austin</option><option value="troy">Troy</option></optgroup>
             <optgroup label="AI, Tagalog, may bayad"><option value="babae">Babae</option><option value="lalaki">Lalaki</option></optgroup>
           </select></label>
-          <button id="myVoice" type="button">Sariling boses</button>
+          <button id="voiceTry" type="button">Pakinggan ang boses</button>
           <label class="check"><input id="narrateCaptions" type="checkbox"> Gawing captions ang sinasabi</label>
           <label class="check"><input id="narrateHere" type="checkbox"> Magsimula kung nasaan ang linya</label>
+          <label class="check"><input id="narrateFit" type="checkbox" checked> Ikasya sa haba ng video</label>
           <button id="narrateGo" class="primary" type="button">Gawin ang boses</button>
           <p id="narrateSay" role="status"></p>
           <div id="narrateNow" hidden>

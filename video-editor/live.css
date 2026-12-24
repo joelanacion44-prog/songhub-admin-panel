@@ -85,3 +85,8 @@ body:not(.crewing):not([data-pane=log]) #crew { display:none; }
 @media (min-width:860px) { .live.crewing #stage:not([hidden]) { grid-template-columns:0 340px minmax(0,1fr); } }
 @media (min-width:1500px) { .live:not(.crewing) #stage:not([hidden]) { grid-template-columns:78px 390px minmax(0,1fr); } }
 #guideRow #guide { position:static; display:block; max-width:none; pointer-events:auto; } /* the same name is used on the page of the bots */
+
+/* ---------- the saved voices ---------- */
+#copyVoice { display:grid; gap:10px; margin-bottom:8px; padding:14px; border:1px solid var(--edge); border-radius:16px; background:#ffffff08; } #copyVoice p { margin:0; color:var(--muted); font-size:15px; } #copyVoice p:empty,#voiceList:empty { display:none; } #copyVoice p.bad { color:var(--bad); }
+#voiceList { display:grid; gap:8px; margin:0; padding:0; list-style:none; } #voiceList li { display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center; padding:10px; border-radius:12px; background:var(--deep); }
+#voiceList strong { flex:1 1 60%; min-width:0; overflow-wrap:anywhere; } #voiceList small { color:var(--muted); font-size:13px; } #voiceList button { min-height:40px; padding:0 11px; font-size:14px; }

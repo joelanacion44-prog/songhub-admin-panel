@@ -13,6 +13,7 @@ for (const home of KIT) if (GROUPS[home.name]) for (const tool of home.tools) if
 export const offered = () => {
   const out = {};
   for (const [key, { tool }] of tools) { const [group, id] = key.split('/'); (out[group] ??= []).push(tool.options ? `${id}(${tool.options.map((o) => o[0]).join(',')})` : id); }
+  out.narrate = ['read']; // not a tool: the narrator does it
   return out;
 };
 const plain = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();

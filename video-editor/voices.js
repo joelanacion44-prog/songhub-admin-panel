@@ -26,7 +26,7 @@ export async function readLines(lines, who, { tagalog = false, signal, onStep = 
   const done = async (i, parts) => { out[i] = joinLines(me ? await Promise.all(parts.map(async (p) => ({ ...p, buffer: await soundLike(p.buffer, me) }))) : parts).blob; await onLine(i, out[i]); };
   if (needsGoogle(who, tagalog) && geminiKey()) {
     onStep(0);
-    const { rate, parts } = await speakTagalog(lines, me ? (deep ? 'orus' : 'leda') : who, signal);
+    const { rate, parts } = await speakTagalog(lines, me || who, signal);
     for (const [i, text] of lines.entries()) { onStep(i); await done(i, [{ text, buffer: bufferOf(parts[i], rate) }]); }
     return out;
   }

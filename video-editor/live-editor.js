@@ -1,6 +1,7 @@
 // The live editor: the video, its timeline and nine cursors that show what the bots are changing. The project itself is in the real editor,
 // which runs out of sight (studio.js); this page draws what is in it and passes on what is asked.
 import { createPanes } from './live-panes.js';
+import { voiceWish } from './voiceover.js';
 import { fromSrt, groupWords, replaceWords, textOf, toSrt } from './captions.js';
 import { robot, toneOf } from './crew.js';
 import { drawFrame } from './draw.js';
@@ -1677,12 +1678,19 @@ async function obey(wish) {
     setState('plan', 'work', 'Iniisip ang gagawin');
     put(crew.get('plan').cursor, spotOf({ x: 50, y: 40 }));
     let answer;
-    try {
-      answer = await ed.askRevise(wish, offered(), { line: Number(here.toFixed(1)), clipUnderLine: at.index + 1 });
+    let spoken = voiceWish(wish); // a voice over is for the narrator
+    const asked = spoken ? spoken.rest.trim() : wish;
+    if (!asked) answer = { tools: [], actions: [], cannot: '' };
+    else try {
+      answer = await ed.askRevise(asked, offered(), { line: Number(here.toFixed(1)), clipUnderLine: at.index + 1 });
     } catch (error) {
-      answer = { tools: named(wish), actions: [], cannot: '' }; // the free AI is used up: a tool that is called by its name still works
-      if (!answer.tools.length || error.status === 401) throw error;
-    } finally { setState('plan', 'done', 'Nakabantay'); }
+      answer = { tools: named(asked), actions: [], cannot: '' }; // the free AI is used up: a tool that is called by its name still works
+      if ((!answer.tools.length && !spoken) || error.status === 401) throw error;
+    }
+    setState('plan', 'done', 'Nakabantay');
+    const reading = (answer.tools || []).find((t) => t.name === 'narrate/read');
+    if (reading && !spoken) spoken = { voice: wish, quoted: String(reading.words || '').trim() };
+    if (spoken) { await show('sfx', 'Nilalagyan ng boses', { lane: 'voice', time: 0 }, () => narrator.read(spoken, running.signal)); parts.spoke = Boolean(ed.voice); }
     for (const step of toolSteps(ed, answer.tools, here)) {
       const { tool, home } = homeOf(step);
       const time = timeOfStep(ed, step, here);
@@ -1696,7 +1704,7 @@ async function obey(wish) {
     $('orderDid').replaceChildren(...did.map((text) => make('li', '', text)), ...missed.map((text) => make('li', 'bad', text)));
     ed.player.seek(Math.min(here, Math.max(0, ed.player.duration - 0.05)));
     if (did.length) {
-      undoOrder = () => { ed.player.pause(); ed.put(parts); ed.player.setClips(parts.clips, 0); ed.looksBack(look); undoOrder = null; $('orderBack').hidden = true; $('orderDid').replaceChildren(); say('Naibalik ang video bago ang utos.'); renderTimeline(); };
+      undoOrder = () => { ed.player.pause(); if (parts.spoke) { ed.removeVoice(); narrator.show(); } ed.put(parts); ed.player.setClips(parts.clips, 0); ed.looksBack(look); undoOrder = null; $('orderBack').hidden = true; $('orderDid').replaceChildren(); say('Naibalik ang video bago ang utos.'); renderTimeline(); };
       $('wish').value = '';
     }
     $('orderBack').hidden = !undoOrder;
