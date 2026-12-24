@@ -57,6 +57,24 @@ const BLOCKS = [
   [1.1, 'in', 0.12, 123, 50, 68, -23],
   [1.07, 'down', 0.08, 120, 47, 59, 0],
 ];
+// A film in a world of small cubes: high above the land, low on the ground, strong sun.
+const PIXELS = [
+  [2.47, 'up', 0.3, 162, 32, 139, 66],
+  [1.5, 'in', 0.08, 152, 59, 134, 37],
+  [0.83, 'punch', 0.08, 137, 55, 106, 30],
+  [1.37, 'punch', 0.08, 146, 51, 125, 17],
+  [1.26, 'punch', 0.08, 146, 51, 125, 17],
+  [0.84, 'in', 0.08, 138, 51, 156, -92],
+  [0.83, 'punch', 0.1, 130, 58, 95, 23],
+  [1.8, 'in', 0.08, 136, 31, 146, 137],
+  [0.9, 'punch', 0.12, 104, 64, 78, 24],
+  [1.4, 'in', 0.24, 114, 64, 77, 10],
+  [0.97, 'in', 0.06, 162, 45, 88, 8],
+  [1.0, 'in', 0.08, 153, 42, 125, 80],
+  [1.4, 'in', 0.08, 153, 42, 125, 80],
+  [0.91, 'in', 0.08, 121, 65, 76, 5],
+  [3.19, 'in', 0.08, 159, 38, 135, 107],
+];
 const shotsFrom = (rows) => { let at = 0; return rows.map(([seconds, move, amount, light, contrast, colour, warm]) => { const start = at; at += seconds; return { start, seconds, join: 'none', joinSeconds: 0.3, move, amount, look: { light, contrast, colour, warm, bars: false }, edge: 0 }; }); };
 export const READY = [{
   id: 'copy', name: 'Komiks na kuwento', about: '30 shot mula sa reference mo', words: 'Pang-lima na yon', design: 'komiks', palette: 'Puti', filter: 'none', pause: [0.3, 0.06], every: 1.62, jump: 1.12, moves: ['punch', 'zoomIn'], hook: 'big', facts: true,
@@ -71,6 +89,11 @@ export const READY = [{
   transition: 'none', bar: 'none', music: 'epic', hits: ['Swoosh', 'Sub drop', 'Pop'], pops: false, slices: [1, [1]], person: null, tones: null, aspect: '9:16', effect: 'none', pulse: false, at: AT + 1, made: AT + 1,
   match: { light: 118, contrast: 42, colour: 58, warm: -17, bars: false },
   style: { aspect: '9:16', mood: 'epic', custom: { size: 7 }, words: { shown: true, design: 'isa', palette: 'Puti', y: 69 }, colours: ['#334a8d', '#7887b1', '#2d284c', '#d4acb1', '#01b1c8'], shots: shotsFrom(BLOCKS) },
+}, {
+  id: 'copy', name: '3D piksel na kuwento', about: '15 shot mula sa reference mo', words: '20,000 na gutom', design: 'isa', palette: 'Puti', filter: 'none', pause: [0.3, 0.06], every: 1.38, jump: 1.12, moves: ['zoomIn', 'punch'], hook: 'big', facts: false,
+  transition: 'none', bar: 'none', music: 'nakakatawa', hits: ['Swoosh', 'Pop', 'Sub drop'], pops: false, slices: [1, [1]], person: null, tones: null, aspect: '9:16', effect: 'none', pulse: false, at: AT + 2, made: AT + 2,
+  match: { light: 144, contrast: 45, colour: 119, warm: 45, bars: false },
+  style: { aspect: '9:16', mood: 'nakakatawa', custom: { size: 10 }, words: { shown: true, design: 'isa', palette: 'Puti', y: 69 }, colours: ['#eb9037', '#2f8ff8', '#71abf7', '#b1920e', '#fad26a'], shots: shotsFrom(PIXELS) },
 }];
 const FLAG = 'ready-styles'; // how many of them were brought already
 // Puts each in the list once; what the owner removes stays away.

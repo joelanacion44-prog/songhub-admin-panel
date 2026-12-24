@@ -1,5 +1,7 @@
 // The places and the things of the 3D block world. A person is three units high and stands at the origin; the camera looks from +z.
-import { Kit, T, board, chance, words } from './bloke-kit.js';
+import { Kit, T, board, chance, isPixel, words } from './bloke-kit.js';
+import { beast } from './bloke-beasts.js';
+import { dotted, PIXEL_SETS } from './bloke-pixel.js';
 import { pictureOf, shapeOf } from './art.js';
 
 const { sin, cos, PI } = Math;
@@ -23,6 +25,9 @@ const PROPS = {
     k.box(0.05, 1.5, 0.3, 1.4, 0.3, 1, '#d1342f', '', { round: 0.05 }).box(0.2, 0.7, -1, 2, 0.36, 0.42, '#d1342f', '', { round: 0.1 }).box(-0.2, 1.05, -1, 1, 0.16, 0.4, '#2a2438', '', { round: 0.05 }).box(1, 1.1, -1, 0.12, 0.6, 0.12, '#8f96b5').box(1, 1.65, -1, 0.1, 0.1, 1, '#2a2438').ball(1.22, 1.35, -1, 0.17, '#fff2a8');
     wheel(k, -0.8, -1, 0.46); wheel(k, 1.3, -1, 0.46); wheel(k, 0.2, 1.02, 0.42);
   } },
+  truck: { size: 5.6, build: (k) => { // an open truck; its nose is to the right
+    k.box(-0.9, 0.8, 0, 3.6, 0.3, 2, '#9a6a34', 'plank'); for (const s of [-1, 1]) k.box(-0.9, 1.1, s * 0.95, 3.6, 0.6, 0.12, '#6f8a3a').box(-0.9, 1.3, s * 0.98, 3.4, 0.2, 0.12, '#9a6a34', '', { ink: false }); k.box(-2.66, 1.1, 0, 0.12, 0.6, 2, '#6f8a3a').box(1.5, 0.7, 0, 1.2, 1, 1.9, '#6f8a3a').box(1.4, 2.6, 0, 1.4, 0.16, 2, '#6f8a3a').box(2.6, 0.7, 0, 1.1, 0.8, 1.5, '#6f8a3a').box(3.16, 0.7, 0, 0.1, 0.76, 1.2, '#c9cde0'); for (const x of [0.8, 2]) for (const s of [-1, 1]) k.box(x, 1.6, s * 0.9, 0.12, 1.1, 0.12, '#6f8a3a'); for (const s of [-1, 1]) { wheel(k, -1.6, s * 0.95, 0.56); wheel(k, 2.4, s * 0.85, 0.56); k.box(3.2, 1.05, s * 0.55, 0.12, 0.3, 0.3, '#fff2a8'); }
+  } },
   car: { size: 4.4, build: (k) => { k.box(0, 0.45, 0, 4.2, 0.8, 1.9, '#d1342f', '', { round: 0.16 }).box(-0.2, 1.2, 0, 2.4, 0.78, 1.66, '#d1342f', '', { round: 0.16 }).box(-0.2, 1.3, 0, 2.44, 0.5, 1.7, '#8fd0ff', '', { ink: false }).box(-0.2, 1.24, 0, 0.14, 0.66, 1.74, '#d1342f', '', { ink: false }); for (const s of [-1, 1]) { wheel(k, -1.3, s * 0.85, 0.46); wheel(k, 1.3, s * 0.85, 0.46); k.box(2.08, 0.82, s * 0.6, 0.08, 0.22, 0.36, '#fff2a8'); } } },
   fridge: { size: 3.4, build: (k) => k.box(0, 0.08, 0, 1.7, 3.1, 1.4, '#dfe6f4', '', { round: 0.1 }).box(0, 2.1, 0.68, 1.6, 1, 0.12, '#eef2fb', '', { round: 0.05 }).box(0, 0.16, 0.68, 1.6, 1.86, 0.12, '#eef2fb', '', { round: 0.05 }).box(-0.62, 2.3, 0.8, 0.1, 0.56, 0.1, '#8f96b5').box(-0.62, 1.2, 0.8, 0.1, 0.7, 0.1, '#8f96b5').box(0.3, 1.4, 0.76, 0.3, 0.3, 0.04, '#ffd257', '', { turn: [0, 0, 0.12] }).box(0.36, 2.6, 0.76, 0.24, 0.24, 0.04, '#e2542f') },
   store: { size: 6, build: (k) => { // a sari-sari store
@@ -44,8 +49,8 @@ const PROPS = {
   tv: { size: 2.4, build: (k) => k.box(0, 0.3, 0, 2.3, 1.5, 0.3, '#2a2438', '', { round: 0.06 }).box(0, 0.42, 0.14, 2.06, 1.24, 0.06, '#7cc8ff', '', { ink: false }).box(0, 0, 0, 0.9, 0.3, 0.5, '#2a2438') },
 };
 // Words of the line that name a thing we can build, and the pictures that stand for it.
-const NAMED = [['jeep', /\bjeep\w*|\bdyip\w*/i], ['trike', /\btricycle\w*|\btraysikel\w*/i], ['fridge', /\bfreezer\w*|\bref\b|\brefrigerator\w*|\bfridge/i], ['store', /\bsari-?sari\b|\btindahan\w*/i], ['hut', /\bkubo\b/i], ['tv', /\bTV\b|\btelebisyon\w*/i], ['pot', /\bkaldero\w*|\bpagluto|\bnagluto|\bsabaw|\bulam\b/i], ['cash', /\bpera\w*|\bpiso\b|\bsahod|\bsweldo|\bmoney\b/i], ['car', /\bkotse\w*|\bcar\b/i]];
-const BY_PICTURE = { '🚙': 'jeep', '🚗': 'car', '🚕': 'car', '🏠': 'house', '🏡': 'house', '🛖': 'hut', '🍲': 'pot', '🥘': 'pot', '💵': 'cash', '💰': 'cash', '📺': 'tv', '🏪': 'store', '🧊': 'fridge' };
+const NAMED = [['truck', /\btrak\b|\btruck\w*/i], ['jeep', /\bjeep\w*|\bdyip\w*/i], ['trike', /\btricycle\w*|\btraysikel\w*/i], ['fridge', /\bfreezer\w*|\bref\b|\brefrigerator\w*|\bfridge/i], ['store', /\bsari-?sari\b|\btindahan\w*/i], ['hut', /\bkubo\b/i], ['tv', /\bTV\b|\btelebisyon\w*/i], ['pot', /\bkaldero\w*|\bpagluto|\bnagluto|\bsabaw|\bulam\b/i], ['cash', /\bpera\w*|\bpiso\b|\bsahod|\bsweldo|\bmoney\b/i], ['car', /\bkotse\w*|\bcar\b/i]];
+const BY_PICTURE = { '🚙': 'jeep', '🚗': 'car', '🚚': 'truck', '🛻': 'truck', '🚕': 'car', '🏠': 'house', '🏡': 'house', '🛖': 'hut', '🍲': 'pot', '🥘': 'pot', '💵': 'cash', '💰': 'cash', '📺': 'tv', '🏪': 'store', '🧊': 'fridge' };
 export const propFor = (say, [...items] = []) => { while (/[🎵🎶🎼]/u.test(items[0] || '')) items.shift(); return NAMED.find(([, re]) => re.test(say))?.[0] || BY_PICTURE[items[0]] || (items[0] === '📱' ? 'phone' : items[0] ? `picture:${items[0]}` : ''); };
 
 // Any other thing: its picture, cut out and made thick.
@@ -54,6 +59,7 @@ function cutOut(key) {
   const map = (canvas) => { const m = new T.CanvasTexture(canvas); m.colorSpace = T.SRGBColorSpace; return m; };
   const [dark, light] = [shapeOf(key, '#191531'), pictureOf(key)];
   if (!light) return group;
+  if (isPixel()) { group.add(dotted(light)); return group; }
   const [back, front] = [map(dark), map(light)];
   const plain = (m, tint = '#fff') => new T.MeshBasicMaterial({ map: m, color: tint, alphaTest: 0.5, side: T.DoubleSide });
   const flat = new T.PlaneGeometry(2, 2);
@@ -86,7 +92,7 @@ function paper(amount) {
 export function makeProp(name, { amount = '', gold = false, key = '' } = {}) {
   const group = new T.Group();
   let size = 2.2;
-  if (name === 'phone') group.add(phone(amount, gold, key)); else if (name === 'paper') group.add(paper(amount)); else if (name.startsWith('picture:')) group.add(cutOut(name.slice(8))); else {
+  if (name.startsWith('beast:')) { const b = beast(name.slice(6)); group.add(b); group.userData.beast = b; size = b.userData.size; } else if (name === 'phone') group.add(phone(amount, gold, key)); else if (name === 'paper') group.add(paper(amount)); else if (name.startsWith('picture:')) group.add(cutOut(name.slice(8))); else {
     const p = PROPS[name]; const k = new Kit(); p.build(k); group.add(k.done()); for (const s of p.signs?.() || []) group.add(s); size = p.size;
   }
   group.userData.size = size;
@@ -168,5 +174,5 @@ Object.assign(SETS, {
   office: (k, g, night) => { room(k, '#aeb9dc', '#7f86b8', 'tile'); pane(k, -3.4, 2.7, night); for (const x of [-3.4, 3.4]) { k.box(x, 1.5, -3.6, 3, 0.16, 1.4, '#dcae6a', 'plank').box(x - 1.3, 0, -3.6, 0.16, 1.5, 1.2, '#5a5f8a').box(x + 1.3, 0, -3.6, 0.16, 1.5, 1.2, '#5a5f8a').box(x, 1.95, -3.8, 1.5, 1, 0.12, '#2a2438').box(x, 2.03, -3.72, 1.34, 0.84, 0.08, '#7cc8ff', '', { ink: false }).box(x, 1.66, -3.8, 0.4, 0.3, 0.3, '#2a2438'); } k.box(3.4, 0, -5.2, 2, 5, 0.7, '#8a5a36', 'plank'); if (!g) return; const c = board(2.4, 1.6, 480, 320, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); [0.3, 0.5, 0.42, 0.7, 0.86].forEach((v, i) => { x.fillStyle = ['#6f86d6', '#e2542f', '#ffd257', '#5dd39e', '#8a5bd0'][i]; x.fillRect(40 + i * 84, h - 24 - v * 250, 62, v * 250); }); }); c.position.set(0, 4, -5.44); g.add(c); },
   hospital: (k, g, night) => { room(k, '#cfe4f5', '#dfe6f4', 'tile'); pane(k, 3.6, 2.8, night); k.box(-3.2, 0.7, -3.8, 4, 0.5, 1.9, '#ffffff', '', { round: 0.1 }).box(-4.4, 1.2, -3.8, 1.1, 0.34, 1.4, '#eaf2ff', '', { round: 0.1 }).box(-2.5, 1.1, -3.8, 2.6, 0.2, 2, '#6fc4c0', '', { round: 0.05 }).box(-5.2, 0, -3.8, 0.16, 2.2, 1.9, '#8f96b5'); for (const x of [-4.8, -1.6]) k.box(x, 0, -3.1, 0.14, 0.7, 0.14, '#8f96b5'); k.box(0, 3.6, -5.44, 1.5, 0.5, 0.12, '#e23b45').box(0, 3.1, -5.44, 0.5, 1.5, 0.12, '#e23b45').drum(-0.7, 0, -4, 0.05, 0.05, 3.6, '#8f96b5', { sides: 6 }).box(-0.7, 3, -4, 0.5, 0.7, 0.16, '#d8f0ff', '', { round: 0.05 }); },
 });
-export const buildPlace = (at, night) => { const [k, g] = [new Kit(), new T.Group()]; (SETS[at] || SETS.plain)(k, g, night); g.add(k.done()); return g; };
+export const buildPlace = (at, night) => { const [k, g] = [new Kit(), new T.Group()]; ((isPixel() && PIXEL_SETS[at]) || SETS[at] || SETS.plain)(k, g, night, makeProp); g.add(k.done()); return g; };
 export const CROWDED = new Set(['street', 'city', 'market', 'village', 'school', 'plain']);

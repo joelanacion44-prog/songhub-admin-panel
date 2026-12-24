@@ -4,6 +4,10 @@ export let T = null;
 let loading = null;
 export const loadThree = () => (loading ??= import('./vendor/three.js').then((m) => { T = m; }).catch((error) => { loading = null; throw error; }));
 
+// Two looks from one kit: 'ink' draws smooth blocks with lines, 'pixel' builds everything from small cubes with coarse dots.
+let look = 'ink';
+export const setLook = (name) => { look = name; };
+export const isPixel = () => look === 'pixel';
 const INK = '#191531';
 export const chance = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
@@ -21,7 +25,39 @@ const PAINT = {
   grass: (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, TILE, TILE); for (let i = 0; i < 90; i++) { c.fillStyle = i % 2 ? 'rgba(20,70,60,.13)' : 'rgba(255,255,160,.2)'; c.beginPath(); c.ellipse(chance(i * 2) * TILE, chance(i * 3) * TILE, 8 + chance(i * 4) * 18, 5 + chance(i) * 9, 0, 0, 7); c.fill(); } strokes(c, 70, 10, 0.25, false); },
   tile: (c) => { for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { const v = (r + k) % 2 ? 255 : 218; c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(k * 64 + 2, r * 64 + 2, 60, 60); } strokes(c, 20, 14, 0.12); },
 };
+// The same surfaces in coarse dots: 32 of them for two units; the ground has 128 for eight.
+const dots = (c, side, shade) => { const image = c.createImageData(side, side); for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) { const v = shade(x, y, chance(x * 3.7 + y * 91.3)); image.data.set(typeof v === 'number' ? [v, v, v, 255] : [...v, 255], (y * side + x) * 4); } c.putImageData(image, 0, 0); };
+const COARSE = {
+  '': (c) => dots(c, 32, (x, y, r) => 232 + r * 23),
+  brick: (c) => dots(c, 32, (x, y, r) => (y % 8 === 0 || (x + (Math.floor(y / 8) % 2) * 8) % 16 === 0 ? 170 : 215 + r * 40)),
+  stone: (c) => dots(c, 32, (x, y, r) => { const v = chance(Math.floor(x / 4) * 7 + Math.floor(y / 4) * 31); return x % 16 === 0 || y % 16 === 0 ? 176 : 192 + v * 38 + r * 25; }),
+  plank: (c) => dots(c, 32, (x, y, r) => (y % 8 === 7 ? 164 : 212 + chance(Math.floor(x / 6) + y * 13) * 26 + r * 15)),
+  plaster: (c) => dots(c, 32, (x, y, r) => 226 + r * 29),
+  roof: (c) => dots(c, 32, (x, y, r) => (y % 8 === 7 ? 160 : x % 4 === 0 ? 205 : 224 + r * 31)),
+  nipa: (c) => dots(c, 32, (x, y, r) => (y % 8 === 7 ? 150 : 178 + chance(x * 5 + Math.floor(y / 4)) * 60 + r * 16)),
+  grass: (c) => dots(c, 32, (x, y, r) => 196 + r * 59),
+  leaf: (c) => dots(c, 32, (x, y, r) => (r > 0.8 ? 150 : 196 + r * 59)),
+  tile: (c) => dots(c, 32, (x, y, r) => ((Math.floor(x / 16) + Math.floor(y / 16)) % 2 ? 236 : 200) + r * 19),
+  // wide floors
+  'wide-grass': (c) => dots(c, 128, (x, y, r) => { const n = chance(Math.floor(x / 16) * 3 + Math.floor(y / 16) * 17 + 2); return n > 0.86 ? [226 - r * 60, 118 - r * 34, 52] : [150 + r * 90, 212 + r * 43, 80 + r * 60]; }),
+  'wide-soil': (c) => dots(c, 128, (x, y, r) => { const n = chance(Math.floor(x / 16) * 5 + Math.floor(y / 16) * 11 + 4); if (n > 0.9) return [130 + r * 40, 214 + r * 41, 74]; return r > 0.955 && y % 2 ? [214, 210, 214] : [214 + r * 40, 128 + r * 36, 62 + r * 26]; }),
+  'wide-stone': (c) => dots(c, 128, (x, y, r) => { const v = chance(Math.floor(x / 5) * 7 + Math.floor(y / 5) * 13); return x % 16 === 0 || y % 16 === 0 ? 168 : 186 + v * 40 + r * 24; }),
+  'wide-plank': (c) => dots(c, 128, (x, y, r) => (y % 8 === 7 ? 160 : 210 + chance(Math.floor(x / 6) + y * 13) * 28 + r * 15)),
+  'wide-plaster': (c) => dots(c, 128, (x, y, r) => 214 + r * 41),
+};
 const made = new Map();
+function coarse(name) {
+  const key = `pixel ${name}`;
+  if (!made.has(key)) {
+    const side = name.startsWith('wide-') ? 128 : 32;
+    const canvas = Object.assign(document.createElement('canvas'), { width: side, height: side });
+    COARSE[name](canvas.getContext('2d'));
+    const map = new T.CanvasTexture(canvas);
+    Object.assign(map, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, colorSpace: T.SRGBColorSpace, magFilter: T.NearestFilter, minFilter: T.NearestMipmapLinearFilter, anisotropy: 4 });
+    made.set(key, map);
+  }
+  return made.get(key);
+}
 function surface(name) {
   if (!made.has(name)) {
     const canvas = Object.assign(document.createElement('canvas'), { width: TILE, height: TILE });
@@ -41,7 +77,12 @@ function ramp() {
   return steps;
 }
 const mats = new Map();
-export function matOf(name) {
+export function matOf(name, pixel = false) {
+  if (pixel) {
+    const key = `pixel ${name}`;
+    if (!mats.has(key)) mats.set(key, new T.MeshLambertMaterial({ vertexColors: true, map: coarse(COARSE[name] ? name : '') }));
+    return mats.get(key);
+  }
   if (!mats.has(name)) mats.set(name, new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), map: name ? surface(name) : null }));
   return mats.get(name);
 }
@@ -79,9 +120,31 @@ function bevelled(w, h, d, r) {
 }
 // Collects shapes and joins those with the same surface. y is always the bottom of a shape.
 export class Kit {
-  constructor() { this.parts = new Map(); }
+  // lines: whether the pixel look draws a line around it, as it does for people
+  constructor({ lines = false } = {}) { this.parts = new Map(); this.pixel = isPixel(); this.lines = !this.pixel || lines; }
+
+  // Cubes that fill a shape: only the sides that can be seen. inside(i, j, k) tells which cubes are there.
+  cubes(x, y, z, side, count, inside, color, skin = '') {
+    const [position, normal, uv, tints] = [[], [], [], []];
+    const SIDES = [[[1, 0, 0], [1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], [[-1, 0, 0], [0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], [[0, -1, 0], [0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], [[0, 0, 1], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], [[0, 0, -1], [1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]]];
+    const [a, b, c] = count;
+    for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) for (let k = 0; k < c; k++) {
+      if (!inside(i, j, k)) continue;
+      const tint = 0.84 + chance(i * 13.1 + j * 7.3 + k * 29.7) * 0.2;
+      for (const [n, ...p] of SIDES) {
+        const [u, v, w] = [i + n[0], j + n[1], k + n[2]];
+        if (u >= 0 && v >= 0 && w >= 0 && u < a && v < b && w < c && inside(u, v, w)) continue;
+        for (const q of [0, 1, 2, 0, 2, 3]) { position.push(x + (i + p[q][0] - a / 2) * side, y + (j + p[q][1]) * side, z + (k + p[q][2] - c / 2) * side); normal.push(...n); const e = [[0, 0], [1, 0], [1, 1], [0, 1]][q]; uv.push((e[0] + i) * side * 0.5, (e[1] + j) * side * 0.5); tints.push(tint); }
+      }
+    }
+    const list = this.parts.get(skin) || [];
+    list.push({ position, normal, uv, tints, color: new T.Color(color), n: position.length / 3 });
+    this.parts.set(skin, list);
+    return this;
+  }
 
   add(g, { at = [0, 0, 0], turn = [0, 0, 0], color = '#fff', skin = '', ink = true, size = 1, scale = null }) {
+    if (!this.lines) ink = false;
     let geo = g.index ? g.toNonIndexed() : g;
     if (scale) geo.scale(...scale);
     const hull = ink ? hullOf(geo) : null;
@@ -98,20 +161,40 @@ export class Kit {
   }
 
   box(x, y, z, w, h, d, color, skin = '', { turn, ink, round = 0, grain = 0.42 } = {}) {
+    if (this.pixel) { round = 0; grain = 0.5; if (w >= 12 && d >= 12) { skin = `wide-${skin === 'tile' ? 'stone' : skin || 'plaster'}`; if (!COARSE[skin]) skin = 'wide-plaster'; if (skin === 'wide-grass' || skin === 'wide-soil') color = '#ffffff'; grain = 0.125; } }
     const g = round ? bevelled(w, h, d, round) : new T.BoxGeometry(w, h, d);
-    if (skin) { // the drawing keeps its size on every side
+    if (skin || this.pixel) { // the drawing keeps its size on every side
       const uv = g.attributes.uv; const size = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
       if (!round) for (let i = 0; i < uv.count; i++) { const [a, b] = size[Math.floor(i / 4)]; uv.setXY(i, uv.getX(i) * a * grain, uv.getY(i) * b * grain); }
     }
     return this.add(g, { at: [x, y + h / 2, z], turn, color, skin, ink });
   }
 
-  drum(x, y, z, top, bottom, h, color, { skin = '', sides = 14, turn, ink } = {}) { return this.add(new T.CylinderGeometry(top, bottom, h, sides), { at: [x, y + h / 2, z], turn, color, skin, ink }); }
+  drum(x, y, z, top, bottom, h, color, { skin = '', sides = 14, turn, ink } = {}) {
+    if (this.pixel && !turn?.[0] && !turn?.[2]) {
+      if (Math.abs(top - bottom) < Math.max(top, bottom) * 0.45) return this.box(x, y, z, (top + bottom) * 0.88, h, (top + bottom) * 0.88, color, skin, { turn, ink });
+      const n = Math.max(2, Math.min(9, Math.round(h / 0.4))); // steps instead of a slope
+      for (let i = 0; i < n; i++) { const r = bottom + (top - bottom) * ((i + 0.35) / n); this.box(x, y + (h * i) / n, z, Math.max(0.12, r * 1.7), h / n, Math.max(0.12, r * 1.7), color, skin, { ink }); }
+      return this;
+    }
+    if (this.pixel) sides = 8;
+    return this.add(new T.CylinderGeometry(top, bottom, h, sides), { at: [x, y + h / 2, z], turn, color, skin, ink });
+  }
 
-  ball(x, y, z, r, color, { scale, ink, fine = 1 } = {}) { return this.add(new T.IcosahedronGeometry(r, fine), { at: [x, y, z], color, scale, ink }); }
+  ball(x, y, z, r, color, { scale, ink, fine = 1 } = {}) {
+    if (this.pixel) {
+      if (r < 0.3) return this.box(x, y - r * 0.8, z, r * 1.6, r * 1.6, r * 1.6, color, '', { ink });
+      const side = r > 4 ? 1 : r > 0.75 ? 0.32 : r / 2.2;
+      const s = scale || [1, 1, 1];
+      const half = s.map((v) => Math.max(1, Math.round((r * v) / side)));
+      return this.cubes(x, y - half[1] * side, z, side, half.map((n) => n * 2), (i, j, k) => ((i + 0.5 - half[0]) / half[0]) ** 2 + ((j + 0.5 - half[1]) / half[1]) ** 2 + ((k + 0.5 - half[2]) / half[2]) ** 2 < 1.02, color, 'leaf');
+    }
+    return this.add(new T.IcosahedronGeometry(r, fine), { at: [x, y, z], color, scale, ink });
+  }
 
   // A roof with two sides; its ridge runs along x.
   gable(x, y, z, w, h, d, color, skin = 'roof', turn) {
+    if (this.pixel) { const n = Math.max(3, Math.round(h / 0.35)); for (let i = 0; i < n; i++) this.box(x, y + (h * i) / n, z, w, h / n, (d * (n - i)) / n, color, skin, { turn }); return this; }
     const s = new T.Shape(); s.moveTo(-d / 2, 0); s.lineTo(d / 2, 0); s.lineTo(0, h); s.closePath();
     const g = new T.ExtrudeGeometry(s, { depth: w, bevelEnabled: false }); g.translate(0, 0, -w / 2); g.rotateY(Math.PI / 2);
     const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.4, uv.getY(i) * 0.4);
@@ -127,9 +210,9 @@ export class Kit {
       const g = new T.BufferGeometry();
       for (const [name, wide] of [['position', 3], ['normal', 3], ['uv', 2]]) g.setAttribute(name, join(list, name, wide));
       const colors = new Float32Array(list.reduce((n, p) => n + p.n * 3, 0));
-      let at = 0; for (const p of list) for (let i = 0; i < p.n; i++) { colors.set([p.color.r, p.color.g, p.color.b], at); at += 3; }
+      let at = 0; for (const p of list) for (let i = 0; i < p.n; i++) { const v = p.tints?.[i] ?? 1; colors.set([p.color.r * v, p.color.g * v, p.color.b * v], at); at += 3; }
       g.setAttribute('color', new T.BufferAttribute(colors, 3));
-      const mesh = new T.Mesh(g, matOf(skin)); mesh.castShadow = cast; mesh.receiveShadow = true;
+      const mesh = new T.Mesh(g, matOf(skin, this.pixel)); mesh.castShadow = cast; mesh.receiveShadow = true;
       group.add(mesh);
       lined.push(...list.filter((p) => p.hull));
     }
@@ -138,10 +221,14 @@ export class Kit {
   }
 }
 // A flat picture in the world: a sign, a screen, a face.
-export function board(w, h, width, height, paint, { lit = false, clear = false } = {}) {
-  const canvas = Object.assign(document.createElement('canvas'), { width, height });
-  paint(canvas.getContext('2d'), width, height);
+export function board(w, h, width, height, paint, { lit = false, clear = false, dotsPer = 64 } = {}) {
+  const few = isPixel() ? dotsPer / Math.max(width / w, height / h) : 1; // the pixel look shows its dots
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(width * few), height: Math.round(height * few) });
+  const c = canvas.getContext('2d');
+  c.scale(canvas.width / width, canvas.height / height);
+  paint(c, width, height);
   const map = new T.CanvasTexture(canvas); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
+  if (few < 1) map.magFilter = T.NearestFilter;
   const kind = lit ? T.MeshBasicMaterial : T.MeshToonMaterial;
   const mat = new kind({ map, transparent: clear, alphaTest: clear ? 0.03 : 0, ...(lit ? {} : { gradientMap: ramp() }) });
   const mesh = new T.Mesh(new T.PlaneGeometry(w, h), mat);

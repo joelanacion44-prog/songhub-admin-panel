@@ -1,5 +1,5 @@
 // The people of the 3D block world: a square head with a drawn face, a body, arms and legs that turn at the joints.
-import { Kit, T, board } from './bloke-kit.js';
+import { Kit, T, board, isPixel } from './bloke-kit.js';
 
 const { sin, cos, abs, PI } = Math;
 const INK = '#191531';
@@ -51,7 +51,26 @@ export function lookOf(p, seed) { // colours for a person of the script
   const old = ['grandmother', 'grandfather'].includes(p.who);
   return { who: p.who || 'man', top: p.top === '#ffffff' ? '#eef0ff' : p.top || TOPS[seed % TOPS.length], legs: p.legs || '#3b4a78', skin: p.skin || '#f0c49c', hair: old ? '#cfccdc' : HAIR[seed % HAIR.length], old };
 }
+// Gives a body its movements. neck: how high the head begins.
+export function comeAlive(root, { body, head, armL, armR, legL, legR, face }, { feel, seed, neck }) {
+  const tilt = (a, x, z = 0) => { a.rotation.x = x; a.rotation.z = z; };
+  // act: what the body does; talks: the mouth goes; at: a time in seconds.
+  root.userData.move = (t, act, talks, walk = 0) => {
+    const b = t * 2.2 + seed;
+    body.scale.y = 1 + sin(b) * 0.008; head.position.y = neck + sin(b) * 0.012;
+    head.rotation.set(sin(b * 0.7) * 0.04 + (feel === 'sad' ? 0.2 : 0), sin(b * 0.45) * 0.13, sin(b * 0.6) * 0.035);
+    root.position.y = 0;
+    const step = walk ? sin(t * 8.5) * 0.75 * walk : 0;
+    legL.rotation.x = step; legR.rotation.x = -step;
+    tilt(armL, -step * 0.9 + sin(b) * 0.05, -0.07); tilt(armR, step * 0.9 - sin(b) * 0.05, 0.07);
+    const shake = sin(t * 9);
+    if (act === 'cheer') { tilt(armL, -2.75 + shake * 0.22, -0.28); tilt(armR, -2.75 - shake * 0.22, 0.28); root.position.y = abs(sin(t * 7 + seed)) * 0.26; } else if (act === 'surprised') { tilt(armL, -2.5 + sin(t * 24) * 0.04, -0.42); tilt(armR, -2.5 + cos(t * 24) * 0.04, 0.42); head.rotation.x -= 0.1; } else if (act === 'point') tilt(armR, -1.5 + shake * 0.05, -0.12); else if (act === 'think') { tilt(armR, -1.7, -0.5); head.rotation.z += 0.12; } else if (act === 'hold') { tilt(armL, -1.25, 0.24); tilt(armR, -1.25, -0.24); } else if (act === 'work') { tilt(armL, -1.1 + sin(t * 10) * 0.3, 0.2); tilt(armR, -1.1 + cos(t * 10) * 0.3, -0.2); } else if (act === 'sad') { tilt(armL, -0.25, 0.05); tilt(armR, -0.25, -0.05); } else if (!walk && talks) { tilt(armR, -0.85 + sin(t * 3.1) * 0.35, 0.22 + sin(t * 2.3) * 0.12); tilt(armL, -0.3 + sin(t * 2.4 + 1) * 0.25, -0.16); }
+    const open = talks ? Math.min(3, Math.floor(abs(sin(t * 10.5) * 0.7 + sin(t * 6.1) * 0.4) * 3.6)) : act === 'surprised' ? 3 : 0;
+    face.material.map.offset.set(open * 0.25, (t + seed * 0.7) % 2.9 > 2.76 && feel !== 'shock' || root.userData.asleep ? 0 : 0.5);
+  };
+}
 export function somebody(look, feel, seed = 0) {
+  if (isPixel()) return pixelBody(look, feel, seed);
   const { who, top, legs, skin, hair, old } = look;
   const female = ['woman', 'girl', 'teacher', 'grandmother'].includes(who);
   const long = female && !old;
@@ -91,21 +110,77 @@ export function somebody(look, feel, seed = 0) {
   if (old || who === 'teacher') { const glasses = board(0.86, 0.86, 256, 256, (c) => { Object.assign(c, { strokeStyle: old ? '#5a4a8a' : INK, lineWidth: 9 }); for (const s of [-1, 1]) { c.beginPath(); c.arc(128 + s * 50, 112, 38, 0, 7); c.stroke(); } c.beginPath(); c.moveTo(116, 108); c.lineTo(140, 108); c.stroke(); }, { clear: true }); glasses.position.set(0, 0.42, 0.47); head.add(glasses); }
   if (['boy', 'girl'].includes(who)) { root.scale.setScalar(0.74); head.scale.setScalar(1.16); }
   if (who === 'student') root.scale.setScalar(0.86);
-  const tilt = (a, x, z = 0) => { a.rotation.x = x; a.rotation.z = z; };
-  // act: what the body does; talks: the mouth goes; at: a time in seconds.
-  root.userData.move = (t, act, talks, walk = 0) => {
-    const b = t * 2.2 + seed;
-    body.scale.y = 1 + sin(b) * 0.008; head.position.y = 2.16 + sin(b) * 0.012;
-    head.rotation.set(sin(b * 0.7) * 0.04 + (feel === 'sad' ? 0.2 : 0), sin(b * 0.45) * 0.13, sin(b * 0.6) * 0.035);
-    root.position.y = 0;
-    const step = walk ? sin(t * 8.5) * 0.75 * walk : 0;
-    legL.rotation.x = step; legR.rotation.x = -step;
-    tilt(armL, -step * 0.9 + sin(b) * 0.05, -0.07); tilt(armR, step * 0.9 - sin(b) * 0.05, 0.07);
-    const shake = sin(t * 9);
-    if (act === 'cheer') { tilt(armL, -2.75 + shake * 0.22, -0.28); tilt(armR, -2.75 - shake * 0.22, 0.28); root.position.y = abs(sin(t * 7 + seed)) * 0.26; } else if (act === 'surprised') { tilt(armL, -2.5 + sin(t * 24) * 0.04, -0.42); tilt(armR, -2.5 + cos(t * 24) * 0.04, 0.42); head.rotation.x -= 0.1; } else if (act === 'point') tilt(armR, -1.5 + shake * 0.05, -0.12); else if (act === 'think') { tilt(armR, -1.7, -0.5); head.rotation.z += 0.12; } else if (act === 'hold') { tilt(armL, -1.25, 0.24); tilt(armR, -1.25, -0.24); } else if (act === 'work') { tilt(armL, -1.1 + sin(t * 10) * 0.3, 0.2); tilt(armR, -1.1 + cos(t * 10) * 0.3, -0.2); } else if (act === 'sad') { tilt(armL, -0.25, 0.05); tilt(armR, -0.25, -0.05); } else if (!walk && talks) { tilt(armR, -0.85 + sin(t * 3.1) * 0.35, 0.22 + sin(t * 2.3) * 0.12); tilt(armL, -0.3 + sin(t * 2.4 + 1) * 0.25, -0.16); }
-    const open = talks ? Math.min(3, Math.floor(abs(sin(t * 10.5) * 0.7 + sin(t * 6.1) * 0.4) * 3.6)) : act === 'surprised' ? 3 : 0;
-    face.material.map.offset.set(open * 0.25, (t + seed * 0.7) % 2.9 > 2.76 && feel !== 'shock' || root.userData.asleep ? 0 : 0.5);
+  comeAlive(root, { body, head, armL, armR, legL, legR, face }, { feel, seed, neck: 2.16 });
+  return root;
+}
+/* ---------- the same people in the pixel look: a cube for a head and long straight limbs, with a coarse face ---------- */
+
+const P = 3 / 32; // one dot
+function pixelFaces(feel, look) {
+  return (c) => {
+    for (let row = 0; row < 2; row++) for (let col = 0; col < 4; col++) {
+      c.save(); c.translate(col * CELL, row * CELL); c.scale(CELL / 16, CELL / 16);
+      const dot = (x, y, w, h, color) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
+      for (const s of [0, 1]) {
+        const x = s ? 9 : 3;
+        const in1 = s ? 9 : 5; // the dots next to the nose
+        if (feel === 'happy' && row) dot(x, 7, 4, 1, INK);
+        else if (row) dot(x, 8, 4, 1, INK);
+        else { const tall = feel === 'shock' ? 4 : 3; dot(x, 9 - tall, 4, tall, '#fff'); dot(s ? 9 : 5, 9 - tall + (feel === 'shock' ? 1 : 0), 2, feel === 'shock' ? 2 : tall, s === 1 && look.old ? '#4a6a8a' : ['#3a6ad8', '#4a2f24', '#2f8f5b'][look.eyes % 3]); if (feel === 'doubt' || feel === 'angry') dot(x, 6, 4, 1, look.skinDark); }
+        const y = { shock: 3, sad: 4, angry: 5, happy: 4 }[feel] || 4;
+        dot(x, y, 4, 1, look.brow); if (feel === 'angry') dot(in1, y + 1, 2, 1, look.brow); if (feel === 'sad' || feel === 'shock') dot(in1, y - 1, 2, 1, look.brow);
+        if (look.old) { dot(x - 1, 5, 6, 1, '#4b4668'); dot(x - 1, 9, 6, 1, '#4b4668'); dot(s ? 14 : 2, 5, 1, 5, '#4b4668'); }
+      }
+      dot(7, 9, 2, 1, look.skinDark);
+      const o = [0, 1, 2, 3][col];
+      const red = '#9c3a3a';
+      if (feel === 'sad' && !o) { dot(5, 12, 6, 1, red); dot(4, 13, 1, 1, red); dot(11, 13, 1, 1, red); } else if (feel === 'happy') { dot(4, 11, 8, 1, o ? INK : red); if (!o) { dot(3, 10, 1, 1, red); dot(12, 10, 1, 1, red); } else { dot(5, 12, 6, 1, '#fff'); if (o > 1) dot(5, 13, 6, o - 1, '#c4404a'); } } else { dot(5, 12, 6, 1, o ? INK : red); if (o) dot(5, 13, 6, Math.min(2, o), o > 1 ? '#7c1f2a' : INK); }
+      if (feel === 'sad') dot(13, 9 + col, 1, 2, '#58b8ff');
+      if (look.beard) { dot(2, 11, 2, 4, look.brow); dot(12, 11, 2, 4, look.brow); dot(4, 14, 8, 2, look.brow); }
+      c.restore();
+    }
   };
+}
+const darker = (color, by = 0.82) => `#${new T.Color(color).multiplyScalar(by).getHexString()}`;
+function pixelBody(look, feel, seed) {
+  const { who, top, legs, skin, hair, old } = look;
+  const female = ['woman', 'girl', 'teacher', 'grandmother'].includes(who);
+  const army = who === 'soldier';
+  const root = new T.Group();
+  const part = (y, x, build) => { const k = new Kit({ lines: true }); build(k); const g = k.done(); g.position.set(x, y, 0); root.add(g); return g; };
+  const shirt = army ? '#8a7a3c' : top; const pants = army ? '#7a6c34' : legs;
+  const hips = 12 * P; const neck = 24 * P;
+  const leg = (side) => part(hips, side * 2 * P, (k) => k.box(0, -12 * P, 0, 3.96 * P, 12 * P, 4 * P, female && !old ? skin : pants).box(0, -12 * P, 0, 4.2 * P, 2.4 * P, 4.3 * P, '#4a3328'));
+  const legL = leg(-1); const legR = leg(1);
+  const body = part(hips, 0, (k) => {
+    k.box(0, 0, 0, 8 * P, 12 * P, 4 * P, shirt).box(0, 0, 0, 8.2 * P, 1.2 * P, 4.2 * P, female ? darker(shirt) : '#4a3328');
+    if (female) k.box(0, -5 * P, 0, 8.8 * P, 6 * P, 5 * P, old ? '#7d6bb0' : darker(shirt, 0.92));
+    if (['man', 'farmer', 'grandfather', 'soldier'].includes(who)) k.box(0, 1.4 * P, 2 * P, 2.2 * P, 10 * P, 0.3 * P, '#fff4dc', '', { ink: false }).box(-2.6 * P, 7 * P, 2 * P, 2 * P, 2 * P, 0.4 * P, darker(shirt), '', { ink: false }).box(2.6 * P, 7 * P, 2 * P, 2 * P, 2 * P, 0.4 * P, darker(shirt), '', { ink: false });
+    if (who === 'farmer') k.box(0, 10.4 * P, 0, 8.6 * P, 2.2 * P, 4.8 * P, '#d8342a').box(1.2 * P, 5 * P, 2.2 * P, 2 * P, 6 * P, 0.6 * P, '#d8342a');
+    if (who === 'worker') k.box(-2.4 * P, 0, 2 * P, 1.2 * P, 12 * P, 0.4 * P, '#ffe14a', '', { ink: false }).box(2.4 * P, 0, 2 * P, 1.2 * P, 12 * P, 0.4 * P, '#ffe14a', '', { ink: false }).box(0, 4 * P, 2 * P, 8 * P, 1.2 * P, 0.4 * P, '#ffe14a', '', { ink: false });
+    if (who === 'cook') k.box(0, -4 * P, 2.1 * P, 6 * P, 13 * P, 0.4 * P, '#ffffff');
+    if (who === 'doctor') k.box(-2.7 * P, 0, 2 * P, 2.7 * P, 12 * P, 0.4 * P, '#ffffff').box(2.7 * P, 0, 2 * P, 2.7 * P, 12 * P, 0.4 * P, '#ffffff').box(2.4 * P, 8 * P, 2.3 * P, 1.8 * P, 0.6 * P, 0.3 * P, '#e23b45', '', { ink: false }).box(2.4 * P, 7.4 * P, 2.3 * P, 0.6 * P, 1.8 * P, 0.3 * P, '#e23b45', '', { ink: false });
+    if (['boy', 'student'].includes(who)) k.box(0, 1 * P, -3 * P, 6.4 * P, 9 * P, 3 * P, '#d8342a').box(-2.4 * P, 1 * P, 2 * P, 1 * P, 11 * P, 0.4 * P, '#a82a22', '', { ink: false }).box(2.4 * P, 1 * P, 2 * P, 1 * P, 11 * P, 0.4 * P, '#a82a22', '', { ink: false });
+  });
+  const arm = (side) => part(23 * P, side * 6 * P, (k) => k.box(0, -5 * P, 0, 4 * P, 6 * P, 4 * P, shirt).box(0, -11 * P, 0, 3.9 * P, 6 * P, 3.9 * P, army || who === 'doctor' ? shirt : skin).box(0, -11.1 * P, 0, 3.95 * P, 2 * P, 3.95 * P, skin, '', { ink: false }));
+  const armL = arm(-1); const armR = arm(1);
+  const head = part(neck, 0, (k) => {
+    k.box(0, 0, 0, 8 * P, 8 * P, 8 * P, skin);
+    const back = (low) => { k.box(0, low * P, -3.9 * P, 8.5 * P, (8.4 - low) * P, 1.2 * P, hair); for (const s of [-1, 1]) k.box(s * 4 * P, Math.max(low, 3) * P, -1 * P, 0.7 * P, (8 - Math.max(low, 3)) * P, 6 * P, hair, '', { ink: false }); };
+    if (who === 'farmer') { back(3); k.box(0, 6.6 * P, 0, 15 * P, 1 * P, 15 * P, '#efd070', 'plank').box(0, 7.4 * P, 0, 8.8 * P, 3.4 * P, 8.8 * P, '#efd070', 'plank').box(0, 7.4 * P, 0, 9 * P, 1 * P, 9 * P, '#a5432f'); } else if (army) { back(4); k.box(0, 6.4 * P, 0, 9 * P, 2.8 * P, 9 * P, '#6f7a34').box(0, 6.2 * P, 2.4 * P, 9.4 * P, 0.8 * P, 8.4 * P, '#5a6429'); } else if (who === 'cook') { back(4); k.box(0, 7 * P, 0, 8.8 * P, 2 * P, 8.8 * P, '#fff').box(0, 9 * P, 0, 10 * P, 4 * P, 10 * P, '#fff'); } else if (who === 'worker') { back(4); k.box(0, 6.4 * P, 0, 9 * P, 3 * P, 9 * P, '#ffc81e').box(0, 6.2 * P, 1 * P, 10 * P, 0.8 * P, 10.6 * P, '#ffc81e'); } else if (who === 'grandfather') back(2); else {
+      k.box(0, 7 * P, 0, 8.6 * P, 1.8 * P, 8.6 * P, hair).box(0, 6 * P, 3.8 * P, 8.6 * P, 1.6 * P, 1 * P, hair, '', { ink: false });
+      back(female && !old ? -4 : 2);
+      if (who === 'girl') for (const s of [-1, 1]) k.box(s * 5 * P, 0, -1 * P, 2 * P, 5 * P, 2 * P, hair).box(s * 5 * P, 5 * P, -1 * P, 2.2 * P, 1 * P, 2.2 * P, '#ee4a78');
+      if (who === 'grandmother') k.box(0, 8.6 * P, -1.6 * P, 4 * P, 3 * P, 4 * P, hair);
+      if (who === 'man' && seed % 2 === 0) k.box(0, 6.4 * P, 0, 9 * P, 3 * P, 9 * P, '#d8342a').box(0, 6.2 * P, 6 * P, 8 * P, 0.8 * P, 4 * P, '#d8342a');
+    }
+  });
+  head.children[0].receiveShadow = false;
+  const face = board(8 * P, 8 * P, CELL * 4, CELL * 2, pixelFaces(feel, { old, skinDark: darker(skin), brow: old ? '#b9b4c4' : hair, eyes: seed, beard: who === 'grandfather' }), { clear: true, dotsPer: 32 / (8 * P) * 2 });
+  face.material.map.repeat.set(0.25, 0.5); face.position.set(0, 4 * P, 4.06 * P); face.receiveShadow = false; head.add(face);
+  if (['boy', 'girl'].includes(who)) { root.scale.setScalar(0.72); head.scale.setScalar(1.2); }
+  if (who === 'student') root.scale.setScalar(0.86);
+  comeAlive(root, { body, head, armL, armR, legL, legR, face }, { feel, seed, neck });
   return root;
 }
 // People in the background, all different.

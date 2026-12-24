@@ -33,7 +33,7 @@ const TOOLS = [
     inputSchema: object({
       title: string('Topic of the video, shown to the user', 200),
       shape: choice(options('toon', 'shape'), 'Default 9:16 (TikTok, Reels).'),
-      style: choice(options('toon', 'style'), 'How it is drawn. bloke: real 3D story film with blocky people, several shots a line; komiks: ink cartoon in several shots; block: 3D world of cubes with sunlight; craft: cut paper theatre; stick: hand drawn stickman. Leave out for flat 2D.'),
+      style: choice(options('toon', 'style'), 'How it is drawn. piksel: real 3D world of small cubes with fields and herds of animals; bloke: real 3D story film with blocky people, several shots a line; komiks: ink cartoon in several shots; block: 3D world of cubes with sunlight; craft: cut paper theatre; stick: hand drawn stickman. Leave out for flat 2D.'),
       character: choice(options('toon', 'who'), 'The person in every scene: lalaki is a man, babae a woman, bata a child. Leave out to choose from the words.'),
       voice: choice(['none', 'own', 'english_woman', 'english_man'], 'none: only captions (default). own: the user reads each line aloud and records it. The two AI voices speak only English, so use them only when every line is English and at most 200 characters.'),
       look, music, post_language: post,
