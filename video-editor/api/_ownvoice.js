@@ -15,6 +15,7 @@ async function eleven(key, path, init = {}) {
   if (response.ok) return response;
   const detail = (await response.text()).slice(0, 500);
   console.error('ElevenLabs', path.split('/')[0], response.status, detail);
+  if (/api_key_id_used|start with 'sk_'/i.test(detail)) throw new Problem('ID lang ng key ang na-paste. Kailangan ang mismong API key na nagsisimula sa sk_. Isang beses lang ito ipinapakita ng ElevenLabs, kaya gumawa ng bago at kopyahin agad.');
   if (/quota|credits/i.test(detail)) throw new Problem('Ubos na ang credits mo sa ElevenLabs ngayong buwan.');
   if (/instant_voice_cloning|subscription|upgrade|paid_plan/i.test(detail)) throw new Problem('Kailangan ng bayad na plan ng ElevenLabs (Starter pataas) para makopya ang boses.');
   if (/voice_limit/i.test(detail)) throw new Problem('Puno na ang mga boses sa ElevenLabs mo. Magbura ng isa roon.');

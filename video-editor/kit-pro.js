@@ -63,7 +63,7 @@ const edits = [
     const count = cutAt(ed, ed.captions.slice(1).map((c) => c[0].start - 0.04));
     return count ? `Hinati sa ${count + 1} bahagi, ayon sa captions` : 'Hati na ang video sa bawat caption';
   } },
-  { id: 'gaps', name: 'Alisin ang mga patlang', slow: true, run: ({ ed, desk }) => { free(ed); return desk.press('autoCut'); } },
+  { id: 'gaps', name: 'Alisin ang dead air', slow: true, run: ({ ed, desk }) => { free(ed); return desk.press('autoCut'); } },
   { id: 'jumpZoom', name: 'Palit-lapit sa bawat putol', watch: true, run: ({ ed }) => {
     many(ed);
     ed.setClips(ed.clips.map((c, i) => ({ ...c, keys: [], zoom: i % 2 ? 1.2 : 1 })));

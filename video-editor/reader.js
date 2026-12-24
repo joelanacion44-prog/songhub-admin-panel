@@ -46,7 +46,8 @@ export function cutWords(ed, numbers) {
 }
 
 // go(text, task): does task() as one change of the owner. captions(): makes them.
-export function createReader({ root, editor, tell, captions, free }) {
+// timeOf(s): how a moment is written. chosen(): after other words are picked.
+export function createReader({ root, editor, tell, captions, free, timeOf, chosen = () => {} }) {
   const $ = (id) => root.querySelector(`#${id}`);
   let list = null; // the captions that are shown
   let spans = [];
@@ -59,6 +60,7 @@ export function createReader({ root, editor, tell, captions, free }) {
     const own = editor()?.captionsFrom === 'voice';
     $('readCut').disabled = $('readKeep').disabled = !picked || own;
     $('readNone').hidden = !picked;
+    chosen();
   }
   function show() {
     const ed = editor();
@@ -68,7 +70,7 @@ export function createReader({ root, editor, tell, captions, free }) {
     picked = null;
     now = -1;
     spans = words.map((w, i) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: w.word }); b.dataset.i = i; return b; });
-    $('readWords').replaceChildren(...list.map((line, n) => { const p = document.createElement('p'); const from = list.slice(0, n).reduce((s, l) => s + l.length, 0); line.forEach((_, k) => p.append(spans[from + k], ' ')); return p; }));
+    $('readWords').replaceChildren(...list.map((line, n) => { const p = document.createElement('p'); const from = list.slice(0, n).reduce((s, l) => s + l.length, 0); p.append(Object.assign(document.createElement('button'), { type: 'button', className: 'at', textContent: timeOf(line[0].start) })); line.forEach((_, k) => p.append(spans[from + k], ' ')); return p; }));
     const own = ed.captionsFrom === 'voice';
     const slips = own ? [] : slipsOf(words);
     slips.forEach((i) => spans[i].classList.add('slip'));
@@ -76,12 +78,14 @@ export function createReader({ root, editor, tell, captions, free }) {
     $('readBar').hidden = !words.length;
     $('readSlips').hidden = !slips.length;
     $('readSlips').textContent = `Alisin ang ${slips.length} salitang mali o inulit`;
-    $('readSay').textContent = !words.length ? 'Gumawa muna ng captions para makita rito ang sinasabi sa video.' : own ? 'Boses ng narrator ang text na ito. Para baguhin, palitan ang sinasabi sa Narrator.' : 'Pindutin ang unang salita, tapos ang huling salita, at pindutin ang Burahin sa video.';
+    $('readSay').textContent = !words.length ? 'Pindutin ang I-transcribe para maging text ang sinasabi sa video.' : own ? 'Boses ng narrator ang text na ito. Para baguhin, palitan ang sinasabi sa Narrator.' : 'Pindutin ang unang salita, tapos ang huling salita, at pindutin ang Burahin sa video.';
     mark();
   }
   $('readWords').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-i]');
     const ed = editor();
+    const time = e.target.closest('.at');
+    if (time && ed) { ed.player.pause(); ed.player.seek(words[Number(time.nextElementSibling.dataset.i)].start + 0.02); return; }
+    const b = e.target.closest('[data-i]');
     if (!b || !ed) return;
     const i = Number(b.dataset.i);
     if (!picked || picked[0] !== picked[1]) picked = [i, i];
@@ -114,7 +118,7 @@ export function createReader({ root, editor, tell, captions, free }) {
   $('readSlips').addEventListener('click', () => cut(slipsOf(words)));
   $('readMake').addEventListener('click', captions);
   return {
-    show,
+    show, numbers,
     follow(time) { // the word that is said now
       if (root.hidden || !words.length) return;
       if (now >= 0 && time >= words[now].start && time < (words[now + 1]?.start ?? words[now].end)) return;

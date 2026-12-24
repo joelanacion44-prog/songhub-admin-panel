@@ -20,8 +20,12 @@ export async function POST(request) {
   const language = new URL(request.url, 'http://localhost').searchParams.get('language');
   if (LANGUAGES.has(language)) form.append('language', language);
 
-  const { ok, error } = await groq('audio/transcriptions', { body: form });
+  let { ok, error } = await groq('audio/transcriptions', { body: form });
+  if (error?.status === 503) { // the free share of today is used up; the quicker model has its own
+    form.set('model', 'whisper-large-v3-turbo');
+    ({ ok, error } = await groq('audio/transcriptions', { body: form }));
+  }
   if (error) return error;
-  const { words } = await ok.json();
-  return Response.json({ words: (words || []).map(({ word, start, end }) => ({ word, start, end })) });
+  const { words, language: heard } = await ok.json();
+  return Response.json({ language: heard || '', words: (words || []).map(({ word, start, end }) => ({ word, start, end })) });
 }

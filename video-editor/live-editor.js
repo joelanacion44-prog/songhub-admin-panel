@@ -27,7 +27,9 @@ import { correct, createGuide, isUpright, review } from './check.js';
 import { readableStyle } from './plan.js';
 import { makeRoom } from './projects.js';
 import { openPublish } from './publish.js';
+import { createCleaner } from './clean-panel.js';
 import { createReader } from './reader.js';
+import { createTranscript } from './transcript.js';
 import { RECIPES } from './recipes.js';
 import { moved } from './glide.js';
 import { steadyClips, steadySay } from './steady.js';
@@ -323,6 +325,8 @@ function showRuler(total) {
   ruler.style.backgroundSize = `${(step * scale) / 5}px 5px`;
   ruler.replaceChildren(...Array.from({ length: Math.floor(total / step) + 1 }, (_, i) => { const tick = make('span', '', step < 1 ? `${(i * step).toFixed(1)}s` : clock(i * step)); tick.style.left = `${i * step * scale}px`; return tick; }));
 }
+const deadMarks = make('div', 'deads');
+$('lanes').append(deadMarks);
 const needle = make('i', 'needle');
 $('lanes').append(needle);
 const LABEL = 78;
@@ -366,6 +370,7 @@ function drawTimeline() {
     scale = Math.min(MOST, Math.max(9, ($('time').clientWidth - LABEL - 8) / Math.max(1, total)) * zoomed);
     $('lanes').style.width = `${LABEL + total * scale + 8}px`;
     showRuler(total);
+    deadMarks.replaceChildren(...cleaner.marks.filter((d) => d.on).map((d) => { const el = make('i'); el.style.left = `${xOf(d.start)}px`; el.style.width = `${Math.max(2, (d.end - d.start) * scale)}px`; return el; }));
     let from = 0;
     const camera = [];
     rows.get('clips').replaceChildren(...clips.map((c, i) => {
@@ -407,6 +412,8 @@ function drawTimeline() {
     if (running) return; // these are for the owner
     showKit();
     reader.show();
+    script.show();
+    cleaner.show();
     inspector.show();
     showGroup();
     panes.choose(!$('group').hidden ? 'group' : !$('inspect').hidden ? `${chosen.lane} ${chosen.id}` : '');
@@ -1273,9 +1280,7 @@ $('perCaption').addEventListener('change', () => {
 });
 $('srtSave').addEventListener('click', () => {
   if (!ed.captions.length) return void say('Wala pang captions na mase-save.');
-  const link = Object.assign(make('a'), { href: URL.createObjectURL(new Blob([toSrt(ed.captions)], { type: 'application/x-subrip' })), download: 'captions.srt' });
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  keepFile(new Blob([toSrt(ed.captions)], { type: 'application/x-subrip' }), 'captions.srt');
   say('Na-save ang captions.srt.');
 });
 $('srtOpen').addEventListener('click', () => $('srtFile').click());
@@ -1363,15 +1368,36 @@ async function add(what, files) {
 /* ---------- by text ---------- */
 
 const reader = createReader({
-  root: $('reader'), editor: () => ed, tell: say,
+  root: $('reader'), editor: () => ed, tell: say, timeOf: clock, chosen: () => script?.show(),
   free: () => { if (running) say('Hintayin munang matapos ang ginagawa.'); follow = false; chosen = null; if (many) many = []; return !running; },
-  async captions() {
-    if (!await passwordReady()) return;
-    await busily('Ginagawang captions ang boses', async () => {
-      await ed.makeCaptions();
-      say('May captions na. Puwede ka nang mag-edit gamit ang text.');
-    });
+  captions: () => transcribe(),
+});
+async function transcribe() {
+  if (!await passwordReady()) return;
+  await busily('Ginagawang text ang boses', async () => {
+    ed.set({ language: $('scriptFrom').value });
+    const watch = setInterval(() => { if (desk.say()) say(desk.say()); }, 300);
+    try { await ed.makeCaptions(); } finally { clearInterval(watch); }
+    say(`Tapos na ang transcript: ${ed.captions.flat().length} salita. Captions na rin ito ng video.`);
+  });
+}
+$('scriptAgain').addEventListener('click', () => { if (!running && (!ed.captions.length || confirm('Papalitan ang captions ngayon ng bagong transcript. Ituloy?'))) transcribe(); });
+const keepFile = (blob, name) => { const link = Object.assign(make('a'), { href: URL.createObjectURL(blob), download: name }); link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 30000); };
+const idle = () => { if (running) say('Hintayin munang matapos ang ginagawa.'); follow = false; return !running; };
+const script = createTranscript({
+  editor: () => ed, clock, tell: say, fresh: () => { chosen = null; if (many) many = []; return idle(); }, picked: () => reader.numbers(), saveAs: keepFile, name: () => 'video',
+  async work(text, task) { let bad = null; if (!await passwordReady()) return; await busily(text, () => task().catch((error) => { bad = error; throw error; })); if (bad) throw bad; },
+  ask: async (body) => {
+    const response = await fetch('/api/post', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD) || '') }, body: JSON.stringify(body) }).catch(() => { throw new Error('Hindi maabot ang server. I-check ang internet.'); });
+    const answer = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(answer.error || `Nagka-error ang server (${response.status}).`);
+    return answer;
   },
+});
+const cleaner = createCleaner({
+  editor: () => ed, clock, tell: say, free: idle, changed: renderTimeline, transcribe,
+  cleanSound: () => desk.press('cleanSound'),
+  async work(text, task) { let bad = null; await busily(text, () => task(running.signal).catch((error) => { bad = error; throw error; })); if (bad) throw bad; },
 });
 
 /* ---------- the 506 tools ---------- */

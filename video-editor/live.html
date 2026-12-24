@@ -85,6 +85,7 @@
         <button id="toOrder" type="button" role="tab" hidden>AI bot</button>
         <button id="toKit" type="button" role="tab" hidden>Gamit</button>
         <button id="toReader" type="button" role="tab" hidden>Text</button>
+        <button id="toClean" type="button" role="tab">Linis</button>
         <button id="toNarrator" type="button" role="tab" hidden>Tunog</button>
         <button id="toExport" type="button" role="tab">Export</button>
         <button id="toLog" type="button" role="tab">Talaan</button>
@@ -154,15 +155,27 @@
           <p id="kitSay" role="status">Pindutin ang timeline para piliin ang bahagi, tapos pumili ng gamit.</p>
         </div>
         <section id="reader" data-in="text" hidden aria-labelledby="readerTitle">
-          <h3 id="readerTitle">I-edit gamit ang text</h3>
+          <h3 id="readerTitle">Transcript</h3>
+          <div class="pair"><label>Wika sa video <select id="scriptFrom"><option value="">Kusang alamin</option><option value="tl">Tagalog o Taglish</option><option value="en">English</option></select></label><button id="scriptAgain" class="primary" type="button">I-transcribe</button></div>
+          <div id="readSearch" hidden><label>Hanapin sa transcript <input id="readFind" type="search" autocomplete="off"></label><button id="readNext" type="button">Susunod</button><span id="readFound" role="status"></span></div>
           <p id="readSay"></p>
-          <button id="readMake" type="button">Gumawa ng captions</button>
+          <button id="readMake" type="button" hidden>Gumawa ng captions</button>
           <div id="readWords"></div>
           <div id="readBar" hidden>
             <button id="readCut" class="primary" type="button" disabled>Burahin sa video</button>
             <button id="readKeep" type="button" disabled>Ito lang ang itira</button>
+            <button id="readFix" type="button" disabled>Itama ang linya</button>
             <button id="readNone" type="button" hidden>Alisin ang pili</button>
             <button id="readSlips" type="button" hidden></button>
+          </div>
+          <form id="fixLine" hidden><label>Tamang sinabi <input id="fixText" type="text" maxlength="300" autocomplete="off"></label><div class="actions"><button class="primary">I-save</button><button id="fixNo" type="button">Huwag</button></div></form>
+          <div id="scriptTools" hidden>
+            <p id="scriptFacts"></p>
+            <div class="pair"><label>Ayos ng file <select id="scriptHow"><option value="txt">Text lang</option><option value="times">Text na may oras</option><option value="srt">SRT</option><option value="vtt">VTT</option></select></label><button id="scriptSave" type="button">I-download</button></div>
+            <button id="scriptCopy" type="button">Kopyahin ang transcript</button>
+            <div class="pair"><label>Isulat ng AI sa <select id="scriptTo"><option value="tl">Tagalog</option><option value="en">English</option></select></label><button id="digestGo" type="button">Buod at chapters</button></div>
+            <p id="scriptSay" role="status"></p>
+            <div id="digest"></div>
           </div>
           <label id="secondPart" hidden>Pangalawang wika sa ilalim ng captions <select id="second"><option value="">Wala</option><option value="en">English</option><option value="tl">Tagalog</option></select></label>
           <details id="readMore"><summary>Palitan ang salita, SRT</summary>
@@ -171,6 +184,24 @@
             <div class="actions"><button id="srtSave" type="button">I-save ang SRT</button><button id="srtOpen" type="button">Magbukas ng SRT</button></div>
             <input id="srtFile" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip,text/plain" hidden>
           </details>
+        </section>
+        <section id="cleaner" data-in="clean" aria-labelledby="cleanTitle">
+          <h3 id="cleanTitle">Linisin ang video</h3>
+          <button id="cleanAll" class="primary" type="button">Linisin lahat</button>
+          <p>Aalisin ang dead air, ang mga "uhm" at inulit na salita, at ang ingay sa boses.</p>
+          <h3>Dead air</h3>
+          <label>Gaano katagal ang tahimik <b id="deadLongNow"></b><input id="deadLong" type="range" min="3" max="30" value="6"></label>
+          <label>Iiwang hinga sa magkabilang dulo <b id="deadBreathNow"></b><input id="deadBreath" type="range" min="0" max="40" value="12"></label>
+          <label>Gaano karami ang hahanapin <select id="deadEar"><option value="soft">Mas kaunti, sobrang tahimik lang</option><option value="usual" selected>Karaniwan</option><option value="sharp">Mas marami, kahit may ingay sa likod</option></select></label>
+          <label class="check"><input id="deadPictures" type="checkbox"> Hanapin din ang itim at nakatigil na larawan</label>
+          <button id="deadFind" type="button">Hanapin ang dead air</button>
+          <p id="deadSay" role="status"></p>
+          <ul id="deadList" aria-label="Mga dead air"></ul>
+          <div id="deadWays" class="actions" hidden><button id="deadCut" class="primary" type="button"></button><button id="deadFast" type="button">Pabilisin na lang</button></div>
+          <h3>Uhm, inulit at nakasanayang salita</h3>
+          <p id="fillSay" role="status"></p>
+          <button id="fillMake" type="button">I-transcribe</button>
+          <div id="fillList" class="actions"></div>
         </section>
         <section id="narrator" data-in="sound" hidden aria-labelledby="narratorTitle">
           <div id="copyVoice">
