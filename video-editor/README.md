@@ -25,6 +25,7 @@ Website para i-edit ang maiikling video:
 - **Mga istilo sa lahat ng device** (`style-sync.js`, `style-merge.js`, `api/_styles.js`): ang kinopyang istilo ay nasa pribadong storage ng site, pinakabagong bago ang panalo.
 - **Libreng AI ng Groq**: script at pag-edit `gpt-oss-120b`, captions na may oras `whisper-large-v3`, title, description at hashtags `gpt-oss-20b`, English na boses `orpheus-v1-english`. Kapag naubos ang isa sa isang araw, ang kasunod ang sasalo.
 - **Wan 2.2 sa piling eksena** (`generator.js`): libre ang karaniwang eksena (AI larawan ng Cloudflare, sariling larawan, o iginuhit ng bot, na may galaw ng camera); ang pinili lang ng may-ari ang inuutos sa fal.ai. Kapag pumalya o lampas sa limit, bumabalik ang eksena sa libre.
+- **Simpleng utos nang walang AI** (`quick-order.js`): kulay, bilis, putol, captions, musika, hugis at iba pa; ang hindi buong naintindihan lang ang napupunta sa AI.
 - **Awtomatikong opisina**: araw-araw na ikot ng Research, Analysis, IT at Manager bot sa cloud (`api/_office.js`), at ang mga automation ng Nodes ay nasa Bot office din (`office-auto.js`, `auto-list.js`). Puwedeng iutos sa chat (`autoIn` sa `orders.js`).
 - **Sariling node**: hakbang-hakbang na ginagawa sa Live editor, tab na Nodes (`flow.js`, `flow-run.js`, `live-flow.js`), at magagamit sa Nodes page bilang `custom`.
 - **Undo sa lahat**: kasama ang estilo, filter, lakas ng tunog, musika at boses (`stepNow` sa `app.js`). **Utusan ang AI** sa Editor: gumagamit ng 806 na gamit (`kit-editor.js`, `live-order.js`).

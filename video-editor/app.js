@@ -20,6 +20,7 @@ import { RATE as SFX_RATE, soundName, SOUNDS, synth } from './sfx.js';
 import { CATALOG, designs, FONTS, loadFont, palettes, styleOf } from './styles.js';
 import { checkSteps, fixWords } from './revise.js';
 import { reverseVideo } from './reverse.js';
+import { quickOrder } from './quick-order.js';
 import { openRvs } from './rvs.js';
 import { dressNew, openNew, takeNew } from './new-project.js';
 import { addPost, fieldTime, soon } from './schedule.js';
@@ -2695,7 +2696,16 @@ async function askRevise(wish, tools, where) {
   let room = 5000; // letters of the captions; the free AI takes a limited message
   now.captions = now.captions.filter(([, text]) => { room -= text.length + 8; return room > 0; });
   now.clipTimes = clips.map((c, i) => [Number(startOf(clips, i).toFixed(1)), Number((startOf(clips, i) + lengthOf(c)).toFixed(1))]).slice(0, 60);
-  return (await api('edit', 'application/json', JSON.stringify({ wish, now: { ...now, ...where }, tools }))).json();
+  // A simple order is read here, so that the free AI is kept for the difficult ones. Two cuts in one order go to the AI, because the first one moves the second.
+  const quick = quickOrder(wish, { ...now, ...where, captions, speed: clips.find((c) => c.kind !== 'image')?.speed || 1 });
+  const known = quick.tools.length || quick.actions.length || quick.cannot;
+  if (known && !quick.left.length && !(quick.tools.length && quick.actions.some((a) => ['cut', 'cutSilence', 'speed'].includes(a.action)))) return quick;
+  try {
+    return await (await api('edit', 'application/json', JSON.stringify({ wish, now: { ...now, ...where }, tools }))).json();
+  } catch (error) {
+    if (!(quick.tools.length || quick.actions.length) || error.status === 401) throw error;
+    return { ...quick, cannot: `${quick.cannot} Hindi pa nagawa: ${quick.left.join(', ')}. ${error.message}`.trim() }; // what was understood is done anyway
+  }
 }
 async function reviseNow(steps) {
   const did = [];

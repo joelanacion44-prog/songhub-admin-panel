@@ -79,3 +79,6 @@
 .live .begin-files { border:1.5px dashed #56636f; background:var(--panel); } .live .begin-files:hover { border-color:var(--accent); } .live #pick { min-height:64px; font-size:19px; } .live .copy { background:var(--panel); border-color:var(--edge); }
 .live #recipes button { border-radius:16px; } .live #go { border-radius:12px; }
 @media (prefers-reduced-motion:reduce) { .live *,.live *::before,.live *::after { transition:none !important; } }
+
+/* On a phone the timeline is right under its keys, in sight without scrolling; the panel comes below it. The picture gives a little of its height. */
+@media (max-width:859px) { .live #time { grid-row:5; border-bottom:1px solid var(--edge); } .live #notes { grid-row:6; } .live:not(.crewing) #view:not(:fullscreen) { height:33dvh; } .live:not(.crewing) #view:not(:fullscreen) canvas { height:calc(33dvh - 16px); } }
