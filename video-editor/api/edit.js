@@ -1,4 +1,5 @@
 import { ask } from './_gateway.js';
+import { order } from './_live.js';
 import { denied, fail } from './_shared.js';
 import { MOOD_NAMES } from '../music.js';
 import { ACTIONS } from '../revise.js';
@@ -14,7 +15,8 @@ export async function POST(request) {
   const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
 
-  const { lines, to = 'same', graphics = false, wish, now, parts, seconds: length } = await request.json().catch(() => ({})) ?? {};
+  const { lines, to = 'same', graphics = false, wish, now, tools, parts, seconds: length } = await request.json().catch(() => ({})) ?? {};
+  if (wish !== undefined && tools !== undefined) return order(request, wish, now, tools);
   if (wish !== undefined) return revise(request, wish, now);
   if (parts !== undefined) return shorts(request, parts, length);
   if (!Array.isArray(lines) || !lines.length || lines.length > 600 || !Object.hasOwn(LANGUAGES, to)

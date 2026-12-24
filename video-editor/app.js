@@ -2604,6 +2604,24 @@ const stateNow = () => ({
   soundEffects: sounds.length,
   captions: captions.map((c) => [Number(c[0].start.toFixed(1)), textOf(c)]).slice(0, 250),
 });
+// For the Live editor, which has its own way to carry out the tools. where: what is chosen and where the line is.
+async function askRevise(wish, tools, where) {
+  const now = stateNow();
+  let room = 5000; // letters of the captions; the free AI takes a limited message
+  now.captions = now.captions.filter(([, text]) => { room -= text.length + 8; return room > 0; });
+  now.clipTimes = clips.map((c, i) => [Number(startOf(clips, i).toFixed(1)), Number((startOf(clips, i) + lengthOf(c)).toFixed(1))]).slice(0, 60);
+  return (await api('edit', 'application/json', JSON.stringify({ wish, now: { ...now, ...where }, tools }))).json();
+}
+async function reviseNow(steps) {
+  const did = [];
+  for (const step of checkSteps(steps, player.duration)) {
+    did.push(await REVISE[step.action](step));
+    commit();
+  }
+  if (did.length) { saveSettings(); resizeCanvas(); scheduleSave(); }
+  return did;
+}
+const looksNow = () => rememberLook(REVISE_FIELDS);
 // Every action returns what it did, in words for the user.
 const REVISE = {
   template: async ({ text }) => { const t = TEMPLATES.find((x) => x.id === text); await applyTemplate(t); return `Template: ${t.name}`; },
@@ -3492,7 +3510,7 @@ window.studio = {
     ({ clips, captions, texts, sounds, overlays } = { clips, captions, texts, sounds, overlays, ...values });
     if (values.clips) player.clips = clips;
   },
-  commit, settle, wake,
+  commit, settle, wake, askRevise, reviseNow, looksNow, looksBack: (look) => { restoreLook(look); refresh(); },
   live: false, // true: the Live editor shows the picture and the time itself
   // While the bots work the picture is smaller and the lists that nobody sees wait.
   ease(on, short = 540) {

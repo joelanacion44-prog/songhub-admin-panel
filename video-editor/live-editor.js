@@ -11,6 +11,7 @@ import { after, beatsOf, canPick, doubleAll, moveAll, pullToBeats, removeAll, ro
 import { canPull, createHands, MOVES, paste, place, spanOf, take } from './hands.js';
 import { createInspector } from './inspect.js';
 import { KIT, use } from './kit.js';
+import { homeOf, named, offered, timeOfStep, toolSteps, useStep } from './live-order.js';
 import { createTeller } from './live.js';
 import { keepStyle, keptStyles, MOVE_NAMES } from './copystyle.js';
 import { studyVideo } from './mimic.js';
@@ -562,7 +563,7 @@ async function letThemWork() {
   yours();
   return problem;
 }
-const AFTER = ['before', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
+const AFTER = ['before', 'toOrder', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
 function yours() { // the project is in the hands of the owner
   running = null;
   ed.live = true;
@@ -1629,28 +1630,68 @@ async function busily(text, work) {
     renderTimeline();
   }
 }
-$('order').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const wish = $('wish').value.trim();
+let undoOrder = null; // everything as it was before the last order, the settings too
+$('order').addEventListener('submit', (e) => { e.preventDefault(); obey($('wish').value.trim()); });
+$('wish').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('order').requestSubmit(); } });
+for (const b of $('orderIdeas').children) b.addEventListener('click', () => { if (!running) obey(b.textContent); });
+$('toOrder').addEventListener('click', () => { $('order').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'center' }); $('wish').focus({ preventScroll: true }); });
+$('orderBack').addEventListener('click', () => { if (!running) undoOrder?.(); });
+async function obey(wish) {
+  if (running || !ed) return undefined;
   if (!wish) return say('Isulat muna ang gusto mong baguhin.');
   if (!await passwordReady()) return undefined;
   return busily('Planner: iniisip ang gagawin', async () => {
+    const here = ed.player.time;
+    const at = underLine();
+    const [parts, look] = [partsNow(), ed.looksNow()];
+    const did = [];
+    const missed = [];
+    const show = async (bot, text, place, work) => { // the bot goes there, then the change is made
+      setState(bot, 'work', text);
+      try {
+        await go(bot, place);
+        const made = await work();
+        const said = typeof made === 'string' ? made : made.text;
+        did.push(said);
+        notes.push({ bot, text: said, time: place.time });
+        setState(bot, 'done', said);
+      } catch (error) {
+        console.warn(error);
+        if (error.name === 'AbortError' || running?.signal.aborted) throw error;
+        missed.push(`${text}: ${error.message}`);
+        setState(bot, 'done', 'Nakabantay');
+      }
+    };
+    $('orderDid').replaceChildren();
     setState('plan', 'work', 'Iniisip ang gagawin');
     put(crew.get('plan').cursor, spotOf({ x: 50, y: 40 }));
-    const did = await desk.revise(wish).finally(() => setState('plan', 'done', 'Nakabantay'));
-    for (const text of did) { // each bot shows its part
-      const bot = ownerOf(text);
-      setState(bot, 'work', text);
-      await go(bot, bot === 'plan' ? { x: 50, y: 40 } : { lane: crew.get(bot).lane, time: ed.player.time });
-      notes.push({ bot, text });
-      setState(bot, 'done', text);
+    let answer;
+    try {
+      answer = await ed.askRevise(wish, offered(), { line: Number(here.toFixed(1)), clipUnderLine: at.index + 1 });
+    } catch (error) {
+      answer = { tools: named(wish), actions: [], cannot: '' }; // the free AI is used up: a tool that is called by its name still works
+      if (!answer.tools.length || error.status === 401) throw error;
+    } finally { setState('plan', 'done', 'Nakabantay'); }
+    for (const step of toolSteps(ed, answer.tools, here)) {
+      const { tool, home } = homeOf(step);
+      const time = timeOfStep(ed, step, here);
+      await show(tool.bot || home.bot, tool.name, { lane: tool.lane || home.lane, time }, () => useStep(ed, step, { desk, study, render: bare, tell: say, signal: running.signal, time: here, pick: () => {} }));
     }
+    for (const step of answer.actions || []) for (const text of await ed.reviseNow([step]).catch((error) => { missed.push(error.message); return []; })) await show(ownerOf(text), text, ownerOf(text) === 'plan' ? { x: 50, y: 40 } : { lane: crew.get(ownerOf(text)).lane, time: ed.player.time }, () => text);
+    const cannot = answer.cannot?.trim();
+    if (cannot) missed.push(cannot);
     showLog();
     rest();
-    $('wish').value = '';
-    say('Tapos na ang ipinagawa mo. I-play para makita.');
+    $('orderDid').replaceChildren(...did.map((text) => make('li', '', text)), ...missed.map((text) => make('li', 'bad', text)));
+    ed.player.seek(Math.min(here, Math.max(0, ed.player.duration - 0.05)));
+    if (did.length) {
+      undoOrder = () => { ed.player.pause(); ed.put(parts); ed.player.setClips(parts.clips, 0); ed.looksBack(look); undoOrder = null; $('orderBack').hidden = true; $('orderDid').replaceChildren(); say('Naibalik ang video bago ang utos.'); renderTimeline(); };
+      $('wish').value = '';
+    }
+    $('orderBack').hidden = !undoOrder;
+    say(did.length ? `Tapos na: ${did.length} pagbabago. I-play para makita.` : missed[0] || 'Walang nabago. Linawin ang gusto mong baguhin.');
   });
-});
+}
 
 // Shape, sharpness and size of the file; the choices are those of the editor itself.
 const HOW = [['howAspect', 'aspect'], ['howSize', 'exportSize'], ['howFps', 'exportFps'], ['howQuality', 'quality']];

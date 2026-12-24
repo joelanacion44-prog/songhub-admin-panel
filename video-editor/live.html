@@ -93,6 +93,12 @@
         </section>
         <ul id="planList"></ul>
         <div id="finish" hidden>
+          <form id="order">
+            <label>Utusan ang mga bot <textarea id="wish" rows="2" maxlength="1000" placeholder="Hal. Lagyan ng ulan ang clip 2 at gawing mabagal ang dulo"></textarea></label>
+            <div id="orderIdeas" class="ideas" role="group" aria-label="Mga halimbawang utos"><button type="button">Pagandahin ang kulay ng buong video</button><button type="button">Dahan-dahang lumapit dito</button><button type="button">Palabuin ang likod ng tao</button><button type="button">Lagyan ng Subscribe button sa dulo</button></div>
+            <div class="actions"><button class="primary" type="submit">Ipagawa</button><button id="orderBack" type="button" hidden>Ibalik ang dati</button></div>
+            <ul id="orderDid" aria-live="polite"></ul>
+          </form>
           <button id="export" class="primary" type="button">I-export ang video</button>
           <details id="how"><summary>Hugis at linaw ng video</summary>
             <label>Hugis <select id="howAspect"></select></label>
@@ -122,10 +128,6 @@
             <div id="mixShow" class="actions"></div>
           </details>
           <button id="again" type="button">Subukan ang ibang istilo</button>
-          <form id="order">
-            <label>Utusan ang mga bot <textarea id="wish" rows="2" maxlength="1000" placeholder="Hal. Lakihan ang captions at gawing suspense ang musika"></textarea></label>
-            <button type="submit">Ipagawa</button>
-          </form>
         </div>
         <div id="kit" hidden>
           <div class="kit-head"><h3>464 na gamit</h3><button id="kitStar" type="button" aria-pressed="false">★ Pumili ng paborito</button></div>
@@ -200,6 +202,7 @@
         <button id="phoneView" type="button">Phone preview</button>
         <button id="full" type="button" hidden>Full screen</button>
         <button id="adder" type="button" hidden>Magdagdag</button>
+        <button id="toOrder" type="button" hidden>Utusan ang bot</button>
         <button id="toKit" type="button" hidden>Mga gamit</button>
         <button id="toReader" type="button" hidden>Text</button>
         <button id="toNarrator" type="button" hidden>Narrator</button>
