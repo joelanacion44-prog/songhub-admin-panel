@@ -22,6 +22,7 @@ Website para i-edit ang maiikling video:
 - **Automation** sa Nodes: ang cloud ang gumagawa ng graph sa araw at oras na pinili (`api/_auto.js`, tinitingnan kada oras ng `auto/worker.mjs`).
 - **Bagong project** (`new-project.js`): pangalan, sukat at handang simula, sa Home, Editor, Live editor at Mga project. **RVS** (`rvs.js`, `reverse.js`): pabaliktad na clip, buong video o boomerang, kasama ang tunog.
 - **Copy style mula sa link** (`link-style.js`, `api/_link.js`, `style-fit.js`): tumutugtog ang video sa sariling player ng site; sa pahintulot ng may-ari, sinusukat ng browser ang tab. Sa phone, kulay at text lang mula sa maliliit na larawan. **Revise** (`live-revise.js`): listahan ng babaguhin, isa bawat linya, puwedeng may oras.
+- **Mga istilo sa lahat ng device** (`style-sync.js`, `style-merge.js`, `api/_styles.js`): ang kinopyang istilo ay nasa pribadong storage ng site, pinakabagong bago ang panalo.
 - **Awtomatikong opisina**: araw-araw na ikot ng Research, Analysis, IT at Manager bot sa cloud (`api/_office.js`), at ang mga automation ng Nodes ay nasa Bot office din (`office-auto.js`, `auto-list.js`). Puwedeng iutos sa chat (`autoIn` sa `orders.js`).
 - **Sariling node**: hakbang-hakbang na ginagawa sa Live editor, tab na Nodes (`flow.js`, `flow-run.js`, `live-flow.js`), at magagamit sa Nodes page bilang `custom`.
 - **Undo sa lahat**: kasama ang estilo, filter, lakas ng tunog, musika at boses (`stepNow` sa `app.js`). **Utusan ang AI** sa Editor: gumagamit ng 806 na gamit (`kit-editor.js`, `live-order.js`).

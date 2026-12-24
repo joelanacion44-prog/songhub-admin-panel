@@ -14,6 +14,7 @@ import { autoProblem, isDueNow, loadAutos, MOST as MOST_AUTOS, nextOfAuto, readA
 import { ask } from './_gateway.js';
 import { DUTIES, goRound, loadOffice, nextRound, officeIsDue, readOffice, saveOffice } from './_office.js';
 import { dropLocks, guardActions, guardIsOn, HARD, note, OPEN, unproven } from './_guard.js';
+import { stylesSync } from './_styles.js';
 import { forgetBrand, giveBrand, keepBrand } from './_brand.js';
 import { checkup } from './_checkup.js';
 import { ownVoiceActions } from './_ownvoice.js';
@@ -360,6 +361,7 @@ Object.assign(actions, {
     for (const topic of topics) made.push({ id: await queue(topic, graphOf(pilot, topic.trim())), topic: topic.trim() });
     return Response.json({ made });
   },
+  stylesSync: async (body) => Response.json(await stylesSync(body), PRIVATE),
   linkInfo, // what a video site tells about a link, for Copy style
   numbers: async () => Response.json({ text: await numbers() }, PRIVATE),
   accounts: async () => Response.json(await accounts()),

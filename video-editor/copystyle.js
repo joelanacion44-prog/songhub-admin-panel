@@ -2,6 +2,7 @@
 // of the words; the pictures and the sound of that video are not used.
 import { change, lookOf as numbersOf, meanLook } from './mimic.js';
 import { readableStyle, soundOf } from './plan.js';
+import { MOST_STYLES } from './style-merge.js';
 import { palettes, CATALOG } from './styles.js';
 import { lengthOf, splitAt, startOf, totalOf } from './timeline.js';
 import { matchTo } from './tone.js';
@@ -386,10 +387,22 @@ export function wearWords(ed, given) {
 /* ---------- kept on this device ---------- */
 
 const KEPT = 'copied-styles';
+const GONE = 'copied-styles-gone';
 const fits = (s) => s && typeof s.name === 'string' && Array.isArray(s.style?.shots) && s.style.shots.length && s.style.shots.every((x) => x.seconds > 0 && MOVE_NAMES[x.move] && x.look);
 export function keptStyles() { try { return JSON.parse(localStorage.getItem(KEPT)).filter(fits); } catch { return []; } }
-export function keepStyle(recipe) {
-  try { localStorage.setItem(KEPT, JSON.stringify([recipe, ...keptStyles().filter((r) => r.name !== recipe.name)].slice(0, 20))); } catch { /* it works until the page is closed */ }
+// Styles that were removed here: { name, at }, so that another device does not bring them back.
+export function goneStyles() { try { return JSON.parse(localStorage.getItem(GONE)).filter((g) => typeof g?.name === 'string' && g.at > 0); } catch { return []; } }
+export function putStyles({ styles, gone }) {
+  try { localStorage.setItem(KEPT, JSON.stringify(styles.slice(0, MOST_STYLES))); localStorage.setItem(GONE, JSON.stringify(gone)); } catch { /* it works until the page is closed */ }
 }
-export const updateStyle = (recipe) => { try { localStorage.setItem(KEPT, JSON.stringify(keptStyles().map((r) => (r.name === recipe.name ? recipe : r)))); } catch { /* it works until the page is closed */ } };
-export const forgetStyle = (name) => { try { localStorage.setItem(KEPT, JSON.stringify(keptStyles().filter((r) => r.name !== name))); } catch { /* nothing kept */ } };
+const changed = (styles, gone = goneStyles()) => { putStyles({ styles, gone }); globalThis.dispatchEvent?.(new Event('styles-changed')); };
+export function keepStyle(recipe) {
+  recipe.at = Date.now();
+  recipe.made = recipe.at;
+  changed([recipe, ...keptStyles().filter((r) => r.name !== recipe.name)]);
+}
+export function updateStyle(recipe) {
+  recipe.at = Date.now();
+  changed(keptStyles().map((r) => (r.name === recipe.name ? recipe : r)));
+}
+export const forgetStyle = (name) => changed(keptStyles().filter((r) => r.name !== name), [{ name, at: Date.now() }, ...goneStyles().filter((g) => g.name !== name)]);

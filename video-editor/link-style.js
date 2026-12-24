@@ -179,8 +179,8 @@ export function createLinkStyle(home, { ready, info, study, readWords, done, pic
     ways.append(own);
     body.append(ways, bar, stop, make('p', 'hint', canWatch()
       ? 'Hihingi ang browser ng pahintulot na makita ang tab na ito. Sukat lang ng editing ang itatabi, hindi ang video.'
-      : !about.pictures.length ? `Sa phone, hindi mababasa ang style mula sa link ng ${SITE_NAMES[about.site]}. I-save muna ang video at piliin ito, o buksan ang page na ito sa computer.`
-      : 'Sa phone, kulay at text lang ang mababasa sa link. Para makopya pati ang bilis, galaw at transition, i-save muna ang video o buksan ang page na ito sa computer.'));
+      : !about.pictures.length ? `Sa phone, hindi mababasa ang style mula sa link ng ${SITE_NAMES[about.site]}. I-save muna ang video at piliin ito, o kopyahin sa computer. Kusang lalabas dito ang style.`
+      : 'Sa phone, kulay at text lang ang mababasa sa link. Para makopya pati ang bilis, galaw at transition, i-save muna ang video, o kopyahin sa computer. Kusang lalabas dito ang style.'));
     card.replaceChildren(screen, body);
     card.hidden = false;
     say.textContent = '';

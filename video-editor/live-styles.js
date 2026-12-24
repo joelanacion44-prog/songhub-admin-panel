@@ -88,5 +88,7 @@ export function createStyles({ editor, link, study, sample, work, snapshot, tell
   $('stylePick').addEventListener('click', () => $('styleFile').click());
   $('styleFile').addEventListener('change', () => { const [file] = $('styleFile').files; $('styleFile').value = ''; if (file) learn(file); });
   createLinkStyle($('styleLink'), { ...link, study, pick: () => $('styleFile').click(), done: ({ recipe }) => { const name = $('styleName').value.trim().slice(0, 40); if (name) recipe.name = name; $('styleName').value = ''; keepStyle(recipe); show(true); $('styleList').firstElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } });
-  return { show };
+  // Styles came in from another device. A card that is being changed stays as it is.
+  const fresh = () => { if (!$('styleList').querySelector('details[open]') && !$('styleList').contains(document.activeElement)) show(true); };
+  return { show, fresh };
 }

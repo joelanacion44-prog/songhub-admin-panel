@@ -5,6 +5,7 @@ import { BARE, bareOf, createKitPanel } from './kit-panel.js';
 import { createMedia, place as placeMedia } from './live-media.js';
 import { createPanes } from './live-panes.js';
 import { createStyles } from './live-styles.js';
+import { createStyleSync } from './style-sync.js';
 import { voiceWish } from './voiceover.js';
 import { fromSrt, groupWords, replaceWords, textOf, toSrt } from './captions.js';
 import { robot, toneOf } from './crew.js';
@@ -1357,6 +1358,19 @@ const styles = createStyles({
   editor: () => ed, study, work: busily, snapshot, tell: say, render: (...a) => bare(...a), signal: () => running?.signal,
   sample: (canvas, r, own) => drawRecipe(canvas, r, 1.62, own),
 });
+// The copied styles of the other devices of the owner.
+const styleSync = createStyleSync({
+  say: (text) => { $('styleSync').textContent = text; },
+  news: () => {
+    copied = keptStyles();
+    if (recipe.style) recipe = copied.find((r) => r.name === recipe.name) || recipe;
+    if (!running) renderRecipes();
+    styles.fresh();
+  },
+});
+styleSync.sync();
+$('toStyles').addEventListener('click', () => styleSync.sync());
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !running) styleSync.sync(); });
 
 // What the bots have made so far, in numbers.
 const SCORE = [['cut', 'Putol', () => Math.max(0, ed.clips.length - 1)], ['caption', 'Captions', () => ed.captions.length], ['graphics', 'Text', () => ed.texts.length], ['camera', 'Galaw', () => ed.clips.filter((c) => c.keys?.length || c.zoom > 1).length], ['sfx', 'Tunog', () => ed.sounds.length + (ed.music ? 1 : 0)]];
