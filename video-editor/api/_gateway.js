@@ -45,13 +45,16 @@ export const connections = () => ({
 
 // Asks Claude, or Groq while the account cannot use Claude yet.
 // Returns { by, data, why } or { error: Response }. Without a schema, data is text. A task has one text (user) or a conversation (messages).
+const shut = { until: 0, why: '' };
 export async function ask(request, task) {
   const apiKey = process.env.ANTHROPIC_API_KEY || tokenOf(request);
   let why = 'none';
-  if (apiKey) {
+  if (apiKey && Date.now() < shut.until) why = shut.why; // it has just said that it needs a card: that does not change in a minute, and asking costs two seconds
+  else if (apiKey) {
     const answer = await askClaude(apiKey, task);
     if (!answer.why) return answer;
     why = answer.why;
+    if (['card', 'credit'].includes(why)) Object.assign(shut, { until: Date.now() + 30 * 60000, why });
   }
   const { data, error } = await askGroq(task);
   return error ? { error } : { by: 'Groq', data, why };

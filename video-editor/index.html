@@ -16,6 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="editor.css">
 </head>
 <body>
   <header>
@@ -58,7 +59,7 @@
           </div>
         </div>
         <a class="front" href="office.html">
-          <img src="art/hq-home-1400.webp" srcset="art/hq-home-760.webp 760w, art/hq-home-1400.webp 1400w" sizes="(min-width:860px) 56vw, 100vw" width="1400" height="1017" alt="Gusali ng mga robot: palaruan sa itaas, studio at control room" fetchpriority="high">
+          <img src="art/hq-front-1400.webp" srcset="art/hq-front-760.webp 760w, art/hq-front-1400.webp 1400w" sizes="(min-width:860px) 56vw, 100vw" width="1400" height="1017" alt="Gusali ng mga robot: palaruan sa itaas, studio at control room" fetchpriority="high">
           <span><strong>Bot office</strong>Pumasok sa opisina</span>
         </a>
       </div>
@@ -72,6 +73,18 @@
     </div>
   </section>
 
+  <dialog id="addMenu" aria-labelledby="addMenuTitle">
+    <h2 id="addMenuTitle">Ano ang idaragdag?</h2>
+    <div class="add-ways">
+      <button type="button" data-tab="tab-clips" data-press="addClips">Clip o larawan<small>Kasunod ng huling clip</small></button>
+      <button type="button" data-tab="tab-clips" data-press="addOverlay">Sa ibabaw ng video<small>Larawan, logo o B-roll</small></button>
+      <button type="button" data-tab="tab-text" data-press="addText">Text<small>Sa kinaroroonan ng linya</small></button>
+      <button type="button" data-tab="tab-sound" data-press="musicFile">Musika<small>Sariling MP3 o M4A</small></button>
+      <button type="button" data-tab="tab-sound" data-press="sfxFile">Tunog<small>Sariling sound effect</small></button>
+      <button type="button" data-tab="tab-sound" data-press="voiceFile">Voiceover<small>Recording mo</small></button>
+    </div>
+    <form method="dialog"><button>Isara</button></form>
+  </dialog>
   <main id="editor" hidden>
     <section class="stage" aria-label="Preview">
       <canvas id="canvas" width="1080" height="1920"></canvas>
@@ -86,6 +99,22 @@
       <div id="strip" class="strip" role="group" aria-label="Mga clip sa timeline"></div>
     </section>
 
+    <section id="bench" aria-label="Timeline">
+      <div id="barSash" role="separator" aria-orientation="horizontal" aria-label="Taas ng timeline" tabindex="0"></div>
+      <div id="barTools">
+        <button id="barSplit" type="button" title="Hatiin sa linya (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M8 7H4v10h4M16 7h4v10h-4"/></svg>Hatiin</button>
+        <button id="barLeft" type="button" title="Alisin ang nasa kaliwa ng linya (Q)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4v16M18 7h2v10h-2M10 12H3M6 9l-3 3 3 3"/></svg>Putol kaliwa</button>
+        <button id="barRight" type="button" title="Alisin ang nasa kanan ng linya (W)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4v16M6 7H4v10h2M14 12h7M18 9l3 3-3 3"/></svg>Putol kanan</button>
+        <button id="barDrop" type="button" disabled title="Burahin ang napili (Delete)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>Burahin</button>
+        <button id="barTwice" type="button" disabled title="Doblehin ang napili (D)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM16 8V4H4v12h4"/></svg>Doblehin</button>
+        <button id="barKey" type="button" title="Keyframe sa linya (K)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l8 8-8 8-8-8z"/></svg>Punto</button>
+        <button id="barSnap" type="button" aria-pressed="true" title="Dumidikit ang hinihila (N)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v8a6 6 0 0 0 12 0V4M6 8h3M15 8h3"/></svg>Dikit</button>
+        <button id="barAdd" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Magdagdag</button>
+        <span class="bar-zoom"><button id="barOut" type="button" aria-label="Paliitin ang timeline">−</button><button id="barFit" type="button">Kasya</button><button id="barIn" type="button" aria-label="Palakihin ang timeline">+</button></span>
+      </div>
+      <div id="laneBox" tabindex="0" aria-label="Timeline"><div id="lanes"></div></div>
+    </section>
+
     <div class="controls">
       <div class="tabs" role="tablist" aria-label="Mga gamit">
         <button role="tab" id="tab-clips" aria-controls="panel-clips" aria-selected="true" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM9 6v12M15 6v12"/></svg>Clips</button>
@@ -98,15 +127,6 @@
 
       <div role="tabpanel" id="panel-clips" aria-labelledby="tab-clips">
         <fieldset class="tools">
-          <section>
-            <div class="gets">
-              <h3>Makukuha mo</h3>
-              <button id="getVideo" type="button" disabled>Video (MP4)</button>
-              <button id="getSrt" type="button" disabled>Captions (.srt)</button>
-              <button id="getThumbnail" type="button" disabled>Thumbnail (JPG)</button>
-              <button id="getPost" type="button" disabled>Kopyahin ang title at hashtags</button>
-            </div>
-          </section>
           <section>
             <div class="actions">
               <button id="addClips" type="button">Magdagdag ng clip</button>
@@ -574,6 +594,15 @@
 
       <div role="tabpanel" id="panel-export" aria-labelledby="tab-export" hidden>
         <fieldset class="tools">
+          <section>
+            <div class="gets">
+              <h3>Makukuha mo</h3>
+              <button id="getVideo" type="button" disabled>Video (MP4)</button>
+              <button id="getSrt" type="button" disabled>Captions (.srt)</button>
+              <button id="getThumbnail" type="button" disabled>Thumbnail (JPG)</button>
+              <button id="getPost" type="button" disabled>Kopyahin ang title at hashtags</button>
+            </div>
+          </section>
           <section>
             <h2>Para sa pag-post</h2>
             <div class="actions">

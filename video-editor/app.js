@@ -3640,3 +3640,8 @@ window.studio = {
   undo: () => travel(history, future),
   redo: () => travel(future, history),
 };
+// The large timeline, on the page itself; the pages that open this one out of sight have their own.
+if (window === window.parent) import('./editor-time.js').then(({ createTimebar }) => {
+  document.body.classList.add('workshop');
+  createTimebar({ ed: window.studio, say: status, open: (id) => openTab($(id)), busy: () => busy });
+}).catch((error) => console.warn('timeline', error));
