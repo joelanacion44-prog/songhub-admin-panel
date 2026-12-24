@@ -1,5 +1,5 @@
 // The office bots. They share the post function, because Vercel's free plan allows 12 functions.
-import { ask } from './_gateway.js';
+import { ask, POSTS } from './_gateway.js';
 import { hasCloudflare } from './_cloudflare.js';
 import { CRAFT, TAGALOG } from './_know.js';
 import { fail } from './_shared.js';
@@ -20,7 +20,7 @@ export async function runBot(request, { bot, task = '', video = '', earlier = ''
   const job = Object.hasOwn(BOTS, bot) ? BOTS[bot] : Object.hasOwn(WRITERS, bot) ? WRITERS[bot] : null;
   if (!job) return fail(400, 'Walang ganitong bot.');
   const { data, error, by } = await ask(request, {
-    temperature: 0.55, limit: 4200, think: 'medium',
+    temperature: 0.55, limit: 4200, think: 'medium', ...(['describe', 'firstcomment'].includes(bot) && { model: POSTS }),
     system: `${job.ask}\n${CRAFT}Be concrete and specific to the task: ready to use words, real examples for this topic, no filler. ${/Filipino/.test(language) ? TAGALOG : ''}\nWrite everything, labels included, in ${language}, ready to copy, in plain text without markdown. Titles of parts have at most 60 characters. Invent no facts about the owner, the product or the video. ${MATERIAL}`,
     user: JSON.stringify({ task, ...(video && { transcript_of_the_video: video }), ...(earlier && { made_earlier_by_the_team: earlier }) }),
     schema: object({ parts: list({ title: string, text: string }) }),

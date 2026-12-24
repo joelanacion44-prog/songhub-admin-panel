@@ -83,6 +83,8 @@ async function askClaude(apiKey, { system, user, messages, schema }) {
   }
 }
 
+// Titles, descriptions and hashtags are short work: the small quick model does them, so that the big one keeps its requests of the day for scripts and editing.
+export const POSTS = 'openai/gpt-oss-20b';
 async function askGroq({ system, user, messages, schema, temperature = 0.7, limit = 4000, think = 'low', model = 'openai/gpt-oss-120b' }) {
   // The model now and then returns an empty or broken answer; asking again normally works.
   for (let attempt = 1; ; attempt++) {
