@@ -37,7 +37,7 @@ export function createOffice(root, host, chiefs, bots, pick) {
     return { sign, name, go, ids };
   });
   for (const [id, title, job] of [host, ...chiefs, ...bots]) {
-    const seat = Object.assign(document.createElement('button'), { type: 'button', className: 'seat', innerHTML: `<span class="head">${robot(id)}</span><canvas hidden></canvas><svg class="mark" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 0h16v5h-3v3h-3v4H6V8H3V5H0z" fill="#0d0a1f"/><path d="M2 2h12v1.500h-3v3H9V10H7V6.500H5v-3H2z" fill="var(--sign)"/></svg><span class="bubble" aria-hidden="true"></span>` });
+    const seat = Object.assign(document.createElement('button'), { type: 'button', className: 'seat', innerHTML: `<span class="face">${robot(id)}</span><canvas hidden></canvas><svg class="mark" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 0h16v5h-3v3h-3v4H6V8H3V5H0z" fill="#0d0a1f"/><path d="M2 2h12v1.500h-3v3H9V10H7V6.500H5v-3H2z" fill="var(--sign)"/></svg><span class="bubble" aria-hidden="true"></span>` });
     seat.dataset.id = id;
     seat.style.setProperty('--tone', toneOf(id));
     seat.addEventListener('click', () => pick(id));

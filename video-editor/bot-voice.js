@@ -3,7 +3,7 @@ import { pickVoice } from './guide.js';
 
 const KEY = 'bot-voice';
 const speech = window.speechSynthesis;
-export const MODES = [['1', 'Boses: sa akin lang'], ['2', 'Boses: lahat ng usapan'], ['0', 'Boses: patay']];
+export const MODES = [['1', 'Kapag sumasagot sa akin'], ['2', 'Lahat ng usapan nila'], ['0', 'Patay']];
 let mode = '1';
 try { mode = localStorage.getItem(KEY) ?? '1'; } catch { /* only for this visit */ }
 export const voiceMode = () => mode;
@@ -60,8 +60,8 @@ function beeps(id, text) {
 const queue = [];
 let going = false;
 let ended = null; // ends the sentence that is heard now
-export const speaking = () => going || queue.length > 0;
-export function hush() { queue.length = 0; speech?.cancel(); ended?.(); }
+const speaking = () => going || queue.length > 0;
+function hush() { queue.length = 0; speech?.cancel(); ended?.(); }
 function read(id, text) {
   const voice = voiceFor(id);
   if (!voice) return beeps(id, text);

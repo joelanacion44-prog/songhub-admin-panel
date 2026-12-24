@@ -20,8 +20,7 @@ import { makeRoom } from './projects.js';
 import * as store from './store.js';
 import { editVideo, onBench, upload } from './studio.js';
 import { DOING, EDIT_ORDER, workOn } from './team.js';
-import { hush, MODES, setMode, speaking, unlock, voiceMode } from './bot-voice.js';
-import { hear, isNoise } from './listen.js';
+import { MODES, setMode, unlock, voiceMode } from './bot-voice.js';
 import { aboutScenes, gameIn, orderIn, stepsIn, topicOf, wishesIn } from './orders.js';
 import { guess, loadArt } from './art.js';
 import { geminiKey } from './gemini.js';
@@ -941,53 +940,9 @@ function calledIn(text) {
   const [id, start] = found.sort((a, b) => b[1].length - a[1].length)[0] || ['', ''];
   return { id, rest: text.slice(start.length).trim() };
 }
-/* ---------- talking with them aloud ---------- */
-
-let convo = null; // stops the conversation
-const bar = (state, text) => { $('talkBar').dataset.state = state; $('talkSay').textContent = text; $('talkGo').setAttribute('aria-pressed', String(state !== 'off')); };
-const IDLE = 'Kausapin sila';
-function showMode() { $('talkVoice').textContent = MODES.find(([id]) => id === voiceMode())[1]; }
-$('talkVoice').addEventListener('click', () => { const at = MODES.findIndex(([id]) => id === voiceMode()); setMode(MODES[(at + 1) % MODES.length][0]); unlock(); showMode(); if (voiceMode() !== '0') floor.tell('manager', voiceMode() === '2' ? 'Maririnig mo na ang lahat ng usapan namin.' : 'Ganito ang boses ko, Boss. Sasagot kami nang malakas.'); });
-showMode();
-async function wordsOfOwner(wav) {
-  const response = await fetch(`/api/transcribe?language=${$('language').value === 'en' ? 'en' : 'tl'}`, { method: 'POST', headers: { 'content-type': 'audio/wav', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD) || '') }, body: wav }).catch(() => { throw new Error('Hindi maabot ang server. I-check ang internet.'); });
-  const answer = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(answer.error || 'Hindi naintindihan ang boses. Subukan ulit.');
-  return (answer.words || []).map((w) => w.word.trim()).join(' ').trim();
-}
-// The owner speaks, they answer, and then they listen again, until the owner presses the button or is silent.
-async function converseAloud() {
-  if (convo) { convo.abort(); hush(); return; }
-  unlock();
-  if (!await passwordReady()) return;
-  convo = new AbortController();
-  const { signal } = convo;
-  let end = IDLE;
-  try {
-    for (let empty = 0; !signal.aborted;) {
-      bar('hears', 'Nakikinig kami. Magsalita ka na.');
-      const wav = await hear({ signal, level: (v) => $('talkBar').style.setProperty('--loud', v.toFixed(2)) });
-      if (signal.aborted) break;
-      if (!wav) { end = 'Wala kaming narinig. Pindutin ulit para magsalita.'; break; }
-      bar('thinks', 'Iniintindi…');
-      const text = await wordsOfOwner(wav);
-      if (signal.aborted) break;
-      if (isNoise(text)) { empty += 1; if (empty > 1) { end = 'Hindi namin narinig. Lumapit sa mikropono at pindutin ulit.'; break; } continue; }
-      empty = 0;
-      bar('thinks', `“${text.length > 70 ? `${text.slice(0, 68)}…` : text}”`);
-      $('groupInput').value = text;
-      $('groupRun').click();
-      await pause(400);
-      for (const from = Date.now(); !signal.aborted && (chatting || speaking()); await pause(200)) {
-        if (speaking()) bar('speaks', 'Sumasagot sila…');
-        if (chatting && Date.now() - from > 25000) { end = 'Gumagawa na sila. Pindutin para magsalita ulit.'; return; } // real work; the microphone does not wait for it
-      }
-      if (/^\W*(paalam|babay|bye|sige na|tama na|yun lang|iyon lang)\b/i.test(text)) break;
-      await pause(350); // the last sound of the speaker is not an answer
-    }
-  } catch (error) { console.warn(error); end = error.message; } finally { convo = null; bar('off', end); if (end !== IDLE) setTimeout(() => { if (!convo) bar('off', IDLE); }, 7000); }
-}
-$('talkGo').addEventListener('click', converseAloud);
+$('botVoice').append(...MODES.map(([id, name]) => new Option(name, id)));
+$('botVoice').value = voiceMode();
+$('botVoice').addEventListener('change', () => { setMode($('botVoice').value); unlock(); if (voiceMode() !== '0') floor.tell('manager', voiceMode() === '2' ? 'Maririnig mo na ang lahat ng usapan namin.' : 'Ganito ang boses ko, Boss. Sasagot kami nang malakas.'); });
 let asked = ''; // the bot of this chat that waits for a video
 $('groupRun').addEventListener('click', async () => {
   unlock();
@@ -1771,7 +1726,6 @@ listen({
     showFloor();
   },
 });
-if (embedded) $('talkBar').hidden = true; // the big page has the microphone
 if (embedded) { // its links must not open inside the small window
   document.addEventListener('click', (e) => {
     const link = e.target.closest('a[href]');

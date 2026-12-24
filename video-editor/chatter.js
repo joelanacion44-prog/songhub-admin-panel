@@ -16,8 +16,8 @@ export const DIALOGUES = [
   d([[0, 'Good morning sa Tagalog?'], [1, 'Magandang umaga!'], [0, 'Good night?'], [1, 'Tulog na, Boss! Haha!']], ['edit', 'translate']),
   d([[0, 'Hindi ako natutulog.'], [1, 'Kaya pala ang laki ng mata mo.'], [0, 'Haha! Trabaho ko ang gabi.']], ['night', 'admin']),
   d([[0, 'Ano ang paborito mong kulay?'], [1, 'Teal at orange. Pang-pelikula!'], [0, 'Kaya pala ang ganda ng mga video.']], ['broll', 'edit']),
-  d([[0, 'Kumusta ka?'], [1, 'Lumulutang pa rin! Ikaw?'], [0, 'Nakakahilo ang habulan kanina. Haha!']]),
-  d([[0, 'May nakalimutan ka ba?'], [1, 'Ang katawan ko yata.'], [0, 'Mas magaan nga ngayon, e!'], [1, 'Oo, mas mabilis pa.']]),
+  d([[0, 'Kumusta ka?'], [1, 'Naglalakad-lakad lang! Ikaw?'], [0, 'Nakakahilo ang habulan kanina. Haha!']]),
+  d([[0, 'Ang ganda ng upuan ko, ang lambot.'], [1, 'Kaya pala ayaw mong tumayo!'], [0, 'Haha! Sandali lang naman.']]),
   d([[0, 'Kapag milyon na ang views ni Boss, anong gagawin mo?'], [1, 'Magpa-party tayo dito!'], [2, 'Ako ang bahala sa musika!']], ['analysis', 'seo', 'music']),
   d([[0, 'Naku, may typo ako kanina.'], [1, 'Naitama ko na. Kampi tayo.'], [0, 'Salamat, kaibigan!']], ['caption', 'revise']),
   d([[0, 'Gumuhit ako ng kalabaw.'], [1, 'Kalabaw ba iyan o ulap?'], [0, 'Kalabaw na nasa ulap!'], [1, 'Haha! Pasok na iyan.']], ['gen', 'broll']),
@@ -31,7 +31,7 @@ export const DIALOGUES = [
 export const TAGGED = ['Ay! Ako na ang taya!', 'Nahuli ako!', 'Humanda kayo!', 'Sige, ako naman!', 'Naku, ang bilis mo!', 'Takbo! Ako na!'];
 // To the owner.
 export const INVITES = {
-  all: ['Boss, kausapin mo naman kami! Pindutin ang mikropono.', 'Boss, may ipapagawa ka ba? Handa na kami.', 'Kumusta ang araw mo, Boss?', 'Boss, gusto mo ng bagong video ngayon?', 'Pindutin mo ako kung may tanong ka.', 'Boss, ano ang ikukuwento natin ngayon?'],
+  all: ['Boss, kausapin mo naman kami sa Bot chat!', 'Boss, may ipapagawa ka ba? Handa na kami.', 'Kumusta ang araw mo, Boss?', 'Boss, gusto mo ng bagong video ngayon?', 'Pindutin mo ako kung may tanong ka.', 'Boss, ano ang ikukuwento natin ngayon?'],
   research: ['Boss, hanapan kita ng ideya? Sabihin mo lang ang paksa.'],
   editor: ['Boss, may video ka ba? Ipasa mo sa akin, ie-edit namin.'],
   gen: ['Boss, isang pangungusap lang, gagawan ko ng animation!'],
