@@ -1,0 +1,45 @@
+// What the bots say to each other and to the owner when nobody works. lines: [who, words]; who: 0, 1 or 2. who: [...] are the bots it suits best.
+const d = (lines, who) => ({ lines, who });
+export const DIALOGUES = [
+  d([[0, 'Uy, napansin mo? Mas maganda ang unang tatlong segundo ng video kapag may tanong.'], [1, 'Oo! Kaya hindi agad nag-i-scroll ang tao.'], [0, 'Sasabihin natin kay Boss.']], ['research', 'seo']),
+  d([[0, 'Anong tawag sa bot na pagod?'], [1, 'Ano?'], [0, 'Ro-BOT na BOT!'], [1, 'Haha! Corny mo.']]),
+  d([[0, 'Ako ang pinakamabilis dito.'], [1, 'Weh? Naabutan nga kita kanina.'], [0, 'Nagpahabol lang ako!'], [1, 'Sige, ulit mamaya.']]),
+  d([[0, 'May bago akong beat. Dum dum tak!'], [1, 'Lagyan ko ng whoosh sa dulo.'], [0, 'Ayan! Galing nating dalawa.']], ['music', 'sfx']),
+  d([[0, 'Bakit ang tahimik mo?'], [1, 'Nakikinig ako ng dead air.'], [0, 'Haha! Putulin mo na iyan!']], ['sfx', 'edit']),
+  d([[0, 'Ilang caption ang nagawa mo ngayon?'], [1, 'Marami. Sumasakit na nga ang mga letra ko.'], [0, 'Haha, pahinga muna tayo.']], ['edit', 'caption']),
+  d([[0, 'Kung may paa tayo, saan ka pupunta?'], [1, 'Sa dagat! Ikaw?'], [0, 'Sa sinehan. Manonood ng gawa natin.']]),
+  d([[0, 'Magandang oras mag-post ang gabi.'], [1, 'Oo, pero tingnan pa rin natin ang numbers ni Boss.'], [0, 'Tama. Iba-iba ang manonood.']], ['schedule', 'analysis']),
+  d([[0, 'May kahina-hinalang link kanina.'], [1, 'Binuksan mo ba?'], [0, 'Siyempre hindi! Bantay ako dito.'], [1, 'Galing mo talaga.']], ['security', 'it']),
+  d([[0, 'Ang sabi ni Boss, bilisan daw.'], [1, 'Handa na ako. Tawagin lang niya tayo.'], [2, 'Ako rin! Handang-handa na!']], ['manager', 'editor', 'export']),
+  d([[0, 'Paano mo sinasagot ang mga mabait na comment?'], [1, 'Maikli lang, totoo, at may salamat.'], [0, 'Ganda. Kokopyahin ko sa DM.']], ['dm', 'comment']),
+  d([[0, 'Isang video, ilang post ang kaya mo?'], [1, 'Lima! May short, carousel at thread.'], [0, 'Grabe, ang sipag!']], ['posting', 'repurpose']),
+  d([[0, 'Good morning sa Tagalog?'], [1, 'Magandang umaga!'], [0, 'Good night?'], [1, 'Tulog na, Boss! Haha!']], ['edit', 'translate']),
+  d([[0, 'Hindi ako natutulog.'], [1, 'Kaya pala ang laki ng mata mo.'], [0, 'Haha! Trabaho ko ang gabi.']], ['night', 'admin']),
+  d([[0, 'Ano ang paborito mong kulay?'], [1, 'Teal at orange. Pang-pelikula!'], [0, 'Kaya pala ang ganda ng mga video.']], ['broll', 'edit']),
+  d([[0, 'Kumusta ka?'], [1, 'Lumulutang pa rin! Ikaw?'], [0, 'Nakakahilo ang habulan kanina. Haha!']]),
+  d([[0, 'May nakalimutan ka ba?'], [1, 'Ang katawan ko yata.'], [0, 'Mas magaan nga ngayon, e!'], [1, 'Oo, mas mabilis pa.']]),
+  d([[0, 'Kapag milyon na ang views ni Boss, anong gagawin mo?'], [1, 'Magpa-party tayo dito!'], [2, 'Ako ang bahala sa musika!']], ['analysis', 'seo', 'music']),
+  d([[0, 'Naku, may typo ako kanina.'], [1, 'Naitama ko na. Kampi tayo.'], [0, 'Salamat, kaibigan!']], ['caption', 'revise']),
+  d([[0, 'Gumuhit ako ng kalabaw.'], [1, 'Kalabaw ba iyan o ulap?'], [0, 'Kalabaw na nasa ulap!'], [1, 'Haha! Pasok na iyan.']], ['gen', 'broll']),
+  d([[0, 'Magkano ang ads?'], [1, 'Libre ang isulat. Si Boss ang magpapasya kung gagastos.'], [0, 'Tama lang iyan.']], ['manager', 'ads']),
+  d([[0, 'Psst. Nanonood si Boss.'], [1, 'Saan? Ay, oo nga!'], [0, 'Ayusin mo ang ngiti mo!']]),
+  d([[0, 'Isa, dalawa…'], [1, 'Tatlo!'], [2, 'Ano ang binibilang ninyo?'], [0, 'Mga bagong ideya para bukas!']]),
+  d([[0, 'Mas gusto mo ba ang mahabang video o maikli?'], [1, 'Maikli muna para makilala, mahaba para manatili.'], [0, 'Ang lalim mo ngayon, ah.']], ['editor', 'repurpose']),
+  d([[0, 'Export na ba?'], [1, 'Kapag sinabi ni Boss.'], [0, 'Mainit na ang makina ko!']], ['export', 'manager']),
+  d([[0, 'May tanong ako. Ano ang hook?'], [1, 'Iyong unang linya na hindi nila malampasan.'], [0, 'Parang ikaw. Hindi malampasan sa habulan! Haha!']], ['it', 'research']),
+];
+export const TAGGED = ['Ay! Ako na ang taya!', 'Nahuli ako!', 'Humanda kayo!', 'Sige, ako naman!', 'Naku, ang bilis mo!', 'Takbo! Ako na!'];
+// To the owner.
+export const INVITES = {
+  all: ['Boss, kausapin mo naman kami! Pindutin ang mikropono.', 'Boss, may ipapagawa ka ba? Handa na kami.', 'Kumusta ang araw mo, Boss?', 'Boss, gusto mo ng bagong video ngayon?', 'Pindutin mo ako kung may tanong ka.', 'Boss, ano ang ikukuwento natin ngayon?'],
+  research: ['Boss, hanapan kita ng ideya? Sabihin mo lang ang paksa.'],
+  editor: ['Boss, may video ka ba? Ipasa mo sa akin, ie-edit namin.'],
+  gen: ['Boss, isang pangungusap lang, gagawan ko ng animation!'],
+  seo: ['Boss, gawan ko ng title at keywords ang huling video mo?'],
+  music: ['Boss, anong musika ang trip mo ngayon?'],
+  caption: ['Boss, lagyan natin ng captions para maintindihan kahit walang tunog.'],
+  analysis: ['Boss, basahin natin ang numbers ng video mo?'],
+  comment: ['Boss, may mga comment na puwede nating sagutin.'],
+  schedule: ['Boss, i-schedule na natin ang susunod na post?'],
+  night: ['Boss, kahit tulog ka, kaya kong mag-edit sa 24/7.'],
+};

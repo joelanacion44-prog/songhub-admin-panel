@@ -69,7 +69,7 @@
           </div>
           <ol id="groupTalk" aria-label="Usapan ng buong opisina" aria-live="polite"></ol>
           <div class="group-write">
-            <div class="orders" role="group" aria-label="Mabilis na utos"><button type="button" data-say="Gumawa ng video tungkol sa ">Gumawa ng video</button><button type="button">Magtrabaho na kayo</button><button type="button">Itigil muna</button><button type="button">Maglaro muna kayo</button></div>
+            <div class="orders" role="group" aria-label="Mabilis na utos"><button type="button" data-say="Gumawa ng video tungkol sa ">Gumawa ng video</button><button type="button">Magtrabaho na kayo</button><button type="button">Maghabulan kayo</button><button type="button">Sumayaw kayo</button><button type="button">Magkuwentuhan kayo</button><button type="button">Itigil muna</button><button type="button">Maglaro muna kayo</button></div>
             <p id="groupStatus" role="status"></p>
             <p id="groupFileRow" hidden><span id="groupFileName"></span><button id="groupFileOff" class="quiet" type="button">Alisin</button></p>
             <label for="groupInput" class="unseen">Mensahe sa mga bot</label>
@@ -201,6 +201,7 @@
       </aside>
       </div>
     </section>
+    <div id="talkBar" data-state="off"><button id="talkGo" type="button" aria-pressed="false"><i aria-hidden="true"></i><span id="talkSay" role="status">Kausapin sila</span></button><button id="talkVoice" type="button">Boses: sa akin lang</button></div>
     <div id="dropHere" aria-hidden="true" hidden><strong>Bitawan ang video</strong><span>Sa isang bot: siya ang gagawa. Kahit saan: silang lahat.</span></div>
     <dialog id="upDialog" class="sheet" aria-labelledby="allTitle">
       <button class="quiet shut" type="button">Isara</button>

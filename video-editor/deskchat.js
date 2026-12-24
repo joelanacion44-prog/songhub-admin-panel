@@ -5,15 +5,16 @@ const make = (tag, text = '', className = '') => Object.assign(document.createEl
 const button = (text, action, className = '') => { const b = Object.assign(make('button', text, className), { type: 'button' }); b.addEventListener('click', action); return b; };
 
 // A message: { id, me, text, parts: [{ title, text }], made, bad, media: { kind, name }, link: [href, words], from, at }. Only while it is being worked on: stop.
+// heard(id, message): a bot has said something that is not only "wait".
 // from: the bot that says it, where many bots talk; faceOf(from) gives its face and name. key: where it is kept. scrolls: the list scrolls by itself.
-export function createTalk(list, { say, key = 'office-chats', faceOf = null, scrolls = false }) {
+export function createTalk(list, { say, key = 'office-chats', faceOf = null, scrolls = false, heard = () => {} }) {
   let chats = {};
   try { chats = JSON.parse(localStorage.getItem(key)) || {}; } catch { /* nothing usable saved */ }
   const files = new Map(); // message id -> { blob, url }; pictures and videos stay only while the page is open
   let bot = '';
   const of = (id) => (chats[id] ??= []);
   function keep() {
-    const plain = (most) => JSON.stringify(Object.fromEntries(Object.entries(chats).map(([id, all]) => [id, all.filter((m) => !m.stop).slice(-most)])));
+    const plain = (most) => JSON.stringify(Object.fromEntries(Object.entries(chats).map(([id, all]) => [id, all.filter((m) => !m.stop).slice(-most).map(({ told, ...m }) => m)])));
     for (const most of [MOST, 6]) try { localStorage.setItem(key, plain(most)); return; } catch { /* full: try with less */ }
   }
   function draw(m) {
@@ -63,6 +64,8 @@ export function createTalk(list, { say, key = 'office-chats', faceOf = null, scr
     for (const old of all.splice(0, Math.max(0, all.length - MOST))) { const f = files.get(old.id); if (f) { URL.revokeObjectURL(f.url); files.delete(old.id); } }
     if (id === bot) { list.append(draw(m)); down(); }
     keep();
+    const tell = () => { if (!m.me && !m.stop && m.text && m.text !== m.told) { m.told = m.text; heard(id, m); } };
+    tell();
     return (changes, blob = null) => {
       if (!blob && Object.entries(changes).every(([k, v]) => m[k] === v)) return;
       hold(blob);
@@ -71,7 +74,7 @@ export function createTalk(list, { say, key = 'office-chats', faceOf = null, scr
       const now = id === bot && [...list.children].find((li) => li.dataset.id === m.id);
       if (now && words && now.querySelector(':scope > p')) now.querySelector(':scope > p').textContent = m.text; // several times a second while a video is made
       else if (now) { now.replaceWith(draw(m)); down(); }
-      if (!words) keep();
+      if (!words) { keep(); tell(); }
     };
   }
   function wipe(id) {

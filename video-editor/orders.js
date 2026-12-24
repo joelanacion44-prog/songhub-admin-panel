@@ -13,6 +13,13 @@ const FILL = '(?:ka|kayo|mo|nyo|ninyo|ako|nga|po|na|naman|ng|nang|sana|please|a|
 const MAKE = new RegExp(`\\b(?:gumawa|gawa|gawan|igawa|gagawa|gawin|make|create|generate)(?: ${FILL})* (?:na )?(?:videos?|vid|reels?|animation|shorts?)\\b(.*)$`);
 const ELSEWHERE = /\b(24\/7|cloud|bukas|mamaya|schedule\w*|i-?skedyul\w*|i-?post|ipost|post mo|upload|lunes|martes|miyerkules|huwebes|biyernes|sabado|linggo|mga video|videos)\b|\b([2-9]|\d\d|dalawa\w*|tatlo\w*|apat|lima\w*) (na |bagong |maikling |ai )*(video|vid|reel)/;
 
+// A game of the bots that is asked for by name, or ''.
+const GAMES = [['chase', /\b(mag)?(hahabulan|habulan|habol|chase|tag|taya-?tayaan)\b/], ['hide', /\b(mag)?(tataguan|taguan|tago|hide and seek|bulaga)\b/], ['dance', /\b(mag|su)?(sasayaw|mayaw|sayaw|sayawan|dance|party)\b/], ['train', /\b(pila|pumila|magpila|tren|parada|karera|magkarera|race)\b/], ['ball', /\b(mag)?(bola|bobola|volleyball|basketball)\b/], ['talk', /\b(mag)?(-?usap-?usap|kuwentuhan|kwentuhan|kukuwentuhan|chismis\w*|tsismis\w*|usap)( na| muna)? (kayo|kayong lahat|kayong dalawa)\b|\b(magkuwentuhan|magkwentuhan|magusap)\b/]];
+export function gameIn(text) {
+  const t = plain(text);
+  if (count(t) > 8 || NO_MORE.test(t) || /\b(video|gawan|gumawa|edit|tungkol|musika|music|script)\b/.test(t)) return '';
+  return GAMES.find(([, test]) => test.test(t))?.[0] || '';
+}
 // { kind: 'desk' | 'play' | 'work' | 'stop' | 'status' | 'make', topic }, or null when the AI has to read it.
 export function orderIn(text) {
   const t = plain(text);
