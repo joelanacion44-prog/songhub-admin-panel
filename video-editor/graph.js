@@ -1,5 +1,6 @@
 // What a node graph is and which wires make sense. No page and no network, so it can be tested on its own.
 import { EXAMPLE, HARD, SPEED } from './delivery.js';
+import { EDIT_NAMES } from './edits.js';
 import { flowProblem, parseFlow } from './flow.js';
 import { RECIPES } from './recipes.js';
 import { COLOURS } from './writers.js';
@@ -18,11 +19,17 @@ export const TYPES = {
   research: { name: 'Research', about: 'Hinahanapan ng AI ng anggulo at hook ang ideya bago isulat', group: 'Simula', takes: ['idea'], out: 'idea', fields: [['wish', 'Dagdag na utos (puwedeng blangko)', 'text', '']] },
   files: { name: 'Video ko', about: 'Video mula sa device mo', group: 'Simula', out: 'clips', fields: [['caption', 'Caption ng post (puwedeng blangko, AI ang susulat)', 'text', '']] },
   live: { name: 'Live editor bots', about: 'Siyam na bot ang sabay-sabay na mag-e-edit, at mapapanood mo sila', group: 'Edit', takes: ['clips'], out: 'edit', fields: [['style', 'Istilo', [...RECIPES.map((r) => [r.id, r.name]), ['copy', 'Huling kinopya (Copy style)']], 'auto'], ['shape', 'Hugis', [['original', 'Gaya ng video'], ...SHAPES], 'original'], ['music', 'Musika', [['ai', 'Bagay sa istilo'], ['none', 'Huwag']], 'ai']] },
-  script: { name: 'Script', about: 'Isinusulat ng AI ang mga eksena', group: 'Gawa ng AI', takes: ['idea'], out: 'scenes', fields: [['to', 'Wika', LANGUAGES, 'tl'], ['seconds', 'Haba', [['15', '15 segundo'], ['30', '30 segundo'], ['45', '45 segundo'], ['60', '60 segundo']], '30']] },
+  script: { name: 'Script', about: 'Isinusulat ng AI ang mga eksena', group: 'Gawa ng AI', takes: ['idea'], out: 'scenes', fields: [['to', 'Wika', LANGUAGES, 'tl'], ['seconds', 'Haba', [['15', '15 segundo'], ['30', '30 segundo'], ['45', '45 segundo'], ['60', '60 segundo']], '30'], ['way', 'Paraan ng kuwento', [['', 'Karaniwan'], ['twist', 'May twist: pinagtawanan, pero tama pala'], ['podcast', 'Usapang podcast'], ['vlog', 'Vlog, ako ang nagkukuwento']], '']] },
   voice: { name: 'Boses', about: 'Boses para sa bawat eksena', group: 'Gawa ng AI', takes: ['scenes'], out: 'scenes', fields: [['who', 'Kaninong boses?', [['ako', 'Boses ko (ire-record)'], ['kore', 'AI na babae, Tagalog'], ['puck', 'AI na lalaki, Tagalog'], ['hannah', 'AI na babae, English'], ['troy', 'AI na lalaki, English']], 'ako']] },
   myvoice: { name: 'Gayahin ang boses', about: 'Mag-upload ng boses mo. Gagayahin ito ng AI sa bawat eksena', group: 'Gawa ng AI', takes: ['scenes'], out: 'scenes', fields: [['how', 'Paano gagayahin?', [['like', 'Kahawig, libre'], ['copy', 'Kopya (Tagalog, may bayad)']], 'like']] },
   speech: { name: 'Speed speech', about: 'Ginagawang mabilis at matigas ang salita ng narrator. Ikabit pagkatapos ng Boses', group: 'Gawa ng AI', takes: ['scenes'], out: 'scenes', fields: [['speed', 'Bilis ng salita', SPEED, String(EXAMPLE.speed)], ['hard', 'Tigas ng salita', HARD, String(EXAMPLE.hard)]] },
-  toon: { name: 'Animation', about: 'Iginuguhit ang mga eksena sa device mo, o pinagagalaw ang AI larawan', group: 'Gawa ng AI', takes: ['scenes'], out: 'clips', fields: [['shape', 'Hugis', SHAPES.slice(0, 3), '9:16'], ['style', 'Style', [['', 'Flat 2D'], ['block', 'Cinematic block'], ['craft', 'Cinematic craft'], ['stick', 'Stickman v3'], ['larawan', 'AI larawan ($0.01 bawat 30s)']], ''], ['who', 'Tauhan', [['', 'Kusa'], ['lalaki', 'Lalaki'], ['babae', 'Babae'], ['bata', 'Bata']], '']] },
+  toon: { name: 'Animation', about: 'Iginuguhit ang mga eksena sa device mo, o pinagagalaw ang AI larawan', group: 'Gawa ng AI', takes: ['scenes'], out: 'clips', fields: [['shape', 'Hugis', SHAPES.slice(0, 3), '9:16'], ['style', 'Style', [['', 'Flat 2D'], ['block', 'Cinematic block'], ['craft', 'Cinematic craft'], ['cine', 'Cinematic 2.5D'], ['stick', 'Stickman v3'], ['larawan', 'AI larawan ($0.01 bawat 30s)']], ''], ['who', 'Tauhan', [['', 'Kusa'], ['lalaki', 'Lalaki'], ['babae', 'Babae'], ['bata', 'Bata']], '']] },
+  styleedit: { name: 'Style editing', about: 'Kamera, hiwa, captions, kulay, musika at tunog ng isang istilo. Walang AI na nauubos', group: 'Istilo', takes: ['clips', 'edit'], out: 'edit', fields: [['style', 'Anong istilo?', EDIT_NAMES, 'jarvis'], ['strength', 'Lakas ng edit', { min: 0, max: 100, step: 5, unit: '%' }, '60']] },
+  podcast: { name: 'Podcast', about: 'Nililinis ang boses, inaalis ang patlang, at nagpapalit ng lapit na parang dalawang camera', group: 'Istilo', takes: ['clips', 'edit'], out: 'edit', fields: [['host', 'Pangalan ng nagsasalita (puwedeng blangko)', 'text', ''], ['topic', 'Paksa (puwedeng blangko)', 'text', ''], ['voice', 'Linisin ang boses?', [['1', 'Oo'], ['', 'Huwag']], '1'], ['strength', 'Lakas ng palit ng lapit', { min: 0, max: 100, step: 5, unit: '%' }, '50']] },
+  vlog: { name: 'Vlogger', about: 'Mabilis na hiwa, maliwanag, masayang musika, at pamagat sa simula', group: 'Istilo', takes: ['clips', 'edit'], out: 'edit', fields: [['title', 'Pamagat sa simula (puwedeng blangko)', 'text', ''], ['strength', 'Lakas ng edit', { min: 0, max: 100, step: 5, unit: '%' }, '60']] },
+  director: { name: 'AI Direktor', about: 'Pinapanood ng AI ang video, tapos ginagawa ang mga payo nito', group: 'Istilo', takes: ['clips', 'edit'], out: 'edit', fields: [['most', 'Ilang payo ang gagawin?', [['2', 'Pinakamahalagang 2'], ['4', 'Hanggang 4'], ['6', 'Lahat']], '4']] },
+  best: { name: 'Pinakamagandang bahagi', about: 'Pinaiikli sa pinakamalakas na bahagi, ayon sa galaw, linaw at tunog. Walang AI', group: 'Istilo', takes: ['clips', 'edit'], out: 'edit', fields: [['seconds', 'Gaano kahaba?', [['15', '15 segundo'], ['30', '30 segundo'], ['60', '60 segundo']], '30']] },
+  cta: { name: 'Tawag sa manonood', about: 'Follow, Subscribe, Like, Comment o Share sa video', group: 'Istilo', takes: ['clips', 'edit'], out: 'edit', fields: [['what', 'Ano ang ipapagawa?', [['follow', 'Follow'], ['subscribe', 'Subscribe'], ['like', 'Like'], ['comment', 'Comment'], ['share', 'Share']], 'follow'], ['where', 'Saan ilalagay?', [['dulo', 'Dulo'], ['gitna', 'Gitna'], ['simula', 'Simula']], 'dulo'], ['own', 'Sariling salita (puwedeng blangko)', 'text', '']] },
   cut: { name: 'Auto cut', about: 'Inaalis ang mga patlang na walang nagsasalita', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [] },
   captions: { name: 'Captions', about: 'Ginagawang captions ang boses', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [] },
   translate: { name: 'Salin', about: 'Isinasalin ang captions', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['to', 'Isalin sa', LANGUAGES, 'en'], ['how', 'Paano?', [['only', 'Palitan ang captions'], ['both', 'Dalawang wika nang sabay']], 'only']] },
@@ -190,7 +197,7 @@ export function planAll({ style = 'auto', shape = 'original', wish = '', caption
   return chain(list, wires);
 }
 // The sensible order of the steps in one line.
-export const ORDER = ['trend', 'idea', 'research', 'script', 'voice', 'myvoice', 'speech', 'files', 'live', 'toon', 'cut', 'captions', 'clean', 'translate', 'short', 'effects', 'broll', 'sfx', 'music', 'colour', 'fit', 'revise', 'custom', 'shape', 'brand', ...ENDS];
+export const ORDER = ['trend', 'idea', 'research', 'script', 'voice', 'myvoice', 'speech', 'files', 'live', 'toon', 'cut', 'captions', 'clean', 'translate', 'short', 'best', 'director', 'styleedit', 'podcast', 'vlog', 'cta', 'effects', 'broll', 'sfx', 'music', 'colour', 'fit', 'revise', 'custom', 'shape', 'brand', ...ENDS];
 export const CHECK = 'Itama ang mga maling spelling sa captions'; // may find nothing to change
 // Gives every bot of the office its place on the main line, the one that ends in the first Export. What is there already stays as it is.
 // skip: types to leave out. Returns the types that were added.
@@ -250,7 +257,26 @@ export function wholeOffice(graph, skip = []) {
 const WRITERS = ['post', 'seo', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads'];
 const folded = (list, wires) => { const graph = chain(list, wires); for (const n of graph.nodes) if (WRITERS.includes(n.type)) n.small = true; return graph; }; // many ends stay easy to see
 const office = (list) => { const graph = chain(list, list.slice(1).map((_, i) => [i + 1, i + 2])); wholeOffice(graph); return graph; };
+// Several nodes that are added together, behind one name. from: the node they are tied to when it gives a video.
+export const PACKS = {
+  fb: { name: 'Facebook automation', about: 'Tinitingnan ng Manager, ipo-post sa Page mo, at sinasagot ang mga comment at chat', group: 'Auto post', needs: 'video', list: [['check'], ['posting', { when: 'ask' }], ['facebook'], ['comment'], ['dm']], wires: [[0, 1], [1, 2], [2, 3], [2, 4], [2, 5]] },
+};
+// Adds a pack after a node (or loose). Returns the ids of the new nodes.
+export function addPack(graph, id, from = '') {
+  const pack = PACKS[id];
+  const ids = [from];
+  for (const [type, values] of pack.list) { let i = 1; while (nodeOf(graph, `n${i}`)) i++; graph.nodes.push(newNode(`n${i}`, type, 0, 0, values)); ids.push(`n${i}`); }
+  for (const [a, b] of pack.wires) if (ids[a] && !refusal(graph, ids[a], ids[b])) connect(graph, ids[a], ids[b]);
+  return ids.slice(1);
+}
+const STORY = [['idea'], ['script', { seconds: '45', way: 'twist' }], ['voice', { who: 'puck' }], ['speech', { speed: '110', hard: '35' }], ['toon', { style: 'cine' }], ['styleedit', { style: 'jarvis' }], ['cta'], ['thumb'], ['post'], ['export']];
+const LINE = [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [7, 9], [7, 10]];
 export const EXAMPLES = {
+  jarvis: ['Kuwentista (Jarvis): kuwentong may twist', () => chain(STORY, LINE)],
+  podcast: ['Podcast mula sa video ko', () => chain([['files'], ['captions'], ['podcast'], ['cta', { what: 'subscribe' }], ['thumb'], ['post'], ['export'], ['short', { seconds: '60' }], ['shape'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [4, 6], [4, 7], [3, 8], [8, 9], [9, 10]])],
+  vlogger: ['Vlog mula sa video ko', () => chain([['files'], ['captions'], ['vlog'], ['cta'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [4, 6], [4, 7]])],
+  direktor: ['AI Direktor: ayusin ang video ko', () => chain([['files'], ['captions'], ['best', { seconds: '60' }], ['director'], ['styleedit', { style: 'hype' }], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
+  facebook: ['Facebook automation: trend hanggang post at sagot', () => { const g = chain([['trend'], ['script', { way: 'twist' }], ['toon', { style: 'cine' }], ['styleedit', { style: 'jarvis' }], ['cta', { what: 'follow' }], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7]]); addPack(g, 'fb', 'n7'); return g; }],
   auto: ['Auto post: edit, check, post', () => planAll({ apps: ['youtube', 'facebook', 'instagram'] })],
   opisina: ['Buong opisina, mula sa ideya', () => office([['idea'], ['script'], ['toon'], ['export']])],
   opisinaVideo: ['Buong opisina, mula sa video ko', () => office([['files'], ['export']])],

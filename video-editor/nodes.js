@@ -1,6 +1,6 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
 import { toSrt } from './captions.js';
-import { ancestors, arrange, CHECK, childrenOf, connect, EXAMPLES, filmNode, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, parentOf, planAll, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, wholeOffice } from './graph.js';
+import { addPack, ancestors, arrange, CHECK, childrenOf, connect, EXAMPLES, filmNode, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, wholeOffice } from './graph.js';
 import { flowProblem, loadFlows, parseFlow } from './flow.js';
 import { nameOfStep, runFlow } from './flow-run.js';
 import { wireAll, wireIn } from './guide.js';
@@ -9,6 +9,7 @@ import { icon } from './icons.js';
 import { secondsFor } from './generator.js';
 import { robot } from './crew.js';
 import { bareOf } from './kit-panel.js';
+import { EDITS } from './edits.js';
 import { fitTo } from './kit-pro.js';
 import { createAutoList, hourName, newAutoId, nextAuto, whenName } from './auto-list.js';
 import { BOT_OF, createTeller } from './live.js';
@@ -637,6 +638,15 @@ function openAdd(at = null) {
     b.addEventListener('click', () => { $('addDialog').close('added'); addNode(type, from); });
     $('kinds').append(b);
   }
+  for (const [id, pack] of Object.entries(PACKS)) {
+    if (from && TYPES[from.type].out !== pack.needs) continue;
+    $('kinds').prepend(make('h3', 'Handang automation'));
+    const b = Object.assign(make('button', '', 'end'), { type: 'button' });
+    b.dataset.find = `${pack.name} ${pack.about}`.toLowerCase();
+    b.append(faceOf('facebook'), make('strong', pack.name), make('small', pack.about));
+    b.addEventListener('click', () => { $('addDialog').close('added'); putPack(id, from); });
+    $('kinds').firstElementChild.after(b);
+  }
   $('kindFind').value = '';
   $('addDialog').returnValue = '';
   $('addDialog').showModal();
@@ -646,6 +656,18 @@ $('kindFind').addEventListener('input', () => {
   for (const b of $('kinds').querySelectorAll('button')) b.hidden = !b.dataset.find.includes(want);
   for (const h of $('kinds').querySelectorAll('h3')) { let next = h.nextElementSibling; let seen = false; while (next && next.tagName !== 'H3') { seen ||= !next.hidden; next = next.nextElementSibling; } h.hidden = !seen; }
 });
+// Several nodes at once, tied to the finished video.
+function putPack(id, from) {
+  const film = from || graph.nodes.find((n) => n.type === 'export' && isReady(graph, n));
+  if (!film) return status('Maglagay muna ng Export. Doon ikinakabit ang Facebook automation.', true);
+  remember();
+  const ids = addPack(graph, id, film.id);
+  for (const one of ids) arrived.add(one);
+  changed();
+  tidy();
+  goTo(ids[0]);
+  return status(`Idinagdag ang ${PACKS[id].name}. Hihintayin ng Posting bot ang OK mo; palitan ito ng Kusa kung gusto mong siya na ang mag-post.`);
+}
 function addNode(type, from) {
   remember();
   const id = newId();
@@ -953,7 +975,7 @@ async function findTrends(node, signal) {
 async function writeScript(node, signal) {
   if (results[node.id]?.scenes && results[node.id].sign === scriptSign(node)) return mark(node.id, 'done', 'Ginamit ulit ang naunang script');
   mark(node.id, 'now', 'Isinusulat ang mga eksena…');
-  const { scenes } = await patient(node, signal, () => askStory({ topic: topicOf(parentOf(graph, node.id)), to: node.values.to, seconds: Number(node.values.seconds) }, signal));
+  const { scenes } = await patient(node, signal, () => askStory({ topic: topicOf(parentOf(graph, node.id)), to: node.values.to, seconds: Number(node.values.seconds), way: node.values.way || '' }, signal));
   return keep(node.id, { sign: scriptSign(node), scenes, note: `${scenes.length} eksena` });
 }
 const isTagalog = (node) => ancestors(graph, node.id).some((n) => n.type === 'script' && n.values.to === 'tl');
@@ -1291,6 +1313,54 @@ async function quickEdit(node, bench) {
     return mark(node.id, 'done', say);
   } catch (error) { return mark(node.id, 'skip', error.message); } // the video is short enough, or a voice over is on it
 }
+// The nodes that give a video its style, on the editor that is out of sight.
+const STYLED = ['styleedit', 'podcast', 'vlog', 'director', 'best', 'cta'];
+async function styleWork(node, bench, signal) {
+  const { ed } = bench;
+  const { values } = node;
+  const tell = (say) => showWork(node.id, typeof say === 'number' ? `Sinusukat, ${Math.round(say * 100)}%` : say, null, 0.5);
+  const bare = (media, time, clip, short) => bareOf(ed, media, time, clip, short);
+  try {
+    const did = [];
+    const { applyEdit, putCta, putNames, putTitle } = await import('./style-edit.js');
+    if (node.type === 'styleedit') did.push(EDITS[values.style].name, ...await applyEdit(ed, values.style, { strength: values.strength, tell, signal }));
+    if (node.type === 'podcast') {
+      if (values.voice) { const why = await bench.clean({ what: 'voice' }); if (!why) did.push('malinis na boses'); bench.fresh(); }
+      did.push(...await applyEdit(ed, 'podcast', { strength: values.strength, tell, signal }), putNames(ed, [values.host, values.topic]));
+    }
+    if (node.type === 'vlog') did.push(...await applyEdit(ed, 'vlog', { strength: values.strength, tell, signal }), putTitle(ed, values.title));
+    if (node.type === 'cta') did.push(putCta(ed, values.what, values.where, values.own));
+    if (node.type === 'best') {
+      const { bestParts, keepOnly } = await import('./best-parts.js');
+      const before = ed.player.duration;
+      if (before <= Number(values.seconds) + 1) return mark(node.id, 'skip', `Nilaktawan: ${Math.round(before)} segundo lang ang video`);
+      if (ed.voice) return mark(node.id, 'skip', 'Nilaktawan: may voice over ang video');
+      const { keep: parts } = await bestParts(ed, Number(values.seconds), { bare, signal, tell });
+      ed.setClips(keepOnly(ed.clips, parts, ed.newId), 0);
+      did.push(`${Math.round(before)}s, naging ${Math.round(ed.player.duration)}s`);
+    }
+    if (node.type === 'director') {
+      const { carryOut, sheetOf, factsOf, MOVES } = await import('./director.js');
+      const { image, frames } = await sheetOf(ed, 12, 180, { bare, signal, tell });
+      tell('Pinapanood ng AI…');
+      const { tips } = await patient(node, signal, () => askApi('pick', { ask: 'direct', image, count: frames.length, facts: factsOf(ed) }, signal));
+      for (const tip of tips.filter((x) => !MOVES[x.do].ask).slice(0, Number(values.most))) {
+        signal.throwIfAborted();
+        try { await carryOut(ed, tip, frames, { desk: { say: () => '' }, render: bare, tell, signal }); did.push(MOVES[tip.do].name); } catch (error) { if (signal.aborted) throw error; console.warn(error); }
+      }
+      if (!did.length) did.push('Walang nakitang kailangang ayusin');
+    }
+    ed.commit();
+    await bench.saved();
+    return mark(node.id, 'done', did.filter(Boolean).join(', '));
+  } catch (error) {
+    bench.fresh();
+    if (signal.aborted) throw error;
+    if (node.type === 'director' && LIMIT.test(error.message) && sessionStorage.getItem('editor-cloud')) throw error; // the cloud tries again later
+    console.warn(error);
+    return mark(node.id, 'bad', error.message); // the video goes on without it
+  }
+}
 // The steps of the owner's own node, on the editor that is out of sight.
 async function ownSteps(node, bench, signal) {
   const { ed } = bench;
@@ -1441,6 +1511,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         if (['broll', 'sfx'].includes(node.type)) return deskWork(node, bench, signal);
         if (WRITES.includes(node.type)) return writeFor(node, bench, signal);
         if (['colour', 'fit'].includes(node.type)) return quickEdit(node, bench);
+        if (STYLED.includes(node.type)) return styleWork(node, bench, signal);
         if (node.type === 'custom') return ownSteps(node, bench, signal);
         const looked = node.type === 'export' && graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node) && await lookOver(bench, silent, (say) => showWork(node.id, say));
         let out;

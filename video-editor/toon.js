@@ -1,5 +1,6 @@
 // Animated 2D scenes made on this device: no key, no queue, no cost. The words of a scene choose the place, the person and the things.
 import { drawBlocks } from './block.js';
+import { drawCine } from './cine.js';
 import { drawCraft } from './craft.js';
 import { drawStick } from './stick.js';
 import { ambienceOf } from './ambience.js';
@@ -51,7 +52,7 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
 }
 
 // The styles somebody can choose, besides flat.
-const STYLES = { block: drawBlocks, craft: drawCraft, stick: drawStick };
+const STYLES = { block: drawBlocks, craft: drawCraft, stick: drawStick, cine: drawCine };
 
 // Gets the pictures of a scene; before that a scene is drawn without its things.
 export async function readyScene(plan) {
@@ -61,7 +62,7 @@ export async function readyScene(plan) {
 }
 // The picture of a scene at time t, of so many seconds.
 export function drawToon(ctx, w, h, t, seconds, plan) {
-  if (STYLES[plan.style]) STYLES[plan.style](ctx, w, h, t, clamp(t / seconds), { ...plan, person: plan.who, colors: plan.paper }); else drawStage(ctx, w, h, t, seconds, plan);
+  if (STYLES[plan.style]) STYLES[plan.style](ctx, w, h, t, clamp(t / seconds), plan.style === 'cine' ? plan : { ...plan, person: plan.who, colors: plan.paper }); else drawStage(ctx, w, h, t, seconds, plan);
 }
 
 // Makes the clip of a scene. onFrame(canvas, part) sees every picture; stopped() ends it early with null.

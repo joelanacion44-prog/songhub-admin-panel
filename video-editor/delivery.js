@@ -4,7 +4,7 @@ import { stretch } from './stretch.js';
 // What was measured in the video that the owner gave as an example: about 190 words a minute, hardly a pause, straight and firm.
 export const EXAMPLE = { speed: 115, hard: 65 };
 export const PLAIN = { speed: 100, hard: 0 };
-export const PRESETS = [['Matigas at mabilis', EXAMPLE], ['Karaniwan', PLAIN], ['Balita', { speed: 108, hard: 40 }], ['Sobrang bilis', { speed: 140, hard: 70 }], ['Malumanay', { speed: 90, hard: 0 }]];
+export const PRESETS = [['Matigas at mabilis', EXAMPLE], ['Karaniwan', PLAIN], ['Kuwentista', { speed: 110, hard: 35 }], ['Balita', { speed: 108, hard: 40 }], ['Sobrang bilis', { speed: 140, hard: 70 }], ['Malumanay', { speed: 90, hard: 0 }]];
 export const SPEED = { min: 80, max: 160, step: 5, unit: '%' };
 export const HARD = { min: 0, max: 100, step: 5, unit: '%' };
 const clamp = (v, { min, max }, usual) => (Number.isFinite(Number(v)) && v !== '' && v !== null ? Math.min(max, Math.max(min, Number(v))) : usual);

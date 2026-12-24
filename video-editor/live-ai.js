@@ -1,14 +1,14 @@
 // The tab "AI Direktor" of the Live editor: an AI that looks at the video. It gives marks and advice that is carried out with one key,
 // finds a scene by words, and makes a short version of the strongest parts.
 import { bestParts, keepOnly } from './best-parts.js';
-import { useStep } from './live-order.js';
-import { MARKS, MOVES } from './smart-moves.js';
-import { lengthOf, locate, startOf, totalOf } from './timeline.js';
+import { carryOut, factsOf, MARKS, MOVES, sheetOf } from './director.js';
+import { EDITS } from './edits.js';
+import { applyEdit, EDIT_PARTS } from './style-edit.js';
+import { totalOf } from './timeline.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 const button = (text, className, click) => { const b = Object.assign(make('button', className, text), { type: 'button' }); b.addEventListener('click', click); return b; };
-const TOOL = { light: 'repair/lift', colour: 'colour/auto', sharp: 'repair/sharp', push: 'camera/slowIn', punch: 'camera/crash', pull: 'camera/slowOut', blur: 'colour/blur', follow: 'camera/follow', slow: 'speed/lazy', fast: 'speed/brisk' };
 
 // editor(); clock(s); work(text, job): one job at a time; tell(text); snapshot(): the way back; signal(); bare: pixels of a clip; ready(): the password; more: what the tools need; changed().
 export function createSmart({ editor, clock, work, tell, snapshot, signal, bare, ready, ask, more, changed }) {
@@ -17,58 +17,9 @@ export function createSmart({ editor, clock, work, tell, snapshot, signal, bare,
   const keepWay = (undo) => { back = undo; $('smartBack').hidden = false; };
   $('smartBack').addEventListener('click', () => { if (signal()) return; back?.(); back = null; $('smartBack').hidden = true; tell('Naibalik ang dating edit.'); changed(); });
 
-  // Numbered pictures spread over the video, at least one of every clip when there is room: { image, frames: [{ time, clip, from, to, thumb }] }.
-  async function sheet(most, short) {
-    const ed = editor();
-    const total = totalOf(ed.clips);
-    const n = Math.max(3, Math.min(most, Math.max(ed.clips.length, Math.round(total / 1.5))));
-    const times = ed.clips.length > 1 && ed.clips.length <= n
-      ? ed.clips.flatMap((c, i) => { const k = Math.max(1, Math.floor((n * lengthOf(c)) / total)); return Array.from({ length: k }, (_, j) => startOf(ed.clips, i) + (lengthOf(c) * (j + 0.5)) / k); }).slice(0, most)
-      : Array.from({ length: n }, (_, i) => (total * (i + 0.5)) / n);
-    const frames = [];
-    const pictures = [];
-    await ed.withPictures(async (mediaAt) => {
-      for (const [i, time] of times.entries()) {
-        signal()?.signal.throwIfAborted();
-        tell(`Tinitingnan ang larawan ${i + 1} sa ${times.length}`);
-        const { index } = locate(ed.clips, time);
-        pictures.push(bare(await mediaAt(time), time, ed.clips[index], short));
-        const start = startOf(ed.clips, index);
-        frames.push({ time, clip: ed.clips[index].id, from: Math.max(start, i ? (times[i - 1] + time) / 2 : 0), to: Math.min(start + lengthOf(ed.clips[index]), i < times.length - 1 ? (times[i + 1] + time) / 2 : total) });
-      }
-    });
-    const [w, h] = [pictures[0].width, pictures[0].height];
-    const across = Math.ceil(Math.sqrt((times.length * h) / w * 1.2)) || 1;
-    const page = Object.assign(document.createElement('canvas'), { width: across * w, height: Math.ceil(times.length / across) * h }).getContext('2d');
-    const one = Object.assign(document.createElement('canvas'), { width: w, height: h });
-    pictures.forEach((p, i) => {
-      one.getContext('2d').putImageData(p, 0, 0);
-      frames[i].thumb = one.toDataURL('image/jpeg', 0.7);
-      const [x, y] = [(i % across) * w, Math.floor(i / across) * h];
-      page.putImageData(p, x, y);
-      page.fillStyle = '#000'; page.fillRect(x, y, 34, 26);
-      page.fillStyle = '#fff'; page.font = '700 19px sans-serif'; page.fillText(String(i + 1), x + 6, y + 20);
-    });
-    return { image: page.canvas.toDataURL('image/jpeg', 0.78), frames };
-  }
+  const sheet = (most, short) => sheetOf(editor(), most, short, { bare, tell, signal: signal()?.signal });
 
   /* ---------- the director ---------- */
-  async function carryOut(tip, frames) {
-    const ed = editor();
-    const frame = frames[tip.frame - 1];
-    const index = ed.clips.findIndex((c) => c.id === frame.clip);
-    if (MOVES[tip.do].clip && index < 0) throw new Error('Wala na ang clip na ito.');
-    if (TOOL[tip.do]) return (await useStep(ed, { name: TOOL[tip.do], clip: index + 1, second: 0, words: '', off: false }, { ...more(), signal: signal().signal, time: startOf(ed.clips, index) + 0.02, pick: () => {} })).text;
-    if (tip.do === 'drop') {
-      if (ed.clips.length < 2) throw new Error('Iisa lang ang clip, kaya hindi ito maaalis.');
-      ed.setClips(ed.clips.filter((c) => c.id !== frame.clip), 0);
-      return 'Inalis ang clip';
-    }
-    if (tip.do === 'music') { await ed.reviseNow([{ action: 'music', text: tip.mood, find: '', number: 0, from: 0, to: 0 }]); return `Musika: ${ed.music.name}`; }
-    ed.set(tip.do === 'join' ? { transition: 'dissolve' } : { effect: tip.do });
-    ed.commit();
-    return MOVES[tip.do].name;
-  }
   function rows() {
     $('smartTips').replaceChildren(...advice.tips.map((tip) => {
       const li = make('li');
@@ -94,7 +45,7 @@ export function createSmart({ editor, clock, work, tell, snapshot, signal, bare,
     for (const tip of tips) {
       signal().signal.throwIfAborted();
       tell(`AI Direktor: ${MOVES[tip.do].name}`);
-      try { tip.said = await carryOut(tip, advice.frames); tip.state = 'done'; done++; } catch (error) { if (error.name === 'AbortError') throw error; console.warn(error); tip.state = 'bad'; tip.said = error.message; }
+      try { tip.said = await carryOut(editor(), tip, advice.frames, { ...more(), signal: signal().signal }); tip.state = 'done'; done++; } catch (error) { if (error.name === 'AbortError') throw error; console.warn(error); tip.state = 'bad'; tip.said = error.message; }
     }
     if (done) keepWay(undo);
     rows();
@@ -110,7 +61,7 @@ export function createSmart({ editor, clock, work, tell, snapshot, signal, bare,
       tell('AI Direktor: nag-iisip ng payo');
       const answer = await ask({
         ask: 'direct', image, count: frames.length,
-        facts: { seconds: totalOf(ed.clips), clips: ed.clips.length, captions: ed.captions.length > 0, music: Boolean(ed.music), shape: ed.value('aspect'), said: ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ').slice(0, 1500) },
+        facts: factsOf(ed),
       }, signal().signal);
       advice = { tips: answer.tips, frames };
       $('smartMarks').replaceChildren(...MARKS.map(([id, name]) => {
@@ -190,5 +141,36 @@ export function createSmart({ editor, clock, work, tell, snapshot, signal, bare,
       tell(`Naiwan ang ${keep.length} pinakamagandang bahagi, ${clock(totalOf(ed.clips))} ang haba. I-play para makita.`);
     });
   });
+  /* ---------- a whole style ---------- */
+  const parts = new Set(EDIT_PARTS.map(([id]) => id));
+  $('editParts').append(...EDIT_PARTS.map(([id, name]) => {
+    const input = Object.assign(make('input'), { type: 'checkbox', checked: true });
+    input.addEventListener('change', () => { if (input.checked) parts.add(id); else parts.delete(id); });
+    const label = make('label', 'check');
+    label.append(input, name);
+    return label;
+  }));
+  const strong = () => { $('editStrongNow').textContent = `${$('editStrong').value}%`; };
+  $('editStrong').addEventListener('input', strong);
+  strong();
+  $('editStyles').append(...Object.entries(EDITS).map(([id, { name, about }]) => {
+    const b = button('', '', () => {
+      const ed = editor();
+      if (signal() || !ed) return;
+      if (!parts.size) { tell('Pumili ng kahit isang bahagi.'); return; }
+      work(`Style editing: ${name}`, async () => {
+        const undo = snapshot();
+        const did = await applyEdit(ed, id, { parts, strength: $('editStrong').value, tell, signal: signal().signal });
+        keepWay(undo);
+        for (const other of $('editStyles').children) other.setAttribute('aria-pressed', other === b);
+        ed.player.seek(0);
+        changed();
+        tell(`${name}: ${did.join(', ')}. I-play para makita.`);
+      });
+    });
+    b.setAttribute('aria-pressed', false);
+    b.append(make('strong', '', name), make('small', '', about));
+    return b;
+  }));
   return { forget() { advice = null; back = null; $('smartResult').hidden = $('smartBack').hidden = $('smartCuts').hidden = true; $('smartFound').replaceChildren(); $('smartSaw').textContent = ''; } };
 }

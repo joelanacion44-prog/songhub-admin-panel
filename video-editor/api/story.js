@@ -5,6 +5,13 @@ import { cleanDraw, LISTS } from '../scene-words.js';
 
 const LANGUAGES = { tl: 'natural, conversational Filipino (Taglish is fine)', en: 'natural, conversational English' };
 const LENGTHS = [15, 30, 45, 60, 90];
+// How a story is built. twist: what works in short story videos, measured in videos with tens of millions of views.
+const WAYS = {
+  '': '',
+  twist: 'Build it as a short story with a twist. Scene 1: one sentence with no greeting, year or introduction, about a strange thing that somebody did, a contradiction that makes people curious. Then people laugh at this person, with one or two very short quoted lines. Then it gets worse. Then the turn: this person was right all along, and one simple everyday comparison says why. The last line is a twist or comes back to those who laughed; no goodbye and no request to subscribe. Short sentences, small exact details, things that grow in threes. Third person. It is a made-up story unless the topic is a well-known fact.\n',
+  podcast: 'Write it as one person talking in a podcast: a question that many people have, an honest opinion, one everyday example, and a thought to end on. Calm and close, as if to one listener.\n',
+  vlog: 'Write it as a vlog in the first person: what I do today, what I see, a small problem, how it ends. Cheerful and spontaneous.\n',
+};
 const text = { type: 'string' };
 const DRAWN = { show: { type: 'array', items: text }, ...Object.fromEntries(Object.entries(LISTS).map(([key, list]) => [key, { type: 'string', enum: Object.keys(list) }])) }; // what the drawn scenes can show
 const SCHEMA = {
@@ -24,8 +31,8 @@ export async function POST(request) {
   const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
 
-  const { topic, to, seconds } = await request.json().catch(() => ({})) ?? {};
-  if (typeof topic !== 'string' || !topic.trim() || topic.length > 500 || !Object.hasOwn(LANGUAGES, to) || !LENGTHS.includes(seconds)) {
+  const { topic, to, seconds, way = '' } = await request.json().catch(() => ({})) ?? {};
+  if (typeof topic !== 'string' || !topic.trim() || topic.length > 500 || !Object.hasOwn(LANGUAGES, to) || !LENGTHS.includes(seconds) || !Object.hasOwn(WAYS, way)) {
     return fail(400, 'Isulat muna ang paksa ng video.');
   }
 
@@ -34,7 +41,7 @@ export async function POST(request) {
     temperature: 0.7,
     limit: 5600,
     think: 'medium', // with less, the Tagalog lines lose words
-    system: (to === 'tl' ? 'You are a native Filipino scriptwriter. ' : '') + `Write a short video about the topic the user gives, as ${count} scenes of about 6 seconds each.\n`
+    system: (to === 'tl' ? 'You are a native Filipino scriptwriter. ' : '') + `Write a short video about the topic the user gives, as ${count} scenes of about 6 seconds each.\n${WAYS[way]}`
       + `say: the voiceover of the scene in ${LANGUAGES[to]}, one or two short complete sentences, 7 to 16 words together. Do not count words: a short natural line is better than one with words added at the end to fill it, such as ", tapos" or " na". Finish every sentence. Open with a line that makes people want to hear the rest, use short spoken sentences, and close with a clear ending. Only the words to say: no emoji, hashtags or directions.\n`
       + (to === 'tl' ? 'Every line must be a complete, grammatical Tagalog sentence that a Filipino would really say aloud, with its linkers and markers (na, ng, sa, ang, mga). Never drop words to save space, never say the same thing twice in two languages (not "araw-araw daily"), and use English only for words Filipinos normally keep in English. Read each line again and correct it before you answer. A linker needs a word after it, so no sentence ends in na, ng, sa or at. Start with the predicate, the normal order in Tagalog: "Masarap ang adobo", not "Adobo masarap". Good: "Gusto mo bang yumaman? Magsimula sa maliit na ipon araw-araw." Bad: "Yan susi para sa yaman hindi." Bad: "Ihain nang mainit sa kanin na." ' : '')
       + 'The lines must follow one another as one story or explanation, and the last one must finish the thought.\n'
