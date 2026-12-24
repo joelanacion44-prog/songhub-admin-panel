@@ -402,6 +402,7 @@ function draw(now) {
   keepTracksInSync();
   if (window.studio?.live) return; // these are out of sight there
   $('seek').value = player.time;
+  $('seek').style.setProperty('--at', `${((player.time / player.duration) * 100 || 0).toFixed(1)}%`);
   $('clock').textContent = `${clock(player.time)} / ${clock(player.duration)}`;
   showPlayhead();
 }
@@ -1314,8 +1315,19 @@ function thumbnail(el, w, h) {
   const small = document.createElement('canvas');
   small.height = 48;
   small.width = Math.max(1, Math.round((48 * w) / h));
-  small.getContext('2d').drawImage(el, 0, 0, small.width, small.height);
-  return small.toDataURL('image/jpeg', 0.7);
+  const ctx = small.getContext('2d');
+  ctx.drawImage(el, 0, 0, small.width, small.height);
+  small.black = ctx.getImageData(0, 0, small.width, small.height).data.every((v, i) => i % 4 === 3 || v < 10);
+  return small;
+}
+const jpeg = (small) => small.toDataURL('image/jpeg', 0.7);
+// A slow device can say that it is at the right moment before it has the picture: then it is black for a while.
+async function videoThumbnail(el, w, h) {
+  for (let turn = 0; ; turn++) {
+    const small = thumbnail(el, w, h);
+    if (!small.black || turn === 6) return jpeg(small);
+    await new Promise((resolve) => { setTimeout(resolve, 130); });
+  }
 }
 
 async function loadSource(file, name, kind) {
@@ -1326,7 +1338,7 @@ async function loadSource(file, name, kind) {
       const image = new Image();
       image.src = url;
       await image.decode();
-      return { ...source, image, w: image.naturalWidth, h: image.naturalHeight, duration: Infinity, thumb: thumbnail(image, image.naturalWidth, image.naturalHeight) };
+      return { ...source, image, w: image.naturalWidth, h: image.naturalHeight, duration: Infinity, thumb: jpeg(thumbnail(image, image.naturalWidth, image.naturalHeight)) };
     }
     const el = document.createElement('video');
     el.muted = true;
@@ -1344,7 +1356,7 @@ async function loadSource(file, name, kind) {
     const seeked = once(el, 'seeked');
     el.currentTime = Math.min(1, el.duration / 2);
     await seeked;
-    const thumb = thumbnail(el, info.w, info.h);
+    const thumb = await videoThumbnail(el, info.w, info.h);
     el.removeAttribute('src');
     el.load();
     return { ...source, ...info, thumb };
@@ -1433,6 +1445,7 @@ $('play').addEventListener('click', async () => {
     status('Hindi ma-play ang clip. Subukan ulit.', true);
   }
 });
+$('topExport').addEventListener('click', () => openTab($('tab-export')));
 $('phoneView').addEventListener('click', () => {
   if (!clips.length || canvas.exporting || recorder) return;
   openPhone({ canvas, player, start: async () => { await setupAudio(); await player.play(); } }, splitPost($('postText').value));
