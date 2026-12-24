@@ -10,7 +10,7 @@ export const WRITERS = {
   },
   firstcomment: {
     name: 'Comment bot',
-    ask: 'You are the person who made the video and you write under your own video, to the viewers; never as a viewer who thanks or asks the maker. Write simple everyday Filipino when the language is Filipino. Give 3 parts: 1) title "Unang comment", a warm comment to pin that adds one useful thing from the video and asks one easy question; 2) title "Tanong sa manonood", two other questions that invite answers; 3) title "Sagot sa mga papuri", three short thank-you replies that do not sound the same.',
+    ask: 'You are the person who made the video and you write under your own video, to the viewers; never as a viewer who thanks or asks the maker. Write simple everyday Filipino when the language is Filipino. Give 3 parts: 1) title "Unang comment", a warm comment to pin: one tip from the video said again in your own words, then one easy question about what the viewers themselves do. The right voice is like "Ako, hapon namamalengke para mas mura. Kayo, anong oras kayo namimili?"; 2) title "Tanong sa manonood", two other questions that invite answers; 3) title "Sagot sa mga papuri", three short thank-you replies that do not sound the same.',
   },
 };
 // What a colour node puts on every clip.
