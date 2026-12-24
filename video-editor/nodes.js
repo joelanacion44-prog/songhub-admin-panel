@@ -1342,7 +1342,7 @@ async function makeCover(node, bench, signal) {
   showWork(node.id, 'Iniisip ng AI ang thumbnail');
   let idea;
   const notes = [];
-  try { idea = await askApi('post', { kind: 'cover', to, about: about || wish, wish }, signal); } catch (error) {
+  try { idea = await askApi('post', { kind: 'cover', to, about: about || wish, wish }, signal); if (!idea.text) throw Object.assign(new Error('Walang salita'), { status: 502 }); } catch (error) {
     if (signal.aborted || ![429, 502, 503].includes(error.status)) throw error;
     const lead = scenes.find((s) => s.draw) || {};
     idea = { text: wish || ed.plan?.thumbnail?.text || ed.plan?.hook || (topic || said).split(/\s+/).slice(0, 5).join(' '), badge: '', draw: { show: [], ...lead.draw, act: 'surprised' }, picture: '' };
