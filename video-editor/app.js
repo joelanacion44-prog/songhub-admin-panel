@@ -4,7 +4,7 @@ import {
 import { findBeat, onBeat } from './beats.js';
 import { applyBrand, isBranded, readBrand, removeBrand } from './brand.js';
 import { findPerson, loadPerson } from './cutout.js';
-import { compose, MOOD_NAMES, RATE as MUSIC_RATE, trackName } from './music.js';
+import { beatAway, composeAway, MOOD_NAMES, RATE as MUSIC_RATE, trackName } from './music.js';
 import { hit, OverlayPlayer } from './overlays.js';
 import { openPhone } from './phone.js';
 import { splitPost } from './graph.js';
@@ -309,6 +309,8 @@ $('password').value = sessionStorage.getItem('editor-password') || '';
 
 /* ---------- drawing ---------- */
 
+let full = [1080, 1920]; // the size of an export at 1080p
+let side = window === window.parent ? 720 : 540; // the short side of the preview, out of sight less
 function resizeCanvas() {
   const clip = mainClip();
   const first = sources.get(clip?.src);
@@ -317,8 +319,9 @@ function resizeCanvas() {
   const [w, h] = $('aspect').value === 'original' ? own : $('aspect').value.split(':').map(Number);
   // Aim for 1080 on the short side; cap the long side for very wide originals.
   const fit = Math.min(1080 / Math.min(w, h), 1920 / Math.max(w, h));
-  const width = Math.round((w * fit) / 2) * 2; // encoders need even sizes
-  const height = Math.round((h * fit) / 2) * 2;
+  full = [w, h].map((n) => Math.round((n * fit) / 2) * 2); // encoders need even sizes
+  const less = side / 1080; // the preview is smaller: it is drawn again and again, an export only once
+  const [width, height] = full.map((n) => Math.round((n * less) / 2) * 2);
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
 }
@@ -368,27 +371,36 @@ function sceneAt(time) {
 }
 
 const PREVIEW = 1000 / 30 - 5; // ms; 30 pictures a second, also on a screen that shows 60 or 120
+const STILL = 220; // ms between looks at a picture that stands still
+let awake = 0; // until then something may be changing in a picture that does not play
+let calm = false; // bots are at work in the Live editor: what nobody sees waits
+const wake = (ms = 500) => { awake = Math.max(awake, performance.now() + ms); };
+player.addEventListener('seeked', () => wake(900));
+for (const name of ['input', 'change', 'pointerdown', 'pointerup']) document.addEventListener(name, () => wake(), true);
+document.addEventListener('pointermove', (e) => { if (e.buttons) wake(); }, true);
 let painted = 0;
 function draw(now) {
   requestAnimationFrame(draw);
   if (!clips.length || stopFast) return; // leave the processor to a running fast export
   player.tick();
-  if (now - painted < PREVIEW) return;
+  if (now - painted < (player.playing || recorder ? PREVIEW : now > awake ? STILL : calm ? 80 : PREVIEW)) return;
   painted = now;
   shownOverlays = overlayPlayer.update(isOff('overlays') ? [] : overlays, player.time, player.playing, audio && { context: audio.context, output: audio.volume });
   const media = player.frame();
   if (media) { // while a frame loads, the previous one stays on screen
     textSpots.length = 0;
     const line = drawFrame(ctx, media, { ...sceneAt(player.time), spots: textSpots });
+    canvas.painted = (canvas.painted || 0) + 1; // the Live editor only copies new pictures
     if (line !== current) {
       $('captions').children[current]?.classList.remove('now');
       $('captions').children[line]?.classList.add('now');
       current = line;
     }
   }
+  keepTracksInSync();
+  if (window.studio?.live) return; // these are out of sight there
   $('seek').value = player.time;
   $('clock').textContent = `${clock(player.time)} / ${clock(player.duration)}`;
-  keepTracksInSync();
   showPlayhead();
 }
 requestAnimationFrame(draw);
@@ -841,7 +853,7 @@ $('backdropFile').addEventListener('change', () => {
 
 /* cut to the beat */
 async function beatNow() { // on the timeline, wherever the music starts
-  const beat = music && findBeat(await toMono(music.buffer), 16000);
+  const beat = music && await window.studio.beatOfFile();
   if (!beat) return null;
   const { period, on } = beatOnTime(beat, songOf(rig.song, music.buffer.duration, player.duration));
   return { ...beat, period, first: on };
@@ -1058,12 +1070,18 @@ function refresh() {
   showHistory();
   $('seek').max = player.duration;
   resizeCanvas();
+  if (calm) lists ??= setTimeout(renderLists, 1500); else renderLists();
+  scheduleSave();
+}
+let lists = null;
+function renderLists() {
+  clearTimeout(lists);
+  lists = null;
   renderStrip();
   renderList();
   renderTexts();
   renderSounds();
   renderOverlays();
-  scheduleSave();
 }
 function travel(from, to) {
   if (!from.length || busy) return;
@@ -1085,11 +1103,12 @@ const LEVELS = ['volume', 'voiceVolume', 'musicVolume', 'sfxVolume'];
 
 let versions = []; // [{ id, name, at, thumb, state, settings }] kept with the project
 function scheduleSave() {
-  renderLanes();
+  wake();
+  if (!window.studio?.live) renderLanes();
   renderGets?.();
   window.studio?.changed?.();
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveNow, 400);
+  saveTimer = setTimeout(saveNow, calm ? 1500 : 400);
 }
 function stillOf() { // the picture that is shown now, for the page of projects
   if (!canvas.width || canvas.exporting) return '';
@@ -1561,7 +1580,7 @@ $('removeMusic').addEventListener('click', () => {
 
 // Built-in music is computed again when needed, so only its id is saved.
 async function musicBuffer(id) {
-  const samples = await compose(id);
+  const samples = await composeAway(id);
   const buffer = new AudioBuffer({ length: samples.length, sampleRate: MUSIC_RATE });
   buffer.copyToChannel(samples, 0);
   return buffer;
@@ -2471,7 +2490,11 @@ $('transcribe').addEventListener('click', async () => { if (await passwordReady(
 
 $('thumbnail').addEventListener('click', () => {
   player.pause();
-  canvas.toBlob((blob) => {
+  // Larger than the preview.
+  const surface = Object.assign(document.createElement('canvas'), { width: full[0], height: full[1] });
+  const media = player.frame();
+  if (media) drawFrame(surface.getContext('2d'), media, sceneAt(player.time)); else surface.getContext('2d').drawImage(canvas, 0, 0, ...full);
+  surface.toBlob((blob) => {
     if (!blob) return status('Hindi ma-save ang larawan. Subukan ulit.', true);
     saveAs(blob, `${baseName()}-thumbnail.jpg`);
     status('Na-save ang larawan.');
@@ -2945,8 +2968,7 @@ async function makeThumbnail() {
   await loadFont($('font').value);
   await loadTextFonts();
   const surface = document.createElement('canvas');
-  surface.width = canvas.width;
-  surface.height = canvas.height;
+  [surface.width, surface.height] = full;
   // Look around the line the AI chose and at the other strong moments, but not at the ending.
   const last = player.duration * 0.85;
   const near = Array.from({ length: 8 }, (_, i) => plan.thumbnail.time + (i - 1) * 0.5);
@@ -3202,8 +3224,8 @@ async function exportFast() {
   const make = (short, gentle) => {
     const surface = document.createElement('canvas'); // the preview keeps its own canvas
     const times = short / 1080;
-    surface.width = Math.round((canvas.width * times) / 2) * 2;
-    surface.height = Math.round((canvas.height * times) / 2) * 2;
+    surface.width = Math.round((full[0] * times) / 2) * 2;
+    surface.height = Math.round((full[1] * times) / 2) * 2;
     const surfaceCtx = surface.getContext('2d');
     canvas.exporting = surface; // the bot office shows it while it is made
     shown = -1;
@@ -3299,6 +3321,9 @@ $('export').addEventListener('click', async () => {
     return status('Hindi kaya ng browser na ito ang export. Gumamit ng bagong Chrome o Safari.', true);
   }
   // Slower way: play the timeline once and record it.
+  const usual = side;
+  side = 1080;
+  resizeCanvas();
   await setupAudio();
   player.seek(0);
   await player.ready();
@@ -3320,6 +3345,8 @@ $('export').addEventListener('click', async () => {
     active.onstop = () => {
       clearInterval(active.timer);
       cleanUpExport(stream, destination);
+      side = usual;
+      resizeCanvas();
       if (active.cancelled) return status('Itinigil ang export.');
       if (active.failed || !chunks.length) return status('Hindi natapos ang export. Subukan ulit.', true);
       offerDownload(new Blob(chunks, { type: active.mimeType }));
@@ -3461,10 +3488,20 @@ window.studio = {
   },
   // Shows a change without a step to undo, while a finger is still moving; commit() keeps it.
   sketch(values) {
+    wake();
     ({ clips, captions, texts, sounds, overlays } = { clips, captions, texts, sounds, overlays, ...values });
     if (values.clips) player.clips = clips;
   },
-  commit, settle,
+  commit, settle, wake,
+  live: false, // true: the Live editor shows the picture and the time itself
+  // While the bots work the picture is smaller and the lists that nobody sees wait.
+  ease(on, short = 540) {
+    calm = on;
+    side = short;
+    resizeCanvas();
+    wake();
+    if (!on && lists) renderLists();
+  },
   openFile: overlaySource,
   // Another file in the place of a clip. What lies on top stays; only the words that were spoken in the old one go.
   swapClip(id, fresh) {
@@ -3520,13 +3557,19 @@ window.studio = {
   moveKeys: (clip, name) => moveKeys(clip, MOVES[name]),
   makeMusic: async (id) => { await setupAudio(); await paintedOnce(); await makeMusic(id); },
   beat: beatNow,
-  beatOfFile: async () => (music ? findBeat(await toMono(music.buffer), 16000) : null),
+  beatOfFile: async () => {
+    if (!music) return null;
+    const mono = await toMono(music.buffer);
+    const beat = await beatAway(mono, 16000);
+    return beat === undefined ? findBeat(mono, 16000) : beat;
+  },
   get hasBackdrop() { return Boolean(backdrop); },
   keepBackdrop: async (file) => { await setBackdrop(file, file.name); await keep('backdrop', file); },
   // Versions of the project to come back to: the timeline and the settings. The files of the music and the voice are not part of them.
   get rig() { return rig; },
   // Lanes that are off, marks and the part of the music. last: false while a finger is still moving.
   tune(values, last = true) {
+    wake();
     rig = { ...rig, ...values };
     applyLevels();
     if (!last) return;

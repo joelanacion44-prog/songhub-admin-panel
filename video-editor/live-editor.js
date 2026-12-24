@@ -252,7 +252,9 @@ let only = ''; // the bot whose lines are shown
 const notes = [];
 function showLog() {
   for (const [id, { chip }] of crew) chip.setAttribute('aria-pressed', id === only);
-  $('log').replaceChildren(...notes.filter((n) => !only || n.bot === only).slice(-80).reverse().map(({ bot, text, time }) => {
+  $('log').replaceChildren(...notes.filter((n) => !only || n.bot === only).slice(-80).reverse().map(noteLine));
+}
+function noteLine({ bot, text, time }) {
     const li = make('li');
     li.style.setProperty('--tone', toneOf(crew.get(bot).face));
     li.append(make('strong', '', crew.get(bot).name), ` ${text}`);
@@ -262,7 +264,6 @@ function showLog() {
     jump.addEventListener('click', () => { follow = false; ed.player.pause(); ed.player.seek(Math.min(time + 0.3, ed.player.duration - 0.05)); });
     li.append(jump);
     return li;
-  }));
 }
 const teller = createTeller();
 function setState(bot, state, text) {
@@ -335,11 +336,16 @@ function marks(track, lists) {
   lists.forEach((times, i) => { for (const t of times) { const mark = make('i', 'point'); mark.style.left = `${t * scale}px`; track.children[i].append(mark); } });
 }
 let queued = false;
+let drawnAt = 0;
 function renderTimeline() {
   if (queued) return;
   queued = true;
-  requestAnimationFrame(() => {
+  const rest = running ? Math.max(0, drawnAt + 300 - performance.now()) : 0; // the bots change something many times a second
+  if (rest) setTimeout(() => requestAnimationFrame(drawTimeline), rest); else requestAnimationFrame(drawTimeline);
+}
+function drawTimeline() {
     queued = false;
+    drawnAt = performance.now();
     if (!ed || hands.holding) return;
     const { clips, captions, texts, sounds, overlays } = ed;
     if (many) many = there(ed, many);
@@ -384,6 +390,7 @@ function renderTimeline() {
     $('undo').disabled = Boolean(running) || !ed.canUndo;
     $('redo').disabled = Boolean(running) || !ed.canRedo;
     $('double').disabled = Boolean(running) || !chosen || !take(ed, chosen.lane, chosen.id);
+    if (running) return; // these are for the owner
     showKit();
     reader.show();
     inspector.show();
@@ -391,7 +398,6 @@ function renderTimeline() {
     showMixer();
     showMarks();
     showHow();
-  });
 }
 addEventListener('resize', renderTimeline);
 
@@ -421,18 +427,29 @@ function showBefore(on) {
   $('before').textContent = on ? 'Dati' : 'Tingnan ang dati';
 }
 let mirrored = 0;
+let shownPicture = -1; // the picture that was copied last
+let pace = 16; // ms between two frames of this page, on average
+let seenAt = 0;
+let small = false; // this device needs a smaller preview
+const write = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 function mirror(now) {
   requestAnimationFrame(mirror);
+  pace += (Math.min(250, now - seenAt) - pace) * 0.03;
+  seenAt = now;
+  // A slow device: a smaller picture while something moves, the sharp one again when it stands still.
+  const moving = Boolean(running || ed?.player.playing);
+  if (ed && !ed.canvas.exporting && moving && !small && pace > 48) { small = true; ed.ease(Boolean(running), 360); } else if (ed && small && !moving) { small = false; pace = 16; ed.ease(false, 720); }
   if (!ed || now - mirrored < (ed.canvas.exporting ? 250 : 28)) return; // 30 pictures a second; an export needs the device for itself
   mirrored = now;
   const from = ed.canvas.exporting || ed.canvas;
   const { canvas } = picture;
   const { width, height } = ed.canvas; // an export can be 4K, the picture here stays as it is
-  if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
-  if (from.width && !(before && drawBefore())) picture.drawImage(from, 0, 0, width, height);
+  const fresh = from !== ed.canvas || ed.canvas.painted !== shownPicture;
+  if ((fresh || before) && (canvas.width !== width || canvas.height !== height)) Object.assign(canvas, { width, height });
+  if (before) { drawBefore(); shownPicture = -1; } else if (from.width && fresh) { shownPicture = ed.canvas.painted; picture.drawImage(from, 0, 0, width, height); }
   const { time, duration, playing } = ed.player;
-  $('clock').textContent = `${clock(time)} / ${clock(duration)}`;
-  $('play').textContent = playing ? '❚❚' : '▶';
+  write($('clock'), `${clock(time)} / ${clock(duration)}`);
+  write($('play'), playing ? '❚❚' : '▶');
   const x = xOf(time);
   needle.style.transform = `translateX(${x}px)`;
   reader.follow(time);
@@ -471,7 +488,7 @@ async function go(bot, place) {
   const entry = crew.get(bot);
   entry.at = place;
   put(entry.cursor, spotOf(place));
-  if (follow && !ed.player.playing && place.time !== undefined && Date.now() - looked > 700) {
+  if (follow && !ed.player.playing && place.time !== undefined && Date.now() - looked > 1100) {
     looked = Date.now();
     ed.player.seek(Math.min(place.time + 0.25, Math.max(0, ed.player.duration - 0.05)));
   }
@@ -501,6 +518,10 @@ async function letThemWork() {
   $('planList').replaceChildren();
   $('leave').hidden = true;
   follow = true;
+  small = false;
+  pace = 16;
+  ed.live = true;
+  ed.ease(true);
   rest();
   let result = null;
   let problem = '';
@@ -516,7 +537,7 @@ async function letThemWork() {
     }, {
       go,
       state: setState,
-      log: (bot, text, time) => { notes.push({ bot, text, time }); showLog(); },
+      log: (bot, text, time) => { notes.push({ bot, text, time }); if (!only || only === bot) $('log').prepend(noteLine(notes.at(-1))); while ($('log').childElementCount > 80) $('log').lastElementChild.remove(); },
       plan: (lines) => $('planList').replaceChildren(...lines.map((text) => make('li', '', text))),
       render: bare,
       heard: (clips, captions) => { heard = { clips, captions }; },
@@ -544,6 +565,9 @@ async function letThemWork() {
 const AFTER = ['before', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
 function yours() { // the project is in the hands of the owner
   running = null;
+  ed.live = true;
+  small = false;
+  ed.ease(false, 720);
   rest();
   $('stop').hidden = true;
   for (const id of AFTER) $(id).hidden = false;

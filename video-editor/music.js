@@ -111,3 +111,20 @@ export async function compose(id) {
   for (let i = 0; i < out.length; i++) out[i] *= gain;
   return out;
 }
+
+// The same work beside the page. null: this browser cannot, so the caller does it itself.
+let helper = null;
+const waiting = new Map();
+function away(order, move = []) {
+  if (helper === false || typeof Worker === 'undefined') return Promise.resolve(null);
+  try {
+    helper ??= new Worker(new URL('sound-worker.js', import.meta.url), { type: 'module' });
+  } catch { helper = false; return Promise.resolve(null); }
+  helper.onmessage = ({ data }) => { waiting.get(data.id)?.(data.error ? null : { made: data.made }); waiting.delete(data.id); };
+  helper.onerror = () => { helper = false; for (const done of waiting.values()) done(null); waiting.clear(); };
+  const id = Math.random();
+  return new Promise((resolve) => { waiting.set(id, resolve); helper.postMessage({ id, ...order }, move); });
+}
+export const composeAway = async (track) => (await away({ track }))?.made ?? compose(track);
+// null when there is no beat; undefined when it could not be looked for here.
+export const beatAway = async (samples, rate) => (await away({ samples, rate }))?.made;

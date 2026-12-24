@@ -638,7 +638,7 @@ body.nodes { height:100dvh; overflow:hidden; display:flex; flex-direction:column
 #kitOptions:not([hidden]) { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; } #kitOptions button { min-width:0; min-height:46px; padding:4px; font-size:14px; } #kitOptions.emoji button { font-size:22px; }
 #kit .check { margin:0; } #kitSay { margin:0; min-height:1.4em; color:var(--muted); font-size:15px; } #kitSay.bad { color:var(--bad); }
 #cursors { position:absolute; inset:0; z-index:6; overflow:hidden; pointer-events:none; }
-.cursor { position:absolute; left:0; top:0; transition:transform .4s cubic-bezier(.3,.8,.3,1),opacity .3s; opacity:0; } .cursor.on { opacity:1; }
+.cursor { position:absolute; left:0; top:0; will-change:transform; transition:transform .4s cubic-bezier(.3,.8,.3,1),opacity .3s; opacity:0; } .cursor.on { opacity:1; }
 .cursor svg { display:block; width:22px; height:26px; fill:var(--tone); stroke:#fff; stroke-width:2; stroke-linejoin:round; } .cursor span { position:absolute; left:17px; top:20px; padding:2px 8px; border-radius:7px; background:var(--tone); color:#fff; font-size:13px; font-weight:700; white-space:nowrap; } .cursor.flip span { left:auto; right:8px; }
 #doneDialog video { width:100%; max-height:44vh; margin:12px 0; border-radius:10px; background:#000; } #doneDialog .actions { margin-top:10px; } #doneDialog .primary { width:100%; } #doneClose { width:100%; margin-top:10px; }
 @media (prefers-reduced-motion:no-preference) { .cursor.press svg { animation:pressed .25s; } } @keyframes pressed { 50% { transform:scale(.72); } }
