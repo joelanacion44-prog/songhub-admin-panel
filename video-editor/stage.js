@@ -2,10 +2,12 @@
 // The script names them (scene.draw); without that they are read from the words.
 import { bring, guess, keyOf, kindOf, loadArt, stamp } from './art.js';
 import { dress, folk } from './folk.js';
+import { PEOPLE, PLACES } from './scene-words.js';
 import { box, clamp, ease, oval, pop } from './things.js';
 
+export { PLACES };
+
 const { abs, floor, max, min, sin, PI } = Math;
-export const PLACES = { home: 'Bahay', kitchen: 'Kusina', school: 'Paaralan', office: 'Opisina', market: 'Palengke', hospital: 'Ospital', street: 'Kalye', city: 'Lungsod', village: 'Baryo', farm: 'Bukid', forest: 'Gubat', mountain: 'Bundok', beach: 'Tabing-dagat', sea: 'Ilalim ng dagat', sky: 'Langit', space: 'Kalawakan', plain: 'Simpleng kulay' };
 const INSIDE = new Set(['home', 'kitchen', 'school', 'office', 'hospital']);
 const OLD = { room: 'home', field: 'farm', sea: 'beach', night: 'city' }; // names of older scenes, and of the other styles
 export const toOld = (place, time) => (time === 'night' && !INSIDE.has(place) ? 'night' : { home: 'room', kitchen: 'room', school: 'room', office: 'room', hospital: 'room', market: 'city', street: 'city', city: 'city', village: 'field', farm: 'field', forest: 'field', mountain: 'field', beach: 'sea', sea: 'sea', sky: 'sea', space: 'night', plain: 'plain' }[place]);
@@ -31,17 +33,17 @@ export function planStage({ say = '', picture = '', draw = null, set = {} }, i, 
   const at = set.place ? OLD[set.place] || has(Object.keys(PLACES), set.place) || 'plain' : has(Object.keys(PLACES), d.place) || first(WHERE, text) || ['plain', 'village', 'home', 'city'][(seed + i) % 4];
   const time = set.place === 'night' ? 'night' : has(['day', 'sunset', 'night'], d.time) || (/\b(night|moonlit|gabi|hatinggabi)\b/.test(text) ? 'night' : /\b(sunset|dusk|dapithapon)\b/.test(text) ? 'sunset' : 'day');
   const weather = d.weather && d.weather !== 'clear' ? d.weather : /\b(rainbow|bahaghari)\b/.test(text) ? 'rainbow' : /\b(storm|bagyo|kidlat)\b/.test(text) ? 'storm' : wet ? 'rain' : 'clear';
-  const chosen = { lalaki: 'man', babae: 'woman', bata: 'boy' }[who];
+  const chosen = { lalaki: 'man', babae: 'woman', bata: 'boy' }[who] || has(Object.keys(PEOPLE), who);
   const lead = first(WHOM, story.toLowerCase()) || ['woman', 'man'][seed % 2];
   const role = d.who || '';
   const one = chosen || (role && role !== 'nobody' ? role : lead);
   const layout = { side: 'point', arc: 'think', hero: 'view', finish: 'cheer' }[set.layout];
   let act = layout || d.act || first(DOES, text) || ['talk', 'point', 'hold'][i % 3];
-  if (!layout && (role === 'nobody' || (!draw && /\b(close-?up|overhead view|wide view)\b/.test(text) && i % 2 === 1))) act = 'view';
-  if (!layout && i === count - 1 && count > 1 && !['sad', 'together'].includes(act)) act = 'cheer';
-  if (act === 'work' && at === 'sky') act = 'point';
+  if (!layout && !chosen && (role === 'nobody' || (!draw && /\b(close-?up|overhead view|wide view)\b/.test(text) && i % 2 === 1))) act = 'view';
+  if (!layout && !(d.own && d.act) && i === count - 1 && count > 1 && !['sad', 'together'].includes(act)) act = 'cheer';
+  if (act === 'work' && at === 'sky' && !d.own) act = 'point';
   const female = /\b(woman|mother|she|her|girl|babae|nanay|lola|ate)\b/i.test(story);
-  return { at, time, weather, act, n: i, seed, text: `${picture} ${say}`, show: d.show || [], person: dress(one, seed, female), other: dress({ man: 'woman', woman: 'man', boy: 'grandmother', girl: 'grandmother', grandmother: 'girl', grandfather: 'boy' }[one] || 'woman', seed + 13, !female), colors: ROOMS[(seed + (INSIDE.has(at) ? 0 : i)) % ROOMS.length] };
+  return { at, time, weather, act, n: i, seed, text: `${picture} ${say}`, show: d.show || [], kept: Boolean(d.own), person: dress(one, seed, female), other: dress({ man: 'woman', woman: 'man', boy: 'grandmother', girl: 'grandmother', grandmother: 'girl', grandfather: 'boy' }[one] || 'woman', seed + 13, !female), colors: ROOMS[(seed + (INSIDE.has(at) ? 0 : i)) % ROOMS.length] };
 }
 const ROOMS = [['#ffdf8e', '#f7c65b'], ['#bfe0ff', '#93c6f5'], ['#ffcbb8', '#ffa98d'], ['#c3efd8', '#93dcb8'], ['#e0d4ff', '#c0adf7']];
 // What stands in a place besides the things of the line.
@@ -49,7 +51,7 @@ const EXTRAS = {
   home: ['🛋', '🖼', '🪴'], kitchen: ['🫙', '🍽', '🧂'], school: ['📚', '🌍', '🍎'], office: ['🖥', '🪴', '📈'], market: ['🍅', '🍌', '🐟', '🥭', '🥬', '🍍'], hospital: ['🛏', '🩺'], street: ['🚗', '🌳'], city: ['🚌', '🚗'], village: ['🛖', '🌴', '🐔'],
   farm: ['🌾', '🌳', '🚜'], forest: ['🌳', '🌲', '🍄', '🌿'], mountain: ['🌲'], beach: ['🌴', '🐚', '⛵'], sea: ['🪸', '🐠', '🐟'], sky: ['🐦'], space: ['🪐', '⭐'], plain: [],
 };
-const ICONS = { coin: '🪙', bill: '💵', bank: '🐷', chart: '📈', house: '🏠', book: '📖', phone: '📱', laptop: '💻', food: '🍲', heart: '❤', clock: '⏰', car: '🚗', fish: '🐟', boat: '⛵', tree: '🌳', star: '⭐', trophy: '🏆', bulb: '💡', gift: '🎁', plane: '✈', note: '🎵', weight: '🏋', camera: '📷', bag: '🛍', drop: '💧', shield: '🛡' };
+export const ICONS = { coin: '🪙', bill: '💵', bank: '🐷', chart: '📈', house: '🏠', book: '📖', phone: '📱', laptop: '💻', food: '🍲', heart: '❤', clock: '⏰', car: '🚗', fish: '🐟', boat: '⛵', tree: '🌳', star: '⭐', trophy: '🏆', bulb: '💡', gift: '🎁', plane: '✈', note: '🎵', weight: '🏋', camera: '📷', bag: '🛍', drop: '💧', shield: '🛡' };
 // On a farm grows what the scene is about.
 async function crops(plan) { plan.crop = plan.items.find((k) => /[🍍🌽🍅🥕🍆🥔🥬🍓🍉🥦🌶🌻🌹🌷🍇]/u.test(k)); return plan.crop; }
 // Fetches the pictures and settles what is shown. Until then the scene has no things.
@@ -58,8 +60,8 @@ export async function prepare(plan) {
   await loadArt();
   const own = (plan.chosen || []).map((n) => keyOf(ICONS[n] || n)).filter(Boolean);
   const named = plan.show.map(keyOf).filter(Boolean);
-  let list = own.length ? own : named.length ? named : guess(plan.text).map(keyOf);
-  if (!list.length) list = (plan.things || []).map((n) => keyOf(ICONS[n] || '')).filter(Boolean);
+  let list = own.length ? own : named.length || plan.kept ? named : guess(plan.text).map(keyOf);
+  if (!list.length && !plan.kept) list = (plan.things || []).map((n) => keyOf(ICONS[n] || '')).filter(Boolean);
   plan.items = [...new Set(list)].filter((k) => !(k === '🌈' && plan.weather === 'rainbow')).slice(0, 4); // that one is in the sky
   if (plan.at === 'farm' && !(await crops(plan))) plan.crop = keyOf('🌾');
   await bring([...plan.items, ...(EXTRAS[plan.at] || []).map(keyOf), keyOf('🌙'), keyOf('🪙')]);

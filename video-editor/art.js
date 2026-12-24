@@ -93,3 +93,12 @@ export function guess(text, most = 3) {
   });
   return [...found].sort((a, b) => b[1] - a[1]).slice(0, most).map(([key]) => key);
 }
+
+// Things whose name begins with what is typed, in Tagalog or English, for the search of the scenes. [[emoji, name]]
+export function search(typed, most = 18) {
+  const q = typed.toLowerCase().trim();
+  if (!pack || !q) return [];
+  const rank = ([name, , words, , tagalog = '']) => { const [t, n, w] = [tagalog.split(' '), name.split('-'), words.split(' ')]; return t.includes(q) || name === q ? 5 : t.some((x) => x.startsWith(q)) ? 4 : n.some((x) => x.startsWith(q)) ? 3 : w.some((x) => x.startsWith(q)) ? 1 : 0; };
+  return Object.entries(pack).map(([key, v]) => [key, v[4]?.split(' ')[0] || v[0].replace(/-/g, ' '), rank(v)]).filter((x) => x[2]).sort((a, b) => b[2] - a[2]).slice(0, most);
+}
+export const nameOfThing = (key) => pack?.[key]?.[4]?.split(' ')[0] || pack?.[key]?.[0].replace(/-/g, ' ') || '';

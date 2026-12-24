@@ -20,7 +20,8 @@ import { makeRoom } from './projects.js';
 import * as store from './store.js';
 import { editVideo, onBench, upload } from './studio.js';
 import { DOING, EDIT_ORDER, workOn } from './team.js';
-import { orderIn, stepsIn, topicOf, wishesIn } from './orders.js';
+import { aboutScenes, orderIn, stepsIn, topicOf, wishesIn } from './orders.js';
+import { guess, loadArt } from './art.js';
 import { geminiKey } from './gemini.js';
 import { putVoice } from './voiceover.js';
 
@@ -448,6 +449,25 @@ async function makeVideo(topic, text) {
 }
 const NO_VOICE = 'Walang nagsasalita sa video dahil wala pang libreng Google key para sa Tagalog.';
 const voiceHint = () => (madeWith === '' && !geminiKey() ? { link: ['settings.html#speaker', 'Lagyan ng boses na Tagalog'] } : {});
+// The open video is the drawn one, and the wish is about what is in its scenes: "palitan ng kalabaw ang eksena 2".
+async function forScenes(text) {
+  if (!result?.drawn || result.sources !== sourcesOf(project) || !generator.scenes().length) return false;
+  if (aboutScenes(text)) return true;
+  if (!/^\W*(paki)?(palitan|ipalit|ilagay|lagyan|dagdagan|magdagdag|alisin|tanggalin|replace|add|remove)\b/i.test(text) || stepsIn(text).some((s) => !['revise'].includes(s.bot)) || /\b(text|teksto|voice|boses)\b/i.test(text)) return false;
+  await loadArt();
+  return guess(text, 1).length > 0; // it names one of the things that can be drawn
+}
+async function changeScenes(text) {
+  await myTurn();
+  during('Binabasa ang mga eksena…');
+  const { changes, style, cannot } = await askBot({ kind: 'scenes', wish: text.slice(0, 1000), scenes: generator.scenes() });
+  if (!changes.length && style === 'same') return reply(cannot || 'Hindi ko nakuha kung ano ang babaguhin. Halimbawa: "Palitan ng kalabaw ang nasa eksena 2" o "Gawing lola ang tauhan".');
+  const said = changes.map((c) => ({ edit: `Binago ang eksena ${c.number}`, add: c.number ? `May bagong eksena pagkatapos ng ${c.number}` : 'May bagong eksena sa simula', remove: `Inalis ang eksena ${c.number}` }[c.change]));
+  const lost = (result.did || []).length > 0;
+  const problem = await generator.revise(changes, style);
+  if (problem) return reply(`Hindi natuloy: ${problem}`, { bad: true });
+  return reply([`Tapos na! ${said.length > 4 ? `Binago ang ${said.length} eksena` : said.join('. ')}${said.length ? '.' : ''}`, style === 'same' ? '' : 'Bago na ang style ng drawing.', lost ? 'In-edit ulit ang buong video, kaya ulitin ang ibang ipinabago mo, gaya ng captions o musika.' : '', cannot, 'May babaguhin pa?'].filter(Boolean).join(' '), videoOf(), result?.video);
+}
 async function videoFrom(text) {
   await myTurn();
   chatting.from = chatting.room.all ? 'gen' : chatting.from;
@@ -459,7 +479,7 @@ async function videoFrom(text) {
   const problem = await makeVideo(topicOf(text) || text.trim(), text);
   if (problem) return reply(`Hindi natuloy: ${problem}`, { bad: true });
   const hint = voiceHint();
-  return reply(`Tapos na ang video! Panoorin mo muna.${hint.link ? ` ${NO_VOICE}` : ''} May babaguhin ba? Isulat lang.`, { ...videoOf(), ...hint }, result?.video);
+  return reply(`Tapos na ang video! Panoorin mo muna.${hint.link ? ` ${NO_VOICE}` : ''} May babaguhin ba? Halimbawa: "Palitan ng kalabaw ang nasa eksena 2" o "Gawing lola ang tauhan".`, { ...videoOf(), ...hint }, result?.video);
 }
 
 // The answer of the bot, in the message that said to wait. More answers become messages of their own.
@@ -501,6 +521,7 @@ async function answerChat(bot, text, file) {
   if (!file && !pictures.has(bot) && bot !== 'night') {
     const order = orderIn(text);
     if (order?.kind === 'make' && order.topic) return videoFrom(text);
+    if (await forScenes(text)) return changeScenes(text);
     const edit = /\bang video\b/i.test(text) && stepsIn(text).length; // another order after all
     if (wantsTopic && text && !edit) { wantsTopic = false; return videoFrom(text); }
     if (edit) wantsTopic = false;
@@ -936,6 +957,7 @@ async function answerAll(text) {
   const order = orderIn(text);
   if (order?.kind === 'make' || (wantsTopic && !(/\bang video\b/i.test(text) && stepsIn(text).length))) return answerChat('gen', text, null);
   wantsTopic = false;
+  if (await forScenes(text)) { chatting.from = 'gen'; return changeScenes(text); }
   const facts = [factsOf('manager'), office.plan.some((s) => !s.done) && `Waiting work: ${office.plan.filter((s) => !s.done).map((s) => nameOf(s.bot)).join(', ')}.`,
     `Newest work of the office: ${logbook.all().slice(0, 6).map((e) => `${nameOf(e.bot)}, ${when(e.at)}: ${e.text.slice(0, 90)}`).join('; ') || 'none'}`].filter(Boolean).join(' ').slice(0, 1500);
   const { replies, task, move } = await askBot({
@@ -1152,7 +1174,7 @@ async function editChosen(made) {
     showScreen(made ? 'screenShots' : 'screenPlan', problem);
   } else {
     older = null;
-    showResult({ ...next, at: Date.now(), sources: sourcesOf(project) });
+    showResult({ ...next, at: Date.now(), sources: sourcesOf(project), drawn: Boolean(made) });
     keepResult();
     note('export', `Natapos ang video: ${made ? `${made.scenes.length} AI clip` : `${chosen[0].name}${chosen.length > 1 ? ` at ${chosen.length - 1} pang clip` : ''}`}`);
     lastEdit = { text: 'Tapos na ang edit.', problem: '', fresh: true };

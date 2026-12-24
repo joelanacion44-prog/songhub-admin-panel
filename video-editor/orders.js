@@ -48,6 +48,13 @@ export function wishesIn(text) {
   };
 }
 
+// Whether a wish is about the scenes of a drawn video: what is in them, not how it is edited.
+const SCENES = /\b(eksena\w*|scenes?|tauhan|karakter|character|bida|stickman|block style|craft|papel|script|iskrip|kuwento|kwento|storya|istorya|dayalogo|linya)\b/;
+const CHANGE = /\b(palit\w*|ipalit|gawin\w*|ilagay|lagyan|dagdag\w*|magdagdag|alis\w*|tanggal\w*|bura\w*|baguhin|ibahin|ilipat|change|replace|add|remove|make)\b/;
+const PLACE_WORDS = /\b(lugar|background|bahay|kusina|paaralan|opisina|palengke|ospital|kalye|lungsod|baryo|bukid|gubat|bundok|dagat|langit|kalawakan|umuulan|bagyo|gabi|umaga|lola|lolo|magsasaka|guro|doktor)\b/;
+const EDITING = /\b(captions?|subtitles?|musika|music|tugtog|sound|zoom|transition|voice ?over|title|pamagat|hashtags?|thumbnail|volume|bilis\w*|bagal\w*)\b/;
+export function aboutScenes(text) { const t = plain(text); return CHANGE.test(t) && !EDITING.test(t) && (SCENES.test(t) || PLACE_WORDS.test(t)); }
+
 // Who does what, from the words alone: used when the AI of the Manager cannot answer.
 const WHO = [
   ['caption', /\b(captions?|subtitles?|subs?)\b/], ['music', /\b(musika|music|tugtog|kanta|bgm)\b/], ['sfx', /\b(sfx|sound ?effects?)\b/], ['broll', /\bb-?roll\b/],

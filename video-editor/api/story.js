@@ -1,20 +1,12 @@
 import { hasCloudflare } from './_cloudflare.js';
 import { ask } from './_gateway.js';
 import { denied, fail } from './_shared.js';
+import { cleanDraw, LISTS } from '../scene-words.js';
 
 const LANGUAGES = { tl: 'natural, conversational Filipino (Taglish is fine)', en: 'natural, conversational English' };
 const LENGTHS = [15, 30, 45, 60, 90];
 const text = { type: 'string' };
-// What the drawn scenes can show; stage.js draws the same lists.
-const one = (...names) => ({ type: 'string', enum: names });
-const DRAWN = {
-  show: { type: 'array', items: text },
-  place: one('home', 'kitchen', 'school', 'office', 'market', 'hospital', 'street', 'city', 'village', 'farm', 'forest', 'mountain', 'beach', 'sea', 'sky', 'space', 'plain'),
-  time: one('day', 'sunset', 'night'),
-  weather: one('clear', 'rain', 'storm', 'snow', 'rainbow'),
-  who: one('man', 'woman', 'boy', 'girl', 'grandfather', 'grandmother', 'farmer', 'cook', 'teacher', 'student', 'doctor', 'worker', 'nobody'),
-  act: one('talk', 'point', 'think', 'walk', 'hold', 'work', 'cheer', 'sad', 'surprised', 'together'),
-};
+const DRAWN = { show: { type: 'array', items: text }, ...Object.fromEntries(Object.entries(LISTS).map(([key, list]) => [key, { type: 'string', enum: Object.keys(list) }])) }; // what the drawn scenes can show
 const SCHEMA = {
   type: 'object',
   properties: {
@@ -59,7 +51,7 @@ export async function POST(request) {
   });
   if (error) return error;
   const scenes = (Array.isArray(data?.scenes) ? data.scenes : [])
-    .map(({ say, picture, motion, show, place, time, weather, who, act }) => ({ say: String(say).trim().slice(0, 300), picture: String(picture).trim().slice(0, 800), motion: String(motion).trim().slice(0, 300), draw: { show: (Array.isArray(show) ? show : []).map((e) => String(e).trim()).filter((e) => e && e.length <= 16).slice(0, 4), place, time, weather, who, act } }))
+    .map(({ say, picture, motion, show, place, time, weather, who, act }) => ({ say: String(say).trim().slice(0, 300), picture: String(picture).trim().slice(0, 800), motion: String(motion).trim().slice(0, 300), draw: cleanDraw({ show, place, time, weather, who, act }) }))
     .filter((s) => s.say && s.picture)
     .slice(0, 20);
   return scenes.length ? Response.json({ by, why, scenes, freePictures: hasCloudflare }) : fail(502, 'Hindi nakagawa ng mga eksena. Subukan ulit.');

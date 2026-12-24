@@ -43,7 +43,7 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
     layout: set.layout || (i === count - 1 && count > 1 ? 'finish' : ['side', 'arc', 'hero'][i % 3]),
     camera: /pull|out|away/i.test(motion) ? 'out' : /side|left|right|pan|orbit/i.test(motion) ? 'pan' : 'in',
     who: {
-      long: who ? who === 'babae' : scene.draw ? /woman|grandmother|girl|teacher|doctor/.test(stage.person.who) : /\b(woman|girl|mother|lady|she|her|babae|nanay|ate|lola)\b/i.test(story), child: who ? who === 'bata' : scene.draw ? /boy|girl|student/.test(stage.person.who) : /\b(child|boy|girl|kid|bata)\b/i.test(story),
+      long: who ? /babae|woman|girl|grandmother|teacher|doctor/.test(who) : scene.draw ? /woman|grandmother|girl|teacher|doctor/.test(stage.person.who) : /\b(woman|girl|mother|lady|she|her|babae|nanay|ate|lola)\b/i.test(story), child: who ? /bata|boy|girl|student/.test(who) : scene.draw ? /boy|girl|student/.test(stage.person.who) : /\b(child|boy|girl|kid|bata)\b/i.test(story),
       skin: ['#c98a5e', '#b5764a', '#dca47a'][seed % 3], hair: ['#2b2026', '#4a2f24'][seed % 2], shirt: ['#ff7352', '#5b7bd6', '#3fae7c', '#ffffff'][seed % 4],
     },
   };

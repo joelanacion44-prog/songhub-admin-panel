@@ -1,5 +1,6 @@
 import { runBot } from './_bots.js';
 import { ask, connections } from './_gateway.js';
+import { scenes } from './_scenes.js';
 import { group, photo, talk } from './_talk.js';
 import { denied, fail } from './_shared.js';
 
@@ -13,7 +14,7 @@ export async function POST(request) {
 
   const { text, to, kind, ...rest } = await request.json().catch(() => ({})) ?? {};
   if (kind === 'connections') return Response.json(connections());
-  if (['talk', 'group', 'photo'].includes(kind)) return Object.hasOwn(LANGUAGES, to) ? { talk, group, photo }[kind](request, rest, LANGUAGES[to]) : fail(400, 'Hindi tama ang wika.');
+  if (['talk', 'group', 'photo', 'scenes'].includes(kind)) return Object.hasOwn(LANGUAGES, to) ? { talk, group, photo, scenes }[kind](request, rest, LANGUAGES[to]) : fail(400, 'Hindi tama ang wika.');
   if (kind === 'bot') return Object.hasOwn(LANGUAGES, to) ? runBot(request, rest, LANGUAGES[to]) : fail(400, 'Hindi tama ang wika.');
   if (typeof text !== 'string' || !text.trim() || text.length > 12000 || !Object.hasOwn(LANGUAGES, to)) {
     return fail(400, 'Hindi tama ang ipinadalang text.');

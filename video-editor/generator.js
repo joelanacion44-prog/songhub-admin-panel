@@ -3,7 +3,10 @@ import { costOf, count, dollars, FAL_KEYS, falKey, askPicture, may, overLimit, P
 import { movingPicture } from './pan.js';
 import { loadVoice, measureSeconds } from './myvoice.js';
 import * as store from './store.js';
-import { LAYOUT_NAMES, makeToon, PLACE_NAMES, planScene, THING_NAMES } from './toon.js';
+import { ICONS } from './stage.js';
+import { keyOf, loadArt, nameOfThing, search } from './art.js';
+import { ACTS, cleanDraw, MOST_THINGS, PEOPLE, PLACES, TIMES, WEATHERS } from './scene-words.js';
+import { makeToon, planScene } from './toon.js';
 import { copyNow, lookForCopy, voicePart } from './voicecopy.js';
 import { geminiKey } from './gemini.js';
 import { choicesFor, needsGoogle, readLines, voiceReady } from './voices.js';
@@ -286,20 +289,36 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
   /* ---------- changing a scene ---------- */
 
   let editing = null;
-  const PICKS = ['sceneThing1', 'sceneThing2', 'sceneThing3'];
-  for (const [id, first, names] of [['scenePlace', 'Kusa', PLACE_NAMES], ['sceneLayout', 'Kusa', LAYOUT_NAMES], ...PICKS.map((id, i) => [id, i ? 'Wala' : 'Kusa', THING_NAMES])]) {
-    $(id).append(new Option(first, ''), ...Object.entries(names).map(([value, name]) => new Option(name, value)));
+  const PARTS = { place: ['scenePlace', PLACES], who: ['scenePerson', PEOPLE], act: ['sceneAct', ACTS], time: ['sceneTime', TIMES], weather: ['sceneWeather', WEATHERS] };
+  for (const [id, names] of Object.values(PARTS)) $(id).append(new Option('Kusa', ''), ...Object.entries(names).map(([value, name]) => new Option(name, value)));
+  let things = []; // the emoji that are chosen in the dialog
+  const thingButton = (key, words, press) => { const b = Object.assign(make('button', words), { type: 'button' }); b.addEventListener('click', press); return b; };
+  function showThings() {
+    $('sceneThings').replaceChildren(...things.map((key) => { const b = thingButton(key, `${key} ${nameOfThing(key)} ×`, () => { things = things.filter((k) => k !== key); showThings(); }); b.setAttribute('aria-label', `Alisin: ${nameOfThing(key)}`); return b; }));
+    $('sceneFound').replaceChildren(...search($('sceneFind').value).filter(([key]) => !things.includes(key)).map(([key, name]) => thingButton(key, `${key} ${name}`, () => { things = [...things.slice(0, MOST_THINGS - 1), key]; $('sceneFind').value = ''; showThings(); })));
   }
+  $('sceneFind').addEventListener('input', showThings);
+  $('sceneFind').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('sceneFound').querySelector('button')?.click(); } });
+  // How a scene is drawn now, also one of an older version.
+  const OLD_PLACE = { room: 'home', field: 'farm', sea: 'beach', night: 'city' };
+  const drawOf = (scene) => cleanDraw({ ...scene.draw, ...(scene.set?.place && { place: OLD_PLACE[scene.set.place] || scene.set.place, ...(scene.set.place === 'night' && { time: 'night' }) }), ...(scene.set?.things?.length && { show: scene.set.things.map((n) => ICONS[n] || n) }), ...(scene.set?.layout && { act: { side: 'point', arc: 'think', finish: 'cheer' }[scene.set.layout] || '' }) });
+  const readDraw = () => cleanDraw({ show: things, ...Object.fromEntries(Object.entries(PARTS).map(([key, [id]]) => [key, $(id).value])) }, true);
+  let was = null; // what the dialog said when it opened
   function openScene(scene) {
     editing = scene;
     const i = gen.scenes.indexOf(scene); // -1: a new one
     $('sceneTitle').textContent = i < 0 ? 'Bagong eksena' : `Eksena ${i + 1}`;
     $('sceneSay').value = scene.say;
     $('scenePicture').value = scene.picture;
-    $('scenePlace').value = scene.set?.place || '';
-    $('sceneLayout').value = scene.set?.layout || '';
-    PICKS.forEach((id, i) => { $(id).value = scene.set?.things?.[i] || ''; });
-    $('sceneWho').value = gen.who || '';
+    const drawn = drawOf(scene);
+    for (const [key, [id]] of Object.entries(PARTS)) $(id).value = drawn[key];
+    things = drawn.show.map((e) => keyOf(e) || e);
+    $('sceneFind').value = '';
+    showThings();
+    loadArt().then(() => { things = [...new Set(things.map((e) => keyOf(e)).filter(Boolean))]; was = readDraw(); showThings(); });
+    was = readDraw();
+    $('sceneAll').checked = false;
+    $('sceneAllPart').hidden = !local();
     $('sceneStyle').value = gen.style || '';
     $('sceneToon').hidden = !local();
     $('sceneOrder').hidden = local();
@@ -327,20 +346,23 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     if (PLUGINS[gen.plugin].direct ? !picture : !say && !picture) return status('Isulat muna ang eksena.', true);
     if (say !== scene.say && scene.audio && !confirm('Mabubura ang boses ng eksenang ito dahil nagbago ang sasabihin. Ituloy?')) return undefined;
     if (say !== scene.say) Object.assign(scene, { audio: null, voiceSeconds: 0 });
-    const set = { place: $('scenePlace').value, layout: $('sceneLayout').value, things: PICKS.map((id) => $(id).value).filter(Boolean) };
-    const who = $('sceneWho').value;
+    const draw = readDraw();
     const style = $('sceneStyle').value;
-    const looks = JSON.stringify([say, picture, set]) !== JSON.stringify([scene.say, scene.picture, scene.set || { place: '', layout: '', things: [] }]);
-    if (who !== (gen.who || '') || style !== (gen.style || '')) redraw(gen.scenes);
-    else if (looks) redraw([scene]);
+    const drawn = JSON.stringify(draw) !== JSON.stringify(was);
+    const all = $('sceneAll').checked && draw.who;
+    if (style !== (gen.style || '') || all) redraw(gen.scenes);
+    else if (drawn || say !== scene.say || picture !== scene.picture) redraw([scene]);
     if (paid() === 'image' && (picture !== scene.picture || $('sceneAgain').checked)) { // a new picture, for this scene alone, and only after a press
       Object.assign(scene, { still: null, like: null });
       running = false;
       working('');
     }
-    if (picture !== scene.picture) scene.draw = null; // the things of the old picture
-    Object.assign(scene, { say, picture, set, error: '' });
-    Object.assign(gen, { who, style });
+    if (drawn) Object.assign(scene, { draw, set: {} });
+    else if (picture !== scene.picture) scene.draw = null; // the things of the old picture
+    Object.assign(scene, { say, picture, error: '' });
+    if (drawn || all) gen.who = ''; // now every scene has its own person
+    if (all) for (const s of gen.scenes) Object.assign(s, { draw: { ...drawOf(s), who: draw.who, own: true }, set: {} });
+    gen.style = style;
     if (!gen.scenes.includes(scene)) { redraw(gen.scenes.slice(-1)); gen.scenes.push(scene); }
     if ($('sceneAgain').checked) Object.assign(scene, { video: null, job: null });
     $('sceneDialog').close();
@@ -740,8 +762,33 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     const problem = await complete();
     return { problem, voice };
   }
+  // Changes from the chat: [{ change, number, say, draw }] by the numbers of now. Only what changed is drawn and read again; then the video is edited anew.
+  async function revise(changes, style) {
+    const old = [...gen.scenes];
+    const next = old.map((s) => [s]);
+    const front = [];
+    for (const c of changes) {
+      const scene = old[c.number - 1];
+      if (c.change === 'remove') { next[c.number - 1] = next[c.number - 1].filter((s) => s !== scene); continue; }
+      if (c.change === 'add') { (next[c.number - 1] || front).push({ say: c.say, picture: c.say, motion: 'slow push in', draw: c.draw, set: {} }); continue; }
+      if (c.say && c.say !== scene.say) Object.assign(scene, { say: c.say, audio: null, voiceSeconds: 0 });
+      Object.assign(scene, { draw: c.draw, set: {} });
+      redraw([scene]);
+    }
+    const all = [...front, ...next.flat()].slice(0, 20);
+    if (!all.length) throw new Error('Hindi puwedeng mawala ang lahat ng eksena.');
+    if (old.at(-1) !== all.at(-1)) redraw([old.at(-1)]);
+    if (changes.some((c) => c.change === 'edit')) gen.who = '';
+    if (style !== 'same' && (style === 'flat' ? '' : style) !== (gen.style || '')) { gen.style = style === 'flat' ? '' : style; redraw(all); }
+    Object.assign(gen, { scenes: all, done: false, auto: false, open: false });
+    await save();
+    return complete();
+  }
   return {
     begin,
+    revise,
+    // The scenes for the chat, when they are drawn here and so can be changed without costs.
+    scenes: () => (gen && local() ? gen.scenes.map((s) => ({ say: s.say, draw: { ...drawOf(s), ...(gen.who && { who: { lalaki: 'man', babae: 'woman', bata: 'boy' }[gen.who] || gen.who }) } })) : []),
     complete,
     busy: () => running,
     halt() { if (running) { running = false; working(''); render(); } },
