@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="flow.css">
   <link rel="stylesheet" href="link-style.css">
   <link rel="stylesheet" href="live-ai.css">
+  <link rel="stylesheet" href="live-scenes.css">
 </head>
 <body class="live">
   <header>
@@ -107,6 +108,7 @@
         <button id="toEdit" type="button" role="tab" hidden>Ayos</button>
         <button id="toOrder" type="button" role="tab" hidden>AI bot</button>
         <button id="toSmart" type="button" role="tab" hidden>Direktor</button>
+        <button id="toScenes" type="button" role="tab" hidden>Eksena</button>
         <button id="toRevise" type="button" role="tab" hidden>Revise</button>
         <button id="toKit" type="button" role="tab" hidden>Gamit</button>
         <button id="toFlow" type="button" role="tab" hidden>Nodes</button>
@@ -229,6 +231,55 @@
             <div class="actions"><button type="button" value="15">15 segundo</button><button type="button" value="30">30 segundo</button><button type="button" value="60">60 segundo</button></div>
           </div>
           <button id="smartBack" type="button" hidden>Ibalik ang dati</button>
+        </section>
+        <section id="scenes" data-in="scenes" hidden aria-labelledby="scenesTitle">
+          <div class="scenes-look"><label>Istilo ng eksena <select id="sceneStyle"><option value="piksel">3D piksel</option><option value="bloke">3D bloke</option><option value="komiks">Komiks na kuwento</option><option value="cine">Cinematic 2.5D</option><option value="stick">Stickman v3</option><option value="craft">Cinematic craft</option><option value="">Flat 2D</option></select></label><button id="scenesBack" type="button" hidden>Ibalik ang dati</button></div>
+          <form id="sceneForm" class="smart-card">
+            <h3 id="scenesTitle">Gumawa ng 3D na eksena</h3>
+            <div class="scene-make">
+              <canvas id="scenePicture" width="270" height="480" role="img" aria-label="Preview ng eksena"></canvas>
+              <div class="scene-fields">
+                <label>Ano ang nangyayari <textarea id="sceneSay" rows="3" maxlength="300" placeholder="Hal. Tumakbo ang mga kalabaw sa bukid"></textarea></label>
+                <button id="sceneHear" type="button">Kunin ang sinasabi sa linya</button>
+                <div class="scene-picks">
+                  <label>Lugar <select id="scenePlace"><option value="">Ayon sa kuwento</option></select></label>
+                  <label>Oras <select id="sceneTime"><option value="">Ayon sa kuwento</option></select></label>
+                  <label>Tauhan <select id="sceneWho"><option value="">Ayon sa kuwento</option></select></label>
+                  <label>Kilos <select id="sceneAct"><option value="">Ayon sa kuwento</option></select></label>
+                  <label>Saan ilalagay <select id="sceneWay"></select></label>
+                  <label>Haba <select id="sceneLong"><option value="">Ayon sa salita</option><option value="3">3 segundo</option><option value="5">5 segundo</option><option value="8">8 segundo</option><option value="12">12 segundo</option></select></label>
+                </div>
+                <button class="primary" type="submit">Ilagay sa video</button>
+              </div>
+            </div>
+          </form>
+          <div id="autoScenes" class="smart-card">
+            <h3>Kusang 3D B-roll</h3>
+            <p>Babasahin ang captions at lalagyan ng 3D na eksena ang mga bahaging may hayop, gamit, lugar o halaga. Tuloy ang boses mo sa ilalim. Hindi gumagamit ng libreng AI.</p>
+            <div class="scene-picks">
+              <label>Gaano karami <select id="autoMany"><option value="0.25">Kaunti</option><option value="0.45" selected>Katamtaman</option><option value="0.7">Marami</option><option value="1">Buong video, gawing 3D na kuwento</option></select></label>
+              <label>Saan ilalagay <select id="autoWay"></select></label>
+            </div>
+            <button id="autoFind" class="primary" type="button">Maghanap ng bahagi</button>
+            <ol id="autoList"></ol>
+            <button id="autoGo" class="primary" type="button" hidden></button>
+          </div>
+          <form id="hostForm" class="smart-card">
+            <h3>3D na tagapagsalita</h3>
+            <p>Isang 3D na tauhan sa sulok na bumubuka ang bibig kapag may nagsasalita sa video. Kailangan ng captions.</p>
+            <div class="scene-picks">
+              <label>Tauhan <select id="hostWho"></select></label>
+              <label>Likuran <select id="hostPlace"></select></label>
+              <label>Puwesto <select id="hostSpot"><option value="82,17">Itaas, kanan</option><option value="18,17">Itaas, kaliwa</option><option value="82,86">Ibaba, kanan</option><option value="18,86">Ibaba, kaliwa</option></select></label>
+              <label>Laki <select id="hostSize"><option value="26">Maliit</option><option value="34" selected>Katamtaman</option><option value="46">Malaki</option></select></label>
+            </div>
+            <button class="primary" type="submit">Ilagay ang tagapagsalita</button>
+          </form>
+          <div id="madeScenes" class="smart-card" hidden>
+            <h3 id="madeTitle">Mga eksena sa video</h3>
+            <ul id="madeList"></ul>
+            <div class="actions"><button id="madeStyle" type="button">Palitan ang istilo ng lahat</button><button id="madeOff" type="button">Alisin lahat</button></div>
+          </div>
         </section>
         <section id="reviseBox" data-in="revise" hidden aria-labelledby="reviseTitle">
           <h3 id="reviseTitle">Revise video</h3>

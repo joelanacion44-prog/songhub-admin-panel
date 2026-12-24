@@ -49,6 +49,7 @@ import { dressNew, openNew, takeNew } from './new-project.js';
 import { openRvs } from './rvs.js';
 import { obey as doOrder } from './flow-run.js';
 import { createSmart } from './live-ai.js';
+import { createScenes } from './live-scenes.js';
 import { createRevise } from './live-revise.js';
 import { createLinkStyle } from './link-style.js';
 import { fitting } from './style-fit.js';
@@ -707,7 +708,7 @@ async function letThemWork() {
   yours();
   return problem;
 }
-const AFTER = ['cutLeft', 'cutRight', 'rvs', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'smart', 'toSmart', 'reviseBox', 'toRevise', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'flow', 'toFlow', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
+const AFTER = ['cutLeft', 'cutRight', 'rvs', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'smart', 'toSmart', 'scenes', 'toScenes', 'reviseBox', 'toRevise', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'flow', 'toFlow', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
 function yours() { // the project is in the hands of the owner
   running = null;
   ed.live = true;
@@ -1362,6 +1363,10 @@ createRevise({
 createSmart({
   editor: () => ed, clock, work: busily, tell: say, snapshot, signal: () => running, bare, ready: () => passwordReady(), ask: askEyes,
   more: () => ({ desk, study, render: bare, tell: say }), changed: () => { showLog(); renderTimeline(); },
+});
+createScenes({
+  editor: () => ed, clock, work: (text, job) => busily(text, async () => { $('stop').hidden = false; try { await job(); } finally { $('stop').hidden = true; } }), tell: say, snapshot, signal: () => running, changed: () => { showLog(); renderTimeline(); },
+  put: (src, time) => placeMedia(ed, src, 'clips', time),
 });
 const styles = createStyles({
   link: linkTools,

@@ -1,0 +1,15 @@
+/* The tab of the drawn scenes in the Live editor. */
+#toScenes { --i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.800l8 4.400v9.600l-8 4.400-8-4.400V7.200zM4 7.200l8 4.600 8-4.600M12 11.800v9.400'/%3E%3C/svg%3E"); }
+#scenes:not([hidden]) { display:grid; gap:14px; max-width:860px; } #scenes.away { display:none; }
+.scenes-look { display:flex; gap:12px; align-items:end; justify-content:space-between; } .scenes-look label { flex:0 1 300px; margin:0; }
+.scene-make { display:grid; grid-template-columns:minmax(120px,210px) minmax(0,1fr); gap:18px; align-items:start; margin-top:14px; }
+#scenePicture { display:block; width:100%; height:auto; border-radius:14px; background:var(--deep); }
+.scene-fields { display:grid; gap:12px; min-width:0; } .scene-fields > label, .scene-picks label { margin:0; } #sceneSay { width:100%; resize:vertical; min-height:84px; }
+.scene-picks { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:0 0 4px; } .scene-picks select, .scenes-look select { width:100%; min-width:0; }
+#autoScenes .scene-picks, #hostForm .scene-picks { margin:14px 0; }
+#autoList { display:grid; gap:8px; margin:14px 0; padding:0; list-style:none; } #autoList:empty { display:none; }
+#autoList li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; padding:8px 10px; border-radius:12px; background:var(--deep); }
+.live #autoList label { display:grid; grid-template-columns:24px 45px minmax(0,1fr); gap:12px; align-items:center; margin:0; cursor:pointer; } #autoList input { width:22px; height:22px; margin:0; } #autoList canvas { grid-column:2; width:45px; height:60px; border-radius:7px; background:var(--lift); } #autoList label > span { grid-column:3; min-width:0; }
+#autoList strong { display:-webkit-box; overflow:hidden; font-size:15px; font-weight:650; color:var(--text); -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; } #autoList small { font-size:13px; }
+#madeList { display:grid; gap:6px; margin:10px 0 14px; padding:0; list-style:none; } #madeList li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; } #madeList li button:first-child { overflow:hidden; text-align:left; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width:600px) { .scene-make { grid-template-columns:104px minmax(0,1fr); gap:12px; } .scene-picks { grid-template-columns:repeat(2,minmax(0,1fr)); } .scene-make .scene-picks { grid-column:1/-1; } .scene-fields { display:contents; } .scene-fields > label { grid-column:2; } .scene-fields > button, .scene-fields > .scene-picks { grid-column:1/-1; } }

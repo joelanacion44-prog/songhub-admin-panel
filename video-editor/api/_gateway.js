@@ -1,6 +1,7 @@
 // One connection for Claude, pictures, videos and voices: Vercel AI Gateway.
 // On Vercel the token arrives with every request, so no extra key has to be saved.
 import Anthropic from '@anthropic-ai/sdk';
+import { mended } from './_mend.js';
 import { createGateway } from 'ai';
 import { fail, groq } from './_shared.js';
 
@@ -88,7 +89,7 @@ export const POSTS = 'openai/gpt-oss-20b';
 async function askGroq({ system, user, messages, schema, temperature = 0.7, limit = 4000, think = 'low', model = 'openai/gpt-oss-120b' }) {
   // The model now and then returns an empty or broken answer; asking again normally works.
   for (let attempt = 1; ; attempt++) {
-    const { ok, error } = await groq('chat/completions', {
+    const { ok, error, broken } = await groq('chat/completions', {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         model,
@@ -99,6 +100,8 @@ async function askGroq({ system, user, messages, schema, temperature = 0.7, limi
         ...(schema && { response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema } } }),
       }),
     });
+    const saved = schema && broken ? mended(schema, broken) : undefined;
+    if (saved) return { data: saved };
     if (error && (error.status !== 502 || attempt === 3)) return { error };
     try {
       if (ok) {

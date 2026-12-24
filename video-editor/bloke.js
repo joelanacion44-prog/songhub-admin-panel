@@ -84,7 +84,7 @@ function build(plan) {
   const herd = [];
   if (animal && (animal.many || animal.kind === 'fish') && !inside) for (let i = 0; i < (animal.many ? 15 : 5); i++) { const b = beast(animal.kind, i); const [x, z] = spotOf(i, seed % 11); b.position.set(x, animal.kind === 'fish' && plan.at === 'sea' ? 1 + chance(i) * 4 : 0, z); b.rotation.y = chance(i * 11) * 6.3; b.scale.setScalar(animal.kind === 'emu' ? 1 : 1.25); b.userData.home = [x, z, b.rotation.y]; scene.add(b); herd.push(b); }
   const runs = /\b(tak(bo|as)\w*|tumakbo|tumatakbo|nagtakbuhan|kumalat|sumugod|hinabol|habulan|run\w*|scatter\w*|charge\w*|chase\w*|outrun)\b/i.test(say);
-  const many = MANY.test(say) ? 9 : herd.length ? 0 : army ? 5 : CROWDED.has(plan.at) && !other ? 5 : 0;
+  const many = plan.host ? 0 : MANY.test(say) ? 9 : herd.length ? 0 : army ? 5 : CROWDED.has(plan.at) && !other ? 5 : 0;
   for (let i = 0; i < many; i++) {
     const p = extra(i + (seed % 5), feel === 'plain' || feel === 'doubt' ? (i % 3 ? 'plain' : 'happy') : feel);
     const row = Math.floor(i / 5);
@@ -99,7 +99,8 @@ function build(plan) {
   const amount = amountIn(say);
   const items = plan.items?.filter((k) => plan.show.length || !/[⭐❤💡🌟]/u.test(k)) || []; // these are guesses for a line without a thing
   let name = animal ? `beast:${animal.kind}` : propFor(say, items);
-  if (amount && !herd.length && (!name || !['phone', 'jeep', 'trike', 'fridge', 'store', 'hut', 'house', 'car', 'truck'].includes(name) || /\b(gcash|cellphone|phone|app|online|balanse|panalo|nanalo|jackpot)\b/i.test(say))) name = /\b(gcash|cellphone|phone|app|online|bangko|bank|load|balanse|panalo|nanalo|jackpot|milyon)\b/i.test(say) ? 'phone' : 'paper';
+  if (plan.host) name = '';
+  if (amount && !plan.host && !herd.length && (!name || !['phone', 'jeep', 'trike', 'fridge', 'store', 'hut', 'house', 'car', 'truck'].includes(name) || /\b(gcash|cellphone|phone|app|online|balanse|panalo|nanalo|jackpot)\b/i.test(say))) name = /\b(gcash|cellphone|phone|app|online|bangko|bank|load|balanse|panalo|nanalo|jackpot|milyon)\b/i.test(say) ? 'phone' : 'paper';
   const make = () => makeProp(name, { amount, gold: feel === 'happy' || /milyon|jackpot|panalo|nanalo/i.test(say), key: items[0] });
   let beside = null; let close = null;
   if (name) {
@@ -218,4 +219,26 @@ export function drawBloke(ctx, w, h, t, part, plan) {
     pace.spent += performance.now() - began; if (pace.seen === 8) pace.slow = pace.spent / 6 > 55;
   }
   if (!pixel) ctx.drawImage(lightOf(w, h, side, plan.time === 'night'), 0, 0);
+}
+
+// Somebody who tells the whole video from a corner. plan.host.talks(t): whether there is speech at that moment.
+export function drawHost(ctx, w, h, t, plan) {
+  if (!T || broken) { ctx.fillStyle = '#6f86d6'; ctx.fillRect(0, 0, w, h); return; }
+  const world = worldOf(plan);
+  const { scene, hero, clouds } = world;
+  const talks = plan.host.talks(t);
+  // While they speak the hands join in now and then; in a pause they listen.
+  const turn = Math.floor(t / 2.6) % 5;
+  hero.userData.move(t, talks ? ['talk', 'point', 'talk', 'think', 'talk'][turn] : '', talks);
+  if (clouds) clouds.position.x = t * 0.5;
+  const cam = (world.cam ??= new T.PerspectiveCamera(34, 1, 0.1, 200));
+  cam.aspect = w / h; cam.updateProjectionMatrix();
+  const drop = world.tall;
+  cam.position.set(sin(t * 0.35) * 0.45, 2.62 - drop, 4.7 + sin(t * 0.5) * 0.12);
+  cam.lookAt(0, 2.42 - drop, 0);
+  const gl = renderer(w, h);
+  inkMat().uniforms.wide.value = world.pixel ? 0.7 : 1.1;
+  gl.shadowMap.needsUpdate = true;
+  gl.render(scene, cam);
+  ctx.drawImage(gl.domElement, 0, 0, w, h);
 }

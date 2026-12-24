@@ -1,6 +1,6 @@
 // The panels of the live editor, one at a time: a tab for each kind of work, and one for the part that is chosen.
 const $ = (id) => document.getElementById(id);
-const TABS = { toMedia: 'media', toEdit: 'edit', toOrder: 'order', toSmart: 'smart', toRevise: 'revise', toKit: 'kit', toFlow: 'flow', toStyles: 'styles', toReader: 'text', toClean: 'clean', toNarrator: 'sound', toExport: 'export', toLog: 'log' };
+const TABS = { toMedia: 'media', toEdit: 'edit', toOrder: 'order', toSmart: 'smart', toScenes: 'scenes', toRevise: 'revise', toKit: 'kit', toFlow: 'flow', toStyles: 'styles', toReader: 'text', toClean: 'clean', toNarrator: 'sound', toExport: 'export', toLog: 'log' };
 const phone = matchMedia('(max-width:859px)');
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 

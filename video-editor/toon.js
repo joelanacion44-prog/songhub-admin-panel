@@ -1,5 +1,5 @@
 // Animated 2D scenes made on this device: no key, no queue, no cost. The words of a scene choose the place, the person and the things.
-import { drawBloke, readyBloke } from './bloke.js';
+import { drawBloke, drawHost, readyBloke } from './bloke.js';
 import { drawBlocks } from './block.js';
 import { drawCine } from './cine.js';
 import { drawCraft } from './craft.js';
@@ -11,7 +11,7 @@ import { drawStage, PLACES as STAGES, planStage, prepare, toOld } from './stage.
 import { clamp } from './things.js';
 
 const FPS = 30;
-export const SIZES = { '9:16': [720, 1280], '16:9': [1280, 720], '1:1': [960, 960] };
+export const SIZES = { maliit: [480, 480], '9:16': [720, 1280], '16:9': [1280, 720], '1:1': [960, 960] };
 
 // First match first: [words, thing]
 const WORDS = [
@@ -66,6 +66,7 @@ export async function readyScene(plan) {
 }
 // The picture of a scene at time t, of so many seconds.
 export function drawToon(ctx, w, h, t, seconds, plan) {
+  if (plan.host) { drawHost(ctx, w, h, t, plan); return; }
   if (STYLES[plan.style]) STYLES[plan.style](ctx, w, h, t, clamp(t / seconds), ['cine', 'komiks', 'bloke', 'piksel'].includes(plan.style) ? plan : { ...plan, person: plan.who, colors: plan.paper }); else drawStage(ctx, w, h, t, seconds, plan);
 }
 

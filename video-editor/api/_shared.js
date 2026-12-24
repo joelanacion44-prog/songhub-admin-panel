@@ -138,7 +138,10 @@ export async function groq(path, init, tried = []) {
     const wait = [hours && `${hours} oras`, minutes && `${Number(minutes) + 1} minuto`].filter(Boolean).join(' at ') || 'ilang minuto';
     return { error: fail(503, `Ubos na ang libreng AI ngayong araw. Subukan ulit pagkalipas ng ${wait}.`) };
   }
+  let broken = '';
+  if (upstream.status === 400) try { broken = JSON.parse(detail).error.failed_generation || ''; } catch { /* another kind of refusal */ }
   return {
+    broken, // what the AI wrote when only its form was wrong
     error: upstream.status === 429
       ? fail(429, 'Naabot ang limit ng Groq. Maghintay ng isang minuto at subukan ulit.')
       : fail(502, `Nagka-error ang Groq (${upstream.status}).`),

@@ -49,6 +49,8 @@ export function shotsOf({ say = '', n = 0, items = [], act = 'talk' }, seconds) 
   const shows = items.length > 0 || amountIn(say);
   const strong = ['surprised', 'sad', 'cheer', 'think'].includes(act);
   const order = n % 3 === 0 ? ['wide', 'mid', 'insert', 'face'] : n % 3 === 1 ? ['mid', 'insert', 'face', 'wide'] : ['insert', 'mid', 'face', 'mid'];
+  const few = order.slice(0, cuts.length);
+  if (shows && cuts.length < 3 && !few.includes('insert')) order[0] = 'insert'; // a short scene must show what it is about
   if (strong && cuts.length > 1) order.splice(cuts.length - 1, order.length, 'face');
   let last = '';
   return cuts.map((from, i) => {
