@@ -3,6 +3,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { fileURLToPath } from 'node:url';
 import { createGzip } from 'node:zlib';
 import { denied, fail } from './_shared.js';
 
@@ -35,7 +36,7 @@ export async function source(request) {
   if (request.headers.has('x-editor-password') || !request.headers.has('authorization')) return new Response(null, { status: 405, headers: { allow: 'POST' } });
   const refusal = await denied(request, { worker: true, sure: true });
   if (refusal) return refusal;
-  const root = process.cwd();
+  const root = fileURLToPath(new URL('..', import.meta.url)); // on Vercel the pages lie in a folder below the working directory
   const names = await list(root).catch((error) => { console.error('Source', error.message); return []; });
   if (!names.includes('auto/worker.mjs') || !names.includes('dev.mjs') || !names.includes('package-lock.json')) return fail(500, 'Kulang ang code sa server.');
   return new Response(Readable.toWeb(Readable.from(tar(root, names)).pipe(createGzip({ level: 6 }))), { headers: { 'content-type': 'application/gzip', 'cache-control': 'no-store' } });
