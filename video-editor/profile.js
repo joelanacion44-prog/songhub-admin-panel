@@ -1,7 +1,7 @@
 // The profile of the owner: who may open the site, and the ways to sign in.
 import { OWNER, remember } from './owner.js';
 import './crew.js';
-import { canFace, deviceName, faceAdd, faceIn, sendNew, SENT, whereAmI } from './account.js';
+import { agreeFirst, canFace, deviceName, faceAdd, faceIn, sendNew, SENT, whereAmI } from './account.js';
 import { askBox } from './publish.js';
 
 const $ = (id) => document.getElementById(id);
@@ -51,8 +51,9 @@ const byFace = async () => { await welcome((await faceIn($('stay').checked)).unt
 on('inFace', 'inNote', byFace);
 for (const [id, way] of [['inGoogle', 'google'], ['inFacebook', 'facebook']]) on(id, 'inNote', async () => { location.href = (await askBox({ action: 'ownerGo', way, remember: $('stay').checked })).url; });
 $('idSee').addEventListener('change', () => { $('idPassword').type = $('idSee').checked ? 'text' : 'password'; });
-on('idForm', 'inNote', async () => {
-  const got = await askBox({ action: 'ownerLogin', id: $('idName').value, password: $('idPassword').value, code: $('idCode').value.trim(), remember: $('stay').checked, device: await deviceName() });
+async function enter(agree = false) {
+  const got = await askBox({ action: 'ownerLogin', id: $('idName').value, password: $('idPassword').value, code: $('idCode').value.trim(), remember: $('stay').checked, device: await deviceName(), agree });
+  if (got.needs === 'agree') { if (await agreeFirst(got.name)) await enter(true); else tell('inNote', 'Hindi ka pumasok. Puwede kang bumalik kapag handa ka na.'); return; }
   if (got.needs === 'face') { tell('inNote', 'Tama ang password. Ipakita naman ang mukha o daliri mo.'); await byFace(); return; }
   if (got.needs) {
     $('idSecond').hidden = false;
@@ -62,7 +63,8 @@ on('idForm', 'inNote', async () => {
   }
   $('idPassword').value = $('idCode').value = '';
   await welcome(got.until);
-});
+}
+on('idForm', 'inNote', () => enter());
 /* ---------- a new account ---------- */
 
 function side(create) {
@@ -85,12 +87,13 @@ function showMe(me) {
   const line = (title, more, act) => { const li = make('li'); const words = make('span'); words.append(make('strong', title), make('small', more)); li.append(words, ...(act ? [act] : [])); return li; };
   $('faceKeys').replaceChildren(...me.keys.map((k) => { const off = Object.assign(make('button', 'Alisin'), { type: 'button' }); off.setAttribute('aria-label', `Alisin ang ${k.name}`); off.addEventListener('click', async () => { try { showMe((await askBox({ action: 'personKeyDrop', id: k.id })).me); } catch (error) { tell('faceNote', error.message, true); } }); return line(k.name, `Mula ${new Date(k.at).toLocaleDateString('fil-PH', { dateStyle: 'medium' })}`, off); }));
   $('dataList').replaceChildren(...me.devices.map((d) => line(d.model || d.who, [d.city || 'Hindi matukoy ang lungsod', new Date(d.at).toLocaleString('fil-PH', { dateStyle: 'medium', timeStyle: 'short' }), d.gps && 'may GPS'].filter(Boolean).join(', '))));
-  $('placeOn').checked = me.devices.some((d) => d.gps);
+  $('placeOn').checked = me.place; if (!me.place) localStorage.removeItem('editor-share-place');
 }
 on('faceAdd', 'faceNote', async () => { showMe((await faceAdd()).me); tell('faceNote', 'Naka-save na. Sa susunod, mukha o daliri na lang ang kailangan.'); });
 const flip = (id, note, work) => $(id).addEventListener('change', async () => { const box = $(id); const want = box.checked; box.disabled = true; tell(note, 'Sandali…'); try { showMe((await work(want)).me); tell(note, 'Na-save.'); } catch (error) { box.checked = !want; tell(note, error.message, true); } box.disabled = false; });
 flip('faceOnly', 'faceNote', (want) => askBox({ action: 'personFace', on: want }));
-flip('placeOn', 'dataNote', async (want) => askBox({ action: 'personPlace', on: want, device: await deviceName(), ...(want && { gps: await whereAmI() }) }));
+flip('placeOn', 'dataNote', async (want) => askBox({ action: 'personPlace', on: want, device: await deviceName(), ...(want && { gps: await whereAmI() }) }).then((got) => { if (want) localStorage.setItem('editor-share-place', '1'); else localStorage.removeItem('editor-share-place'); return got; }));
+on('passForm', 'passNote', async () => { await askBox({ action: 'personNewPass', old: $('passOld').value, password: $('passNew').value }); $('passForm').reset(); tell('passNote', 'Napalitan na. Na-sign out ang ibang device mo.'); });
 on('leaveGo', 'dataNote', async () => { if (!confirm('Buburahin ang account mo at ang lahat ng tala tungkol dito. Hindi na ito maibabalik. Ituloy?')) return; await askBox({ action: 'personLeave' }); leave(); });
 
 on('login', 'inNote', async () => {

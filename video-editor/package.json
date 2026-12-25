@@ -12,6 +12,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",
     "@vercel/blob": "^3.0.1",
+    "@vercel/functions": "^4.0.8",
     "ai": "^7.1.17"
   }
 }

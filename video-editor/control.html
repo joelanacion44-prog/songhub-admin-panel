@@ -46,21 +46,18 @@
     <div id="ownerInside" hidden>
       <section class="control-top">
         <div class="control-say"><h2>Mga user at device</h2><p>Ikaw lang ang nakakakita nito. Alam ng mga user kung ano ang itinatala, dahil sinabi ito bago sila gumawa ng account.</p></div>
-        <dl class="stats"><div><dt>Pinayagan</dt><dd id="statUsers">0</dd></div><div><dt>Naghihintay</dt><dd id="statWait">0</dd></div><div><dt>Mga device</dt><dd id="statDevices">0</dd></div><div><dt>Maling password</dt><dd id="statWrong">0</dd></div></dl>
+        <dl class="stats"><div><dt>Pinayagan</dt><dd id="statUsers">0</dd></div><div><dt>Online ngayon</dt><dd id="statNow">0</dd></div><div><dt>Naghihintay</dt><dd id="statWait">0</dd></div><div><dt>Mga device</dt><dd id="statDevices">0</dd></div><div><dt>Maling password</dt><dd id="statWrong">0</dd></div></dl>
       </section>
       <div class="control-grid">
         <section class="map3d" aria-labelledby="mapTitle">
           <div class="map-head"><h2 id="mapTitle">3D na mapa</h2><div id="mapFilter" role="group" aria-label="Ipakita sa mapa"><button type="button" data-kind="" aria-pressed="true">Lahat</button><button type="button" data-kind="user" aria-pressed="false">Mga user</button><button type="button" data-kind="open" aria-pressed="false">Bisita</button><button type="button" data-kind="wrong" aria-pressed="false">Maling password</button></div></div>
-          <div id="globe">
-            <div id="mapViews" class="map-views"><button type="button" data-view="world" aria-pressed="true">Mundo</button><button type="button" data-view="ph" aria-pressed="false">Pilipinas</button><button type="button" data-view="in" aria-label="Lumapit">+</button><button type="button" data-view="out" aria-label="Lumayo">−</button></div>
-            <div id="spot" class="spot" role="status" hidden><button id="spotClose" type="button" aria-label="Isara">×</button><h3 id="spotTitle"></h3><ul id="spotList"></ul><div id="spotLink"></div></div>
-          </div>
+          <div id="globe" class="globe-box"></div>
           <p id="mapSay"></p>
-          <ul class="map3d-key"><li class="user">User</li><li class="gps">User na may GPS</li><li class="open">Bisita</li><li class="wrong">Maling password</li></ul>
+          <ul class="map3d-key"><li class="live">Online ngayon</li><li class="user">User</li><li class="gps">User na may GPS</li><li class="open">Bisita</li><li class="wrong">Maling password</li></ul>
           <details><summary>Gaano katumpak ito?</summary><p>Galing sa internet address ang lungsod, kaya puwedeng mali kapag mobile data o VPN ang gamit. Eksakto lang ang may GPS, at lumalabas lang iyon kapag pinayagan ng user. Nabubura ang tala pagkalipas ng 30 araw.</p></details>
         </section>
         <section class="users" aria-labelledby="usersTitle">
-          <div class="map-head"><h2 id="usersTitle">Mga account</h2><button id="controlFresh" type="button">I-refresh</button></div>
+          <div class="map-head"><h2 id="usersTitle">Mga account</h2><div class="actions"><a class="button primary" href="./#account">Magdagdag ng user</a><button id="controlFresh" type="button">I-refresh</button></div></div>
           <input id="userFind" type="search" autocomplete="off" placeholder="Hanapin: pangalan, lungsod o device" aria-label="Maghanap ng user">
           <p id="controlNote" role="status"></p>
           <ul id="userList"></ul>
@@ -72,6 +69,7 @@
         </section>
       </div>
     </div>
+    <dialog id="newBox" aria-labelledby="newBoxTitle"><h2 id="newBoxTitle">Bagong password</h2><p>Ipadala ito sa user. Hindi na ulit maipapakita.</p><pre id="newWords" translate="no"></pre><form method="dialog" class="actions"><button id="newCopy" class="primary" type="button">Kopyahin</button><button>Isara</button></form></dialog>
   </main>
   <script type="module" src="owner.js"></script>
   <script type="module" src="control.js"></script>

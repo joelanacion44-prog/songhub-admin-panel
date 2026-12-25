@@ -4,7 +4,7 @@ import * as THREE from './vendor/three.js';
 import { PHILIPPINES, WORLD } from './worldmap.js';
 
 const rad = Math.PI / 180;
-export const TONES = { user: '#4fe09c', gps: '#ffd968', open: '#58b0ff', in: '#a094ff', wrong: '#ff7566' };
+export const TONES = { live: '#2dff9a', user: '#4fe09c', gps: '#ffd968', open: '#58b0ff', in: '#a094ff', wrong: '#ff7566' };
 const onGlobe = (lat, lon, r = 1) => new THREE.Vector3(r * Math.cos(lat * rad) * Math.sin(lon * rad), r * Math.sin(lat * rad), r * Math.cos(lat * rad) * Math.cos(lon * rad));
 const FLAT = 1 / 8.4; const onPh = (lat, lon, z = 0) => new THREE.Vector3((lon - 122) * 0.976 * FLAT, (lat - 12.4) * FLAT, z);
 const inPh = (p) => p.lat > 4 && p.lat < 21.5 && p.lon > 116 && p.lon < 127.5;

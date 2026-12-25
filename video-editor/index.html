@@ -98,6 +98,27 @@
         <div><h2 id="meName"></h2><p id="meSay"></p></div>
         <div class="actions"><a id="meControl" class="button primary" href="control.html" hidden>Buksan ang Control</a><a class="button" href="live.html">Live editor</a><a class="button" href="chat.html">AI chat</a><a class="button" href="photo.html">Photo</a><a id="meProfile" class="button" href="profile.html">Profile</a><button id="meOut" type="button">Mag-sign out</button></div>
       </div>
+      <div id="ownerHome" class="owner-home" hidden>
+        <section class="add-user" aria-labelledby="addTitle2">
+          <h2 id="addTitle2">Magdagdag ng user</h2>
+          <form id="addForm">
+            <label>Pangalan <input id="addName" type="text" maxlength="40" autocomplete="off" required placeholder="Hal. Maria Santos"></label>
+            <label>User ID <input id="addId" type="text" minlength="4" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+            <label>Password <span class="add-pass"><input id="addPass" type="text" minlength="10" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" required><button id="addFresh" type="button">Bago</button></span></label>
+            <label>Hanggang kailan? <select id="addDays"><option value="0">Walang katapusan</option><option value="1">1 araw</option><option value="7">7 araw</option><option value="30">30 araw</option><option value="90">90 araw</option></select></label>
+            <button class="primary" type="submit">Gawin ang account</button>
+          </form>
+          <div id="addDone" hidden><h3></h3><p>Ipadala ito sa kanya. Hindi na ulit maipapakita ang password.</p><pre id="addWords" translate="no"></pre><div class="actions"><button id="addCopy" class="primary" type="button">Kopyahin</button><button id="addShare" type="button">Ipadala</button><button id="addMore" type="button">Magdagdag pa</button></div></div>
+          <p id="addNote" role="status"></p>
+        </section>
+        <section class="now-map" aria-labelledby="nowTitle">
+          <div class="map-head"><h2 id="nowTitle">Live map</h2><p id="nowCount"></p></div>
+          <div id="homeMap" class="globe-box"></div>
+          <a id="nowWait" href="control.html" hidden></a>
+          <p id="nowNote" role="status"></p>
+        </section>
+        <ul id="nowList" class="now-list" aria-label="Mga user"></ul>
+      </div>
     </section>
     <div class="doors">
       <h2>Wala pang video?</h2>

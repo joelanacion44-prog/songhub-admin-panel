@@ -36,6 +36,7 @@ export async function faceAdd() {
   return askBox({ action: 'personKeyAdd', id: pack(got.rawId), client: pack(got.response.clientDataJSON), auth: pack(got.response.getAuthenticatorData()), key: pack(got.response.getPublicKey()), device: await deviceName() });
 }
 
+export const PRIVACY = `<details class="privacy" open><summary>Ano ang makikita ng may-ari ng site?</summary><ul><li>Pangalan at User ID mo</li><li>Modelo ng device at browser</li><li>Internet address at lungsod kung saan ka nag-sign in</li><li>Oras ng pag-sign in, sa loob ng 30 araw</li><li>Kung online ka, at kung aling page ang bukas</li></ul><p>Para ito sa seguridad ng mga account. Hindi ito nakikita ng ibang user. Makikita lang ang screen mo kapag pumayag ka sa bawat pagkakataon. Hindi ipinapadala rito ang mukha o fingerprint mo; nananatili iyon sa device. Puwede mong burahin ang account mo kahit kailan, kasama ang lahat ng ito.</p></details>`;
 // The fields of a new account. Used on the home page and on the profile page.
 export const NEW_FIELDS = `
   <label>Pangalan <input id="newName" type="text" autocomplete="name" maxlength="40" required></label>
@@ -45,7 +46,7 @@ export const NEW_FIELDS = `
   <label>Ulitin ang password <input id="newAgain" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="200" required></label>
   <p id="newPassSay" class="hint">Password: 10 character o higit pa. Huwag gamitin ang password ng Facebook o email mo.</p>
   <label class="check"><input id="newSee" type="checkbox"> Ipakita ang password</label>
-  <details class="privacy" open><summary>Ano ang makikita ng may-ari ng site?</summary><ul><li>Pangalan at User ID mo</li><li>Modelo ng device at browser</li><li>Internet address at lungsod kung saan ka nag-sign in</li><li>Oras ng pag-sign in, sa loob ng 30 araw</li></ul><p>Para ito sa seguridad ng mga account. Hindi ito nakikita ng ibang user. Hindi ipinapadala rito ang mukha o fingerprint mo; nananatili iyon sa device. Puwede mong burahin ang account mo kahit kailan, kasama ang lahat ng ito.</p></details>
+  ${PRIVACY}
   <label class="check"><input id="newAgree" type="checkbox" required> Nabasa ko at pumapayag ako</label>
   <label class="check"><input id="newPlace" type="checkbox"> Ibahagi rin ang eksaktong lokasyon ko (GPS). Hindi ito kailangan.</label>`;
 const $ = (id) => document.getElementById(id);
@@ -60,4 +61,12 @@ export async function sendNew() {
   $('newForm').reset(); $('newPass').type = $('newAgain').type = 'password';
   return id;
 }
+// The owner made the account: before the first time the person hears what is kept. Returns whether the answer was yes.
+export const agreeFirst = (name) => new Promise((done) => {
+  const box = document.createElement('dialog'); box.className = 'agree'; box.setAttribute('aria-labelledby', 'agreeTitle');
+  box.innerHTML = `<h2 id="agreeTitle"></h2>${PRIVACY}<div class="actions"><button type="button" class="primary">Pumapayag ako, pumasok na</button><button type="button">Hindi muna</button></div>`;
+  box.querySelector('h2').textContent = `Kumusta ${name}! Basahin muna ito`; let yes = false;
+  const [go, no] = box.querySelectorAll('.actions button'); go.addEventListener('click', () => { yes = true; box.close(); }); no.addEventListener('click', () => box.close());
+  box.addEventListener('close', () => { box.remove(); done(yes); }); document.body.append(box); box.showModal();
+});
 export const SENT = 'Naipadala na ang hiling mo. Kapag pinayagan ng may-ari, mag-sign in dito gamit ang User ID at password mo.';

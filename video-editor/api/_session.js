@@ -79,7 +79,7 @@ export async function personOf(request) {
   const [exp, id, sign] = cookieOf(request, PERSON).split('.');
   if (!/^\d{13}$/.test(exp) || !(Number(exp) > Date.now())) return null;
   const data = await readPeople();
-  const person = data.secret && data.people.find((p) => p.id === id && p.state === 'in');
+  const person = data.secret && data.people.find((p) => p.id === id && p.state === 'in' && !(p.until && p.until < Date.now()));
   return person && same(sign || '', markOf(data, person, exp)) ? person : null;
 }
 export function personCookie(data, person, remember) {

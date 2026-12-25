@@ -1,5 +1,5 @@
 // The account on the home page: making one, signing in, and what somebody who is signed in sees instead.
-import { canFace, deviceName, faceIn, plainError, sendNew, SENT } from './account.js';
+import { agreeFirst, canFace, deviceName, faceIn, plainError, sendNew, SENT } from './account.js';
 import { remember, role } from './owner.js';
 import { askBox } from './publish.js';
 
@@ -22,12 +22,14 @@ async function inside(until) { remember(until); await show(true); tell(); }
 async function face() { const got = await faceIn($('inStay').checked); await inside(got.until); }
 $('inFace').hidden = !canFace;
 busy('inFace', face);
-busy('inForm', async () => {
-  const got = await askBox({ action: 'ownerLogin', id: $('inName').value, password: $('inPass').value, code: $('inCode').value.trim(), remember: $('inStay').checked, device: await deviceName() });
+async function enter(agree = false) {
+  const got = await askBox({ action: 'ownerLogin', id: $('inName').value, password: $('inPass').value, code: $('inCode').value.trim(), remember: $('inStay').checked, device: await deviceName(), agree });
+  if (got.needs === 'agree') { if (await agreeFirst(got.name)) await enter(true); else tell('Hindi ka pumasok. Puwede kang bumalik kapag handa ka na.'); return; }
   if (got.needs === 'code') { $('inSecond').hidden = false; $('inCode').focus(); tell('Tama ang password. Ilagay naman ang code mula sa authenticator app.'); return; }
   if (got.needs === 'face') { tell('Tama ang password. Ipakita naman ang mukha o daliri mo.'); await face(); return; }
   $('inPass').value = $('inCode').value = ''; await inside(got.until);
-});
+}
+busy('inForm', () => enter());
 busy('meOut', async () => { await askBox({ action: 'ownerOut' }); remember(0); sessionStorage.removeItem('editor-password'); location.reload(); });
 
 async function show(fresh = false) {
@@ -37,8 +39,8 @@ async function show(fresh = false) {
   for (const b of document.querySelectorAll('[data-join]')) b.hidden = known;
   if (!known) return;
   $('meName').textContent = `Kumusta, ${state.inside ? state.name || 'May-ari' : state.person}`;
-  $('meSay').textContent = state.inside ? 'Ikaw ang may-ari. Nasa Control ang mga account, device at lokasyon.' : 'Naka-sign in ka na. Pumili ng gagamitin.';
+  $('meSay').textContent = state.inside ? 'Ikaw ang may-ari. Gumawa ng account para sa iba, at tingnan kung sino ang online.' : 'Naka-sign in ka na. Pumili ng gagamitin.';
   $('meControl').hidden = !state.inside; $('meProfile').textContent = state.inside ? 'Profile' : 'Account at Face lock';
-  if (!state.inside) askBox({ action: 'personHere', device: await deviceName() }).catch(() => {});
+  if (state.inside) (await import('./home-owner.js')).start();
 }
 if (window.top === window) await show().catch((error) => console.warn(error));

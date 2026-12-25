@@ -2,11 +2,12 @@
 import { randomBytes, scrypt } from 'node:crypto';
 import { promisify } from 'node:util';
 import { changePeople, NO_PERSON, notOwner, personCookie, personOf, readPeople, same } from './_session.js';
-import { held } from './_shared.js';
+import { guessing, held } from './_shared.js';
 import { Problem } from './_store.js';
 import { clean, dropGps, forgetVisits, readGps, shareGps, visited, visitsOf } from './_visits.js';
 import { event, later, watchActions, whoIs } from './_watch.js';
 import { hostOf, keyAnswer, newKey, question } from './_webkey.js';
+import { forgetNow, nowOutside } from './_now.js';
 import { addressOf, placeActions } from './_where.js';
 
 const HOUR = 3600e3;
@@ -24,7 +25,7 @@ const answer = (body, cookies = []) => {
   for (const cookie of cookies) response.headers.append('set-cookie', cookie);
   return response;
 };
-const view = ({ id, name, state, at, keys = [], face = false }) => ({ id, name, state, at, face, keys: keys.map((k) => ({ id: k.id, name: k.name, at: k.at })) });
+const view = ({ id, name, state, at, keys = [], face = false, until = 0, agreed = 0, place = false }) => ({ id, name, state, at, face, until, agreed, place, keys: keys.map((k) => ({ id: k.id, name: k.name, at: k.at })) });
 const shown = async (data) => { const visits = await visitsOf(); return answer({ people: data.people.map((p) => ({ ...view(p), devices: visits[p.id] || [] })) }); };
 
 function tooMany(request) {
@@ -36,26 +37,35 @@ function tooMany(request) {
   return count >= 3;
 }
 
+// The rules for every account, whoever makes it.
+function checked({ id, name, password }) {
+  const own = plain(id);
+  const called = String(name ?? '').trim().replace(/\s+/g, ' ');
+  if (!/^[\p{L}\p{M}\p{N} .'-]{1,40}$/u.test(called)) throw new Problem('Isulat ang pangalan. Letra at numero lang.');
+  if (!/^[a-z0-9][a-z0-9_-]{3,23}$/.test(own) || own.startsWith('may-ari')) throw new Problem('Ang User ID ay 4 hanggang 24 na letra o numero, walang space.');
+  goodPassword(password, own);
+  return { own, called };
+}
+function goodPassword(password, own) {
+  if (typeof password !== 'string' || password.length < 10 || password.length > 200) throw new Problem('Dapat 10 character o higit pa ang password.');
+  if (new Set(password).size < 5 || password.toLowerCase().includes(own)) throw new Problem('Madaling hulaan ang password. Huwag isama ang User ID at huwag ulit-ulitin ang letra.');
+}
+const secretOf = async (password) => { const salt = randomBytes(16).toString('base64'); return { salt, hash: await mangle(password, salt) }; };
+const enter = (person) => changePeople((now) => {
+  const people = now.people.filter((p) => p.state !== 'wait' || p.at > Date.now() - LAPSE);
+  if (people.some((p) => p.id === person.id)) throw new Problem('May gumagamit na ng User ID na iyan. Pumili ng iba.');
+  if (people.length >= MOST || (person.state === 'wait' && people.filter((p) => p.state === 'wait').length >= WAITING)) throw new Problem('Puno na ang listahan ng mga account. Sabihan ang may-ari ng site.');
+  const data = { ...now, secret: now.secret || randomBytes(32).toString('base64url'), people: [...people, person] };
+  return { data, result: data };
+});
 // Works without signing in.
 async function accountNew({ id, name, password, agree, device, gps }, request) {
   const wait = held(request);
   if (wait) return wait;
-  const own = plain(id);
-  const called = String(name ?? '').trim().replace(/\s+/g, ' ');
-  if (!/^[\p{L}\p{M}\p{N} .'-]{1,40}$/u.test(called)) throw new Problem('Isulat ang pangalan mo. Letra at numero lang.');
-  if (!/^[a-z0-9][a-z0-9_-]{3,23}$/.test(own) || own.startsWith('may-ari')) throw new Problem('Ang User ID ay 4 hanggang 24 na letra o numero, walang space.');
-  if (typeof password !== 'string' || password.length < 10 || password.length > 200) throw new Problem('Dapat 10 character o higit pa ang password.');
-  if (new Set(password).size < 5 || password.toLowerCase().includes(own)) throw new Problem('Madaling hulaan ang password. Huwag isama ang User ID at huwag ulit-ulitin ang letra.');
+  const { own, called } = checked({ id, name, password });
   if (agree !== true) throw new Problem('Basahin at i-check muna ang tungkol sa privacy.');
   if (tooMany(request)) throw new Problem('Marami nang account ang ginawa rito. Subukan ulit pagkalipas ng isang oras.');
-  const salt = randomBytes(16).toString('base64');
-  const person = { id: own, name: called, salt, hash: await mangle(password, salt), state: 'wait', version: 1, at: Date.now(), agreed: Date.now() };
-  await changePeople((now) => {
-    const people = now.people.filter((p) => p.state !== 'wait' || p.at > Date.now() - LAPSE);
-    if (people.some((p) => p.id === own)) throw new Problem('May gumagamit na ng User ID na iyan. Pumili ng iba.');
-    if (people.length >= MOST || people.filter((p) => p.state === 'wait').length >= WAITING) throw new Problem('Puno na ang listahan ng mga account. Sabihan ang may-ari ng site.');
-    return { data: { ...now, secret: now.secret || randomBytes(32).toString('base64url'), people: [...people, person] } };
-  });
+  await enter({ id: own, name: called, ...await secretOf(password), state: 'wait', version: 1, at: Date.now(), agreed: Date.now() });
   await visited(request, own, device, { gps: readGps(gps), always: true });
   later(event('account-new', `May humihingi ng account: ${called} (${own}), ${whoIs(request)}. Payagan o tanggihan sa Control.`, 'warn'));
   return answer({ waiting: true });
@@ -64,18 +74,24 @@ async function accountNew({ id, name, password, agree, device, gps }, request) {
 const REFUSED = { wait: 'Hinihintay pa ang pagpayag ng may-ari ng site. Subukan ulit mamaya.', stop: 'Pansamantalang pinahinto ng may-ari ang account na ito.' };
 function letIn(data, person, remember, device, request, how) {
   if (person.state !== 'in') throw new Problem(REFUSED[person.state] || REFUSED.wait);
+  if (person.until && person.until < Date.now()) throw new Problem('Tapos na ang panahon ng account na ito. Sabihan ang may-ari ng site.');
   later(event('account-in', `Nag-sign in si ${person.name} (${person.id})${how}: ${whoIs(request)}`));
   later(visited(request, person.id, device, { always: true }));
   const { exp, cookie } = personCookie(data, person, remember === true);
   return answer({ until: exp, person: person.name }, [cookie]);
 }
 // Used after the ID and password turned out not to be those of the owner. null: this is nobody.
-export async function personIn({ id, password, remember, device }, request) {
+export async function personIn({ id, password, remember, device, agree }, request) {
   const data = await readPeople(true);
   const person = data.people.find((p) => p.id === plain(id));
   const hash = await mangle(password, (person || NOBODY).salt);
   if (!person || !same(hash, person.hash)) return null;
   if (person.state === 'in' && person.face && person.keys?.length) return answer({ needs: 'face' }); // the password alone does not open it
+  // An account that the owner made: before the first time, the person hears what is kept and says yes.
+  if (person.state === 'in' && !person.agreed) {
+    if (agree !== true) return answer({ needs: 'agree', name: person.name });
+    await alter(person.id, (p) => ({ ...p, agreed: Date.now() }));
+  }
   return letIn(data, person, remember, device, request, '');
 }
 
@@ -85,13 +101,13 @@ const mine = async (request) => { const person = await personOf(request); if (!p
 const alter = (id, work) => changePeople((now) => { const found = now.people.find((p) => p.id === id); if (!found) throw new Problem('Wala na ang account na iyon.'); const next = work(found); const data = { ...now, people: now.people.map((p) => (p === found ? next : p)) }; return { data, result: { data, person: next } }; });
 const own = async (person) => answer({ me: { ...view(person), devices: (await visitsOf())[person.id] || [] } });
 export const personOutside = {
+  ...nowOutside,
   accountNew,
   personState: async (_, request) => own(await mine(request)),
-  async personHere({ device }, request) { const person = await personOf(request); if (person) later(visited(request, person.id, device)); return answer({}); },
   async personPlace({ on, device, gps }, request) {
     const person = await mine(request);
     if (on === true) await shareGps(request, person.id, device, gps); else await dropGps(person.id);
-    return own(person);
+    return own((await alter(person.id, (p) => ({ ...p, place: on === true }))).person);
   },
   async personKeyNew(_, request) {
     const person = await mine(request);
@@ -137,11 +153,22 @@ export const personOutside = {
     if (!fresh) throw new Problem('Hindi nakilala ang mukha o fingerprint. Subukan ulit, o gamitin ang password.');
     return letIn(data, person, given.remember, given.device, request, ' gamit ang Face lock');
   },
+  async personNewPass({ old, password }, request) {
+    const person = await mine(request);
+    const wait = held(request);
+    if (wait) return wait;
+    if (!same(await mangle(old, person.salt), person.hash)) { guessing(request, true); throw new Problem('Mali ang dating password.'); }
+    goodPassword(password, person.id);
+    const made = await secretOf(password);
+    const { data, person: next } = await alter(person.id, (p) => ({ ...p, ...made, version: p.version + 1 })); // whoever was signed in elsewhere is signed out
+    const { cookie } = personCookie(data, next, true);
+    return answer({}, [cookie]);
+  },
   // Leaving takes everything along that was kept about the account.
   async personLeave(_, request) {
     const person = await mine(request);
     await changePeople((now) => ({ data: { ...now, people: now.people.filter((p) => p.id !== person.id) } }));
-    await forgetVisits(person.id);
+    await forgetVisits(person.id); await forgetNow(person.id);
     later(event('account-out', `Binura ni ${person.name} (${person.id}) ang sariling account`, 'warn'));
     return answer({}, [NO_PERSON]);
   },
@@ -150,7 +177,7 @@ export const personOutside = {
 /* ---------- for the owner ---------- */
 
 const DOES = {
-  in: [(p) => ({ ...p, state: 'in' }), 'Pinayagan ang account ni'],
+  in: [(p) => ({ ...p, state: 'in', ...(p.until && p.until < Date.now() && { until: 0 }) }), 'Pinayagan ang account ni'],
   stop: [(p) => ({ ...p, state: 'stop', version: p.version + 1 }), 'Pinahinto ang account ni'],
   end: [(p) => ({ ...p, version: p.version + 1 }), 'Pina-sign out sa lahat ng device si'],
   unface: [(p) => ({ ...p, keys: [], face: false, version: p.version + 1 }), 'Inalis ang Face lock ni'],
@@ -169,7 +196,27 @@ export const peopleActions = {
       return { data: next, result: { data: next, person: found } };
     });
     if (how === 'out') await forgetVisits(id);
+    if (['out', 'stop', 'end'].includes(how)) await forgetNow(id);
     later(event(`account-${how}`, `${how === 'out' ? 'Inalis ang account ni' : DOES[how][1]} ${person.name} (${person.id})`, 'warn'));
+    return shown(data);
+  },
+  // An account made by the owner is open at once. days: 0 for always.
+  async personAdd({ name, id, password, days = 0 }, request) {
+    const no = await notOwner(request);
+    if (no) return no;
+    const { own: user, called } = checked({ id, name, password });
+    const long = [0, 1, 7, 30, 90].includes(Number(days)) ? Number(days) : 0;
+    const data = await enter({ id: user, name: called, ...await secretOf(password), state: 'in', version: 1, at: Date.now(), agreed: 0, until: long ? Date.now() + long * 24 * HOUR : 0 });
+    later(event('account-add', `Gumawa ka ng account para kay ${called} (${user})`));
+    return shown(data);
+  },
+  async personPass({ id, password }, request) {
+    const no = await notOwner(request);
+    if (no) return no;
+    goodPassword(password, plain(id));
+    const made = await secretOf(password);
+    const { data, person } = await alter(id, (p) => ({ ...p, ...made, version: p.version + 1 }));
+    later(event('account-pass', `Pinalitan ang password ni ${person.name} (${person.id})`, 'warn'));
     return shown(data);
   },
   // Everything of the Control page at once.

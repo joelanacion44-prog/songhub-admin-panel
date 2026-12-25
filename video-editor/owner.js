@@ -85,17 +85,20 @@ if (window.top === window && sessionStorage.getItem(PASSWORD) !== OWNER && !sess
 
 // Who is here: { inside: the owner, person: the name of somebody with an account }. The pages of the owner are not in the menu of anybody else;
 // the server refuses them too, so this is only about what is shown.
-let asked = null;
+let asked = null; let present_ = false;
 const mark = (who) => { sessionStorage.setItem('editor-role', who); document.documentElement.dataset.role = who; };
 export async function role(fresh = false) {
   if (!asked || fresh) asked = plain('/api/box', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'ownerState' }) }).then((r) => { if (!r.ok) throw new Error('state'); return r.json(); });
   const state = await asked.catch((error) => { asked = null; throw error; });
   mark(state.inside ? 'owner' : state.person ? 'person' : 'none');
+  present();
   return state;
 }
 const signed = sessionStorage.getItem(PASSWORD);
 document.documentElement.dataset.role = signed && signed !== OWNER ? 'owner' : signed ? sessionStorage.getItem('editor-role') || 'owner' : 'none';
-if (signed === OWNER && !sessionStorage.getItem('editor-role')) role().catch(() => {});
+if (signed === OWNER && !sessionStorage.getItem('editor-role')) role().then(present, () => {}); else present();
+// Somebody with an account: the page is open, and a screen may be asked for.
+function present() { if (present_ || window.top !== window || document.documentElement.dataset.role !== 'person') return; present_ = true; import('./presence.js').catch((error) => console.warn(error)); }
 
 // The menu says how to get in as long as nobody is signed in.
 if (sessionStorage.getItem(PASSWORD) !== OWNER) {

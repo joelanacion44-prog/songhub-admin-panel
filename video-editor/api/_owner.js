@@ -166,14 +166,14 @@ export const outside = {
     return answer({ until: exp }, [cookie, await guardCookie(given.remember === true)]); // the device and the finger are two steps already
   },
   // With the authenticator on, the right ID and password are answered with a question for the code.
-  async ownerLogin({ id, password, code, remember, device }, request) {
+  async ownerLogin({ id, password, code, remember, device, agree }, request) {
     const wait = held(request);
     if (wait) return wait;
     const o = shape(await readOwner(true));
     const login = o.login || NOBODY;
     const hash = await mangle(password, login.salt);
     if (!o.login || !same(bare(id), bare(login.id)) || !same(hash, login.hash)) {
-      const person = await personIn({ id, password, remember, device }, request);
+      const person = await personIn({ id, password, remember, device, agree }, request);
       if (person) return person;
       guessing(request, true);
       throw new Problem('Mali ang User ID o password.');

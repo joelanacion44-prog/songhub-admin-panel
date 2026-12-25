@@ -102,11 +102,12 @@
         <label class="switch"><input id="faceOnly" type="checkbox"> Kailangan ang mukha kahit tama ang password</label>
         <div class="actions"><button id="faceAdd" class="primary" type="button">Idagdag ang device na ito</button></div>
         <p id="faceNote" role="status"></p>
+        <details><summary>Palitan ang password</summary><form id="passForm"><label>Dating password <input id="passOld" type="password" autocomplete="current-password" required></label><label>Bagong password <input id="passNew" type="password" autocomplete="new-password" minlength="10" maxlength="200" required></label><button type="submit">Palitan</button></form><p id="passNote" role="status"></p></details>
         <p class="hint">Nawala ang phone? Ang may-ari ng site ang makakapag-alis ng Face lock mo.</p>
       </div>
       <div class="panel" id="dataBox">
         <h2>Privacy mo</h2>
-        <p>Nakikita ng may-ari ng site ang pangalan mo, device, internet address, lungsod at oras ng pag-sign in. Kusa itong nabubura pagkalipas ng 30 araw.</p>
+        <p>Nakikita ng may-ari ng site ang pangalan mo, device, internet address, lungsod, oras ng pag-sign in, at kung online ka. Ang screen mo ay kapag pumayag ka lang. Kusa itong nabubura pagkalipas ng 30 araw.</p>
         <ul id="dataList" aria-label="Mga device mo"></ul>
         <label class="switch"><input id="placeOn" type="checkbox"> Ibahagi ang eksaktong lokasyon ng device na ito</label>
         <div class="actions"><button id="leaveGo" type="button">Burahin ang account ko</button></div>

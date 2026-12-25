@@ -7,7 +7,7 @@ const FILE = 'settings/visits.json';
 const DAY = 24 * 3600e3;
 const KEEP = 30 * DAY;
 const DEVICES = 8; // of one account
-const WRITES = 300; // per day
+const WRITES = 100; // per day
 const shape = (data) => ({ people: {}, day: '', writes: 0, ...data });
 const today = () => new Date().toISOString().slice(0, 10);
 export const clean = (text, most = 40) => (typeof text === 'string' ? text.replace(/[^\p{L}\p{N} ._()+/-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, most) : '');
@@ -41,4 +41,4 @@ export async function shareGps(request, id, device, given) {
   if (!gps) throw new Problem('Hindi nabasa ang lokasyon. Subukan ulit.');
   await visited(request, id, device, { gps, always: true });
 }
-export const dropGps = (id) => change(FILE, (data) => { const s = shape(data); return { data: { ...s, people: { ...s.people, [id]: fresh(s.people[id]).map(({ gps, ...v }) => v) } } }; });
+export const dropGps = (id) => change(FILE, (data) => { const s = shape(data); return { data: { ...s, people: { ...s.people, [id]: fresh(s.people[id]).map((v) => ({ ...v, gps: undefined })) } } }; });
