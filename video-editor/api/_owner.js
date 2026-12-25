@@ -1,15 +1,16 @@
 // The profile of the owner and the ways to sign in: a user ID with a password, Google, Facebook, and the fingerprint or face of a device (a passkey).
 // Only the e-mail address that the owner saved is let in. It is stored encrypted and is nowhere in this code.
-import { createHash, createPublicKey, randomBytes, randomInt, scrypt, verify } from 'node:crypto';
+import { createHash, randomBytes, randomInt, scrypt } from 'node:crypto';
 import { promisify } from 'node:util';
 import { guardActions, guardCookie, guardIsOn } from './_guard.js';
 import { originOf } from './_oauth.js';
-import { accountNew, personIn } from './_people.js';
-import { changeOwner, cookieOf, isOwner, NO_OWNER, NO_PERSON, ownerCookie, personOf, readOwner, same, signOf } from './_session.js';
+import { personIn, personOutside } from './_people.js';
+import { changeOwner, cookieOf, isOwner, NO_OWNER, NO_PERSON, ownerCookie, ownerWays, personOf, readOwner, same } from './_session.js';
 import { guessing, held } from './_shared.js';
 import { ask, clients, form } from './_social.js';
 import { Problem } from './_store.js';
 import { event, later, whoIs } from './_watch.js';
+import { hostOf, keyAnswer, newKey, question, seal, unseal } from './_webkey.js';
 
 const FLOW = '__Host-flow'; // ties a sign-in at Google or Facebook to the browser that started it
 const MINUTE = 60e3;
@@ -17,7 +18,6 @@ const KEYS = 10;
 const FACES = /^[a-z]{2,12}$/;
 const META = 'https://graph.facebook.com/v25.0';
 const NAMES = { google: 'Google', facebook: 'Facebook' };
-const hostOf = (request) => new URL(originOf(request)).hostname;
 const answer = (body, cookies = []) => {
   const response = Response.json(body, { headers: { 'cache-control': 'no-store' } });
   for (const cookie of cookies) if (cookie) response.headers.append('set-cookie', cookie);
@@ -30,22 +30,11 @@ function warn(request, text) {
   later(event('owner', `${text}: ${whoIs(request)}`, 'alarm'));
 }
 
-// Something short that only this server can have made: "<kind>.<extra>.<time>.<chance>.<sign>".
-function seal(data, kind, extra = '') {
-  const text = `${kind}.${extra}.${Date.now() + 10 * MINUTE}.${randomBytes(16).toString('hex')}`;
-  return `${text}.${signOf(data, text)}`;
-}
-function unseal(data, kind, given) {
-  const parts = String(given || '').split('.');
-  if (!data?.secret || parts.length !== 5 || parts[0] !== kind || !(Number(parts[2]) > Date.now()) || !same(parts[4], signOf(data, parts.slice(0, 4).join('.')))) return null;
-  return { extra: parts[1], exp: Number(parts[2]), nonce: parts[3] };
-}
-
 /* ---------- what the page may know ---------- */
 
 const EMPTY = { email: '', name: '', face: 'admin', secret: '', version: 1, only: false, google: {}, facebook: {}, keys: [], used: [], login: null };
 const shape = (data) => ({ ...EMPTY, ...data });
-const waysOf = (o) => ({ google: Boolean(o.google.sub), facebook: Boolean(o.facebook.user), passkey: o.keys.length > 0, login: Boolean(o.login) });
+const waysOf = ownerWays;
 async function shown(request) {
   const o = shape(await readOwner(true));
   const { google, facebook } = await clients();
@@ -70,25 +59,6 @@ const slow = promisify(scrypt);
 const bare = (text) => String(text ?? '').slice(0, 200).toLowerCase().replace(/[\s-]/g, '');
 const mangle = async (password, salt) => (await slow(bare(password), Buffer.from(salt, 'base64'), 32)).toString('base64');
 const NOBODY = { id: '', salt: 'AAAAAAAAAAAAAAAAAAAAAA==', hash: '' }; // the same work for an unknown ID, so the time tells nothing
-
-/* ---------- fingerprint and face ---------- */
-
-const bytes = (text) => Buffer.from(String(text || '').slice(0, 20000), 'base64url');
-// Checks what the browser signed: made here, for this site, a short time ago, with the finger, face or PIN of the device.
-function readKey(request, data, kind, given) {
-  const client = JSON.parse(bytes(given.client));
-  const auth = bytes(given.auth);
-  const seen = unseal(data, kind, Buffer.from(String(client.challenge), 'base64url').toString());
-  const right = seen && client.type === (kind === 'new' ? 'webauthn.create' : 'webauthn.get') && client.origin === originOf(request)
-    && auth.length >= 37 && auth.subarray(0, 32).equals(createHash('sha256').update(hostOf(request)).digest()) && (auth[32] & 5) === 5;
-  return right ? { ...seen, auth } : null;
-}
-const TYPES = { ec: true, rsa: true, ed25519: true };
-function publicKey(text) {
-  const key = createPublicKey({ key: bytes(text), format: 'der', type: 'spki' });
-  if (!TYPES[key.asymmetricKeyType]) throw new Error('key type');
-  return key;
-}
 
 /* ---------- Google and Facebook ---------- */
 
@@ -178,16 +148,12 @@ export const outside = {
   async ownerKey(_, request) {
     const o = shape(await readOwner());
     if (!o.keys.length) throw new Problem('Wala pang fingerprint o mukha na naka-save.');
-    return answer({ challenge: Buffer.from(seal(o, 'in')).toString('base64url'), site: hostOf(request), keys: o.keys.map((k) => k.id) });
+    return answer({ challenge: question(o, 'in'), site: hostOf(request), keys: o.keys.map((k) => k.id) });
   },
   async ownerIn(given, request) {
     const o = shape(await readOwner(true));
     const key = o.keys.find((k) => k.id === given.id);
-    let seen = null;
-    try {
-      seen = key && readKey(request, o, 'in', given);
-      if (seen && !verify(key.type === 'ed25519' ? null : 'sha256', Buffer.concat([seen.auth, createHash('sha256').update(bytes(given.client)).digest()]), publicKey(key.key), bytes(given.sign))) seen = null;
-    } catch { seen = null; }
+    const seen = keyAnswer(request, o, 'in', given, key);
     // Each question is answered once.
     const fresh = seen && await changeOwner((saved) => {
       const now = shape(saved);
@@ -200,14 +166,14 @@ export const outside = {
     return answer({ until: exp }, [cookie, await guardCookie(given.remember === true)]); // the device and the finger are two steps already
   },
   // With the authenticator on, the right ID and password are answered with a question for the code.
-  async ownerLogin({ id, password, code, remember }, request) {
+  async ownerLogin({ id, password, code, remember, device }, request) {
     const wait = held(request);
     if (wait) return wait;
     const o = shape(await readOwner(true));
     const login = o.login || NOBODY;
     const hash = await mangle(password, login.salt);
     if (!o.login || !same(bare(id), bare(login.id)) || !same(hash, login.hash)) {
-      const person = await personIn({ id, password, remember }, request);
+      const person = await personIn({ id, password, remember, device }, request);
       if (person) return person;
       guessing(request, true);
       throw new Problem('Mali ang User ID o password.');
@@ -222,7 +188,7 @@ export const outside = {
     return answer({ until: exp }, [...cookies, cookie]);
   },
   ownerOut: () => answer({}, [NO_OWNER, NO_PERSON]),
-  accountNew,
+  ...personOutside,
 };
 
 export const ownerActions = {
@@ -261,17 +227,12 @@ export const ownerActions = {
   async ownerKeyNew(_, request) {
     const o = await mustBeSet();
     if (o.keys.length >= KEYS) throw new Problem(`Hanggang ${KEYS} device lang. Magtanggal muna ng isa.`);
-    return answer({ challenge: Buffer.from(seal(o, 'new')).toString('base64url'), site: hostOf(request), user: Buffer.from(createHash('sha256').update(o.secret).digest()).toString('base64url'), email: o.email, keys: o.keys.map((k) => k.id) });
+    return answer({ challenge: question(o, 'new'), site: hostOf(request), user: Buffer.from(createHash('sha256').update(o.secret).digest()).toString('base64url'), email: o.email, keys: o.keys.map((k) => k.id) });
   },
   async ownerKeyAdd(given, request) {
     const o = await mustBeSet();
-    let made = null;
-    try {
-      const seen = readKey(request, o, 'new', given);
-      const size = seen.auth.readUInt16BE(53);
-      const id = seen.auth.subarray(55, 55 + size).toString('base64url');
-      if ((seen.auth[32] & 64) && size > 0 && id === given.id) made = { id, key: String(given.key), type: publicKey(given.key).asymmetricKeyType, name: whoIs(request).split(',')[0], at: Date.now() };
-    } catch (error) { console.warn('Passkey', error.message); }
+    const got = newKey(request, o, 'new', given);
+    const made = got && { ...got, name: whoIs(request).split(',')[0], at: Date.now() };
     if (!made) throw new Problem('Hindi natanggap ang fingerprint o mukha. Subukan ulit.');
     const data = await changeOwner((saved) => { const now = shape(saved); const next = { ...now, keys: [...now.keys.filter((k) => k.id !== made.id), made].slice(0, KEYS) }; return { data: next, result: next }; });
     later(event('owner-way', `Idinagdag ang fingerprint o mukha sa pag-sign in: ${made.name}`, 'warn'));

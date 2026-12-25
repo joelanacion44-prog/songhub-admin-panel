@@ -19,6 +19,8 @@
   <link rel="stylesheet" href="editor.css">
   <link rel="stylesheet" href="kit.css">
   <link rel="stylesheet" href="new-project.css">
+  <link rel="stylesheet" href="navy.css">
+  <link rel="stylesheet" href="account.css">
 </head>
 <body>
   <header>
@@ -42,6 +44,7 @@
         <a href="nodes.html"><strong>Nodes</strong><small>Pagkabitin ang mga hakbang ng video</small></a>
         <a href="box.html"><strong>24/7</strong><small>Nag-e-edit kahit patay ang phone</small></a>
         <a href="inbox.html"><strong>Inbox</strong><small>Sumasagot sa comment at chat, nagpo-post ng video at larawan</small></a>
+        <a href="control.html"><strong>Control</strong><small>Mga user, device at 3D na mapa. May-ari lang</small></a>
         <a href="security.html"><strong>Security</strong><small>Alarma, mga kandado at bantay sa phishing</small></a>
         <a href="profile.html"><strong>Profile</strong><small>Account ng may-ari at pag-sign in</small></a>
         <a href="settings.html"><strong>Settings</strong><small>Auto pilot, mga account at karaniwang ayos</small></a>
@@ -61,6 +64,7 @@
             <button id="startNew" type="button">Bagong project</button>
             <button id="resume" type="button" hidden>Ituloy ang huling project</button>
           </div>
+          <div class="joins"><button type="button" data-join="new">Gumawa ng account</button><button type="button" data-join="in">Mag-sign in</button></div>
         </div>
         <a class="front" href="office.html">
           <img src="art/hq-front-1400.webp" srcset="art/hq-front-760.webp 760w, art/hq-front-1400.webp 1400w" sizes="(min-width:860px) 56vw, 100vw" width="1400" height="1017" alt="Gusali ng mga robot: palaruan sa itaas, studio at control room" fetchpriority="high">
@@ -68,6 +72,33 @@
         </a>
       </div>
     </div>
+    <section id="account" aria-labelledby="accountTitle">
+      <div id="join" class="join">
+        <div class="join-say">
+          <h2 id="accountTitle">Gumawa ng account sa Eksena</h2>
+          <p>Gamitin ang Editor, Live editor, AI chat at Photo. Ang may-ari ng site ang magpapayag bago ka makapasok.</p>
+          <img src="art/robot-hero-1.webp" alt="" width="760" height="700" loading="lazy" decoding="async">
+        </div>
+        <div class="join-card">
+          <div class="join-tabs" role="tablist" aria-label="Account"><button id="tabNew" type="button" role="tab" aria-selected="true" aria-controls="newForm">Gumawa ng account</button><button id="tabIn" type="button" role="tab" aria-selected="false" aria-controls="inForm">Mag-sign in</button></div>
+          <form id="newForm"><div class="fields"></div><button class="primary" type="submit">Gumawa ng account</button></form>
+          <form id="inForm" hidden>
+            <label>User ID <input id="inName" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="60" required></label>
+            <label>Password <input id="inPass" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="200" required></label>
+            <label id="inSecond" hidden>6 na numero ng authenticator, o recovery code <input id="inCode" type="text" autocomplete="one-time-code" maxlength="20" autocapitalize="characters" spellcheck="false"></label>
+            <label class="check"><input id="inStay" type="checkbox" checked> Tandaan ang device na ito nang 30 araw</label>
+            <button class="primary" type="submit">Mag-sign in</button>
+            <button id="inFace" type="button">Pumasok gamit ang mukha o fingerprint</button>
+            <p><a href="profile.html">Iba pang paraan para sa may-ari</a></p>
+          </form>
+          <p id="joinNote" role="status"></p>
+        </div>
+      </div>
+      <div id="me" class="me" hidden>
+        <div><h2 id="meName"></h2><p id="meSay"></p></div>
+        <div class="actions"><a id="meControl" class="button primary" href="control.html" hidden>Buksan ang Control</a><a class="button" href="live.html">Live editor</a><a class="button" href="chat.html">AI chat</a><a class="button" href="photo.html">Photo</a><a id="meProfile" class="button" href="profile.html">Profile</a><button id="meOut" type="button">Mag-sign out</button></div>
+      </div>
+    </section>
     <div class="doors">
       <h2>Wala pang video?</h2>
       <button class="door" data-story type="button"><span class="bot" data-bot="gen"></span><span><strong>Gumawa gamit ang AI</strong>Paksa lang ang ibibigay mo. AI ang gagawa ng script at mga larawan.</span></button>
@@ -774,6 +805,7 @@
     </form>
   </dialog>
   <script type="module" src="owner.js"></script>
+  <script type="module" src="home-account.js"></script>
   <script type="module" src="crew.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="alarm.js"></script>

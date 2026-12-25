@@ -965,3 +965,6 @@ header :is(#undo,#redo) { font-size:0; } header :is(#undo,#redo)::before { conte
 
 
 #shots .ai-note { grid-column:1/-1; margin:0; color:var(--bad); font-size:14px; }
+/* What only the owner can open is not in the menu of the others. The server refuses it too. */
+:root:is([data-role=none],[data-role=person]) .site a:is([href="security.html"],[href="control.html"]),:root[data-role=person] .site a:is([href="inbox.html"],[href="settings.html"],[href="box.html"],[href="setup.html"],[href="office.html"]) { display:none; }
+.site a[href="control.html"] { --i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.900' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 .1 0M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'/%3E%3C/svg%3E"); }

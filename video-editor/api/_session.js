@@ -44,6 +44,12 @@ export function ownerCookie(data, remember) {
   const exp = Date.now() + seconds * 1000;
   return { exp, cookie: `${COOKIE}=${exp}.${signOf(data, `session-1.${data.version}.${exp}`)}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Strict` };
 }
+export const ownerWays = (o) => ({ google: Boolean(o?.google?.sub), facebook: Boolean(o?.facebook?.user), passkey: Boolean(o?.keys?.length), login: Boolean(o?.login) });
+// For what only the owner may see: once the owner has a sign-in of their own, the password of the editor is not enough. An answer that refuses, or null.
+export async function notOwner(request) {
+  const o = await readOwner(true);
+  return !Object.values(ownerWays(o)).some(Boolean) || isOwner(request, o) ? null : Response.json({ error: 'Ang may-ari lang ang makakakita nito. Mag-sign in bilang may-ari sa Profile.', owner: true }, { status: 401, headers: { 'x-owner-only': '1', 'cache-control': 'no-store' } });
+}
 export const NO_OWNER = `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`;
 
 /* ---------- the people that the owner let in ---------- */

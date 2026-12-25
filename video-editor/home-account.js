@@ -1,0 +1,44 @@
+// The account on the home page: making one, signing in, and what somebody who is signed in sees instead.
+import { canFace, deviceName, faceIn, plainError, sendNew, SENT } from './account.js';
+import { remember, role } from './owner.js';
+import { askBox } from './publish.js';
+
+const $ = (id) => document.getElementById(id);
+const tell = (text = '', bad = false) => { $('joinNote').textContent = text; $('joinNote').classList.toggle('bad', bad); };
+const busy = (id, work) => $(id).addEventListener($(id).tagName === 'FORM' ? 'submit' : 'click', async (event) => {
+  event.preventDefault(); const b = event.submitter || event.currentTarget; tell(); b.disabled = true;
+  try { await work(); } catch (error) { console.warn(error); tell(plainError(error), true); }
+  b.disabled = false;
+});
+function side(create) {
+  $('newForm').hidden = !create; $('inForm').hidden = create;
+  $('tabNew').setAttribute('aria-selected', create); $('tabIn').setAttribute('aria-selected', !create);
+}
+$('tabNew').addEventListener('click', () => { tell(); side(true); });
+$('tabIn').addEventListener('click', () => { tell(); side(false); });
+for (const b of document.querySelectorAll('[data-join]')) b.addEventListener('click', () => { side(b.dataset.join === 'new'); $('account').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' }); $(b.dataset.join === 'new' ? 'newName' : 'inName').focus({ preventScroll: true }); });
+busy('newForm', async () => { const id = await sendNew(); side(false); $('inName').value = id; tell(SENT); });
+async function inside(until) { remember(until); await show(true); tell(); }
+async function face() { const got = await faceIn($('inStay').checked); await inside(got.until); }
+$('inFace').hidden = !canFace;
+busy('inFace', face);
+busy('inForm', async () => {
+  const got = await askBox({ action: 'ownerLogin', id: $('inName').value, password: $('inPass').value, code: $('inCode').value.trim(), remember: $('inStay').checked, device: await deviceName() });
+  if (got.needs === 'code') { $('inSecond').hidden = false; $('inCode').focus(); tell('Tama ang password. Ilagay naman ang code mula sa authenticator app.'); return; }
+  if (got.needs === 'face') { tell('Tama ang password. Ipakita naman ang mukha o daliri mo.'); await face(); return; }
+  $('inPass').value = $('inCode').value = ''; await inside(got.until);
+});
+busy('meOut', async () => { await askBox({ action: 'ownerOut' }); remember(0); sessionStorage.removeItem('editor-password'); location.reload(); });
+
+async function show(fresh = false) {
+  const state = await role(fresh);
+  const known = Boolean(state.inside || state.person);
+  $('join').hidden = known; $('me').hidden = !known;
+  for (const b of document.querySelectorAll('[data-join]')) b.hidden = known;
+  if (!known) return;
+  $('meName').textContent = `Kumusta, ${state.inside ? state.name || 'May-ari' : state.person}`;
+  $('meSay').textContent = state.inside ? 'Ikaw ang may-ari. Nasa Control ang mga account, device at lokasyon.' : 'Naka-sign in ka na. Pumili ng gagamitin.';
+  $('meControl').hidden = !state.inside; $('meProfile').textContent = state.inside ? 'Profile' : 'Account at Face lock';
+  if (!state.inside) askBox({ action: 'personHere', device: await deviceName() }).catch(() => {});
+}
+if (window.top === window) await show().catch((error) => console.warn(error));

@@ -2,6 +2,7 @@
 // The exact place (GPS) is only known when the person at that device says yes in the browser.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { change, load, Problem } from './_store.js';
+import { notOwner } from './_session.js';
 import { later, newcomer, ringAll, whoIs } from './_watch.js';
 
 const FILE = 'settings/places.json';
@@ -88,7 +89,7 @@ export const placeOutside = {
 
 const shown = (data, request) => { const s = shape(data); return Response.json({ tell: s.tell, here: placeOf(request), seen: s.seen.filter((e) => Date.now() - e.at < KEEP) }, PRIVATE); };
 export const placeActions = {
-  async placeState(_, request) { return shown((await load(FILE)).data, request); },
-  async placeTell({ on }, request) { return shown(await change(FILE, (data) => { const next = { ...shape(data), tell: on === true }; return { data: next, result: next }; }), request); },
-  async placeClear(_, request) { return shown(await change(FILE, (data) => { const next = { ...shape(data), seen: [] }; return { data: next, result: next }; }), request); },
+  async placeState(_, request) { return await notOwner(request) || shown((await load(FILE)).data, request); },
+  async placeTell({ on }, request) { return await notOwner(request) || shown(await change(FILE, (data) => { const next = { ...shape(data), tell: on === true }; return { data: next, result: next }; }), request); },
+  async placeClear(_, request) { return await notOwner(request) || shown(await change(FILE, (data) => { const next = { ...shape(data), seen: [] }; return { data: next, result: next }; }), request); },
 };

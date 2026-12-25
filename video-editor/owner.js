@@ -6,6 +6,7 @@ export const OWNER = '@owner';
 export function remember(until) {
   if (until) { localStorage.setItem(UNTIL, until); sessionStorage.setItem(PASSWORD, OWNER); return; }
   localStorage.removeItem(UNTIL);
+  sessionStorage.removeItem('editor-role');
   if (sessionStorage.getItem(PASSWORD) === OWNER) sessionStorage.removeItem(PASSWORD);
 }
 if (Number(localStorage.getItem(UNTIL)) > Date.now()) { if (!sessionStorage.getItem(PASSWORD)) sessionStorage.setItem(PASSWORD, OWNER); } else remember(0);
@@ -81,6 +82,20 @@ if (window.top === window && sessionStorage.getItem(PASSWORD) !== OWNER && !sess
   sessionStorage.setItem('visit-told', '1');
   navigator.sendBeacon?.('/api/box', new Blob([JSON.stringify({ action: 'siteOpen', page: location.pathname.split('/').pop().replace('.html', '') || 'home' })], { type: 'application/json' }));
 }
+
+// Who is here: { inside: the owner, person: the name of somebody with an account }. The pages of the owner are not in the menu of anybody else;
+// the server refuses them too, so this is only about what is shown.
+let asked = null;
+const mark = (who) => { sessionStorage.setItem('editor-role', who); document.documentElement.dataset.role = who; };
+export async function role(fresh = false) {
+  if (!asked || fresh) asked = plain('/api/box', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'ownerState' }) }).then((r) => { if (!r.ok) throw new Error('state'); return r.json(); });
+  const state = await asked.catch((error) => { asked = null; throw error; });
+  mark(state.inside ? 'owner' : state.person ? 'person' : 'none');
+  return state;
+}
+const signed = sessionStorage.getItem(PASSWORD);
+document.documentElement.dataset.role = signed && signed !== OWNER ? 'owner' : signed ? sessionStorage.getItem('editor-role') || 'owner' : 'none';
+if (signed === OWNER && !sessionStorage.getItem('editor-role')) role().catch(() => {});
 
 // The menu says how to get in as long as nobody is signed in.
 if (sessionStorage.getItem(PASSWORD) !== OWNER) {

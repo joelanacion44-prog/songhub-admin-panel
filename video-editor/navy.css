@@ -1,0 +1,3 @@
+/* The colours of the control room, for the pages that are not the Live editor or the nodes. */
+:root { --bg:#050d20; --deep:#040b1b; --panel:#0c1a3a; --lift:#16294f; --raise:#1d3667; --hover:#26447f; --line:#2a4a86; --muted:#a9bbdb; --glow:#3fd0ff; --ink:#071126; --band:#0d2555; }
+#map .land { fill:#1c3f7d; } #map .home-land { fill:#4a86e0; } .map { background:#071126; }
