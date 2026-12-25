@@ -1,6 +1,6 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
 import { toSrt } from './captions.js';
-import { addPack, ancestors, arrange, CHANNELS, CHECK, childrenOf, connect, EXAMPLES, filmNode, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, wholeOffice } from './graph.js';
+import { addPack, ancestors, arrange, CHANNELS, CHECK, childrenOf, connect, DAILY, EXAMPLES, filmNode, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, wholeOffice } from './graph.js';
 import { flowProblem, loadFlows, parseFlow } from './flow.js';
 import { nameOfStep, runFlow } from './flow-run.js';
 import { wireAll, wireIn } from './guide.js';
@@ -989,6 +989,7 @@ $('example').addEventListener('change', () => {
   if (!id || !free() || !mayReplace()) return;
   remember();
   startOver(id.startsWith('set-') ? readGraph(sets[Number(id.slice(4))].graph) : mine(EXAMPLES[id][1]()));
+  if (DAILY.includes(id)) status('Handa na ang ayos. Pindutin ang Automation, piliin ang araw at oras, tapos I-on. Ang cloud ang gagawa kahit patay ang PC mo.');
 });
 // Other nodes with the same names: nothing of the earlier ones belongs to them.
 function startOver(next) {
@@ -1713,8 +1714,9 @@ async function styleWork(node, bench, signal) {
   const bare = (media, time, clip, short) => bareOf(ed, media, time, clip, short);
   try {
     const did = [];
-    const { applyEdit, putCta, putNames, putTitle } = await import('./style-edit.js');
-    if (node.type === 'styleedit') did.push(values.style === 'custom' ? 'Custom' : EDITS[values.style].name, ...await applyEdit(ed, values.style === 'custom' ? customStyle(values) : values.style, { strength: values.strength, drawn: !ancestors(graph, node.id).some((n) => n.type === 'toon' && n.values.show) && !(mediaOf(node).list.length && !mediaOf(node).mix) && ancestors(graph, node.id).some((n) => n.type === 'toon' && ['komiks', 'bloke', 'piksel'].includes(n.values.style)), tell, signal }));
+    const { applyEdit, EDIT_PARTS, putCta, putNames, putTitle } = await import('./style-edit.js');
+    if (node.type === 'styleedit') did.push(values.style === 'custom' ? 'Custom' : EDITS[values.style].name, ...await applyEdit(ed, values.style === 'custom' ? customStyle(values) : values.style, { ...(ancestors(graph, node.id).some((n) => n.type === 'toon') && { parts: new Set(EDIT_PARTS.map(([id]) => id).filter((id) => id !== 'gaps')) }), strength: // a drawn scene without a voice is quiet, not empty
+       values.strength, drawn: !ancestors(graph, node.id).some((n) => n.type === 'toon' && n.values.show) && !(mediaOf(node).list.length && !mediaOf(node).mix) && ancestors(graph, node.id).some((n) => n.type === 'toon' && ['komiks', 'bloke', 'piksel'].includes(n.values.style)), tell, signal }));
     if (node.type === 'smart') {
       const drawn = ancestors(graph, node.id).some((n) => n.type === 'toon');
       if (!ed.captions.length && !drawn) { tell('Pinapakinggan muna ang sinasabi'); try { await bench.captions({}); } catch (error) { if (signal.aborted) throw error; console.warn(error); } bench.fresh(); } // the words tell as much as the pictures

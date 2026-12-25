@@ -303,21 +303,34 @@ const PINOY = [['prompt', { content: 'aidrama', drama: 'pinoy' }], ['script', { 
 const REAL = (content, seconds, shape, style, voice) => [['prompt', { content }], ['script', { content, seconds }], ['tts', { voice }], ['speech', { speed: '105', hard: '20' }], ['toon', { show: 'tao', shape }], ['styleedit', { style }]];
 const SEO_YT = [['thumb'], ['post'], ['seo', { platform: 'youtube' }], ['describe'], ['firstcomment']]; const SEO_LONG = [['thumb'], ['post'], ['seo', { platform: 'youtube' }], ['describe', { long: 'long' }], ['chapters'], ['subtitle']]; const SEO_FB = [['thumb'], ['post'], ['seo', { platform: 'facebook' }], ['hooks']];
 // The arrangements for a channel or a Page, by where they go.
+// The first two groups run by themselves in the cloud: nothing in them needs a key that is only on the device. DAILY tells the page to point at the Automation.
+const ALONE = (content, seconds, style, { voice = '', shape = '9:16', way = '', start = ['prompt', { content }] } = {}) => [start, ['script', { content, seconds, way, to: voice ? 'en' : 'tl' }], ...(voice ? [['voice', { who: voice }], ['speech', { speed: '105', hard: '20' }]] : []), ['toon', { style, shape }], ['styleedit', { style: ['piksel', 'bloke', 'komiks'].includes(style) ? style : 'jarvis' }]];
 export const CHANNELS = {
-  'YouTube automation (Shorts)': {
+  'Kusa araw-araw sa YouTube (kahit patay ang PC)': {
+    ytkuwento: ['Kuwentong 3D piksel, captions at musika, Tagalog, 45s', () => channel([...ALONE('comedy', '45', 'piksel', { way: 'twist' }), ['cta', { what: 'subscribe' }]], SEO_YT, YT)],
+    ytbalita: ['Uso ngayon, komiks, captions at musika, Tagalog, 45s', () => channel([...ALONE('news', '45', 'komiks', { start: ['trend', { angle: 'paliwanag' }] }), ['cta', { what: 'subscribe' }]], SEO_YT, YT)],
+    ytfacts: ['Surprising facts, may boses na lalaki, English, 60s', () => channel([...ALONE('docu', '60', 'cine', { voice: 'troy' }), ['cta', { what: 'subscribe' }]], SEO_YT, YT)],
+    ythaba: ['Mas mahaba at pahalang: 3 minuto, may boses na babae, English', () => channel([...ALONE('docu', '180', 'cine', { voice: 'hannah', shape: '16:9' }), ['cta', { what: 'subscribe' }]], SEO_LONG, YT)],
+  },
+  'Kusa araw-araw sa Facebook (kahit patay ang PC)': {
+    fbkuwento: ['Kuwentong pampamilya, komiks, captions at musika, Tagalog, 45s', () => channel([...ALONE('family', '45', 'komiks'), ['cta', { what: 'follow' }]], SEO_FB, FB)],
+    fbpayo: ['Tips araw-araw, captions at musika, Tagalog, 30s', () => channel([...ALONE('tips', '30', 'cine'), ['cta', { what: 'share' }]], SEO_FB, FB)],
+    fblakas: ['Motivational, may boses na lalaki, English, 45s', () => channel([...ALONE('motivation', '45', 'cine', { voice: 'troy' }), ['cta', { what: 'share' }]], SEO_FB, FB)],
+  },
+  'YouTube Shorts na may tao o AI larawan (sa Simulan)': {
     ytdrama: ['Pinoy drama na parang sine, 60s', () => channel([...PINOY, ['cta', { what: 'subscribe' }]], SEO_YT, YT)],
     ytalam: ['Alam mo ba? Tunay na tao, 60s', () => channel([...REAL('docu', '60', '9:16', 'hype', 'alnilam'), ['cta', { what: 'subscribe' }]], SEO_YT, YT)],
     ytkilabot: ['Katatakutan, AI larawan, 60s', () => channel([['prompt', { content: 'horror' }], ['script', { content: 'horror', seconds: '60' }], ['tts', { voice: 'enceladus', mood: 'kilabot' }], ['toon', { show: 'ai', style: 'hyper' }], ['styleedit', { style: 'hyper' }], ['sfx', { mood: 'suspense', much: '0.5' }], ['cta', { what: 'subscribe' }]], SEO_YT, YT)],
     ytuso: ['Uso ngayon, tunay na tao, 45s', () => channel([['trend', { angle: 'paliwanag' }], ['script', { content: 'news', seconds: '45' }], ['tts', { voice: 'charon', mood: 'balita' }], ['toon', { show: 'tao' }], ['styleedit', { style: 'balita' }], ['cta', { what: 'subscribe' }]], SEO_YT, YT)],
   },
-  'YouTube long content (pahalang)': {
+  'YouTube long content, pahalang (sa Simulan)': {
     longdocu: ['Dokumentaryo, tunay na tao, 10 minuto', () => channel([...REAL('docu', '600', '16:9', 'balita', 'rasalgethi'), ['cta', { what: 'subscribe' }]], SEO_LONG, YT)],
     longkasay: ['Kasaysayan, AI larawan, 10 minuto', () => channel([['prompt', { content: 'history' }], ['script', { content: 'history', seconds: '600' }], ['tts', { voice: 'sadaltager' }], ['toon', { show: 'ai', style: 'hyper', shape: '16:9' }], ['styleedit', { style: 'hyper' }], ['cta', { what: 'subscribe' }]], SEO_LONG, YT)],
     longdrama: ['Pinoy drama na parang sine, 10 minuto', () => channel([...PINOY.map(([t, v]) => [t, t === 'script' ? { ...v, seconds: '600' } : t === 'toon' ? { ...v, shape: '16:9' } : v]), ['cta', { what: 'subscribe' }]], SEO_LONG, YT)],
     longtakot: ['Kuwentong katatakutan, 30 minuto', () => channel([['prompt', { content: 'horror' }], ['script', { content: 'horror', seconds: '1800' }], ['tts', { voice: 'enceladus', mood: 'kilabot' }], ['toon', { show: 'ai', style: 'hyper', shape: '16:9' }], ['styleedit', { style: 'hyper' }], ['cta', { what: 'subscribe' }]], SEO_LONG, YT)],
     longtips: ['Tips at tutorial, tunay na tao, 5 minuto', () => channel([...REAL('tips', '300', '16:9', 'guro', 'achird'), ['cta', { what: 'subscribe' }]], SEO_LONG, YT)],
   },
-  'Facebook automation (Page)': {
+  'Facebook Page na may tao o sariling video (sa Simulan)': {
     fbdrama: ['Pinoy drama na parang sine, 60s', () => channel([...PINOY, ['cta', { what: 'follow' }]], SEO_FB, FB)],
     fbtips: ['Tips sa buhay, tunay na tao, 45s', () => channel([...REAL('tips', '45', '9:16', 'vlog', 'aoede'), ['cta', { what: 'share' }]], SEO_FB, FB)],
     fbhugot: ['Motivational, tunay na tao, 30s', () => channel([...REAL('motivation', '30', '9:16', 'drama', 'algieba'), ['cta', { what: 'share' }]], SEO_FB, FB)],
@@ -325,6 +338,7 @@ export const CHANNELS = {
     fbbenta: ['Pang-benta: video o litrato ng produkto ko', () => channel([['files'], ['smart', { kind: 'product' }], ['cta', { what: 'comment', own: 'I-message na kami' }]], [...SEO_FB, ['ads']], FB)],
   },
 };
+export const DAILY = Object.entries(CHANNELS).filter(([name]) => name.startsWith('Kusa')).flatMap(([, list]) => Object.keys(list));
 export const EXAMPLES = {
   ...Object.assign({}, ...Object.values(CHANNELS)),
   suri: ['Upload lang: susuriin ng AI, tapos ie-edit', () => chain([['files'], ['smart'], ['cta'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [3, 5], [3, 6]])],
