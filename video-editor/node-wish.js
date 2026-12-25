@@ -43,12 +43,12 @@ export function graphFrom(wish) {
   } else {
     const about = whole.match(new RegExp(`(?:tungkol (?=kay|kina)|tungkol sa|ukol sa|hinggil sa|about|paksa(?: ay)?:?|kuwento (?:ni|ng)|kwento (?:ni|ng)) ?(.+?)${END}`)) || whole.match(new RegExp(`\\b(paano .+?)${END}`));
     if (about) { const at = whole.indexOf(about[1]); const flat = wish.replace(/[“”"]/g, '').replace(/\s+/g, ' ').trim(); topic = flat.length === whole.length ? flat.slice(at, at + about[1].length) : about[1]; if (/^(?:kuwento|kwento) (?:ni|ng) /.test(about[0])) topic = `Kuwento ${about[0].match(/ (ni|ng) /)[1]} ${topic}`; }
-    if (!topic && asks(/uso|trend|viral/)) add('trend'); else add('idea', { topic });
+    if (asks(/auto(?:mated|matic)? ?prompt|mag-?isip ka|ikaw (?:na )?(?:ang )?mag-?isip|ai (?:na )?(?:ang )?mag-?isip/)) add('prompt', { topic, content: first(text, KIND_WORDS) }); else if (!topic && asks(/uso|trend|viral/)) add('trend'); else add('idea', { topic });
     if (asks(/research|saliksik/)) add('research');
     const way = asks(/twist/) ? 'twist' : asks(/podcast|usapan/) ? 'podcast' : asks(/\bvlog/) ? 'vlog' : asks(/kuwento|kwento|story/) ? 'twist' : '';
     add('script', { seconds: String(near(seconds || 30, LENGTHS.map(([s]) => Number(s)))), to: english ? 'en' : 'tl', way, content: first(text, KIND_WORDS) });
     if (!off(/boses|narrator/)) {
-      if (asks(/boses ko|sarili(?:ng)?(?: kong)? boses/)) add('voice', { who: 'ako' }); else {
+      if (asks(/boses ko|sarili(?:ng)?(?: kong)? boses/)) add('voice', { who: 'ako' }); else if (asks(/(?:bawat|kada|lahat ng|each|every) (?:mga )?(?:tauhan|karakter|characters?)|(?:tauhan|karakter|characters?) (?:ay )?may (?:sarili(?:ng)? )?boses/)) { add('cast', { language: english ? 'en' : 'tl' }); add('speech', { speed: '105', hard: '0' }); } else {
         const woman = asks(/babae|\bgirl\b|female/); add('tts', { voice: woman ? 'kore' : 'alnilam', mood: asks(/malumanay|mahinahon|kalmado/) || woman ? '' : 'matigas', language: english ? 'en' : 'tl', ...(way === 'podcast' && { second: woman ? 'alnilam' : 'kore' }) });
         if (!asks(/malumanay|mahinahon|kalmado|mabagal/)) add('speech');
       }

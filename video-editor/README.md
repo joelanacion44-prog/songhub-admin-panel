@@ -38,6 +38,8 @@ Website para i-edit ang maiikling video:
 - **Look first, then edit** (`smart-look.js`, `KINDS` in `content.js`): the AI sees sheets of the video and its words, says what kind it is, and the style, music and sounds follow. An upload on the node Video ko gets this node when the line has no other edit.
 - **Content and drama styles** (`content.js`): what the script is about, and Korean, hyperrealistic, animal and Chinese short drama for script, pictures and edit. The pictures are the free ones; when they run out the scenes are drawn.
 - **Long videos** (`long-film.js`): 3 minutes to 1 hour, made in parts of about three minutes that are kept until the film is whole, then joined without encoding again. Not in 24/7 or in an automation.
+- **Automated prompt** (`api/_prompt.js`): a start node where the AI writes the whole order for the script from one word or none. A finished run is followed by a new one; it also starts an automation.
+- **A voice for every character** (`speakers.js`, `makeCast` in `nodes.js`): the script is cut by who speaks, the narrator and each character get a voice of AI Studio, and changing one voice makes only that one again.
 - **Kulay** (`room.js`, `live-room.js`): color wheels, curves, 12 handang kulay, LUT na `.cube`, paggaya ng kulay ng larawan at pagtutugma ng lahat ng clip. Lahat ay nagiging isang 17×17×17 na LUT sa `clip.room`.
 - **Guhit** (`ink.js`, `live-ink.js`): drawing sa video na kusang isinusulat, o sabay sa pagtugtog. Kasama sa mga text, `kind: 'ink'`.
 - **Sound FX** (`sfx.js`, `funny.js`, `live-board.js`): 1,020 tunog na ginagawa sa device (tawa, hayop, meme, kalye at iba pa); kusang inilalagay ayon sa captions, hiwa at tahimik na sandali; at 12 isang-pindot na biro. Walang AI request.

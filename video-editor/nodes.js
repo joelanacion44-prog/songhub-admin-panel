@@ -14,7 +14,10 @@ import { bareOf } from './kit-panel.js';
 import { loadArt } from './art.js';
 import { totalOf } from './timeline.js';
 import { CUSTOM, customStyle, EDITS, loadCustom, saveCustom } from './edits.js';
-import { DRAMAS, KINDS } from './content.js';
+import { giveVoices, guessPerson, NARRATOR, readChosen, splitQuotes } from './speakers.js';
+import { orderFor, TTS_CHOICES } from './tts-voices.js';
+import { bufferOf, speakTagalog } from './gemini.js';
+import { DRAMAS } from './content.js';
 import { joinFilms, keepPart, nameOf as filmName, onlyFilm, partOf } from './long-film.js';
 import { addFiles, filmFrom, isPicture, keyOf, MOST, shareMedia, sheetFor, thumbOf } from './idea-media.js';
 import { fitTo } from './kit-pro.js';
@@ -294,9 +297,9 @@ function outcome(node) {
     });
     out.push(change);
   }
-  if (['voice', 'myvoice', 'tts', 'speech'].includes(node.type) && r.scenes) out.push(voiceList(r.scenes));
+  if (['voice', 'myvoice', 'tts', 'cast', 'speech'].includes(node.type) && r.scenes) out.push(voiceList(r.scenes));
   if ((r.scenes || r.clips || r.ideas || node.type === 'research') && !stop) {
-    const again = Object.assign(make('button', ['voice', 'myvoice', 'tts'].includes(node.type) ? 'Ulitin ang mga boses' : r.ideas ? 'Maghanap ng bago' : 'Gumawa ng bago'), { type: 'button' });
+    const again = Object.assign(make('button', ['voice', 'myvoice', 'tts', 'cast'].includes(node.type) ? 'Ulitin ang mga boses' : r.ideas ? 'Maghanap ng bago' : 'Gumawa ng bago'), { type: 'button' });
     again.addEventListener('click', () => { delete results[node.id]; states.delete(node.id); saveResults(); render(); status('Gagawa ng bago sa susunod na pagsimula.'); });
     out.push(again);
   }
@@ -359,6 +362,39 @@ function lookFirst(node) {
   connect(graph, before.id, id); for (const n of next) if (!refusal(graph, id, n.id)) connect(graph, id, n.id);
   saveGraph(); tidy(); status('Idinagdag ko ang "Suriin muna, tapos i-edit": titingnan ng AI ang video bago ito galawin. Puwede itong i-undo.');
 }
+// The prompt that was made: it can be read, changed and made anew without a run.
+function promptPart(node) {
+  const r = results[node.id]; const out = [];
+  if (r?.topic) {
+    const area = Object.assign(make('textarea', '', 'made-prompt'), { value: r.topic, maxLength: 850, rows: 9, disabled: Boolean(stop) });
+    area.addEventListener('change', () => { results[node.id] = { ...results[node.id], topic: area.value.trim() || r.topic, used: false, note: 'Binago mo ang prompt' }; states.delete(node.id); saveResults(); render(); });
+    const l = make('label', 'Ang prompt (puwede mong baguhin)'); l.append(area); out.push(l);
+  }
+  const row = make('div', '', 'actions');
+  const go = Object.assign(make('button', r?.topic ? 'Gumawa ng ibang prompt' : 'Gumawa ng prompt ngayon'), { type: 'button', disabled: Boolean(stop) });
+  go.addEventListener('click', async () => {
+    if (!free() || !await passwordReady()) return;
+    const control = new AbortController(); stop = () => control.abort(); render();
+    try { await writePrompt(node, control.signal, true); status('Handa na ang prompt. Basahin, tapos pindutin ang Simulan.'); } catch (error) { console.warn(error); mark(node.id, control.signal.aborted ? '' : 'bad', control.signal.aborted ? '' : error.message); if (!control.signal.aborted) status(error.message, true); }
+    stop = null; render();
+  });
+  row.append(go);
+  if (r?.topic) { const copy = Object.assign(make('button', 'Kopyahin'), { type: 'button' }); copy.addEventListener('click', () => navigator.clipboard.writeText(r.topic).then(() => status('Nakopya na ang prompt.'), () => status('Hindi makopya.', true))); row.append(copy); }
+  out.push(row); return out;
+}
+// Everybody who speaks, each with a choice of voice.
+function castField(node) {
+  const { people = [], voices = {} } = results[node.id] || {}; const box = make('div', '', 'cast');
+  if (!people.length) { box.append(make('p', 'Lalabas dito ang mga tauhan pagkatapos ng unang takbo. Mapapalitan mo ang boses ng bawat isa.')); return box; }
+  box.append(make('p', 'Mga tauhan'));
+  for (const { name, sex, how } of people) {
+    const l = make('label', name); const s = Object.assign(make('select'), { disabled: Boolean(stop) }); s.dataset.person = name; s.title = how || sex;
+    s.append(...TTS_CHOICES.map(([id, t]) => new Option(t, id))); s.value = readChosen(node.values.people)[name] || voices[name] || 'orus';
+    s.addEventListener('change', () => { remember(); node.values.people = JSON.stringify({ ...readChosen(node.values.people), [name]: s.value }); states.delete(node.id); saveGraph(); render(); status(`Bagong boses na si ${name} sa susunod na takbo. Siya lang ang uulitin.`); });
+    l.append(s); box.append(l);
+  }
+  return box;
+}
 // A drama style on the pictures and on the edit go together.
 function samePair(node) {
   const style = node.values.style; const other = node.type === 'toon' ? 'styleedit' : 'toon';
@@ -404,7 +440,7 @@ function ownStyle(node, name) {
   if (node.values.style === 'custom') saveCustom(Object.fromEntries(CUSTOM.map(([n]) => [n, node.values[n]])));
 }
 // The upload that belongs to a node further on, and how it is used.
-const mediaOf = (node) => { const idea = [node, ...ancestors(graph, node.id)].find((n) => n.type === 'idea'); return { list: (idea && files.get(idea.id)) || [], mix: idea?.values.use === 'mix' }; };
+const mediaOf = (node) => { const idea = [node, ...ancestors(graph, node.id)].find((n) => ['idea', 'prompt'].includes(n.type)); return { list: (idea && files.get(idea.id)) || [], mix: idea?.values.use === 'mix' }; };
 const isLong = (node) => Number(node.values.seconds) >= 180;
 const cutsOf = (n) => Array.from({ length: Math.ceil(n / PART) }, (_, i) => Math.min(PART, n - i * PART));
 const PART = 12; // scenes in one part of a long video, about three minutes
@@ -459,7 +495,8 @@ function cardFor(node) {
     if (chosen.length) inside.append(make('p', chosen.map((f) => f.name).join(', '), 'line'));
     inside.append(pick, input);
   }
-  if (node.type === 'idea') late.push(ideaFiles(node));
+  if (['idea', 'prompt'].includes(node.type)) late.push(ideaFiles(node));
+  if (node.type === 'prompt') late.unshift(...promptPart(node));
   if (node.type === 'script' && isLong(node)) late.push(make('p', longWords(node), 'long-note'));
   if (node.type === 'toon' && Object.hasOwn(DRAMAS, node.values.style)) late.push(make('p', 'Libreng AI larawan ang gamit nito, at may hangganan bawat araw. Kapag naubos, iguguhit ang natitirang eksena.'));
   if (node.type === 'myvoice') inside.append(voicePart({ how: node.values.how, tagalog: isTagalog(node), busy: Boolean(stop), ready: passwordReady, again: () => { if (stop) return; if (loadVoice() && states.get(node.id)?.kind === 'bad') states.delete(node.id); render(); } }));
@@ -474,7 +511,8 @@ function cardFor(node) {
   for (const [name, label, kind] of type.fields) {
     if (poster && name === 'when') continue;
     if (node.type === 'styleedit' && node.values.style !== 'custom' && CUSTOM.some(([n]) => n === name)) continue;
-    if (node.type === 'idea' && name === 'use' && !files.get(node.id)?.length) continue;
+    if (kind === 'cast') { inside.append(castField(node)); continue; }
+    if (['idea', 'prompt'].includes(node.type) && name === 'use' && !files.get(node.id)?.length) continue;
     if (kind === 'image') { inside.append(logoField(node, name, label)); continue; }
     if (kind === 'flow') { inside.append(...flowField(node, name, label)); continue; }
     const field = make(kind === 'text' ? 'textarea' : kind.max ? 'input' : 'select');
@@ -1035,9 +1073,11 @@ const keep = async (id, result) => { results[id] = result; if (result.video) imp
 const old = (node, part) => (results[node.id]?.[part] && results[node.id].sign === signOf(graph, node) ? results[node.id][part] : null);
 
 // What is behind a script: the words of the user, or the idea that was chosen from the trends.
-const topicOf = (node) => (['trend', 'research'].includes(node.type) ? results[node.id]?.topic || '' : node.values.topic.trim());
+const topicOf = (node) => (['trend', 'research', 'prompt'].includes(node.type) ? results[node.id]?.topic || '' : node.values.topic.trim());
 const dramaOf = (node) => { const style = graph.nodes.find((n) => n.type === 'toon' && Object.hasOwn(DRAMAS, n.values.style) && ancestors(graph, n.id).includes(node))?.values.style; return style || ''; };
-const scriptSign = (node) => signOf(graph, node) + dramaOf(node) + (mediaOf(node).list.length ? `media ${keyOf(mediaOf(node).list)}` : '') + ancestors(graph, node.id).filter((n) => ['trend', 'research'].includes(n.type)).map(topicOf).join('|');
+const scriptSign = (node) => signOf(graph, node) + dramaOf(node) + (mediaOf(node).list.length ? `media ${keyOf(mediaOf(node).list)}` : '') + ancestors(graph, node.id).filter((n) => ['trend', 'research', 'prompt'].includes(n.type)).map(topicOf).join('|') + (talks(node) ? 'talk' : '');
+// Whether characters have voices of their own further on: then the script lets them speak.
+const talks = (node) => graph.nodes.some((n) => n.type === 'cast' && ancestors(graph, n.id).includes(node));
 // Angles and hooks for the idea. The first part that fits goes along to the script, the rest can be read in the node.
 async function doResearch(node, signal) {
   if (results[node.id]?.parts && results[node.id].sign === scriptSign(node)) return mark(node.id, 'done', 'Ginamit ulit ang naunang research');
@@ -1049,6 +1089,16 @@ async function doResearch(node, signal) {
   const made = { parts, topic: topic.length > 380 ? topic : `${topic}\nMula sa research: ${ideas}`.slice(0, 480) };
   results[node.id] = made;
   return keep(node.id, { ...made, sign: scriptSign(node), note: `${parts.length} bahagi ng research, gagamitin sa script` });
+}
+// The automated prompt. A new one for every run that follows a finished one; after a run that stopped the same one goes on.
+async function writePrompt(node, signal, anew = false) {
+  const { topic, content, fresh } = node.values; const drama = node.values.drama || dramaOf(node); const before = results[node.id];
+  const sign = JSON.stringify([topic.trim(), content, drama]);
+  if (!anew && before?.topic && before.sign === sign && (fresh === 'keep' || !before.used || sessionStorage.getItem('editor-cloud'))) return mark(node.id, 'done', before.note);
+  mark(node.id, 'now', topic.trim() ? 'Binubuo ang prompt…' : 'Nag-iisip ng bagong kuwento…');
+  const script = graph.nodes.find((n) => n.type === 'script' && ancestors(graph, n.id).includes(node)); const titles = before?.titles || [];
+  const { title, prompt } = await patient(node, signal, () => askBox({ action: 'prompt', values: { topic: topic.trim(), content, drama, to: script?.values.to || 'tl' }, used: titles }, signal));
+  return keep(node.id, { sign, topic: prompt, titles: [...titles, title].slice(-15), used: false, note: `Prompt: ${title}` });
 }
 async function findTrends(node, signal) {
   if (old(node, 'ideas')) return mark(node.id, 'done', 'Ginamit ulit ang naunang research');
@@ -1071,7 +1121,7 @@ async function writeScript(node, signal) {
     } catch (error) { if (signal.aborted) throw error; console.warn(error); } // the script is good without it
     showWork(node.id, 'Isinusulat ang mga eksena…');
   }
-  const order = { topic, to: node.values.to, way: node.values.way || '', content: node.values.content || '', drama: dramaOf(node) };
+  const order = { topic, to: node.values.to, way: node.values.way || '', content: node.values.content || ancestors(graph, node.id).find((n) => n.type === 'prompt')?.values.content || '', drama: dramaOf(node) || ancestors(graph, node.id).find((n) => n.type === 'prompt')?.values.drama || '', ...(talks(node) && { talk: true }) };
   if (isLong(node)) return writeLong(node, order, signal);
   const { scenes } = await patient(node, signal, () => askStory({ ...order, seconds: Number(node.values.seconds) }, signal));
   return keep(node.id, { sign: scriptSign(node), scenes, note: `${scenes.length} eksena` });
@@ -1093,11 +1143,11 @@ async function writeLong(node, order, signal) {
   return keep(node.id, { sign, scenes, cuts: draft.scenes.map((l) => l.length), note: `${scenes.length} eksena sa ${of} bahagi` });
 }
 const isTagalog = (node) => ancestors(graph, node.id).some((n) => n.type === 'script' && n.values.to === 'tl');
-const wantsGoogle = (n) => ['tts', 'dub'].includes(n.type) || (n.type === 'voice' && needsGoogle(n.values.who, true)) || (n.type === 'myvoice' && n.values.how === 'like' && isTagalog(n)); // the free Tagalog voices
+const wantsGoogle = (n) => ['tts', 'dub', 'cast'].includes(n.type) || (n.type === 'voice' && needsGoogle(n.values.who, true)) || (n.type === 'myvoice' && n.values.how === 'like' && isTagalog(n)); // the free Tagalog voices
 // The free key of Google is asked before the work starts. In the cloud there is nobody to ask: those voices came along.
 async function voicesReady(ready) {
   if (sessionStorage.getItem('editor-cloud')) return true;
-  for (const n of ready) if (wantsGoogle(n) && !await voiceReady(n.type === 'myvoice' ? 'like' : n.values.who || n.values.voice, true)) { status('Ilagay ang libreng Google key, o pumili ng ibang boses.', true); return false; }
+  for (const n of ready) if (wantsGoogle(n) && !await voiceReady(n.type === 'myvoice' ? 'like' : n.values.who || n.values.voice || n.values.narrator, true)) { status('Ilagay ang libreng Google key, o pumili ng ibang boses.', true); return false; }
   return true;
 }
 // The speech node: ready settings, and the first line to listen to without a run.
@@ -1186,6 +1236,46 @@ async function makeTts(node, signal) {
   const said = parted(lines, values.second);
   const scenes = base.map((s, i) => ({ ...s, say: said[i].say, audio: toWav(made[i].getChannelData(0)), voiceSeconds: made[i].duration, own: false, take: Date.now() + i }));
   return keep(node.id, { sign, who: values.voice, scenes, note: `${scenes.length} linya ang may boses${values.second ? ', dalawang boses' : ''}` });
+}
+// A narrator and the characters, each with a voice of their own. One request for each voice; what was read stays as long as its words and its voice are the same.
+async function makeCast(node, signal) {
+  const { values } = node; const given = results[parentOf(graph, node.id).id]?.scenes; const before = results[node.id] || {};
+  if (!given?.length) throw new Error('Walang script para sa mga tauhan. Ikabit ito sa Script.');
+  const hard = hardAfter(node); const sign = JSON.stringify([values, levelOf(hard), given.map((s) => s.say)]);
+  if (before.scenes?.every((s) => s.audio) && (before.sign === sign || sessionStorage.getItem('editor-cloud'))) return mark(node.id, 'done', before.note);
+  mark(node.id, 'now', 'Tinitingnan kung sino ang nagsasalita…');
+  // Who says what. In a long video the people of the parts before keep their names and voices.
+  const words = JSON.stringify(given.map((s) => s.say)); let { lines, people = [] } = before.words === words ? before : { people: piece?.n ? before.people || [] : [] }; let plainly = false;
+  if (!lines) {
+    lines = [];
+    for (let i = 0; i < given.length; i += 12) {
+      const some = given.slice(i, i + 12).map((s) => s.say); let got = { people: [], lines: [] };
+      try { got = await patient(node, signal, () => askStory({ cast: some, known: people, to: values.language }, signal)); } catch (error) { if (signal.aborted) throw error; console.warn(error); plainly = true; }
+      lines.push(...some.map((say, k) => got.lines[k] || splitQuotes(say))); people = [...people, ...got.people.filter((p) => !people.some((q) => q.name === p.name))];
+    }
+    for (const { by } of lines.flat()) if (by !== NARRATOR && !people.some((p) => p.name === by)) people.push(guessPerson(by));
+  }
+  const kept = piece?.n ? before.voices || {} : {}; const voices = giveVoices(lines, people, { narrator: values.narrator, chosen: { ...kept, ...readChosen(values.people) }, most: Number(values.most) }); voices[NARRATOR] = values.narrator;
+  // The same voice for two people is one request.
+  const flat = lines.flatMap((parts, scene) => parts.map((p) => ({ ...p, scene, voice: voices[p.by] }))); const groups = [...new Set(flat.map((p) => (p.by === NARRATOR ? NARRATOR : p.voice)))]; const sounds = {};
+  for (const [g, id] of groups.entries()) {
+    const mine = flat.filter((p) => (id === NARRATOR ? p.by === NARRATOR : p.by !== NARRATOR && p.voice === id)); const names = [...new Set(mine.map((p) => p.by))]; const voice = mine[0].voice;
+    const manner = id === NARRATOR ? [orderFor(values.mood), levelOf(hard) && !values.mood ? 'firm and clear' : ''].filter(Boolean).join(', ') || 'a storyteller' : `a character in a drama who really talks to somebody, with the feeling of the words${names.length === 1 && people.find((p) => p.name === names[0])?.how ? `; ${people.find((p) => p.name === names[0]).how}` : ''}`;
+    const key = JSON.stringify([voice, manner, values.language, mine.map((p) => p.text)]); let made = before.sounds?.[key];
+    if (!made) {
+      showWork(node.id, `Boses ni ${names.join(' at ')} (${g + 1} ng ${groups.length})`, null, (g + 0.4) / groups.length);
+      const { rate, parts } = await patient(node, signal, () => speakTagalog(mine.map((p) => p.text), voice, signal, true, manner, values.language === 'en'));
+      made = parts.map((p) => toWav(bufferOf(p, rate).getChannelData(0)));
+    }
+    sounds[key] = made; mine.forEach((p, i) => { p.audio = made[i]; });
+    results[node.id] = { ...results[node.id], words, lines, people, voices, sounds: { ...before.sounds, ...sounds } }; // what is read stays when a later one fails
+  }
+  const scenes = [];
+  for (const [i, s] of given.entries()) {
+    const mine = flat.filter((p) => p.scene === i); const { blob, seconds } = joinLines(await Promise.all(mine.map(async (p) => ({ text: p.text, buffer: await sound(p.audio) }))));
+    scenes.push({ ...s, say: mine.map((p) => p.text).join(' '), audio: blob, voiceSeconds: seconds, own: false, take: Date.now() + i });
+  }
+  return keep(node.id, { sign, who: values.narrator, words, lines, people, voices, sounds, scenes, note: `Narrator at ${people.length} tauhan: ${people.map((p) => p.name).join(', ') || 'walang nagsasalitang tauhan sa script'}.${plainly ? ' Hinati ayon sa panipi, dahil abala ang AI.' : ''}` });
 }
 // A voice over on a video that is there already.
 async function dubVideo(node, bench, signal) {
@@ -1898,7 +1988,7 @@ const askBox = async (values, signal) => {
   return body;
 };
 const dataOf = (blob) => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(r.error); r.readAsDataURL(blob); });
-const cloudFiles = () => graph.nodes.filter((n) => ['files', 'idea'].includes(n.type) && isReady(graph, n) && childrenOf(graph, n.id).length).flatMap((n) => (files.get(n.id) || []).map((file) => ({ node: n.id, file })));
+const cloudFiles = () => graph.nodes.filter((n) => ['files', 'idea', 'prompt'].includes(n.type) && isReady(graph, n) && childrenOf(graph, n.id).length).flatMap((n) => (files.get(n.id) || []).map((file) => ({ node: n.id, file })));
 $('cloud').addEventListener('click', openCloud);
 function openCloud() {
   if (!free()) return;
@@ -1932,21 +2022,22 @@ async function sendCloud() {
     // The script and the user's own voice are made here, so that they can be read and recorded now.
     const ready = graph.nodes.filter((n) => isReady(graph, n));
     say('Inihahanda ang script…');
+    for (const n of ready) if (n.type === 'prompt' && childrenOf(graph, n.id).length) await writePrompt(n, control.signal);
     for (const n of ready) if (n.type === 'trend' && childrenOf(graph, n.id).length) await findTrends(n, control.signal);
     for (const n of ready) if (n.type === 'research' && childrenOf(graph, n.id).length) await doResearch(n, control.signal);
     for (const n of ready) if (n.type === 'script') await writeScript(n, control.signal);
-    const voices = ready.filter((n) => n.type === 'tts' || (n.type === 'myvoice' || (n.type === 'voice' && (n.values.who === 'ako' || wantsGoogle(n)))) && parentOf(graph, n.id).type === 'script');
+    const voices = ready.filter((n) => ['tts', 'cast'].includes(n.type) || (n.type === 'myvoice' || (n.type === 'voice' && (n.values.who === 'ako' || wantsGoogle(n)))) && parentOf(graph, n.id).type === 'script');
     if (voices.length) $('cloudDialog').close();
-    for (const n of voices) await (n.type === 'tts' ? makeTts : makeVoices)(n, control.signal);
+    for (const n of voices) await ({ tts: makeTts, cast: makeCast }[n.type] || makeVoices)(n, control.signal);
     if (voices.length) $('cloudDialog').showModal();
     const parts = {};
     for (const n of ready) {
-      const { clips, video, picture, ...r } = results[n.id] || {};
-      if ((n.type === 'trend' && r.ideas) || (n.type === 'research' && r.parts)) parts[n.id] = r;
-      if (['script', 'voice', 'myvoice', 'tts'].includes(n.type) && r.scenes) parts[n.id] = { ...r, scenes: await Promise.all(r.scenes.map(async (s) => ({ ...s, audio: s.audio ? await dataOf(s.audio) : null }))) };
+      const { clips, video, picture, sounds, ...r } = results[n.id] || {};
+      if ((n.type === 'trend' && r.ideas) || (n.type === 'prompt' && r.topic) || (n.type === 'research' && r.parts)) parts[n.id] = r;
+      if (['script', 'voice', 'myvoice', 'tts', 'cast'].includes(n.type) && r.scenes) parts[n.id] = { ...r, scenes: await Promise.all(r.scenes.map(async (s) => ({ ...s, audio: s.audio ? await dataOf(s.audio) : null }))) };
     }
     const list = cloudFiles();
-    const topic = ready.filter((n) => ['idea', 'trend'].includes(n.type)).map(topicOf)[0] || list[0]?.file.name.replace(/\.[^.]*$/, '') || 'video';
+    const topic = ready.filter((n) => ['idea', 'trend', 'prompt'].includes(n.type)).map(topicOf)[0] || list[0]?.file.name.replace(/\.[^.]*$/, '') || 'video';
     const body = new Blob([JSON.stringify({ graph, results: parts })], { type: 'application/json' });
     const { videos, plan } = await askBox({ action: 'sendNodes', topic: topic.slice(0, 80), size: body.size, files: list.map(({ node, file }) => ({ node, name: file.name, size: file.size })) });
     $('cloudPart').hidden = false;
@@ -1999,7 +2090,7 @@ function fillAuto() {
   $('autoTopics').value = now.topics.join('\n');
   $('autoEmpty').value = now.refill ? 'ai' : now.again ? 'again' : '';
   $('autoIdeas').hidden = !startsWith('idea');
-  $('autoTrend').hidden = !startsWith('trend');
+  $('autoTrend').hidden = !startsWith('trend') && !startsWith('prompt'); $('autoTrend').textContent = startsWith('prompt') ? 'Bagong prompt ang gagawin ng AI para sa bawat video.' : 'Ang AI ang hahanap ng uso para sa bawat video.';
   $('autoSave').textContent = autoNow ? 'I-save ang pagbabago' : 'I-on ang automation';
   $('autoFresh').hidden = !autoNow;
   const ready = graph.nodes.filter((n) => isReady(graph, n));
@@ -2136,11 +2227,12 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   let problem = '';
   try {
     for (const n of ready) if (['idea', 'files'].includes(n.type)) states.set(n.id, { kind: 'done', say: '' });
+    for (const n of ready) if (n.type === 'prompt' && childrenOf(graph, n.id).length) await writePrompt(n, control.signal);
     for (const n of ready) if (n.type === 'trend' && childrenOf(graph, n.id).length) await findTrends(n, control.signal);
     for (const n of ready) if (n.type === 'research' && childrenOf(graph, n.id).length) await doResearch(n, control.signal);
     for (const n of ready) if (n.type === 'script') await writeScript(n, control.signal);
     const work = async (list) => {
-      for (const n of list.filter((x) => ['voice', 'myvoice', 'tts', 'speech'].includes(x.type)).sort((a, b) => ancestors(graph, a.id).length - ancestors(graph, b.id).length)) await ({ speech: makeSpeech, tts: makeTts }[n.type] || makeVoices)(n, control.signal);
+      for (const n of list.filter((x) => ['voice', 'myvoice', 'tts', 'cast', 'speech'].includes(x.type)).sort((a, b) => ancestors(graph, a.id).length - ancestors(graph, b.id).length)) await ({ speech: makeSpeech, tts: makeTts, cast: makeCast }[n.type] || makeVoices)(n, control.signal);
       for (const n of list) if (n.type === 'toon') await drawScenes(n, control.signal);
       for (const n of list) {
         if (TYPES[n.type].out !== 'clips') continue;
@@ -2164,6 +2256,8 @@ async function start(sure = false) { // sure: the owner has just chosen where it
     problem = control.signal.aborted ? 'Itinigil.' : error.message;
     for (const [id, state] of states) if (state.kind === 'now') states.set(id, { kind: control.signal.aborted ? '' : 'bad', say: problem });
   }
+  if (!problem) for (const n of ready) if (n.type === 'prompt' && results[n.id]) results[n.id].used = true; // the next run may have a new one
+  if (!problem && ready.some((n) => n.type === 'prompt')) await saveResults();
   await returnStory(kept);
   lock?.release().catch(() => {});
   stop = null;
@@ -2199,7 +2293,7 @@ try { saved = readGraph(JSON.parse(localStorage.getItem(KEY))); } catch { /* not
 results = await store.read('nodes').catch(() => null) || {};
 for (const [id, r] of Object.entries(results)) if (r.whole) results[id] = r.whole; // the page was closed in the middle of a long video
 graph = saved || mine(EXAMPLES.auto[1]());
-if (saved) for (const [id, list] of await store.read('nodeMedia').catch(() => null) || []) if (['idea', 'files'].includes(nodeOf(graph, id)?.type)) files.set(id, list);
+if (saved) for (const [id, list] of await store.read('nodeMedia').catch(() => null) || []) if (['idea', 'files', 'prompt'].includes(nodeOf(graph, id)?.type)) files.set(id, list);
 hud = createHud({
   graph: () => graph, eye, cardOf, states, running: () => Boolean(stop), go: goTo, free, repair: () => { // only what is there already
     if (!free()) return; remember(); const wired = wireAll(graph).length; if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; }
@@ -2209,7 +2303,7 @@ hud = createHud({
   start: (next, made) => {
     if (Object.values(results).some((r) => r.video) && !confirm('Papalitan nito ang mga node at ang mga natapos na video rito. Ituloy?')) return;
     remember(); startOver(next);
-    status(made.own ? 'Handa na ang mga node. Piliin ang video mo sa node na Video ko, tapos pindutin ang Simulan.' : made.topic || next.nodes[0].type === 'trend' ? 'Handa na ang mga node. Pindutin ang Simulan.' : 'Handa na ang mga node. Isulat ang paksa sa node na Ideya.');
+    status(made.own ? 'Handa na ang mga node. Piliin ang video mo sa node na Video ko, tapos pindutin ang Simulan.' : made.topic || ['trend', 'prompt'].includes(next.nodes[0].type) ? 'Handa na ang mga node. Pindutin ang Simulan.' : 'Handa na ang mga node. Isulat ang paksa sa node na Ideya.');
   },
 });
 $('wishClose').addEventListener('click', () => $('wishDialog').close());

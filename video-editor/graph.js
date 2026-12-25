@@ -3,6 +3,7 @@ import { HOW_MANY, SOUND_MOODS } from './funny.js';
 import { EXAMPLE, HARD, SPEED } from './delivery.js';
 import { COLOUR_NAMES, DEPTH_MOVES, names, SCENE_STYLES, SOUND_LOOKS, STRENGTH, TIME_EFFECTS, TITLE_LOOKS, TITLE_MOVES, WAYS } from './tech-names.js';
 import { CUSTOM, EDIT_NAMES } from './edits.js';
+import { readChosen } from './speakers.js';
 import { CONTENT, DRAMA_NAMES, KINDS, LENGTHS } from './content.js';
 import { PEOPLE, PLACES } from './scene-words.js';
 import { TTS_CHOICES, TTS_MOODS } from './tts-voices.js';
@@ -20,6 +21,7 @@ const WHEN = ['when', 'Kailan ipo-post?', [['ask', 'Hintayin ang OK ko'], ['now'
 // fields: [name, label, kind or options, first value]
 export const TYPES = {
   idea: { name: 'Ideya', about: 'Paksa ng video', group: 'Simula', out: 'idea', fields: [['topic', 'Tungkol saan?', 'text', ''], ['use', 'Saan gagamitin ang upload mo?', [['all', 'Sa lahat ng eksena'], ['mix', 'Salit-salit sa iginuhit']], 'all']] },
+  prompt: { name: 'Automated prompt', about: 'AI ang gumagawa ng buong prompt: tauhan, simula, gulo, twist at wakas. Isang salita lang ang kailangan, o wala', group: 'Simula', out: 'idea', fields: [['topic', 'Paksa (puwedeng blangko, AI ang mag-iisip)', 'text', ''], ['content', 'Anong content?', CONTENT.map(([id, name]) => [id, name]), ''], ['drama', 'Estilo ng drama', [['', 'Ayon sa Animation'], ...DRAMA_NAMES], ''], ['fresh', 'Kailan gagawa ng bago?', [['new', 'Sa bawat takbo'], ['keep', 'Kapag pinindot ko lang']], 'new'], ['use', 'Saan gagamitin ang upload mo?', [['all', 'Sa lahat ng eksena'], ['mix', 'Salit-salit sa iginuhit']], 'all']] },
   trend: { name: 'Trend research', about: 'Hinahanap ng AI ang uso ngayon at pinipili ang magandang ideya', group: 'Simula', out: 'idea', fields: [['niche', 'Niche mo (puwedeng blangko)', 'text', ''], ['place', 'Uso saan?', [['PH', 'Pilipinas'], ['US', 'Amerika']], 'PH'], ['angle', 'Paano ikukuwento?', [['', 'Pipiliin ng AI'], ['paliwanag', 'Paliwanag'], ['tips', 'Tips'], ['kuwento', 'Kuwento'], ['alam', 'Alam mo ba?']], '']] },
   research: { name: 'Research', about: 'Hinahanapan ng AI ng anggulo at hook ang ideya bago isulat', group: 'Simula', takes: ['idea'], out: 'idea', fields: [['wish', 'Dagdag na utos (puwedeng blangko)', 'text', '']] },
   files: { name: 'Video ko', about: 'Video o mga litrato mula sa device mo', group: 'Simula', out: 'clips', fields: [['caption', 'Caption ng post (puwedeng blangko, AI ang susulat)', 'text', '']] },
@@ -27,6 +29,7 @@ export const TYPES = {
   script: { name: 'Script', about: 'Isinusulat ng AI ang mga eksena', group: 'Gawa ng AI', takes: ['idea'], out: 'scenes', fields: [['to', 'Wika', LANGUAGES, 'tl'], ['content', 'Anong content?', CONTENT.map(([id, name]) => [id, name]), ''], ['seconds', 'Haba', LENGTHS, '30'], ['way', 'Paraan ng kuwento', [['', 'Karaniwan'], ['twist', 'May twist: pinagtawanan, pero tama pala'], ['podcast', 'Usapang podcast'], ['vlog', 'Vlog, ako ang nagkukuwento']], '']] },
   voice: { name: 'Boses', about: 'Boses para sa bawat eksena', group: 'Boses', takes: ['scenes'], out: 'scenes', fields: [['who', 'Kaninong boses?', [['ako', 'Boses ko (ire-record)'], ['kore', 'AI na babae, Tagalog'], ['puck', 'AI na lalaki, Tagalog'], ['hannah', 'AI na babae, English'], ['troy', 'AI na lalaki, English']], 'ako']] },
   tts: { name: 'Text to speech (AI Studio)', about: 'Libreng boses ng Google, 30 ang pagpipilian. Binabasa ang script, ang ideya, o ang sarili mong salita', group: 'Boses', takes: ['scenes', 'idea'], out: 'scenes', fields: [['text', 'Sariling salita (blangko: basahin ang script)', 'text', ''], ['voice', 'Boses', TTS_CHOICES, 'kore'], ['second', 'Pangalawang boses, pang-usapan', [['', 'Wala, isa lang'], ...TTS_CHOICES], ''], ['mood', 'Paraan ng pagbasa', TTS_MOODS.map(([id, name]) => [id, name]), ''], ['language', 'Wika', LANGUAGES, 'tl']] },
+  cast: { name: 'Boses ng bawat tauhan', about: 'Voice over na may narrator at sariling boses ang bawat tauhan. AI ang tumitingin kung sino ang nagsasalita', group: 'Boses', takes: ['scenes'], out: 'scenes', fields: [['narrator', 'Boses ng narrator', TTS_CHOICES, 'alnilam'], ['mood', 'Paraan ng narrator', TTS_MOODS.map(([id, name]) => [id, name]), ''], ['most', 'Ilang tauhan ang may sariling boses?', [['1', '1'], ['2', '2'], ['3', '3'], ['5', '5']], '3'], ['language', 'Wika', LANGUAGES, 'tl'], ['people', 'Mga tauhan', 'cast', '']] },
   dub: { name: 'Text to speech sa video', about: 'Nilalagyan ng libreng boses ng AI Studio ang video mo, may captions pa', group: 'Boses', takes: ['clips', 'edit'], out: 'edit', fields: [['text', 'Ano ang sasabihin? (blangko: basahin ang captions)', 'text', ''], ['voice', 'Boses', TTS_CHOICES, 'kore'], ['mood', 'Paraan ng pagbasa', TTS_MOODS.map(([id, name]) => [id, name]), ''], ['language', 'Wika', LANGUAGES, 'tl'], ['speed', 'Bilis ng salita', SPEED, '110'], ['hard', 'Tigas ng salita', HARD, '35'], ['captions', 'Captions ng sinasabi', [['1', 'Lagyan'], ['', 'Huwag']], '1']] },
   myvoice: { name: 'Gayahin ang boses', about: 'Mag-upload ng boses mo. Gagayahin ito ng AI sa bawat eksena', group: 'Boses', takes: ['scenes'], out: 'scenes', fields: [['how', 'Paano gagayahin?', [['like', 'Kahawig, libre'], ['copy', 'Kopya (Tagalog, may bayad)']], 'like']] },
   speech: { name: 'Speed speech', about: 'Ginagawang mabilis at matigas ang salita ng narrator. Ikabit pagkatapos ng Boses', group: 'Boses', takes: ['scenes'], out: 'scenes', fields: [['speed', 'Bilis ng salita', SPEED, String(EXAMPLE.speed)], ['hard', 'Tigas ng salita', HARD, String(EXAMPLE.hard)]] },
@@ -148,7 +151,7 @@ export function problems(graph) {
     const worded = hasWords(before) || line.some((a) => a.type === 'dub' && a.values.captions); // what is read aloud becomes captions
     if (n.type === 'dub' && !n.values.text.trim() && !hasWords(before)) return [{ id: n.id, text: 'Isulat ang sasabihin, o maglagay ng Captions bago ang Text to speech.' }];
     if (n.type === 'idea' && !n.values.topic.trim() && childrenOf(graph, n.id).length) return [{ id: n.id, text: 'Isulat muna ang ideya.' }];
-    if (n.type === 'speech' && !before.some((t) => ['voice', 'myvoice', 'tts'].includes(t))) return [{ id: n.id, text: 'Ikabit ang Speed speech pagkatapos ng Boses, Text to speech o Gayahin ang boses, para may babaguhing boses.' }];
+    if (n.type === 'speech' && !before.some((t) => ['voice', 'myvoice', 'tts', 'cast'].includes(t))) return [{ id: n.id, text: 'Ikabit ang Speed speech pagkatapos ng Boses, Text to speech o Gayahin ang boses, para may babaguhing boses.' }];
     if (n.type === 'claude' && !n.values.where.trim()) return [{ id: n.id, text: 'Isulat kung saan ipo-post ni Claude.' }];
     if (n.type === 'revise' && !n.values.wish.trim()) return [{ id: n.id, text: 'Isulat muna ang gusto mong baguhin.' }];
     if (n.type === 'custom') { const why = flowProblem(parseFlow(n.values.flow)); if (why) return [{ id: n.id, text: n.values.flow ? why : 'Pumili muna ng sariling node. Gumagawa nito sa Live editor, sa tab na Nodes.' }]; }
@@ -166,7 +169,7 @@ export const nextOf = (graph, id) => {
 };
 
 // Everything that decides what comes out of a node, to know if an earlier result can be used again.
-export const signOf = (graph, node) => JSON.stringify([node, ...ancestors(graph, node.id)].map((n) => [n.type, n.type === 'idea' ? { topic: n.values.topic } : n.type === 'script' && !n.values.content ? { ...n.values, content: undefined } : n.values]));
+export const signOf = (graph, node) => JSON.stringify([node, ...ancestors(graph, node.id)].map((n) => [n.type, n.type === 'idea' ? { topic: n.values.topic } : n.type === 'prompt' ? { ...n.values, use: undefined, fresh: undefined } : n.type === 'script' && !n.values.content ? { ...n.values, content: undefined } : n.values]));
 
 // Places the nodes by how far they are from the start. size(id): { w, h }; wide: from left to right, otherwise from top to bottom.
 export function arrange(graph, size, wide) {
@@ -216,7 +219,7 @@ export function planAll({ style = 'auto', shape = 'original', wish = '', caption
   return chain(list, wires);
 }
 // The sensible order of the steps in one line.
-export const ORDER = ['trend', 'idea', 'research', 'script', 'voice', 'myvoice', 'tts', 'speech', 'files', 'live', 'toon', 'cut', 'captions', 'clean', 'translate', 'short', 'best', 'director', 'dub', 'smart', 'styleedit', 'podcast', 'vlog', 'effects', 'broll', 'broll3d', 'slowmo', 'timefx', 'depth3d', 'hdclear', 'sfx', 'music', 'colour', 'fit', 'host3d', 'cta', 'title3d', 'soundfx', 'revise', 'custom', 'shape', 'brand', ...ENDS];
+export const ORDER = ['trend', 'prompt', 'idea', 'research', 'script', 'voice', 'myvoice', 'tts', 'cast', 'speech', 'files', 'live', 'toon', 'cut', 'captions', 'clean', 'translate', 'short', 'best', 'director', 'dub', 'smart', 'styleedit', 'podcast', 'vlog', 'effects', 'broll', 'broll3d', 'slowmo', 'timefx', 'depth3d', 'hdclear', 'sfx', 'music', 'colour', 'fit', 'host3d', 'cta', 'title3d', 'soundfx', 'revise', 'custom', 'shape', 'brand', ...ENDS];
 export const CHECK = 'Itama ang mga maling spelling sa captions'; // may find nothing to change
 // Gives every bot of the office its place on the main line, the one that ends in the first Export. What is there already stays as it is.
 // skip: types to leave out. Returns the types that were added.
@@ -292,7 +295,8 @@ const STORY = [['idea'], ['script', { seconds: '45', way: 'twist' }], ['voice', 
 const LINE = [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [7, 9], [7, 10]];
 export const EXAMPLES = {
   suri: ['Upload lang: susuriin ng AI, tapos ie-edit', () => chain([['files'], ['smart'], ['cta'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [3, 5], [3, 6]])],
-  ...Object.fromEntries(DRAMA_NAMES.map(([id, name]) => [id, [`${name}: mula ideya hanggang video`, () => chain([['idea'], ['script', { seconds: '60', content: 'aidrama' }], ['tts', { voice: id === 'cdrama' ? 'alnilam' : 'kore' }], ['speech', { speed: id === 'cdrama' ? '115' : '100', hard: '20' }], ['toon', { style: id }], ['styleedit', { style: id }], ['cta'], ['thumb'], ['post'], ['export']], LINE)]])),
+  awtomatik: ['Automated prompt: AI ang mag-iisip ng lahat, may boses ang bawat tauhan', () => chain([['prompt', { content: 'aidrama' }], ['script', { seconds: '60', content: 'aidrama' }], ['cast'], ['speech', { speed: '105', hard: '0' }], ['toon', { style: 'cine' }], ['styleedit', { style: 'jarvis' }], ['cta'], ['thumb'], ['post'], ['export']], LINE)],
+  ...Object.fromEntries(DRAMA_NAMES.map(([id, name]) => [id, [`${name}: mula ideya hanggang video`, () => chain([['idea'], ['script', { seconds: '60', content: 'aidrama' }], ['cast', { narrator: id === 'cdrama' ? 'alnilam' : 'kore' }], ['speech', { speed: id === 'cdrama' ? '115' : '100', hard: '0' }], ['toon', { style: id }], ['styleedit', { style: id }], ['cta'], ['thumb'], ['post'], ['export']], LINE)]])),
   katatawanan: ['Katatawanan: kusang sound effects sa video ko', () => chain([['files'], ['cut'], ['captions'], ['sfx', { mood: 'nakakatawa' }], ['music', { track: 'nakakatawa' }], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
   hightech: ['High tech: 3D B-roll at 3D na pamagat sa video ko', () => chain([['files'], ['captions'], ['broll3d'], ['music'], ['title3d'], ['soundfx'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [6, 8], [6, 9]])],
   aksiyon: ['Aksiyon: slow motion, bakas ng galaw at musika', () => chain([['files'], ['slowmo'], ['timefx', { which: 'last' }], ['music'], ['title3d', { text: 'Panoorin mo ito', look: 'pula', move: 'bagsak' }], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6]])],
@@ -337,7 +341,7 @@ export function readGraph(saved) {
     for (const [name, , kind] of TYPES[n.type].fields) {
       const value = String(n.values?.[name] ?? node.values[name]);
       if (kind?.max) { const v = Number(value); if (value && Number.isFinite(v)) node.values[name] = String(Math.min(kind.max, Math.max(kind.min, v))); continue; }
-      if (kind === 'flow') { const flow = value.length <= 12000 && parseFlow(value); node.values[name] = flow ? JSON.stringify(flow) : ''; } else if (kind === 'image') { if (LOGO.test(value) && value.length <= 200000) node.values[name] = value; } else if (kind === 'text' || kind.some(([v]) => v === value)) node.values[name] = value;
+      if (kind === 'flow') { const flow = value.length <= 12000 && parseFlow(value); node.values[name] = flow ? JSON.stringify(flow) : ''; } else if (kind === 'image') { if (LOGO.test(value) && value.length <= 200000) node.values[name] = value; } else if (kind === 'cast') { const chosen = value.length <= 2000 ? readChosen(value) : {}; node.values[name] = Object.keys(chosen).length ? JSON.stringify(chosen) : ''; } else if (kind === 'text' || kind.some(([v]) => v === value)) node.values[name] = value;
     }
     if (n.small) node.small = true; // folded on the page; no part of the result
     graph.nodes.push(node);

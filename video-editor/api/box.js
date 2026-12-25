@@ -25,6 +25,7 @@ import { onlyOwner, outside, ownerActions, ownerBack, ownerByCode } from './_own
 import { denied, fail } from './_shared.js';
 import { accounts, choosePage, connectFacebook, connectMeta, connectYoutube, DIRECT, facebookBack, forget, numbers, Problem, publish, publishPhotos, youtubeBack } from './_social.js';
 import { trends } from './_trend.js';
+import { makePrompt } from './_prompt.js';
 import { placeActions, placeOutside, seen } from './_where.js';
 import { askAboutPhishing, event, later, newcomer, watchActions, whoIs } from './_watch.js';
 
@@ -293,6 +294,10 @@ Object.assign(actions, {
   async trend(values, request) {
     const { ideas, error } = await trends(request, values);
     return error || Response.json({ ideas });
+  },
+  async prompt({ values, used }, request) {
+    const { title, prompt, error } = await makePrompt(request, values && typeof values === 'object' ? values : {}, Array.isArray(used) ? used : []);
+    return error || Response.json({ title, prompt });
   },
   pilot: async () => Response.json({ pilot: await loadPilot() }),
   // The page does not know what the server has added in the meantime, so that part is kept.

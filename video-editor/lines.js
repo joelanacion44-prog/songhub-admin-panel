@@ -26,7 +26,7 @@ export function editScenes(scenes) {
       box.append(select);
       return [box, select];
     };
-    const words = Object.assign(make('textarea'), { value: scene.say, maxLength: 300, rows: 3 });
+    const words = Object.assign(make('textarea'), { value: scene.say, maxLength: 600, rows: 3 });
     const title = make('label', 'Sasabihin at captions');
     title.append(words);
     const [placeBox, place] = pick('Lugar', PLACE_NAMES, scene.set?.place);

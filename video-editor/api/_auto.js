@@ -2,6 +2,7 @@
 import { get, put } from '@vercel/blob';
 import { isReady, readGraph, TYPES } from '../graph.js';
 import { trends } from './_trend.js';
+import { makePrompt } from './_prompt.js';
 
 const FILE = 'settings/auto.json';
 const HOUR = 3600e3;
@@ -19,7 +20,7 @@ export function readAuto(given) {
   return {
     id: a.id, name: line(a.name, 60) || 'Automation', on: a.on === true, days: numbers(a.days, 7), hours: numbers(a.hours, 24).slice(0, 4),
     topics: (Array.isArray(a.topics) ? a.topics : []).map((t) => line(t, 400)).filter(Boolean).slice(0, 50), again: a.again === true, refill: a.refill === true, niche: line(a.niche, 200),
-    at: Math.max(0, Math.floor(Number(a.at)) || 0), last: Number(a.last) || 0, made: Math.max(0, Math.floor(Number(a.made)) || 0), lastTopic: line(a.lastTopic, 120), note: line(a.note, 200), graph,
+    at: Math.max(0, Math.floor(Number(a.at)) || 0), last: Number(a.last) || 0, made: Math.max(0, Math.floor(Number(a.made)) || 0), lastTopic: line(a.lastTopic, 120), past: (Array.isArray(a.past) ? a.past : []).map((t) => line(t, 80)).filter(Boolean).slice(-15), note: line(a.note, 200), graph,
   };
 }
 // Why it cannot run by itself, in words; empty when it can.
@@ -28,10 +29,10 @@ export function autoProblem(auto) {
   const has = (type) => ready.some((n) => n.type === type);
   if (!auto.days.length || !auto.hours.length) return 'Pumili ng araw at oras.';
   if (has('files')) return 'Hindi puwede ang Video ko sa automation, dahil walang pipili ng video. Gamitin ang Ideya o Trend research.';
-  if (!has('idea') && !has('trend')) return 'Kailangan ng Ideya o Trend research sa simula.';
+  if (!has('idea') && !has('trend') && !has('prompt')) return 'Kailangan ng Ideya, Trend research o Automated prompt sa simula.';
   if (has('idea') && !auto.topics.length && !auto.refill) return 'Maglagay ng kahit isang paksa.';
   if (has('myvoice') || ready.some((n) => n.type === 'voice' && n.values.who === 'ako')) return 'Hindi ka makakapag-record sa automation. Pumili ng boses ng AI, o alisin ang node ng boses.';
-  if (ready.some((n) => ['tts', 'dub'].includes(n.type) || (n.type === 'voice' && !['hannah', 'troy'].includes(n.values.who)))) return 'Naka-save lang sa device mo ang Google key, kaya hindi ito magagamit ng automation. Piliin ang AI na boses sa English, o alisin ang node ng boses.';
+  if (ready.some((n) => ['tts', 'dub', 'cast'].includes(n.type) || (n.type === 'voice' && !['hannah', 'troy'].includes(n.values.who)))) return 'Naka-save lang sa device mo ang Google key, kaya hindi ito magagamit ng automation. Piliin ang AI na boses sa English, o alisin ang node ng boses.';
   if (!has('export')) return 'Kailangan ng Export para may lumabas na video.';
   return '';
 }
@@ -61,8 +62,15 @@ export async function nextOfAuto(request, auto) {
   const ready = graph.nodes.filter((n) => isReady(graph, n));
   const trend = ready.find((n) => n.type === 'trend');
   let topic = '';
-  let { at, topics } = auto;
-  if (trend) {
+  let { at, topics, past } = auto;
+  const prompt = ready.find((n) => n.type === 'prompt');
+  if (prompt) {
+    const to = ready.find((n) => n.type === 'script')?.values.to || 'tl'; const drama = prompt.values.drama || (ready.find((n) => n.type === 'toon' && ['kdrama', 'hyper', 'animal', 'cdrama'].includes(n.values.style))?.values.style ?? '');
+    const made = await makePrompt(request, { ...prompt.values, topic: prompt.values.topic.slice(0, 500), drama, to }, past || []);
+    if (made.error) { const note = (await made.error.json()).error; return { note, auto: { ...auto, note } }; }
+    topic = made.title; past = [...(past || []), made.title].slice(-15);
+    for (const n of ready) { if (n.type === 'script' && !n.values.content) n.values.content = prompt.values.content; if (n.type === 'prompt') Object.assign(n, { type: 'idea', values: { topic: made.prompt } }); }
+  } else if (trend) {
     const { ideas, error } = await trends(request, trend.values);
     if (!ideas) { const note = (await error.json()).error; return { note, auto: { ...auto, note } }; }
     topic = (ideas.find((i) => i.topic.slice(0, 120) !== auto.lastTopic) || ideas[0]).topic;
@@ -81,6 +89,6 @@ export async function nextOfAuto(request, auto) {
     at += 1;
     for (const n of ready) if (n.type === 'idea') n.values.topic = topic;
   }
-  return { topic, graph, auto: { ...auto, topics, at, last: Date.now(), made: auto.made + 1, lastTopic: topic.slice(0, 120), note: '' } };
+  return { topic, graph, auto: { ...auto, topics, at, past, last: Date.now(), made: auto.made + 1, lastTopic: topic.slice(0, 120), note: '' } };
 }
 export const shown = (auto) => ({ ...auto, next: nextRun(auto), alone: auto.graph.nodes.filter((n) => TYPES[n.type].posts && n.values.when === 'now').map((n) => TYPES[n.type].name) });
