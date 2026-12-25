@@ -22,7 +22,7 @@ export async function searchFilms(request, { query, shape }) {
   if (answer.status === 429) return fail(429, 'Naabot ang limit ng libreng Pexels. Subukan ulit pagkalipas ng isang oras.');
   if (!answer.ok) { console.error('Pexels error', answer.status); return fail(502, `Nagka-error ang Pexels (${answer.status}).`); }
   const { videos } = await answer.json().catch(() => ({}));
-  const films = (Array.isArray(videos) ? videos : []).flatMap((v) => { const file = bestFile(v.video_files, shape); return file && v.duration > 1 ? [{ id: v.id, seconds: v.duration, link: file.link, by: String(v.user?.name || '').slice(0, 60), page: /^https:\/\/www\.pexels\.com\//.test(v.url) ? v.url : 'https://www.pexels.com' }] : []; });
+  const films = (Array.isArray(videos) ? videos : []).flatMap((v) => { const file = bestFile(v.video_files, shape); return file && v.duration > 1 ? [{ id: v.id, seconds: v.duration, link: file.link, image: /^https:\/\/images\.pexels\.com\//.test(v.image) ? v.image : '', by: String(v.user?.name || '').slice(0, 60), page: /^https:\/\/www\.pexels\.com\//.test(v.url) ? v.url : 'https://www.pexels.com' }] : []; });
   return Response.json({ films });
 }
 // The film itself, for a browser that may not read it from there directly.

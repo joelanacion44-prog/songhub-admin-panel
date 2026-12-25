@@ -54,6 +54,9 @@ import { createBoard } from './live-board.js';
 import { createInk } from './live-ink.js';
 import { createRoom } from './live-room.js';
 import { createThree } from './live-three.js';
+import { createCover } from './live-cover.js';
+import { createPeople } from './live-people.js';
+import { createViral } from './live-viral.js';
 import { createVfx } from './live-vfx.js';
 import { techJobs } from './tech-jobs.js';
 import { createLab } from './live-lab.js';
@@ -716,7 +719,7 @@ async function letThemWork() {
   yours();
   return problem;
 }
-const AFTER = ['cutLeft', 'cutRight', 'rvs', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'smart', 'toSmart', 'scenes', 'toScenes', 'lab', 'toLab', 'board', 'toBoard', 'room', 'toRoom', 'ink', 'toInk', 'three', 'toThree', 'vfx', 'toVfx', 'reviseBox', 'toRevise', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'flow', 'toFlow', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
+const AFTER = ['cutLeft', 'cutRight', 'rvs', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'smart', 'toSmart', 'scenes', 'toScenes', 'lab', 'toLab', 'board', 'toBoard', 'room', 'toRoom', 'ink', 'toInk', 'three', 'toThree', 'vfx', 'toVfx', 'viral', 'toViral', 'cover', 'toCover', 'people', 'toPeople', 'reviseBox', 'toRevise', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'flow', 'toFlow', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
 function yours() { // the project is in the hands of the owner
   running = null;
   ed.live = true;
@@ -1377,6 +1380,20 @@ const withStop = (text, job) => busily(text, async () => { $('stop').hidden = fa
 createBoard({ editor: () => ed, tools: () => ({ desk, study, render: bare, tell: say, signal: running.signal, pick: () => {} }), work: withStop, tell: say, snapshot, signal: () => running, changed: () => { showLog(); renderTimeline(); }, seek: (time) => { ed.player.pause(); ed.player.seek(time); } });
 const redraw = () => { showLog(); renderTimeline(); };
 const three = createThree({ editor: () => ed, work: withStop, tell: say, snapshot, signal: () => running, changed: redraw, put: (src, time) => placeMedia(ed, src, 'clips', time), title: (values) => techJobs(ed, { tell: say, stopped: () => Boolean(running?.signal.aborted) }).title(null, values) });
+// The server with the password, for the tabs that write or search.
+async function askApi(path, body, signal) {
+  const response = await fetch(`/api/${path}`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD) || '') }, body: JSON.stringify(body) }).catch((error) => { throw error.name === 'AbortError' ? error : new Error('Hindi maabot ang server. I-check ang internet.'); });
+  if (response.status === 401) sessionStorage.removeItem(PASSWORD);
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `Hindi sumagot ang AI (${response.status}).`);
+  return response.json();
+}
+const seekTo = (time) => { follow = false; ed.player.pause(); ed.player.seek(Math.min(Math.max(0, time), ed.player.duration - 0.02)); };
+createViral({
+  editor: () => ed, work: withStop, tell: say, snapshot, signal: () => running, changed: redraw, seek: seekTo, ask: askApi, ready: () => passwordReady(), captions: () => transcribe(),
+  finish: async (signal) => { const { finishLive } = await import('./live-finish.js'); return finishLive(ed, { captions: () => ed.makeCaptions(), fresh() {}, saved: async () => {} }, { ask: askEyes, bare, styled: Boolean(ed.music || ed.sounds.length || ed.clips.some((c) => c.keys?.length)), cta: 'follow', tell: say, signal }); },
+});
+const cover = createCover({ editor: () => ed, work: withStop, tell: say, signal: () => running, ask: askApi, ready: () => passwordReady(), async add(file) { const { src } = await ed.openFile(file); const old = ed.clips.filter((c) => !c.cover); ed.setClips([{ id: ed.newId(), src, kind: 'image', in: 0, out: 0.2, speed: 1, volume: 1, fit: 'cover', cover: true }, ...old], 0); redraw(); } });
+createPeople({ editor: () => ed, work: withStop, tell: say, snapshot, signal: () => running, changed: redraw, seek: seekTo, ask: askApi, ready: () => passwordReady(), put: (src, time, seconds) => { const { id } = placeMedia(ed, src, 'clips', time); ed.setClips(ed.clips.map((c) => (c.id === id ? { ...c, out: Math.min(c.out, c.in + seconds), volume: 0 } : c))); } });
 const vfx = createVfx({ editor: () => ed, tell: say, signal: () => running, snapshot, changed: redraw, chosen: (i) => { choose('graphics', String(i)); panes.show('vfx'); } });
 createRoom({ editor: () => ed, work: withStop, tell: say, signal: () => running, changed: () => { showLog(); renderTimeline(); } });
 createInk({ editor: () => ed, tell: say, signal: () => running, changed: () => { showLog(); renderTimeline(); }, chosen: (i) => { choose('graphics', String(i)); panes.show('ink'); } });
@@ -1888,7 +1905,7 @@ $('export').addEventListener('click', () => busily('Ini-export ang video', async
       try {
         films.push(await desk.export((part) => { $('exportPart').value = (i + part) / shapes.length; say(`Ini-export ang video${shapes.length > 1 ? ` ${i + 1} sa ${shapes.length}` : ''}, ${Math.round(part * 100)}%`); }));
       } catch (error) { if (!films.length) throw error; break; } // what is finished can still be saved
-      if (!i) thumb = await desk.thumbnail();
+      if (!i) thumb = cover.blob() || await desk.thumbnail(); // the one that was designed goes first
       if (stopped) break;
     }
   } finally {

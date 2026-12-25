@@ -19,6 +19,7 @@ async function ask(body, signal) {
   const { error } = await response.json().catch(() => ({})); throw Object.assign(new Error(error || `Walang video (${response.status}).`), { status: response.status });
 }
 const kept = new Map();
+export { search as searchFilms, load as loadFilm };
 async function search(query, shape, signal) { const key = `${shape} ${query}`; if (!kept.has(key)) kept.set(key, (await (await ask({ film: 'search', query, shape }, signal)).json()).films); return kept.get(key); }
 async function load(film, signal) {
   let blob = null;

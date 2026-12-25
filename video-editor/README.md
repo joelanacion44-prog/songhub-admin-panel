@@ -49,6 +49,9 @@ Website para i-edit ang maiikling video:
 - **Exact length** (`toLength` in `nodes.js`): the narrator is read a little faster or slower and the rest becomes short pauses, so 60 seconds are 60.
 - **Places and things** (`bloke-places.js`, `NEAR` in `scene-words.js`, `withSet` in `nodes.js`): ten more places in 3D, from a sari-sari store to a cave; all things of a line stand in the scene; place, things, hour and weather can be chosen for the whole video or for one scene.
 - **Live editor after the Export** (`live-finish.js`, node `finish`): opens the project behind the film, adds what is missing (sounds, music, camera, hook, call to act, bar), exports again and hands that film to the check and the posting. In a long video it is passed on as it is.
+- **Viral** (`viral-score.js`, `live-viral.js`): measures on the timeline, without an AI, where people would look away, and mends it with one press; thrill for a video of one's own, hooks, the call at the end, and "Tapusin mo na, AI" (`live-finish.js`).
+- **Cover** (`live-cover.js`): a designed thumbnail in the Live editor from the picture at the line, a drawing with a place, or a picture of one's own; it goes along with the Export.
+- **Tao** (`live-people.js`): films of real people from Pexels over the video or as a clip, by a word or by what is said.
 - **Kulay** (`room.js`, `live-room.js`): color wheels, curves, 12 handang kulay, LUT na `.cube`, paggaya ng kulay ng larawan at pagtutugma ng lahat ng clip. Lahat ay nagiging isang 17×17×17 na LUT sa `clip.room`.
 - **Guhit** (`ink.js`, `live-ink.js`): drawing sa video na kusang isinusulat, o sabay sa pagtugtog. Kasama sa mga text, `kind: 'ink'`.
 - **Sound FX** (`sfx.js`, `funny.js`, `live-board.js`): 1,020 tunog na ginagawa sa device (tawa, hayop, meme, kalye at iba pa); kusang inilalagay ayon sa captions, hiwa at tahimik na sandali; at 12 isang-pindot na biro. Walang AI request.

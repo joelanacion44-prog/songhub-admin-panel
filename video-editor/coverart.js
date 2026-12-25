@@ -13,14 +13,14 @@ export const COVER_SIZES = { '9:16': [1080, 1920], '16:9': [1920, 1080], '1:1': 
 const imageOf = (blob) => createImageBitmap(blob);
 
 // idea: { text, badge, draw }; picture: a Blob made by an AI, which takes the place of what is drawn. story: the words of the video, for the same person.
-export async function drawCover(idea, shape, { picture = null, story = '', font = 'Anton', people = false, things = [] } = {}) {
+export async function drawCover(idea, shape, { picture = null, story = '', font = 'Anton', people = false, things = [], look: wanted = null } = {}) {
   const [W, H] = COVER_SIZES[shape] || COVER_SIZES['9:16'];
   const canvas = canvasOf(W, H);
   const ctx = canvas.getContext('2d');
   await loadFont(font);
   await document.fonts.load(`${FONTS[font] || 900} 80px "${font}"`, idea.text).catch(() => {});
   const seed = [...(idea.text + story.slice(0, 80))].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
-  const look = LOOKS[seed % LOOKS.length];
+  const look = LOOKS[(wanted ?? seed) % LOOKS.length];
   const wide = W > H;
   const unit = min(W, H) / 1080;
   if (picture) {
