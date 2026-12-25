@@ -57,6 +57,18 @@ export async function channelOf(token) {
     videos: videos.map((v) => ({ id: v.id, title: String(v.snippet?.title || '').slice(0, 120), at: v.snippet?.publishedAt, picture: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`, long: seconds(v.contentDetails?.duration), privacy: v.status?.privacyStatus || '', views: num(v.statistics?.viewCount) || 0, likes: num(v.statistics?.likeCount), comments: num(v.statistics?.commentCount) })),
   };
 }
+// Do subscribers watch? The list of reports allows the plain question, but YouTube refuses it for some channels, so it is asked in several ways at once: split up by something else and added together again.
+const SPLITS = ['subscribedStatus', 'insightTrafficSourceType,subscribedStatus', 'deviceType,subscribedStatus', 'country,subscribedStatus', 'insightPlaybackLocationType,subscribedStatus', 'creatorContentType,subscribedStatus'];
+const byFilter = (dimension) => async (r) => (await Promise.all(['SUBSCRIBED', 'UNSUBSCRIBED'].map(async (id) => (await r(dimension, ['views'], { filters: `subscribedStatus==${id}` })).map((row) => ({ ...row, subscribedStatus: id }))))).flat();
+const WAYS = [...SPLITS.map((d) => (r) => r(d, ['views'])), byFilter(''), byFilter('day')];
+let works = -1; // the way that was answered last
+export async function bySubscriber(r) {
+  const tries = await Promise.allSettled((works < 0 ? WAYS : [WAYS[works]]).map((way) => way(r))); const right = tries.findIndex((t) => t.status === 'fulfilled' && t.value.some((row) => row.views > 0));
+  if (right < 0) { if (works >= 0) { works = -1; return bySubscriber(r); } const fine = tries.some((t) => t.status === 'fulfilled'); if (fine) return []; throw tries[0].reason; }
+  if (works < 0) { works = right; console.log('Studio subscribers, way', right + 1, 'of', WAYS.length); }
+  const sum = {}; for (const row of tries[right].value) if (row.subscribedStatus) sum[row.subscribedStatus] = (sum[row.subscribedStatus] || 0) + (Number(row.views) || 0);
+  return Object.entries(sum).map(([subscribedStatus, views]) => ({ subscribedStatus, views })).sort((a, b) => b.views - a.views);
+}
 const PARTS = {
   days: (r) => r('day', TOTALS, { sort: 'day' }),
   videos: (r) => r('video', ['views', 'engagedViews', 'estimatedMinutesWatched', 'averageViewDuration', 'averageViewPercentage', 'likes', 'comments', 'shares', 'subscribersGained'], { sort: '-views', maxResults: 200 }),
@@ -65,7 +77,7 @@ const PARTS = {
   search: (r) => r('insightTrafficSourceDetail', ['views', 'estimatedMinutesWatched'], { sort: '-views', maxResults: 25, filters: 'insightTrafficSourceType==YT_SEARCH' }),
   device: (r) => r('deviceType', ['views', 'estimatedMinutesWatched'], { sort: '-views' }),
   system: (r) => r('operatingSystem', ['views', 'estimatedMinutesWatched'], { sort: '-views' }),
-  subbed: async (r) => { const plain = await r('subscribedStatus', ['views']).catch(() => null); if (plain?.length) return plain.sort((a, b) => b.views - a.views); return (await Promise.all(['SUBSCRIBED', 'UNSUBSCRIBED'].map(async (id) => (await r('', ['views', 'estimatedMinutesWatched'], { filters: `subscribedStatus==${id}` })).map((row) => ({ subscribedStatus: id, ...row }))))).flat().sort((a, b) => b.views - a.views); }, // YouTube refuses one or the other way of asking for some channels
+  subbed: (r) => bySubscriber(r),
   people: (r) => r('ageGroup,gender', ['viewerPercentage']),
   shared: (r) => r('sharingService', ['shares'], { sort: '-shares', maxResults: 15 }),
 };

@@ -83,6 +83,13 @@ function need() {
   const says = { enable: ['Isang switch na lang ang kulang', 'Nababasa na ang mga video mo. Para makita ang bansa, oras ng panonood at iba pa, i-on ang YouTube Analytics API sa Google project mo: pindutin ang button, piliin ang ENABLE, maghintay ng 1 hanggang 2 minuto, tapos bumalik dito.'], login: ['I-connect ulit ang YouTube', 'Kailangan ng bagong pahintulot para mabasa ang bansa, oras ng panonood at iba pa. Pumunta sa Settings, YouTube, at mag-login ulit sa Google. Hindi mawawala ang koneksiyon mo ngayon.'], later: ['Hindi sumagot ang Analytics ng YouTube', 'Subukan ulit pagkalipas ng ilang minuto. Nasa ibaba ang mga nabasa.'] }[n.how];
   const row = make('div', '', 'actions'); if (n.how === 'enable') row.append(link('I-on ang YouTube Analytics API', `https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com${/^\d+$/.test(n.project) ? `?project=${n.project}` : ''}`)); if (n.how === 'login') row.append(Object.assign(make('a', 'Buksan ang Settings', 'button primary'), { href: 'settings.html#accounts' })); row.append(again); box.replaceChildren(make('h3', says[0]), make('p', says[1]), row);
 }
+// Who watches, and how many of them stay. The split comes from YouTube only for some channels; gained and lost always do.
+function subscribers() {
+  const t = data.total; const rows = share(data.parts.subbed || [], (r) => (r.subscribedStatus === 'SUBSCRIBED' ? 'Naka-subscribe' : 'Hindi pa naka-subscribe')); const inside = [];
+  if (rows.length) inside.push(barList(rows)); else inside.push(make('p', data.parts.subbed ? 'Wala pang sapat na bilang ang YouTube sa panahong ito.' : 'Hindi ibinibigay ng YouTube ang hati ng subscriber at hindi para sa channel mo ngayon. Kusang lalabas ito kapag ibinigay na.', 'yt-none'));
+  if (t && t.views > 0) { const gained = t.subscribersGained || 0; const lost = t.subscribersLost || 0; const per = Math.round(t.views / Math.max(1, gained)); inside.push(make('p', gained ? `${whole(gained)} ang nag-subscribe${lost ? ` at ${whole(lost)} ang umalis` : ''}. Isa sa bawat ${whole(per)} views.` : `Wala pang nag-subscribe sa ${whole(t.views)} views${lost ? `, at ${whole(lost)} ang umalis` : ''}.`, 'yt-subs')); }
+  return card('Subscriber ba sila?', '', ...inside);
+}
 function draw() {
   const c = data.channel; $('ytName').textContent = c.name; $('ytSay').textContent = `${c.subs === null ? 'Nakatago ang bilang ng subscribers' : `${whole(c.subs)} subscriber`}, ${whole(c.views)} views sa lahat, ${whole(c.videos)} public na video. Binasa ${new Date(data.read).toLocaleTimeString('fil-PH', { timeStyle: 'short' })}.`;
   for (const b of $('ytDays').children) b.setAttribute('aria-pressed', String(Number(b.dataset.days) === days)); need(); tiles(); const p = data.parts; const parts = [];
@@ -95,7 +102,7 @@ function draw() {
   if (p.people) parts.push(people());
   if (p.device) parts.push(card('Device', 'Kung saan sila nanonood.', barList(share(p.device, (r) => named(DEVICES, r.deviceType)))));
   if (p.system) parts.push(card('Uri ng phone o computer', '', barList(share(p.system, (r) => named(SYSTEMS, r.operatingSystem)))));
-  if (p.subbed) parts.push(card('Subscriber ba sila?', '', barList(share(p.subbed, (r) => (r.subscribedStatus === 'SUBSCRIBED' ? 'Naka-subscribe' : 'Hindi pa naka-subscribe')))));
+  parts.push(subscribers());
   if (p.shared?.length) parts.push(card('Kung saan nila shinare', '', barList(p.shared.map((r) => ({ name: named({}, r.sharingService), value: r.shares })))));
   parts.push(aiPart(data, card, async () => Boolean(sessionStorage.getItem('editor-password'))));
   parts.push(card('Hindi makikita rito', '', make('p', 'Hindi nakukuha ng page na ito ang thumbnail impressions, click rate, unique viewers at kita. Nasa YouTube Studio lang ang mga iyon.')));

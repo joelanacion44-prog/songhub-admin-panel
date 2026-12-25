@@ -2,7 +2,7 @@
 // A film that is on YouTube cannot be exchanged. What can change is its title, the first line of its description and its tags: up to three times for each video when the first words did not help, and it can be undone.
 import { ask } from './_gateway.js';
 import { change, load, Problem } from './_store.js';
-import { channelOf, dayOf, edit, forOwner, pulse, report, textsOf } from './_studio.js';
+import { bySubscriber, channelOf, dayOf, edit, forOwner, pulse, report, textsOf } from './_studio.js';
 import { youtubeDoor } from './_social.js';
 import { event } from './_watch.js';
 import { helped, judge, lessonsOf, standing, stopped, usualOf } from '../yt-judge.js';
@@ -73,6 +73,7 @@ export async function bantayRound(request, makeVideo, force = false) {
   const old = before.channel === base.channel.id ? before : { ...before, videos: {}, lessons: [], since: 0 }; const from = dayOf(now - 60 * DAY); const to = dayOf(now);
   const rows = await report(door.token, from, to, 'video', ['views', 'engagedViews', 'averageViewPercentage', 'subscribersGained'], { sort: '-views', maxResults: 200 }).catch((error) => { console.warn('Bantay', error.message?.slice(0, 160)); return []; });
   const lastDays = await report(door.token, dayOf(now - 5 * DAY), to, 'video', ['views'], { sort: '-views', maxResults: 200 }).catch(() => null); const recentOf = (id) => (lastDays && rows.length ? lastDays.find((r) => r.video === id)?.views || 0 : null);
+  await bySubscriber((d, m, more = {}) => report(door.token, from, to, d, m, more)).catch((error) => console.warn('Studio subscribers, no way', error.message?.slice(0, 120))); // finds out how YouTube answers it, before the owner looks
   const points = await pulse(base).catch(() => []) || []; const then = points.findLast((p) => p.t <= now - 46 * HOUR); const movedOf = (v) => (then?.v[v.id] === undefined ? null : v.views - then.v[v.id]);
   const list = base.videos.filter((v) => v.privacy === 'public' && now - Date.parse(v.at) < 60 * DAY).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, MOST);
   const need = list.filter((v) => (rows.find((r) => r.video === v.id)?.views || 0) >= 30 && now - (old.videos[v.id]?.read || 0) > (now - Date.parse(v.at) < 7 * DAY ? 6 : 48) * HOUR).slice(0, 8);
