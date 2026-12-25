@@ -1905,7 +1905,7 @@ $('export').addEventListener('click', () => busily('Ini-export ang video', async
       try {
         films.push(await desk.export((part) => { $('exportPart').value = (i + part) / shapes.length; say(`Ini-export ang video${shapes.length > 1 ? ` ${i + 1} sa ${shapes.length}` : ''}, ${Math.round(part * 100)}%`); }));
       } catch (error) { if (!films.length) throw error; break; } // what is finished can still be saved
-      if (!i) thumb = cover.blob() || await desk.thumbnail(); // the one that was designed goes first
+      if (!i) thumb = await cover.ensure() || await desk.thumbnail(); // the one that was designed goes first
       if (stopped) break;
     }
   } finally {

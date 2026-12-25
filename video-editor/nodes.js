@@ -22,6 +22,7 @@ import { giveVoices, guessPerson, NARRATOR, readChosen, splitQuotes } from './sp
 import { orderFor, TTS_CHOICES } from './tts-voices.js';
 import { bufferOf, speakTagalog } from './gemini.js';
 import { DRAMAS } from './content.js';
+import { noteCast } from './cover-cast.js';
 import { angleOf, bendOf, lightOver } from './camera.js';
 import { isDark, lensOf, thrillSounds } from './thrill.js';
 import { soundOf } from './plan.js';
@@ -1578,6 +1579,7 @@ async function makeScenes(node, signal) {
     if (!video) throw new Error('Itinigil.');
     clips.push({ ...scene, video });
   }
+  if (!show && !piece?.n) noteCast(clips, { style: node.values.style, who: node.values.who });
   const n = made ? made.out.filter(Boolean).length : 0;
   return keep(node.id, { sign, clips, ...(made && { stills: made.stills, faces: made.faces, ...(made.moves && { moves: made.moves }) }), note: `${clips.length} clip${list.length ? `, kasama ang ${list.length} upload mo` : ''}${made ? `. ${n} ang AI larawan${made.moved ? `, ${made.moved} ang pinagalaw` : ''}${made.why ? `. ${show && n === clips.length ? '' : 'Inulit o iginuhit ang iba: '}${made.why}` : ''}` : ''}${short}` });
 }

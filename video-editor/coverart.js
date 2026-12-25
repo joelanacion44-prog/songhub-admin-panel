@@ -15,7 +15,7 @@ const imageOf = (blob) => createImageBitmap(blob);
 // How a drawn cover is put together. close: a large face; shadow: the same with somebody behind; split: the person and the thing side by side.
 export const LAYOUTS = { close: 'Malapit na mukha', shadow: 'May anino sa likod', split: 'Tao at bagay' };
 const EERIE = /multo|aswang|anino|takot|nakakatakot|horror|ghost|shadow|dilim|patay|sumpa|lihim|misteryo|mystery|nawala|disappear|hindi (?:siya|sya) tao|haunted|kababalaghan|engkanto|kapre|tiktik|bangkay/i;
-const layoutFor = (idea, story) => (EERIE.test(`${idea.text} ${idea.badge || ''} ${story}`) || ['haunted', 'cemetery'].includes(idea.draw?.place) ? 'shadow' : 'close');
+export const layoutFor = (idea, story) => (EERIE.test(`${idea.text} ${idea.badge || ''} ${story}`) || ['haunted', 'cemetery'].includes(idea.draw?.place) ? 'shadow' : 'close');
 
 // idea: { text, badge, draw }; picture: a Blob made by an AI, which takes the place of what is drawn. story: the words of the video, for the same person.
 export async function drawCover(idea, shape, { picture = null, story = '', font = 'Anton', people = false, things = [], look: wanted = null, layout: how = '', face = null, cast = '' } = {}) {
@@ -31,7 +31,7 @@ export async function drawCover(idea, shape, { picture = null, story = '', font 
   const unit = min(W, H) / 1080;
   if (picture) {
     const image = await imageOf(picture);
-    await photo(ctx, W, H, image, look, seed, people);
+    await photo(ctx, W, H, image, look, seed, people, layout === 'shadow');
     finish(ctx, W, H, look, seed, wide);
     // The things the owner asked for, large, on a real picture that does not have them.
     if (things.length) { const keys = things.map(keyOf).filter(Boolean).slice(0, 3); await bring(keys); keys.forEach((k, i) => { const p = pictureOf(k); if (!p) return; const size = (i ? 230 : 330) * unit; const [x, y] = wide ? [[W * 0.5, H * 0.8], [W * 0.37, H * 0.88], [W * 0.92, H * 0.84]][i] : [[W * 0.79, H * 0.86], [W * 0.19, H * 0.89], [W * 0.5, H * 0.94]][i]; figure(ctx, p, x, y, size, size, look, unit, { turn: [0.08, -0.12, 0.1][i], edge: 9 }); if (!i) ring(ctx, x, y, size * 0.6, '#ff1f3d', unit); }); }

@@ -6,6 +6,7 @@ import { calmDown, shorten, trimEnds } from './shorten.js';
 import { roleOf, thrillSounds } from './thrill.js';
 import { lengthOf, startOf, totalOf } from './timeline.js';
 import { feelTest } from './feel-test.js';
+import { bestWords, tongueOf } from './cover-cast.js';
 import { wakeUp } from './hook-start.js';
 import { openStrong } from './live-finish.js';
 import { scoreOf, spotsIn } from './viral-score.js';
@@ -56,8 +57,8 @@ export function createViral({ editor, work, tell, snapshot, signal, changed, see
   const strong = key('Palakasin ang simula at thumbnail', async () => {
     const ed = editor(); if (signal() || !ed?.clips.length || !await ready()) return; const said = ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ').slice(0, 5000);
     work('Pinapalakas ang simula', async () => {
-      const undoIt = snapshot(); let idea = null; if (said.length > 20) try { idea = await ask('post', { kind: 'cover', to: 'tl', about: said }, signal().signal); } catch (error) { if (signal().signal.aborted) throw error; console.warn(error); }
-      const list = [...(idea?.hooks || []), idea?.text].filter(Boolean); const done = await openStrong(ed, { hook: list[0] || '', kind: ed.overlays.find((o) => o.first)?.first || '', tell, signal: signal().signal }); if (list.length) showHooks(list); let made = false;
+      const undoIt = snapshot(); let idea = null; if (said.length > 20) try { idea = await ask('post', { kind: 'cover', to: tongueOf(said), about: said }, signal().signal); } catch (error) { if (signal().signal.aborted) throw error; console.warn(error); }
+      const list = bestWords([...(idea?.hooks || []), idea?.text]); const done = await openStrong(ed, { hook: list[0] || '', kind: ed.overlays.find((o) => o.first)?.first || '', tell, signal: signal().signal }); if (list.length) showHooks(list); let made = false;
       if (idea) { tell('Idinidisenyo ang thumbnail'); made = await cover(idea).catch((error) => { console.warn(error); return false; }); }
       did(undoIt, `Tapos na: ${done}.${made ? ' May bagong thumbnail na rin sa Cover.' : idea ? '' : ' Abala ang AI, kaya hindi nabago ang salita at thumbnail.'}`, 0);
     });
@@ -98,7 +99,7 @@ export function createViral({ editor, work, tell, snapshot, signal, changed, see
   const own = Object.assign(make('input'), { type: 'text', maxLength: 40, placeholder: 'Sariling hook' }); const hooks = make('div', 'ideas');
   const putHook = (text) => { const ed = editor(); if (signal() || !ed || !text.trim()) return; const undoIt = snapshot(); const boom = soundOf('Boom', 0, 0.1, 0.5, ed.newId); ed.put({ texts: [...ed.texts.filter((t) => t.by !== 'hook'), { text: text.trim().toUpperCase().slice(0, 40), kind: 'kinetic', start: 0, end: Math.min(2.6, totalOf(ed.clips)), x: 50, y: 24, size: 12, color: '#ffe04a', by: 'hook' }], ...(boom && { sounds: [...ed.sounds.filter((s) => s.by !== 'hook'), { ...boom, by: 'hook' }].sort((a, b) => a.start - b.start) }) }); did(undoIt, `Hook: ${text}. Hilahin sa preview para ilipat.`, 0.6); };
   const showHooks = (list) => hooks.replaceChildren(...list.map((h) => key(h, () => putHook(h)))); showHooks(HOOKS);
-  const think = key('AI: hook para sa video na ito', async () => { const ed = editor(); if (signal() || !ed) return; const said = ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ').slice(0, 4000); if (said.length < 20) { tell('Kailangan muna ng captions para mabasa ng AI ang video.'); return; } if (!await ready()) return; work('Nag-iisip ang AI ng hook', async () => { const { parts } = await ask('post', { kind: 'bot', bot: 'hooks', to: 'tl', task: 'Mga hook na 2 hanggang 5 salita lang, pang-screen.', video: said }, signal().signal); const list = parts.flatMap((p) => p.text.split('\n')).map((l) => l.replace(/^[\s\d.)•*-]+/, '').replace(/["“”]/g, '').trim()).filter((l) => l && l.length <= 46).slice(0, 8); if (!list.length) throw new Error('Walang maikling hook na naisip ang AI. Subukan ulit.'); showHooks(list); tell('Pumili ng hook. Ilalagay ito sa unang mga segundo.'); }); });
+  const think = key('AI: hook para sa video na ito', async () => { const ed = editor(); if (signal() || !ed) return; const said = ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ').slice(0, 4000); if (said.length < 20) { tell('Kailangan muna ng captions para mabasa ng AI ang video.'); return; } if (!await ready()) return; work('Nag-iisip ang AI ng hook', async () => { const { parts } = await ask('post', { kind: 'bot', bot: 'hooks', to: tongueOf(said), task: 'Mga hook na 2 hanggang 5 salita lang, pang-screen.', video: said }, signal().signal); const list = parts.flatMap((p) => p.text.split('\n')).map((l) => l.replace(/^[\s\d.)•*-]+/, '').replace(/["“”]/g, '').trim()).filter((l) => l && l.length <= 46).slice(0, 8); if (!list.length) throw new Error('Walang maikling hook na naisip ang AI. Subukan ulit.'); showHooks(list); tell('Pumili ng hook. Ilalagay ito sa unang mga segundo.'); }); });
   const ends = make('div', 'ideas'); ends.append(...Object.entries({ follow: 'Follow', subscribe: 'Subscribe', like: 'Like', comment: 'Comment', share: 'Share' }).filter(([id]) => CTAS[id]).map(([id, name]) => key(name, () => { const ed = editor(); if (signal() || !ed) return; const undoIt = snapshot(); const say = putCta(ed, id, 'dulo'); did(undoIt, say, Math.max(0, totalOf(ed.clips) - 2)); })));
 
   /* ---------- all of it ---------- */
