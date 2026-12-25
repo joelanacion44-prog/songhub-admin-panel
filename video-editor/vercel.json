@@ -18,5 +18,5 @@
     ] },
     { "source": "/art/(.*)", "headers": [{ "key": "cache-control", "value": "public, max-age=604800" }] }
   ],
-  "functions": { "api/motion.js": { "maxDuration": 60, "includeFiles": "{*.*,api/*,art/*,auto/*,vendor/*}" }, "api/*.js": { "maxDuration": 60 } }
+  "functions": { "api/*.js": { "maxDuration": 60 } }
 }
