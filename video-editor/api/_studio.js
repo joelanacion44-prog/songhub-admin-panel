@@ -11,7 +11,7 @@ const REPORTS = 'https://youtubeanalytics.googleapis.com/v2/reports';
 const RANGES = [7, 28, 90, 365, 0]; // days; 0: since the beginning
 const KEEP = 600;
 const cache = () => getCache({ namespace: 'eksena-studio' });
-const dayOf = (time) => new Date(time).toISOString().slice(0, 10);
+export const dayOf = (time) => new Date(time).toISOString().slice(0, 10);
 const DAY = 86400e3;
 
 // One question to Google. Throws { code, words } when it is refused.
@@ -24,7 +24,7 @@ async function read(url, token) {
   throw Object.assign(new Error(words), { code: response.status, reason: body.error?.errors?.[0]?.reason || body.error?.details?.[0]?.reason || '' });
 }
 // A report as a list of objects, named by its columns.
-async function report(token, from, to, dimensions, metrics, more = {}) {
+export async function report(token, from, to, dimensions, metrics, more = {}) {
   const ask = (list) => read(`${REPORTS}?${new URLSearchParams({ ids: 'channel==MINE', startDate: from, endDate: to, metrics: list.join(), ...(dimensions && { dimensions }), ...more })}`, token);
   let got;
   try { got = await ask(metrics); } catch (error) { if (error.code !== 400 || !metrics.includes('engagedViews')) throw error; got = await ask(metrics.filter((m) => m !== 'engagedViews')); } // not every report has the newest number
@@ -41,7 +41,7 @@ function needOf(error) {
   if ([401, 403].includes(error.code) && !/quota|rate/i.test(`${error.message} ${error.reason}`)) return { how: 'login' };
   return { how: 'later' };
 }
-async function channelOf(token) {
+export async function channelOf(token) {
   const [channel] = (await read(`${DATA}/channels?${new URLSearchParams({ part: 'snippet,statistics,contentDetails', mine: 'true' })}`, token)).items || [];
   if (!channel) throw new Problem('Walang YouTube channel ang account na nakakonekta.');
   const list = channel.contentDetails?.relatedPlaylists?.uploads; const ids = []; let next = '';
@@ -109,7 +109,7 @@ async function whole(days, fresh) {
 /* ---------- one video: its words, its thumbnail, its comments ---------- */
 
 const snippetOf = async (token, video) => { const [v] = (await read(`${DATA}/videos?${new URLSearchParams({ part: 'snippet,status', id: video })}`, token)).items || []; if (!v) throw new Problem('Wala na ang video na ito sa YouTube.'); return v; };
-const textsOf = async (token, video) => { const v = await snippetOf(token, video); return { title: v.snippet.title, about: v.snippet.description || '', tags: v.snippet.tags || [], privacy: v.status.privacyStatus }; };
+export const textsOf = async (token, video) => { const v = await snippetOf(token, video); return { title: v.snippet.title, about: v.snippet.description || '', tags: v.snippet.tags || [], privacy: v.status.privacyStatus }; };
 // Sends something to Google and returns the answer; a refusal is told in words the owner can use.
 async function write(url, token, method, body, type = 'application/json') {
   let response; try { response = await fetch(url, { method, headers: { authorization: `Bearer ${token}`, 'content-type': type }, body, signal: AbortSignal.timeout(40000) }); } catch { throw new Problem('Hindi maabot ang YouTube. Tingnan muna sa Studio kung nabago na bago ulitin.'); }
@@ -118,11 +118,11 @@ async function write(url, token, method, body, type = 'application/json') {
   throw new Problem(/insufficient|scope/i.test(words) ? 'Kulang ang pahintulot. I-connect ulit ang YouTube sa Settings.' : /quota/i.test(words) ? 'Ubos na ang puwedeng gawin sa YouTube ngayong araw. Subukan bukas.' : /thumbnail/i.test(words) && response.status === 403 ? 'I-verify muna ang numero ng channel mo sa youtube.com/verify para makapaglagay ng thumbnail.' : `Ayaw ng YouTube: ${words.slice(0, 180)}`);
 }
 const VIDEO = /^[\w-]{11}$/;
-const forOwner = (work) => async (values, request) => {
+export const forOwner = (work) => async (values, request) => {
   const no = await notOwner(request); if (no) return no;
-  try { return Response.json(await work(values), { headers: { 'cache-control': 'no-store' } }); } catch (error) { if (error instanceof Problem || error.code === undefined) throw error; console.error('Studio', error.code, error.message.slice(0, 200)); throw new Problem('Hindi sumagot ang YouTube. Subukan ulit mamaya.'); }
+  try { return Response.json(await work(values, request), { headers: { 'cache-control': 'no-store' } }); } catch (error) { if (error instanceof Problem || error.code === undefined) throw error; console.error('Studio', error.code, error.message.slice(0, 200)); throw new Problem('Hindi sumagot ang YouTube. Subukan ulit mamaya.'); }
 };
-async function edit({ video, title, about, privacy, tags }) {
+export async function edit({ video, title, about, privacy, tags }) {
   if (!VIDEO.test(video || '') || typeof title !== 'string' || !title.trim() || title.length > 100 || typeof about !== 'string' || about.length > 5000 || !['public', 'unlisted', 'private'].includes(privacy) || !Array.isArray(tags) || tags.length > 60 || !tags.every((t) => typeof t === 'string' && t.length <= 100)) throw new Problem('Hanggang 100 letra ang title at 5,000 ang description.');
   const { token, id } = await youtubeDoor(); const v = await snippetOf(token, video); if (id !== 'mine' && v.snippet.channelId !== id) throw new Problem('Hindi sa channel mo ang video na ito.');
   const clean = (t) => t.replace(/[<>]/g, '').trim(); const { snippet: s, status: st } = v;

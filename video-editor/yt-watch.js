@@ -1,0 +1,35 @@
+// The guard of the uploads on the YouTube page: how each video does, what was repaired, and what the next scripts learn from it.
+import { key, make } from './pins.js';
+import { askBox } from './publish.js';
+import { whole } from './yt-charts.js';
+
+const LEVELS = { bagsak: 'Bagsak', mahina: 'May aayusin', ayos: 'Maayos', bago: 'Bago pa', hintay: 'Hinihintay ang numbers' };
+const MODES = [['auto', 'Kusang ayusin'], ['ask', 'Itanong muna'], ['off', 'Patay']];
+let state = null; let looked = false;
+export function guardPart(card, open) {
+  const inside = make('div', '', 'yt-guard'); const say = make('p'); say.setAttribute('role', 'status'); const tell = (t, bad = false) => { say.textContent = t; say.classList.toggle('bad', bad); };
+  const send = async (values, words, done = '') => { tell(words); for (const b of inside.querySelectorAll('button,input')) b.disabled = true; try { state = await askBox(values); tell(done); } catch (error) { tell(error.message, true); } draw(); };
+  const act = (what, video, words, done) => send({ action: 'bantayDo', what, video }, words, done);
+  function row(v) {
+    const li = make('li', '', `is-${v.level}`); const head = make('div', '', 'yt-guard-head'); head.append(make('b', LEVELS[v.level] || v.level, 'yt-level'), make('strong', v.title)); li.append(head, make('small', `${whole(v.views)} views${v.kept === null || v.kept === undefined ? '' : `, ${v.kept}% ang hindi agad nag-swipe`}${v.watched === null || v.watched === undefined ? '' : `, ${v.watched}% ang napanood`}`));
+    if (v.problems.length) { const ul = make('ul'); ul.append(...v.problems.map((p) => make('li', p.text))); li.append(ul); } else if (v.level === 'bago') li.append(make('p', 'Huhusgahan pagkalipas ng 24 oras.'));
+    const row2 = make('div', '', 'actions');
+    if (v.plan && v.state === 'plan') { const p = make('p', '', 'yt-new'); p.append('Bagong title: ', make('b', v.plan.title)); li.append(p); row2.append(key('Gamitin sa YouTube', () => { if (confirm(`Palitan ang title, unang linya ng description at tags sa YouTube?\n\n${v.plan.title}`)) act('fix', v.id, 'Ipinapadala sa YouTube…', 'Napalitan na sa YouTube.'); }, 'primary')); }
+    if (v.state === 'fixed') { li.append(make('p', `Naayos na ang title${v.old ? `. Dati: ${v.old}` : ''}. ${v.result === undefined ? 'Titingnan ang epekto pagkalipas ng 2 araw.' : v.result > 0 ? `+${whole(v.result)} views mula noon.` : 'Walang nadagdag na views mula noon.'}`)); if (v.old) row2.append(key('Ibalik ang dati', () => { if (confirm('Ibalik ang dating title, description at tags sa YouTube?')) act('undo', v.id, 'Ibinabalik…', 'Naibalik na ang dati.'); })); }
+    if (v.state === 'undone') li.append(make('p', 'Ibinalik mo ang dati. Hindi na ito gagalawin.')); if (v.state === 'sending') li.append(make('p', 'Ipinapadala sa YouTube.')); if (v.why && v.state !== 'fixed') li.append(make('p', v.why, 'bad'));
+    if (['bagsak', 'mahina'].includes(v.level)) { if (v.remade) { const a = Object.assign(make('a', 'Tingnan sa 24/7'), { href: 'box.html' }); const p = make('p', 'May ginagawa nang mas malakas na bersyon. '); p.append(a); li.append(p); } else row2.append(key('Gumawa ng mas malakas na bersyon', () => { if (confirm('Ipagawa sa 24/7 ang bagong bersyon? Hindi ito ipo-post hangga’t hindi mo tinitingnan.')) act('remake', v.id, 'Inilalagay sa 24/7…', 'Nasa pila na ng 24/7. Tingnan doon kapag tapos na.'); })); }
+    const see = open(v.id); if (see) row2.append(key('Tingnan', see)); if (row2.children.length) li.append(row2); return li;
+  }
+  function draw() {
+    if (!state) { inside.replaceChildren(say); return; }
+    const modes = make('div', '', 'yt-days'); modes.setAttribute('role', 'group'); modes.setAttribute('aria-label', 'Paano aayusin'); const also = Object.assign(make('input'), { type: 'checkbox', checked: state.remake }); const save = (mode) => send({ action: 'bantayDo', what: 'mode', mode, remake: also.checked }, 'Sine-save…', 'Na-save.');
+    modes.append(...MODES.map(([id, t]) => { const b = key(t, () => save(id)); b.setAttribute('aria-pressed', String(state.mode === id)); return b; })); also.addEventListener('change', () => save(state.mode)); const label = make('label', '', 'yt-also'); label.append(also, ' Ipagawa rin sa 24/7 ang mas malakas na bersyon. Hindi ito ipo-post nang kusa.');
+    const top = make('div', '', 'yt-guard-top'); top.append(modes, key('Suriin ngayon', look)); const parts = [top, make('p', { auto: 'Kapag bagsak ang bagong upload pagkalipas ng 2 araw, kusang papalitan ang title, unang linya ng description at tags nito. Isang beses lang bawat video, at puwedeng ibalik. Sa mga lumang video, ikaw muna ang pipindot.', ask: 'Maghahanda lang ito ng bagong title. Ikaw ang pipindot bago mapalitan sa YouTube.', off: 'Hindi nagbabantay at hindi natututo ang script.' }[state.mode], 'yt-about'), label, say];
+    if (state.lessons.length && state.mode !== 'off') { const ul = make('ul', '', 'yt-lessons'); ul.append(...state.lessons.map((l) => make('li', l.text))); parts.push(make('h4', 'Kusang ilalagay sa susunod na mga script'), ul); }
+    if (state.videos.length) { const ul = make('ul', '', 'yt-guarded'); const rows = state.videos.map(row); ul.append(...rows.slice(0, 5)); parts.push(make('h4', 'Bawat upload'), ul); if (rows.length > 5) { const more = make('details'); const rest = make('ul', '', 'yt-guarded'); rest.append(...rows.slice(5)); more.append(make('summary', `Iba pang ${rows.length - 5} video`), rest); parts.push(more); } }
+    if (state.last) parts.push(make('small', `Huling tingin: ${new Date(state.last).toLocaleString('fil-PH', { dateStyle: 'medium', timeStyle: 'short' })}. Inuulit bawat oras.`)); inside.replaceChildren(...parts);
+  }
+  const look = () => send({ action: 'bantayLook' }, 'Sinusuri ang bawat video…', 'Tapos na ang pagsusuri.');
+  draw(); if (!looked) { looked = true; askBox({ action: 'bantayState' }).then((s) => { if (!s.videos) throw new Error('Hindi nabasa ang bantay. Subukan ulit mamaya.'); state = s; draw(); if (!s.last && s.mode !== 'off') look(); }).catch((error) => { looked = false; tell(error.message, true); }); }
+  const c = card('Bantay sa bawat upload', '', inside); c.classList.add('wide'); return c;
+}

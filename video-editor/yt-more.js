@@ -1,6 +1,7 @@
 // What else the YouTube page does: the last two days hour by hour, a goal, videos side by side, and changing the words, the thumbnail and the comments of a video.
 import { key, make } from './pins.js';
 import { askBox } from './publish.js';
+import { dropOf } from './yt-judge.js';
 import { lineChart, manyLines, whole } from './yt-charts.js';
 
 const HOUR = 3600e3; const DAY = 24 * HOUR;
@@ -43,6 +44,7 @@ export function comparePart(data, days, card, { clock }) {
     try {
       const got = await Promise.all(ids.map((video) => askBox({ action: 'studio', days, video }))); const all = ids.map((id, i) => ({ v: list.find((x) => x.id === id), stay: got[i].stay || [] })); const some = all.filter((a) => a.stay.length); const body = [];
       if (some.length > 1) { const xs = Array.from({ length: 51 }, (_, i) => i / 50); body.push(make('p', 'Ilang porsiyento ang nanonood pa sa bawat bahagi, mula simula hanggang dulo.', 'yt-about'), manyLines(xs, some.map((a) => ({ name: a.v.title.slice(0, 34), points: xs.map((x) => Math.round((a.stay.reduce((p, q) => (Math.abs(q.elapsedVideoTimeRatio - x) < Math.abs(p.elapsedVideoTimeRatio - x) ? q : p)).audienceWatchRatio) * 100)) })), { name: 'Paghahambing ng panonood', tick: (x) => `${Math.round(x * 100)}% ng video`, form: (v) => `${Math.round(v)}%` })); } else body.push(make('p', 'Kulang pa ang nanood para sa graph. Ito muna ang mga bilang.', 'yt-none'));
+      const falls = some.map((a) => ({ a, d: dropOf(a.stay, a.v.long) })).filter((x) => x.d); if (falls.length) { const ul = make('ul', '', 'yt-lessons'); ul.append(...falls.map(({ a, d }) => { const li = make('li'); li.append(make('b', a.v.title.slice(0, 50)), `: bumabagsak mula ika-${d.from} hanggang ika-${d.to} segundo. ${d.lost} sa bawat 100 ang nawala roon, at ${d.end}% ang umabot sa dulo.`); return li; })); body.push(ul, make('p', 'Ang graph ay para lang sa mga nanatili. Ang mga nag-swipe agad ay nasa talaan sa ibaba.', 'yt-about')); }
       const t = make('table'); const num = (id, f) => data.parts.videos?.find((r) => r.video === id)?.[f]; const lines = [['', ...all.map((a) => a.v.title)], ['Views', ...all.map((a) => whole(a.v.views))], ['Likes', ...all.map((a) => whole(a.v.likes))], ['Haba', ...all.map((a) => clock(a.v.long))], ['Hindi agad nag-swipe', ...all.map((a) => { const [e, w] = [num(a.v.id, 'engagedViews'), num(a.v.id, 'views')]; return e === undefined || !w ? '–' : `${Math.round((e / w) * 100)}%`; })], ['Napanood sa video', ...all.map((a) => { const n = num(a.v.id, 'averageViewPercentage'); return n === undefined ? '–' : `${Math.round(n)}%`; })]]; t.append(...lines.map((r, i) => { const tr = make('tr'); tr.append(...r.map((c, k) => make(i && k ? 'td' : 'th', c))); return tr; })); const wrap = make('div', '', 'yt-scroll'); wrap.append(t); body.push(wrap); out.replaceChildren(...body);
     } catch (error) { out.replaceChildren(make('p', error.message, 'bad')); } go.disabled = false;
   }

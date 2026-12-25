@@ -1,5 +1,6 @@
 import { hasCloudflare } from './_cloudflare.js';
 import { ask } from './_gateway.js';
+import { lessonOrder } from './_bantay.js';
 import { denied, fail } from './_shared.js';
 import { cleanDraw, LISTS } from '../scene-words.js';
 import { CONTENT, DRAMAS } from '../content.js';
@@ -107,7 +108,7 @@ export async function POST(request) {
     return fail(400, 'Isulat muna ang paksa ng video.');
   }
 
-  const kind = [!['kids', 'news'].includes(content) && KEEP, WAYS[way].trim(), ORDERS[content], drama && DRAMAS[drama].order, talk === true && 'It is performed by a narrator and two or three characters, each with an own voice. In more than half of the scenes a character speaks: short lines between quotation marks, with who says it in the words of the narrator just before or after them, for example: Umiling si Ana. "Hindi ako aalis," sabi niya. Use the names of the characters.'].filter(Boolean).map((t) => `${t}\n`).join('');
+  const kind = [!['kids', 'news'].includes(content) && KEEP, !['kids', 'news'].includes(content) && await lessonOrder(), WAYS[way].trim(), ORDERS[content], drama && DRAMAS[drama].order, talk === true && 'It is performed by a narrator and two or three characters, each with an own voice. In more than half of the scenes a character speaks: short lines between quotation marks, with who says it in the words of the narrator just before or after them, for example: Umiling si Ana. "Hindi ako aalis," sabi niya. Use the names of the characters.'].filter(Boolean).map((t) => `${t}\n`).join('');
   if (parts) return outline(request, { topic, to, parts, kind });
   const wide = seconds === LONG; // scenes that stand longer
   const count = wide ? 12 : Math.round(seconds / 6);

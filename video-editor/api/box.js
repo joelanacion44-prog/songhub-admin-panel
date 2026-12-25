@@ -28,6 +28,7 @@ import { trends } from './_trend.js';
 import { makePrompt } from './_prompt.js';
 import { placeActions, placeOutside, seen } from './_where.js';
 import { blockActions, gate, ours, stateFor } from './_block.js';
+import { bantayActions, bantayRound } from './_bantay.js';
 import { pulse, studioActions } from './_studio.js';
 import { askAboutPhishing, event, later, newcomer, watchActions, whoIs } from './_watch.js';
 
@@ -171,6 +172,11 @@ async function queue(topic, graph) {
   await put(`job/${id}/in/${slug(topic)}${GRAPH}`, JSON.stringify({ graph, results: {} }), { access: 'private', contentType: 'application/json', ttlDays: DAYS });
   return id;
 }
+// A stronger version of a weak video, made like those of the auto pilot, but never posted by itself.
+async function strongerVideo(topic) {
+  if ((await jobs()).filter(waiting).length >= MAX_WAITING) throw new Problem('Puno pa ang pila ng 24/7. Subukan mamaya.');
+  return queue(topic, graphOf({ ...await loadPilot(), posts: {} }, topic));
+}
 const MOST_TOPICS = 5;
 // Where a finished video is: sent from a page, or made by the worker.
 const VIDEO = /^video(-[23])?\.mp4$/;
@@ -258,6 +264,7 @@ const actions = {
   // Worker: takes the oldest waiting video. One that was started over an hour ago without a result is tried again, three times at most.
   async take(_, request) {
     await pulse().catch((error) => console.warn('Pulse', error.message));
+    later(bantayRound(request, strongerVideo).catch((error) => console.error('Bantay', error.message))); // beside the work, so that no video waits for it
     await coverRound().catch((error) => console.error('Thumbnail round', error));
     await pilotJob(request).catch((error) => console.error('Auto pilot', error));
     await autoJobs(request).catch((error) => console.error('Automation', error));
@@ -445,7 +452,7 @@ Object.assign(actions, {
   },
 });
 
-Object.assign(actions, blockActions, studioActions, guardActions, watchActions, placeActions, ownVoiceActions, {
+Object.assign(actions, blockActions, studioActions, bantayActions(strongerVideo), guardActions, watchActions, placeActions, ownVoiceActions, {
   ...ownerActions,
   ...peopleActions,
   /* ---------- Security bot and IT bot ---------- */
