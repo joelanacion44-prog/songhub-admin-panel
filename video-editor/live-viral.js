@@ -6,7 +6,8 @@ import { calmDown, shorten, trimEnds } from './shorten.js';
 import { roleOf, thrillSounds } from './thrill.js';
 import { lengthOf, startOf, totalOf } from './timeline.js';
 import { feelTest } from './feel-test.js';
-import { strongStart, wakeUp } from './hook-start.js';
+import { wakeUp } from './hook-start.js';
+import { openStrong } from './live-finish.js';
 import { scoreOf, spotsIn } from './viral-score.js';
 
 const $ = (id) => document.getElementById(id);
@@ -56,11 +57,31 @@ export function createViral({ editor, work, tell, snapshot, signal, changed, see
     const ed = editor(); if (signal() || !ed?.clips.length || !await ready()) return; const said = ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ').slice(0, 5000);
     work('Pinapalakas ang simula', async () => {
       const undoIt = snapshot(); let idea = null; if (said.length > 20) try { idea = await ask('post', { kind: 'cover', to: 'tl', about: said }, signal().signal); } catch (error) { if (signal().signal.aborted) throw error; console.warn(error); }
-      const list = [...(idea?.hooks || []), idea?.text].filter(Boolean); const done = strongStart(ed, { text: list[0] || '' }); if (list.length) showHooks(list); let made = false;
+      const list = [...(idea?.hooks || []), idea?.text].filter(Boolean); const done = await openStrong(ed, { hook: list[0] || '', kind: ed.overlays.find((o) => o.first)?.first || '', tell, signal: signal().signal }); if (list.length) showHooks(list); let made = false;
       if (idea) { tell('Idinidisenyo ang thumbnail'); made = await cover(idea).catch((error) => { console.warn(error); return false; }); }
-      did(undoIt, `Tapos na: ${done.join('; ')}.${made ? ' May bagong thumbnail na rin sa Cover.' : idea ? '' : ' Abala ang AI, kaya hindi nabago ang salita at thumbnail.'}`, 0);
+      did(undoIt, `Tapos na: ${done}.${made ? ' May bagong thumbnail na rin sa Cover.' : idea ? '' : ' Abala ang AI, kaya hindi nabago ang salita at thumbnail.'}`, 0);
     });
   }, 'primary');
+
+  /* ---------- the first second ---------- */
+  const firstNumber = make('strong', 'viral-number', '–'); const firstList = make('ul', 'viral-first'); const firstSay = make('p', '', 'Isang segundo lang bago sila mag-swipe. Sukatin muna kung malakas ang simula.'); const from = make('select'); from.append(new Option('Pinakamatinding eksena, kusa', ''), new Option('Ang nakikita ngayon sa preview', 'now')); const firstWords = Object.assign(make('input'), { type: 'text', maxLength: 34, placeholder: 'Kusa mula sa hook' });
+  // Looks at the finished picture five times in the first second.
+  async function measure() {
+    const ed = editor(); const { firstScore } = await import('./first-shot.js'); const small = Object.assign(make('canvas'), { width: 36, height: 64 }).getContext('2d', { willReadFrequently: true }); const looks = []; ed.player.pause();
+    for (const t of [0, 0.2, 0.4, 0.7, 1]) { ed.player.seek(t); await new Promise((done) => { setTimeout(done, 320); }); small.drawImage(picture(), 0, 0, 36, 64); const d = small.getImageData(0, 0, 36, 64).data; looks.push(Array.from({ length: 36 * 64 }, (_, i) => d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11)); } ed.player.seek(0);
+    const moves = looks.slice(1).reduce((n, l, k) => n + l.reduce((a, v, i) => a + Math.abs(v - looks[k][i]), 0) / l.length / 255, 0) / 4; const spread = (l) => { const mean = l.reduce((a, b) => a + b, 0) / l.length; return Math.sqrt(l.reduce((a, b) => a + (b - mean) ** 2, 0) / l.length); }; const got = firstScore(facts(), { moves, light: looks.reduce((n, l) => n + spread(l), 0) / looks.length });
+    firstNumber.textContent = got.score; firstNumber.dataset.kind = got.score >= 8 ? 'high' : got.score >= 5 ? 'mid' : 'low'; firstSay.textContent = got.score >= 8 ? 'Malakas ang unang segundo. Ang kuwento at tao na ang magpapasya.' : got.score >= 5 ? 'Puwede pang lumakas. Pumili ng simula sa ibaba.' : 'Mahina ang unang segundo. Pumili ng simula sa ibaba.'; firstList.replaceChildren(...got.list.map((x) => { const li = make('li', '', x.name); li.dataset.kind = ['low', 'mid', 'high'][x.points]; li.append(make('b', '', `${x.points} sa 2`)); if (x.why) li.append(make('small', '', x.why)); return li; })); return got.score;
+  }
+  const check = key('Sukatin ang unang segundo', () => { if (signal() || !editor()?.clips.length) return; work('Sinusukat ang unang segundo', async () => { const n = await measure(); tell(`Unang segundo: ${n} sa 10.`); }); });
+  const kinds = make('div', 'ideas'); import('./first-shot.js').then(({ FIRSTS }) => kinds.replaceChildren(...[['', 'Kusa, ayon sa kuwento'], ...Object.entries(FIRSTS)].map(([id, name]) => key(name, () => openWith(id, name), id ? '' : 'primary')))).catch(console.warn);
+  function openWith(kind, name) {
+    const ed = editor(); if (signal() || !ed?.clips.length) return; if (totalOf(ed.clips) < 5) { tell('Masyadong maikli ang video. Kailangan ng 5 segundo pataas.'); return; }
+    work('Ginagawa ang unang segundo', async () => {
+      const undoIt = snapshot(); const hook = firstWords.value.trim() || ed.texts.find((t) => t.by === 'hook')?.text || ''; let film; if (from.value) { ed.put({ texts: [], overlays: ed.overlays.filter((o) => !o.first) }); await new Promise((done) => { setTimeout(done, 350); }); film = await new Promise((done) => { picture().toBlob(done, 'image/jpeg', 0.95); }); undoIt(); }
+      const auto = kind || (await import('./first-shot.js')).kindFor(`${hook} ${ed.captions.flat().slice(0, 16).map((w) => w.word).join(' ')}`); const done = await openStrong(ed, { hook, kind: auto, film, tell, signal: signal().signal }); const n = await measure(); did(undoIt, `${name}: ${done}. Unang segundo: ${n} sa 10. I-play para makita.`, 0);
+    });
+  }
+  const takeOff = key('Alisin ang kuha', () => { const ed = editor(); if (signal() || !ed?.overlays.some((o) => o.first)) return; const undoIt = snapshot(); ed.put({ overlays: ed.overlays.filter((o) => !o.first), sounds: ed.sounds.filter((s) => !(s.by === 'hook' && s.start < 1.35)) }); did(undoIt, 'Inalis ang kuha sa unang segundo.', 0); });
 
   /* ---------- shorter, and less ---------- */
   const howLong = make('select'); howLong.append(...[15, 20, 25, 30, 35, 45, 60].map((n) => new Option(`${n} segundo`, n))); howLong.value = '30'; const longSay = make('p');
@@ -86,8 +107,9 @@ export function createViral({ editor, work, tell, snapshot, signal, changed, see
   const head = make('div', 'viral-head'); head.append(number, verdict); const top = make('div', 'lab-head'); top.append(make('p', 'lab-clip', 'Galaw, tunog, salita at haba lang ang nasusukat. Hindi ang kuwento.'), undo);
   const row = (...b) => { const d = make('div', 'actions'); d.append(...b); return d; }; const picks = make('div', 'scene-picks'); picks.append(label('Lakas', power)); const flags = make('div', 'vfx-flags'); flags.append(sw(heard, 'May mga tunog'), sw(dark, 'Madilim na gilid'));
   const line = make('div', 'viral-own'); line.append(own, key('Ilagay', () => putHook(own.value)));
+  const firstHead = make('div', 'viral-head'); firstHead.append(firstNumber, firstSay); const pickFirst = make('div', 'scene-picks'); pickFirst.append(label('Saan kukunin ang larawan?', from), label('Salita sa screen', firstWords));
   const pick = make('div', 'scene-picks'); pick.append(label('Gaano kahaba?', howLong));
-  $('viral').replaceChildren(top, card('Kapit sa manonood', head, chart, marks), card('Paikliin ang video', longSay, pick, row(shortAI, shortOwn, ends_)), card('3 segundong test', make('p', '', 'Magpe-play ang unang 3 segundo na parang sa feed, tapos may tatlong tanong. Ito ang mas totoo kaysa sa score.'), row(feel)), card('Malakas na simula', make('p', '', 'Sisilip muna ang pinakamatinding eksena, may malaking salita mula sa unang saglit, at galaw kada segundo. Gagawa rin ng thumbnail na katugma.'), row(strong)), card('Mga bahaging matamlay', weak, row(all, calm)), card('Isang pindot', make('p', '', 'Titingnan ng AI ang video, saka idadagdag ang kulang: captions, musika, tunog, galaw, hook at tawag sa manonood.'), row(auto, words)), card('Thrill sa sarili mong video', make('p', '', 'Suntok at lapit ng kamera, mas matindi bago ang dulo, at mga tunog na sabay rito.'), picks, flags, row(thrill)), card('Hook sa unang 3 segundo', hooks, line, row(think)), card('Tawag sa manonood sa dulo', ends));
+  $('viral').replaceChildren(top, card('Kapit sa manonood', head, chart, marks), card('Unang segundo', firstHead, firstList, pickFirst, kinds, row(check, takeOff)), card('Paikliin ang video', longSay, pick, row(shortAI, shortOwn, ends_)), card('3 segundong test', make('p', '', 'Magpe-play ang unang 3 segundo na parang sa feed, tapos may tatlong tanong. Ito ang mas totoo kaysa sa score.'), row(feel)), card('Malakas na simula', make('p', '', 'Sariling kuha sa unang segundo, malaking salita mula sa unang saglit, tunog agad, at galaw kada segundo. Gagawa rin ng thumbnail na katugma.'), row(strong)), card('Mga bahaging matamlay', weak, row(all, calm)), card('Isang pindot', make('p', '', 'Titingnan ng AI ang video, saka idadagdag ang kulang: captions, musika, tunog, galaw, hook at tawag sa manonood.'), row(auto, words)), card('Thrill sa sarili mong video', make('p', '', 'Suntok at lapit ng kamera, mas matindi bago ang dulo, at mga tunog na sabay rito.'), picks, flags, row(thrill)), card('Hook sa unang 3 segundo', hooks, line, row(think)), card('Tawag sa manonood sa dulo', ends));
   $('toViral').addEventListener('click', show);
   return { show };
 }

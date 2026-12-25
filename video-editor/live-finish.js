@@ -9,6 +9,12 @@ import { guessKind, lookAndEdit } from './smart-look.js';
 import { cameraKeys, putCta } from './style-edit.js';
 import { lengthOf, startOf, totalOf } from './timeline.js';
 
+// A shot of its own for the first second, made from the strongest moment, and the words over it.
+export async function openStrong(ed, { hook = '', kind = '', at, film, tell = () => {}, signal }) {
+  const { strikingOf } = await import('./hook-start.js'); const best = film ? null : strikingOf({ clips: ed.clips, sounds: ed.sounds, texts: ed.texts })?.clip || ed.clips[0]; let made = '';
+  if (kind || !ed.overlays.some((o) => o.first)) try { const { FIRSTS, filmFirst, kindFor, putFirst } = await import('./first-shot.js'); const what = Object.hasOwn(FIRSTS, kind) ? kind : kindFor(`${hook} ${ed.captions.flat().slice(0, 16).map((w) => w.word).join(' ')}`); const W = ed.canvas.width; const H = ed.canvas.height; const blob = await filmFirst({ film: film || ed.sources.get(best.src)?.file, at: film ? at : best.kind === 'image' ? undefined : best.in + (lengthOf(best) * best.speed) / 2 }, { shape: H > W ? '9:16' : W > H ? '16:9' : '1:1', kind: what, onFrame: (_, part) => tell(`Ginagawa ang unang segundo: ${Math.round(part * 100)}%`), stopped: () => Boolean(signal?.aborted) }); signal?.throwIfAborted(); if (blob) { await putFirst(ed, blob, what); made = FIRSTS[what]; } } catch (error) { if (signal?.aborted) throw error; console.warn(error); }
+  return [...(made ? [`unang segundo: ${made}`] : []), ...strongStart(ed, { text: hook })].join('; ');
+}
 // styled: an earlier node gave the video its style. drawn: scenes with a camera of their own. Returns what was done, in words.
 export async function finishLive(ed, bench, { ask, bare, full = false, styled = false, drawn = false, cta = '', hook = '', tell = () => {}, signal }) {
   const did = [];
@@ -26,7 +32,7 @@ export async function finishLive(ed, bench, { ask, bare, full = false, styled = 
   }
   tell('Tinatapos ang mga detalye');
   const total = totalOf(ed.clips);
-  if (total > 6 && !ed.texts.some((t) => t.start < 2.5 && t.by !== 'hook') && strongStart(ed, { text: hook }).length) did.push('malakas na simula'); if (total > 6 && total < 200) { const { mended } = wakeAll(ed); if (mended) did.push(`${mended} matamlay na bahagi ang ginising`); }
+  if (total > 6 && !ed.texts.some((t) => t.start < 2.5 && t.by !== 'hook') && await openStrong(ed, { hook, tell, signal })) did.push('malakas na simula'); if (total > 6 && total < 200) { const { mended } = wakeAll(ed); if (mended) did.push(`${mended} matamlay na bahagi ang ginising`); }
   if (cta && total > 8 && !ed.texts.some((t) => t.end > total - 2.8)) { putCta(ed, cta, 'dulo'); did.push('tawag sa manonood'); }
   if (ed.value('bar') === 'none') { ed.set({ bar: 'bottom' }); did.push('progress bar'); }
   // Short clips of one shot follow one another without a join: a soft one, unless a join was chosen.

@@ -42,3 +42,5 @@
 .live #cover .ideas { flex-wrap:wrap; margin:12px 0; overflow:visible; }
 
 .feel { width:min(420px,calc(100vw - 20px)); max-height:94dvh; overflow-y:auto; } .feel canvas { display:block; max-width:100%; max-height:46vh; margin:10px auto; border-radius:14px; background:#000; } .feel canvas.gone { filter:brightness(.12) blur(8px); } .feel-ask { display:grid; gap:10px; margin-bottom:12px; } .feel-row { display:grid; grid-template-columns:1fr auto auto; gap:8px; align-items:center; font-size:15px; } .live .feel-row button[aria-pressed=true] { background:#3fd0ff; color:#071126; } .feel-out { margin:0; font-weight:700; } .feel-out:empty { display:none; }
+
+.viral-first { display:grid; gap:6px; margin:0 0 14px; padding:0; list-style:none; } .viral-first:empty { display:none; } .viral-first li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 10px; padding:7px 10px; border-left:3px solid #ff8d8d; background:#0b1a38; font-size:14.5px; } .viral-first li[data-kind=mid] { border-color:#ffd257; } .viral-first li[data-kind=high] { border-color:#4dffb0; } .viral-first small { grid-column:1/-1; color:#a9b8dc; }

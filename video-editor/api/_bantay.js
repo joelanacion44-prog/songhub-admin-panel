@@ -4,6 +4,7 @@ import { ask, POSTS } from './_gateway.js';
 import { change, load, Problem } from './_store.js';
 import { bySubscriber, channelOf, dayOf, edit, forOwner, pulse, report, textsOf } from './_studio.js';
 import { youtubeDoor } from './_social.js';
+import { widen } from './_reach.js';
 import { event } from './_watch.js';
 import { cutTitle, helped, judge, lessonsOf, standing, stopped, titleScore, usualOf, winner } from '../yt-judge.js';
 
@@ -12,7 +13,7 @@ const MODES = ['auto', 'ask', 'off'];
 const AGAIN = ['off', 'review', 'post']; // a stronger version by itself: never, for the owner to look at, or posted
 const ROUNDS = 3; // how often one video gets other words
 const english = (t) => !/\b(ang|ng|mga|sa|siya|niya|hindi|ako|mo|ko|na|bakit|paano)\b/i.test(t);
-const shape = (d) => ({ mode: 'auto', again: 'review', weekly: null, freeze: null, made: [], since: 0, last: 0, channel: '', lessons: [], ...d, videos: { ...d?.videos } });
+const shape = (d) => ({ mode: 'auto', again: 'review', reach: true, playlist: '', weekly: null, freeze: null, made: [], since: 0, last: 0, channel: '', lessons: [], ...d, videos: { ...d?.videos } });
 const one = (id, work) => change(FILE, (data) => { const s = shape(data); if (!s.videos[id]) return {}; const next = { ...s, videos: { ...s.videos, [id]: { ...s.videos[id], ...work(s.videos[id]) } } }; return { data: next, result: next }; });
 const line = (t, most) => String(t ?? '').replace(/[<>*_`]/g, '').replace(/\s+/g, ' ').trim().slice(0, most);
 
@@ -82,6 +83,13 @@ async function episode(token, videos, s, makeVideo) {
   await event('freeze', 'Huminto ang views ng channel, kaya gumagawa ang 24/7 ng bagong episode', 'warn');
 }
 
+// Prepares one video for viewers in other countries, and writes down what was done.
+async function reachFor(request, id, base) {
+  const s = shape((await load(FILE)).data); const x = s.videos[id]; if (!x) throw new Problem('Wala sa listahan ang video na ito.'); const { token } = await youtubeDoor(); const many = Object.keys(s.videos).length > 1;
+  try { const { reach, playlist } = await widen(request, token, id, { before: x.reach, playlist: s.playlist, channel: s.name || base?.channel.name || 'Mga video', isEnglish: english(x.title), many }); await change(FILE, (data) => { const d = shape(data); if (!d.videos[id]) return {}; return { data: { ...d, playlist, videos: { ...d.videos, [id]: { ...d.videos[id], reach: { ...reach, tries: reach.why ? (x.reach?.tries || 0) + 1 : 0 } } } } }; }); } catch (error) { await one(id, () => ({ reach: { ...(x.reach || { langs: [], warn: [] }), title: x.title, why: error instanceof Problem ? error.message : 'Hindi sumagot ang YouTube.', at: Date.now(), tries: (x.reach?.tries || 0) + 1 } })); throw error; }
+}
+const wantsReach = (x) => x.level !== undefined && (!x.reach || ((x.reach.title !== x.title || x.reach.why) && (x.reach.tries || 0) < 5)); // the old translations count as old until new ones are there
+
 /* ---------- the round ---------- */
 
 // Reads everything, judges every video of the last month, and repairs at most one video, so that it stays short. force: the owner asked for it.
@@ -104,7 +112,7 @@ export async function bantayRound(request, makeVideo, force = false) {
     return [v.id, { ...got, title: v.title, at: v.at, views: v.views, ...(stays[v.id] && { read: now }), ...after }];
   }));
   const freeze = { ...standing({ points, recent: lastDays && rows.length ? lastDays.reduce((n, r) => n + r.views, 0) : null, now, live: base.videos.reduce((n, v) => n + v.views, 0), subs: base.channel.subs }), at: now };
-  const saved = await change(FILE, (data) => { const s = shape(data); const same = s.channel === base.channel.id; const videos = Object.fromEntries(Object.entries(fresh).map(([id, x]) => [id, { ...(same && s.videos[id]), ...x }])); for (const x of Object.values(videos)) if (x.state === 'sending' && now - (s.last || 0) > 10 * 60e3) x.state = 'plan'; const next = { ...s, since: (same && s.since) || now, last: now, channel: base.channel.id, videos, freeze: { ...(same && s.freeze), ...freeze }, lessons: lessonsOf(Object.values(videos)) }; return { data: next, result: next }; });
+  const saved = await change(FILE, (data) => { const s = shape(data); const same = s.channel === base.channel.id; const videos = Object.fromEntries(Object.entries(fresh).map(([id, x]) => [id, { ...(same && s.videos[id]), ...x }])); for (const x of Object.values(videos)) if (x.state === 'sending' && now - (s.last || 0) > 10 * 60e3) x.state = 'plan'; const next = { ...s, since: (same && s.since) || now, last: now, channel: base.channel.id, name: base.channel.name, videos, freeze: { ...(same && s.freeze), ...freeze }, lessons: lessonsOf(Object.values(videos)) }; return { data: next, result: next }; });
   const down = Object.entries(saved.videos).filter(([, x]) => ['bagsak', 'freeze'].includes(x.level)).sort(([, a], [, b]) => (b.level === 'bagsak') - (a.level === 'bagsak')); const news = down.find(([id, x]) => x.level === 'bagsak' && old.videos[id] && old.videos[id].level !== 'bagsak'); if (news) await event('bantay', `Bagsak ang “${news[1].title.slice(0, 50)}”: ${news[1].views} views lang`, 'warn');
   const manila = new Date(now + 8 * HOUR); const week = points.findLast((p) => p.t <= now - 7 * DAY + 3 * HOUR); // on Monday morning, once: what the week brought
   if (week && manila.getUTCDay() === 1 && manila.getUTCHours() >= 8 && now - (saved.weekly?.at || 0) > 5 * DAY) {
@@ -113,6 +121,8 @@ export async function bantayRound(request, makeVideo, force = false) {
     const mine = await change(FILE, (data) => { const d = shape(data); if (now - (d.weekly?.at || 0) <= 5 * DAY) return {}; return { data: { ...d, weekly: { at: now, text: words } }, result: true }; }); if (mine) await event('ulat', words, 'warn');
   }
   if (saved.mode === 'off') return saved;
+  // One video in each round, the newest first. A new title gets new translations.
+  const wide = saved.mode === 'auto' && saved.reach && Object.entries(saved.videos).filter(([, x]) => wantsReach(x)).sort(([, a], [, b]) => Date.parse(b.at) - Date.parse(a.at))[0]; if (wide) await reachFor(request, wide[0], base).catch((error) => console.error('Reach', error.message?.slice(0, 200)));
   // Words that did not help within two days: others are tried. What the owner took back stays as it is.
   for (const [id, x] of down) if (x.state === 'fixed' && x.result !== undefined && !helped(x.result, usualOf(base.videos, id, now)) && (x.past?.length || 0) + 1 < ROUNDS) { x.past = [...(x.past || []), { title: x.plan.title, gained: x.result }]; Object.assign(x, { state: '', plan: null, asked: 0 }); await one(id, () => ({ past: x.past, state: '', plan: null, asked: 0 })); }
   const auto = saved.mode === 'auto';
@@ -140,15 +150,15 @@ export async function lessonOrder() {
   if (Date.now() - known.at < 5 * 60e3) return known.order;
   const s = await load(FILE).then((r) => shape(r.data)).catch(() => null); known = { at: Date.now(), order: s && s.mode !== 'off' ? s.lessons.map((l) => l.order).join(' ') : '' }; return known.order;
 }
-const shown = (s) => ({ mode: s.mode, again: s.again, freeze: s.freeze, weekly: s.weekly, since: s.since, last: s.last, lessons: s.lessons.map(({ id, text: t }) => ({ id, text: t })), videos: Object.entries(s.videos).map(([id, { before, ...x }]) => ({ id, ...x, ...(before && { old: before.title }) })).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) });
+const shown = (s) => ({ mode: s.mode, again: s.again, reach: s.reach, playlist: s.playlist, freeze: s.freeze, weekly: s.weekly, since: s.since, last: s.last, lessons: s.lessons.map(({ id, text: t }) => ({ id, text: t })), videos: Object.entries(s.videos).map(([id, { before, ...x }]) => ({ id, ...x, ...(before && { old: before.title }) })).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) });
 // makeVideo(topic) puts a video in the line of 24/7.
 export const bantayActions = (makeVideo) => ({
   bantayState: forOwner(async () => shown(shape((await load(FILE)).data))),
   bantayLook: forOwner(async (_, request) => shown(await bantayRound(request, makeVideo, true))),
-  bantayDo: forOwner(async ({ what, video = '', mode, again }) => {
-    if (what === 'mode') { if (!MODES.includes(mode) || !AGAIN.includes(again)) throw new Problem('Hindi tama ang hiling.'); return shown(await change(FILE, (data) => { const next = { ...shape(data), mode, again }; return { data: next, result: next }; })); }
+  bantayDo: forOwner(async ({ what, video = '', mode, again, reach }, request) => {
+    if (what === 'mode') { if (!MODES.includes(mode) || !AGAIN.includes(again) || (reach !== undefined && typeof reach !== 'boolean')) throw new Problem('Hindi tama ang hiling.'); return shown(await change(FILE, (data) => { const next = { ...shape(data), mode, again, ...(reach !== undefined && { reach }) }; return { data: next, result: next }; })); }
     if (!/^[\w-]{11}$/.test(video)) throw new Problem('Hindi tama ang hiling.');
-    if (what === 'fix') await repair(video); else if (what === 'undo') await undo(video); else if (what === 'remake') await remake(video, makeVideo); else throw new Problem('Hindi tama ang hiling.');
+    if (what === 'fix') await repair(video); else if (what === 'undo') await undo(video); else if (what === 'reach') await reachFor(request, video); else if (what === 'remake') await remake(video, makeVideo); else throw new Problem('Hindi tama ang hiling.');
     return shown(shape((await load(FILE)).data));
   }),
 });

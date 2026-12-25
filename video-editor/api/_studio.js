@@ -6,7 +6,7 @@ import { change, load, Problem } from './_store.js';
 import { youtubeDoor } from './_social.js';
 import { event } from './_watch.js';
 
-const DATA = 'https://www.googleapis.com/youtube/v3';
+export const DATA = 'https://www.googleapis.com/youtube/v3';
 const REPORTS = 'https://youtubeanalytics.googleapis.com/v2/reports';
 const RANGES = [7, 28, 90, 365, 0]; // days; 0: since the beginning
 const KEEP = 600;
@@ -15,7 +15,7 @@ export const dayOf = (time) => new Date(time).toISOString().slice(0, 10);
 const DAY = 86400e3;
 
 // One question to Google. Throws { code, words } when it is refused.
-async function read(url, token) {
+export async function read(url, token) {
   let response;
   try { response = await fetch(url, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20000) }); } catch { throw Object.assign(new Error('Hindi maabot ang YouTube.'), { code: 0 }); }
   const body = await response.json().catch(() => ({}));
@@ -134,7 +134,7 @@ async function whole(days, fresh) {
 const snippetOf = async (token, video) => { const [v] = (await read(`${DATA}/videos?${new URLSearchParams({ part: 'snippet,status', id: video })}`, token)).items || []; if (!v) throw new Problem('Wala na ang video na ito sa YouTube.'); return v; };
 export const textsOf = async (token, video) => { const v = await snippetOf(token, video); return { title: v.snippet.title, about: v.snippet.description || '', tags: v.snippet.tags || [], privacy: v.status.privacyStatus }; };
 // Sends something to Google and returns the answer; a refusal is told in words the owner can use.
-async function write(url, token, method, body, type = 'application/json') {
+export async function write(url, token, method, body, type = 'application/json') {
   let response; try { response = await fetch(url, { method, headers: { authorization: `Bearer ${token}`, 'content-type': type }, body, signal: AbortSignal.timeout(40000) }); } catch { throw new Problem('Hindi maabot ang YouTube. Tingnan muna sa Studio kung nabago na bago ulitin.'); }
   const got = await response.json().catch(() => ({})); if (response.ok && !got.error) return got;
   const words = String(got.error?.message || response.status).replace(/<[^>]+>/g, ''); console.error('Studio write', response.status, words.slice(0, 200));
