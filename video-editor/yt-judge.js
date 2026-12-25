@@ -48,3 +48,23 @@ export function lessonsOf(list) {
 }
 // Did new words help? gained: views since then, two days later.
 export const helped = (gained, usual) => gained >= Math.max(30, (usual ?? 100) * 0.25);
+
+/* ---------- titles ---------- */
+
+// "Tomorrow Never Came | NAME" -> ['Tomorrow Never Came', 'NAME']
+export const cutTitle = (t) => { const [main, ...rest] = String(t).split(/\s*\|\s*/); return [main.trim(), rest.join(' | ').trim()]; };
+// 0 to 10 by fixed rules: somebody in it, something that turns or must not be, a thing that happens, short enough to be read. Without the name of the series.
+export function titleScore(title) {
+  const t = cutTitle(title)[0].replace(/\p{Extended_Pictographic}/gu, '').trim(); const has = (r) => r.test(t); let n = 3;
+  if (has(/\b(he|his|him|she|her|they|them|someone|somebody|nobody|people|man|woman|boy|girl|you|your|my|i|siya|niya|sila|nila|tao|lalaki|babae|bata|ako|ko|mo|ikaw)\b/i)) n += 2;
+  if (has(/\b(but|then|until|never|stopped|without|not|no one|only|pero|hanggang|hindi|huwag|wala|walang|biglang?|tumigil)\b|n['’]t\b/i)) n += 2;
+  if (has(/\b(vanish|disappear|erase|follow|warn|watch|scream|wake|woke|die|dead|lost|gone|took|stole|came|saw|knew|heard|started|nawala|sumunod|lumakad|naglakad|nakita|narinig|dumating|kinuha)\p{L}*/iu)) n += 1; if (has(/…|\.\.\.|\?/)) n += 1;
+  if (t.length >= 25 && t.length <= 60) n += 1; if (t.length > 75) n -= 1; if (t.length < 18) n -= 2; if (has(/:/)) n -= 1; if (has(/\b(investigation|episode|part|chapter|mystery|story|series)s?\b/i)) n -= 1; if (t === t.toUpperCase() && has(/\p{L}/u)) n -= 2;
+  return Math.max(0, Math.min(10, n));
+}
+// The best new title, only when it clearly beats the old one. marks: { title: { stop, clear, true } } from 0 to 10, given by a judge who does not know which is the old one. null: the old one stays.
+export function winner(old, titles, marks) {
+  const of = (t) => { const m = marks[t]; return m && [m.stop, m.clear, m.true].every((x) => Number.isFinite(x) && x >= 0 && x <= 10) ? (2 * m.stop + m.clear) / 3 : null; }; const was = of(old); if (was === null) return undefined; const round = (x) => Math.round(x * 10) / 10;
+  const good = titles.filter((t) => t !== old && of(t) !== null && marks[t].true >= 8 && of(t) >= 7 && of(t) >= was + 1 && titleScore(t) >= titleScore(old)).sort((a, b) => of(b) + titleScore(b) / 10 - of(a) - titleScore(a) / 10);
+  return good.length ? { title: good[0], now: round(of(good[0])), was: round(was) } : null;
+}
