@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node dev.mjs"
+    "dev": "node dev.mjs",
+    "stream": "node stream.mjs"
   },
   "engines": {
     "node": ">=22"
