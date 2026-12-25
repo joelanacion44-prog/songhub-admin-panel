@@ -18,7 +18,7 @@ const EERIE = /multo|aswang|anino|takot|nakakatakot|horror|ghost|shadow|dilim|pa
 const layoutFor = (idea, story) => (EERIE.test(`${idea.text} ${idea.badge || ''} ${story}`) || ['haunted', 'cemetery'].includes(idea.draw?.place) ? 'shadow' : 'close');
 
 // idea: { text, badge, draw }; picture: a Blob made by an AI, which takes the place of what is drawn. story: the words of the video, for the same person.
-export async function drawCover(idea, shape, { picture = null, story = '', font = 'Anton', people = false, things = [], look: wanted = null, layout: how = '' } = {}) {
+export async function drawCover(idea, shape, { picture = null, story = '', font = 'Anton', people = false, things = [], look: wanted = null, layout: how = '', face = null, cast = '' } = {}) {
   const [W, H] = COVER_SIZES[shape] || COVER_SIZES['9:16'];
   const canvas = canvasOf(W, H);
   const ctx = canvas.getContext('2d');
@@ -36,11 +36,11 @@ export async function drawCover(idea, shape, { picture = null, story = '', font 
     // The things the owner asked for, large, on a real picture that does not have them.
     if (things.length) { const keys = things.map(keyOf).filter(Boolean).slice(0, 3); await bring(keys); keys.forEach((k, i) => { const p = pictureOf(k); if (!p) return; const size = (i ? 230 : 330) * unit; const [x, y] = wide ? [[W * 0.5, H * 0.8], [W * 0.37, H * 0.88], [W * 0.92, H * 0.84]][i] : [[W * 0.79, H * 0.86], [W * 0.19, H * 0.89], [W * 0.5, H * 0.94]][i]; figure(ctx, p, x, y, size, size, look, unit, { turn: [0.08, -0.12, 0.1][i], edge: 9 }); if (!i) ring(ctx, x, y, size * 0.6, '#ff1f3d', unit); }); }
   } else {
-    const plan = planStage({ say: idea.text, picture: '', draw: { ...idea.draw, own: true } }, 1, 9, story || idea.text, '', seed);
+    const plan = planStage({ say: idea.text, picture: '', draw: { ...idea.draw, own: true } }, 1, 9, cast || story || idea.text, '', cast ? [...cast].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) : seed); // with the words of the video it is the same person as in the video
     await prepare(plan);
     const items = plan.items || []; const near = layout !== 'split' && plan.act !== 'view' && idea.draw?.who !== 'nobody';
     await bring(items);
-    let deep = null; if (plan.spot !== plan.at) try { deep = await (await import('./bloke.js')).spotPicture(plan, Math.round(W / 1.5), Math.round(H / 1.5)); } catch (error) { console.warn(error); }
+    let deep = null; if (plan.spot !== plan.at || face) try { deep = await (await import('./bloke.js')).spotPicture(plan, Math.round(W / 1.5), Math.round(H / 1.5)); } catch (error) { console.warn(error); }
     if (deep) ctx.drawImage(deep, 0, 0, W, H); else drawPlace(ctx, W, H, 1.7, plan);
     const alone = plan.act === 'view' || idea.draw?.who === 'nobody';
     const [px, ix] = alone ? [0, wide ? W * 0.72 : W / 2] : wide ? [W * 0.78, W * 0.47] : [W * 0.3, W * 0.73];
@@ -54,7 +54,8 @@ export async function drawCover(idea, shape, { picture = null, story = '', font 
       folk(box.getContext('2d'), plan.person, { x: 210 * s, y: 545 * s, scale: s, act, flip: wide, talks: true, half: true }, act === 'cheer' ? 0.62 : 1.06);
       const head = wide ? H * 0.5 : H * (H / W < 1.5 ? 0.66 : 0.6); const x = W * (layout === 'shadow' ? (wide ? 0.69 : 0.4) : wide ? 0.74 : 0.5); const middle = box.getContext('2d').getImageData(Math.round(box.width / 2), 0, 1, box.height).data; let crown = 0; while (crown < box.height - 1 && middle[crown * 4 + 3] < 128) crown++; const up = crown + 56 * s; // from the top of the box to the middle of the face
       if (layout === 'shadow') { const k = wide ? 0.95 : 1.02; const [w, h] = [box.width * k, box.height * k]; const hx = W * (wide ? 0.9 : 0.8); const hy = head - H * (wide ? 0.24 : 0.09); shadowOne(ctx, box, hx, hy + h / 2 - up * k, w, h, [hx, hy, 92 * s * k], look, unit); }
-      figure(ctx, box, x, head + box.height / 2 - up, box.width, box.height, look, unit, { lit: wide ? -1 : 1, edge: layout === 'shadow' ? 6 : 13 });
+      if (face) { const k = (wide ? 0.31 : H / W < 1.5 ? 0.44 : 0.52) * (layout === 'shadow' ? 0.94 : 1) * W / face.wide; const [w, h] = [face.canvas.width * k, face.canvas.height * k]; const column = face.canvas.getContext('2d').getImageData(Math.round(face.head[0]), 0, 1, face.canvas.height).data; let hair = 0; while (hair < face.canvas.height - 1 && column[hair * 4 + 3] < 128) hair++; const y = Math.max(head - face.head[1] * k, H * (wide ? 0.07 : H / W < 1.5 ? 0.41 : 0.452) - hair * k); figure(ctx, face.canvas, x + w / 2 - face.head[0] * k, y + h / 2, w, h, look, unit, { lit: wide ? -1 : 1, edge: layout === 'shadow' ? 6 : 12 }); }
+      else figure(ctx, box, x, head + box.height / 2 - up, box.width, box.height, look, unit, { lit: wide ? -1 : 1, edge: layout === 'shadow' ? 6 : 13 });
     } else {
     if (items[1]) show(items[1], ix - (wide ? 420 : alone ? 300 : 150) * unit, iy - (wide ? 30 : alone ? 330 : H / W < 1.5 ? 250 : 400) * unit, big * 0.52, 0.16);
     if (items[2]) show(items[2], alone ? ix - 320 * unit : ix - (wide ? 330 : 40) * unit, iy + (wide ? 60 : 330) * unit, big * 0.48, -0.14);
@@ -77,7 +78,7 @@ const square = !wide && H / W < 1.5;
   frame(ctx, W, H, look);
   badge(ctx, idea.badge, font, W * 0.06, top + small * 0.8, small, look);
   title(ctx, idea.text, font, [W * 0.06, top + (has ? small * 2.1 : 0), W * (wide ? 0.52 : 0.88), wide ? H * (picture ? (has ? 0.72 : 0.82) : 0.43) : tall * 1.08], look, { most: wide ? 4 : 3, left: wide, seed });
-  const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/jpeg', 0.92); });
+  const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/jpeg', 0.95); });
   if (!blob) throw new Error('Hindi nagawa ang thumbnail. Subukan ulit.');
   return blob;
 }
@@ -85,7 +86,7 @@ export const shapeOfSize = (w, h) => Object.entries(COVER_SIZES).sort((a, b) => 
 
 // A whole thumbnail for a video, for the nodes, the editor and the bots. how: 'design' or 'picture'. scenes: of a drawn video, else empty.
 // askAi(values) -> the answer of the server, or throws an error with status; onSay tells what is going on. Returns { blob, note }.
-export async function makeCover({ topic = '', said = '', wish = '', how = 'design', frame: shot = null, people = false, setting = {}, to = 'tl', size, scenes = [], spare = '', askAi, onSay = () => {}, signal, password }) {
+export async function makeCover({ topic = '', said = '', wish = '', how = 'design', frame: shot = null, people = false, setting = {}, to = 'tl', size, scenes = [], spare = '', askAi, onSay = () => {}, signal, password, layout = '', more = false }) {
   const about = [topic && `Paksa: ${topic}`, said].filter(Boolean).join('\n').slice(0, 5500) || wish;
   const shape = shapeOfSize(...size);
   const notes = [];
@@ -103,10 +104,10 @@ export async function makeCover({ topic = '', said = '', wish = '', how = 'desig
   }
   // The thumbnail plays where the video plays, with the things of the owner before those of the AI.
   idea.draw = { ...idea.draw, ...(setting.place && { place: setting.place, fixed: true }), ...(setting.time && { time: setting.time }), ...(setting.weather && { weather: setting.weather }), ...(setting.who && { who: setting.who }), ...(setting.show?.length && { show: [...new Set([...setting.show, ...(idea.draw?.show || [])])].slice(0, 3) }) };
-  let picture = shot; let things = setting.chosen && !['piksel', 'bloke', 'komiks'].includes(setting.style) && shot ? setting.show : [];
+  const cast = scenes.some((s) => s.picture) ? scenes.map((s) => s.picture).join(' ') : scenes.map((s) => s.say).join(' '); let picture = shot; let face = null; const own3d = ['piksel', 'bloke', 'komiks'].includes(setting.style); let things = setting.chosen && !['piksel', 'bloke', 'komiks'].includes(setting.style) && shot ? setting.show : [];
   if ((setting.chosen || setting.place) && ['piksel', 'bloke', 'komiks'].includes(setting.style)) try { // a picture of its own in the style of the video, so that the place, the person and the things are all to be seen
     const { drawToon, planScene, readyScene } = await import('./toon.js'); const [w, h] = { '16:9': [1280, 720], '1:1': [960, 960], '4:5': [864, 1080] }[shape] || [720, 1280];
-    const plan = planScene({ say: '', picture: '', draw: { ...idea.draw, act: 'surprised', weather: idea.draw.weather || 'clear' } }, 1, 9, scenes.map((s) => s.say).join(' ') || topic, '', setting.style); await readyScene(plan); plan.shots = { 100: [{ kind: 'mid', n: 0, from: 0, to: 5 }] };
+    const plan = planScene({ say: '', picture: '', draw: { ...idea.draw, act: 'surprised', weather: idea.draw.weather || 'clear' } }, 1, 9, cast || topic, setting.actor || '', setting.style); await readyScene(plan); plan.shots = { 100: [{ kind: 'mid', n: 0, from: 0, to: 5 }] };
     const c = canvasOf(w, h); for (const t of [0, 0.6, 1.2, 1.8]) drawToon(c.getContext('2d'), w, h, t, 5, plan);
     picture = await new Promise((ok) => { c.toBlob(ok, 'image/jpeg', 0.94); });
     if (setting.style === 'komiks') things = idea.draw.show || []; // that style shows them in shots of their own
@@ -121,6 +122,16 @@ export async function makeCover({ topic = '', said = '', wish = '', how = 'desig
       notes.push(`Iginuhit muna, dahil walang AI larawan: ${error.message}`);
     }
   }
+  // The character of the video itself, cut out and large: the same one that people see when they press play.
+  if (own3d && layout !== 'scene' && how !== 'picture') try {
+    const [{ planScene, readyScene }, { komiksFace }, { blokeFace }] = await Promise.all([import('./toon.js'), import('./komiks.js'), import('./bloke.js')]);
+    const plan = planScene({ say: '', picture: '', draw: { ...idea.draw, act: ['surprised', 'sad', 'cheer'].includes(idea.draw?.act) ? idea.draw.act : 'surprised', weather: 'clear' } }, 1, 9, cast || topic, setting.actor || '', setting.style); await readyScene(plan);
+    face = setting.style === 'komiks' ? komiksFace(plan) : await blokeFace(plan); if (face) { picture = null; things = []; }
+  } catch (error) { console.warn('No face of its own', error); }
   onSay('Idinidisenyo ang thumbnail');
-  return { blob: await drawCover(idea, shape, { picture, people, things: how === 'picture' ? [] : things, story: scenes.map((s) => `${s.say} ${s.picture || ''}`).join(' ') || said }), note: notes.join('. ') || (shot ? 'Disenyo sa larawan ng video mo' : 'Buong disenyo, sariling larawan') };
+  const story = scenes.map((s) => `${s.say} ${s.picture || ''}`).join(' ') || said; const draw = (words, plus = {}) => drawCover({ ...idea, text: words }, shape, { picture, people, things: how === 'picture' ? [] : things, story, face, cast, layout: layout === 'scene' ? '' : layout, ...plus });
+  const blob = await draw(idea.text); const choices = [];
+  // Two others to choose from: other words, another arrangement, another colour.
+  if (more && !signal?.aborted) { const words = (idea.hooks || []).filter((t) => t && t.toLowerCase() !== idea.text.toLowerCase()); const eerie = layoutFor(idea, story) === 'shadow'; for (const [i, plus] of [{ layout: layout || (eerie ? 'close' : 'shadow'), look: eerie ? 0 : LOOKS.length - 1 }, { layout: layout || 'close', look: 2 }].entries()) try { choices.push(await draw(words[i] || idea.text, plus)); } catch (error) { console.warn(error); } }
+  return { blob, choices, note: notes.join('. ') || (face ? 'Malaking mukha ng tauhan ng video mo' : shot ? 'Disenyo sa larawan ng video mo' : 'Buong disenyo, sariling larawan') };
 }

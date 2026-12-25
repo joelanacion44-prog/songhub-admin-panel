@@ -61,7 +61,7 @@ export function finish(ctx, W, H, look, seed, wide) {
 // Letters with depth. The line with the strong word stands on a slanted block. box: [x, y, w, h].
 export function title(ctx, text, font, [x, y, w, h], look, { most = 3, left = false, seed = 0 } = {}) {
   const list = text.toUpperCase().split(/\s+/).filter(Boolean); const weight = FONTS[font] || 900; let best = null;
-  const cuts = (from, lines) => { if (from === list.length) { fit(lines); return; } if (lines.length === most) return; for (let to = from + 1; to <= list.length; to++) cuts(to, [...lines, list.slice(from, to).join(' ')]); };
+  const cuts = (from, lines) => { if (from === list.length) { if (lines.length > 1 || list.length < 3 || most === 1) fit(lines); return; } if (lines.length === most) return; for (let to = from + 1; to <= list.length; to++) cuts(to, [...lines, list.slice(from, to).join(' ')]); };
   // Every line fills the width, so short words become large: that is what a designed title looks like.
   const fit = (lines) => { ctx.font = `${weight} 100px "${font}", sans-serif`; const sizes = lines.map((l) => (w / ctx.measureText(l).width) * 90); const small = min(...sizes); const got = sizes.map((s) => min(s, small * 1.75)); const tall = got.reduce((n, s) => n + s * 1.17, 0); const k = min(1, h / tall); const score = small * k * 2 + got.reduce((n, s) => n + s * k, 0) / lines.length; if (!best || score > best.score) best = { score, lines, sizes: got.map((s) => s * k), tall: tall * k }; };
   cuts(0, []); if (!best) return 0;

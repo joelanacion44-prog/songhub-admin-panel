@@ -1,11 +1,10 @@
 // The tab "Viral" of the Live editor: how well the video holds people, where it goes slack, and what helps, with one press.
 import { loosen } from './live-board.js';
-import { loudOf } from './funny.js';
 import { soundOf } from './plan.js';
 import { cameraKeys, CTAS, putCta } from './style-edit.js';
 import { roleOf, thrillSounds } from './thrill.js';
 import { lengthOf, startOf, totalOf } from './timeline.js';
-import { strongStart } from './hook-start.js';
+import { strongStart, wakeUp } from './hook-start.js';
 import { scoreOf, spotsIn } from './viral-score.js';
 
 const $ = (id) => document.getElementById(id);
@@ -14,7 +13,6 @@ const key = (text, act, className = '') => { const b = Object.assign(make('butto
 const card = (name, ...inside) => { const s = make('section', 'smart-card'); s.append(make('h3', '', name), ...inside); return s; };
 const clock = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 const HOOKS = ['Hindi siya tao', 'Huwag mong buksan!', 'May kasama siya', 'Bakit nawala siya?', 'Huli na ang lahat', 'Mali ang akala niya', 'Walang naniwala', 'Isang mali lang', 'Sino ang nasa likod?', 'Bawal itong malaman'];
-const POPS = ['Pop', 'Swoosh', 'Boom', 'Whoosh', 'Ding'];
 
 // ask(body, signal): the server; ready(): the password; captions(): makes them when there are none; finish(signal): the whole rest of the edit.
 export function createViral({ editor, work, tell, snapshot, signal, changed, seek, ask, ready, captions, finish, cover }) {
@@ -35,12 +33,7 @@ export function createViral({ editor, work, tell, snapshot, signal, changed, see
     marks.replaceChildren(...now.marks.map((m) => { const li = make('li'); const bar = make('i'); bar.style.setProperty('--part', `${m.value}%`); li.dataset.kind = m.value >= 70 ? 'high' : m.value >= 40 ? 'mid' : 'low'; li.append(make('span', '', m.name), make('b', '', m.value), bar, make('small', '', m.say)); return li; }));
     weak.replaceChildren(...now.weak.slice(0, 12).map((w) => { const li = make('li'); li.append(key(`${clock(w.from)}`, () => seek(w.from + 0.05), 'viral-at'), make('span', '', w.why), key('Ayusin', () => { if (signal()) return; const undoIt = snapshot(); const n = wake(w); did(undoIt, `${n} pampagising ang inilagay.`, Math.max(0, w.from)); })); return li; })); all.hidden = !now.weak.length; if (!now.weak.length) weak.append(make('li', '', 'Walang matamlay na bahagi.'));
   }
-  // Something new in a part where nothing happens: the camera comes closer on a word, with a small sound. Returns how many.
-  function wake(w) {
-    const ed = editor(); const spots = spotsIn(w, ed.captions.flat()); const sounds = [];
-    spots.forEach((at, i) => { const total = totalOf(ed.clips); const from = Math.min(at, total - 0.5); const long = Math.min(1.3, total - from); if (long > 0.45) { const n = loosen(ed, from, from + long); ed.setClips(ed.clips.map((c, k) => (k === n ? { ...c, keys: ed.moveKeys(c, i % 3 === 2 ? 'shake' : i % 2 ? 'zoomOut' : 'pulse') } : c))); } const kind = POPS[(Math.round(at) + i) % POPS.length]; const s = soundOf(kind, i, from, loudOf(kind) * 0.7, ed.newId); if (s) sounds.push(s); });
-    if (sounds.length) ed.put({ sounds: [...ed.sounds, ...sounds].sort((a, b) => a.start - b.start) }); return spots.length;
-  }
+  const wake = (w) => wakeUp(editor(), w);
 
   /* ---------- thrill for a video of one's own ---------- */
   const power = Object.assign(make('input'), { type: 'range', min: 20, max: 100, value: 65 }); const heard = Object.assign(make('input'), { type: 'checkbox', checked: true }); const dark = Object.assign(make('input'), { type: 'checkbox', checked: true });

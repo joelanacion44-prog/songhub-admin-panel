@@ -271,3 +271,18 @@ export function drawHost(ctx, w, h, t, plan) {
   gl.render(scene, cam);
   ctx.drawImage(gl.domElement, 0, 0, w, h);
 }
+
+// The person of this world from close by on an empty sheet, for a thumbnail: filmed once before black and once before white, which gives clean edges. Null without 3D.
+export async function blokeFace(plan, size = 1100) {
+  await readyBloke(plan); if (!T || broken) return null;
+  const world = build({ ...plan, items: [], show: [], say: '', shots: undefined, host: null }); const { scene, hero } = world; const h = Math.round(size * 1.25);
+  for (const o of scene.children) if (o !== hero && !o.isLight && !o.target && o.type !== 'Object3D') o.visible = false;
+  hero.visible = true; hero.position.set(0, 0, 0); hero.rotation.set(0, 0.22, 0); hero.userData.move(0.55, ['surprised', 'sad', 'cheer', 'think'].includes(plan.act) ? plan.act : 'surprised', true);
+  scene.fog = null; const lamp = new T.PointLight('#ffffff', 26, 0, 1.6); lamp.position.set(1.6, 3.3 - world.tall, 3); scene.add(lamp);
+  const cam = new T.PerspectiveCamera(30, size / h, 0.1, 60); const up = 2.3 - world.tall; cam.position.set(0.15, up + 0.05, 5.6); cam.lookAt(0, up, 0);
+  const gl = renderer(size, h); inkMat().uniforms.wide.value = world.pixel ? 0.7 : 1.2; const film = (colour) => { scene.background = new T.Color(colour); gl.shadowMap.needsUpdate = true; gl.render(scene, cam); const c = Object.assign(document.createElement('canvas'), { width: size, height: h }).getContext('2d', { willReadFrequently: true }); c.drawImage(gl.domElement, 0, 0); return c; };
+  const [black, white] = [film('#000000'), film('#ffffff')]; const a = black.getImageData(0, 0, size, h); const b = white.getImageData(0, 0, size, h).data; const d = a.data;
+  for (let i = 0; i < d.length; i += 4) { const see = max(0, 255 - max(b[i] - d[i], b[i + 1] - d[i + 1], b[i + 2] - d[i + 2])); d[i + 3] = see; if (see > 0 && see < 255) for (let j = 0; j < 3; j++) d[i + j] = Math.min(255, (d[i + j] * 255) / see); }
+  black.putImageData(a, 0, 0); scene.background = null; forget(scene);
+  const v = new T.Vector3(0.03, 2.42 - world.tall, 0.3).project(cam); return { canvas: black.canvas, head: [((v.x + 1) / 2) * size, ((1 - v.y) / 2) * h], wide: size * 0.4 };
+}

@@ -340,3 +340,12 @@ export function drawKomiks(ctx, w, h, t, part, plan) {
   ctx.restore();
   ctx.drawImage(lightOf(w, h, side, plan.time === 'night'), 0, 0);
 }
+
+// The head and shoulders of the person of this cartoon on an empty sheet, for a thumbnail. Returns { canvas, head: [x, y], wide }.
+export function komiksFace(plan, size = 1100) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: size, height: Math.round(size * 1.25) }); const ctx = canvas.getContext('2d'); const k = size / 330; const p = plan.person; const feel = { surprised: 'shock', cheer: 'happy', sad: 'sad' }[plan.act] || 'shock'; const y = size * 0.43;
+  ctx.translate(size / 2, y); ctx.scale(k, k); const top = p.top === '#ffffff' ? '#e9e6ee' : p.top || '#1f9f7a';
+  shape(ctx, () => { ctx.moveTo(-54, 84); ctx.quadraticCurveTo(0, 66, 54, 84); ctx.quadraticCurveTo(108, 130, 118, 330); ctx.lineTo(-118, 330); ctx.quadraticCurveTo(-108, 130, -54, 84); }, top, 9);
+  ctx.fillStyle = 'rgba(14,18,60,.28)'; ctx.beginPath(); ctx.moveTo(-50, 90); ctx.lineTo(-22, 84); ctx.quadraticCurveTo(-52, 180, -46, 330); ctx.lineTo(-114, 330); ctx.quadraticCurveTo(-104, 140, -50, 90); ctx.fill();
+  headOf(ctx, p, feel, 0.4, true, plan.seed || 0); return { canvas, head: [size / 2, y], wide: 164 * k };
+}

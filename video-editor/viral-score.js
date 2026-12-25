@@ -34,11 +34,12 @@ export function scoreOf(project) {
   const holes = seen.slice(1).map((t, k) => [seen[k], t]).filter(([from]) => from < 5); const hole = Math.max(...holes.map(([from, to]) => to - from), 0);
   const at = [shown.some((t) => t.start < 0.4) || seen[1] < 0.6 ? 25 : 0, many >= 2 && many <= 7 ? 25 : many ? 10 : 0, words.length && words[0].start < 0.7 ? 15 : words.length ? 5 : 0, 35 * Math.max(0, Math.min(1, (3.2 - hole) / 1.7))]; const hook = at.reduce((a, b) => a + b, 0) / 100;
   const said = !at[0] ? 'Walang nakakahatak sa unang kalahating segundo' : !many ? 'Lagyan ng malaking salita mula sa unang saglit' : many > 7 ? 'Masyadong mahaba ang salita sa simula' : hole > 2 ? `${hole.toFixed(1)} segundo na walang bagong makikita sa simula` : 'Malakas ang simula';
+  const loud = (project.sounds || []).length / total; const jolts = events.filter(([, , what]) => what === 'galaw').length / total; const much = total > 8 && (loud > 1.05 || jolts > 1.5) ? (loud > 1.05 ? `Sobra na ang tunog: ${(project.sounds || []).length} sa ${Math.round(total)} segundo` : 'Sobra na ang galaw, nakakahilo') : '';
   const slack = weak.reduce((n, w) => n + w.to - w.from, 0) / total; const mean = bins.reduce((a, b) => a + b, 0) / bins.length; const short = project.upright !== false;
   const mark = (id, name, value, say) => ({ id, name, value: Math.round(Math.min(1, Math.max(0, value)) * 100), say });
   const marks = [
     mark('hook', 'Hook, unang 5 segundo', hook, said),
-    mark('pace', 'Bilis at pagbabago', Math.min(1, mean * 1.2) * (1 - Math.min(1, slack * 1.5)), weak.length ? `${weak.length} bahagi ang matamlay, ${Math.round(slack * 100)}% ng video` : 'Laging may bago'),
+    mark('pace', 'Bilis at pagbabago', Math.min(1, mean * 1.2) * (1 - Math.min(1, slack * 1.5)) * (much ? 0.6 : 1), much || (weak.length ? `${weak.length} bahagi ang matamlay, ${Math.round(slack * 100)}% ng video` : 'Laging may bago')),
     mark('words', 'Captions', words.length ? 0.6 + Math.min(0.4, words.length / total / 5) : 0, words.length ? 'May captions' : 'Marami ang nanonood nang walang tunog. Lagyan ng captions'),
     mark('sound', 'Tunog at musika', (project.music ? 0.5 : 0) + Math.min(0.5, ((project.sounds || []).length / total) * 4), project.music ? ((project.sounds || []).length ? 'May musika at tunog' : 'Dagdagan ng sound effects') : 'Wala pang musika'),
     mark('end', 'Dulo', (project.texts || []).some((t) => t.end > total - 1.2 && t.start > total - 6) ? 1 : 0.3, 'Tawag sa manonood sa huling mga segundo'),
@@ -46,7 +47,7 @@ export function scoreOf(project) {
   ];
   const w = { hook: 0.34, pace: 0.3, words: 0.11, sound: 0.08, end: 0.05, length: 0.12 }; const raw = marks.reduce((a, m) => a + m.value * w[m.id], 0);
   // One bad thing cannot be hidden behind five good ones. And nobody gets 100: the story itself is not measured.
-  const most = Math.min(95, hook < 0.5 ? 55 : hook < 0.75 ? 74 : 95, weak.some((x) => x.from < 5) ? 64 : 95, weak.length ? 88 - weak.length * 2 : 95, !words.length ? 60 : 95);
+  const most = Math.min(95, hook < 0.5 ? 55 : hook < 0.75 ? 74 : 95, weak.some((x) => x.from < 5) ? 64 : 95, weak.length ? 88 - weak.length * 2 : 95, much ? 72 : 95, !words.length ? 60 : 95);
   return { score: Math.round(Math.min(raw, most)), bins, weak: weak.sort((a, b) => a.from - b.from), marks, quiet: speech.length ? Math.max(...speech) : 0 };
 }
 const at0 = (p, t) => !(p.captions || []).some((c) => t >= c[0].start - 0.2 && t <= c.at(-1).end + 0.3);

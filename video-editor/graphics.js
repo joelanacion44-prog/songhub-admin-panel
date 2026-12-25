@@ -73,14 +73,14 @@ const DRAW = {
     }
     const sizes = rows.map((row) => fit(ctx, g.font, [row], g.size * 2.1, g.width * 0.7));
     const high = sizes.reduce((n, s) => n + s * 0.98, 0);
-    const pace = Math.min(0.22, (g.seconds * 0.5) / rows.length);
+    const pace = Math.min(0.14, (g.seconds * 0.5) / rows.length);
     let y = -high / 2;
     ctx.textAlign = 'center';
     rows.forEach((row, i) => {
-      const p = part(i * pace, 0.28, g.since);
+      const p = i ? part((i - 1) * pace, 0.24, g.since + 0.04) : 1; // the first words stand there in the very first frame, which is what people see before they decide
       y += sizes[i] * 0.98;
       if (!p) return;
-      ctx.save();
+      ctx.save(); if (!i) { const pop = 1 + 0.16 * (1 - part(0, 0.3, g.since)); ctx.scale(pop, pop); }
       ctx.translate((1 - out(p)) * g.width * (i % 2 ? 0.8 : -0.8), y - sizes[i] * 0.16);
       ctx.rotate((1 - out(p)) * (i % 2 ? 0.3 : -0.3));
       ctx.font = fontOf(g.font, sizes[i]);

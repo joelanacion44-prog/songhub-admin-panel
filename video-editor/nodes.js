@@ -276,6 +276,11 @@ function outcome(node) {
   if (r.clips) out.push(Object.assign(make('video'), { src: linkOf(r.clips[0].video), muted: true, loop: true, autoplay: true, playsInline: true }));
   if (r.video) out.push(Object.assign(make('video'), { src: linkOf(r.video), controls: true, playsInline: true, preload: 'metadata' }), download(r.video, r.name, 'I-download ang video'), phoneButton(r.video));
   if (r.picture) out.push(Object.assign(make('img'), { src: linkOf(r.picture), alt: 'Thumbnail' }), download(r.picture, 'thumbnail.jpg', 'I-download'));
+  if (r.choices?.length > 1) { // the one that is chosen here goes to YouTube
+    const row = make('div', '', 'cover-choices'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Pumili ng thumbnail');
+    row.append(...r.choices.map((blob, i) => { const b = Object.assign(make('button'), { type: 'button', disabled: Boolean(stop) }); b.setAttribute('aria-label', `Thumbnail ${i + 1}`); b.setAttribute('aria-pressed', String(blob === r.picture || r.pick === i)); b.append(Object.assign(make('img'), { src: linkOf(blob), alt: '' })); b.addEventListener('click', async () => { results[node.id] = { ...r, picture: blob, pick: i }; await saveResults(); render(); status('Ito na ang gagamiting thumbnail.'); }); return b; }));
+    out.push(row);
+  }
   if (r.parts) {
     const all = make('div', '', 'parts');
     all.append(...r.parts.map(({ title, text }) => { const part = make('details'); part.append(make('summary', title), make('pre', text)); return part; }));
@@ -1643,7 +1648,8 @@ async function lookOver(bench, silent, say) {
     const fixed = correct(faults.filter((f) => f.bad && !f.ask)).map((f) => f.text);
     if (fixed.length) await bench.saved();
     const left = fixed.length ? (await review(bench.ed, silent)).faults : faults;
-    return { fixed, bad: left.filter((f) => f.bad).map((f) => f.text), tips: left.filter((f) => !f.bad).map((f) => f.text) };
+    const { scoreOf } = await import('./viral-score.js'); const { factsFor } = await import('./hook-start.js'); const { score, marks } = scoreOf(factsFor(bench.ed)); const worst = [...marks].sort((a, b) => a.value - b.value)[0];
+    return { fixed, score, bad: left.filter((f) => f.bad).map((f) => f.text), tips: [`Kapit sa manonood: ${score} sa 95. ${worst.value < 80 ? `Pinakamahina: ${worst.name.toLowerCase()}. ${worst.say}` : 'Walang mahinang bahagi'}`, ...left.filter((f) => !f.bad).map((f) => f.text)] };
   } catch (error) { console.warn(error); return { fixed: [], bad: [], tips: ['Hindi natingnan ang loob ng edit'] }; }
 }
 const lengthOf = (blob) => new Promise((resolve) => {
@@ -1819,7 +1825,7 @@ async function quickEdit(node, bench) {
   } catch (error) { return mark(node.id, 'skip', error.message); } // the video is short enough, or a voice over is on it
 }
 // The nodes that give a video its style, on the editor that is out of sight.
-const STYLED = ['smart', 'styleedit', 'podcast', 'vlog', 'director', 'best', 'cta'];
+const STYLED = ['smart', 'styleedit', 'podcast', 'vlog', 'director', 'best', 'opening', 'cta'];
 async function styleWork(node, bench, signal) {
   const { ed } = bench;
   const { values } = node;
@@ -1842,6 +1848,13 @@ async function styleWork(node, bench, signal) {
       did.push(...await applyEdit(ed, 'podcast', { strength: values.strength, tell, signal }), putNames(ed, [values.host, values.topic]));
     }
     if (node.type === 'vlog') did.push(...await applyEdit(ed, 'vlog', { strength: values.strength, tell, signal }), putTitle(ed, values.title));
+    if (node.type === 'opening') {
+      const { strongStart, wakeAll } = await import('./hook-start.js'); const script = ancestors(graph, node.id).find((n) => n.type === 'script'); let words = values.words.trim() || (script && (results[script.id]?.whole || results[script.id])?.hook) || '';
+      const said = ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ').slice(0, 5000);
+      if (!words && said.length > 20) try { tell('Iniisip ng AI ang hook'); const got = await patient(node, signal, () => askApi('post', { kind: 'cover', to: script?.values.to === 'en' ? 'en' : 'tl', about: said }, signal)); words = got.hooks?.[0] || got.text; } catch (error) { if (signal.aborted) throw error; console.warn(error); }
+      did.push(...strongStart(ed, { text: words, teaser: Boolean(values.teaser) })); if (values.wake && ed.player.duration < 200) { const { mended, score } = wakeAll(ed); did.push(`${mended} matamlay na bahagi ang ginising, kapit ${score}`); }
+      if (!did.length) return mark(node.id, 'skip', 'Nilaktawan: masyadong maikli ang video');
+    }
     if (node.type === 'cta') did.push(putCta(ed, values.what, values.where, values.own));
     if (node.type === 'best') {
       const { bestParts, keepOnly } = await import('./best-parts.js');
@@ -2082,11 +2095,11 @@ async function coverOf(node, { ed }, signal) {
   if (!topic && !said && !wish) throw new Error('Walang nagsasalita sa video. Isulat sa node kung ano ang nasa thumbnail.');
   const toon = before.find((n) => n.type === 'toon'); let frame = null; // flat drawings get a drawing of their own; the others show what is in the video
   const lead = scenes.find((s) => s.draw?.place) || {}; const own = { place: node.values.place, props: node.values.props.split(/[,\n]+/).map((t) => t.trim()).filter(Boolean).slice(0, 3) }; await loadArt().catch(() => {});
-  const setting = { place: own.place || lead.draw?.place || '', show: own.props.length ? own.props.map(thingOf).filter(Boolean) : [], chosen: Boolean(own.place || own.props.length), time: lead.draw?.time || '', weather: lead.draw?.weather || '', who: lead.draw?.who || '', style: toon?.values.show ? '' : toon?.values.style || '' };
+  const setting = { place: own.place || lead.draw?.place || '', show: own.props.length ? own.props.map(thingOf).filter(Boolean) : [], chosen: Boolean(own.place || own.props.length), time: lead.draw?.time || '', weather: lead.draw?.weather || '', who: lead.draw?.who || '', style: toon?.values.show ? '' : toon?.values.style || '', actor: toon?.values.who || '' };
   if (toon && results[toon.id]?.clips && (toon.values.show || ['piksel', 'bloke', 'komiks'].includes(toon.values.style) || Object.hasOwn(DRAMAS, toon.values.style))) try { const still = toon.values.show !== 'tao' && Object.values(results[toon.id].stills || {}).flat().find((b) => b instanceof Blob); frame = still || await bestFrame(results[toon.id].clips); } catch (error) { console.warn(error); }
   return makeCover({
     frame, setting, people: Boolean(toon?.values.show), topic, said, wish, scenes, signal, how: node.values.how, to: before.find((n) => n.type === 'script')?.values.to || 'tl', size: [ed.canvas.width, ed.canvas.height],
-    spare: ed.plan?.thumbnail?.text || ed.plan?.hook, askAi: (values) => askApi('post', values, signal), onSay: (say) => showWork(node.id, say),
+    layout: node.values.layout, more: !sessionStorage.getItem('editor-cloud'), spare: ed.plan?.thumbnail?.text || ed.plan?.hook, askAi: (values) => askApi('post', values, signal), onSay: (say) => showWork(node.id, say),
   });
 }
 async function editFrom(source, signal, live = null) { // live: { silent }, when the nine bots have worked on it already
@@ -2136,7 +2149,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         if (node.type === 'effects' && made && powerOf(source) === 1) { addThrill(bench.ed, source); await bench.saved(); } // the effects of the AI may have taken their place
         const note = bench.simple() && ['effects', 'post', 'thumb'].includes(node.type) ? 'Simple muna dahil ubos ang libreng AI' : '';
         if (node.type === 'export') { if (!piece && graph.nodes.some((n) => n.type === 'finish' && ancestors(graph, n.id).includes(node))) { await bench.saved(); projects.set(node.id, { saved: await store.snapshot(), silent }); } return keep(node.id, { ...out, ...(looked && { looked }) }); }
-        if (node.type === 'thumb') return keep(node.id, out.blob ? { picture: out.blob, note: out.note } : { picture: out, note });
+        if (node.type === 'thumb') return keep(node.id, out.blob ? { picture: out.blob, ...(out.choices?.length && { choices: [out.blob, ...out.choices] }), note: out.note } : { picture: out, note });
         if (node.type === 'post') return keep(node.id, { post: out, note });
         if (node.type === 'captions' && bench.silent()) { silent = true; return mark(node.id, 'done', 'Walang nagsasalita, kaya walang captions'); }
         return mark(node.id, out && node.type !== 'revise' ? 'skip' : 'done', out ? (node.type === 'revise' ? out : `Nilaktawan: ${out}`) : note || 'Tapos na');
