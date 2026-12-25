@@ -1,0 +1,56 @@
+/* The control room: the look of the Live editor with its nine robot editors. Comes last. */
+.live { background:linear-gradient(180deg,#0b1c42,transparent 420px) no-repeat var(--bg); }
+.live .quick [aria-current=page] { background:var(--glow); color:#04101f; }
+
+/* ---------- the first page ---------- */
+.live .begin-head { align-items:center; }
+.begin-bot { position:relative; min-width:0; pointer-events:none; } .begin-bot img { position:relative; mask:linear-gradient(#000 84%,transparent); display:block; width:100%; height:auto;  }
+.hud { position:absolute; overflow:visible; fill:none; stroke:var(--glow); stroke-width:1.6; stroke-linecap:round; } .hud .warm { stroke:var(--accent); } .hud circle.warm { fill:#ff7d3f33; }
+.hud.ring-a { left:22%; top:6%; width:76%; opacity:.6; } .hud.ring-b { left:27%; top:11%; width:66%; opacity:.42; } .hud.flat { left:-6%; top:14%; width:92%; opacity:.9; }
+@media (prefers-reduced-motion:no-preference) { .hud { will-change:transform; } .hud.ring-a { animation:turn 60s linear infinite; } .hud.ring-b { animation:turn 90s linear infinite reverse; } } @keyframes turn { to { transform:rotate(1turn); } }
+.live #beginCrew { gap:4px; margin-top:20px; } .live #beginCrew .bot { flex:0 1 48px; margin:0; } #beginCrew img { display:block; width:100%; height:auto; }
+@media (min-width:1060px) { .live .begin-head { grid-template-columns:minmax(0,1fr) minmax(280px,.95fr) minmax(290px,.9fr); gap:26px; } .live .begin-head h2 { font-size:46px; } }
+@media (min-width:860px) and (max-width:1059px) { .begin-bot { display:none; } }
+@media (max-width:859px) { .live .begin-head { grid-template-columns:minmax(0,1fr) 38%; } .live .begin-head > .begin-files { grid-column:1/-1; } .begin-bot { align-self:end; } .live .begin-head h2 { font-size:clamp(28px,8.4vw,44px); } .begin-say { min-width:0; } .hud.flat { display:none; } .live #beginCrew { margin-right:-20%; } }
+
+/* ---------- the robots at work ---------- */
+.robo { color:#04101f; } .robo .aim { position:absolute; left:-32px; top:-32px; width:64px; height:64px; fill:none; stroke:var(--tone); stroke-width:2.4; stroke-linecap:round; }
+.robo-body { position:absolute; left:-2px; top:-32px; width:116px; } .robo-body img { display:block; width:116px; height:auto; filter:drop-shadow(0 5px 9px #000a); }
+.live .cursor.robo span { left:26px; top:64px; padding:3px 10px; border-radius:6px; background:var(--tone); color:#04101f; font-size:13px; font-weight:750; }
+.robo.flip .robo-body { transform:scaleX(-1); transform-origin:2px 0; } .live .cursor.robo.flip span { left:auto; right:26px; }
+.robo.low .robo-body { top:-32px; } .live .cursor.robo.low span { top:-30px; }
+@media (prefers-reduced-motion:no-preference) { .robo.on .aim { animation:turn 5s linear infinite; } .robo.on .robo-body img { animation:hover 2.4s ease-in-out infinite alternate; } .robo.press .aim { animation:lock .3s ease-out; } .robo.press .robo-body img { animation:tap .3s ease-out; } }
+@keyframes hover { to { translate:0 5px; } } @keyframes lock { from { transform:scale(1.9); opacity:.2; } } @keyframes tap { 45% { translate:-7px -5px; } }
+@media (max-width:859px) { .robo-body,.robo-body img { width:84px; } .robo-body { top:-23px; } .live .cursor.robo span { top:46px; } .robo .aim { left:-24px; top:-24px; width:48px; height:48px; } }
+.live #crew { background:var(--deep); } #crew .bot img { display:block; width:100%; height:auto; border-radius:8px; background:var(--lift); }
+.live #crew [data-state=work] { background:var(--tone); color:#04101f; } .live #crew [data-state=work] small { color:#04101f; }
+
+/* ---------- the instruments under the picture ---------- */
+#scopes { display:none; }
+@media (min-width:860px) and (min-height:680px) {
+  #scopes { flex:none; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr); gap:1px; border-top:1px solid var(--edge); background:var(--edge); } .scope { min-width:0; padding:7px 9px 8px; background:var(--deep); }
+  .scope > div { display:flex; justify-content:space-between; gap:6px; margin-bottom:5px; font-size:12px; line-height:1.2; white-space:nowrap; } .scope span { color:var(--muted); font-weight:600; } .scope small { overflow:hidden; color:var(--text); font-size:12px; font-variant-numeric:tabular-nums; text-overflow:ellipsis; } .scope small[data-bad=true] { color:#ffb48d; font-weight:700; }
+  .scope canvas { display:block; width:100%; height:54px; }
+}
+@media (min-width:860px) {
+  .live #stage:not([hidden]) { grid-template-columns:auto minmax(300px,28%) minmax(0,1fr); } .live #stage.broad:not([hidden]) { grid-template-columns:auto minmax(340px,42%) minmax(0,1fr); }
+  .live #notes { background:linear-gradient(180deg,#0e1f45,var(--panel) 260px); } .live #tabs { background:var(--deep); }
+  .live #tabs [aria-selected=true] { background:linear-gradient(90deg,#3fd0ff30,#3fd0ff0d); }
+}
+.live .lane:is(.voice,.music) .lane-head .lane-name { overflow:visible; }
+.live .smart-card { background:#0f1f45; box-shadow:inset 0 0 0 1px var(--edge); }
+
+/* ---------- the deck of robots ---------- */
+#deck { margin:14px 0 12px; max-width:860px; } .live #notes #deck h3 { margin:0 0 10px; font-size:19px; font-weight:800; }
+.deck-crew { display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); gap:6px; }
+.live .deck-crew button { display:grid; justify-items:center; gap:4px; min-width:0; min-height:0; padding:6px 2px 8px; border-radius:10px; background:none; box-shadow:none; color:var(--muted); font-size:12.5px; font-weight:650; } .deck-crew img { width:min(56px,100%); height:auto; border-radius:9px; background:var(--lift); } .deck-crew strong { max-width:100%; overflow:hidden; font-weight:inherit; text-overflow:ellipsis; }
+.live .deck-crew button:hover { color:var(--text); } .live .deck-crew [aria-pressed=true] { background:color-mix(in srgb,var(--tone) 20%,transparent); box-shadow:inset 0 0 0 1.5px var(--tone); color:var(--text); }
+.deck-card { position:relative; display:grid; grid-template-columns:minmax(0,1fr) 176px; gap:2px 14px; min-height:158px; margin-top:8px; padding:16px 12px 0 18px; overflow:hidden; border-radius:14px; background:radial-gradient(circle at 88% 60%,color-mix(in srgb,var(--tone) 30%,transparent),transparent 230px) var(--lift); }
+.deck-say strong { font-size:18px; font-weight:800; color:var(--tone); } .live #notes .deck-say p { margin:2px 0 10px; font-size:15px; } .deck-ways { grid-column:1; align-self:start; display:flex; flex-wrap:wrap; gap:8px; padding-bottom:16px; } .live .deck-ways button { min-height:42px; padding:0 14px; border-radius:10px; background:var(--raise); font-size:14px; font-weight:600; } .live .deck-ways button:hover { background:var(--hover); }
+.deck-card > img { grid-column:2; grid-row:1/3; align-self:end; width:176px; height:auto; }
+.live #again { width:auto; }
+@media (max-width:700px) { .deck-crew { grid-template-columns:repeat(5,minmax(0,1fr)); } .deck-card { grid-template-columns:minmax(0,1fr) 112px; padding:14px 6px 0 14px; } .deck-card > img { width:112px; } }
+
+/* the robots have their orders with them, so the row of examples is not needed; all keys over the timeline fit in one row */
+.live #orderIdeas { display:none; } .live #order textarea { min-height:62px; } .live #order { padding-bottom:0; border-bottom:0; margin-bottom:0; }
+@media (min-width:860px) and (max-width:1480px) { .live #tools { padding:6px 4px; } .live #tools > button:not(#play):not(#stop) { min-width:0; padding:4px 3px; font-size:11.5px; } .live #tools > :is(#split,#pickAll) { margin-left:7px; } .live #tools > :is(#split,#pickAll)::after { left:-4px; } .live #tools .nearer { margin:0 4px 0 auto; padding:0; } .live #tools .nearer button { min-width:26px; padding:0 2px; } }

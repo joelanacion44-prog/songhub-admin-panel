@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="live-ai.css">
   <link rel="stylesheet" href="live-scenes.css">
   <link rel="stylesheet" href="live-lab.css">
+  <link rel="stylesheet" href="live-hud.css">
 </head>
 <body class="live">
   <header>
@@ -51,9 +52,15 @@
     <section id="begin">
       <div class="begin-head">
         <div class="begin-say">
-          <h2>Siyam na bot, sabay-sabay sa video mo</h2>
+          <h2>Siyam na robot, sabay-sabay sa video mo</h2>
           <p>Pumili ng video at istilo. Mapapanood mo silang mag-edit, tapos ikaw ang magpapasya.</p>
           <div id="beginCrew" aria-hidden="true"></div>
+        </div>
+        <div class="begin-bot" aria-hidden="true">
+          <svg class="hud ring-a" viewBox="0 0 400 400"><circle cx="200" cy="200" r="190" stroke-dasharray="2 9"/><circle cx="200" cy="200" r="172" stroke-dasharray="210 60 40 60"/></svg>
+          <svg class="hud ring-b" viewBox="0 0 400 400"><circle cx="200" cy="200" r="146" stroke-width="10" stroke-dasharray="4 14"/><circle cx="200" cy="200" r="124" stroke-dasharray="120 80"/></svg>
+          <svg class="hud flat" viewBox="0 0 520 440"><path class="warm" d="M8 96h60l22 22h46M20 322h48l18-18h40"/><circle class="warm" cx="146" cy="118" r="9"/><circle class="warm" cx="134" cy="304" r="7"/><path d="M8 150v44M17 164v30M26 140v54M35 158v36M44 146v48M53 170v24M62 152v42M71 134v60M80 160v34"/><path d="M6 236q10-22 20 0t20 0 20 0 20 0 20 0"/><path d="M8 262h70M8 272h46M8 282h58"/></svg>
+          <img src="art/robot-hero-1.webp" width="820" height="840" alt="" decoding="async">
         </div>
         <div class="begin-files">
           <p class="drop-say">Hilahin dito ang mga video o larawan</p>
@@ -97,6 +104,7 @@
     <section id="stage" hidden aria-label="Live editor">
       <div id="left">
         <div id="view"><div id="scan" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><b></b></div><canvas id="picture" role="img" aria-label="Preview ng video"></canvas><button id="fullPlay" type="button" aria-label="I-play o i-pause" hidden></button><button id="fullEnd" type="button" hidden>Isara</button></div>
+        <div id="scopes" aria-label="Sukat ng larawan at tunog"></div>
         <div id="seekRow"><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Puwesto sa video"><span id="clock">0:00 / 0:00</span></div>
         <div id="transport">
           <span id="playKeys"><button id="clipBack" type="button">Naunang clip</button><button id="play" class="icon" type="button" aria-label="I-play">▶</button><button id="clipNext" type="button">Kasunod na clip</button></span>
@@ -170,6 +178,7 @@
             <div class="actions"><button class="primary" type="submit">Ipagawa</button><button id="orderBack" type="button" hidden>Ibalik ang dati</button></div>
             <ul id="orderDid" aria-live="polite"></ul>
           </form>
+          <section id="deck" data-in="order" aria-label="Mga robot na editor"></section>
           <button id="export" data-in="export" class="primary" type="button">I-export ang video</button>
           <details id="how" data-in="export"><summary>Hugis at linaw ng video</summary>
             <label>Hugis <select id="howAspect"></select></label>

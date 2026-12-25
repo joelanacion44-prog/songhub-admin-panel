@@ -8,7 +8,7 @@ import { createStyles } from './live-styles.js';
 import { createStyleSync } from './style-sync.js';
 import { voiceWish } from './voiceover.js';
 import { fromSrt, groupWords, replaceWords, textOf, toSrt } from './captions.js';
-import { robot, toneOf } from './crew.js';
+import { ACCENT, createDeck, createScopes, faceOf, robotCursor } from './live-hud.js';
 import { drawFrame } from './draw.js';
 import { EXTRA } from './effects.js';
 import { createGrab } from './grab.js';
@@ -168,7 +168,7 @@ function drawRecipe(canvas, r, time, own = null) { // own: the colours and the f
 }
 const cards = new Map(); // recipe -> its canvas
 function renderRecipes() {
-  const list = [...copied, ...RECIPES];
+  const list = [...copied, ...RECIPES.filter((r) => !copied.some((c) => c.name === r.name))]; // the ready styles are among the copied ones too
   cards.clear();
   $('recipes').replaceChildren(...list.map((r) => {
     const card = Object.assign(make('button'), { type: 'button' });
@@ -275,23 +275,22 @@ const crew = new Map(); // id -> { chip, line, cursor, say, state }
 for (const bot of CREW) {
   const chip = Object.assign(make('button'), { type: 'button' });
   const face = make('span', 'bot');
-  face.innerHTML = robot(bot.face);
+  face.append(faceOf(bot.id));
   const line = make('small');
   chip.append(face, make('strong', '', bot.name), line);
   chip.title = bot.about;
-  chip.style.setProperty('--tone', toneOf(bot.face));
+  chip.style.setProperty('--tone', ACCENT[bot.id]);
   const item = make('li');
   item.append(chip);
   $('crew').append(item);
-  const cursor = make('div', 'cursor');
-  cursor.style.setProperty('--tone', toneOf(bot.face));
-  cursor.innerHTML = `<svg viewBox="0 0 22 26" aria-hidden="true"><path d="M2 2l5 21 5-8 9-2z"/></svg><span>${bot.name}</span>`;
+  const cursor = robotCursor(bot.id, bot.name);
   $('cursors').append(cursor);
   const entry = { ...bot, chip, line, cursor, state: '', at: { lane: bot.lane, time: 0 } };
   crew.set(bot.id, entry);
   chip.addEventListener('click', () => { only = only === bot.id ? '' : bot.id; showLog(); });
 }
-$('beginCrew').innerHTML = CREW.map(({ face }) => `<span class="bot">${robot(face)}</span>`).join('');
+$('beginCrew').append(...CREW.map(({ id }) => { const s = make('span', 'bot'); s.append(faceOf(id)); return s; }));
+createDeck($('deck'), CREW, (text) => obey(text), () => Boolean(running));
 const panes = createPanes((pane, byHand) => { if (pane === 'order' && byHand && matchMedia('(pointer:fine)').matches) $('wish').focus({ preventScroll: true }); });
 let only = ''; // the bot whose lines are shown
 const notes = [];
@@ -301,7 +300,7 @@ function showLog() {
 }
 function noteLine({ bot, text, time }) {
     const li = make('li');
-    li.style.setProperty('--tone', toneOf(crew.get(bot).face));
+    li.style.setProperty('--tone', ACCENT[bot]);
     li.append(make('strong', '', crew.get(bot).name), make('span', '', ` ${text}`));
     if (time === undefined) return li;
     const jump = Object.assign(make('button', '', clock(time)), { type: 'button' });
@@ -517,6 +516,7 @@ function drawTimeline() {
 addEventListener('resize', renderTimeline);
 
 const picture = $('picture').getContext('2d');
+createScopes($('scopes'), $('picture'), () => ed?.meters(), ['Video', 'Boses', 'Musika', 'Effects']);
 // The footage as it was filmed, for as long as the button is held.
 let before = false;
 function drawBefore() {
@@ -626,7 +626,8 @@ function spotOf(place) {
 }
 function put(cursor, [x, y]) {
   cursor.style.transform = `translate(${Math.min(stage.clientWidth - 24, Math.max(0, x))}px,${y}px)`;
-  cursor.classList.toggle('flip', x > stage.clientWidth - 150); // the name must stay on the page
+  cursor.classList.toggle('flip', x > stage.clientWidth - 170);
+  cursor.classList.toggle('low', y > stage.clientHeight - 96); // the name must stay on the page
 }
 let looked = 0;
 async function go(bot, place) {
@@ -1395,7 +1396,7 @@ const SCORE = [['cut', 'Putol', () => Math.max(0, ed.clips.length - 1)], ['capti
 const scores = SCORE.map(([bot, name, count]) => {
   const box = make('div');
   const n = make('b', '', '0');
-  box.style.setProperty('--tone', toneOf(crew.get(bot)?.face || CREW[0].face));
+  box.style.setProperty('--tone', ACCENT[bot] || ACCENT.plan);
   box.append(n, make('span', '', name));
   $('score').append(box);
   return { n, count };

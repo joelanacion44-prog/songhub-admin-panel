@@ -1,5 +1,5 @@
 /* The look of the Live editor's controls: one kind of button, switch, menu and card, the player, the rail of panels and the faces of the tools. Comes after live.css. */
-.live { --bg:#100b1f; --deep:#0a0716; --panel:#181130; --lift:#251b45; --raise:#33275c; --hover:#3e3170; --edge:#2c2150; --line:#4a3c7c; --muted:#b8b0d2; --glow:#4fe3b4; }
+.live { --bg:#060d1e; --deep:#050a18; --panel:#0a1530; --lift:#132449; --raise:#1c3365; --hover:#264280; --edge:#182c58; --line:#345394; --muted:#a6b9da; --glow:#3fd0ff; }
 
 /* ---------- buttons ---------- */
 .live :is(main,dialog) :is(button,.button):not([role=tab],.recent-pic,.track-line button) { --push:1px; }
@@ -7,7 +7,7 @@
 .live :is(#leave,.menu,.actions button,.actions .button,#notes .panel-head button,.inspect-head button,.group-ways button,.media-ways button,.pair button,#kitStar,#kitOptions button,#kitTools button,#again,dialog button,dialog .button):not(.primary):hover:not(:disabled) { background:var(--hover);  }
 .live .primary { border-radius:12px; background:var(--accent); box-shadow:inset 0 1px 0 var(--shine),0 var(--rise) 0 var(--edge); transition:background-color .14s,translate .07s; } .live .primary:hover:not(:disabled) { background:#ff955f; }
 .live .primary:disabled { background:var(--raise); color:var(--muted); opacity:1; box-shadow:none; }
-.live :is([aria-pressed=true]):is(#kitTools button,#mixer button,.actions button) { background:#4fe3b424; box-shadow:inset 0 0 0 2px var(--glow); color:var(--text); }
+.live :is([aria-pressed=true]):is(#kitTools button,#mixer button,.actions button) { background:#3fd0ff24; box-shadow:inset 0 0 0 2px var(--glow); color:var(--text); }
 
 /* small icons before the words */
 .live { --k-music:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'/%3E%3C/svg%3E"); --k-sound:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.500h3.500L12 5.500v13l-4.500-4H4zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11'/%3E%3C/svg%3E"); --k-guide:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9h8v6H8z'/%3E%3C/svg%3E"); --k-back:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5h2.500v14H5zM20 5v14L9 12z'/%3E%3C/svg%3E"); --k-next:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16.500 5H19v14h-2.500zM4 5v14l11-7z'/%3E%3C/svg%3E"); --k-open:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23b8b0d2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.500l5 5 5-5'/%3E%3C/svg%3E"); }
@@ -47,7 +47,7 @@
 
 /* ---------- the rail of panels ---------- */
 .live #tabs button { transition:color .14s,background-color .14s; }
-@media (max-width:859px) { .live.working:not(.crewing) #tabs { background:var(--panel); mask:linear-gradient(90deg,#000 calc(100% - 26px),#0005); } .live #tabs [aria-selected=true] { background:#4fe3b41f; } }
+@media (max-width:859px) { .live.working:not(.crewing) #tabs { background:var(--panel); mask:linear-gradient(90deg,#000 calc(100% - 26px),#0005); } .live #tabs [aria-selected=true] { background:#3fd0ff1f; } }
 @media (min-width:860px) {
   .live #stage:not([hidden]) { grid-template-columns:auto minmax(286px,24.5%) minmax(0,1fr); } .live #stage.broad:not([hidden]) { grid-template-columns:auto minmax(320px,36%) minmax(0,1fr); }
   .live #tabs { grid-column:1; grid-row:1/5; flex-direction:column; gap:2px; width:78px; padding:8px 7px; overflow:hidden auto; border-right:1px solid var(--edge); border-bottom:0; }
