@@ -10,6 +10,7 @@ export const LOOKS = [
   { light: '#19c8ff', from: '#ffffff', to: '#8ff0ff', block: '#0a6cff', deep: '#04256b', dark: '#030a1f' },
   { light: '#b13bff', from: '#fff36b', to: '#ff9d2e', block: '#c4138f', deep: '#3d0554', dark: '#0d0420' },
   { light: '#23d977', from: '#f4ff6b', to: '#b7f000', block: '#0b8f4d', deep: '#043d22', dark: '#03120c' },
+  { light: '#ff1f2e', from: '#ffffff', to: '#ffd0c8', block: '#b3001b', deep: '#3a0008', dark: '#050103' },
 ];
 const rnd = (n) => { const v = sin(n * 91.7 + 47.3) * 43758.5453; return v - Math.floor(v); };
 
@@ -28,6 +29,21 @@ export function figure(ctx, picture, x, y, w, h, look, u, { turn = 0, edge = 12,
   const shape = canvasOf(w, h); const s = shape.getContext('2d'); s.drawImage(picture, 0, 0, w, h); s.globalCompositeOperation = 'source-in'; s.fillStyle = '#fff'; s.fillRect(0, 0, w, h);
   const all = canvasOf(w + pad * 2, h + pad * 2); const a = all.getContext('2d'); for (let i = 0; i < 28; i++) a.drawImage(shape, pad + cos((i / 28) * TAU) * edge * u, pad + sin((i / 28) * TAU) * edge * u); a.drawImage(own, pad, pad);
   ctx.save(); ctx.translate(x, y); ctx.rotate(turn); ctx.shadowColor = look.light; ctx.shadowBlur = 90 * u; ctx.drawImage(all, -all.width / 2, -all.height / 2); Object.assign(ctx, { shadowColor: 'rgba(0,0,0,.75)', shadowBlur: 46 * u, shadowOffsetX: -14 * u, shadowOffsetY: 24 * u }); ctx.drawImage(all, -all.width / 2, -all.height / 2); ctx.restore();
+}
+// Somebody who should not be there: a black shape behind the person, with eyes that glow. head: [x, y, how wide].
+export function shadowOne(ctx, picture, x, y, w, h, [hx, hy, wide], look, u) {
+  const c = canvasOf(w, h); const s = c.getContext('2d'); s.drawImage(picture, 0, 0, w, h); s.globalCompositeOperation = 'source-in'; s.fillStyle = '#030104'; s.fillRect(0, 0, w, h);
+  ctx.save(); ctx.filter = `blur(${7 * u}px)`; Object.assign(ctx, { shadowColor: look.light, shadowBlur: 120 * u }); ctx.drawImage(c, x - w / 2, y - h / 2); ctx.filter = 'none'; ctx.shadowBlur = 0; ctx.globalAlpha = 0.9; ctx.drawImage(c, x - w / 2, y - h / 2); ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const side of [-1, 1]) { const [ex, ey] = [hx + side * wide * 0.21, hy]; const r = wide * 0.1; let g = ctx.createRadialGradient(ex, ey, 0, ex, ey, r * 2.6); g.addColorStop(0, `${look.light}cc`); g.addColorStop(1, `${look.light}00`); ctx.fillStyle = g; ctx.fillRect(ex - r * 5, ey - r * 5, r * 10, r * 10); ctx.save(); ctx.translate(ex, ey); ctx.rotate(side * 0.32); g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.5); g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#ffe9a8'); g.addColorStop(1, look.light); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, r * 1.5, r * 0.62, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+  ctx.restore();
+}
+// A thick arrow, bent, from one point to another.
+export function arrow(ctx, [x, y], [tx, ty], colour, u, bend = 0.3) {
+  const [mx, my] = [(x + tx) / 2 - (ty - y) * bend, (y + ty) / 2 + (tx - x) * bend]; const a = Math.atan2(ty - my, tx - mx); const head = 78 * u; const [ex, ey] = [tx - cos(a) * head * 0.7, ty - sin(a) * head * 0.7];
+  ctx.save(); Object.assign(ctx, { lineCap: 'round', lineJoin: 'round', shadowColor: 'rgba(0,0,0,.6)', shadowBlur: 20 * u, shadowOffsetY: 8 * u });
+  for (const [c, more] of [['#ffffff', 16], [colour, 0]]) { ctx.strokeStyle = ctx.fillStyle = c; ctx.lineWidth = (40 + more) * u; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(mx, my, ex, ey); ctx.stroke(); ctx.lineWidth = (more || 6) * u; ctx.beginPath(); ctx.moveTo(tx + cos(a) * 14 * u, ty + sin(a) * 14 * u); ctx.lineTo(tx - cos(a - 0.62) * head * 1.25, ty - sin(a - 0.62) * head * 1.25); ctx.lineTo(tx - cos(a + 0.62) * head * 1.25, ty - sin(a + 0.62) * head * 1.25); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowColor = 'transparent'; }
+  ctx.restore();
 }
 // A ring drawn by hand around the thing to look at.
 export function ring(ctx, x, y, r, colour, u) {

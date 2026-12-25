@@ -5,6 +5,7 @@ import { soundOf } from './plan.js';
 import { cameraKeys, CTAS, putCta } from './style-edit.js';
 import { roleOf, thrillSounds } from './thrill.js';
 import { lengthOf, startOf, totalOf } from './timeline.js';
+import { strongStart } from './hook-start.js';
 import { scoreOf, spotsIn } from './viral-score.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,22 +13,22 @@ const make = (tag, className = '', text = '') => Object.assign(document.createEl
 const key = (text, act, className = '') => { const b = Object.assign(make('button', className, text), { type: 'button' }); b.addEventListener('click', () => act(b)); return b; };
 const card = (name, ...inside) => { const s = make('section', 'smart-card'); s.append(make('h3', '', name), ...inside); return s; };
 const clock = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
-const HOOKS = ['Hintayin ang dulo', 'Bakit ganito?', 'Hindi ka maniniwala', 'Ito ang sikreto', 'Huwag mong gawin ito', 'Panoorin mo muna', '3 segundo lang', 'Alam mo ba?', 'Grabe ang nangyari', 'Tama ba siya?'];
+const HOOKS = ['Hindi siya tao', 'Huwag mong buksan!', 'May kasama siya', 'Bakit nawala siya?', 'Huli na ang lahat', 'Mali ang akala niya', 'Walang naniwala', 'Isang mali lang', 'Sino ang nasa likod?', 'Bawal itong malaman'];
 const POPS = ['Pop', 'Swoosh', 'Boom', 'Whoosh', 'Ding'];
 
 // ask(body, signal): the server; ready(): the password; captions(): makes them when there are none; finish(signal): the whole rest of the edit.
-export function createViral({ editor, work, tell, snapshot, signal, changed, seek, ask, ready, captions, finish }) {
+export function createViral({ editor, work, tell, snapshot, signal, changed, seek, ask, ready, captions, finish, cover }) {
   let back = null; let now = null;
   const undo = key('Ibalik ang dati', () => { if (signal() || !back) return; back(); back = null; undo.hidden = true; changed(); show(); tell('Naibalik ang dati.'); }); undo.hidden = true;
   const did = (undoIt, say, at) => { back = undoIt; undo.hidden = false; editor().commit(); changed(); show(); if (at !== undefined) seek(at); tell(say); };
-  const facts = () => { const ed = editor(); return { clips: ed.clips, captions: ed.captions, texts: ed.texts, sounds: ed.sounds, overlays: ed.overlays, music: ed.music }; };
+  const facts = () => { const ed = editor(); return { clips: ed.clips, captions: ed.captions, texts: ed.texts, sounds: ed.sounds, overlays: ed.overlays, music: ed.music, upright: ed.canvas.height >= ed.canvas.width }; };
 
   /* ---------- the measure ---------- */
   const number = make('strong', 'viral-number', '–'); const verdict = make('p'); const chart = Object.assign(make('canvas', 'viral-chart'), { width: 900, height: 150 }); chart.setAttribute('role', 'img'); const marks = make('ul', 'viral-marks'); const weak = make('ol', 'viral-weak'); const all = key('Ayusin lahat ng matamlay', () => { if (signal() || !now?.weak.length) return; const undoIt = snapshot(); let n = 0; for (const w of [...now.weak].reverse()) n += wake(w); did(undoIt, `${n} pampagising ang inilagay sa ${now.weak.length} bahagi. I-play para makita.`, 0); }, 'primary');
   chart.addEventListener('click', (e) => { const box = chart.getBoundingClientRect(); seek(((e.clientX - box.left) / box.width) * totalOf(editor().clips)); });
   function show() {
     const ed = editor(); if (!ed?.clips.length) return; now = scoreOf(facts()); const { score, bins } = now; const total = totalOf(ed.clips);
-    number.textContent = score; number.dataset.kind = score >= 75 ? 'high' : score >= 50 ? 'mid' : 'low'; verdict.textContent = score >= 75 ? 'Malakas ang kapit nito sa manonood.' : score >= 50 ? 'Puwede na, pero may bahaging bibitaw ang manonood.' : 'Mabilis itong lalaktawan. Ayusin muna ang nasa ibaba.';
+    number.textContent = score; number.dataset.kind = score >= 80 ? 'high' : score >= 55 ? 'mid' : 'low'; const worst = [...now.marks].sort((a, b) => a.value - b.value)[0]; verdict.textContent = score >= 80 ? 'Maayos ang pagkakagawa. Ikaw ang huhusga kung maganda ang kuwento.' : `${score >= 55 ? 'Hindi pa handa.' : 'Mabilis itong lalaktawan.'} Unahin: ${worst.name.toLowerCase()}. ${worst.say}.`;
     const c = chart.getContext('2d'); const [W, H] = [900, 150]; c.clearRect(0, 0, W, H); c.fillStyle = '#071126'; c.fillRect(0, 0, W, H); for (const w of now.weak) { c.fillStyle = '#ff6a6a2e'; c.fillRect((w.from / total) * W, 0, ((w.to - w.from) / total) * W, H); }
     const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#4dffb0'); g.addColorStop(0.55, '#ffd257'); g.addColorStop(1, '#ff6a6a'); c.beginPath(); c.moveTo(0, H); bins.forEach((v, i) => c.lineTo(((i + 0.5) / bins.length) * W, H - 8 - v * (H - 20))); c.lineTo(W, H); c.closePath(); c.globalAlpha = 0.35; c.fillStyle = g; c.fill(); c.globalAlpha = 1; c.beginPath(); bins.forEach((v, i) => c.lineTo(((i + 0.5) / bins.length) * W, H - 8 - v * (H - 20))); c.strokeStyle = g; c.lineWidth = 4; c.lineJoin = 'round'; c.stroke();
     chart.setAttribute('aria-label', `Kapit sa manonood sa buong video, ${now.weak.length} bahagi ang matamlay`);
@@ -54,9 +55,20 @@ export function createViral({ editor, work, tell, snapshot, signal, changed, see
     did(undoIt, `May thrill na: ${n} eksena, may simula, rurok at dulo. I-play para makita.`, 0);
   }, 'primary');
 
+  /* ---------- a strong beginning and a thumbnail that says the same ---------- */
+  const strong = key('Palakasin ang simula at thumbnail', async () => {
+    const ed = editor(); if (signal() || !ed?.clips.length || !await ready()) return; const said = ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ').slice(0, 5000);
+    work('Pinapalakas ang simula', async () => {
+      const undoIt = snapshot(); let idea = null; if (said.length > 20) try { idea = await ask('post', { kind: 'cover', to: 'tl', about: said }, signal().signal); } catch (error) { if (signal().signal.aborted) throw error; console.warn(error); }
+      const list = [...(idea?.hooks || []), idea?.text].filter(Boolean); const done = strongStart(ed, { text: list[0] || '' }); if (list.length) showHooks(list); let made = false;
+      if (idea) { tell('Idinidisenyo ang thumbnail'); made = await cover(idea).catch((error) => { console.warn(error); return false; }); }
+      did(undoIt, `Tapos na: ${done.join('; ')}.${made ? ' May bagong thumbnail na rin sa Cover.' : idea ? '' : ' Abala ang AI, kaya hindi nabago ang salita at thumbnail.'}`, 0);
+    });
+  }, 'primary');
+
   /* ---------- the hook and the end ---------- */
   const own = Object.assign(make('input'), { type: 'text', maxLength: 40, placeholder: 'Sariling hook' }); const hooks = make('div', 'ideas');
-  const putHook = (text) => { const ed = editor(); if (signal() || !ed || !text.trim()) return; const undoIt = snapshot(); const boom = soundOf('Boom', 0, 0.1, 0.5, ed.newId); ed.put({ texts: [...ed.texts.filter((t) => t.by !== 'hook'), { text: text.trim().toUpperCase().slice(0, 40), kind: 'kinetic', start: 0.1, end: Math.min(2.6, totalOf(ed.clips)), x: 50, y: 22, size: 11, color: '#ffe04a', by: 'hook' }], ...(boom && { sounds: [...ed.sounds.filter((s) => s.by !== 'hook'), { ...boom, by: 'hook' }].sort((a, b) => a.start - b.start) }) }); did(undoIt, `Hook: ${text}. Hilahin sa preview para ilipat.`, 0.6); };
+  const putHook = (text) => { const ed = editor(); if (signal() || !ed || !text.trim()) return; const undoIt = snapshot(); const boom = soundOf('Boom', 0, 0.1, 0.5, ed.newId); ed.put({ texts: [...ed.texts.filter((t) => t.by !== 'hook'), { text: text.trim().toUpperCase().slice(0, 40), kind: 'kinetic', start: 0, end: Math.min(2.6, totalOf(ed.clips)), x: 50, y: 24, size: 12, color: '#ffe04a', by: 'hook' }], ...(boom && { sounds: [...ed.sounds.filter((s) => s.by !== 'hook'), { ...boom, by: 'hook' }].sort((a, b) => a.start - b.start) }) }); did(undoIt, `Hook: ${text}. Hilahin sa preview para ilipat.`, 0.6); };
   const showHooks = (list) => hooks.replaceChildren(...list.map((h) => key(h, () => putHook(h)))); showHooks(HOOKS);
   const think = key('AI: hook para sa video na ito', async () => { const ed = editor(); if (signal() || !ed) return; const said = ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ').slice(0, 4000); if (said.length < 20) { tell('Kailangan muna ng captions para mabasa ng AI ang video.'); return; } if (!await ready()) return; work('Nag-iisip ang AI ng hook', async () => { const { parts } = await ask('post', { kind: 'bot', bot: 'hooks', to: 'tl', task: 'Mga hook na 2 hanggang 5 salita lang, pang-screen.', video: said }, signal().signal); const list = parts.flatMap((p) => p.text.split('\n')).map((l) => l.replace(/^[\s\d.)•*-]+/, '').replace(/["“”]/g, '').trim()).filter((l) => l && l.length <= 46).slice(0, 8); if (!list.length) throw new Error('Walang maikling hook na naisip ang AI. Subukan ulit.'); showHooks(list); tell('Pumili ng hook. Ilalagay ito sa unang mga segundo.'); }); });
   const ends = make('div', 'ideas'); ends.append(...Object.entries({ follow: 'Follow', subscribe: 'Subscribe', like: 'Like', comment: 'Comment', share: 'Share' }).filter(([id]) => CTAS[id]).map(([id, name]) => key(name, () => { const ed = editor(); if (signal() || !ed) return; const undoIt = snapshot(); const say = putCta(ed, id, 'dulo'); did(undoIt, say, Math.max(0, totalOf(ed.clips) - 2)); })));
@@ -64,10 +76,10 @@ export function createViral({ editor, work, tell, snapshot, signal, changed, see
   /* ---------- all of it ---------- */
   const auto = key('Tapusin mo na, AI', async () => { if (signal() || !editor()?.clips.length || !await ready()) return; work('Tinatapos ng AI ang edit', async () => { const undoIt = snapshot(); const say = await finish(signal().signal); did(undoIt, `Tapos na: ${say}. I-play para makita, tapos i-export.`, 0); }); }, 'primary');
   const words = key('Lagyan ng captions', async () => { if (signal() || !await ready()) return; captions(); });
-  const head = make('div', 'viral-head'); head.append(number, verdict); const top = make('div', 'lab-head'); top.append(make('p', 'lab-clip', 'Sinusukat dito mismo. Walang AI na nauubos.'), undo);
+  const head = make('div', 'viral-head'); head.append(number, verdict); const top = make('div', 'lab-head'); top.append(make('p', 'lab-clip', 'Galaw, tunog, salita at haba lang ang nasusukat. Hindi ang kuwento.'), undo);
   const row = (...b) => { const d = make('div', 'actions'); d.append(...b); return d; }; const picks = make('div', 'scene-picks'); picks.append(label('Lakas', power)); const flags = make('div', 'vfx-flags'); flags.append(sw(heard, 'May mga tunog'), sw(dark, 'Madilim na gilid'));
   const line = make('div', 'viral-own'); line.append(own, key('Ilagay', () => putHook(own.value)));
-  $('viral').replaceChildren(top, card('Kapit sa manonood', head, chart, marks), card('Mga bahaging matamlay', weak, row(all)), card('Isang pindot', make('p', '', 'Titingnan ng AI ang video, saka idadagdag ang kulang: captions, musika, tunog, galaw, hook at tawag sa manonood.'), row(auto, words)), card('Thrill sa sarili mong video', make('p', '', 'Suntok at lapit ng kamera, mas matindi bago ang dulo, at mga tunog na sabay rito.'), picks, flags, row(thrill)), card('Hook sa unang 3 segundo', hooks, line, row(think)), card('Tawag sa manonood sa dulo', ends));
+  $('viral').replaceChildren(top, card('Kapit sa manonood', head, chart, marks), card('Malakas na simula', make('p', '', 'Sisilip muna ang pinakamatinding eksena, may malaking salita mula sa unang saglit, at galaw kada segundo. Gagawa rin ng thumbnail na katugma.'), row(strong)), card('Mga bahaging matamlay', weak, row(all)), card('Isang pindot', make('p', '', 'Titingnan ng AI ang video, saka idadagdag ang kulang: captions, musika, tunog, galaw, hook at tawag sa manonood.'), row(auto, words)), card('Thrill sa sarili mong video', make('p', '', 'Suntok at lapit ng kamera, mas matindi bago ang dulo, at mga tunog na sabay rito.'), picks, flags, row(thrill)), card('Hook sa unang 3 segundo', hooks, line, row(think)), card('Tawag sa manonood sa dulo', ends));
   $('toViral').addEventListener('click', show);
   return { show };
 }

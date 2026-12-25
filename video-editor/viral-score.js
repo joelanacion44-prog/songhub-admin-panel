@@ -28,18 +28,26 @@ export function scoreOf(project) {
   const weak = []; const strongOnes = events.filter(([, s]) => s >= 0.4).map(([t]) => t); let last = 0;
   for (const t of [...strongOnes, total]) { if (t - last > LEAST) weak.push({ from: last, to: t, why: `${(t - last).toFixed(1)} segundo na walang bago` }); last = Math.max(last, t); }
   const speech = words.length ? [words[0].start, ...words.slice(1).map((w, i) => w.start - words[i].end)] : []; words.forEach((w, i) => { const gap = i ? w.start - words[i - 1].end : w.start; if (gap > 1.4 && !weak.some((x) => x.from < w.start && x.to > w.start - gap)) weak.push({ from: w.start - gap, to: w.start, why: `${gap.toFixed(1)} segundo na tahimik` }); });
-  const early = events.filter(([t, s]) => t < 2.6 && s >= 0.4).length + (project.texts || []).filter((t) => t.start < 1.5).length; const mean = bins.reduce((a, b) => a + b, 0) / bins.length;
+  // The beginning decides: most people who leave a short video leave in the first two seconds. Only what can be seen counts here, not a sound.
+  const seen = [0, ...events.filter(([t, k, what]) => k >= 0.5 && what !== 'tunog' && t > 0.05).map(([t]) => t), total]; const shown = [...(project.texts || []), ...(project.overlays || [])];
+  const title = (project.texts || []).filter((t) => t.kind !== 'vfx' && t.start < 0.8 && t.text).sort((a, b) => a.start - b.start)[0]; const many = title ? String(title.text).trim().split(/\s+/).length : 0;
+  const holes = seen.slice(1).map((t, k) => [seen[k], t]).filter(([from]) => from < 5); const hole = Math.max(...holes.map(([from, to]) => to - from), 0);
+  const at = [shown.some((t) => t.start < 0.4) || seen[1] < 0.6 ? 25 : 0, many >= 2 && many <= 7 ? 25 : many ? 10 : 0, words.length && words[0].start < 0.7 ? 15 : words.length ? 5 : 0, 35 * Math.max(0, Math.min(1, (3.2 - hole) / 1.7))]; const hook = at.reduce((a, b) => a + b, 0) / 100;
+  const said = !at[0] ? 'Walang nakakahatak sa unang kalahating segundo' : !many ? 'Lagyan ng malaking salita mula sa unang saglit' : many > 7 ? 'Masyadong mahaba ang salita sa simula' : hole > 2 ? `${hole.toFixed(1)} segundo na walang bagong makikita sa simula` : 'Malakas ang simula';
+  const slack = weak.reduce((n, w) => n + w.to - w.from, 0) / total; const mean = bins.reduce((a, b) => a + b, 0) / bins.length; const short = project.upright !== false;
   const mark = (id, name, value, say) => ({ id, name, value: Math.round(Math.min(1, Math.max(0, value)) * 100), say });
   const marks = [
-    mark('hook', 'Hook, unang 3 segundo', early / 3, early >= 3 ? 'Malakas ang simula' : 'Lagyan ng hook at galaw ang simula'),
-    mark('pace', 'Bilis at pagbabago', mean * 1.25, weak.length ? `${weak.length} bahagi ang matamlay` : 'Laging may bago'),
+    mark('hook', 'Hook, unang 5 segundo', hook, said),
+    mark('pace', 'Bilis at pagbabago', Math.min(1, mean * 1.2) * (1 - Math.min(1, slack * 1.5)), weak.length ? `${weak.length} bahagi ang matamlay, ${Math.round(slack * 100)}% ng video` : 'Laging may bago'),
     mark('words', 'Captions', words.length ? 0.6 + Math.min(0.4, words.length / total / 5) : 0, words.length ? 'May captions' : 'Marami ang nanonood nang walang tunog. Lagyan ng captions'),
     mark('sound', 'Tunog at musika', (project.music ? 0.5 : 0) + Math.min(0.5, ((project.sounds || []).length / total) * 4), project.music ? ((project.sounds || []).length ? 'May musika at tunog' : 'Dagdagan ng sound effects') : 'Wala pang musika'),
     mark('end', 'Dulo', (project.texts || []).some((t) => t.end > total - 1.2 && t.start > total - 6) ? 1 : 0.3, 'Tawag sa manonood sa huling mga segundo'),
-    mark('length', 'Haba', total <= 60 ? 1 : total <= 180 ? 0.75 : 0.5, `${Math.round(total)} segundo`),
+    mark('length', 'Haba', !short ? (total <= 600 ? 1 : 0.7) : total <= 35 ? 1 : total <= 95 ? 1 - ((total - 35) / 60) * 0.8 : 0.2, short && total > 35 ? `${Math.round(total)} segundo. Mas natatapos ang 25 hanggang 35` : `${Math.round(total)} segundo`),
   ];
-  const w = { hook: 0.27, pace: 0.31, words: 0.15, sound: 0.13, end: 0.07, length: 0.07 };
-  return { score: Math.round(marks.reduce((a, m) => a + m.value * w[m.id], 0)), bins, weak: weak.sort((a, b) => a.from - b.from), marks, quiet: speech.length ? Math.max(...speech) : 0 };
+  const w = { hook: 0.34, pace: 0.3, words: 0.11, sound: 0.08, end: 0.05, length: 0.12 }; const raw = marks.reduce((a, m) => a + m.value * w[m.id], 0);
+  // One bad thing cannot be hidden behind five good ones. And nobody gets 100: the story itself is not measured.
+  const most = Math.min(95, hook < 0.5 ? 55 : hook < 0.75 ? 74 : 95, weak.some((x) => x.from < 5) ? 64 : 95, weak.length ? 88 - weak.length * 2 : 95, !words.length ? 60 : 95);
+  return { score: Math.round(Math.min(raw, most)), bins, weak: weak.sort((a, b) => a.from - b.from), marks, quiet: speech.length ? Math.max(...speech) : 0 };
 }
 const at0 = (p, t) => !(p.captions || []).some((c) => t >= c[0].start - 0.2 && t <= c.at(-1).end + 0.3);
 // Where to put something new inside a weak part: one spot about every two and a half seconds, on the start of a word when there is one.

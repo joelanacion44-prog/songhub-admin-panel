@@ -2057,7 +2057,7 @@ function addThrill(ed, source) {
   const list = piece || ed.sounds.some((s) => s.by === 'thrill') ? [] : thrillSounds(starts, total).flatMap((s, i) => { const made = soundOf(s.kind, i, s.start, s.volume, ed.newId); return made ? [{ ...made, by: 'thrill' }] : []; });
   if (list.length) ed.put({ sounds: [...ed.sounds, ...list].sort((a, b) => a.start - b.start) });
   const script = ancestors(graph, source.id).find((n) => n.type === 'script'); const hook = !piece?.n && !ed.texts.some((t) => t.by === 'hook') && script && (results[script.id]?.whole || results[script.id])?.hook;
-  if (hook) ed.put({ texts: [...ed.texts, { text: hook.toUpperCase(), kind: 'kinetic', start: 0.15, end: Math.min(2.6, total), x: 50, y: 22, size: 11, color: '#ffe04a', by: 'hook' }] });
+  if (hook) ed.put({ texts: [...ed.texts, { text: hook.toUpperCase(), kind: 'kinetic', start: 0, end: Math.min(2.6, total), x: 50, y: 24, size: 12, color: '#ffe04a', by: 'hook' }] });
   ed.commit();
 }
 // The best moment of the finished scenes for a thumbnail: much light and dark, strong colours, not blurred.

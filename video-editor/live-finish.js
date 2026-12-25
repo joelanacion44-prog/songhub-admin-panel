@@ -2,6 +2,7 @@
 import { KINDS } from './content.js';
 import { factsOf, sheetOf } from './director.js';
 import { EDITS } from './edits.js';
+import { strongStart } from './hook-start.js';
 import { loudOf } from './funny.js';
 import { soundOf } from './plan.js';
 import { guessKind, lookAndEdit } from './smart-look.js';
@@ -25,7 +26,7 @@ export async function finishLive(ed, bench, { ask, bare, full = false, styled = 
   }
   tell('Tinatapos ang mga detalye');
   const total = totalOf(ed.clips);
-  if (hook && total > 6 && !ed.texts.some((t) => t.start < 2.5)) { ed.put({ texts: [...ed.texts, { text: hook.toUpperCase().slice(0, 40), kind: 'kinetic', start: 0.15, end: 2.6, x: 50, y: 22, size: 11, color: '#ffe04a', by: 'hook' }] }); did.push('hook sa simula'); }
+  if (total > 6 && !ed.texts.some((t) => t.start < 2.5 && t.by !== 'hook') && strongStart(ed, { text: hook }).length) did.push('malakas na simula');
   if (cta && total > 8 && !ed.texts.some((t) => t.end > total - 2.8)) { putCta(ed, cta, 'dulo'); did.push('tawag sa manonood'); }
   if (ed.value('bar') === 'none') { ed.set({ bar: 'bottom' }); did.push('progress bar'); }
   // Short clips of one shot follow one another without a join: a soft one, unless a join was chosen.
