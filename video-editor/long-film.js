@@ -10,6 +10,18 @@ export const keepPart = (key, blobs) => run('readwrite', (s) => s.put(blobs, key
 export async function onlyFilm(name) { for (const key of await run('readonly', (s) => s.getAllKeys())) if (!name || !String(key).startsWith(`${name}:`)) await run('readwrite', (s) => s.delete(key)); }
 export async function nameOf(things) { const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(things))); return [...new Uint8Array(bytes)].slice(0, 9).map((b) => b.toString(16).padStart(2, '0')).join(''); }
 
+export async function lengthsOf(blobs) {
+  const mb = await import('./vendor/mediabunny.js'); const out = [];
+  for (const blob of blobs) out.push(await new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(blob) }).computeDuration());
+  return out;
+}
+// The subtitles of the parts as one file. at: where each part begins, in seconds.
+export function joinSrt(texts, at) {
+  const ms = (t) => { const [h, m, s, x] = t.split(/[:,]/).map(Number); return ((h * 60 + m) * 60 + s) * 1000 + x; };
+  const stamp = (n) => { const two = (v) => String(Math.floor(v)).padStart(2, '0'); return `${two(n / 3600000)}:${two((n / 60000) % 60)}:${two((n / 1000) % 60)},${String(Math.round(n) % 1000).padStart(3, '0')}`; };
+  let n = 0;
+  return texts.flatMap((text, i) => text.trim().split(/\n\s*\n/).filter(Boolean).map((block) => { const [, time, ...words] = block.split('\n'); const [a, b] = time.split(' --> ').map((t) => ms(t) + at[i] * 1000); n++; return `${n}\n${stamp(a)} --> ${stamp(b)}\n${words.join('\n')}\n`; })).join('\n');
+}
 const same = (a, b) => { if (!a || !b) return a === b; const [x, y] = [a, b].map((v) => new Uint8Array(v.buffer || v, v.byteOffset || 0, v.byteLength)); return x.length === y.length && x.every((v, i) => v === y[i]); };
 // Joins films of the same size and kind by copying their packets. Returns one MP4.
 export async function joinFilms(blobs, { tell = () => {}, signal } = {}) {

@@ -3,6 +3,7 @@ import { get, put } from '@vercel/blob';
 import { isReady, readGraph, TYPES } from '../graph.js';
 import { trends } from './_trend.js';
 import { makePrompt } from './_prompt.js';
+import { DRAMAS } from '../content.js';
 
 const FILE = 'settings/auto.json';
 const HOUR = 3600e3;
@@ -65,7 +66,7 @@ export async function nextOfAuto(request, auto) {
   let { at, topics, past } = auto;
   const prompt = ready.find((n) => n.type === 'prompt');
   if (prompt) {
-    const to = ready.find((n) => n.type === 'script')?.values.to || 'tl'; const drama = prompt.values.drama || (ready.find((n) => n.type === 'toon' && ['kdrama', 'hyper', 'animal', 'cdrama'].includes(n.values.style))?.values.style ?? '');
+    const to = ready.find((n) => n.type === 'script')?.values.to || 'tl'; const drama = prompt.values.drama || (ready.find((n) => n.type === 'toon' && Object.hasOwn(DRAMAS, n.values.style))?.values.style ?? '');
     const made = await makePrompt(request, { ...prompt.values, topic: prompt.values.topic.slice(0, 500), drama, to }, past || []);
     if (made.error) { const note = (await made.error.json()).error; return { note, auto: { ...auto, note } }; }
     topic = made.title; past = [...(past || []), made.title].slice(-15);

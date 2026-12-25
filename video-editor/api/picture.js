@@ -1,5 +1,5 @@
 import { generateImage } from 'ai';
-import { freePicture, hasCloudflare } from './_cloudflare.js';
+import { cloudflareOf, freePicture } from './_cloudflare.js';
 import { falKey, falPicture } from './_fal.js';
 import { connect, explain } from './_gateway.js';
 import { denied, fail } from './_shared.js';
@@ -23,16 +23,18 @@ export async function POST(request) {
   const given = await request.json().catch(() => ({})) ?? {};
   if (given.film === 'search') return searchFilms(request, given);
   if (given.film === 'get') return giveFilm(given);
-  const { prompt, style, shape, free: only } = given;
-  if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 800 || !Object.hasOwn(STYLES, style) || !['9:16', '16:9', '1:1'].includes(shape)) {
+  const { prompt, style, shape, free: only, faces = [] } = given;
+  if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 800 || !Object.hasOwn(STYLES, style) || !['9:16', '16:9', '1:1'].includes(shape)
+    || !Array.isArray(faces) || faces.length > 3 || faces.some((f) => typeof f !== 'string' || f.length > 300000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f))) {
     return fail(400, 'Ilarawan muna ang larawan.');
   }
   const full = `${prompt}\n${STYLES[style]} No text, letters or logos.`;
-  if (hasCloudflare) {
-    const free = await freePicture(full, shape);
+  const cloudflare = cloudflareOf(request);
+  if (cloudflare) {
+    const free = await freePicture(full, shape, cloudflare, faces);
     if (free.ok || only || !falKey(request)) return free; // the paid one only when the free one cannot
   }
-  if (only) return fail(503, 'Wala pang libreng AI larawan ang site: kulang ang Cloudflare token sa Vercel.');
+  if (only) return fail(503, 'Kulang ang libreng Cloudflare key. Ilagay ito sa node na Animation.');
   if (falKey(request)) return falPicture(request, full, shape);
   const { gateway, error } = connect(request);
   if (error) return error;

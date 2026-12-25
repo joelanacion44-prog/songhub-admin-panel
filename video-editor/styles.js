@@ -23,6 +23,7 @@ const DESIGNS = [
   { id: 'cinema', name: 'Sine', font: 'Playfair Display', glow: 'ink', slant: true, enter: 'fade' },
   { id: 'komiks', name: 'Komiks na pahilig', font: 'Bangers', upper: true, outline: 0.27, slant: true },
   { id: 'isa', name: 'Isang salita, simple', font: 'Archivo', outline: 0.24 },
+  { id: 'sine', name: 'Pinoy drama', font: 'Luckiest Guy', upper: true, outline: 0.14 },
 ];
 
 // name, text, spoken word, dark colour

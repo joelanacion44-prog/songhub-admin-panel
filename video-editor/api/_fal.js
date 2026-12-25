@@ -8,6 +8,7 @@ const CLIP = { model: 'fal-ai/wan/v2.2-5b/text-to-video/fast-wan', app: 'fal-ai/
 // Under one megapixel, because each started megapixel is paid.
 const SIZES = { '9:16': [720, 1280], '16:9': [1280, 720], '1:1': [960, 960] };
 const MOST_FRAMES = 161; // of one clip; the price is per clip
+const ALIVE = { model: 'fal-ai/wan/v2.2-a14b/image-to-video/turbo', app: 'fal-ai/wan' }; // from a picture, paid per clip of about five seconds
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 export const falKey = (request) => {
@@ -88,7 +89,7 @@ export async function falPicture(request, prompt, shape) {
 }
 
 // { check } looks at the key, { prompt, seconds, shape } orders a clip, { job } asks for it: 202 until it is there.
-export async function falMotion(request, { check, prompt, seconds, shape, job }) {
+export async function falMotion(request, { check, prompt, seconds, shape, job, image }) {
   const key = falKey(request);
   if (!key) return fail(403, 'Ilagay muna ang API key ng fal.ai sa Settings.');
   try {
@@ -98,6 +99,11 @@ export async function falMotion(request, { check, prompt, seconds, shape, job })
       const money = await call(key, `${PLATFORM}/v1/account/billing?expand=credits`).then((r) => (r.ok ? r.json() : null)).catch(() => null); // not every key may see it
       const left = money?.credits?.current_balance;
       return Response.json({ ok: true, left: typeof left === 'number' ? left : null });
+    }
+    if (job === undefined && image !== undefined) {
+      if (typeof image !== 'string' || image.length > 1.5e6 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image) || typeof prompt !== 'string' || !prompt.trim() || prompt.length > 700 || !Object.hasOwn(SIZES, shape)) return fail(400, 'Hindi tama ang ipinadalang larawan.');
+      const { id, error } = await order(key, ALIVE, { image_url: image, prompt, resolution: '480p', aspect_ratio: shape, enable_safety_checker: true });
+      return error || Response.json({ job: id });
     }
     if (job === undefined) {
       if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 1200 || !Number.isInteger(seconds) || seconds < 2 || seconds > 12 || !Object.hasOwn(SIZES, shape)) return fail(400, 'Hindi tama ang eksena.');

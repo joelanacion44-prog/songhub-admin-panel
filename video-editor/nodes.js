@@ -1,6 +1,6 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
 import { toSrt } from './captions.js';
-import { addPack, ancestors, arrange, CHECK, childrenOf, connect, EXAMPLES, filmNode, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, wholeOffice } from './graph.js';
+import { addPack, ancestors, arrange, CHANNELS, CHECK, childrenOf, connect, EXAMPLES, filmNode, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, wholeOffice } from './graph.js';
 import { flowProblem, loadFlows, parseFlow } from './flow.js';
 import { nameOfStep, runFlow } from './flow-run.js';
 import { wireAll, wireIn } from './guide.js';
@@ -14,12 +14,14 @@ import { bareOf } from './kit-panel.js';
 import { loadArt } from './art.js';
 import { totalOf } from './timeline.js';
 import { CUSTOM, customStyle, EDITS, loadCustom, saveCustom } from './edits.js';
+import { cfKey, cfReady, dropCfKey } from './cf-key.js';
+import { alive, picturesOf, portraits, stillFilm } from './photo-film.js';
 import { dropPexelsKey, filmsFor, pexelsKey, pexelsReady } from './people-film.js';
 import { giveVoices, guessPerson, NARRATOR, readChosen, splitQuotes } from './speakers.js';
 import { orderFor, TTS_CHOICES } from './tts-voices.js';
 import { bufferOf, speakTagalog } from './gemini.js';
 import { DRAMAS } from './content.js';
-import { joinFilms, keepPart, nameOf as filmName, onlyFilm, partOf } from './long-film.js';
+import { joinFilms, joinSrt, keepPart, lengthsOf, nameOf as filmName, onlyFilm, partOf } from './long-film.js';
 import { addFiles, filmFrom, isPicture, keyOf, MOST, shareMedia, sheetFor, thumbOf } from './idea-media.js';
 import { fitTo } from './kit-pro.js';
 import { createAutoList, hourName, newAutoId, nextAuto, whenName } from './auto-list.js';
@@ -396,6 +398,17 @@ function castField(node) {
   }
   return box;
 }
+// AI pictures of invented people: their faces, and the keys.
+function photoPart(node) {
+  const video = node.values.show === 'aivideo';
+  const out = [make('p', video ? `Gagawa ng larawan, tapos pagagalawin ng AI (Wan 2.2 sa fal.ai). Mga ${dollars(PRICE.move)} ang bawat eksena, sa sarili mong fal.ai key. Hindi pa sumasabay ang bibig sa boses.` : 'Libreng AI larawan ng mga gawa-gawang tao, iisa ang mukha sa lahat ng eksena, may galaw ang kamera. May hangganan bawat araw.')];
+  const row = make('div', '', 'actions'); const key = Object.assign(make('button', cfKey() ? 'Alisin ang Cloudflare key' : 'Ilagay ang libreng Cloudflare key'), { type: 'button', disabled: Boolean(stop) });
+  key.addEventListener('click', async () => { if (cfKey()) { if (confirm('Alisin ang Cloudflare key sa device na ito?')) dropCfKey(); } else if (await cfReady(true)) status('Handa na ang AI larawan. Pindutin ang Simulan.'); render(); });
+  row.append(key); if (video) row.append(Object.assign(make('a', falKey() ? 'Limit ng gastos' : 'Ilagay ang fal.ai key', 'button'), { href: 'settings.html' })); out.push(row);
+  const faces = results[node.id]?.faces || [];
+  if (faces.length) { const list = make('ol', '', 'media-list'); list.append(...faces.map((f) => { const li = make('li'); li.append(Object.assign(make('img'), { src: linkOf(f.blob), alt: f.name, title: f.look, draggable: false }), make('b', f.name)); return li; })); out.push(make('p', 'Mga tauhan'), list); }
+  return out;
+}
 // Real people: where the films come from, and who made them.
 function peoplePart(node) {
   const out = [make('p', 'Libreng video ng totoong tao mula sa Pexels, hinanap ayon sa bawat eksena. Mga artista at modelo sila, hindi ang mismong tauhan, kaya puwedeng mag-iba ang mukha sa bawat eksena.')];
@@ -510,7 +523,7 @@ function cardFor(node) {
   if (node.type === 'prompt') late.unshift(...promptPart(node));
   if (node.type === 'script' && isLong(node)) late.push(make('p', longWords(node), 'long-note'));
   if (node.type === 'toon' && node.values.show === 'tao') late.push(...peoplePart(node));
-  else if (node.type === 'toon' && (node.values.show === 'ai' || Object.hasOwn(DRAMAS, node.values.style))) late.push(make('p', 'Libreng AI larawan ang gamit nito, at may hangganan bawat araw. Kapag naubos, iguguhit ang natitirang eksena.'));
+  else if (node.type === 'toon' && (node.values.show || Object.hasOwn(DRAMAS, node.values.style))) late.push(...photoPart(node));
   if (node.type === 'myvoice') inside.append(voicePart({ how: node.values.how, tagalog: isTagalog(node), busy: Boolean(stop), ready: passwordReady, again: () => { if (stop) return; if (loadVoice() && states.get(node.id)?.kind === 'bad') states.delete(node.id); render(); } }));
   if (node.type === 'live' && watching) {
     const watch = Object.assign(make('button', 'Panoorin sila', 'primary'), { type: 'button' });
@@ -863,7 +876,7 @@ function listSets() {
     el.append(...options);
     return el;
   };
-  $('example').replaceChildren(new Option('Pumili ng ayos', ''), group('Halimbawa', Object.entries(EXAMPLES).map(([id, [name]]) => new Option(name, id))),
+  $('example').replaceChildren(new Option('Pumili ng ayos', ''), ...Object.entries(CHANNELS).map(([name, list]) => group(name, Object.entries(list).map(([id, [n]]) => new Option(n, id)))), group('Halimbawa', Object.entries(EXAMPLES).filter(([id]) => !Object.values(CHANNELS).some((c) => id in c)).map(([id, [name]]) => new Option(name, id))),
     group('Mga ayos ko', [...sets.map((s, i) => new Option(s.name, `set-${i}`)), new Option('I-save o burahin…', 'manage')]));
   $('setList').replaceChildren(...sets.map((s, i) => {
     const li = make('li');
@@ -1088,7 +1101,8 @@ const old = (node, part) => (results[node.id]?.[part] && results[node.id].sign =
 // What is behind a script: the words of the user, or the idea that was chosen from the trends.
 const topicOf = (node) => (['trend', 'research', 'prompt'].includes(node.type) ? results[node.id]?.topic || '' : node.values.topic.trim());
 const dramaOf = (node) => { const style = graph.nodes.find((n) => n.type === 'toon' && Object.hasOwn(DRAMAS, n.values.style) && ancestors(graph, n.id).includes(node))?.values.style; return style || ''; };
-const scriptSign = (node) => signOf(graph, node) + dramaOf(node) + (mediaOf(node).list.length ? `media ${keyOf(mediaOf(node).list)}` : '') + ancestors(graph, node.id).filter((n) => ['trend', 'research', 'prompt'].includes(n.type)).map(topicOf).join('|') + (talks(node) ? 'talk' : '') + (wantsPeople(node) ? 'tao' : '');
+const scriptSign = (node) => signOf(graph, node) + dramaOf(node) + (mediaOf(node).list.length ? `media ${keyOf(mediaOf(node).list)}` : '') + ancestors(graph, node.id).filter((n) => ['trend', 'research', 'prompt'].includes(n.type)).map(topicOf).join('|') + (talks(node) ? 'talk' : '') + (wantsPeople(node) ? 'tao' : '') + (wantsFaces(node) ? 'mukha' : '');
+const wantsFaces = (node) => graph.nodes.some((n) => n.type === 'toon' && ancestors(graph, n.id).includes(node) && (['ai', 'aivideo'].includes(n.values.show) || (!n.values.show && Object.hasOwn(DRAMAS, n.values.style)))); // then the writer describes everybody
 const wantsPeople = (node) => graph.nodes.some((n) => n.type === 'toon' && n.values.show === 'tao' && ancestors(graph, n.id).includes(node)); // then the writer says what to look for
 // Words for each second at the speed of the narrator; without a voice it is read by the eye.
 const rateOf = (node) => { const speech = graph.nodes.find((n) => n.type === 'speech' && ancestors(graph, n.id).includes(node)); return 2.55 * (speech ? Number(speech.values.speed) / 100 : 1); };
@@ -1148,12 +1162,12 @@ async function writeScript(node, signal) {
     } catch (error) { if (signal.aborted) throw error; console.warn(error); } // the script is good without it
     showWork(node.id, 'Isinusulat ang mga eksena…');
   }
-  const order = { topic, to: node.values.to, way: node.values.way || '', content: node.values.content || ancestors(graph, node.id).find((n) => n.type === 'prompt')?.values.content || '', drama: dramaOf(node) || ancestors(graph, node.id).find((n) => n.type === 'prompt')?.values.drama || '', ...(talks(node) && { talk: true }), ...(wantsPeople(node) && { real: true }) };
+  const order = { topic, to: node.values.to, way: node.values.way || '', content: node.values.content || ancestors(graph, node.id).find((n) => n.type === 'prompt')?.values.content || '', drama: dramaOf(node) || ancestors(graph, node.id).find((n) => n.type === 'prompt')?.values.drama || '', ...(talks(node) && { talk: true }), ...(wantsPeople(node) && { real: true }), ...(wantsFaces(node) && { faces: true }) };
   if (isLong(node)) return writeLong(node, order, signal);
   const seconds = Number(node.values.seconds); const count = Math.round(seconds / 6);
-  const { scenes: first } = await patient(node, signal, () => askStory({ ...order, seconds, words: ((seconds - count * 0.5) * rateOf(node)) / count }, signal));
+  const { scenes: first, people } = await patient(node, signal, () => askStory({ ...order, seconds, words: ((seconds - count * 0.5) * rateOf(node)) / count }, signal));
   const scenes = await fillUp(node, first, seconds, signal);
-  return keep(node.id, { sign: scriptSign(node), scenes, note: `${scenes.length} eksena, ${countWords(scenes)} salita, mga ${guessSeconds(node, scenes)} segundo` });
+  return keep(node.id, { sign: scriptSign(node), scenes, ...(people && { people }), note: `${scenes.length} eksena, ${countWords(scenes)} salita, mga ${guessSeconds(node, scenes)} segundo` });
 }
 // A long script: first the plan, then one part after another. What is written stays when the free AI has to rest.
 async function writeLong(node, order, signal) {
@@ -1165,11 +1179,12 @@ async function writeLong(node, order, signal) {
   while (draft.scenes.length < of) {
     const n = draft.scenes.length; showWork(node.id, `Isinusulat ang bahagi ${n + 1} ng ${of}…`, null, (n + 0.3) / of);
     const part = of > 1 ? { n: n + 1, of, now: draft.plan.parts[n], next: draft.plan.parts[n + 1] || '', people: draft.plan.people, before: draft.scenes.at(-1)?.slice(-2).map((s) => s.say).join(' ') || '' } : null;
-    const { scenes } = await patient(node, signal, () => askStory({ ...order, seconds: 180, words, part }, signal), undefined, 5);
+    const { scenes, people } = await patient(node, signal, () => askStory({ ...order, seconds: 180, words, part }, signal), undefined, 5);
+    draft.people = [...(draft.people || []), ...(people || []).filter((p) => !(draft.people || []).some((q) => q.name === p.name))];
     draft.scenes.push(await fillUp(node, scenes.slice(0, PART), 180, signal)); await save();
   }
   const scenes = draft.scenes.flat();
-  return keep(node.id, { sign, scenes, cuts: draft.scenes.map((l) => l.length), note: `${scenes.length} eksena sa ${of} bahagi` });
+  return keep(node.id, { sign, scenes, ...(draft.people?.length && { people: draft.people }), cuts: draft.scenes.map((l) => l.length), ...(draft.plan?.titles && { titles: draft.plan.titles }), note: `${scenes.length} eksena sa ${of} bahagi` });
 }
 const isTagalog = (node) => ancestors(graph, node.id).some((n) => n.type === 'script' && n.values.to === 'tl');
 const wantsGoogle = (n) => ['tts', 'dub', 'cast'].includes(n.type) || (n.type === 'voice' && needsGoogle(n.values.who, true)) || (n.type === 'myvoice' && n.values.how === 'like' && isTagalog(n)); // the free Tagalog voices
@@ -1397,22 +1412,32 @@ async function moveScenes(node, every, sign, signal, mine) { // mine: films from
   const paid = clips.length; every.forEach((s, i) => { if (mine[i]) clips.splice(i, 0, { ...s, video: mine[i] }); });
   return keep(node.id, { sign, clips, stills, note: `${paid} clip mula sa ${names.length} larawan${lack ? `, mga ${dollars(lack)}` : ''}` });
 }
-// The pictures of a drama: free ones only. What could not be made is drawn.
+// Scenes that look like a film with real people: the faces first, then every scene with them. show 'aivideo': the picture comes alive at fal.ai.
 async function dramaScenes(node, scenes, mine, signal, style) {
-  const { shape } = node.values; const before = results[node.id]?.stills || {}; const stills = {}; const out = []; let why = '';
-  const step = piece ? 2 : 1; const nameOf = (i) => `${style} ${shape} ${scenes[Math.floor(i / step) * step].picture}`; // in a long video two scenes share one picture, seen from another side
-  for (const [i] of scenes.entries()) {
+  const { shape, show } = node.values; const before = results[node.id] || {}; const stills = { ...before.stills }; const out = []; let why = ''; let moved = 0; let spentOn = 0;
+  const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const people = (script && (results[script.id]?.whole || results[script.id])?.people) || [];
+  const free = show !== 'aivideo' || Boolean(cfKey()); const step = piece ? 2 : 1; const two = scenes.length <= 12 && !piece && show !== 'aivideo';
+  let faces = before.faces || [];
+  try { faces = people.length ? await portraits(people, faces, { free, signal, tell: (say, part) => showWork(node.id, say, null, part) }) : []; } catch (error) { if (signal.aborted) throw error; console.warn(error); why = error.message; faces = []; }
+  const save = () => { results[node.id] = { ...results[node.id], faces, stills }; }; save();
+  for (const [i, scene] of scenes.entries()) {
     if (mine[i]) continue;
-    const name = nameOf(i); stills[name] ||= before[name];
+    const lead = scenes[Math.floor(i / step) * step]; const name = JSON.stringify([style, shape, two, lead.picture, faces.map((f) => f.name)]);
     if (!stills[name] && !why) {
       showWork(node.id, `AI larawan para sa eksena ${i + 1} ng ${scenes.length}`, null, i / scenes.length);
-      try { stills[name] = await patient(node, signal, () => askPicture(scenes[Math.floor(i / step) * step].picture.slice(0, 800), shape, { style, free: true, signal })); results[node.id] = { ...results[node.id], stills: { ...before, ...stills } }; } catch (error) { if (signal.aborted) throw error; console.warn(error); why = error.message; }
+      try { stills[name] = await patient(node, signal, () => picturesOf(lead, faces, { style, shape, two, free, signal })); save(); } catch (error) { if (signal.aborted) throw error; console.warn(error); why = error.message; }
     }
     if (!stills[name]) continue;
-    out[i] = await movingPicture(stills[name], shape, secondsFor(scenes[i], 26), i, i % step, (picture, part) => showWork(node.id, `Eksena ${i + 1} ng ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
+    const seconds = Math.min(secondsFor(scene, 26), secondsOf(scene) + 0.1); const onFrame = (picture, part) => showWork(node.id, `Eksena ${i + 1} ng ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length);
+    if (show === 'aivideo' && i % step === 0) {
+      const key = `${name} ${scene.motion}`; let clip = before.moves?.[key] || results[node.id].moves?.[key];
+      if (!clip && !spentOn) try { clip = await alive(stills[name][0], `${scene.motion} Natural acting, subtle movement of face and hands, film camera.`.slice(0, 700), { shape, signal, tell: (say) => showWork(node.id, `${say} ${i + 1} ng ${scenes.length}`, null, i / scenes.length) }); results[node.id] = { ...results[node.id], moves: { ...results[node.id].moves, [key]: clip } }; await saveResults(); } catch (error) { if (signal.aborted) throw error; console.warn(error); spentOn = 1; why = error.message; } // one refusal is enough: nothing more is ordered
+      if (clip) { out[i] = await filmFrom([clip], { shape, seconds, numbers: [i], again: [0] }, onFrame, () => signal.aborted); moved++; }
+    }
+    out[i] ||= await stillFilm(stills[name], { shape, seconds, number: i + (i % step) * 3 }, onFrame, () => signal.aborted);
     if (!out[i]) throw new Error('Itinigil.');
   }
-  return { out, stills, why };
+  return { out, stills, faces, moves: results[node.id].moves, moved, why };
 }
 async function drawScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
@@ -1458,9 +1483,10 @@ async function drawScenes(node, signal) {
   }
   if (!show && node.values.style === 'larawan' && !sessionStorage.getItem('editor-cloud') && shares.some((s) => !s.length)) return moveScenes(node, scenes, sign, signal, mine); // the key is on this device only
   if (shares.some((s) => !s.length)) mark(node.id, 'now', 'Iginuguhit…');
-  const look = Object.hasOwn(DRAMAS, node.values.style) ? node.values.style : show === 'ai' ? 'hyper' : ''; const drama = DRAMAS[look]; const made = drama && shares.some((s) => !s.length) ? await dramaScenes(node, scenes, mine, signal, look) : null;
-  if (made && show === 'ai' && !made.out.some(Boolean)) throw new Error(`${made.why || 'Walang nagawang AI larawan.'} Piliin muna ang "Tunay na tao (totoong video)" sa Animation.`); // drawings are not what was chosen
+  const look = Object.hasOwn(DRAMAS, node.values.style) ? node.values.style : show ? 'pinoy' : ''; const drama = DRAMAS[look]; const made = drama && shares.some((s) => !s.length) ? await dramaScenes(node, scenes, mine, signal, look) : null;
+  if (made && show && !made.out.some(Boolean)) throw new Error(`${made.why || 'Walang nagawang AI larawan.'} Piliin muna ang "Tunay na tao (totoong video)" sa Animation.`); // drawings are not what was chosen
   if (made) made.out.forEach((video, i) => { if (video) mine[i] = video; });
+  if (made && show) scenes.forEach((_, i) => { mine[i] ||= mine[i - 1] || mine.find(Boolean); }); // the picture before it, never a drawing among people
   const story = scenes.map((s) => s.picture).join(' ');
   const clips = [];
   for (const [i, scene] of scenes.entries()) {
@@ -1469,7 +1495,7 @@ async function drawScenes(node, signal) {
     clips.push({ ...scene, video });
   }
   const n = made ? made.out.filter(Boolean).length : 0;
-  return keep(node.id, { sign, clips, ...(made && { stills: made.stills }), note: `${clips.length} clip${list.length ? `, kasama ang ${list.length} upload mo` : ''}${made ? `. ${n} ang AI larawan${made.why ? `, iginuhit ang iba: ${made.why}` : ''}` : ''}${short}` });
+  return keep(node.id, { sign, clips, ...(made && { stills: made.stills, faces: made.faces, ...(made.moves && { moves: made.moves }) }), note: `${clips.length} clip${list.length ? `, kasama ang ${list.length} upload mo` : ''}${made ? `. ${n} ang AI larawan${made.moved ? `, ${made.moved} ang pinagalaw` : ''}${made.why ? `. ${show && n === clips.length ? '' : 'Inulit o iginuhit ang iba: '}${made.why}` : ''}` : ''}${short}` });
 }
 
 // What the owner wrote for the post, or nothing.
@@ -2049,7 +2075,7 @@ function openCloud() {
   if (!free()) return;
   const ready = graph.nodes.filter((n) => isReady(graph, n));
   const exports = ready.filter((n) => n.type === 'export').length;
-  const why = whyNot(ready) || (!exports ? 'Maglagay ng Export para may video na babalik mula sa 24/7.' : exports > 3 ? 'Hanggang 3 Export lang ang kaya ng 24/7 sa isang padala.' : ready.some((n) => n.type === 'script' && Number(n.values.seconds) > 180) ? 'Hanggang 3 minuto lang ang kaya ng 24/7. Para sa mas mahaba, pindutin ang Simulan dito.' : ready.some((n) => n.type === 'toon' && n.values.show === 'tao') ? 'Nasa device mo lang ang Pexels key, kaya ang video na may tunay na tao ay sa Simulan ginagawa, hindi sa 24/7.' : '');
+  const why = whyNot(ready) || (!exports ? 'Maglagay ng Export para may video na babalik mula sa 24/7.' : exports > 3 ? 'Hanggang 3 Export lang ang kaya ng 24/7 sa isang padala.' : ready.some((n) => n.type === 'script' && Number(n.values.seconds) > 180) ? 'Hanggang 3 minuto lang ang kaya ng 24/7. Para sa mas mahaba, pindutin ang Simulan dito.' : ready.some((n) => n.type === 'toon' && n.values.show) ? 'Nasa device mo lang ang mga key ng tunay na tao at AI larawan, kaya sa Simulan ginagawa ang video na ito, hindi sa 24/7.' : '');
   if (why) { status(why, true); return; }
   render();
   const list = cloudFiles();
@@ -2192,7 +2218,7 @@ $('autoForm').addEventListener('submit', (e) => {
   e.preventDefault();
   autoWork($('autoSave'), async () => {
     if (graph.nodes.some((n) => n.type === 'script' && isReady(graph, n) && Number(n.values.seconds) > 180)) throw new Error('Hanggang 3 minuto lang ang video sa automation. Paikliin ang Haba sa Script.');
-    if (graph.nodes.some((n) => n.type === 'toon' && isReady(graph, n) && n.values.show === 'tao')) throw new Error('Nasa device mo lang ang Pexels key, kaya hindi puwede sa automation ang tunay na tao. Piliin ang Iginuhit o AI sa Animation.');
+    if (graph.nodes.some((n) => n.type === 'toon' && isReady(graph, n) && n.values.show)) throw new Error('Nasa device mo lang ang mga key ng tunay na tao at AI larawan, kaya hindi pa ito puwede sa automation na may oras. Pindutin ang Simulan, o piliin ang Iginuhit sa Animation.');
     const first = Number($('autoHour').value);
     const hours = Array.from({ length: Number($('autoTimes').value) }, (_, i) => (first + i * 4) % 24); // four hours apart
     const topics = $('autoTopics').value.split('\n').map((t) => t.trim()).filter(Boolean);
@@ -2224,7 +2250,8 @@ let piece = null; // { n, of, from, all }: the part that is being made
 function notHere(node) {
   const { n, of } = piece; const v = node.values;
   if (['best', 'short', 'fit'].includes(node.type)) return 'Nilaktawan: para lang ito sa maikling video';
-  if (n && ((TYPES[node.type].ends && node.type !== 'export') || node.type === 'title3d')) return 'Ginawa na sa unang bahagi';
+  if (node.type === 'chapters') return 'Isusulat ito kapag buo na ang video'; // the parts are the chapters
+  if (n && ((TYPES[node.type].ends && !['export', 'subtitle'].includes(node.type)) || node.type === 'title3d')) return 'Ginawa na sa unang bahagi';
   if (node.type === 'cta' && n !== { simula: 0, gitna: Math.floor(of / 2), dulo: of - 1 }[v.where]) return 'Ilalagay ito sa ibang bahagi';
   return '';
 }
@@ -2245,9 +2272,16 @@ async function makeLong(script, list, work, signal) {
         await work(list);
         const blobs = Object.fromEntries(films.flatMap((x) => (results[x.id]?.video ? [[x.id, results[x.id].video]] : [])));
         if (!Object.keys(blobs).length) throw new Error('Walang nagawang video sa bahaging ito.');
+        for (const x of list) if (x.type === 'subtitle' && results[x.id]?.file) blobs[x.id] = results[x.id].file;
         await keepPart(`${name}:${n}`, blobs);
       }
       done++;
+    }
+    const kept = []; for (let n = 0; n < cuts.length; n++) kept.push(await partOf(`${name}:${n}`));
+    const long = await lengthsOf(kept.map((k) => k[films[0].id])); const at = long.map((_, i) => long.slice(0, i).reduce((a, b) => a + b, 0));
+    for (const x of list) {
+      if (x.type === 'subtitle') await keep(x.id, { file: new Blob([joinSrt(await Promise.all(kept.map((k) => k[x.id]?.text() || '')), at)], { type: 'application/x-subrip' }), fileName: 'subtitle.srt', note: 'Subtitle ng buong video' });
+      if (x.type === 'chapters' && whole.titles) { const clock = (s) => `${s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}` : Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; await keep(x.id, { parts: [{ title: 'Chapters para sa YouTube', text: whole.titles.map((t, i) => `${clock(at[i])} ${t}`).join('\n') }], note: `${whole.titles.length} chapter ng buong video` }); }
     }
     for (const x of films) {
       const blobs = []; for (let n = 0; n < cuts.length; n++) { const b = (await partOf(`${name}:${n}`))[x.id]; if (b) blobs.push(b); }
@@ -2270,6 +2304,16 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   if (await store.read('project').then((p) => p?.clips?.length, () => 0) && !await makeRoom()) return undefined;
   if (!await passwordReady() || !await voicesReady(ready)) return undefined;
   if (ready.some((n) => n.type === 'toon' && n.values.show === 'tao') && !await pexelsReady()) return status('Ilagay ang libreng Pexels key para sa tunay na tao, o piliin ang Iginuhit sa Animation.', true);
+  const photo = ready.filter((n) => n.type === 'toon' && (['ai', 'aivideo'].includes(n.values.show) || (!n.values.show && Object.hasOwn(DRAMAS, n.values.style)))); const paid = photo.filter((n) => n.values.show === 'aivideo');
+  if (!sessionStorage.getItem('editor-cloud')) {
+    if (paid.length && !falKey()) return status('Kailangan ng fal.ai key ang AI video. Ilagay ito sa Settings, AI key at gastos, o piliin ang libreng AI larawan sa Animation.', true);
+    if (photo.some((n) => n.values.show === 'ai') && !await cfReady()) return status('Ilagay ang libreng Cloudflare key para sa AI larawan, o pumili ng iba sa Animation.', true);
+    if (paid.length) {
+      const cost = paid.reduce((sum, n) => { const s = ancestors(graph, n.id).find((x) => x.type === 'script'); const long = Number(s?.values.seconds || 30); return sum + (long >= 180 ? Math.ceil(long / 30) : Math.round(long / 6)) * PRICE.move; }, 0);
+      if (!may(cost)) return status(`Mga ${dollars(cost)} ang kailangan ng AI video na ito, pero lampas iyon sa limit mo ngayong araw. Itaas ang limit sa Settings, AI key at gastos, paikliin ang Haba, o piliin ang libreng AI larawan.`, true);
+      if (!confirm(`Mga ${dollars(cost)} ang magagastos sa fal.ai mo para sa AI video na ito. Ituloy?`)) return undefined;
+    }
+  }
   const control = new AbortController();
   stop = () => control.abort();
   status('');
