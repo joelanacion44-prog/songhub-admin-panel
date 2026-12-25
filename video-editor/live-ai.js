@@ -2,7 +2,7 @@
 // finds a scene by words, and makes a short version of the strongest parts.
 import { bestParts, keepOnly } from './best-parts.js';
 import { carryOut, factsOf, MARKS, MOVES, sheetOf } from './director.js';
-import { EDITS } from './edits.js';
+import { CUSTOM, customStyle, EDITS, loadCustom, saveCustom } from './edits.js';
 import { applyEdit, EDIT_PARTS } from './style-edit.js';
 import { totalOf } from './timeline.js';
 
@@ -153,24 +153,34 @@ export function createSmart({ editor, clock, work, tell, snapshot, signal, bare,
   const strong = () => { $('editStrongNow').textContent = `${$('editStrong').value}%`; };
   $('editStrong').addEventListener('input', strong);
   strong();
-  $('editStyles').append(...Object.entries(EDITS).map(([id, { name, about }]) => {
-    const b = button('', '', () => {
+  // Custom: every part by hand. The choices are the same as on the node Style editing.
+  const own = { ...Object.fromEntries(CUSTOM.map(([n, , , first]) => [n, first])), ...loadCustom() };
+  const ownBox = Object.assign(make('div', 'own-style'), { hidden: true });
+  ownBox.append(...CUSTOM.map(([n, label, all]) => { const l = make('label', '', label); const s = make('select'); s.append(...all.map(([v, t]) => new Option(t, v))); s.value = own[n]; if (s.selectedIndex < 0) s.value = own[n] = CUSTOM.find(([x]) => x === n)[3]; s.dataset.own = n; s.addEventListener('change', () => { own[n] = s.value; saveCustom(own); }); l.append(s); return l; }));
+  $('editStyles').after(ownBox);
+  const styles = { custom: { name: 'Custom', about: 'Ikaw ang pipili ng kamera, captions, kulay, musika at tunog' }, ...EDITS };
+  let go = null;
+  $('editStyles').append(...Object.entries(styles).map(([id, { name, about }]) => {
+    const run = () => {
       const ed = editor();
       if (signal() || !ed) return;
       if (!parts.size) { tell('Pumili ng kahit isang bahagi.'); return; }
       work(`Style editing: ${name}`, async () => {
         const undo = snapshot();
-        const did = await applyEdit(ed, id, { parts, strength: $('editStrong').value, tell, signal: signal().signal });
+        const did = await applyEdit(ed, id === 'custom' ? customStyle(own) : id, { parts, strength: $('editStrong').value, tell, signal: signal().signal });
         keepWay(undo);
         for (const other of $('editStyles').children) other.setAttribute('aria-pressed', other === b);
         ed.player.seek(0);
         changed();
         tell(`${name}: ${did.join(', ')}. I-play para makita.`);
       });
-    });
+    };
+    const b = button('', '', () => { if (id !== 'custom') { run(); return; } ownBox.hidden = !ownBox.hidden; b.setAttribute('aria-expanded', String(!ownBox.hidden)); if (!ownBox.hidden) ownBox.scrollIntoView({ block: 'nearest' }); });
     b.setAttribute('aria-pressed', false);
+    if (id === 'custom') { b.setAttribute('aria-expanded', 'false'); go = button('Ilapat ang Custom', 'primary', run); }
     b.append(make('strong', '', name), make('small', '', about));
     return b;
   }));
+  ownBox.append(go);
   return { forget() { advice = null; back = null; $('smartResult').hidden = $('smartBack').hidden = $('smartCuts').hidden = true; $('smartFound').replaceChildren(); $('smartSaw').textContent = ''; } };
 }

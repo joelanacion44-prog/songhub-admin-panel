@@ -2,7 +2,7 @@
 import { HOW_MANY, SOUND_MOODS } from './funny.js';
 import { EXAMPLE, HARD, SPEED } from './delivery.js';
 import { COLOUR_NAMES, DEPTH_MOVES, names, SCENE_STYLES, SOUND_LOOKS, STRENGTH, TIME_EFFECTS, TITLE_LOOKS, TITLE_MOVES, WAYS } from './tech-names.js';
-import { EDIT_NAMES } from './edits.js';
+import { CUSTOM, EDIT_NAMES } from './edits.js';
 import { PEOPLE, PLACES } from './scene-words.js';
 import { TTS_CHOICES, TTS_MOODS } from './tts-voices.js';
 import { flowProblem, parseFlow } from './flow.js';
@@ -18,7 +18,7 @@ const WHEN = ['when', 'Kailan ipo-post?', [['ask', 'Hintayin ang OK ko'], ['now'
 // office: done for the page after the video is finished, by a bot that does not touch the video.
 // fields: [name, label, kind or options, first value]
 export const TYPES = {
-  idea: { name: 'Ideya', about: 'Paksa ng video', group: 'Simula', out: 'idea', fields: [['topic', 'Tungkol saan?', 'text', '']] },
+  idea: { name: 'Ideya', about: 'Paksa ng video', group: 'Simula', out: 'idea', fields: [['topic', 'Tungkol saan?', 'text', ''], ['use', 'Saan gagamitin ang upload mo?', [['all', 'Sa lahat ng eksena'], ['mix', 'Salit-salit sa iginuhit']], 'all']] },
   trend: { name: 'Trend research', about: 'Hinahanap ng AI ang uso ngayon at pinipili ang magandang ideya', group: 'Simula', out: 'idea', fields: [['niche', 'Niche mo (puwedeng blangko)', 'text', ''], ['place', 'Uso saan?', [['PH', 'Pilipinas'], ['US', 'Amerika']], 'PH'], ['angle', 'Paano ikukuwento?', [['', 'Pipiliin ng AI'], ['paliwanag', 'Paliwanag'], ['tips', 'Tips'], ['kuwento', 'Kuwento'], ['alam', 'Alam mo ba?']], '']] },
   research: { name: 'Research', about: 'Hinahanapan ng AI ng anggulo at hook ang ideya bago isulat', group: 'Simula', takes: ['idea'], out: 'idea', fields: [['wish', 'Dagdag na utos (puwedeng blangko)', 'text', '']] },
   files: { name: 'Video ko', about: 'Video o mga litrato mula sa device mo', group: 'Simula', out: 'clips', fields: [['caption', 'Caption ng post (puwedeng blangko, AI ang susulat)', 'text', '']] },
@@ -30,7 +30,7 @@ export const TYPES = {
   myvoice: { name: 'Gayahin ang boses', about: 'Mag-upload ng boses mo. Gagayahin ito ng AI sa bawat eksena', group: 'Boses', takes: ['scenes'], out: 'scenes', fields: [['how', 'Paano gagayahin?', [['like', 'Kahawig, libre'], ['copy', 'Kopya (Tagalog, may bayad)']], 'like']] },
   speech: { name: 'Speed speech', about: 'Ginagawang mabilis at matigas ang salita ng narrator. Ikabit pagkatapos ng Boses', group: 'Boses', takes: ['scenes'], out: 'scenes', fields: [['speed', 'Bilis ng salita', SPEED, String(EXAMPLE.speed)], ['hard', 'Tigas ng salita', HARD, String(EXAMPLE.hard)]] },
   toon: { name: 'Animation', about: 'Iginuguhit ang mga eksena sa device mo, o pinagagalaw ang AI larawan', group: 'Gawa ng AI', takes: ['scenes'], out: 'clips', fields: [['shape', 'Hugis', SHAPES.slice(0, 3), '9:16'], ['style', 'Style', [['', 'Flat 2D'], ['block', 'Cinematic block'], ['craft', 'Cinematic craft'], ['piksel', '3D piksel'], ['bloke', '3D bloke'], ['komiks', 'Komiks na kuwento'], ['cine', 'Cinematic 2.5D'], ['stick', 'Stickman v3'], ['larawan', 'AI larawan ($0.01 bawat 30s)']], ''], ['who', 'Tauhan', [['', 'Kusa'], ['lalaki', 'Lalaki'], ['babae', 'Babae'], ['bata', 'Bata']], '']] },
-  styleedit: { name: 'Style editing', about: 'Kamera, hiwa, captions, kulay, musika at tunog ng isang istilo. Walang AI na nauubos', group: 'Istilo', takes: ['clips', 'edit'], out: 'edit', fields: [['style', 'Anong istilo?', EDIT_NAMES, 'jarvis'], ['strength', 'Lakas ng edit', { min: 0, max: 100, step: 5, unit: '%' }, '60']] },
+  styleedit: { name: 'Style editing', about: 'Kamera, hiwa, captions, kulay, musika at tunog ng isang istilo. Walang AI na nauubos', group: 'Istilo', takes: ['clips', 'edit'], out: 'edit', fields: [['style', 'Anong istilo?', EDIT_NAMES, 'jarvis'], ['strength', 'Lakas ng edit', { min: 0, max: 100, step: 5, unit: '%' }, '60'], ...CUSTOM] },
   podcast: { name: 'Podcast', about: 'Nililinis ang boses, inaalis ang patlang, at nagpapalit ng lapit na parang dalawang camera', group: 'Istilo', takes: ['clips', 'edit'], out: 'edit', fields: [['host', 'Pangalan ng nagsasalita (puwedeng blangko)', 'text', ''], ['topic', 'Paksa (puwedeng blangko)', 'text', ''], ['voice', 'Linisin ang boses?', [['1', 'Oo'], ['', 'Huwag']], '1'], ['strength', 'Lakas ng palit ng lapit', { min: 0, max: 100, step: 5, unit: '%' }, '50']] },
   vlog: { name: 'Vlogger', about: 'Mabilis na hiwa, maliwanag, masayang musika, at pamagat sa simula', group: 'Istilo', takes: ['clips', 'edit'], out: 'edit', fields: [['title', 'Pamagat sa simula (puwedeng blangko)', 'text', ''], ['strength', 'Lakas ng edit', { min: 0, max: 100, step: 5, unit: '%' }, '60']] },
   director: { name: 'AI Direktor', about: 'Pinapanood ng AI ang video, tapos ginagawa ang mga payo nito', group: 'Istilo', takes: ['clips', 'edit'], out: 'edit', fields: [['most', 'Ilang payo ang gagawin?', [['2', 'Pinakamahalagang 2'], ['4', 'Hanggang 4'], ['6', 'Lahat']], '4']] },
@@ -164,7 +164,7 @@ export const nextOf = (graph, id) => {
 };
 
 // Everything that decides what comes out of a node, to know if an earlier result can be used again.
-export const signOf = (graph, node) => JSON.stringify([node, ...ancestors(graph, node.id)].map((n) => [n.type, n.values]));
+export const signOf = (graph, node) => JSON.stringify([node, ...ancestors(graph, node.id)].map((n) => [n.type, n.type === 'idea' ? { topic: n.values.topic } : n.values]));
 
 // Places the nodes by how far they are from the start. size(id): { w, h }; wide: from left to right, otherwise from top to bottom.
 export function arrange(graph, size, wide) {

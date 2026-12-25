@@ -1,4 +1,4 @@
-import { direct, find } from './_direct.js';
+import { direct, find, see } from './_direct.js';
 import { edit } from './_photo.js';
 import { denied, fail, groq } from './_shared.js';
 import { DESIGN_IDS } from '../plan.js';
@@ -38,6 +38,7 @@ export async function POST(request) {
   const { image, text = '', count = 1, ask, ...more } = await request.json().catch(() => ({})) ?? {};
   if (ask === 'edit') return edit({ image, ...more });
   if (ask === 'direct') return direct({ image, count, ...more });
+  if (ask === 'see') return see({ image, count });
   if (ask === 'find') return find({ image, count, text });
   if (typeof image !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 3e6
     || typeof text !== 'string' || text.length > 200 || !Number.isInteger(count) || count < 1 || count > 12) {

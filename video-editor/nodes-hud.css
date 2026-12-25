@@ -42,3 +42,12 @@
   .nodes select::picker(select) { max-height:min(420px,70vh); padding:6px; border:1px solid #2f5296; border-radius:12px; background:#0a1734; color:var(--text); box-shadow:0 18px 44px #000b; font-size:15px; }
   .nodes option { min-height:36px; padding:6px 10px; border-radius:8px; } .nodes option:hover,.nodes option:focus-visible { background:#1d3667; outline:0; } .nodes option:checked { background:var(--glow); color:#04101f; } .nodes option::checkmark { display:none; } .nodes optgroup { color:var(--muted); font-size:13px; } .nodes optgroup option { color:var(--text); font-size:15px; } .nodes optgroup option:checked { color:#04101f; }
 } }
+
+/* Marked words on the board bring up the small menu of the browser, a white box. Only what is worth copying can be marked. */
+.nodes .nodebar,#space { -webkit-user-select:none; user-select:none; } #space :is(textarea,input,pre) { -webkit-user-select:text; user-select:text; } .nodes img { -webkit-user-drag:none; }
+.node :is(textarea,.voices,pre) { scrollbar-width:thin; scrollbar-color:#3a62ad transparent; }
+
+/* ---------- pictures and videos on Ideya ---------- */
+.own-media { margin-top:10px; } .own-media .actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0; } .node .own-media .actions button { display:grid; gap:2px; min-height:56px; margin:0; padding:6px 8px; border-radius:12px; font-size:13.500px; line-height:1.2; } .own-media .actions small { color:inherit; opacity:.75; font-size:12.500px; font-weight:600; }
+.node .media-list { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; max-height:none; margin:10px 0; padding:0; overflow:visible; background:none; list-style:none; } .media-list li { position:relative; margin:0; aspect-ratio:1; overflow:hidden; border-radius:10px; background:#050f25; } .media-list li.bad { box-shadow:inset 0 0 0 2px var(--bad); } .media-list img { display:block; width:100%; height:100%; object-fit:cover; }
+.media-list b { position:absolute; left:4px; bottom:4px; padding:1px 6px; border-radius:6px; background:#040b1bd9; color:#fff; font-size:11.500px; } .node .media-list button { position:absolute; right:0; top:0; width:30px; min-width:0; min-height:30px; margin:0; padding:0; border-radius:0 0 0 10px; background:#040b1bd9; box-shadow:none; color:#fff; font-size:17px; line-height:1; } @media (pointer:coarse) { .node .media-list { grid-template-columns:repeat(3,1fr); } .node .media-list button { width:40px; min-height:40px; } }

@@ -189,11 +189,11 @@ const actions = {
   // Phone: a graph of the node page. The page sends the videos first and the graph last; without the graph there is no job.
   async sendNodes({ topic, size, files = [] }) {
     if (typeof topic !== 'string' || !Number.isFinite(size) || size <= 0 || size > 30 * 1024 * 1024) return fail(400, 'Masyadong malaki ang mga node. Paikliin ang mga ni-record na boses.');
-    if (!Array.isArray(files) || files.length > 12 || files.some((f) => typeof f?.name !== 'string' || !NODE.test(f.node) || !Number.isFinite(f.size) || f.size <= 0)) return fail(400, 'Hindi tama ang mga video.');
+    if (!Array.isArray(files) || files.length > 24 || files.some((f) => typeof f?.name !== 'string' || !NODE.test(f.node) || !Number.isFinite(f.size) || f.size <= 0)) return fail(400, 'Hindi tama ang mga video.');
     if (files.reduce((sum, f) => sum + f.size, 0) > MAX_BYTES) return fail(413, 'Hanggang 300 MB lang ang lahat ng video sa isang padala.');
     if ((await jobs()).filter(waiting).length >= MAX_WAITING) return fail(429, 'May 10 video pang naghihintay. Hintayin munang matapos ang ilan.');
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-nodes`;
-    const videos = await Promise.all(files.map((f, i) => sign('put', `job/${id}/in/${f.node}-${i}.${pictureOf(f.name) || kindOf(f.name)}`, { maximumSizeInBytes: MAX_BYTES, allowedContentTypes: [pictureOf(f.name) ? 'image/*' : 'video/*'], ttlDays: DAYS })));
+    const videos = await Promise.all(files.map((f, i) => sign('put', `job/${id}/in/${f.node}-${String(i).padStart(2, '0')}.${pictureOf(f.name) || kindOf(f.name)}`, { maximumSizeInBytes: MAX_BYTES, allowedContentTypes: [pictureOf(f.name) ? 'image/*' : 'video/*'], ttlDays: DAYS })));
     return Response.json({ id, videos, plan: await sign('put', `job/${id}/in/${slug(topic)}${GRAPH}`, { maximumSizeInBytes: 30 * 1024 * 1024, allowedContentTypes: ['application/json'], ttlDays: DAYS }) });
   },
   // Worker: which node it is at, so that the office can show it.

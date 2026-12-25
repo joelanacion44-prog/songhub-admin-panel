@@ -102,7 +102,7 @@ export async function filmOf(draw, shape, seconds, onFrame, stopped, sound = nul
     const frames = Math.round(seconds * FPS);
     for (let i = 0; i < frames; i++) {
       if (stopped()) { await output.cancel(); return null; }
-      draw(ctx, width, height, i / FPS);
+      await draw(ctx, width, height, i / FPS);
       await video.add(i / FPS, 1 / FPS);
       if (i % 5 === 0) {
         onFrame(canvas, i / frames);

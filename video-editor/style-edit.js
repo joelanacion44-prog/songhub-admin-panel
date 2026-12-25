@@ -70,7 +70,7 @@ export function cameraKeys(clip, from, captions, kind, f, n = 0) {
 }
 // Puts a style on the open project. parts: a set of ids from EDIT_PARTS; strength 0 to 100. Returns what was done, in words.
 export async function applyEdit(ed, id, { parts = new Set(EDIT_PARTS.map(([p]) => p)), strength = 60, drawn = false, tell = () => {}, signal } = {}) { // drawn: the clips are drawn scenes that have their own shots
-  const style = EDITS[id];
+  const style = typeof id === 'string' ? EDITS[id] : id; // or a style of one's own, from customStyle
   if (!style) throw new Error('Pumili ng istilo.');
   const f = clamp(Number(strength) || 0, 0, 100) / 100;
   const did = [];
@@ -84,7 +84,7 @@ export async function applyEdit(ed, id, { parts = new Set(EDIT_PARTS.map(([p]) =
   }
   stopped();
   let next = ed.clips;
-  if (parts.has('camera')) {
+  if (parts.has('camera') && style.camera !== 'none') {
     tell('Inaayos ang kamera');
     next = next.map((c, i) => ({ ...c, keys: drawn ? [] : cameraKeys(c, startOf(ed.clips, i), ed.captions, style.camera, f, i) }));
     if (!drawn) did.push('galaw ng kamera');
@@ -103,14 +103,14 @@ export async function applyEdit(ed, id, { parts = new Set(EDIT_PARTS.map(([p]) =
     did.push('kulay');
   }
   if (next !== ed.clips) ed.setClips(next, 0);
-  if (parts.has('captions') && ed.captions.length) {
-    ed.chooseStyle(readableStyle(...style.caption, []));
+  if (parts.has('captions') && style.caption && ed.captions.length) {
+    ed.chooseStyle(style.exact || readableStyle(...style.caption, [])); // what the owner chose is taken as it is
     ed.set({ position: style.y, size: style.size });
     ed.put({ captions: groupWords(ed.captions.flat(), style.words) });
     did.push('captions');
   }
   stopped();
-  if (parts.has('music')) {
+  if (parts.has('music') && style.music !== 'none') {
     // Music of the owner stays; that of an earlier style makes way.
     if (!ed.music || ed.music.name === ed.styleMusic) { tell('Gumagawa ng musika'); await ed.makeMusic(`${style.music}-0`); ed.styleMusic = ed.music.name; }
     ed.set({ musicVolume: talking ? style.level : 60 });
