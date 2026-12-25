@@ -3311,6 +3311,7 @@ function offerDownload(blob, note = '') {
   exported = new File([blob], name, { type: blob.type.split(';')[0] });
   $('share').hidden = !navigator.canShare?.({ files: [exported] });
   $('upload').hidden = false;
+  import('./edit-told.js').then((m) => m.tellEdit(blob, name, 'Editor'));
   renderGets();
   $('download').scrollIntoView({ block: 'nearest' });
   status(`Tapos na ang export. Pindutin ang I-download.${note}`);

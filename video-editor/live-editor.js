@@ -1890,6 +1890,7 @@ $('export').addEventListener('click', () => busily('Ini-export ang video', async
   for (const id of ['getVideo', 'getThumb']) URL.revokeObjectURL($(id).href);
   $('doneVideo').src = $('getVideo').href = URL.createObjectURL(film.video);
   $('getVideo').download = film.name;
+  import('./edit-told.js').then((m) => m.tellEdit(film.video, film.name, 'Live editor'));
   $('getThumb').hidden = !thumb;
   if (thumb) { $('getThumb').href = $('doneVideo').poster = URL.createObjectURL(thumb); $('getThumb').download = 'thumbnail.jpg'; }
   const file = new File([film.video], film.name, { type: film.video.type });

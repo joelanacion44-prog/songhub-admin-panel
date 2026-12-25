@@ -1,12 +1,35 @@
 // The home page of the owner: make an account for somebody, and see on a live map who is on the site now.
 import { askBox } from './publish.js';
-import { cityOf, invitation, key, make, newPassword, PAGES, pinsOf } from './pins.js';
+import { invitation, make, newPassword, PAGES, pinsOf } from './pins.js';
 import { createMap } from './live-map.js';
-import { watchScreen } from './screen-view.js';
+import { userCard } from './user-card.js';
 
 const $ = (id) => document.getElementById(id);
 const tell = (id, text = '', bad = false) => { $(id).textContent = text; $(id).classList.toggle('bad', bad); };
-let people = []; let now = []; let map = null; let stopped = false;
+// The panel is made here and not in the page, so that nobody else has it, not even hidden.
+const PANEL = `
+<section class="add-user" aria-labelledby="addTitle2">
+    <h2 id="addTitle2">Magdagdag ng user</h2>
+    <form id="addForm">
+      <label>Pangalan <input id="addName" type="text" maxlength="40" autocomplete="off" required placeholder="Hal. Maria Santos"></label>
+      <label>User ID <input id="addId" type="text" minlength="4" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+      <label>Password <span class="add-pass"><input id="addPass" type="text" minlength="10" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" required><button id="addFresh" type="button">Bago</button></span></label>
+      <label>Hanggang kailan? <select id="addDays"><option value="0">Walang katapusan</option><option value="1">1 araw</option><option value="7">7 araw</option><option value="30">30 araw</option><option value="90">90 araw</option></select></label>
+      <button class="primary" type="submit">Gawin ang account</button>
+    </form>
+    <div id="addDone" hidden><h3></h3><p>Ipadala ito sa kanya. Nasa card niya sa ibaba ang User ID at password.</p><pre id="addWords" translate="no"></pre><div class="actions"><button id="addCopy" class="primary" type="button">Kopyahin</button><button id="addShare" type="button">Ipadala</button><button id="addMore" type="button">Magdagdag pa</button></div></div>
+    <p id="addNote" role="status"></p>
+  </section>
+  <section class="now-map" aria-labelledby="nowTitle">
+    <div class="map-head"><h2 id="nowTitle">Live map</h2><p id="nowCount"></p></div>
+    <div id="homeMap" class="globe-box"></div>
+    <a id="nowWait" href="control.html" hidden></a>
+    <p id="nowNote" role="status"></p>
+  </section>
+  <ul id="nowList" class="now-list" aria-label="Mga user"></ul>`;
+$('account').append(Object.assign(make('div', '', 'owner-home'), { id: 'ownerHome', innerHTML: PANEL }));
+$('meProfile').before(Object.assign(make('a', 'Buksan ang Control', 'button primary'), { id: 'meControl', href: 'control.html' }));
+let people = []; let now = []; let map = null; let stopped = false; let drawn = null; let failed = false;
 
 /* ---------- a new account ---------- */
 
@@ -31,17 +54,14 @@ function draw() {
   const live = new Map(now.map((p) => [p.id, p])); const list = people.filter((p) => p.state !== 'wait').sort((a, b) => live.has(b.id) - live.has(a.id) || (b.devices[0]?.at || 0) - (a.devices[0]?.at || 0)); const wait = people.filter((p) => p.state === 'wait').length;
   $('nowCount').textContent = `${now.length} online, ${list.length} account`; $('nowWait').hidden = !wait; $('nowWait').textContent = `${wait} ang naghihintay ng pagpayag mo`;
   map.set(pinsOf(list.flatMap((p) => { const here = live.get(p.id)?.devices; return (here || p.devices.slice(0, 1)).map((d) => ({ ...d, id: p.id, name: p.name, tone: here ? 'live' : d.gps ? 'gps' : 'user', what: `${p.name}, ${d.model || d.who}${here ? `, nasa ${PAGES[d.page] || 'site'}` : ''}` })); })));
-  $('nowList').replaceChildren(...(list.length ? list.map((p) => {
-    const here = live.get(p.id); const d = here?.devices[0] || p.devices[0]; const li = make('li', '', here ? 'on' : ''); const words = make('div');
-    words.append(make('strong', p.name), make('small', here ? `Online, nasa ${PAGES[d?.page] || 'site'}` : p.agreed ? 'Offline' : 'Hindi pa pumapasok'), ...(d ? [make('small', [d.model || d.who, cityOf(d), d.screen && `screen ${d.screen}`].filter(Boolean).join(', '))] : [])); li.append(words);
-    const pin = map.pinOf(p.id); if (pin) { const b = key('Mapa', () => { map.focus(map.pinOf(p.id)); $('homeMap').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }); b.setAttribute('aria-label', `Mapa: ${p.name}`); li.append(b); }
-    if (here) { const b = key('Screen', async (el) => { el.disabled = true; tell('nowNote'); try { await watchScreen(p.id, p.name); } catch (error) { tell('nowNote', error.message, true); } el.disabled = false; }); b.setAttribute('aria-label', `Hilingin ang screen ni ${p.name}`); li.append(b); }
-    return li;
-  }) : [make('li', 'Wala pang account. Gumawa ng una sa itaas.', 'none')]));
+  map.people(list.map((p) => ({ id: p.id, name: p.name, live: live.has(p.id), at: p.at })));
+  if ($('nowList').contains(document.activeElement) && drawn === people && document.activeElement.closest('details')) return; // somebody is reading there
+  drawn = people; const opened = new Set([...$('nowList').querySelectorAll('details[open]')].map((d) => d.closest('li').dataset.id));
+  $('nowList').replaceChildren(...(list.length ? list.map((p) => userCard(p, { live: live.get(p.id), open: opened.has(p.id), tell: (text, bad) => tell('nowNote', text, bad), changed: (next) => { people = next; draw(); }, toMap: () => { const pin = map.pinOf(p.id); if (pin) map.focus(pin); $('homeMap').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } })) : [make('li', 'Wala pang account. Gumawa ng una sa itaas.', 'none')]));
 }
-async function poll() { if (document.hidden || stopped || !$('homeMap').clientWidth) return; try { now = (await askBox({ action: 'nowList' })).now; draw(); tell('nowNote'); } catch (error) { tell('nowNote', error.message, true); if (/may-ari/.test(error.message)) stopped = true; } }
+async function poll() { if (document.hidden || stopped || !$('homeMap').clientWidth) return; try { now = (await askBox({ action: 'nowList' })).now; draw(); if (failed) tell('nowNote'); failed = false; } catch (error) { failed = true; tell('nowNote', error.message, true); if (/may-ari/.test(error.message)) stopped = true; } }
 export async function start() {
-  map = createMap($('homeMap')); $('ownerHome').hidden = false;
+  map = createMap($('homeMap'), (id) => { const li = $('nowList').querySelector(`[data-id="${CSS.escape(id)}"]`); li?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); li?.classList.add('found'); setTimeout(() => li?.classList.remove('found'), 1600); }); map.view('town');
   try { people = (await askBox({ action: 'people' })).people; draw(); } catch (error) { tell('nowNote', error.message, true); return; }
-  await poll(); setInterval(poll, 12e3); setInterval(() => { if (!document.hidden && !stopped) askBox({ action: 'people' }).then((r) => { people = r.people; }).catch(() => {}); }, 5 * 60e3);
+  await poll(); setInterval(poll, 12e3); setInterval(() => { if (!document.hidden && !stopped) askBox({ action: 'people' }).then((r) => { people = r.people; draw(); }).catch(() => {}); }, 5 * 60e3);
 }

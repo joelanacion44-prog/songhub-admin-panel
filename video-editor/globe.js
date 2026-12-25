@@ -35,6 +35,13 @@ export function createGlobe(home, choose) {
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.5), new THREE.MeshStandardMaterial({ color: '#0b2148', roughness: 0.4, metalness: 0.3 })); sea.position.z = -0.01; ph.add(sea);
   const net = new THREE.GridHelper(2.3, 23, '#2f6fd0', '#1b3f7c'); net.rotation.x = Math.PI / 2; net.position.z = -0.005; net.material.transparent = true; net.material.opacity = 0.55; ph.add(net);
 
+  // Small things that move: boats, a plane and clouds, and houses where the large cities are.
+  const life = []; const paint = (c) => new THREE.MeshLambertMaterial({ color: c }); const block = (w, d, h, c) => new THREE.Mesh(new THREE.BoxGeometry(w, d, h), paint(c));
+  [[14.6, 121], [16.41, 120.6], [10.32, 123.9], [7.07, 125.6], [10.7, 122.56], [6.92, 122.08], [13.14, 123.74], [11.24, 125], [8.48, 124.65], [9.74, 118.74], [18.2, 120.59], [17.61, 121.73]].forEach(([lat, lon], c) => { for (let i = 0; i < (c ? 5 : 9); i++) { const a = i * 2.4; const far = 0.021 * Math.sqrt(i); const at = onPh(lat, lon, 0.063); const h = 0.016 + ((i * 7 + c) % 5) * (c ? 0.004 : 0.012); const b = block(0.018, 0.018, h, ['#fff1d0', '#ffd9c7', '#cfe8ff', '#d9f2d0'][(i + c) % 4]); b.position.set(at.x + Math.cos(a) * far, at.y + Math.sin(a) * far, at.z + h / 2); const roof = new THREE.Mesh(new THREE.ConeGeometry(0.0165, 0.014, 4).rotateX(Math.PI / 2).rotateZ(Math.PI / 4), paint(['#e0533f', '#2f7fd0', '#3d9a63'][(i + c) % 3])); roof.position.set(b.position.x, b.position.y, at.z + h + 0.007); ph.add(b, roof); } });
+  [[0.55, 0.1, 0.2, 0.11], [-0.62, 0.28, 0.17, -0.09], [0.1, -0.02, 0.06, 0.2], [-0.3, -0.62, 0.2, 0.08]].forEach(([x, y, r, speed], i) => { const g = new THREE.Group(); const hull = block(0.03, 0.011, 0.007, '#ffffff'); const deck = block(0.012, 0.008, 0.008, ['#ff7566', '#ffd968', '#4fe09c', '#ffab4d'][i]); deck.position.z = 0.007; g.add(hull, deck); g.scale.setScalar(1.7); ph.add(g); life.push((t) => { const a = t * speed + i * 2; g.position.set(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.004 + Math.sin(t * 2 + i) * 0.0015); g.rotation.z = a + (speed > 0 ? Math.PI / 2 : -Math.PI / 2); }); });
+  const plane = new THREE.Group(); plane.add(block(0.05, 0.008, 0.008, '#ffffff'), block(0.012, 0.055, 0.002, '#7cd7ff')); plane.scale.setScalar(1.5); ph.add(plane); life.push((t) => { const k = (t * 0.05) % 1; plane.position.set(-0.9 + k * 1.8, 0.75 - k * 1.5, 0.3); plane.rotation.z = -0.69; });
+  const puff = new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.5 }); [0, 1, 2, 3, 4].forEach((i) => { const g = new THREE.Group(); [[0, 0, 0.045], [0.05, 0.008, 0.032], [-0.045, 0.004, 0.03]].forEach(([x, y, r]) => { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 2), puff); b.position.set(x, y, 0); b.scale.z = 0.55; g.add(b); }); ph.add(g); life.push((t) => g.position.set(((t * (0.012 + i * 0.003) + i * 0.45) % 2.2) - 1.1, -0.8 + i * 0.4, 0.24 + (i % 2) * 0.05)); });
+
   let mode = 'world'; const turn = { x: 0.25, y: -2.1, far: 3.6, tx: 0.22, ty: -2.13, tf: 3.6 }; const tilt = { x: -0.72, y: 0, far: 3.1, tx: -0.72, ty: 0, tf: 3.1, px: 0, py: 0 };
   let places = []; let pins = []; let picked = null; let idle = true; let dirty = true; const calm = matchMedia('(prefers-reduced-motion:reduce)');
   const stem = new THREE.CylinderGeometry(1, 1, 1, 10).translate(0, 0.5, 0); const ball = new THREE.SphereGeometry(1, 18, 14); const disc = new THREE.RingGeometry(0.72, 1, 40); const UP = new THREE.Vector3(0, 1, 0); const OUT = new THREE.Vector3(0, 0, 1);
@@ -61,16 +68,17 @@ export function createGlobe(home, choose) {
       p.label.hidden = !seen; if (!seen) continue; taken.push([x, y]); p.label.classList.toggle('on', p.place === picked); p.label.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,-125%)`;
     }
   }
-  let size = ''; let before = 0; let frames = 0;
+  let size = ''; let before = 0; let slow = 0; let frames = 0; let paused = false;
   function loop(now) {
-    requestAnimationFrame(loop); if (document.hidden || !home.clientWidth || now - before < 30) return; const dt = Math.min(0.1, (now - before) / 1000); before = now;
+    requestAnimationFrame(loop); if (document.hidden || paused || !home.clientWidth || now - before < (slow > 20 ? 70 : 30)) return; const gap = now - before; slow = Math.max(0, Math.min(60, slow + (gap > 80 && gap < 1000 ? 1 : -0.5))); if (slow === 20) renderer.setPixelRatio(1); const dt = Math.min(0.1, (now - before) / 1000); before = now;
     const is = `${home.clientWidth}x${home.clientHeight}`; if (is !== size) { size = is; renderer.setSize(home.clientWidth, home.clientHeight, false); camera.aspect = home.clientWidth / home.clientHeight; camera.updateProjectionMatrix(); dirty = true; }
     const s = mode === 'world' ? turn : tilt; if (idle && !calm.matches && mode === 'world') { s.ty += dt * 0.09; dirty = true; }
     const near = Math.abs(s.tx - s.x) + Math.abs(s.ty - s.y) + Math.abs(s.tf - s.far); if (near > 0.0006) { const k = 1 - Math.exp(-dt * 7); s.x += (s.tx - s.x) * k; s.y += (s.ty - s.y) * k; s.far += (s.tf - s.far) * k; dirty = true; }
-    const box = home.getBoundingClientRect(); if ((!dirty && !(pins.length && !calm.matches)) || box.bottom < 0 || box.top > innerHeight) return; dirty = false; frames++;
+    const box = home.getBoundingClientRect(); if ((!dirty && calm.matches) || box.bottom < 0 || box.top > innerHeight) return; dirty = false; frames++;
     const fit = Math.max(1, 1.02 / camera.aspect); world.visible = air.visible = mode === 'world'; ph.visible = mode === 'ph';
     if (mode === 'world') { world.rotation.set(s.x, s.y, 0); camera.position.set(0, 0, s.far * fit); } else { ph.rotation.set(s.x, 0, s.y); ph.position.set(0, 0, 0); ph.position.copy(v.set(-s.px, -s.py, 0).applyEuler(ph.rotation)); camera.position.set(0, 0, s.far * fit * 0.86); }
     camera.lookAt(0, 0, 0);
+    if (mode === 'ph') for (const move of life) move(calm.matches ? 4 : now / 1000);
     pins.forEach((p, i) => { const t = calm.matches ? 0.5 : ((now / 1700 + i * 0.37) % 1); p.ring.scale.setScalar((mode === 'world' ? 0.03 : 0.04) * (0.5 + t * 1.6)); p.ring.material.opacity = 1 - t; });
     renderer.render(scene, camera); write();
   }
@@ -93,5 +101,5 @@ export function createGlobe(home, choose) {
     if (mode === 'world') { turn.tx = place.lat * rad; const want = -place.lon * rad; turn.ty = want + Math.round((turn.ty - want) / (2 * Math.PI)) * 2 * Math.PI; turn.tf = Math.min(turn.tf, 2.6); } else { const at = onPh(place.lat, place.lon); tilt.px = at.x; tilt.py = at.y; tilt.tf = Math.min(tilt.tf, 1.9); }
   }
   function view(name) { if (name === mode) { if (name === 'ph') Object.assign(tilt, { tx: -0.72, ty: 0, tf: 3.1, px: 0, py: 0 }); else { turn.tf = 3.6; idle = true; } dirty = true; return; } mode = name; if (name === 'ph') Object.assign(tilt, { x: -0.1, far: 4.4, tx: -0.72, ty: 0, tf: 3.1, px: 0, py: 0 }); build(); }
-  return { set(list) { places = list; picked = null; build(); }, view, focus, near, mode: () => mode, frames: () => frames };
+  return { set(list) { places = list; picked = null; build(); }, view, focus, near, mode: () => mode, frames: () => frames, pause(on) { paused = on; dirty = true; } };
 }

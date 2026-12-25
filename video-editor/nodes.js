@@ -956,7 +956,7 @@ function showWork(id, say, picture, part = 0) {
   if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
   canvas.getContext('2d').drawImage(picture, 0, 0, width, height);
 }
-const keep = async (id, result) => { results[id] = result; mark(id, 'done', result.note || 'Tapos na'); await saveResults(); };
+const keep = async (id, result) => { results[id] = result; if (result.video) import('./edit-told.js').then((m) => m.tellEdit(result.video, result.name || 'Nodes', 'Nodes')); mark(id, 'done', result.note || 'Tapos na'); await saveResults(); };
 const old = (node, part) => (results[node.id]?.[part] && results[node.id].sign === signOf(graph, node) ? results[node.id][part] : null);
 
 // What is behind a script: the words of the user, or the idea that was chosen from the trends.

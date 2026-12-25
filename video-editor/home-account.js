@@ -40,7 +40,7 @@ async function show(fresh = false) {
   if (!known) return;
   $('meName').textContent = `Kumusta, ${state.inside ? state.name || 'May-ari' : state.person}`;
   $('meSay').textContent = state.inside ? 'Ikaw ang may-ari. Gumawa ng account para sa iba, at tingnan kung sino ang online.' : 'Naka-sign in ka na. Pumili ng gagamitin.';
-  $('meControl').hidden = !state.inside; $('meProfile').textContent = state.inside ? 'Profile' : 'Account at Face lock';
+  $('meProfile').textContent = state.inside ? 'Profile' : 'Account at Face lock';
   if (state.inside) (await import('./home-owner.js')).start();
 }
 if (window.top === window) await show().catch((error) => console.warn(error));

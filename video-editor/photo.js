@@ -739,6 +739,7 @@ async function make() {
     $('result').textContent = `${out.canvas.width} × ${out.canvas.height}, ${blob.size > 1e6 ? `${(blob.size / 1e6).toFixed(1)} MB` : `${Math.round(blob.size / 1000)} KB`}. Walang kasamang lokasyon ng kuha.`;
   } catch (error) { console.warn(error); if (mine === turn) $('result').textContent = 'Kulang ang memory. Pumili ng mas maliit na laki.'; }
 }
+$('download').addEventListener('click', () => { if (made) import('./edit-told.js').then((m) => m.tellEdit(made.blob, made.name, 'Photo')); });
 $('save').addEventListener('click', () => {
   if (crop) go('adjust');
   if (doc.clip.fill === 'clear' && (doc.mask || pics.get(doc.pic).clear) && !doc.grid) $('kind').value = 'image/png';
