@@ -132,7 +132,7 @@ export function putCta(ed, what, where, own = '') {
   const total = totalOf(ed.clips);
   const long = Math.min(2.6, total);
   const start = where === 'gitna' ? Math.max(0, total / 2 - long / 2) : where === 'simula' ? Math.min(3, Math.max(0, total - long)) : Math.max(0, total - long);
-  ed.put({ texts: [...ed.texts.filter((t) => t.by !== 'cta'), { text: own.trim().slice(0, 80) || text, kind: own.trim() ? 'big' : kind, start, end: start + long, x: 50, y: own.trim() || ['big', 'kinetic'].includes(kind) ? 26 : kind === 'subscribe' ? 62 : 40, size: 9, color: '#ffffff', by: 'cta' }] });
+  ed.put({ texts: [...ed.texts.filter((t) => t.by !== 'cta'), { text: own.trim().slice(0, 80) || text, kind: own.trim() ? 'big' : kind, start, end: start + long, x: 50, y: own.trim() || ['big', 'kinetic'].includes(kind) ? 14 : kind === 'subscribe' ? 62 : 40, size: 8, color: '#ffffff', by: 'cta' }] });
   return `Nilagay sa ${where}: ${(own.trim() || text).split('\n')[0]}`;
 }
 // The name of the one who talks and the subject, at the beginning.

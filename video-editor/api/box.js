@@ -176,7 +176,7 @@ async function queue(topic, graph) {
 async function strongerVideo(topic, { english = false, post = false } = {}) {
   if ((await jobs()).filter(waiting).length >= MAX_WAITING) throw new Problem('Puno pa ang pila ng 24/7. Subukan mamaya.');
   const pilot = await loadPilot(); // in English the cloud has a narrator; its Tagalog voices need the key on the device of the owner
-  return queue(topic, graphOf({ ...pilot, ...(english && { to: 'en', voice: pilot.voice || 'troy' }), seconds: '30', style: pilot.style || 'komiks', posts: post ? { youtube: true } : {}, privacy: 'public' }, topic, { toon: { angle: 'sinematik', light: 'dilim', thrill: 'thrill' }, end: [['opening'], ['cta', { what: 'subscribe' }]] }));
+  return queue(topic, graphOf({ ...pilot, ...(english && { to: 'en', voice: pilot.voice || 'troy' }), seconds: '30', style: pilot.style || 'komiks', posts: post ? { youtube: true } : {}, privacy: 'public' }, topic, { toon: { angle: 'sinematik', light: 'dilim', thrill: 'thrill' }, end: [['opening'], ['jolt'], ['cta', { what: 'subscribe' }], ['loop']] }));
 }
 const MOST_TOPICS = 5;
 // Where a finished video is: sent from a page, or made by the worker.

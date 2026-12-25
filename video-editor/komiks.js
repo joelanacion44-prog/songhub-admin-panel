@@ -146,12 +146,12 @@ const shape = (ctx, draw, color, width = 9) => { ctx.beginPath(); draw(); if (co
 const oval = (ctx, x, y, rx, ry, color, width = 9, turn = 0) => shape(ctx, () => ctx.ellipse(x, y, rx, ry, turn, 0, 7), color, width);
 
 const FEEL = { cheer: 'happy', sad: 'sad', surprised: 'shock', think: 'doubt', together: 'happy' };
-export function feelingOf({ act, say = '' }) {
+export function feelingOf({ act, say = '', tense = '' }) {
   if (/\b(galit|nagalit|inis|bwisit|angry|mad)\b/i.test(say)) return 'angry';
   if (/\b(umiyak|iyak|natalo|naubos|nawala|hiya|malungkot|namatay|cry|lost)\b/i.test(say)) return 'sad';
   if (/\b(nanalo|panalo|masaya|yumaman|salamat|happy|won)\b/i.test(say)) return 'happy';
   if (/\b(nagulat|gulat|biglang|bigla|milyon|suddenly|million)\b/i.test(say)) return 'shock';
-  return FEEL[act] || 'plain';
+  return FEEL[act] || tense || 'plain'; // in a story with thrill nobody looks bored
 }
 const HATS = ['#c8232c', '#2f6fd6', '#e08a1e', '#6b3fa8'];
 function headOf(ctx, person, feel, t, talks, seed) { // around 0,0; the head is about 200 wide

@@ -56,17 +56,17 @@ export const heardFirst = (kind) => [...(HEARD[kind] || HEARD.rush), ['Tibok ng 
 // Where the eyes stand, and how much taller than the frame the picture is drawn, so that there is room for the words above.
 export const SEEN = { komiks: { eye: { x: 0.5, y: 0.47 }, more: 1.2 }, bloke: { eye: { x: 0.61, y: 0.46 }, more: 1.42 }, piksel: { eye: { x: 0.61, y: 0.46 }, more: 1.42 } };
 // The same person in the same place as in the first scene, drawn close and frightened. Taller than the frame and cut below, so that the head stands under the words.
-async function drawnBase(scene, { style, who, count, story }) {
-  const plan = planScene({ ...scene, draw: { ...(scene.draw || {}), act: 'surprised' } }, 0, count, story, who, style); Object.assign(plan, { act: 'surprised', say: 'bigla', angle: style === 'komiks' ? '' : 'mukha', items: [], n: 1 }); if (plan.who?.kind === 'nobody') return null; plan.shots = new Proxy({}, { get: () => [{ kind: 'face', n: 1, from: 0, to: style === 'komiks' ? 1.3 : 40 }], set: () => true });
-  await readyScene(plan); const c = document.createElement('canvas'); const x = c.getContext('2d'); const { eye, more } = SEEN[style]; return { eye, at: (w, h, t) => { const tall = Math.round(h * more); if (c.width !== w || c.height !== tall) { c.width = w; c.height = tall; } drawToon(x, w, tall, 0.5 + t, 4, plan); return { image: c, tall }; } };
+export async function drawnBase(scene, { style, who, count, story }, view = 'face') {
+  const plan = planScene({ ...scene, draw: { ...(scene.draw || {}), act: 'surprised' } }, 0, count, story, who, style); Object.assign(plan, { act: 'surprised', say: 'bigla', angle: style === 'komiks' || view !== 'face' ? '' : 'mukha', items: [], n: 1 }); if (plan.who?.kind === 'nobody') return null; plan.shots = new Proxy({}, { get: () => [{ kind: view, n: view === 'face' ? 1 : 0, from: 0, to: style === 'komiks' ? 1.3 : 40 }], set: () => true });
+  await readyScene(plan); const c = document.createElement('canvas'); const x = c.getContext('2d'); const { eye, more } = view === 'face' ? SEEN[style] : { eye: { x: 0.5, y: 0.45 }, more: 1 }; return { eye, at: (w, h, t) => { const tall = Math.round(h * more); if (c.width !== w || c.height !== tall) { c.width = w; c.height = tall; } drawToon(x, w, tall, 0.5 + t, 4, plan); return { image: c, tall }; } };
 }
 // A moment of a film, moving, or a photo. at: from which second; without it a little after the middle.
-async function filmBase(src, at) {
+export async function filmBase(src, at) {
   const mb = await import('./vendor/mediabunny.js'); const blob = src; let image; // a file, also one of another window
   if (blob.type.startsWith('image/')) image = await createImageBitmap(blob); else { const input = new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(blob) }); const track = await input.getPrimaryVideoTrack(); if (!track) return null; const long = await track.computeDuration(); const from = Math.max(0, Math.min(long - LONG, at ?? long * 0.5)); const wide = await track.getDisplayWidth(); const list = []; for await (const f of new mb.CanvasSink(track, { width: Math.min(720, wide), poolSize: 0 }).canvases(from, from + LONG)) if (!list.length || f.timestamp - list.at(-1).t > 0.06) list.push({ t: f.timestamp, image: f.canvas }); if (!list.length) { const f = await new mb.CanvasSink(track, { poolSize: 0 }).getCanvas(from); if (f) list.push({ t: from, image: f.canvas }); } if (!list.length) return null; const zero = list[0].t; return { eye: { x: 0.5, y: 0.44 }, at: (w, h, t) => ({ image: (list.findLast((f) => f.t - zero <= t + 0.001) || list[0]).image, tall: 0 }) }; }
   return image ? { eye: { x: 0.5, y: 0.44 }, at: () => ({ image, tall: 0 }) } : null;
 }
-const DRAWN = ['komiks', 'bloke', 'piksel']; // the styles that have a view of the face; the others give a still from the finished scene
+export const DRAWN = ['komiks', 'bloke', 'piksel']; // the styles that have a view of the face; the others give a still from the finished scene
 // Makes the shot. from: { scene, style, who, count, story } for a drawing, or { film } for anything else. Returns the MP4, or null.
 export async function filmFirst(from, { shape, kind, onFrame = () => {}, stopped = () => false }) {
   const base = from.scene && DRAWN.includes(from.style) ? await drawnBase(from.scene, from) : from.film ? await filmBase(from.film, from.at) : null; if (!base) return null; const cut = document.createElement('canvas'); const c = cut.getContext('2d'); setLens(null);

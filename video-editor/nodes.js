@@ -23,7 +23,7 @@ import { orderFor, TTS_CHOICES } from './tts-voices.js';
 import { bufferOf, speakTagalog } from './gemini.js';
 import { DRAMAS } from './content.js';
 import { angleOf, bendOf, lightOver } from './camera.js';
-import { lensOf, thrillSounds } from './thrill.js';
+import { isDark, lensOf, thrillSounds } from './thrill.js';
 import { soundOf } from './plan.js';
 import { joinFilms, joinSrt, keepPart, lengthsOf, nameOf as filmName, onlyFilm, partOf } from './long-film.js';
 import { addFiles, filmFrom, isPicture, keyOf, MOST, shareMedia, sheetFor, thumbOf } from './idea-media.js';
@@ -1569,11 +1569,11 @@ async function makeScenes(node, signal) {
   if (made && show && !made.out.some(Boolean)) throw new Error(`${made.why || 'Walang nagawang AI larawan.'} Piliin muna ang "Tunay na tao (totoong video)" sa Animation.`); // drawings are not what was chosen
   if (made) made.out.forEach((video, i) => { if (video) mine[i] = video; });
   if (made && show) scenes.forEach((_, i) => { mine[i] ||= mine[i - 1] || mine.find(Boolean); }); // the picture before it, never a drawing among people
-  const story = scenes.map((s) => s.picture).join(' ');
+  const story = scenes.map((s) => s.picture).join(' '); const afraid = darkStory(scenes, script);
   const clips = [];
   for (const [i, scene] of scenes.entries()) {
     lens(i);
-    const plan = mine[i] ? null : planScene(scene, i, scenes.length, story, node.values.who, drama ? drama.draw : node.values.style === 'larawan' ? '' : node.values.style); if (plan) plan.angle = angleAt(i); if (plan && power === 1 && plan.act === 'cheer') plan.act = 'surprised';
+    const plan = mine[i] ? null : planScene(scene, i, scenes.length, story, node.values.who, drama ? drama.draw : node.values.style === 'larawan' ? '' : node.values.style); if (plan) plan.angle = angleAt(i); if (plan && power === 1 && afraid) { if (plan.act === 'cheer') plan.act = 'surprised'; plan.tense = 'shock'; }
     const video = mine[i] || await makeToon(plan, node.values.shape, secondsFor(scene, 26), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
     if (!video) throw new Error('Itinigil.');
     clips.push({ ...scene, video });
@@ -1835,7 +1835,7 @@ async function quickEdit(node, bench) {
   } catch (error) { return mark(node.id, 'skip', error.message); } // the video is short enough, or a voice over is on it
 }
 // The nodes that give a video its style, on the editor that is out of sight.
-const STYLED = ['smart', 'styleedit', 'podcast', 'vlog', 'director', 'best', 'camera', 'calm', 'opening', 'cta'];
+const STYLED = ['smart', 'styleedit', 'podcast', 'vlog', 'director', 'best', 'camera', 'calm', 'jolt', 'loop', 'series', 'opening', 'cta'];
 async function styleWork(node, bench, signal) {
   const { ed } = bench;
   const { values } = node;
@@ -1858,6 +1858,11 @@ async function styleWork(node, bench, signal) {
       did.push(...await applyEdit(ed, 'podcast', { strength: values.strength, tell, signal }), putNames(ed, [values.host, values.topic]));
     }
     if (node.type === 'vlog') did.push(...await applyEdit(ed, 'vlog', { strength: values.strength, tell, signal }), putTitle(ed, values.title));
+    if (node.type === 'jolt') {
+      const made = await midJolts(node, ed, ancestors(graph, node.id).find((n) => n.type === 'toon'), { kind: values.kind, count: Number(values.count), at: Number(values.at) }, signal); signal.throwIfAborted(); if (!made.length) return mark(node.id, 'skip', 'Nilaktawan: kailangan ng video na 9 segundo pataas'); const { JOLTS } = await import('./jolt.js'); did.push(made.map((o) => `${JOLTS[o.jolt]} sa ${o.start.toFixed(1)} segundo`).join(', '));
+    }
+    if (node.type === 'loop') { const { loopEnd } = await import('./jolt.js'); if (!loopEnd(ed, totalOf(ed.clips))) return mark(node.id, 'skip', 'Nilaktawan: masyadong maikli ang video'); did.push('ang dulo ay bumabalik sa simula'); }
+    if (node.type === 'series') { const { putSeries } = await import('./jolt.js'); const label = putSeries(ed, values, totalOf(ed.clips)); did.push([label, values.next.trim() && `sa dulo: ${values.next.trim()}`].filter(Boolean).join(', ') || 'walang inilagay'); }
     if (node.type === 'camera') {
       const { movesFor, MOVES } = await import('./camera.js'); const f = Number(values.strength) / 100; let n = 0;
       ed.setClips(ed.clips.map((c, i) => { const long = clipLength(c); if (long < 0.5) return c; const keys = movesFor(values.move, c, long, f, i, Number(values.every)); if (!keys.length) return c; n += Math.max(1, Math.round(long / Number(values.every))); return { ...c, keys }; }), 0); did.push(`${MOVES[values.move]}, ${n} kuha`);
@@ -2090,6 +2095,14 @@ async function firstShot(node, ed, toon, want, words, signal) {
   let moment; let film = scene?.video; if (!film) { const { strikingOf } = await import('./hook-start.js'); const { src, kind: sort, in: from, speed } = strikingOf({ clips: ed.clips, sounds: ed.sounds, texts: ed.texts })?.clip || ed.clips[0]; film = ed.sources.get(src)?.file; if (sort !== 'image') moment = from + 0.4 * speed; }
   const real = !toon || toon.values.show || mediaOf(toon).list.length; const blob = await filmFirst({ film, at: moment, ...(!real && scene && { scene, style: toon.values.style, who: toon.values.who, count: made.length, story: made.map((s) => s.picture).join(' ') }) }, { shape: ed.canvas.height > ed.canvas.width ? '9:16' : ed.canvas.width > ed.canvas.height ? '16:9' : '1:1', kind, onFrame: (picture, part) => showWork(node.id, `Ginagawa ang unang segundo, ${Math.round(part * 100)}%`, picture, part), stopped: () => signal.aborted }); signal.throwIfAborted(); if (!blob) return ''; await putFirst(ed, blob, kind); return kind;
 }
+const darkStory = (scenes, script) => isDark(scenes.map((s) => s.say).join(' '), script?.values.content || '');
+// The second hook in the middle. toon: the node that made the scenes, or nothing for a video of one's own.
+async function midJolts(node, ed, toon, { kind = '', count = 2, at = 4.2 }, signal) {
+  const total = totalOf(ed.clips); if (piece || total < 9) return []; const { putJolts, spotsFor } = await import('./jolt.js'); const made = toon && results[toon.id]?.clips; const real = !toon || toon.values.show || mediaOf(toon).list.length; const spots = spotsFor(total, total < 14 ? 1 : count, ed.captions.flat(), at); const W = ed.canvas.width; const H = ed.canvas.height;
+  return putJolts(ed, { spots, kind, seed: made ? [...(made[0].say || '')].length : Math.round(total), shape: H > W ? '9:16' : W > H ? '16:9' : '1:1', stopped: () => signal.aborted, tell: (say) => showWork(node.id, say, null, 0.6), from: (t) => {
+    let k = ed.clips.findIndex((c, i) => t < startOf(ed.clips, i) + clipLength(c)); if (k < 0) k = 0; const c = ed.clips[k]; const scene = !real && made && made[Math.min(made.length - 1, Math.floor((t / total) * made.length))]; return { ...(scene && { scene, style: toon.values.style, who: toon.values.who, count: made.length, story: made.map((s) => s.picture).join(' ') }), film: ed.sources.get(c.src)?.file, at: c.kind === 'image' ? undefined : c.in + (t - startOf(ed.clips, k)) * c.speed };
+  } });
+}
 async function addThrill(ed, source, node, signal) {
   const starts = ed.clips.map((_, i) => startOf(ed.clips, i)); const total = totalOf(ed.clips);
   const list = piece || ed.sounds.some((s) => s.by === 'thrill') ? [] : thrillSounds(starts, total).flatMap((s, i) => { const made = soundOf(s.kind, i, s.start, s.volume, ed.newId); return made ? [{ ...made, by: 'thrill' }] : []; });
@@ -2097,6 +2110,7 @@ async function addThrill(ed, source, node, signal) {
   const script = ancestors(graph, source.id).find((n) => n.type === 'script'); const hook = !piece?.n && !ed.texts.some((t) => t.by === 'hook') && script && (results[script.id]?.whole || results[script.id])?.hook;
   // A node for the hook further on makes the shot itself.
   let shot = ''; if (source.values.first && !graph.nodes.some((n) => n.type === 'opening' && ancestors(graph, n.id).includes(source))) try { shot = await firstShot(node, ed, source, source.values.first, hook || '', signal); } catch (error) { if (signal.aborted) throw error; console.warn(error); }
+  if (source.values.jolt && darkStory(results[source.id]?.clips || [], ancestors(graph, source.id).find((n) => n.type === 'script')) && !ed.overlays.some((o) => o.by === 'jolt') && !graph.nodes.some((n) => n.type === 'jolt' && ancestors(graph, n.id).includes(source))) try { await midJolts(node, ed, source, {}, signal); } catch (error) { if (signal.aborted) throw error; console.warn(error); }
   if (shot) for (const t of ed.texts) if (t.by === 'hook') Object.assign(t, { y: 16, end: Math.min(t.end, 1.45) });
   if (hook) ed.put({ texts: [...ed.texts, { text: hook.toUpperCase(), kind: 'kinetic', start: 0, end: Math.min(shot ? 1.45 : 2.6, total), x: 50, y: shot ? 16 : 24, size: 12, color: '#ffe04a', by: 'hook' }] });
   ed.commit();
@@ -2176,7 +2190,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         }
         if (node.type === 'effects' && made && powerOf(source) === 1) { await addThrill(bench.ed, source, node, signal); await bench.saved(); } // the effects of the AI may have taken their place
         const note = bench.simple() && ['effects', 'post', 'thumb'].includes(node.type) ? 'Simple muna dahil ubos ang libreng AI' : '';
-        if (node.type === 'export') { if (!piece && graph.nodes.some((n) => n.type === 'finish' && ancestors(graph, n.id).includes(node))) { await bench.saved(); projects.set(node.id, { saved: await store.snapshot(), silent }); } return keep(node.id, { ...out, ...(looked && { looked }) }); }
+        if (node.type === 'export') { for (const s of piece ? [] : ancestors(graph, node.id)) if (s.type === 'series' && s.values.up && Number(s.values.n) > 0) { s.values.n = String(Number(s.values.n) + 1); saveGraph(); } if (!piece && graph.nodes.some((n) => n.type === 'finish' && ancestors(graph, n.id).includes(node))) { await bench.saved(); projects.set(node.id, { saved: await store.snapshot(), silent }); } return keep(node.id, { ...out, ...(looked && { looked }) }); }
         if (node.type === 'thumb') return keep(node.id, out.blob ? { picture: out.blob, ...(out.choices?.length && { choices: [out.blob, ...out.choices] }), note: out.note } : { picture: out, note });
         if (node.type === 'post') return keep(node.id, { post: out, note });
         if (node.type === 'captions' && bench.silent()) { silent = true; return mark(node.id, 'done', 'Walang nagsasalita, kaya walang captions'); }

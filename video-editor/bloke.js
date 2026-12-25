@@ -88,7 +88,7 @@ function build(plan) {
   const runs = /\b(tak(bo|as)\w*|tumakbo|tumatakbo|nagtakbuhan|kumalat|sumugod|hinabol|habulan|run\w*|scatter\w*|charge\w*|chase\w*|outrun)\b/i.test(say);
   const many = plan.host ? 0 : MANY.test(say) ? 9 : herd.length ? 0 : army ? 5 : CROWDED.has(plan.at) && !other ? 5 : 0;
   for (let i = 0; i < many; i++) {
-    const p = extra(i + (seed % 5), feel === 'plain' || feel === 'doubt' ? (i % 3 ? 'plain' : 'happy') : feel);
+    const p = extra(i + (seed % 5), plan.tense ? 'shock' : feel === 'plain' || feel === 'doubt' ? (i % 3 ? 'plain' : 'happy') : feel);
     const row = Math.floor(i / 5);
     p.position.set((i % 5 - 2) * 1.95 + (chance(i + seed) - 0.5) * 0.7 + row * 0.7, 0, -2.9 - row * 1.7 - chance(i * 3) * 1.1);
     if (plan.at === 'school') p.position.z -= 0.2;
