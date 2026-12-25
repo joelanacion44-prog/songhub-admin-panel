@@ -65,7 +65,7 @@ const PARTS = {
   search: (r) => r('insightTrafficSourceDetail', ['views', 'estimatedMinutesWatched'], { sort: '-views', maxResults: 25, filters: 'insightTrafficSourceType==YT_SEARCH' }),
   device: (r) => r('deviceType', ['views', 'estimatedMinutesWatched'], { sort: '-views' }),
   system: (r) => r('operatingSystem', ['views', 'estimatedMinutesWatched'], { sort: '-views' }),
-  subbed: async (r) => (await Promise.all(['SUBSCRIBED', 'UNSUBSCRIBED'].map(async (id) => (await r('', ['views', 'estimatedMinutesWatched'], { filters: `subscribedStatus==${id}` })).map((row) => ({ subscribedStatus: id, ...row }))))).flat().sort((a, b) => b.views - a.views), // asked as a filter: as a list YouTube refuses it for some channels
+  subbed: async (r) => { const plain = await r('subscribedStatus', ['views']).catch(() => null); if (plain?.length) return plain.sort((a, b) => b.views - a.views); return (await Promise.all(['SUBSCRIBED', 'UNSUBSCRIBED'].map(async (id) => (await r('', ['views', 'estimatedMinutesWatched'], { filters: `subscribedStatus==${id}` })).map((row) => ({ subscribedStatus: id, ...row }))))).flat().sort((a, b) => b.views - a.views); }, // YouTube refuses one or the other way of asking for some channels
   people: (r) => r('ageGroup,gender', ['viewerPercentage']),
   shared: (r) => r('sharingService', ['shares'], { sort: '-shares', maxResults: 15 }),
 };

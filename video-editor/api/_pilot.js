@@ -42,8 +42,9 @@ export const savePilot = (pilot) => put(FILE, JSON.stringify(pilot), { access: '
 // The worker looks once an hour, so half an hour is given away; otherwise every day would start an hour later.
 export const isDue = (pilot, now = Date.now()) => pilot.on && now - pilot.last > (24 / pilot.perDay - 0.5) * HOUR;
 
-export function graphOf(pilot, topic) {
-  const steps = [['idea', { topic }], ['script', { to: pilot.to, seconds: pilot.seconds }], ...(pilot.voice && pilot.to === 'en' ? [['voice', { who: pilot.voice }]] : []), ['toon', { shape: pilot.shape, style: pilot.style, who: pilot.who }], ['effects'], ...(pilot.music === 'none' ? [] : [['music', { track: pilot.music }]]), ...(pilot.name ? [['brand', { name: pilot.name }]] : [])];
+// more: what a stronger version of a weak video gets on top: { toon, end } with values for the pictures and steps before the end.
+export function graphOf(pilot, topic, more = {}) {
+  const steps = [['idea', { topic }], ['script', { to: pilot.to, seconds: pilot.seconds }], ...(pilot.voice && pilot.to === 'en' ? [['voice', { who: pilot.voice }]] : []), ['toon', { shape: pilot.shape, style: pilot.style, who: pilot.who, ...more.toon }], ['effects'], ...(more.end || []), ...(pilot.music === 'none' ? [] : [['music', { track: pilot.music }]]), ...(pilot.name ? [['brand', { name: pilot.name }]] : [])];
   const last = steps.length;
   const posts = Object.keys(pilot.posts);
   const team = posts.length ? [['check'], ['posting', { when: 'now' }]] : [];
