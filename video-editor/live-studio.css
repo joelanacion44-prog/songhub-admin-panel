@@ -40,3 +40,5 @@
 @media (min-width:1080px) { #cover:not([hidden]) { grid-template-columns:minmax(220px,.8fr) minmax(0,1.2fr); max-width:none; align-items:start; } .cover-left { position:sticky; top:0; } .cover-see { max-height:44vh; } } @media (max-width:859px) { .cover-see { max-height:46vh; } }
 @media (min-width:860px) and (pointer:fine) { .live #tabs button { min-height:34px; gap:1px; font-size:12px; line-height:1.05; } .live #tabs button::before { width:18px; height:18px; } }
 .live #cover .ideas { flex-wrap:wrap; margin:12px 0; overflow:visible; }
+
+.feel { width:min(420px,calc(100vw - 20px)); max-height:94dvh; overflow-y:auto; } .feel canvas { display:block; max-width:100%; max-height:46vh; margin:10px auto; border-radius:14px; background:#000; } .feel canvas.gone { filter:brightness(.12) blur(8px); } .feel-ask { display:grid; gap:10px; margin-bottom:12px; } .feel-row { display:grid; grid-template-columns:1fr auto auto; gap:8px; align-items:center; font-size:15px; } .live .feel-row button[aria-pressed=true] { background:#3fd0ff; color:#071126; } .feel-out { margin:0; font-weight:700; } .feel-out:empty { display:none; }

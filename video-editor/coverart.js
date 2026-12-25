@@ -84,6 +84,12 @@ const square = !wide && H / W < 1.5;
 }
 export const shapeOfSize = (w, h) => Object.entries(COVER_SIZES).sort((a, b) => abs(a[1][0] / a[1][1] - w / h) - abs(b[1][0] / b[1][1] - w / h))[0][0];
 
+// The person of a drawn or 3D style, cut out. cast: the words that decide how the person looks, the same as in the video.
+export async function faceOf(draw, style, cast = '', actor = '') {
+  const [{ planScene, readyScene }, { komiksFace }, { blokeFace }] = await Promise.all([import('./toon.js'), import('./komiks.js'), import('./bloke.js')]);
+  const plan = planScene({ say: '', picture: '', draw: { ...draw, act: ['surprised', 'sad', 'cheer'].includes(draw?.act) ? draw.act : 'surprised', weather: 'clear' } }, 1, 9, cast, actor || '', style); await readyScene(plan);
+  return style === 'komiks' ? komiksFace(plan) : blokeFace(plan);
+}
 // A whole thumbnail for a video, for the nodes, the editor and the bots. how: 'design' or 'picture'. scenes: of a drawn video, else empty.
 // askAi(values) -> the answer of the server, or throws an error with status; onSay tells what is going on. Returns { blob, note }.
 export async function makeCover({ topic = '', said = '', wish = '', how = 'design', frame: shot = null, people = false, setting = {}, to = 'tl', size, scenes = [], spare = '', askAi, onSay = () => {}, signal, password, layout = '', more = false }) {
@@ -124,9 +130,7 @@ export async function makeCover({ topic = '', said = '', wish = '', how = 'desig
   }
   // The character of the video itself, cut out and large: the same one that people see when they press play.
   if (own3d && layout !== 'scene' && how !== 'picture') try {
-    const [{ planScene, readyScene }, { komiksFace }, { blokeFace }] = await Promise.all([import('./toon.js'), import('./komiks.js'), import('./bloke.js')]);
-    const plan = planScene({ say: '', picture: '', draw: { ...idea.draw, act: ['surprised', 'sad', 'cheer'].includes(idea.draw?.act) ? idea.draw.act : 'surprised', weather: 'clear' } }, 1, 9, cast || topic, setting.actor || '', setting.style); await readyScene(plan);
-    face = setting.style === 'komiks' ? komiksFace(plan) : await blokeFace(plan); if (face) { picture = null; things = []; }
+    face = await faceOf(idea.draw, setting.style, cast || topic, setting.actor); if (face) { picture = null; things = []; }
   } catch (error) { console.warn('No face of its own', error); }
   onSay('Idinidisenyo ang thumbnail');
   const story = scenes.map((s) => `${s.say} ${s.picture || ''}`).join(' ') || said; const draw = (words, plus = {}) => drawCover({ ...idea, text: words }, shape, { picture, people, things: how === 'picture' ? [] : things, story, face, cast, layout: layout === 'scene' ? '' : layout, ...plus });

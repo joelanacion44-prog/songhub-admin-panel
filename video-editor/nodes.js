@@ -1860,9 +1860,9 @@ async function styleWork(node, bench, signal) {
       const { bestParts, keepOnly } = await import('./best-parts.js');
       const before = ed.player.duration;
       if (before <= Number(values.seconds) + 1) return mark(node.id, 'skip', `Nilaktawan: ${Math.round(before)} segundo lang ang video`);
-      if (ed.voice) return mark(node.id, 'skip', 'Nilaktawan: may voice over ang video');
+      if (ed.voice || ed.captions.length > 5) { const { shorten } = await import('./shorten.js'); const got = await shorten(ed, Number(values.seconds), { ask: (path, v, s) => patient(node, signal, () => askApi(path, v, s)), bare, tell, signal }); did.push(`${got.lines || ''} linya ang natira`.trim()); } else {
       const { keep: parts } = await bestParts(ed, Number(values.seconds), { bare, signal, tell });
-      ed.setClips(keepOnly(ed.clips, parts, ed.newId), 0);
+      ed.setClips(keepOnly(ed.clips, parts, ed.newId), 0); }
       did.push(`${Math.round(before)}s, naging ${Math.round(ed.player.duration)}s`);
     }
     if (node.type === 'director') {

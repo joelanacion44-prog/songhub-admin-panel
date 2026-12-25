@@ -3674,6 +3674,13 @@ window.studio = {
     commit();
   },
   voiceEffect: setVoiceEffect, clipVoice, voiceOf,
+  // Whatever work() changes is one step of undo, not many.
+  async together(work) {
+    if (stepTimer) commit();
+    const was = latest;
+    try { return await work(); } finally { commit(); const at = history.indexOf(was); if (at >= 0) history.splice(at + 1); showHistory(); }
+  },
+  voiceBack(old) { if (voice?.buffer !== old?.buffer) showVoice(old || null); }, // the voice of a moment before
   moveVoice(start) { $('voiceStart').value = start.toFixed(2); $('voiceStart').dispatchEvent(new Event('change')); },
   removeVoice: () => $('removeVoice').click(),
   set(values) { // settings of the page, by the id of their field

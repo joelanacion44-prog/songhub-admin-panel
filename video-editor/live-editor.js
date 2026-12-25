@@ -1365,8 +1365,8 @@ const media = createMedia({
 // Everything as it is now; the function that is given brings it back.
 function snapshot() {
   const [parts, look] = [partsNow(), ed.looksNow()];
-  const made = ed.music;
-  return () => { ed.player.pause(); if (ed.music && ed.music !== made) ed.removeMusic(); ed.put(parts); ed.player.setClips(parts.clips, 0); ed.looksBack(look); forget(); };
+  const made = ed.music; const spoke = ed.voice && { ...ed.voice };
+  return () => { ed.voiceBack(spoke); ed.player.pause(); if (ed.music && ed.music !== made) ed.removeMusic(); ed.put(parts); ed.player.setClips(parts.clips, 0); ed.looksBack(look); forget(); };
 }
 createRevise({
   editor: () => ed, ready: () => passwordReady(), work: busily, snapshot, tell: say, signal: () => running, refresh: () => { showLog(); renderTimeline(); },
@@ -1389,7 +1389,7 @@ async function askApi(path, body, signal) {
 }
 const seekTo = (time) => { follow = false; ed.player.pause(); ed.player.seek(Math.min(Math.max(0, time), ed.player.duration - 0.02)); };
 createViral({
-  editor: () => ed, work: withStop, tell: say, snapshot, signal: () => running, changed: redraw, seek: seekTo, ask: askApi, ready: () => passwordReady(), captions: () => transcribe(), cover: (idea) => cover.use(idea),
+  editor: () => ed, work: withStop, tell: say, snapshot, signal: () => running, changed: redraw, seek: seekTo, ask: askApi, ready: () => passwordReady(), captions: () => transcribe(), cover: (idea) => cover.use(idea), bare, picture: () => $('picture'),
   finish: async (signal) => { const { finishLive } = await import('./live-finish.js'); return finishLive(ed, { captions: () => ed.makeCaptions(), fresh() {}, saved: async () => {} }, { ask: askEyes, bare, styled: Boolean(ed.music || ed.sounds.length || ed.clips.some((c) => c.keys?.length)), cta: 'follow', tell: say, signal }); },
 });
 const cover = createCover({ editor: () => ed, work: withStop, tell: say, signal: () => running, ask: askApi, ready: () => passwordReady(), async add(file) { const { src } = await ed.openFile(file); const old = ed.clips.filter((c) => !c.cover); ed.setClips([{ id: ed.newId(), src, kind: 'image', in: 0, out: 0.2, speed: 1, volume: 1, fit: 'cover', cover: true }, ...old], 0); redraw(); } });

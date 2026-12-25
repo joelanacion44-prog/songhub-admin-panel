@@ -1,6 +1,6 @@
 // What the transcript can do besides cutting: search, correct a line, save as a file, numbers about the speech, and what the AI finds in it.
 import { setText, textOf, toSrt } from './captions.js';
-import { dropRange, totalOf } from './timeline.js';
+import { keepParts } from './shorten.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -114,12 +114,7 @@ export function createTranscript({ editor, clock, ask, work, fresh, picked, tell
       keep.addEventListener('click', () => {
         const ed = editor();
         if (!fresh()) return;
-        if (ed.voice) return void say('May voice over na, at mawawala ito sa tiyempo.', true);
-        const total = totalOf(ed.clips);
-        let clips = b.end < total - 0.1 ? dropRange(ed.clips, b.end, total, ed.newId) : ed.clips;
-        if (b.start > 0.1) clips = dropRange(clips, 0, b.start, ed.newId);
-        ed.setClips(clips, 0);
-        tell(`Natira ang ${totalOf(clips).toFixed(1)} segundo. Mababawi ito sa Undo.`);
+        keepParts(ed, [[b.start, b.end]]).then(({ after }) => tell(`Natira ang ${after.toFixed(1)} segundo. Mababawi ito sa Undo.`), (error) => say(error.message, true));
       });
       return make('div', { className: 'best' }, jump(b.start, `${b.title} (${Math.round(b.end - b.start)}s)`), make('small', { textContent: b.why }), keep);
     }));
