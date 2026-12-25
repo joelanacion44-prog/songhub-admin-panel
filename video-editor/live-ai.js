@@ -158,15 +158,16 @@ export function createSmart({ editor, clock, work, tell, snapshot, signal, bare,
   const ownBox = Object.assign(make('div', 'own-style'), { hidden: true });
   ownBox.append(...CUSTOM.map(([n, label, all]) => { const l = make('label', '', label); const s = make('select'); s.append(...all.map(([v, t]) => new Option(t, v))); s.value = own[n]; if (s.selectedIndex < 0) s.value = own[n] = CUSTOM.find(([x]) => x === n)[3]; s.dataset.own = n; s.addEventListener('change', () => { own[n] = s.value; saveCustom(own); }); l.append(s); return l; }));
   $('editStyles').after(ownBox);
-  const styles = { custom: { name: 'Custom', about: 'Ikaw ang pipili ng kamera, captions, kulay, musika at tunog' }, ...EDITS };
+  const styles = { auto: { name: 'Suriin muna, tapos i-edit', about: 'Titingnan ng AI kung nakakatawa, drama o iba pa, at doon ibabagay ang lahat' }, custom: { name: 'Custom', about: 'Ikaw ang pipili ng kamera, captions, kulay, musika at tunog' }, ...EDITS };
   let go = null;
   $('editStyles').append(...Object.entries(styles).map(([id, { name, about }]) => {
-    const run = () => {
+    const run = async () => {
       const ed = editor();
-      if (signal() || !ed) return;
+      if (signal() || !ed || (id === 'auto' && !await ready())) return;
       if (!parts.size) { tell('Pumili ng kahit isang bahagi.'); return; }
       work(`Style editing: ${name}`, async () => {
         const undo = snapshot();
+        if (id === 'auto') { const { lookAndEdit } = await import('./smart-look.js'); const { say } = await lookAndEdit(ed, { ask, bare, strength: $('editStrong').value, tell, signal: signal().signal }); keepWay(undo); ed.player.seek(0); changed(); tell(say); return; }
         const did = await applyEdit(ed, id === 'custom' ? customStyle(own) : id, { parts, strength: $('editStrong').value, tell, signal: signal().signal });
         keepWay(undo);
         for (const other of $('editStyles').children) other.setAttribute('aria-pressed', other === b);

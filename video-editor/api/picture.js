@@ -3,12 +3,14 @@ import { freePicture, hasCloudflare } from './_cloudflare.js';
 import { falKey, falPicture } from './_fal.js';
 import { connect, explain } from './_gateway.js';
 import { denied, fail } from './_shared.js';
+import { DRAMAS } from '../content.js';
 
 const STYLES = {
   photo: 'Realistic photograph, natural light, sharp detail.',
   film: 'Cinematic film still, dramatic light, shallow depth of field.',
   cartoon: 'Colorful 3D animated cartoon, soft light, friendly shapes.',
   anime: 'Hand-drawn anime illustration, detailed background.',
+  ...Object.fromEntries(Object.entries(DRAMAS).map(([id, d]) => [id, `${d.look} Everybody is an invented character, like nobody known, and fully dressed.`])),
   paint: 'Watercolor storybook illustration on textured paper.',
 };
 

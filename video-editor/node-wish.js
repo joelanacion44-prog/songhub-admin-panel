@@ -1,4 +1,5 @@
 // "Utusan ang AI" of the nodes: one sentence becomes a whole line of nodes. It is read here, without a request to an AI, so it is done at once and costs nothing.
+import { LENGTHS } from './content.js';
 import { chain, ORDER, TYPES } from './graph.js';
 
 const plain = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[“”"]/g, '').replace(/\s+/g, ' ').trim();
@@ -6,7 +7,8 @@ const near = (n, list) => list.reduce((best, x) => (Math.abs(x - n) < Math.abs(b
 const first = (text, list) => list.find(([words]) => words.test(text))?.[1] || '';
 
 const NO = /\b(?:walang|wala ng|huwag(?: mo)? (?:ng )?(?:lagyan|maglagay|mag)?(?: ng| ang)?|wag (?:ng )?(?:lagyan|maglagay)?(?: ng)?|alisin ang|no)\s*(musika|music|captions?|subtitles?|sound ?effects?|tunog|sfx|thumbnail|title|boses|narrator)\b/g;
-const SCENES = [[/pi[kx]se?l|minecraft|kubiko/, 'piksel'], [/bloke|lego|roblox/, 'bloke'], [/komiks|comic/, 'komiks'], [/stick ?man/, 'stick'], [/2\.5d|cine(?:matic)?/, 'cine'], [/ai (?:na )?(?:larawan|picture|image)|realistic/, 'larawan'], [/craft|papel/, 'craft'], [/3d|animation|cartoon/, 'piksel']];
+const SCENES = [[/korean|k-?drama/, 'kdrama'], [/chinese|c-?drama/, 'cdrama'], [/animal drama|drama ng (?:mga )?hayop/, 'animal'], [/hyper-?realistic|makatotohanan/, 'hyper'], [/pi[kx]se?l|minecraft|kubiko/, 'piksel'], [/bloke|lego|roblox/, 'bloke'], [/komiks|comic/, 'komiks'], [/stick ?man/, 'stick'], [/2\.5d|cine(?:matic)?/, 'cine'], [/ai (?:na )?(?:larawan|picture|image)|realistic/, 'larawan'], [/craft|papel/, 'craft'], [/3d|animation|cartoon/, 'piksel']];
+const KIND_WORDS = [[/drama/, 'aidrama'], [/pelikula|movie/, 'movie'], [/nakakatawa|comedy|funny|katatawanan/, 'comedy'], [/love story|romance|pag-ibig/, 'romance'], [/horror|nakakatakot|katatakutan/, 'horror'], [/misteryo|mystery/, 'mystery'], [/aksiyon|action/, 'action'], [/pantasya|fantasy/, 'fantasy'], [/pambata|para sa bata/, 'kids'], [/alamat/, 'legend'], [/kasaysayan|history/, 'history'], [/dokumentaryo|documentary/, 'docu'], [/motivation/, 'motivation']];
 const TUNES = [[/masaya(?:ng)? (?:na )?(?:musika|tugtog)|happy/, 'masaya'], [/suspense|nakakatakot|horror/, 'suspense'], [/malungkot|sad/, 'malungkot'], [/epic/, 'epic'], [/hip ?-?hop/, 'hiphop'], [/chill|lofi/, 'chill'], [/sayaw|dance/, 'sayaw'], [/relax/, 'relax'], [/nakakatawa|funny|katatawanan/, 'nakakatawa']];
 const JOKES = [[/meme/, 'meme'], [/nakakatawa|funny|katatawanan|comedy|patawa/, 'nakakatawa'], [/suspense|nakakatakot|horror/, 'suspense'], [/pang-?laro|gaming/, 'laro']];
 const APPS = [[/facebook|\bfb\b/, 'facebook'], [/youtube|\byt\b/, 'youtube'], [/tik ?tok/, 'tiktok'], [/instagram|\big\b|reels?\b/, 'instagram']];
@@ -21,8 +23,8 @@ export function graphFrom(wish) {
   const text = whole.replace(NO, ' ');
   const asks = (re) => re.test(text);
   const own = asks(/\b(?:video|clips?|litrato|larawan|pictures?|photos?|footage|kuha)(?:ng)? (?:ko|namin|mula sa (?:device|gallery|phone))\b|\bi-?edit\b|\bmga (?:litrato|larawan) ko\b|(?:sarili|sariling|aking) (?:kong )?(?:video|litrato|kuha)|na-?upload/);
-  const minutes = text.match(/(\d+) ?(?:minuto|minutes?|min)\b/); const said = text.match(/(\d+) ?-?(?:segundo(?:ng)?|seconds?|sec|s)\b/);
-  const seconds = said ? Number(said[1]) : minutes ? Number(minutes[1]) * 60 : 0;
+  const hours = text.match(/(\d+|isang) ?(?:oras|hours?|hrs?|h)\b/); const minutes = text.match(/(\d+) ?(?:minuto(?:ng)?|minutes?|mins?|m)\b/); const said = text.match(/(\d+) ?-?(?:segundo(?:ng)?|seconds?|sec|s)\b/);
+  const seconds = hours ? (Number(hours[1]) || 1) * 3600 : said ? Number(said[1]) : minutes ? Number(minutes[1]) * 60 : 0;
   const english = asks(/\b(?:english|ingles)\b/) && !asks(/isalin|translate/);
   const joke = off(/sound|tunog|sfx/) ? '' : first(text, JOKES) || (asks(/sound ?effects?|sfx|mga tunog/) ? 'nakakatawa' : '');
   const list = []; const add = (type, values = {}) => { if (!list.some(([t]) => t === type)) list.push([type, values]); };
@@ -30,6 +32,7 @@ export function graphFrom(wish) {
 
   if (own) {
     add('files');
+    if (asks(/\bsuri|analy[sz]e|ikaw na(?:ng)? bahala|bahala ka na/)) add('smart');
     if (asks(/patlang|dead ?air|auto ?-?cut|hiwa(?:in)?|tahimik/)) add('cut');
     if (asks(/podcast/)) add('podcast'); if (asks(/\bvlog/)) add('vlog');
     if (!off(/caption|subtitle/) && !asks(/\bmga (?:litrato|larawan) ko\b/)) add('captions');
@@ -43,7 +46,7 @@ export function graphFrom(wish) {
     if (!topic && asks(/uso|trend|viral/)) add('trend'); else add('idea', { topic });
     if (asks(/research|saliksik/)) add('research');
     const way = asks(/twist/) ? 'twist' : asks(/podcast|usapan/) ? 'podcast' : asks(/\bvlog/) ? 'vlog' : asks(/kuwento|kwento|story/) ? 'twist' : '';
-    add('script', { seconds: String(near(seconds || 30, [15, 30, 45, 60])), to: english ? 'en' : 'tl', way });
+    add('script', { seconds: String(near(seconds || 30, LENGTHS.map(([s]) => Number(s)))), to: english ? 'en' : 'tl', way, content: first(text, KIND_WORDS) });
     if (!off(/boses|narrator/)) {
       if (asks(/boses ko|sarili(?:ng)?(?: kong)? boses/)) add('voice', { who: 'ako' }); else {
         const woman = asks(/babae|\bgirl\b|female/); add('tts', { voice: woman ? 'kore' : 'alnilam', mood: asks(/malumanay|mahinahon|kalmado/) || woman ? '' : 'matigas', language: english ? 'en' : 'tl', ...(way === 'podcast' && { second: woman ? 'alnilam' : 'kore' }) });
@@ -51,12 +54,12 @@ export function graphFrom(wish) {
       }
     }
     const style = first(text, SCENES); add('toon', { style, shape: asks(/16:9|pahalang|pahaba/) ? '16:9' : asks(/1:1|parisukat/) ? '1:1' : '9:16' });
-    if (['piksel', 'bloke', 'komiks'].includes(style)) add('styleedit', { style });
+    if (['piksel', 'bloke', 'komiks', 'kdrama', 'cdrama', 'animal', 'hyper'].includes(style)) add('styleedit', { style });
   }
   if (asks(/slow ?-?mo(?:tion)?|mabagal na galaw/)) add('slowmo'); if (asks(/linaw|\bhd\b|malinaw/)) add('hdclear'); if (asks(/bakas|light ?trail|effect ng oras/)) add('timefx');
   if (asks(/pelikula|hollywood|cinematic na kulay|pagandahin ang kulay/)) add('colour'); if (asks(/transition|\beffects?\b/) && !joke) add('effects');
   if (joke) add('sfx', { mood: joke, much: asks(/marami|maraming/) ? '2' : '1' });
-  if (!off(/musika|music/) && (own || !list.some(([t]) => t === 'styleedit') || asks(/musika|music|tugtog/))) add('music', { track: first(text, TUNES) || 'ai' });
+  if (!off(/musika|music/) && !list.some(([t]) => t === 'smart') && (own || !list.some(([t]) => t === 'styleedit') || asks(/musika|music|tugtog/))) add('music', { track: first(text, TUNES) || 'ai' });
   if (asks(/3d (?:na )?(?:pamagat|title)/)) add('title3d'); if (asks(/visualizer|sabay sa tunog|sumasabay/)) add('soundfx');
   if (asks(/isalin|translate/)) add('translate', { to: asks(/(?:sa|to) (?:tagalog|filipino)/) ? 'tl' : 'en' });
   if (own && asks(/16:9|pahalang|9:16|patayo|1:1|parisukat/)) add('shape', { shape: asks(/16:9|pahalang/) ? '16:9' : asks(/1:1|parisukat/) ? '1:1' : '9:16' });
