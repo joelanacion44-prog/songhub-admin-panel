@@ -24,6 +24,18 @@ export function judge({ v, r, stay, usual, now }) {
   const subs = r && r.views >= 30 && r.subscribersGained !== undefined ? r.subscribersGained : null;
   return { level: few ? 'bagsak' : problems.length ? 'mahina' : r || age > 96 ? 'ayos' : 'hintay', problems, drop, kept: kept === null ? null : pct(kept), watched: enough ? Math.round(r.averageViewPercentage) : null, subs };
 }
+// Has a video stopped? recent: its views in the reports of the last five days, null when unknown; moved: what the live counter gained in two days, null when unknown.
+export const stopped = ({ v, recent, moved, now }) => now - Date.parse(v.at) >= 6 * 24 * HOUR && recent !== null && recent <= Math.max(5, v.views * 0.01) && (moved === null || moved <= Math.max(5, v.views * 0.01));
+const DAY = 24 * HOUR;
+// Is the whole channel standing still? points: what the site wrote down every hour, { t, subs, v }; recent: views of the last five days in the reports, null when unknown.
+// Each answer: { state: 'gumagalaw' | 'freeze' | 'nagbibilang', gained, days }.
+export function standing({ points, recent, now, live, subs }) {
+  const at = (days) => points.findLast((p) => p.t <= now - days * DAY + 2 * HOUR) || null; const sum = (p) => Object.values(p.v).reduce((n, x) => n + x, 0);
+  const old = at(2); let views = { state: 'nagbibilang', gained: null, days: 2 };
+  if (old) { const gained = Math.max(0, live - sum(old)); views = { state: gained <= 5 ? 'freeze' : 'gumagalaw', gained, days: 2 }; } else if (recent !== null) views = { state: recent <= 10 ? 'freeze' : 'gumagalaw', gained: recent, days: 5 };
+  const week = at(7) || at(3); const joined = week && subs !== null ? subs - week.subs : null;
+  return { views, subs: joined === null ? { state: 'nagbibilang', gained: null, days: 3 } : { state: joined <= 0 ? 'freeze' : 'gumagalaw', gained: joined, days: at(7) ? 7 : 3 } };
+}
 // What the next scripts have to do better. text: for the owner; order: for the writer, only numbers from the reports in it.
 export function lessonsOf(list) {
   const seen = list.filter((x) => x.kept !== null && x.kept !== undefined); const out = []; if (!seen.length) return out;
