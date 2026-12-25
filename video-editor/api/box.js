@@ -28,7 +28,7 @@ import { trends } from './_trend.js';
 import { makePrompt } from './_prompt.js';
 import { placeActions, placeOutside, seen } from './_where.js';
 import { blockActions, gate, ours, stateFor } from './_block.js';
-import { studioActions } from './_studio.js';
+import { pulse, studioActions } from './_studio.js';
 import { askAboutPhishing, event, later, newcomer, watchActions, whoIs } from './_watch.js';
 
 const DAYS = 7;
@@ -257,6 +257,7 @@ const actions = {
 
   // Worker: takes the oldest waiting video. One that was started over an hour ago without a result is tried again, three times at most.
   async take(_, request) {
+    await pulse().catch((error) => console.warn('Pulse', error.message));
     await coverRound().catch((error) => console.error('Thumbnail round', error));
     await pilotJob(request).catch((error) => console.error('Auto pilot', error));
     await autoJobs(request).catch((error) => console.error('Automation', error));
@@ -492,6 +493,7 @@ const WORKER = new Set(['take', 'at', 'finish', 'answerNow']); // the cloud comp
 const TELL = {
   connectMeta: () => 'May nag-connect ng Facebook Page', choosePage: () => 'May pumili ng Facebook Page',
   forget: ({ platform }) => `Dinisconnect ang ${platform === 'youtube' ? 'YouTube' : 'Facebook'}`,
+  studioEdit: ({ title }) => `Binago ang isang video sa YouTube: ${String(title).slice(0, 60)}`, studioCover: () => 'Pinalitan ang thumbnail ng isang video sa YouTube',
   guardEnd: () => 'Pina-logout ang lahat ng device',
 };
 const BACK = { youtube: youtubeBack, facebook: facebookBack };

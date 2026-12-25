@@ -2626,9 +2626,17 @@ async function takePlan() {
     await usePlan(plan);
   } catch (error) { status(error instanceof TypeError ? 'Hindi maabot ang server. I-check ang internet.' : error.message, true); }
 }
-addEventListener('hashchange', () => { takePlan(); takeChat(); autoFromLink(); });
+// From the YouTube page: a video that comes after one that did well.
+async function takeIdea() {
+  if (location.hash !== '#ideya' || stop) return;
+  history.replaceState(null, '', location.pathname); const given = await store.read('nodesIdea').catch(() => null); await store.erase('nodesIdea').catch(() => {});
+  if (!given?.topic || (Object.values(results).some((r) => r.video) && !confirm('Papalitan nito ang mga node at ang mga natapos na video rito. Ituloy?'))) return;
+  remember(); const next = mine(EXAMPLES.komiks[1]()); next.nodes.find((n) => n.type === 'idea').values.topic = String(given.topic).slice(0, 900); next.nodes.find((n) => n.type === 'script').values.seconds = '30'; startOver(next); status('Handa na ang kasunod na video. Basahin o baguhin ang ideya, tapos pindutin ang Simulan.');
+}
+addEventListener('hashchange', () => { takeIdea(); takePlan(); takeChat(); autoFromLink(); });
 await takePlan();
 await takeChat();
+await takeIdea();
 autoFromLink();
 
 /* ---------- everything at once, from the page of the bots ---------- */

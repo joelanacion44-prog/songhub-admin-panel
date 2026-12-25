@@ -198,6 +198,6 @@ export async function guardCookie(remember) {
 }
 export const guardIsOn = async () => (await read()).on;
 // What touches Facebook and YouTube, and the locks themselves. A saved auto pilot and a sent graph can post by themselves later.
-export const HARD = new Set(['connectYoutube', 'connectFacebook', 'connectMeta', 'choosePage', 'forget', 'post', 'postCover', 'postPhotos', 'claudeSend', 'claudeAgain', 'claudeEdit', 'claudeRules', 'replySend', 'replySave', 'replyStop', 'savePilot', 'autoSave', 'autoNow', 'sendNodes', 'lockSet', 'lockOff']);
+export const HARD = new Set(['connectYoutube', 'connectFacebook', 'connectMeta', 'choosePage', 'forget', 'post', 'postCover', 'studioEdit', 'studioCover', 'studioReply', 'postPhotos', 'claudeSend', 'claudeAgain', 'claudeEdit', 'claudeRules', 'replySend', 'replySave', 'replyStop', 'savePilot', 'autoSave', 'autoNow', 'sendNodes', 'lockSet', 'lockOff']);
 // What the password alone may do: the work of the cloud worker, making videos, and proving the second step itself.
 export const OPEN = new Set(['take', 'at', 'finish', 'answerNow', 'replyCount', 'send', 'order', 'list', 'plan', 'key', 'trend', 'pilot', 'autos', 'office', 'linkInfo', 'stylesSync', 'brandLoad', 'accounts', 'link', 'claudeList', 'voiceState', 'guardState', 'guardIn', 'guardOff']);
