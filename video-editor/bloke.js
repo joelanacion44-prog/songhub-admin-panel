@@ -42,6 +42,7 @@ const CLEAR = { day: ['#0f6cf0', '#e9f1ea'], sunset: ['#4a5ad0', '#ffc07a'], nig
 const SUNS = { day: ['#fff2d0', 4.5, '#a4c4ff', '#6a62b0', 2], sunset: ['#ffbe78', 4.1, '#c0b2ff', '#6a50a0', 2], night: ['#b4c6ff', 2.3, '#7f96fa', '#4a4a9a', 2.4], danger: ['#ff9a5a', 3.2, '#d08aff', '#6a2050', 1.3], wet: ['#dbe2f0', 2.4, '#a9badf', '#626a90', 2.3], room: ['#fff0d2', 3.4, '#ccd6ff', '#8f84bc', 2.4] };
 
 function build(plan) {
+  if (plan.spot && plan.spot !== plan.at) plan = { ...plan, at: plan.spot }; // here every place is built
   const pixel = plan.style === 'piksel';
   setLook(pixel ? 'pixel' : 'ink');
   const scene = new T.Scene();
@@ -109,6 +110,17 @@ function build(plan) {
     if (big > 3) beside.position.set(big > 5 ? 4.4 : 3.4, 0, big > 5 ? -4.6 : -2.6); else { beside.scale.setScalar(0.72); beside.position.set(1.75, 0.9, -0.2); if (animal) { beside.position.set(big > 2.2 ? 2.5 : 1.7, 0, big > 2.2 ? -1.2 : 0.1); beside.scale.setScalar(1); beside.rotation.y = -0.9; } else { const k = new Kit(); k.box(1.75, 0, -0.2, 1.3, 0.9, 1.1, '#c98d55', 'plank'); const crate = k.done(); scene.add(crate); beside.userData.crate = crate; } }
     close.scale.setScalar(2.1 / big); scene.add(beside, close);
   }
+  // The other things of the line, and those the owner asked for: around the person, small ones on a table.
+  const around = []; const seen = new Set([name]);
+  if (!plan.host && !herd.length) for (const key of items) {
+    const n = propFor('', [key]); if (!n || seen.has(n) || around.length > 2) continue; seen.add(n);
+    const it = makeProp(n, { key }); const size = it.userData.size; const i = around.length;
+    if (size > 3) { it.position.set(i % 2 ? 5.2 : -4.8, 0, -4.4 - i); it.rotation.y = i % 2 ? -0.5 : 0.5; if (inside) it.scale.setScalar(0.6); } else {
+      const [x, z] = [0, 0]; // where it stands depends on the shape of the picture
+      const k = new Kit(); k.box(x, 0.68, z, 1.36, 0.14, 1.1, '#b9824f', 'plank'); for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(x + a * 0.56, 0, z + b * 0.42, 0.12, 0.68, 0.12, '#7a4c38'); it.userData.crate = k.done(); scene.add(it.userData.crate);
+    }
+    scene.add(it); around.push(it);
+  }
   // What falls or floats.
   const bits = [];
   const bit = (n, w, h, paint, move) => { const proto = board(w, h, 64, 64, paint, { lit: true, clear: true }); for (let i = 0; i < n; i++) { const m = i ? new T.Mesh(proto.geometry, proto.material) : proto; scene.add(m); bits.push([m, i, move]); } };
@@ -116,7 +128,7 @@ function build(plan) {
   if (NOTES.test(say)) bit(9, 0.55, 0.55, (c) => { c.font = '900 58px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 12; c.lineJoin = 'round'; c.strokeStyle = '#191531'; c.strokeText('♪', 32, 34); c.fillStyle = '#fff'; c.fillText('♪', 32, 34); }, (m, i, t) => { const p = (t * 0.45 + i / 9) % 1; m.position.set((i % 2 ? 1 : -1) * (0.9 + chance(i) * 1.1) + sin(t * 3 + i) * 0.15, 2.3 + p * 2.6, 0.4); m.scale.setScalar(0.4 + sin(p * PI) * 0.8); });
   if (wet && !inside) bit(130, 0.03, 0.8, (c) => { c.fillStyle = 'rgba(214,230,255,.75)'; c.fillRect(0, 0, 64, 64); }, (m, i, t) => m.position.set((chance(i * 3) - 0.5) * 13, 8 - ((t * 13 + chance(i) * 9) % 9), (chance(i * 7) - 0.5) * 11));
   if (plan.at === 'sea') bit(26, 0.24, 0.24, (c) => { c.strokeStyle = '#eaffff'; c.lineWidth = 7; c.beginPath(); c.arc(32, 32, 25, 0, 7); c.stroke(); }, (m, i, t) => m.position.set((chance(i * 3) - 0.5) * 10 + sin(t * 2 + i) * 0.2, (t * (0.6 + chance(i)) + chance(i * 5) * 8) % 8, -4 + chance(i * 7) * 5));
-  return { scene, hero, other, crowd, giant, beside, close, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea'].includes(plan.at), inside, danger, feel, deed, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
+  return { scene, hero, other, crowd, giant, beside, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball'].includes(plan.at), inside, danger, feel, deed, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
 }
 const worlds = new Map(); // the last few scenes, by their plan
 function worldOf(plan) {
@@ -141,7 +153,7 @@ function filming(shot, world, side) {
   const { inside, big, giant, pixel, herd } = world;
   if (pixel && !inside && !giant) { // high above the land, or from down on the ground
     if (shot.kind === 'wide') return shot.n % 2 && !herd.length ? { from: [side * 3.2, 0.7, 9.5], to: [side * 1.8, 0.8, 7.2], see: [0.6, 2.5, -2] } : !world.open ? { from: [side * 4.4, 8.6, 10.5], to: [side * 2.4, 5.6, 8.6], see: [0, 0.8, -3.4] } : { from: [side * 10, 11.5, 11], to: [side * 5, 7.4, 9], see: [side * -0.6, 0.6, -5.4] };
-    if (shot.kind === 'mid' && shot.n % 2) return { from: [side * 2, 0.55, 4.9], to: [side * 1.2, 0.7, 4.1], see: [0, 2.3, 0] };
+    if (shot.kind === 'mid' && shot.n % 2) return { from: [side * 2.6, 0.8, 7.4], to: [side * 1.7, 0.95, 6], see: [0.1, 2.25, -0.3] };
     if (shot.kind === 'insert' && herd.length) return { from: [side * 3.4, 0.9, 6.4], to: [side * 2, 1.1, 4.9], see: [0, 1.3, 1.2], thing: true, pack: true };
   }
   const f = inside ? 0.72 : 1;
@@ -150,7 +162,7 @@ function filming(shot, world, side) {
     if (shot.n % 2 && !inside) return { from: [side * 1.5, 1.5, 7.6], to: [side * 0.8, 2.6, 5.8], see: [0, 2.7, -6], back: true };
     return { from: [side * 5 * f, 6.4 * f, 11.6 * f], to: [side * 2.4 * f, 3 * f, 9 * f], see: [big ? 1 : 0.5, 1.7, -1] };
   }
-  if (shot.kind === 'mid') return shot.n % 2 ? { from: [side * 2.9, 1.1, 5.2], to: [side * 1.5, 1.5, 4.5], see: [0.1, 2.05, 0] } : { from: [side * 0.4, 2.5, 6.9], to: [side * 0.9, 2.3, 4.9], see: [0.15, 1.95, 0] };
+  if (shot.kind === 'mid') return shot.n % 2 ? { from: [side * 3.4, 1.2, 6.9], to: [side * 1.9, 1.5, 5.6], see: [0.15, 2.05, -0.4] } : { from: [side * 0.8, 2.9, inside ? 8.2 : 9.4], to: [side * 1.2, 2.5, inside ? 6.2 : 6.6], see: [0.25, 1.95, -0.6] };
   if (shot.kind === 'insert') return { from: [side * 1.7, 2.3, 7.1], to: [side * 0.7, 1.9, 6], see: [0, 1.62, 2.2], thing: true };
   return { from: [side * 1.15, 2.5, 3.9], to: [side * 0.55, 2.62, 3.05], see: [0, 2.42, 0] };
 }
@@ -190,6 +202,10 @@ export function drawBloke(ctx, w, h, t, part, plan) {
     beside.rotation.y = sin(t * 1.4) * 0.25;
     if (act === 'hold') { beside.position.set(0, 1.42 - world.tall * 0.8, 1.05); beside.scale.setScalar(0.42); if (beside.userData.crate) beside.userData.crate.visible = false; }
   } else beside.rotation.y = -0.35; }
+  // An upright picture is narrow: there the things stand before the person, low enough to leave the face free.
+  const slim = h > w; const place3 = (it, i) => { if (it.userData.size > 3) return; const [x, y, z] = slim ? [[-1.12, 0.42, 1.1], [-0.2, 0.2, 2.05], [-2.1, 0.82, -1.4]][i] : [[-2, 0.82, -0.5], [3.1, 0.82, -1.3], [-3.4, 0.82, -1.7]][i]; it.position.set(x, y, z); it.scale.setScalar(slim ? [0.42, 0.33, 0.6][i] : 0.66); const c = it.userData.crate; if (c) { const k = slim ? [0.68, 0.56, 1][i] : 1; c.scale.setScalar(k); c.position.set(x, y - 0.82 * k, z); } };
+  for (const [i, it] of world.around.entries()) { place3(it, i); it.visible = !film.thing && !film.back; if (it.userData.crate) it.userData.crate.visible = it.visible; if (it.userData.size <= 3) it.rotation.y = (it.position.x < 0 ? 0.3 : -0.3) + sin(t * 1.2 + i) * 0.16; }
+  if (beside && !world.big && !animal && act !== 'hold') { const c = beside.userData.crate; beside.position.set(slim ? 1.22 : 1.75, 0.9, slim ? 0.55 : -0.2); c?.position.set(slim ? -0.53 : 0, 0, slim ? 0.75 : 0); }
   if (close) { close.visible = Boolean(film.thing); const land = 1 + 0.22 * (1 - ease(run / 0.16)); close.scale.setScalar((2.15 / close.userData.size) * land); close.position.set(0, animal && animal.kind !== 'fish' ? 0 : 0.62 + sin(t * 2.2) * 0.04, film.pack ? 1.2 : 2.3); close.rotation.set(0, animal ? -PI / 2 + side * (animal.kind === 'fish' ? 0.9 : -0.32 + 0.3 * run) : side * (0.42 - 0.3 * run), animal ? 0 : side * -0.04); if (animal && animal.kind !== 'fish') close.position.z -= 0.9; }
   for (const [m, i, move] of bits) move(m, i, t);
 

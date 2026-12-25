@@ -11,7 +11,8 @@ import { icon } from './icons.js';
 import { secondsFor } from './generator.js';
 import { secondsOf } from './story.js';
 import { bareOf } from './kit-panel.js';
-import { loadArt } from './art.js';
+import { loadArt, thingOf } from './art.js';
+import { IN_ENGLISH, PLACES } from './scene-words.js';
 import { startOf, totalOf } from './timeline.js';
 import { CUSTOM, customStyle, EDITS, loadCustom, saveCustom } from './edits.js';
 import { cfKey, cfReady, dropCfKey } from './cf-key.js';
@@ -562,7 +563,7 @@ function cardFor(node) {
     field.dataset.field = name;
     field.addEventListener('focus', () => { field.before_ = JSON.stringify(graph); });
     field.addEventListener('input', () => { node.values[name] = field.value; if (node.type === 'styleedit') ownStyle(node, name); saveGraph(); });
-    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } if (node.type === 'toon') inside.querySelector('.sample')?.replaceWith(sample(node)); if (node.type === 'myvoice' || (['styleedit', 'toon'].includes(node.type) && ['style', 'show'].includes(name))) { samePair(node); render(); } if (node.type === 'script' && name === 'seconds') render(); });
+    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } if (node.type === 'toon') inside.querySelector('.sample')?.replaceWith(sample(node)); if (node.type === 'toon' && name === 'props' && field.value.trim()) loadArt().then(() => { const odd = field.value.split(/[,\n]+/).map((t) => t.trim()).filter((t) => t && !thingOf(t)); if (odd.length) status(`Wala pang larawan para sa ${odd.join(', ')}. Isasama pa rin ito sa AI larawan, pero hindi sa iginuhit at 3D.`); }, () => {}); if (node.type === 'myvoice' || (['styleedit', 'toon'].includes(node.type) && ['style', 'show'].includes(name))) { samePair(node); render(); } if (node.type === 'script' && name === 'seconds') render(); });
     const box = make('label', label);
     if (kind.max) {
       const now = make('output', `${field.value}${kind.unit}`);
@@ -606,15 +607,15 @@ function cardFor(node) {
 // What the chosen style looks like. Every picture is drawn once.
 const samples = new Map();
 function sample(node) {
-  const { style, who } = node.values;
-  const key = `${style} ${who}`;
+  const { style, who, place, time, weather, props } = node.values;
+  const key = `${style} ${who} ${place} ${time} ${weather} ${props}`;
   const canvas = Object.assign(make('canvas', '', 'sample'), { width: 480, height: 300 });
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Halimbawa ng style');
   if (style === 'larawan' || Object.hasOwn(DRAMAS, style)) { canvas.hidden = true; return canvas; } // unknown until the AI has made it
   if (!samples.has(key)) {
     const big = Object.assign(make('canvas'), { width: 960, height: 600 });
-    const plan = planScene({ set: { place: 'city', layout: 'side', things: ['car', 'heart'] } }, 1, 5, 'halimbawa', who, style);
+    const plan = planScene(place || time || weather || props ? { say: '', picture: props, draw: { place: place || 'city', time, weather: weather || 'clear', act: 'point', who: '', show: props.split(/[,\n]+/).filter((t) => t.trim()).map(thingOf).filter(Boolean), fixed: true } } : { set: { place: 'city', layout: 'side', things: ['car', 'heart'] } }, 1, 5, 'halimbawa', who, style);
     const paint = () => drawToon(big.getContext('2d'), 960, 600, 2.3, 5, plan);
     try { paint(); } catch (error) { console.warn(error); canvas.hidden = true; return canvas; }
     samples.set(key, big);
@@ -1473,6 +1474,13 @@ async function toLength(node, given, want, signal) {
   if (Math.abs(rest) > 0.004) scenes = scenes.map((s) => ({ ...s, rest: Math.round(rest * 1000) / 1000 }));
   return { scenes, total: sum(scenes) };
 }
+// The place, the things, the hour and the weather that the owner chose, for every way to make a scene: drawn, 3D, AI picture or film.
+async function withSet(node, scenes) {
+  const { place, props, time, weather } = node.values; if (!place && !props.trim() && !time && !weather) return scenes;
+  await loadArt(); const things = props.split(/[,\n]+/).map((t) => t.trim()).filter(Boolean).slice(0, 4); const show = things.map(thingOf).filter(Boolean);
+  const words = [place && `Setting: ${IN_ENGLISH[place] || PLACES[place]}, Philippines`, time && { day: 'daytime', sunset: 'sunset', night: 'at night' }[time], weather && weather !== 'clear' && weather, things.length && `clearly visible: ${things.join(', ')}`].filter(Boolean).join('; ');
+  return scenes.map((s) => ({ ...s, picture: `${s.picture || s.say}. ${words}`.slice(0, 800), ...(s.find && place && { find: `${s.find} ${IN_ENGLISH[place]?.split(' ').at(-1) || ''}`.trim() }), ...(s.view2 && { view2: `${s.view2}. ${words}`.slice(0, 300) }), set: undefined, draw: { ...(s.draw || {}), ...(place && { place, fixed: true }), ...(time && { time, fixed: true }), ...(weather && { weather }), show: [...new Set([...show, ...(s.draw?.show || [])])].slice(0, 4) } }));
+}
 // The thrill of the scenes, by where they stand in the story.
 const powerOf = (node) => ({ thrill: 1, soft: 0.4 }[node.values.thrill] || 0);
 async function drawScenes(node, signal) {
@@ -1481,7 +1489,7 @@ async function drawScenes(node, signal) {
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;
-  const { scenes, total } = await toLength(node, given, want, signal);
+  const { scenes: timed, total } = await toLength(node, given, want, signal); const scenes = await withSet(node, timed);
   const short = want && Math.abs(total - want) > want * 0.05 ? `. Mga ${Math.round(total)} segundo lang, dahil ${total < want ? 'maikli' : 'mahaba'} ang script. Pindutin ang Gumawa ng bago sa Script` : `, ${Math.round(total)} segundo`;
   // The words too: a new script from the same settings needs new pictures.
   const { list, mix } = mediaOf(node);

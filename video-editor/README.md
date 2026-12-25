@@ -47,6 +47,7 @@ Website para i-edit ang maiikling video:
 - **Thrill** (`thrill.js`): every scene goes through a lens that hits on the beat, pushes in, shakes, and darkens towards the peak of the story, with the sounds that belong to it and a hook in the first two seconds.
 - **Designed thumbnails** (`cover-pro.js`): a dark stage with one light, a subject with a lit rim (cut out of a real picture when possible), letters with depth and a block under the strong words. 3D, AI and real videos lend their best frame.
 - **Exact length** (`toLength` in `nodes.js`): the narrator is read a little faster or slower and the rest becomes short pauses, so 60 seconds are 60.
+- **Places and things** (`bloke-places.js`, `NEAR` in `scene-words.js`, `withSet` in `nodes.js`): ten more places in 3D, from a sari-sari store to a cave; all things of a line stand in the scene; place, things, hour and weather can be chosen for the whole video or for one scene.
 - **Kulay** (`room.js`, `live-room.js`): color wheels, curves, 12 handang kulay, LUT na `.cube`, paggaya ng kulay ng larawan at pagtutugma ng lahat ng clip. Lahat ay nagiging isang 17×17×17 na LUT sa `clip.room`.
 - **Guhit** (`ink.js`, `live-ink.js`): drawing sa video na kusang isinusulat, o sabay sa pagtugtog. Kasama sa mga text, `kind: 'ink'`.
 - **Sound FX** (`sfx.js`, `funny.js`, `live-board.js`): 1,020 tunog na ginagawa sa device (tawa, hayop, meme, kalye at iba pa); kusang inilalagay ayon sa captions, hiwa at tahimik na sandali; at 12 isang-pindot na biro. Walang AI request.

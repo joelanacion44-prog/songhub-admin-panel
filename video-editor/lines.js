@@ -1,5 +1,7 @@
 // Two windows of the node page: changing the scenes of a script, and reading them aloud one by one.
-import { LAYOUT_NAMES, PLACE_NAMES } from './toon.js';
+import { loadArt, thingOf } from './art.js';
+import { PLACES } from './scene-words.js';
+import { LAYOUT_NAMES } from './toon.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text = '', className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
@@ -11,8 +13,14 @@ export async function measure(blob) {
   try { return (await context.decodeAudioData(await blob.arrayBuffer())).duration; } finally { context.close(); }
 }
 
+// The place and the things that were chosen by hand, for every style.
+function setOf(scene, place, things) {
+  const show = things ? things.split(/[,\n]+/).map((t) => t.trim()).filter(Boolean).map(thingOf).filter(Boolean) : [];
+  return { things, ...((place || show.length) && { draw: { ...scene.draw, ...(place && { place }), show: show.length ? show.slice(0, 4) : scene.draw?.show || [] } }) };
+}
 // Resolves with the changed scenes, or null when the user closes the window.
 export function editScenes(scenes) {
+  loadArt().catch(() => {}); // the words for the things are known from it
   const dialog = $('scriptDialog');
   const list = $('scriptLines');
   const add = (scene) => {
@@ -29,14 +37,16 @@ export function editScenes(scenes) {
     const words = Object.assign(make('textarea'), { value: scene.say, maxLength: 600, rows: 3 });
     const title = make('label', 'Sasabihin at captions');
     title.append(words);
-    const [placeBox, place] = pick('Lugar', PLACE_NAMES, scene.set?.place);
+    const [placeBox, place] = pick('Lugar', PLACES, scene.set?.place || scene.draw?.place);
+    const things = Object.assign(make('input'), { type: 'text', maxLength: 120, value: scene.things || '', placeholder: scene.draw?.show?.join(' ') || 'kape, cellphone, kotse' });
+    const thingBox = make('label', 'Mga gamit sa eksena'); thingBox.append(things);
     const [layoutBox, layout] = pick('Ayos', LAYOUT_NAMES, scene.set?.layout);
     const pair = make('div', '', 'pair');
     pair.append(placeBox, layoutBox);
     const remove = Object.assign(make('button', 'Burahin ang eksena'), { type: 'button' });
     remove.addEventListener('click', () => { li.remove(); count(); });
-    li.read = () => ({ ...scene, say: words.value.trim(), picture: scene.picture || words.value.trim(), set: { things: [], ...scene.set, place: place.value, layout: layout.value } });
-    li.append(title, pair, remove);
+    li.read = () => ({ ...scene, say: words.value.trim(), picture: scene.picture || words.value.trim(), ...setOf(scene, place.value, things.value.trim()), set: { things: [], ...scene.set, place: place.value === scene.draw?.place ? '' : place.value, layout: layout.value } });
+    li.append(title, pair, thingBox, remove);
     list.append(li);
     return words;
   };

@@ -2,7 +2,7 @@
 // The script names them (scene.draw); without that they are read from the words.
 import { bring, guess, keyOf, kindOf, loadArt, stamp } from './art.js';
 import { dress, folk } from './folk.js';
-import { PEOPLE, PLACES } from './scene-words.js';
+import { NEAR, PEOPLE, PLACES } from './scene-words.js';
 import { box, clamp, ease, oval, pop } from './things.js';
 
 export { PLACES };
@@ -14,6 +14,7 @@ export const toOld = (place, time) => (time === 'night' && !INSIDE.has(place) ? 
 
 const has = (list, v) => (list.includes(v) ? v : '');
 const WHERE = [
+  ['store', /\b(sari-?sari|convenience store|small store)\b/], ['eatery', /\b(restaurant|carinderia|karinderya|karenderia|eatery|diner|kainan)\b/], ['bedroom', /\b(bedroom|kuwarto|kwarto|silid|kama)\b/], ['mansion', /\b(mansion|palace|grand hall|mansyon|palasyo|hacienda)\b/], ['church', /\b(church|chapel|altar|simbahan|kapilya|kasalan)\b/], ['police', /\b(police station|precinct|jail|prison|presinto|kulungan|bilangguan)\b/], ['basketball', /\b(basketball|court side|liga)\b/], ['terminal', /\b(terminal|bus stop|jeepney stop|paradahan|sakayan)\b/], ['haunted', /\b(haunted|abandoned house|graveyard|cemetery|sementeryo|libingan|lumang bahay|multo)\b/], ['cave', /\b(caves?|cavern|kuweba|yungib)\b/],
   ['space', /\b(outer space|spaces?hip|astronaut|planets?|galaxy|kalawakan|planeta)\b/], ['sea', /\b(underwater|coral|ocean floor|ilalim ng dagat)\b/], ['kitchen', /\b(kitchen|stove|cook(s|ing)?|saucepan|counter ?top|kusina|luto|magluto|niluluto|kawali|ulam)\b/],
   ['market', /\b(market|grocery|stall|vendor|palengke|tindahan|tindera|mamimili|bilihin)\b/], ['hospital', /\b(hospital|clinic|doctor|nurse|ospital|doktor|gamot)\b/], ['school', /\b(school|classroom|student|blackboard|paaralan|eskwela|klase|guro)\b/], ['office', /\b(office|laptop|meeting|opisina|negosyo)\b/],
   ['beach', /\b(beach|shore|seaside|sea|ocean|boat|island|fisherman|dagat|baybay|isla|bangka|mangingisda|isda)\b/], ['forest', /\b(forest|jungle|woods|gubat|kagubatan)\b/], ['mountain', /\b(mountains?|cliff|volcano|bundok|bulkan)\b/], ['farm', /\b(farm(er|land)?|rice fields?|plantation|crops?|garden|bukid|bukirin|sakahan|taniman|palayan|magsasaka)\b/],
@@ -32,7 +33,7 @@ export function planStage({ say = '', picture = '', draw = null, set = {} }, i, 
   const d = draw || {};
   const wet = /\b(rain\w*|umuulan|ulan)\b/.test(text) || d.show?.some((e) => /🌧|☔|⛈/u.test(e));
   const at = set.place ? OLD[set.place] || has(Object.keys(PLACES), set.place) || 'plain' : has(Object.keys(PLACES), d.place) || first(WHERE, text) || ['plain', 'village', 'home', 'city'][(seed + i) % 4];
-  const time = set.place === 'night' ? 'night' : has(['day', 'sunset', 'night'], d.time) || (/\b(night|moonlit|gabi|hatinggabi)\b/.test(text) ? 'night' : /\b(sunset|dusk|dapithapon)\b/.test(text) ? 'sunset' : 'day');
+  const time = set.place === 'night' || (at === 'haunted' && !d.fixed) ? 'night' : has(['day', 'sunset', 'night'], d.time) || (/\b(night|moonlit|gabi|hatinggabi)\b/.test(text) ? 'night' : /\b(sunset|dusk|dapithapon)\b/.test(text) ? 'sunset' : 'day');
   const weather = d.weather && d.weather !== 'clear' ? d.weather : /\b(rainbow|bahaghari)\b/.test(text) ? 'rainbow' : /\b(storm|bagyo|kidlat)\b/.test(text) ? 'storm' : wet ? 'rain' : 'clear';
   const chosen = { lalaki: 'man', babae: 'woman', bata: 'boy' }[who] || has(Object.keys(PEOPLE), who);
   const lead = first(WHOM, story.toLowerCase()) || ['woman', 'man'][seed % 2];
@@ -44,7 +45,7 @@ export function planStage({ say = '', picture = '', draw = null, set = {} }, i, 
   if (!layout && !(d.own && d.act) && i === count - 1 && count > 1 && !['sad', 'together'].includes(act)) act = 'cheer';
   if (act === 'work' && at === 'sky' && !d.own) act = 'point';
   const female = /\b(woman|mother|she|her|girl|babae|nanay|lola|ate)\b/i.test(story);
-  return { at, time, weather, act, n: i, seed, text: `${picture} ${say}`, show: d.show || [], kept: Boolean(d.own), person: dress(one, seed, female), other: dress({ man: 'woman', woman: 'man', boy: 'grandmother', girl: 'grandmother', grandmother: 'girl', grandfather: 'boy' }[one] || 'woman', seed + 13, !female), colors: ROOMS[(seed + (INSIDE.has(at) ? 0 : i)) % ROOMS.length] };
+  return { at: NEAR[at] || at, spot: at, time, weather, act, n: i, seed, text: `${picture} ${say}`, show: d.show || [], kept: Boolean(d.own), person: dress(one, seed, female), other: dress({ man: 'woman', woman: 'man', boy: 'grandmother', girl: 'grandmother', grandmother: 'girl', grandfather: 'boy' }[one] || 'woman', seed + 13, !female), colors: ROOMS[(seed + (INSIDE.has(at) ? 0 : i)) % ROOMS.length] };
 }
 const ROOMS = [['#ffdf8e', '#f7c65b'], ['#bfe0ff', '#93c6f5'], ['#ffcbb8', '#ffa98d'], ['#c3efd8', '#93dcb8'], ['#e0d4ff', '#c0adf7']];
 // What stands in a place besides the things of the line.

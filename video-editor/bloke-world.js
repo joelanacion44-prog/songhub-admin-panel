@@ -3,9 +3,10 @@ import { Kit, T, board, chance, isPixel, words } from './bloke-kit.js';
 import { beast } from './bloke-beasts.js';
 import { dotted, PIXEL_SETS } from './bloke-pixel.js';
 import { pictureOf, shapeOf } from './art.js';
+import { MORE_INSIDE, morePlaces } from './bloke-places.js';
 
 const { sin, cos, PI } = Math;
-const INDOORS = new Set(['home', 'kitchen', 'school', 'office', 'hospital']);
+const INDOORS = new Set(['home', 'kitchen', 'school', 'office', 'hospital', ...MORE_INSIDE]);
 export const isIndoors = (at) => INDOORS.has(at);
 
 /* ---------- things; each stands on 0,0,0 and says how large it is ---------- */
@@ -174,5 +175,6 @@ Object.assign(SETS, {
   office: (k, g, night) => { room(k, '#aeb9dc', '#7f86b8', 'tile'); pane(k, -3.4, 2.7, night); for (const x of [-3.4, 3.4]) { k.box(x, 1.5, -3.6, 3, 0.16, 1.4, '#dcae6a', 'plank').box(x - 1.3, 0, -3.6, 0.16, 1.5, 1.2, '#5a5f8a').box(x + 1.3, 0, -3.6, 0.16, 1.5, 1.2, '#5a5f8a').box(x, 1.95, -3.8, 1.5, 1, 0.12, '#2a2438').box(x, 2.03, -3.72, 1.34, 0.84, 0.08, '#7cc8ff', '', { ink: false }).box(x, 1.66, -3.8, 0.4, 0.3, 0.3, '#2a2438'); } k.box(3.4, 0, -5.2, 2, 5, 0.7, '#8a5a36', 'plank'); if (!g) return; const c = board(2.4, 1.6, 480, 320, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); [0.3, 0.5, 0.42, 0.7, 0.86].forEach((v, i) => { x.fillStyle = ['#6f86d6', '#e2542f', '#ffd257', '#5dd39e', '#8a5bd0'][i]; x.fillRect(40 + i * 84, h - 24 - v * 250, 62, v * 250); }); }); c.position.set(0, 4, -5.44); g.add(c); },
   hospital: (k, g, night) => { room(k, '#cfe4f5', '#dfe6f4', 'tile'); pane(k, 3.6, 2.8, night); k.box(-3.2, 0.7, -3.8, 4, 0.5, 1.9, '#ffffff', '', { round: 0.1 }).box(-4.4, 1.2, -3.8, 1.1, 0.34, 1.4, '#eaf2ff', '', { round: 0.1 }).box(-2.5, 1.1, -3.8, 2.6, 0.2, 2, '#6fc4c0', '', { round: 0.05 }).box(-5.2, 0, -3.8, 0.16, 2.2, 1.9, '#8f96b5'); for (const x of [-4.8, -1.6]) k.box(x, 0, -3.1, 0.14, 0.7, 0.14, '#8f96b5'); k.box(0, 3.6, -5.44, 1.5, 0.5, 0.12, '#e23b45').box(0, 3.1, -5.44, 0.5, 1.5, 0.12, '#e23b45').drum(-0.7, 0, -4, 0.05, 0.05, 3.6, '#8f96b5', { sides: 6 }).box(-0.7, 3, -4, 0.5, 0.7, 0.16, '#d8f0ff', '', { round: 0.05 }); },
 });
+Object.assign(SETS, morePlaces({ room, pane, tree, lamp, facade, blades, WALLS }));
 export const buildPlace = (at, night) => { const [k, g] = [new Kit(), new T.Group()]; ((isPixel() && PIXEL_SETS[at]) || SETS[at] || SETS.plain)(k, g, night, makeProp); g.add(k.done()); return g; };
-export const CROWDED = new Set(['street', 'city', 'market', 'village', 'school', 'plain']);
+export const CROWDED = new Set(['street', 'city', 'market', 'village', 'school', 'plain', 'eatery', 'terminal', 'basketball', 'church']);
