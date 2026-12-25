@@ -79,8 +79,18 @@ const PARTS = {
   system: (r) => r('operatingSystem', ['views', 'estimatedMinutesWatched'], { sort: '-views' }),
   subbed: (r) => bySubscriber(r),
   people: (r) => r('ageGroup,gender', ['viewerPercentage']),
+  type: (r) => r('creatorContentType', ['views', 'engagedViews', 'estimatedMinutesWatched']),
+  city: (r) => r('city', ['views', 'estimatedMinutesWatched'], { sort: '-views', maxResults: 25 }),
   shared: (r) => r('sharingService', ['shares'], { sort: '-shares', maxResults: 15 }),
 };
+// What counts for earning: engaged views of Shorts in 90 days and hours of long videos in a year. rough: YouTube did not split them.
+async function earning(token, now) {
+  const to = dayOf(now); const ask = (days, metric) => report(token, dayOf(now - (days - 1) * DAY), to, 'creatorContentType', [metric]).catch(() => null); const [views, minutes] = await Promise.all([ask(90, 'engagedViews'), ask(365, 'estimatedMinutesWatched')]);
+  const of = (rows, metric, short) => rows.filter((r) => /short/i.test(r.creatorContentType) === short).reduce((n, r) => n + (r[metric] || 0), 0); if (views && minutes) return { views: of(views, 'engagedViews', true), hours: Math.round(of(minutes, 'estimatedMinutesWatched', false) / 60), rough: false };
+  const [all] = await report(token, dayOf(now - 89 * DAY), to, '', ['engagedViews']).catch(() => []); return { views: all?.engagedViews ?? null, hours: 0, rough: true };
+}
+// The first two weeks of the newest videos, day by day.
+const startsOf = async (token, videos, now) => (await Promise.all(videos.filter((v) => v.privacy === 'public').sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 6).map(async (v) => { const first = Date.parse(v.at) - 8 * 3600e3; const rows = await report(token, dayOf(first), dayOf(Math.min(now, first + 14 * DAY)), 'day', ['views'], { filters: `video==${v.id}`, sort: 'day' }).catch(() => []); const from = rows.findIndex((r) => r.views > 0); return { id: v.id, rows: from < 0 ? [] : rows.slice(from) }; }))).filter((s) => s.rows.length); // the reports count the days in California
 async function kept(key, fresh, make) {
   const before = fresh ? null : await cache().get(key).catch(() => null);
   if (before) return before;
@@ -113,6 +123,7 @@ async function whole(days, fresh) {
     const [total, before, ...rest] = await Promise.allSettled([r('', TOTALS), days ? report(token, dayOf(now - (2 * days - 1) * DAY), dayOf(now - days * DAY), '', TOTALS) : Promise.resolve([]), ...names.map((n) => PARTS[n](r))]);
     const out = { ...base, from, to, days, read: now, parts: Object.fromEntries(names.map((n, i) => [n, rest[i].status === 'fulfilled' ? rest[i].value : null])), total: total.status === 'fulfilled' ? total.value[0] || {} : null, before: before.status === 'fulfilled' ? before.value[0] || null : null };
     if (total.status === 'rejected') { console.error('Studio', total.reason.code, total.reason.message?.slice(0, 200)); out.need = needOf(total.reason); }
+    if (!out.need) { const [ypp, starts, was] = await Promise.all([earning(token, now).catch(() => null), startsOf(token, base.videos, now).catch(() => []), days ? report(token, dayOf(now - (2 * days - 1) * DAY), dayOf(now - days * DAY), 'day', TOTALS, { sort: 'day' }).catch(() => null) : null]); Object.assign(out, { ypp, starts, was }); }
     out.pulse = await pulse(base).catch((error) => { console.warn('Pulse', error.message); return []; });
     for (const [i, n] of names.entries()) if (rest[i].status === 'rejected' && !out.need) console.warn('Studio part', n, rest[i].reason.message?.slice(0, 160));
     return out;

@@ -5,6 +5,7 @@ import { askBox } from './publish.js';
 import { barList, brief, lineChart, whole } from './yt-charts.js';
 import { dropOf } from './yt-judge.js';
 import { guardPart } from './yt-watch.js';
+import { cityPart, earnPart, hourPart, kindPart, rhythmPart, rooms, saveReport, startsPart } from './yt-plus.js';
 import { worldMap } from './yt-map.js';
 import { aiPart, commentsPart, comparePart, editPart, goalPart, nextVideo, nowPart } from './yt-more.js';
 
@@ -58,8 +59,9 @@ function tiles() {
 function perDay() {
   const [, name, form] = TILES.find(([id]) => id === shown); let rows = (data.parts.days || []).map((r) => ({ x: r.day, y: Math.max(0, valueOf(r, shown) || 0) })); let about = `${dayName(data.from, true)} hanggang ${dayName(data.to, true)}. Nahuhuli nang 1 hanggang 3 araw ang mga numerong ito ng YouTube.`;
   if (rows.length > 120 && ['views', 'engagedViews', 'estimatedMinutesWatched', 'likes', 'comments', 'shares', 'net'].includes(shown)) { const weeks = []; rows.forEach((r, i) => { if (i % 7 === 0) weeks.push({ x: r.x, y: 0 }); weeks.at(-1).y += r.y; }); rows = weeks; about = `Kada linggo. ${about}`; }
+  const back = days && !about.startsWith('Kada') && data.was?.length ? rows.map((p) => { const d = new Date(Date.parse(`${p.x}T00:00:00Z`) - days * 86400e3).toISOString().slice(0, 10); const w = data.was.find((q) => q.day === d); return w ? Math.max(0, valueOf(w, shown) || 0) : 0; }) : null; if (back?.some((v) => v > 0)) about += ` Putol-putol na linya: ang naunang ${days} araw.`;
   const table = make('details'); table.append(make('summary', 'Ipakita bilang talaan')); const t = make('table'); t.append(...[['Petsa', name], ...rows.map((r) => [dayName(r.x, true), form(r.y)])].map((r, i) => { const tr = make('tr'); tr.append(...r.map((c) => make(i ? 'td' : 'th', c))); return tr; })); const wrap = make('div', '', 'yt-scroll'); wrap.append(t); table.append(wrap);
-  const c = card(`${name} bawat ${rows.length < (data.parts.days || []).length ? 'linggo' : 'araw'}`, about, lineChart(rows, { name: `${name} mula ${dayName(data.from)} hanggang ${dayName(data.to)}`, say: (p) => `${dayName(p.x, true)}: ${form(p.y)}`, tick: (p) => dayName(p.x), form: shown === 'averageViewDuration' ? clock : shown === 'averageViewPercentage' ? percent : brief }), table); c.classList.add('wide'); return c;
+  const c = card(`${name} bawat ${rows.length < (data.parts.days || []).length ? 'linggo' : 'araw'}`, about, lineChart(rows, { name: `${name} mula ${dayName(data.from)} hanggang ${dayName(data.to)}`, ghost: back, say: (p) => `${dayName(p.x, true)}: ${form(p.y)}`, tick: (p) => dayName(p.x), form: shown === 'averageViewDuration' ? clock : shown === 'averageViewPercentage' ? percent : brief }), table); c.classList.add('wide'); return c;
 }
 const got = (id) => data.parts.videos?.find((v) => v.video === id);
 const ORDERS = [['at', 'Pinakabago'], ['views', 'Pinakamaraming views'], ['stay', 'Pinakamatagal panoorin'], ['likes', 'Pinakamaraming like']];
@@ -71,7 +73,8 @@ function videos() {
     for (const [n, name] of [[whole(v.views), 'views'], [whole(v.likes), 'like'], [whole(v.comments), 'comment'], ...(r ? [[r.engagedViews === undefined || !r.views ? '–' : percent((r.engagedViews / r.views) * 100), 'hindi nag-swipe'], [percent(r.averageViewPercentage), 'napanood']] : [])]) { const s = make('span'); s.append(make('b', n), make('small', name)); nums.append(s); }
     b.append(Object.assign(make('img'), { src: v.picture, alt: '', loading: 'lazy', width: 128, height: 72 }), words, nums); li.append(b); return li;
   }));
-  const c = card(`Mga video (${data.videos.length})`, 'Kabuuang views, like at comment ng bawat video, halos sa oras na ito. Pindutin para sa detalye.', pick, data.videos.length ? list : make('p', 'Wala pang video ang channel.', 'yt-none')); c.classList.add('wide'); return c;
+  const find = Object.assign(make('input'), { type: 'search', placeholder: 'Hanapin ang video', maxLength: 80 }); find.setAttribute('aria-label', 'Hanapin ang video'); find.addEventListener('input', () => { const w = find.value.trim().toLowerCase(); [...list.children].forEach((li, i) => { li.hidden = !sorted[i].title.toLowerCase().includes(w); }); }); const top = make('div', '', 'yt-find'); top.append(find, pick);
+  const c = card(`Mga video (${data.videos.length})`, 'Kabuuang views, like at comment ng bawat video, halos sa oras na ito. Pindutin para sa detalye.', top, data.videos.length ? list : make('p', 'Wala pang video ang channel.', 'yt-none')); c.classList.add('wide'); return c;
 }
 function people() {
   const rows = data.parts.people || []; const names = { female: 'babae', male: 'lalaki', user_specified: 'iba pa' };
@@ -92,21 +95,23 @@ function subscribers() {
 }
 function draw() {
   const c = data.channel; $('ytName').textContent = c.name; $('ytSay').textContent = `${c.subs === null ? 'Nakatago ang bilang ng subscribers' : `${whole(c.subs)} subscriber`}, ${whole(c.views)} views sa lahat, ${whole(c.videos)} public na video. Binasa ${new Date(data.read).toLocaleTimeString('fil-PH', { timeStyle: 'short' })}.`;
-  for (const b of $('ytDays').children) b.setAttribute('aria-pressed', String(Number(b.dataset.days) === days)); need(); tiles(); const p = data.parts; const parts = [];
-  const tips = advice(data); if (tips.length) { const ul = make('ul', '', 'yt-tips'); ul.append(...tips.map(([a, b]) => { const li = make('li'); li.append(make('strong', a), make('span', b)); return li; })); const s = card('Ang susunod mong gawin', 'Galing sa numbers mo, hindi hula ng AI.', ul); s.classList.add('wide'); parts.push(s); }
-  parts.push(guardPart(card, (id) => { const v = data.videos.find((x) => x.id === id); return v && (() => openVideo(v)); }));
-  parts.push(nowPart(data, card)); if (p.days) parts.push(perDay()); parts.push(videos()); const side = comparePart(data, days, card, { clock }); if (side) parts.push(side); parts.push(goalPart(data, card));
-  if (p.country) parts.push(card('Mga bansa', 'Kung saan nanonood. Hindi sinasabi ng YouTube ang bansa ng maliliit na bilang.', worldMap(p.country, country), barList(share(p.country, (r) => (r.country === 'ZZ' ? 'Hindi alam' : country(r.country))))));
-  if (p.traffic) parts.push(card('Paano nila nahanap', 'Saan nanggaling ang views.', barList(share(p.traffic, (r) => named(SOURCES, r.insightTrafficSourceType)))));
-  if (p.search) parts.push(card('Hinanap sa YouTube', 'Mga salitang tinype nila bago napunta sa iyo.', barList(share(p.search, (r) => r.insightTrafficSourceDetail), { empty: 'Wala pang salitang ipinapakita ang YouTube.' })));
-  if (p.people) parts.push(people());
-  if (p.device) parts.push(card('Device', 'Kung saan sila nanonood.', barList(share(p.device, (r) => named(DEVICES, r.deviceType)))));
-  if (p.system) parts.push(card('Uri ng phone o computer', '', barList(share(p.system, (r) => named(SYSTEMS, r.operatingSystem)))));
-  parts.push(subscribers());
-  if (p.shared?.length) parts.push(card('Kung saan nila shinare', '', barList(p.shared.map((r) => ({ name: named({}, r.sharingService), value: r.shares })))));
-  parts.push(aiPart(data, card, async () => Boolean(sessionStorage.getItem('editor-password'))));
-  parts.push(card('Hindi makikita rito', '', make('p', 'Hindi nakukuha ng page na ito ang thumbnail impressions, click rate, unique viewers at kita. Nasa YouTube Studio lang ang mga iyon.')));
-  $('ytBody').replaceChildren(...parts);
+  for (const b of $('ytDays').children) b.setAttribute('aria-pressed', String(Number(b.dataset.days) === days)); need(); tiles(); const p = data.parts; const parts = []; const put = (id, c) => { if (!c) return; c.dataset.room = id; parts.push(c); };
+  const tips = advice(data); if (tips.length) { const ul = make('ul', '', 'yt-tips'); ul.append(...tips.map(([a, b]) => { const li = make('li'); li.append(make('strong', a), make('span', b)); return li; })); const s = card('Ang susunod mong gawin', 'Galing sa numbers mo, hindi hula ng AI.', ul); s.classList.add('wide'); put('buod', s); }
+  put('bantay', guardPart(card, (id) => { const v = data.videos.find((x) => x.id === id); return v && (() => openVideo(v)); }));
+  put('buod', nowPart(data, card)); if (p.days) put('buod', perDay()); put('video', videos()); put('video', startsPart(data, card)); put('video', comparePart(data, days, card, { clock })); put('video', rhythmPart(data, card)); put('video', hourPart(data, card)); put('kita', goalPart(data, card)); put('kita', earnPart(data, card));
+  if (p.country) put('tao', card('Mga bansa', 'Kung saan nanonood. Hindi sinasabi ng YouTube ang bansa ng maliliit na bilang.', worldMap(p.country, country), barList(share(p.country, (r) => (r.country === 'ZZ' ? 'Hindi alam' : country(r.country))))));
+  if (p.city?.length) put('tao', cityPart(p.city, card, share));
+  if (p.type?.length) put('tao', kindPart(p.type, card, share));
+  if (p.traffic) put('tao', card('Paano nila nahanap', 'Saan nanggaling ang views.', barList(share(p.traffic, (r) => named(SOURCES, r.insightTrafficSourceType)))));
+  if (p.search) put('tao', card('Hinanap sa YouTube', 'Mga salitang tinype nila bago napunta sa iyo.', barList(share(p.search, (r) => r.insightTrafficSourceDetail), { empty: 'Wala pang salitang ipinapakita ang YouTube.' })));
+  if (p.people) put('tao', people());
+  if (p.device) put('tao', card('Device', 'Kung saan sila nanonood.', barList(share(p.device, (r) => named(DEVICES, r.deviceType)))));
+  if (p.system) put('tao', card('Uri ng phone o computer', '', barList(share(p.system, (r) => named(SYSTEMS, r.operatingSystem)))));
+  put('tao', subscribers());
+  if (p.shared?.length) put('tao', card('Kung saan nila shinare', '', barList(p.shared.map((r) => ({ name: named({}, r.sharingService), value: r.shares })))));
+  put('buod', aiPart(data, card, async () => Boolean(sessionStorage.getItem('editor-password'))));
+  put('buod', card('Hindi makikita rito', '', make('p', 'Hindi nakukuha ng page na ito ang thumbnail impressions, click rate, unique viewers at kita. Nasa YouTube Studio lang ang mga iyon.')));
+  $('ytBody').replaceChildren(...parts); rooms($('ytRooms'), $('ytBody'), $('ytTiles'));
 }
 
 /* ---------- one video ---------- */
@@ -123,6 +128,7 @@ async function openVideo(v) {
 
 /* ---------- everything as a file ---------- */
 
+$('ytPicture').addEventListener('click', () => { if (data) saveReport(data, { country, tiles: TILES.filter(([id]) => data.total && valueOf(data.total, id) !== undefined && valueOf(data.total, id) !== null).map(([id, name, form]) => [name, form(valueOf(data.total, id))]) }).catch((error) => { console.warn(error); bad('Hindi nagawa ang larawan. Subukan ulit.'); }); });
 $('ytSave').addEventListener('click', () => {
   if (!data) return; const cell = (v) => { const t = String(v ?? ''); return `"${(/^[=+\-@]/.test(t) && !/^-?\d/.test(t) ? `'${t}` : t).replaceAll('"', '""')}"`; }; const rows = [['Channel', data.channel.name], ['Mula', data.from, 'Hanggang', data.to], []]; const table = (name, list) => { if (!list?.length) return; const cols = Object.keys(list[0]); rows.push([name], cols, ...list.map((r) => cols.map((c) => r[c])), []); };
   table('Mga video', data.videos.map(({ picture, ...v }) => v)); for (const [n, list] of Object.entries(data.parts)) table(n, list); const a = Object.assign(make('a'), { href: URL.createObjectURL(new Blob([`\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}`], { type: 'text/csv' })), download: `youtube-${data.from}-${data.to}.csv` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
