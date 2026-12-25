@@ -1,7 +1,7 @@
 // The profile of the owner: who may open the site, and the ways to sign in.
 import { OWNER, remember } from './owner.js';
 import './crew.js';
-import { agreeFirst, canFace, deviceName, faceAdd, faceIn, sendNew, SENT, whereAmI } from './account.js';
+import { agreeFirst, canFace, deviceName, faceAdd, faceIn, sendNew, SENT, whereAmI, waitAllowed } from './account.js';
 import { askBox } from './publish.js';
 
 const $ = (id) => document.getElementById(id);
@@ -52,7 +52,8 @@ on('inFace', 'inNote', byFace);
 for (const [id, way] of [['inGoogle', 'google'], ['inFacebook', 'facebook']]) on(id, 'inNote', async () => { location.href = (await askBox({ action: 'ownerGo', way, remember: $('stay').checked })).url; });
 $('idSee').addEventListener('change', () => { $('idPassword').type = $('idSee').checked ? 'text' : 'password'; });
 async function enter(agree = false) {
-  const got = await askBox({ action: 'ownerLogin', id: $('idName').value, password: $('idPassword').value, code: $('idCode').value.trim(), remember: $('stay').checked, device: await deviceName(), agree });
+  const device = await deviceName(); const ask = () => askBox({ action: 'ownerLogin', id: $('idName').value, password: $('idPassword').value, code: $('idCode').value.trim(), remember: $('stay').checked, device, agree });
+  let got = await ask(); if (got.needs === 'approve') got = await waitAllowed(ask, (text) => tell('inNote', text));
   if (got.needs === 'agree') { if (await agreeFirst(got.name)) await enter(true); else tell('inNote', 'Hindi ka pumasok. Puwede kang bumalik kapag handa ka na.'); return; }
   if (got.needs === 'face') { tell('inNote', 'Tama ang password. Ipakita naman ang mukha o daliri mo.'); await byFace(); return; }
   if (got.needs) {

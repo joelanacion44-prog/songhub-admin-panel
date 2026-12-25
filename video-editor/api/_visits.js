@@ -19,7 +19,7 @@ const fresh = (list) => (list || []).filter((v) => Date.now() - v.at < KEEP);
 
 const told = new Map(); // what this copy of the server wrote down last
 // device: what the browser says it is, e.g. "Samsung SM-A155F". Never throws: signing in goes on.
-export async function visited(request, id, device, { gps = null, always = false } = {}) {
+export async function visited(request, id, device, { gps = null, always = false, dev = '' } = {}) {
   const place = placeOf(request); const model = clean(device); const now = Date.now(); const key = `${id}|${place.who}|${model}|${place.ip}`;
   if (!always && now - (told.get(key) || 0) < 6 * 3600e3) return;
   if (told.size > 500) told.clear();
@@ -29,7 +29,7 @@ export async function visited(request, id, device, { gps = null, always = false 
       const s = shape(data); const writes = s.day === today() ? s.writes : 0;
       if (writes >= WRITES) return { result: null };
       const list = fresh(s.people[id]); const same = list.find((v) => v.who === place.who && v.model === model);
-      const made = { ...same, ...place, model, first: same?.first || now, at: now, n: (same?.n || 0) + 1, ...(gps && { gps }) };
+      const made = { ...same, ...place, model, first: same?.first || now, at: now, n: (same?.n || 0) + 1, ...(gps && { gps }), ...(dev && { dev }) };
       return { data: { ...s, day: today(), writes: writes + 1, people: { ...s.people, [id]: [made, ...list.filter((v) => v !== same)].slice(0, DEVICES) } } };
     });
   } catch (error) { told.delete(key); console.error('Visit', error.message); }

@@ -49,6 +49,7 @@
         <dl class="stats"><div><dt>Active</dt><dd id="statUsers">0</dd></div><div><dt>Online ngayon</dt><dd id="statNow">0</dd></div><div><dt>Naghihintay</dt><dd id="statWait">0</dd></div><div><dt>Mga device</dt><dd id="statDevices">0</dd></div><div><dt>Maling password</dt><dd id="statWrong">0</dd></div></dl>
       </section>
       <div class="control-grid">
+        <div class="col">
         <section class="map3d" aria-labelledby="mapTitle">
           <div class="map-head"><h2 id="mapTitle">3D na mapa</h2><div id="mapFilter" role="group" aria-label="Ipakita sa mapa"><button type="button" data-kind="" aria-pressed="true">Lahat</button><button type="button" data-kind="user" aria-pressed="false">Mga user</button><button type="button" data-kind="open" aria-pressed="false">Bisita</button><button type="button" data-kind="wrong" aria-pressed="false">Maling password</button></div></div>
           <div id="globe" class="globe-box"></div>
@@ -56,6 +57,11 @@
           <ul class="map3d-key"><li class="live">Online ngayon</li><li class="user">User</li><li class="gps">User na may GPS</li><li class="open">Bisita</li><li class="wrong">Maling password</li></ul>
           <details><summary>Gaano katumpak ito?</summary><p>Galing sa internet address ang lungsod, kaya puwedeng mali kapag mobile data o VPN ang gamit. Eksakto lang ang may GPS, at lumalabas lang iyon kapag pinayagan ng user. Nabubura ang tala pagkalipas ng 30 araw.</p></details>
         </section>
+        <section id="defense" class="defense" aria-labelledby="defenseTitle">
+          <h2 id="defenseTitle">Depensa</h2>
+        </section>
+        </div>
+        <div class="col">
         <section class="users" aria-labelledby="usersTitle">
           <div class="map-head"><h2 id="usersTitle">Mga account</h2><div class="actions"><a class="button primary" href="./#account">Magdagdag ng user</a><button id="controlFresh" type="button">I-refresh</button></div></div>
           <input id="userFind" type="search" autocomplete="off" placeholder="Hanapin: pangalan, lungsod o device" aria-label="Maghanap ng user">
@@ -67,6 +73,7 @@
           <ul id="controlEvents"></ul>
           <p><a class="button" href="security.html">Alarma at mga kandado</a></p>
         </section>
+        </div>
       </div>
     </div>
   </main>

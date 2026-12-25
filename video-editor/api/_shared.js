@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { isOwner, OWNER, personOf, readOwner } from './_session.js';
+import { autoBlock, gate } from './_block.js';
 import { event, later, newcomer, whoIs } from './_watch.js';
 import { addressOf, seen, sharedPlace } from './_where.js';
 
@@ -22,6 +23,7 @@ export function guessing(request, wrong) {
     const more = { 1: 1, [ASK]: ASK - 1, [TRIES]: TRIES - ASK }[count + 1]; // written down at the first, third and tenth
     if (more) later(seen(request, 'wrong', '', more));
     if (count + 1 === ASK) later(event('password', `May ${ASK} maling password mula sa ${whoIs(request)}. Baka may nanghuhula.`, newcomer(request) ? 'alarm' : 'warn'));
+    if (count + 1 === TRIES) later(autoBlock(request));
     if (count + 1 === TRIES) later(event('password-lock', `Hinarang nang 10 minuto ang nanghuhula ng password: ${whoIs(request)}`, 'alarm'));
   }
   return count >= TRIES ? 'full' : count >= ASK && !sharedPlace(request) ? 'ask' : '';
@@ -50,6 +52,8 @@ export async function denied(request, { worker = false, sure = false, alone = fa
     console.error('Owner unknown', error.message);
     if (sure || given === OWNER) return fail(503, 'Hindi maabot ang lalagyan ng mga settings. Subukan ulit mamaya.');
   }
+  const kept = await gate(request, { action: alone ? 'ownerCode' : '', bearer: scheme !== 'browser' && timingSafeEqual(digest(given), digest(wanted)) });
+  if (kept) return kept;
   if (scheme === 'browser' && given === OWNER && !isOwner(request, owner)) {
     const person = await personOf(request).catch((error) => { console.error('People unknown', error.message); return null; });
     if (person) return people ? null : fail(403, 'Para sa may-ari lang ang bahaging ito. Puwede mong gamitin ang Editor, Live editor, AI chat at Photo.');

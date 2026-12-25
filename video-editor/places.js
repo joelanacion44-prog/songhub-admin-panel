@@ -1,5 +1,6 @@
 // The map on the Security page: where the site was opened and where a password was wrong.
 import { askBox } from './publish.js';
+import { blockButton, defense, isClaude, showDefense } from './defense.js';
 import { PHILIPPINES, WORLD } from './worldmap.js';
 
 const $ = (id) => document.getElementById(id);
@@ -118,9 +119,10 @@ function showList() {
     const spot = spotOf(e);
     const words = make('button');
     words.type = 'button';
-    words.append(make('b', KINDS[e.kind] || e.kind), make('strong', placeName(e)), make('small', `${e.who}${e.kind === 'open' && PAGES[e.page] ? `, sa ${PAGES[e.page]}` : ''}`), make('small', `${when(e.at)}${e.n > 1 ? `, ${e.n} beses` : ''}`));
+    words.append(make('b', KINDS[e.kind] || e.kind), make('strong', placeName(e)), ...(isClaude(e.ip) ? [make('small', 'Si Claude ito: ang gumagawa ng 24/7 at ng connector mo')] : []), make('small', `${e.who}${e.kind === 'open' && PAGES[e.page] ? `, sa ${PAGES[e.page]}` : ''}`), make('small', `${when(e.at)}${e.n > 1 ? `, ${e.n} beses` : ''}`));
     words.addEventListener('click', () => choose(e));
     li.append(words);
+    if (defense.blocked(e.ip)) words.append(make('small', 'Naka-block', 'is-blocked')); const block = e.ip && blockButton(e, { done: showList, tell }); if (block) { const acts = make('div', '', 'more'); acts.append(block); li.append(acts); }
     if (e === picked) {
       const more = make('div', '', 'more');
       if (e.ip) more.append(make('small', `IP address: ${e.ip}${e.ip === state.here?.ip ? ' (kapareho ng gamit mo ngayon)' : ''}`));
@@ -141,7 +143,7 @@ function render() {
   showList();
   fit();
 }
-export async function showPlaces() { state = await askBox({ action: 'placeState' }); picked = null; render(); }
+export async function showPlaces() { [state] = await Promise.all([askBox({ action: 'placeState' }), showDefense(() => showList())]); picked = null; render(); }
 $('placeKinds').addEventListener('click', (event) => {
   if (event.target.dataset.kind === undefined) return;
   kind = event.target.dataset.kind;

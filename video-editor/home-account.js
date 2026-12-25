@@ -1,5 +1,5 @@
 // The account on the home page: making one, signing in, and what somebody who is signed in sees instead.
-import { agreeFirst, canFace, deviceName, faceIn, plainError, sendNew, SENT } from './account.js';
+import { agreeFirst, canFace, deviceName, faceIn, plainError, sendNew, SENT, waitAllowed } from './account.js';
 import { remember, role } from './owner.js';
 import { askBox } from './publish.js';
 
@@ -23,7 +23,8 @@ async function face() { const got = await faceIn($('inStay').checked); await ins
 $('inFace').hidden = !canFace;
 busy('inFace', face);
 async function enter(agree = false) {
-  const got = await askBox({ action: 'ownerLogin', id: $('inName').value, password: $('inPass').value, code: $('inCode').value.trim(), remember: $('inStay').checked, device: await deviceName(), agree });
+  const device = await deviceName(); const ask = () => askBox({ action: 'ownerLogin', id: $('inName').value, password: $('inPass').value, code: $('inCode').value.trim(), remember: $('inStay').checked, device, agree });
+  let got = await ask(); if (got.needs === 'approve') got = await waitAllowed(ask, tell);
   if (got.needs === 'agree') { if (await agreeFirst(got.name)) await enter(true); else tell('Hindi ka pumasok. Puwede kang bumalik kapag handa ka na.'); return; }
   if (got.needs === 'code') { $('inSecond').hidden = false; $('inCode').focus(); tell('Tama ang password. Ilagay naman ang code mula sa authenticator app.'); return; }
   if (got.needs === 'face') { tell('Tama ang password. Ipakita naman ang mukha o daliri mo.'); await face(); return; }

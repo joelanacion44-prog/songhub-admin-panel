@@ -70,6 +70,7 @@ window.fetch = async (...given) => {
     if (sessionStorage.getItem(PASSWORD) !== OWNER) sessionStorage.removeItem(PASSWORD);
     if (response.headers.get('x-share-place')) askPlace();
   }
+  if (response.headers.get('x-blocked')) shut(response.headers.get('x-blocked'));
   if (response.status === 401 && response.headers.get('x-owner-only')) {
     remember(0);
     askOwner((await response.clone().json().catch(() => ({}))).error || 'Mag-sign in sa Profile.');
@@ -77,10 +78,37 @@ window.fetch = async (...given) => {
   return response;
 };
 
+// Kept out: blocked, or the site is closed for a while. The Profile page stays open, because the owner signs in there.
+const SHUT = { block: ['Naka-block ka sa site na ito', 'Hindi makakapasok ang internet na gamit mo. Kung mali ito, makipag-usap sa may-ari ng site.'], closed: ['Sarado muna ang site', 'Isinara ito ng may-ari pansamantala. Bumalik ka mamaya.'], copy: ['Kopya lang ito', 'Hindi ito ang tunay na site, kaya hindi ito gumagana. Huwag ilagay rito ang password mo.'] };
+function shut(how) {
+  if (!SHUT[how] || document.getElementById('shutOut') || (how !== 'copy' && !here)) return;
+  const wall = Object.assign(document.createElement('div'), { id: 'shutOut' }); wall.setAttribute('role', 'alertdialog'); wall.setAttribute('aria-labelledby', 'shutTitle');
+  wall.append(Object.assign(document.createElement('h1'), { id: 'shutTitle', textContent: SHUT[how][0] }), Object.assign(document.createElement('p'), { textContent: SHUT[how][1] }));
+  if (how !== 'copy') wall.append(Object.assign(document.createElement('a'), { className: 'button', href: 'profile.html', target: '_top', textContent: 'Ako ang may-ari' }));
+  for (const el of document.body.children) el.inert = true;
+  document.body.append(wall);
+}
+// The pages work on the site itself and on a computer of the owner. Anywhere else the server there has to say that it is the real one.
+if (!['video-caption-editor-fawn.vercel.app', 'localhost', '127.0.0.1'].includes(location.hostname)) {
+  plain('/api/box', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'siteHere' }) }).then((r) => (r.ok ? r.json() : {})).catch((error) => (error instanceof TypeError ? { here: true } : {})).then((got) => { if (!got.here) shut('copy'); });
+}
+// The site was renewed while this page was open: an old page cannot load the new parts. Just opened, it loads again by itself; otherwise the user chooses when.
+const began = Date.now();
+const STALE = /dynamically imported module|does not provide an export|importing a module script failed|error loading dynamically/i;
+function stale(text) {
+  if (!STALE.test(text) || document.getElementById('newSite')) return;
+  if (Date.now() - began < 6000 && Date.now() - Number(sessionStorage.getItem('fresh-at') || 0) > 60e3) { sessionStorage.setItem('fresh-at', Date.now()); location.reload(); return; }
+  const bar = Object.assign(document.createElement('div'), { id: 'newSite' }); bar.setAttribute('role', 'status');
+  const go = Object.assign(document.createElement('button'), { type: 'button', textContent: 'I-refresh' }); go.addEventListener('click', () => location.reload());
+  bar.append(Object.assign(document.createElement('span'), { textContent: 'May bagong bersyon ang site. Tapusin ang ginagawa, tapos i-refresh.' }), go); document.body.append(bar);
+}
+addEventListener('unhandledrejection', (e) => stale(String(e.reason?.message || e.reason)));
+addEventListener('error', (e) => stale(String(e.message || '')));
+
 // The Security page shows from which city the site was opened. Once per visit, and never for a device that already got in.
-if (window.top === window && sessionStorage.getItem(PASSWORD) !== OWNER && !sessionStorage.getItem('visit-told')) {
+if (window.top === window && sessionStorage.getItem(PASSWORD) !== OWNER && (!sessionStorage.getItem('visit-told') || sessionStorage.getItem('shut-out'))) {
   sessionStorage.setItem('visit-told', '1');
-  navigator.sendBeacon?.('/api/box', new Blob([JSON.stringify({ action: 'siteOpen', page: location.pathname.split('/').pop().replace('.html', '') || 'home' })], { type: 'application/json' }));
+  plain('/api/box', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'siteOpen', page: location.pathname.split('/').pop().replace('.html', '') || 'home' }) }).then((r) => (r.status === 200 ? r.json() : {})).then(({ blocked }) => { if (blocked) { sessionStorage.setItem('shut-out', blocked); shut(blocked); } else sessionStorage.removeItem('shut-out'); }).catch(() => {});
 }
 
 // Who is here: { inside: the owner, person: the name of somebody with an account }. The pages of the owner are not in the menu of anybody else;
@@ -90,6 +118,7 @@ const mark = (who) => { sessionStorage.setItem('editor-role', who); document.doc
 export async function role(fresh = false) {
   if (!asked || fresh) asked = plain('/api/box', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'ownerState' }) }).then((r) => { if (!r.ok) throw new Error('state'); return r.json(); });
   const state = await asked.catch((error) => { asked = null; throw error; });
+  if (state.blocked) shut(state.blocked);
   mark(state.inside ? 'owner' : state.person ? 'person' : 'none');
   present();
   return state;

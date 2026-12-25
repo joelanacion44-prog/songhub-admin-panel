@@ -24,7 +24,9 @@ export const plainError = (error) => (error.name === 'NotAllowedError' ? 'Hindi 
 export async function faceIn(remember) {
   const { challenge, site } = await askBox({ action: 'personKey' });
   const got = await navigator.credentials.get({ publicKey: { challenge: unpack(challenge), rpId: site, userVerification: 'required', timeout: 60e3 } });
-  return askBox({ action: 'personKeyIn', id: pack(got.rawId), client: pack(got.response.clientDataJSON), auth: pack(got.response.authenticatorData), sign: pack(got.response.signature), remember, device: await deviceName() });
+  const inside = await askBox({ action: 'personKeyIn', id: pack(got.rawId), client: pack(got.response.clientDataJSON), auth: pack(got.response.authenticatorData), sign: pack(got.response.signature), remember, device: await deviceName() });
+  if (inside.needs === 'approve') throw new Error('Hinihintay ang pagpayag ng may-ari sa device na ito. Subukan ulit pagkatapos niyang pumayag.');
+  return inside;
 }
 export async function faceAdd() {
   const made = await askBox({ action: 'personKeyNew' });
@@ -36,7 +38,7 @@ export async function faceAdd() {
   return askBox({ action: 'personKeyAdd', id: pack(got.rawId), client: pack(got.response.clientDataJSON), auth: pack(got.response.getAuthenticatorData()), key: pack(got.response.getPublicKey()), device: await deviceName() });
 }
 
-export const PRIVACY = `<details class="privacy" open><summary>Ano ang makikita ng may-ari ng site?</summary><ul><li>Pangalan at User ID mo</li><li>Modelo ng device at browser</li><li>Internet address at lungsod kung saan ka nag-sign in</li><li>Oras ng pag-sign in, sa loob ng 30 araw</li><li>Kung online ka, at kung aling page ang bukas</li><li>Pangalan, haba at maliit na larawan ng bawat video o larawang matatapos mo</li></ul><p>Para ito sa seguridad ng mga account. Hindi ito nakikita ng ibang user. Nananatili sa device mo ang mismong video. Makikita lang ang screen mo kapag pumayag ka sa bawat pagkakataon. Hindi ipinapadala rito ang mukha o fingerprint mo; nananatili iyon sa device. Puwede mong burahin ang account mo kahit kailan, kasama ang lahat ng ito.</p></details>`;
+export const PRIVACY = `<details class="privacy" open><summary>Ano ang makikita ng may-ari ng site?</summary><ul><li>Pangalan at User ID mo</li><li>Modelo ng device at browser</li><li>Internet address at lungsod kung saan ka nag-sign in</li><li>Oras ng pag-sign in, sa loob ng 30 araw</li><li>Kung online ka, at kung aling page ang bukas</li><li>Pangalan, haba at maliit na larawan ng bawat video o larawang matatapos mo</li></ul><p>Para ito sa seguridad ng mga account. Hindi ito nakikita ng ibang user. Nananatili sa device mo ang mismong video. Makikita lang ang screen mo kapag pumayag ka sa bawat pagkakataon, at makokontrol lang ng may-ari ang page kung papayag ka rin doon. Hinihintay ng bawat bagong device ang pagpayag niya. Hindi ipinapadala rito ang mukha o fingerprint mo; nananatili iyon sa device. Puwede mong burahin ang account mo kahit kailan, kasama ang lahat ng ito.</p></details>`;
 // The fields of a new account. Used on the home page and on the profile page.
 export const NEW_FIELDS = `
   <label>Pangalan <input id="newName" type="text" autocomplete="name" maxlength="40" required></label>
@@ -69,4 +71,13 @@ export const agreeFirst = (name) => new Promise((done) => {
   const [go, no] = box.querySelectorAll('.actions button'); go.addEventListener('click', () => { yes = true; box.close(); }); no.addEventListener('click', () => box.close());
   box.addEventListener('close', () => { box.remove(); done(yes); }); document.body.append(box); box.showModal();
 });
+// A device that was not here before waits until the owner says yes. tryIn(): asks again; tell(text).
+export const HOLD = 'Tama ang password. Hinihintay ang pagpayag ng may-ari sa device na ito. Huwag munang isara ang page.';
+export async function waitAllowed(tryIn, tell) {
+  for (let i = 0; i < 75; i++) {
+    tell(HOLD); await new Promise((done) => { setTimeout(done, 8000); });
+    const got = await tryIn(); if (got.needs !== 'approve') return got;
+  }
+  throw new Error('Wala pang sagot ang may-ari. Subukan ulit mamaya; naaalala na ang device na ito.');
+}
 export const SENT = 'Naipadala na ang hiling mo. Kapag pinayagan ng may-ari, mag-sign in dito gamit ang User ID at password mo.';

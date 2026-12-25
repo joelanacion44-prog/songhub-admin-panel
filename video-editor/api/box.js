@@ -27,6 +27,7 @@ import { accounts, choosePage, connectFacebook, connectMeta, connectYoutube, cov
 import { trends } from './_trend.js';
 import { makePrompt } from './_prompt.js';
 import { placeActions, placeOutside, seen } from './_where.js';
+import { blockActions, gate, ours, stateFor } from './_block.js';
 import { askAboutPhishing, event, later, newcomer, watchActions, whoIs } from './_watch.js';
 
 const DAYS = 7;
@@ -442,7 +443,7 @@ Object.assign(actions, {
   },
 });
 
-Object.assign(actions, guardActions, watchActions, placeActions, ownVoiceActions, {
+Object.assign(actions, blockActions, guardActions, watchActions, placeActions, ownVoiceActions, {
   ...ownerActions,
   ...peopleActions,
   /* ---------- Security bot and IT bot ---------- */
@@ -511,6 +512,9 @@ export async function POST(request) {
   if (new URL(request.url).searchParams.has('mcp') || new URL(request.url).pathname === '/mcp') return mcp(request, forChat);
   const body = await request.json().catch(() => null) ?? {};
   try {
+    if (body.action === 'siteHere') return Response.json({ here: ours() }, PRIVATE);
+    if (body.action === 'siteOpen') { const shut = await stateFor(request); const told = placeOutside.siteOpen(body, request); return shut ? Response.json({ blocked: shut }, PRIVATE) : told; }
+    if (Object.hasOwn(placeOutside, body.action) || Object.hasOwn(outside, body.action)) { const kept = await gate(request, { action: body.action }); if (kept) return kept; }
     if (Object.hasOwn(placeOutside, body.action)) return await placeOutside[body.action](body, request);
     if (Object.hasOwn(outside, body.action)) return await outside[body.action](body, request);
     const refusal = await denied(request, { worker: WORKER.has(body.action), sure: true, alone: body.action === 'ownerCode' });

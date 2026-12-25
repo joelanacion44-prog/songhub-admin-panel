@@ -1,5 +1,6 @@
 // The profile of the owner and the ways to sign in: a user ID with a password, Google, Facebook, and the fingerprint or face of a device (a passkey).
 // Only the e-mail address that the owner saved is let in. It is stored encrypted and is nowhere in this code.
+import { stateFor } from './_block.js';
 import { createHash, randomBytes, randomInt, scrypt } from 'node:crypto';
 import { promisify } from 'node:util';
 import { guardActions, guardCookie, guardIsOn } from './_guard.js';
@@ -138,7 +139,8 @@ export const outside = {
     const o = shape(await readOwner());
     const inside = isOwner(request, o);
     const person = inside ? null : await personOf(request).catch(() => null);
-    return answer({ set: Boolean(o.secret), only: o.only, ways: waysOf(o), inside, ...(inside && { name: o.name, face: o.face }), ...(person && { person: person.name }) });
+    const shut = inside ? '' : await stateFor(request);
+    return answer({ set: Boolean(o.secret), ...(shut && { blocked: shut }), only: o.only, ways: waysOf(o), inside, ...(inside && { name: o.name, face: o.face }), ...(person && { person: person.name }) });
   },
   async ownerGo({ way, remember }, request) {
     const o = shape(await readOwner());

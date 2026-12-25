@@ -10,6 +10,8 @@ import { placeOf } from './_where.js';
 const HERE = 80; // seconds that somebody counts as online after the last sign of life
 const ASK = 90;
 const SHOW = 10 * 60; // the longest that a screen is shown at once
+const DOES = { tap: ['x', 'y'], scroll: ['x', 'y', 'dy'], type: ['text'], key: ['text'] }; // what the owner may do on a page whose user has said yes to that too
+const KEYS = ['Enter', 'Backspace', 'Tab', 'Escape'];
 const BIG = 400e3; // letters of one picture
 const store = () => getCache({ namespace: 'eksena-now' });
 const answer = (body) => Response.json(body, { headers: { 'cache-control': 'no-store' } });
@@ -32,20 +34,28 @@ export const nowOutside = {
     return answer({ ask: Boolean(ask && !show), place: Boolean(person.place) });
   },
   // yes: the person agreed and the browser gave the screen; no: refused, or the device cannot do it; stop: ended.
-  async personShow({ how }, request) {
+  // hold: the person also lets the owner press, scroll and write on this one page.
+  async personShow({ how, hold }, request) {
     const { id, name } = await mine(request);
     await drop(`ask:${id}`);
-    if (how === 'yes') { await set(`show:${id}`, { until: Date.now() + SHOW * 1000 }, SHOW); later(event('screen', `Ipinapakita ni ${name} (${id}) ang screen niya, may pahintulot`)); return answer({ until: Date.now() + SHOW * 1000 }); }
+    if (how === 'yes') { await drop(`do:${id}`); await set(`show:${id}`, { until: Date.now() + SHOW * 1000, hold: hold === true }, SHOW); later(event('screen', `Ipinapakita ni ${name} (${id}) ang screen niya${hold === true ? ' at pinayagang kontrolin ang page' : ''}, may pahintulot`)); return answer({ until: Date.now() + SHOW * 1000 }); }
     await drop(`show:${id}`); await drop(`screen:${id}`);
     await set(`said:${id}`, { how: ['cannot', 'stop'].includes(how) ? how : 'no' }, 60);
     return answer({});
   },
   async personScreen({ frame }, request) {
     const { id } = await mine(request);
-    if (!await get(`show:${id}`)) return answer({ stop: true });
+    const show = await get(`show:${id}`);
+    if (!show) return answer({ stop: true });
     if (typeof frame !== 'string' || frame.length > BIG || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(frame)) throw new Problem('Hindi tama ang larawan ng screen.');
     await set(`screen:${id}`, { frame, at: Date.now() }, 20);
-    return answer({});
+    return answer(show.hold ? { todo: await todoOf(id) } : {});
+  },
+  // Between two pictures: is there something that the owner did?
+  async personTodo(_, request) {
+    const { id } = await mine(request);
+    const show = await get(`show:${id}`);
+    return answer(show ? { todo: show.hold ? await todoOf(id) : [] } : { stop: true });
   },
   /* ---------- for the owner: asked every few seconds, so without reading the storage each time ---------- */
   async nowList(_, request) {
@@ -63,9 +73,19 @@ export const nowOutside = {
   async screenSee({ id }, request) {
     await sure(request);
     const [screen, show, ask, said] = await Promise.all(['screen', 'show', 'ask', 'said'].map((k) => get(`${k}:${id}`)));
-    return answer({ show: Boolean(show), ask: Boolean(ask), said: said?.how || '', ...(show && screen) });
+    return answer({ show: Boolean(show), hold: Boolean(show?.hold), ask: Boolean(ask), said: said?.how || '', ...(show && screen) });
   },
-  async screenStop({ id }, request) { await sure(request); await Promise.all(['ask', 'show', 'screen'].map((k) => drop(`${k}:${id}`))); return answer({}); },
+  async screenDo({ id, todo }, request) {
+    await sure(request);
+    if (!(await get(`show:${id}`))?.hold) throw new Problem('Hindi pinayagan ng user na kontrolin ang page niya.');
+    const fields = Object.hasOwn(DOES, todo?.kind) && DOES[todo.kind];
+    if (!fields || fields.some((f) => (f === 'text' ? typeof todo.text !== 'string' || !todo.text || todo.text.length > 300 : !Number.isFinite(todo[f]) || Math.abs(todo[f]) > (f === 'dy' ? 3 : 1))) || (todo.kind === 'key' && !KEYS.includes(todo.text))) throw new Problem('Hindi tama ang utos.');
+    const list = (await get(`do:${id}`)) || [];
+    await set(`do:${id}`, [...list, { kind: todo.kind, n: Date.now(), ...Object.fromEntries(fields.map((f) => [f, todo[f]])) }].slice(-12), 20);
+    return answer({});
+  },
+  async screenStop({ id }, request) { await sure(request); await Promise.all(['ask', 'show', 'screen', 'do'].map((k) => drop(`${k}:${id}`))); return answer({}); },
 };
+async function todoOf(id) { const list = await get(`do:${id}`); if (list) await drop(`do:${id}`); return list || []; }
 async function sure(request) { const o = await readOwner(); if (!isOwner(request, o)) throw new Problem(Object.values(ownerWays(o)).some(Boolean) ? 'Ang may-ari lang ang makakakita nito.' : 'Gumawa muna ng User ID ng may-ari sa Profile, para ikaw lang ang makakita nito.'); }
-export const forgetNow = (id) => Promise.all(['here', 'ask', 'show', 'screen', 'said'].map((k) => drop(`${k}:${id}`)));
+export const forgetNow = (id) => Promise.all(['here', 'ask', 'show', 'screen', 'said', 'do'].map((k) => drop(`${k}:${id}`)));

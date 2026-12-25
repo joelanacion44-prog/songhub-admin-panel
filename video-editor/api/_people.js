@@ -1,20 +1,21 @@
 // Accounts of other people. Anybody can ask for one; nobody gets in before the owner says yes.
 import { randomBytes, scrypt } from 'node:crypto';
 import { promisify } from 'node:util';
-import { changePeople, NO_PERSON, notOwner, personCookie, personOf, readPeople, same } from './_session.js';
+import { changePeople, cookieOf, NO_PERSON, notOwner, personCookie, personOf, readPeople, same, signOf } from './_session.js';
 import { guessing, held } from './_shared.js';
 import { Problem } from './_store.js';
 import { clean, dropGps, forgetVisits, readGps, shareGps, visited, visitsOf } from './_visits.js';
 import { addEdit, editsOf, forgetEdits } from './_edits.js';
 import { event, later, watchActions, whoIs } from './_watch.js';
 import { hostOf, keyAnswer, newKey, question } from './_webkey.js';
+import { rules } from './_block.js';
 import { forgetNow, nowOutside } from './_now.js';
-import { addressOf, placeActions } from './_where.js';
+import { addressOf, placeActions, placeOf } from './_where.js';
 
 const HOUR = 3600e3;
 const MOST = 50; // accounts
 const WAITING = 20; // requests that nobody answered yet
-const NOTICE = Date.UTC(2026, 11, 25); // when the words about privacy changed last; an older yes is asked again
+const NOTICE = Date.UTC(2026, 11, 25, 10, 40); // when the words about privacy changed last; an older yes is asked again
 const KEYS = 5; // devices with a face or finger, for one account
 const LAPSE = 14 * 24 * HOUR; // after this a request without an answer is gone
 const ASKED = new Map(); // address -> { count, until }; every copy of the server counts for itself
@@ -28,7 +29,18 @@ const answer = (body, cookies = []) => {
   return response;
 };
 const view = ({ id, name, state, at, keys = [], face = false, until = 0, agreed = 0, place = false }) => ({ id, name, state, at, face, until, agreed, place, keys: keys.map((k) => ({ id: k.id, name: k.name, at: k.at })) });
-const shown = async (data) => { const visits = await visitsOf(); return answer({ people: data.people.map((p) => ({ ...view(p), devices: visits[p.id] || [], temp: p.temp || '' })) }); };
+const shown = async (data) => { const visits = await visitsOf(); return answer({ people: data.people.map((p) => ({ ...view(p), devices: visits[p.id] || [], temp: p.temp || '', asks: asksOf(p), no: p.no || [] })) }); };
+
+// Every device of an account has a mark of its own, so that the owner can let in or block one of them.
+const GADGET = '__Host-gadget';
+const asksOf = (p) => (p.asks || []).filter((a) => Date.now() - a.at < 24 * HOUR);
+const gadgetMark = (data, dev) => signOf(data, `gadget-1.${dev}`);
+function gadgetOf(request, data) {
+  const [dev = '', sign = ''] = cookieOf(request, GADGET).split('.');
+  if (/^[\w-]{16}$/.test(dev) && same(sign, gadgetMark(data, dev))) return { dev, cookies: [] };
+  const fresh = randomBytes(12).toString('base64url');
+  return { dev: fresh, cookies: [`${GADGET}=${fresh}.${gadgetMark(data, fresh)}; Path=/; Max-Age=${400 * 24 * 3600}; HttpOnly; Secure; SameSite=Strict`] };
+}
 
 function tooMany(request) {
   const now = Date.now();
@@ -67,20 +79,37 @@ async function accountNew({ id, name, password, agree, device, gps }, request) {
   const { own, called } = checked({ id, name, password });
   if (agree !== true) throw new Problem('Basahin at i-check muna ang tungkol sa privacy.');
   if (tooMany(request)) throw new Problem('Marami nang account ang ginawa rito. Subukan ulit pagkalipas ng isang oras.');
-  await enter({ id: own, name: called, ...await secretOf(password), state: 'wait', version: 1, at: Date.now(), agreed: Date.now() });
-  await visited(request, own, device, { gps: readGps(gps), always: true });
+  const made = await enter({ id: own, name: called, ...await secretOf(password), state: 'wait', version: 1, at: Date.now(), agreed: Date.now() });
+  const { dev, cookies } = gadgetOf(request, made);
+  await alter(own, (p) => ({ ...p, ok: [dev] })); // whoever allows the account allows the device that asked for it
+  await visited(request, own, device, { gps: readGps(gps), always: true, dev });
   later(event('account-new', `May humihingi ng account: ${called} (${own}), ${whoIs(request)}. Payagan o tanggihan sa Control.`, 'warn'));
-  return answer({ waiting: true });
+  return answer({ waiting: true }, cookies);
 }
 
-const REFUSED = { wait: 'Hinihintay pa ang pagpayag ng may-ari ng site. Subukan ulit mamaya.', stop: 'Naka-suspend ang account na ito. Makipag-usap sa may-ari ng site.' };
-function letIn(data, person, remember, device, request, how) {
+const REFUSED = { wait: 'Hinihintay pa ang pagpayag ng may-ari ng site. Subukan ulit mamaya.', stop: 'Naka-block ang account na ito. Makipag-usap sa may-ari ng site.' };
+async function letIn(data, person, remember, device, request, how) {
   if (person.state !== 'in') throw new Problem(REFUSED[person.state] || REFUSED.wait);
   if (person.until && person.until < Date.now()) throw new Problem('Tapos na ang panahon ng account na ito. Sabihan ang may-ari ng site.');
+  const { approve, closed } = await rules();
+  if (closed) throw new Problem('Sarado muna ang site. Bumalik ka mamaya.');
+  const { dev, cookies } = gadgetOf(request, data);
+  if (person.no?.some((d) => d.dev === dev)) throw new Problem('Naka-block ang device na ito. Makipag-usap sa may-ari ng site.');
+  if (!person.ok?.includes(dev)) {
+    if (approve) {
+      if (!asksOf(person).some((a) => a.dev === dev)) {
+        const place = placeOf(request); const what = clean(device) || place.who;
+        await alter(person.id, (p) => ({ ...p, asks: [{ dev, what, who: place.who, city: place.city, country: place.country, ip: place.ip, at: Date.now() }, ...asksOf(p)].slice(0, 5) }));
+        later(event('device-ask', `Gustong pumasok ni ${person.name} (${person.id}) sa bagong device: ${what}${place.city ? `, ${place.city}` : ''}. Payagan o i-block sa Control.`, 'warn'));
+      }
+      return answer({ needs: 'approve', name: person.name }, cookies);
+    }
+    await alter(person.id, (p) => ({ ...p, ok: [dev, ...(p.ok || [])].slice(0, 12) }));
+  }
   later(event('account-in', `Nag-sign in si ${person.name} (${person.id})${how}: ${whoIs(request)}`));
-  later(visited(request, person.id, device, { always: true }));
+  later(visited(request, person.id, device, { always: true, dev }));
   const { exp, cookie } = personCookie(data, person, remember === true);
-  return answer({ until: exp, person: person.name }, [cookie]);
+  return answer({ until: exp, person: person.name }, [...cookies, cookie]);
 }
 // Used after the ID and password turned out not to be those of the owner. null: this is nobody.
 export async function personIn({ id, password, remember, device, agree }, request) {
@@ -186,7 +215,7 @@ export const personOutside = {
 
 const DOES = {
   in: [(p) => ({ ...p, state: 'in', ...(p.until && p.until < Date.now() && { until: 0 }) }), 'Pinayagan ang account ni'],
-  stop: [(p) => ({ ...p, state: 'stop', version: p.version + 1 }), 'Sinuspinde ang account ni'],
+  stop: [(p) => ({ ...p, state: 'stop', version: p.version + 1 }), 'Bi-nlock ang account ni'],
   end: [(p) => ({ ...p, version: p.version + 1 }), 'Pina-sign out sa lahat ng device si'],
   unface: [(p) => ({ ...p, keys: [], face: false, version: p.version + 1 }), 'Inalis ang Face lock ni'],
 };
@@ -206,6 +235,23 @@ export const peopleActions = {
     if (how === 'out') { await forgetVisits(id); await forgetEdits(id); }
     if (['out', 'stop', 'end'].includes(how)) await forgetNow(id);
     later(event(`account-${how}`, `${how === 'out' ? 'Inalis ang account ni' : DOES[how][1]} ${person.name} (${person.id})`, 'warn'));
+    return shown(data);
+  },
+  // One device of an account. A block signs the account out everywhere, because the cookie does not say on which device it is.
+  async deviceSet({ id, dev, how }, request) {
+    const no = await notOwner(request);
+    if (no) return no;
+    const HOW = {
+      allow: [(p, d) => ({ ...p, ok: [d.dev, ...(p.ok || []).filter((x) => x !== d.dev)].slice(0, 12), no: (p.no || []).filter((x) => x.dev !== d.dev) }), 'Pinayagan ang bagong device ni'],
+      deny: [(p) => p, 'Tinanggihan ang bagong device ni'],
+      block: [(p, d) => ({ ...p, ok: (p.ok || []).filter((x) => x !== d.dev), no: [d, ...(p.no || []).filter((x) => x.dev !== d.dev)].slice(0, 20), version: p.version + 1 }), 'Bi-nlock ang isang device ni'],
+      unblock: [(p, d) => ({ ...p, no: (p.no || []).filter((x) => x.dev !== d.dev) }), 'In-unblock ang isang device ni'],
+    };
+    if (!Object.hasOwn(HOW, how) || !/^[\w-]{16}$/.test(dev || '')) throw new Problem('Hindi tama ang hiling.');
+    const seen = (await visitsOf())[id]?.find((d) => d.dev === dev);
+    const { data, person } = await alter(id, (p) => { const from = [...(p.asks || []), ...(p.no || [])].find((d) => d.dev === dev) || seen; if (!from) throw new Problem('Wala na ang device na iyon sa listahan.'); return { ...HOW[how][0](p, { dev, what: from.what || from.model || from.who || 'Device', city: from.city || '', country: from.country || '', at: Date.now() }), asks: asksOf(p).filter((a) => a.dev !== dev) }; });
+    if (how === 'block') await forgetNow(id);
+    later(event(`device-${how}`, `${HOW[how][1]} ${person.name} (${person.id})`, 'info'));
     return shown(data);
   },
   // An account made by the owner is open at once. days: 0 for always.

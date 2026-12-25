@@ -3,12 +3,14 @@ import { role } from './owner.js';
 import { askBox } from './publish.js';
 import { createMap } from './live-map.js';
 import { deviceOf, make, pinsOf, when } from './pins.js';
+import { createDefense } from './defense.js';
 import { userCard } from './user-card.js';
 
 const $ = (id) => document.getElementById(id);
 const tell = (text = '', bad = false) => { $('controlNote').textContent = text; $('controlNote').classList.toggle('bad', bad); };
 const SEEN = { open: 'Bumisita', wrong: 'Maling password', in: 'Bagong device na nakapasok' };
 let data = { people: [], seen: [], here: null, events: [] }; let filter = ''; let who = ''; let map = null; let now = [];
+const wall = createDefense($('defense'), { seen: () => data.seen, drawn: () => {} });
 
 /* ---------- the map ---------- */
 
@@ -26,11 +28,11 @@ for (const b of $('mapFilter').children) b.addEventListener('click', () => { fil
 const card = (p) => userCard(p, { live: hereOf(p.id), tell, open: opened.has(p.id), changed: (next) => { data.people = next; render(); }, toMap: () => { who = p.id; drawMap(); $('globe').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); const pin = placesNow()[0]; if (pin) map?.focus(pin); } });
 let opened = new Set();
 function render() {
-  const { people, seen, events } = data; const wait = people.filter((p) => p.state === 'wait').length; const wish = $('userFind').value.trim().toLowerCase();
+  wall.draw(); const { people, seen, events } = data; const wait = people.filter((p) => p.state === 'wait' || p.asks?.length).length; const first = (p) => p.state === 'wait' || p.asks?.length > 0; const wish = $('userFind').value.trim().toLowerCase();
   const count = { statUsers: people.filter((p) => p.state === 'in').length, statNow: now.length, statWait: wait, statDevices: people.reduce((n, p) => n + p.devices.length, 0), statWrong: seen.filter((e) => e.kind === 'wrong').reduce((n, e) => n + e.n, 0) };
   for (const [id, n] of Object.entries(count)) $(id).textContent = n;
   $('statWait').parentElement.classList.toggle('hot', wait > 0);
-  const list = people.filter((p) => !wish || `${p.name} ${p.id} ${p.devices.map((d) => `${d.city} ${d.model} ${d.who}`).join(' ')}`.toLowerCase().includes(wish)).sort((a, b) => (b.state === 'wait') - (a.state === 'wait') || (b.devices[0]?.at || b.at) - (a.devices[0]?.at || a.at));
+  const list = people.filter((p) => !wish || `${p.name} ${p.id} ${p.devices.map((d) => `${d.city} ${d.model} ${d.who}`).join(' ')}`.toLowerCase().includes(wish)).sort((a, b) => first(b) - first(a) || (b.devices[0]?.at || b.at) - (a.devices[0]?.at || a.at));
   opened = new Set([...$('userList').querySelectorAll('details[open]')].map((d) => d.closest('li').dataset.id));
   $('userList').replaceChildren(...(list.length ? list.map(card) : [make('li', people.length ? 'Walang tumugma.' : 'Wala pang account. Ibigay ang link ng site sa mga gusto mong papasukin; makikita nila sa Home ang “Gumawa ng account”.', 'none')]));
   $('controlEvents').replaceChildren(...(events.length ? events.slice(0, 14).map((e) => { const li = make('li', '', e.level); li.append(make('strong', e.text), make('small', `${when(e.at)}${e.n > 1 ? `, ${e.n} beses` : ''}`)); return li; }) : [make('li', 'Tahimik pa. Wala pang naitala.')]));
@@ -41,7 +43,7 @@ async function live() { try { now = (await askBox({ action: 'nowList' })).now; r
 async function load() {
   data = await askBox({ action: 'control' }); $('locked').hidden = true; $('ownerInside').hidden = false;
   map ||= createMap($('globe'), (id) => { $('userFind').value = id; render(); }); if (!map.works) $('mapSay').textContent = 'Walang 3D ang browser na ito. Nasa Security ang patag na mapa.';
-  await live(); render();
+  await live(); render(); await wall.load().catch((error) => tell(error.message, true));
 }
 $('controlFresh').addEventListener('click', async (e) => { const b = e.currentTarget; b.disabled = true; tell('Tinitingnan…'); try { await load(); tell(`Huling tingin: ${new Date().toLocaleTimeString('fil-PH', { timeStyle: 'short' })}`); } catch (error) { tell(error.message, true); } b.disabled = false; });
 
