@@ -278,6 +278,30 @@ export function wholeOffice(graph, skip = []) {
   if (missing('short')) add('export', add('shape', add('short', last), { shape: '9:16' }));
   return added;
 }
+// After the Export comes the Live editor, then the Manager check, and only then what posts. What is there already is put in its place, what is missing is added.
+// Returns the ids of what is new. When nothing on the board posts or checks, it stays as it is, unless always is given.
+export function tieEnd(graph, always = false) {
+  const film = graph.nodes.find((n) => n.type === 'export' && isReady(graph, n) && !ancestors(graph, n.id).some((a) => a.type === 'short'));
+  if (!film) return [];
+  const loose = (n) => TYPES[n.type].takes && !parentOf(graph, n.id);
+  const mine = (n) => loose(n) || filmNode(graph, n.id) === film || ancestors(graph, n.id).includes(film);
+  const sends = (n) => n.type === 'posting' || (TYPES[n.type].posts && !ancestors(graph, n.id).some((a) => a.type === 'posting'));
+  if (!always && !graph.nodes.some((n) => mine(n) && (sends(n) || ['finish', 'check'].includes(n.type)))) return [];
+  const made = [];
+  const put = (type, after, follows) => {
+    let node = graph.nodes.find((n) => n.type === type && mine(n));
+    if (!node) { let i = 1; while (nodeOf(graph, `n${i}`)) i++; node = newNode(`n${i}`, type, after.x + 380, after.y); graph.nodes.push(node); made.push(node.id); }
+    const before = parentOf(graph, node.id);
+    if (before && before !== after) for (const n of childrenOf(graph, node.id)) if (!refusal(graph, before.id, n.id)) connect(graph, before.id, n.id); // it moves, what followed it stays
+    if (before !== after) { graph.wires = graph.wires.filter((w) => w.to !== node.id); connect(graph, after.id, node.id); }
+    for (const n of childrenOf(graph, after.id)) if (n !== node && follows(n) && !refusal(graph, node.id, n.id)) connect(graph, node.id, n.id);
+    return node;
+  };
+  const finish = put('finish', film, () => true);
+  const check = put('check', finish, sends);
+  if (!childrenOf(graph, check.id).some(sends)) for (const n of graph.nodes) if (loose(n) && n.type === 'posting') connect(graph, check.id, n.id);
+  return made;
+}
 const WRITERS = ['post', 'seo', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads'];
 const folded = (list, wires) => { const graph = chain(list, wires); for (const n of graph.nodes) if (WRITERS.includes(n.type)) n.small = true; return graph; }; // many ends stay easy to see
 const office = (list) => { const graph = chain(list, list.slice(1).map((_, i) => [i + 1, i + 2])); wholeOffice(graph); return graph; };

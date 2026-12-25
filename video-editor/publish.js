@@ -58,14 +58,41 @@ export async function askBox(values, signal) {
   return body;
 }
 // from: { job, file } for a video of the cloud. Another one is sent up first and then has an id of its own.
-export async function place(video, from, onSay = () => {}) {
+// cover: the thumbnail, a JPEG; without it the video still goes up.
+export async function place(video, from, onSay = () => {}, cover = null) {
   if (from) return from;
-  const { id, url } = await askBox({ action: 'sendPost', size: video.size });
+  const picture = cover?.size && await smallCover(cover).catch(() => null);
+  const { id, url, coverUrl } = await askBox({ action: 'sendPost', size: video.size, ...(picture && { cover: picture.size }) });
+  if (coverUrl) await upload(coverUrl, picture, () => {}).catch((error) => console.warn('Thumbnail', error));
   await upload(url, new Blob([video], { type: 'video/mp4' }), (part) => onSay(`Ipinapadala ang video, ${Math.round(part * 100)}%`, part));
   return { post: id };
 }
-export async function postNow({ platform, video, from, title = '', text = '', privacy = 'public', again = false, signal, onSay = () => {} }) {
-  const at = await place(video, from, onSay);
+// YouTube takes up to 2 MB everywhere; the thumbnail is at most 1920 pixels long.
+async function smallCover(blob) {
+  const picture = await createImageBitmap(blob); const k = Math.min(1, 1920 / Math.max(picture.width, picture.height));
+  if (k === 1 && blob.type === 'image/jpeg' && blob.size < 1.9e6) { picture.close(); return blob; }
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(picture.width * k), height: Math.round(picture.height * k) });
+  canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height); picture.close();
+  return new Promise((ok) => { canvas.toBlob(ok, 'image/jpeg', 0.88); });
+}
+const rest = (ms, signal) => new Promise((ok) => { const t = setTimeout(ok, ms); signal?.addEventListener('abort', () => { clearTimeout(t); ok(); }, { once: true }); });
+// Puts the thumbnail on a video that is on YouTube already. YouTube wants to finish the video first, above all a Short. Returns what happened, in words.
+export async function coverNow({ at, url, signal, onSay = () => {}, pause = 12000, tries = 25 }) {
+  const video = url?.match(/youtu\.be\/([\w-]{11})$/)?.[1];
+  if (!video) return '';
+  for (let i = 1; i <= tries && !signal?.aborted; i++) {
+    try {
+      const { state, why } = await askBox({ action: 'postCover', ...at, video, last: i === tries }, signal);
+      if (state === 'ok') return 'Nakakabit na ang thumbnail.';
+      if (state === 'bad') return `Hindi naikabit ang thumbnail: ${why}`;
+      onSay('Na-post na. Hinihintay ang YouTube para maikabit ang thumbnail…', i / tries);
+    } catch (error) { if (signal?.aborted) break; if (i === tries || /password|kandado|PIN/i.test(error.message)) return `Hindi naikabit ang thumbnail: ${error.message}`; }
+    await rest(pause, signal);
+  }
+  return 'Hindi na nahintay ang thumbnail. Ilagay ito sa YouTube Studio.';
+}
+export async function postNow({ platform, video, from, cover = null, title = '', text = '', privacy = 'public', again = false, signal, onSay = () => {} }) {
+  const at = await place(video, from, onSay, platform === 'youtube' ? cover : null);
   signal?.throwIfAborted();
   onSay(`Ipino-post sa ${APPS[platform].name}…`, 0);
   let made = await askBox({ action: 'post', ...at, platform, title, text, privacy, again });
@@ -74,7 +101,7 @@ export async function postNow({ platform, video, from, title = '', text = '', pr
     made = await askBox({ action: 'post', ...at, platform, title, text, privacy, again, draft: made.draft });
   }
   if (!made.url) throw new Error('Matagal pa ang Instagram. Tingnan ang account mo bago ulitin, para hindi madoble.');
-  return made;
+  return { ...made, at };
 }
 
 // Puts a finished video in the list that Claude takes and posts by himself. where: the apps, in words.
@@ -89,8 +116,8 @@ export async function handToClaude({ where, video, from, title = '', text = '', 
 }
 
 let dialog = null;
-// video: a Blob, or from: { job, file }. ready(): asks for the password. done(url): after it was posted here.
-export async function openPublish({ platform, video = null, from = null, name = 'video.mp4', title = '', text = '', privacy = 'public', again = false, ready, done }) {
+// video: a Blob, or from: { job, file }. cover: the thumbnail for YouTube, or true when it is beside the video of the job. ready(): asks for the password. done(url): after it was posted here.
+export async function openPublish({ platform, video = null, from = null, name = 'video.mp4', title = '', text = '', privacy = 'public', again = false, cover = null, ready, done }) {
   const app = APPS[platform];
   dialog?.remove();
   dialog = Object.assign(make('dialog'), { id: 'publishDialog' });
@@ -133,19 +160,25 @@ export async function openPublish({ platform, video = null, from = null, name = 
   way('Ikaw ang magpo-post', 'I-download ang video, kopyahin ang caption, at i-post sa app.', ...(file ? [save] : []), copy, ...open);
   if (app.claude) {
     way('Ipa-post kay Claude', `Ipapadala agad ang video kay Claude at siya ang magpo-post, kahit isara mo ito. Kailangang naka-connect ang ${app.name} mo sa Windsor.ai connector ng Claude.`, button('Ipadala kay Claude', '', () => work(async () => {
-      from = await place(video, from, tell); // the second time it is there already
+      from = await place(video, from, tell, platform === 'youtube' ? cover : null); // the second time it is there already
       await handToClaude({ where: app.name, from, ...now() });
       tell(CLAUDE_SAYS);
     })));
+  }
+  if (platform === 'youtube' && cover instanceof Blob) {
+    const picture = Object.assign(make('img', '', 'publish-cover'), { src: URL.createObjectURL(cover), alt: 'Thumbnail na ikakabit' });
+    dialog.addEventListener('close', () => URL.revokeObjectURL(picture.src)); heading.after(picture);
   }
   if (!app.direct) return;
   const accounts = sessionStorage.getItem(PASSWORD) ? await askBox({ action: 'accounts' }).catch(() => ({})) : {};
   if (!dialog.open) return;
   if (!accounts[platform]) { way('Diretso mula sa site', `Hindi pa nakakonekta ang ${app.name}.`, Object.assign(make('a', 'I-connect sa Settings', 'button'), { href: 'settings.html#accounts' })); return; }
   const box = way(`Diretso sa ${accounts[platform].name}`, 'Ipo-post agad ng site. Panoorin muna ang video.', button('I-post ngayon', 'primary', () => work(async () => {
-    const made = await postNow({ platform, video, from, ...now(), again, onSay: (words_) => tell(words_) });
+    const made = await postNow({ platform, video, from, cover, ...now(), again, onSay: (words_) => tell(words_) });
     done?.(made.url);
-    tell(made.locked ? 'Na-upload, pero ginawang private ng YouTube. Kailangan munang ma-verify ng Google ang project mo.' : 'Na-post na.');
+    const said = made.locked ? 'Na-upload, pero ginawang private ng YouTube. Kailangan munang ma-verify ng Google ang project mo.' : 'Na-post na.';
+    tell(said);
+    if (platform === 'youtube' && cover) { close.disabled = false; tell(`${said} ${await coverNow({ at: made.at, url: made.url, onSay: (words_) => { close.disabled = false; tell(words_); } })}`); }
     box.append(Object.assign(make('a', 'Tingnan ang post', 'button'), { href: made.url, target: '_blank', rel: 'noopener' }));
   })));
   ways.prepend(box);

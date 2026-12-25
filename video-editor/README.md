@@ -52,6 +52,8 @@ Website para i-edit ang maiikling video:
 - **Viral** (`viral-score.js`, `live-viral.js`): measures on the timeline, without an AI, where people would look away, and mends it with one press; thrill for a video of one's own, hooks, the call at the end, and "Tapusin mo na, AI" (`live-finish.js`).
 - **Cover** (`live-cover.js`): a designed thumbnail in the Live editor from the picture at the line, a drawing with a place, or a picture of one's own; it goes along with the Export.
 - **Tao** (`live-people.js`): films of real people from Pexels over the video or as a clip, by a word or by what is said.
+- **Thumbnail on YouTube** (`coverNow` in `publish.js`, `coverYoutube` in `api/_social.js`): after a post the site waits until YouTube has processed the video and then sets the thumbnail; the cloud does it in a later round of the worker.
+- **Export, Live editor, Manager check** (`tieEnd` in `graph.js`): these three are always tied in this order before anything is posted.
 - **Kulay** (`room.js`, `live-room.js`): color wheels, curves, 12 handang kulay, LUT na `.cube`, paggaya ng kulay ng larawan at pagtutugma ng lahat ng clip. Lahat ay nagiging isang 17×17×17 na LUT sa `clip.room`.
 - **Guhit** (`ink.js`, `live-ink.js`): drawing sa video na kusang isinusulat, o sabay sa pagtugtog. Kasama sa mga text, `kind: 'ink'`.
 - **Sound FX** (`sfx.js`, `funny.js`, `live-board.js`): 1,020 tunog na ginagawa sa device (tawa, hayop, meme, kalye at iba pa); kusang inilalagay ayon sa captions, hiwa at tahimik na sandali; at 12 isang-pindot na biro. Walang AI request.

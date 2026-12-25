@@ -236,6 +236,27 @@ export async function publish(platform, { path, link, title = '', text = '', pri
   }
   return POST[platform](account, { path, link, title: title.trim(), text: text.trim(), privacy });
 }
+// The thumbnail of a video that is on YouTube already. YouTube itself asks to wait until the video is processed, or a Short may not take it.
+// last: do not wait any longer. Returns { state: 'ok' | 'wait' | 'bad', why }.
+export async function coverYoutube(video, path, last = false) {
+  const { youtube } = await load();
+  if (!youtube?.refresh) return { state: 'bad', why: 'Hindi pa nakakonekta ang YouTube.' };
+  const picture = await get(path, { access: 'private' });
+  if (!picture?.stream) return { state: 'bad', why: 'Walang thumbnail na naipadala.' };
+  try {
+    const headers = { authorization: `Bearer ${await googleToken(youtube)}` };
+    if (!last) {
+      const { body } = await ask(`${YOUTUBE}/videos?${new URLSearchParams({ part: 'processingDetails', id: video })}`, { headers }, 'YouTube');
+      if ((body.items?.[0]?.processingDetails?.processingStatus || 'processing') === 'processing') return { state: 'wait' };
+    }
+    await ask(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?${new URLSearchParams({ videoId: video, uploadType: 'media' })}`, { method: 'POST', headers: { ...headers, 'content-type': 'image/jpeg' }, body: await new Response(picture.stream).arrayBuffer() }, 'YouTube');
+    return { state: 'ok' };
+  } catch (error) {
+    if (!(error instanceof Problem)) throw error;
+    if (!last && error.message.startsWith('Hindi maabot')) return { state: 'wait' };
+    return { state: 'bad', why: /permission/i.test(error.message) ? 'Hindi pa pinapayagan ng YouTube ang channel mo na maglagay ng sariling thumbnail. I-verify ang numero mo sa youtube.com/verify.' : error.message };
+  }
+}
 // Photos on the Facebook Page. Several photos are sent up unseen first and then shown together in one post.
 export async function publishPhotos({ links, text = '' }) {
   if (typeof text !== 'string' || text.length > 5000) throw new Problem('Masyadong mahaba ang caption.');

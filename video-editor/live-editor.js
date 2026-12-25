@@ -1913,6 +1913,7 @@ $('export').addEventListener('click', () => busily('Ini-export ang video', async
     if (shapes.length > 1) ed.set({ aspect: shape });
   }
   [film] = films;
+  film.cover = thumb; // goes along to YouTube
   for (const a of $('doneMore').children) URL.revokeObjectURL(a.href);
   $('doneMore').replaceChildren(...films.slice(1).map(({ video, name }, i) => Object.assign(make('a', 'button', `I-download ang ${shapes[i + 1]}`), { href: URL.createObjectURL(video), download: name.replace(/(\.\w+)$/, `-${shapes[i + 1].replace(':', 'x')}$1`) })));
   for (const id of ['getVideo', 'getThumb']) URL.revokeObjectURL($(id).href);
@@ -1935,7 +1936,7 @@ for (const [platform, name] of [['youtube', 'YouTube'], ['facebook', 'Facebook']
     $('doneSay').textContent = 'Isinusulat ang title at hashtags…';
     const words = silent ? '' : await desk.post('tl').catch(() => '');
     $('doneSay').textContent = '';
-    openPublish({ platform, video: film.video, name: film.name, ...splitPost(words), ready: passwordReady, done: () => { $('doneSay').textContent = `Na-post na sa ${name}.`; } });
+    openPublish({ platform, video: film.video, cover: film.cover, name: film.name, ...splitPost(words), ready: passwordReady, done: () => { $('doneSay').textContent = `Na-post na sa ${name}.`; } });
   });
   $('postTo').append(button);
 }

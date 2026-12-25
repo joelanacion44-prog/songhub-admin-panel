@@ -23,7 +23,7 @@ import { answerNow, clearReplies, replies, replyCount, saveReplies, sendReply, s
 import { peopleActions } from './_people.js';
 import { onlyOwner, outside, ownerActions, ownerBack, ownerByCode } from './_owner.js';
 import { denied, fail } from './_shared.js';
-import { accounts, choosePage, connectFacebook, connectMeta, connectYoutube, DIRECT, facebookBack, forget, numbers, Problem, publish, publishPhotos, youtubeBack } from './_social.js';
+import { accounts, choosePage, connectFacebook, connectMeta, connectYoutube, coverYoutube, DIRECT, facebookBack, forget, numbers, Problem, publish, publishPhotos, youtubeBack } from './_social.js';
 import { trends } from './_trend.js';
 import { makePrompt } from './_prompt.js';
 import { placeActions, placeOutside, seen } from './_where.js';
@@ -57,7 +57,7 @@ async function jobs() {
   for (const blob of blobs) {
     const [, id, folder, name] = blob.pathname.split('/');
     if (!ID.test(id) || !name) continue;
-    if (!found.has(id)) found.set(id, { id, sent: Number(id.slice(0, 13)), in: null, parts: [], step: '', out: [], tries: [], done: false, failed: null, posted: [], missed: [] });
+    if (!found.has(id)) found.set(id, { id, sent: Number(id.slice(0, 13)), in: null, parts: [], step: '', out: [], tries: [], done: false, failed: null, posted: [], missed: [], covers: [], covered: [] });
     const job = found.get(id);
     if (folder === 'in' && id.endsWith('-nodes') && !name.endsWith(GRAPH)) job.parts.push({ path: blob.pathname, name });
     else if (folder === 'in') job.in = { path: blob.pathname, name, size: blob.size };
@@ -66,6 +66,7 @@ async function jobs() {
     if (folder === 'state' && name.startsWith('try-')) job.tries.push(Number(name.slice(4)));
     if (folder === 'state' && name === 'done') job.done = true;
     if (folder === 'state' && /^(posted|missed)-/.test(name)) job[name.slice(0, 6)].push(name.slice(7));
+    if (folder === 'state' && /^cover(ed)?-/.test(name)) (name.startsWith('covered-') ? job.covered : job.covers).push(name.slice(name.indexOf('-') + 1));
     if (folder === 'state' && name.startsWith('failed-')) job.failed = name.slice(7);
   }
   for (const [, job, step] of steps.sort((a, b) => a[0] - b[0])) job.step = step; // the last one counts
@@ -108,11 +109,23 @@ async function postAll(job, exports, held) {
       if (!words.title) throw new Error('no title'); // the owner gives it one on the page
       const { url } = await publish(node.type, { path, link: () => sign('get', path), ...words, privacy: node.values.privacy });
       await mark(job.id, `${url ? 'posted' : 'missed'}-${name}`);
+      const video = file === 'video.mp4' && node.type === 'youtube' && job.out.some((o) => o.name === 'thumbnail.jpg') && url?.match(/youtu\.be\/([\w-]{11})$/)?.[1];
+      if (video) await mark(job.id, `cover-${video}`); // YouTube has to finish the video first, so the thumbnail follows in a later round
     } catch (error) {
       console.error('Not posted', node.type, error.message);
       await mark(job.id, `missed-${name}`);
     }
   }));
+}
+// The thumbnails of what the cloud has posted on YouTube. After six hours it is tried without waiting, and then never again.
+async function coverRound() {
+  const open = (await jobs()).flatMap((job) => job.covers.filter((v) => !job.covered.includes(v)).map((video) => ({ job, video }))).slice(0, 6);
+  for (const { job, video } of open) {
+    const { state, why } = await coverYoutube(video, `job/${job.id}/out/thumbnail.jpg`, Date.now() - Math.max(job.sent, ...job.tries) > 6 * HOUR);
+    if (state === 'wait') continue;
+    await mark(job.id, `covered-${video}`);
+    if (state === 'bad') { console.error('Thumbnail', why); later(event('job', `Na-post ang video sa YouTube, pero walang thumbnail: ${why}`, 'warn')); }
+  }
 }
 // A graph that the site makes by itself, for the worker.
 async function pilotJob(request, now) {
@@ -242,6 +255,7 @@ const actions = {
 
   // Worker: takes the oldest waiting video. One that was started over an hour ago without a result is tried again, three times at most.
   async take(_, request) {
+    await coverRound().catch((error) => console.error('Thumbnail round', error));
     await pilotJob(request).catch((error) => console.error('Auto pilot', error));
     await autoJobs(request).catch((error) => console.error('Automation', error));
     await officeRound(request).catch((error) => console.error('Office round', error));
@@ -381,10 +395,18 @@ Object.assign(actions, {
     return Response.json({});
   },
   // A video of a page that has to be posted; it stays for two days.
-  async sendPost({ size }) {
+  // cover: how big its thumbnail is, when it has one.
+  async sendPost({ size, cover }) {
     if (!Number.isFinite(size) || size <= 0 || size > MAX_BYTES) return fail(413, 'Hanggang 300 MB lang ang puwedeng i-post.');
     const id = randomBytes(9).toString('hex');
-    return Response.json({ id, url: await sign('put', `post/${id}.mp4`, { maximumSizeInBytes: MAX_BYTES, allowedContentTypes: ['video/*'], ttlDays: 2 }) });
+    const url = await sign('put', `post/${id}.mp4`, { maximumSizeInBytes: MAX_BYTES, allowedContentTypes: ['video/*'], ttlDays: 2 });
+    return Response.json({ id, url, ...(Number.isFinite(cover) && cover > 0 && cover <= 2 * 1024 * 1024 && { coverUrl: await sign('put', photoPath(id, 0), { maximumSizeInBytes: 2 * 1024 * 1024, allowedContentTypes: ['image/jpeg'], ttlDays: 2 }) }) });
+  },
+  // The thumbnail of a video that was just posted on YouTube.
+  async postCover({ video, last, ...from }) {
+    if (typeof video !== 'string' || !/^[\w-]{11}$/.test(video)) return fail(400, 'Hindi tama ang video.');
+    pathOf(from);
+    return Response.json(await coverYoutube(video, from.job ? `job/${from.job}/out/thumbnail.jpg` : photoPath(from.post, 0), last === true));
   },
   // Photos of a page, all JPEG; the page makes them small enough and leaves out where they were taken.
   async sendPhotos({ sizes }) {

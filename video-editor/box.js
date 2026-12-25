@@ -57,7 +57,7 @@ function postTo(job, file) {
       video = await fetch(job.files[file].url).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
       status(video ? '' : 'Hindi makuha ang video dito. I-download na lang ito.', !video);
     }
-    openPublish({ platform, video, from: { job: job.id, file }, name: file, ...splitPost(words, Number(number) || 1), again, done: () => refresh().catch(() => {}) });
+    openPublish({ platform, video, from: { job: job.id, file }, name: file, ...splitPost(words, Number(number) || 1), again, cover: platform === 'youtube' && file === 'video.mp4' && Boolean(job.files['thumbnail.jpg']), done: () => refresh().catch(() => {}) });
   });
   return [select];
 }

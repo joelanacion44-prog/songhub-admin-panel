@@ -1,6 +1,6 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
 import { toSrt } from './captions.js';
-import { addPack, ancestors, arrange, CHANNELS, CHECK, childrenOf, connect, DAILY, EXAMPLES, filmNode, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, wholeOffice } from './graph.js';
+import { addPack, ancestors, arrange, CHANNELS, CHECK, childrenOf, connect, DAILY, EXAMPLES, filmNode, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, tieEnd, wholeOffice } from './graph.js';
 import { flowProblem, loadFlows, parseFlow } from './flow.js';
 import { nameOfStep, runFlow } from './flow-run.js';
 import { wireAll, wireIn } from './guide.js';
@@ -43,7 +43,7 @@ import { loadVoice } from './myvoice.js';
 import { heard, sampleNow, voicePart } from './voicecopy.js';
 import { needsGoogle, readLines, voiceReady } from './voices.js';
 import { applyMine } from './mine.js';
-import { CLAUDE_SAYS, handToClaude, openPublish, postNow } from './publish.js';
+import { CLAUDE_SAYS, coverNow, handToClaude, openPublish, postNow } from './publish.js';
 import { askPicture, dollars, falKey, may, overLimit, PRICE, shareOut } from './paid.js';
 import { movingPicture } from './pan.js';
 import { makeRoom } from './projects.js';
@@ -242,7 +242,7 @@ function postButton(node) {
   const { video, name } = filmOf(node);
   const go = Object.assign(make('button', url ? 'I-post ulit' : `I-post sa ${node.type === 'share' ? 'ibang app' : TYPES[node.type].name}`, url ? '' : 'primary'), { type: 'button' });
   go.addEventListener('click', () => {
-    openPublish({ platform: node.type, video, name, ...wordsFor(node), privacy: node.values.privacy, ready: passwordReady, done: (made) => { results[node.id] = { url: made, note: 'Na-post na' }; states.delete(node.id); saveResults(); render(); } });
+    openPublish({ platform: node.type, video, name, cover: coverFor(node), ...wordsFor(node), privacy: node.values.privacy, ready: passwordReady, done: (made) => { results[node.id] = { url: made, note: 'Na-post na' }; states.delete(node.id); saveResults(); render(); } });
   });
   return go;
 }
@@ -542,7 +542,7 @@ function cardFor(node) {
   if (node.type === 'myvoice') inside.append(voicePart({ how: node.values.how, tagalog: isTagalog(node), busy: Boolean(stop), ready: passwordReady, again: () => { if (stop) return; if (loadVoice() && states.get(node.id)?.kind === 'bad') states.delete(node.id); render(); } }));
   if (node.type === 'export' && !graph.nodes.some((n) => n.type === 'finish' && ancestors(graph, n.id).includes(node)) && isReady(graph, node)) {
     const more = Object.assign(make('button', 'Idagdag ang auto edit ng Live editor'), { type: 'button', disabled: Boolean(stop) });
-    more.addEventListener('click', () => { if (!free()) return; remember(); const id = newId(); graph.nodes.push(newNode(id, 'finish', node.x + 380, node.y)); arrived.add(id); const next = childrenOf(graph, node.id); connect(graph, node.id, id); for (const n of next) if (!refusal(graph, id, n.id)) connect(graph, id, n.id); changed(); tidy(); goTo(id); status('Idinagdag. Pagkatapos ng Export, ang Live editor ang magtatapos ng edit bago mag-post.'); });
+    more.addEventListener('click', () => { if (!free()) return; remember(); tieNodes(true); changed(); tidy(); goTo(graph.nodes.find((n) => n.type === 'finish')?.id); status('Nakakabit na: Export, Live editor, Manager check. Doon lang kusang magpo-post.'); });
     late.push(more);
   }
   if (node.type === 'live' && watching) {
@@ -593,7 +593,7 @@ function cardFor(node) {
     const from = parentOf(graph, node.id);
     if (from) port.classList.add(kindOf(from));
     if (from) port.style.setProperty('--dot', 'var(--kind)');
-    if (held && !refusal(graph, held, node.id)) port.classList.add('able');
+    if (held && (!refusal(graph, held, node.id) || meansFinish(held, node.id))) port.classList.add('able');
     port.setAttribute('aria-label', `Papasok sa ${type.name}`);
     port.addEventListener('click', () => (held ? join(held, node.id) : status('Pindutin muna ang bilog na labasan ng naunang node.')));
     card.append(port);
@@ -665,8 +665,22 @@ function hold(id) {
   $('hint').textContent = 'Pindutin ang bilog sa kasunod na node, o ang Magdagdag.';
   render();
 }
+// Export, Live editor, Manager check, in that order. Returns how many wires are new.
+function tieNodes(always = false) {
+  const before = JSON.stringify(graph.wires);
+  for (const id of tieEnd(graph, always)) { applyMine(nodeOf(graph, id)); arrived.add(id); }
+  return before !== JSON.stringify(graph.wires);
+}
+// Who ties the Export to the nine bots wants the Live editor that works after the Export.
+const meansFinish = (from, to) => nodeOf(graph, from)?.type === 'export' && nodeOf(graph, to)?.type === 'live';
 function join(from, to) {
   if (!free()) return;
+  if (meansFinish(from, to)) {
+    remember(); hold('');
+    if (!parentOf(graph, to) && !childrenOf(graph, to).length && !childrenOf(graph, from).some((n) => n.type === 'finish')) { const old = nodeOf(graph, to); graph.nodes[graph.nodes.indexOf(old)] = newNode(old.id, 'finish', old.x, old.y); connect(graph, from, to); }
+    tieNodes(true); states.clear(); changed(); tidy();
+    status('Nakakabit na ang Export sa Live editor, at ang Live editor sa Manager check.'); return;
+  }
   const why = refusal(graph, from, to);
   if (why) { hold(''); status(why, true); return; }
   remember();
@@ -828,7 +842,7 @@ function putPack(id, from) {
   const film = from || graph.nodes.find((n) => n.type === 'export' && isReady(graph, n));
   if (!film) return status('Maglagay muna ng Export. Doon ikinakabit ang Facebook automation.', true);
   remember();
-  const ids = addPack(graph, id, film.id);
+  const ids = addPack(graph, id, film.id); tieNodes(true);
   for (const one of ids) arrived.add(one);
   changed();
   tidy();
@@ -848,6 +862,7 @@ function addNode(type, from) {
   if (from) connect(graph, from.id, id);
   // Without a chosen place the node goes where it belongs.
   const before = !from && TYPES[type].takes && wireIn(graph, id);
+  if (['finish', 'check', 'posting'].includes(type) && tieNodes(true)) tidy();
   changed();
   if (before) { tidy(); status(`Ikinabit ko ang ${TYPES[type].name} pagkatapos ng ${TYPES[before.type].name}. Puwede itong i-undo.`); }
   goTo(id);
@@ -862,7 +877,7 @@ $('whole').addEventListener('click', () => {
   const written = graph.nodes.some((n) => n.type === 'script' && results[n.id]?.scenes); // research would change a script that is finished
   const had = new Set(graph.nodes.map((n) => n.id));
   const wired = wireAll(graph).length;
-  const added = wholeOffice(graph, written ? ['research'] : []);
+  const added = wholeOffice(graph, written ? ['research'] : []); if (tieNodes(true)) added.push('finish');
   if (!added.length && !wired) { status('Nakakabit na ang lahat ng bot.'); return; }
   past = [...past, before].slice(-40);
   for (const n of graph.nodes) if (!had.has(n.id)) { mine({ nodes: [n] }); arrived.add(n.id); }
@@ -1013,7 +1028,7 @@ $('example').addEventListener('change', () => {
 });
 // Other nodes with the same names: nothing of the earlier ones belongs to them.
 function startOver(next) {
-  graph = next;
+  graph = next; tieNodes();
   results = {};
   cables.forEach(({ group }) => group.remove());
   cables.clear();
@@ -1574,6 +1589,22 @@ function wordsFor(node) {
   const tags = post.text.match(/#[\p{L}\p{N}_]+/gu)?.join(' ') || ''; // the title and hashtags of the one, the description of the other
   return { title: post.title || nearest((r) => r.words?.title)?.words.title || '', text: [description, tags].filter(Boolean).join('\n\n') };
 }
+// The thumbnail that belongs to a video: the one of the Thumbnail node that shares most of its line.
+function coverFor(node) {
+  const path = pathOf(node); const shared = (n) => pathOf(n).filter((a) => path.includes(a)).length;
+  const made = graph.nodes.filter((n) => n.type === 'thumb' && results[n.id]?.picture);
+  return made.length ? results[made.reduce((a, b) => (shared(b) > shared(a) ? b : a)).id].picture : null;
+}
+// Videos that are on YouTube already and wait for their thumbnail: [node, where it is, the note]. They come after all posts, because YouTube takes its time.
+const uncovered = [];
+async function putCovers(signal) {
+  while (uncovered.length) {
+    const [node, at, note] = uncovered.shift(); const { url } = results[node.id] || {};
+    mark(node.id, 'now', 'Ikinakabit ang thumbnail…');
+    const say = await coverNow({ at, url, signal, onSay: (words, part) => showWork(node.id, words, null, part) }).catch((error) => { console.warn(error); return 'Hindi naikabit ang thumbnail.'; });
+    await keep(node.id, { url, note: say ? `${note}. ${say}` : note });
+  }
+}
 // Uploads wait for the owner, unless the node says that it may go by itself.
 async function sendOff(node, signal, sure = false) { // sure: the owner has just said yes
   const why = !sure && heldBy(node);
@@ -1589,8 +1620,11 @@ async function sendOff(node, signal, sure = false) { // sure: the owner has just
   try {
     const words = wordsFor(node);
     if (!words.title) throw new Error('Walang title, kaya hindi kusang na-post. Pindutin ang I-post para ilagay ito.');
-    const { url, locked } = await postNow({ platform: node.type, video: film.video, ...words, privacy: node.values.privacy, signal, onSay: (say, part) => showWork(node.id, say, null, part) });
-    return keep(node.id, { url, note: locked ? 'Na-post, pero ginawang private ng YouTube dahil hindi pa nasusuri ng Google ang app mo. Buksan ang YouTube Studio para gawing public.' : 'Na-post na' });
+    const picture = node.type === 'youtube' ? coverFor(node) : null;
+    const { url, locked, at } = await postNow({ platform: node.type, video: film.video, cover: picture, ...words, privacy: node.values.privacy, signal, onSay: (say, part) => showWork(node.id, say, null, part) });
+    const note = locked ? 'Na-post, pero ginawang private ng YouTube dahil hindi pa nasusuri ng Google ang app mo. Buksan ang YouTube Studio para gawing public' : 'Na-post na';
+    if (picture && url) uncovered.push([node, at, note]);
+    return keep(node.id, { url, note });
   } catch (error) {
     if (signal.aborted) throw error;
     await keep(node.id, { note: '' }); // the video itself is finished, so the rest goes on
@@ -1677,7 +1711,7 @@ async function approve(node) {
   const control = new AbortController();
   stop = () => control.abort();
   render();
-  try { for (const n of list) await sendOff(n, control.signal, true); } catch (error) { if (!control.signal.aborted) console.warn(error); }
+  try { for (const n of list) await sendOff(n, control.signal, true); await putCovers(control.signal); } catch (error) { if (!control.signal.aborted) console.warn(error); }
   stop = null;
   teller.end('');
   for (const [id, state] of states) if (state.kind === 'now') states.set(id, { kind: '', say: '' });
@@ -2463,6 +2497,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
     for (const n of ready) if (n.type === 'check' && filmOf(n)?.video) await managerCheck(n);
     for (const n of ready) if (n.type === 'posting' && filmOf(n)?.video) await postingBot(n);
     for (const n of ready) if (TYPES[n.type].posts && filmOf(n)?.video) await sendOff(n, control.signal);
+    await putCovers(control.signal);
     const run = {}; // comments and chats are looked at once
     for (const n of ready) if (TYPES[n.type].office && filmOf(n)?.video) await afterWork(n, control.signal, run);
   } catch (error) {
@@ -2507,10 +2542,13 @@ try { saved = readGraph(JSON.parse(localStorage.getItem(KEY))); } catch { /* not
 results = await store.read('nodes').catch(() => null) || {};
 for (const [id, r] of Object.entries(results)) if (r.whole) results[id] = r.whole; // the page was closed in the middle of a long video
 graph = saved || mine(EXAMPLES.auto[1]());
+let tied = false; // boards from before the Live editor stood after the Export get it once
+if (!sessionStorage.getItem('editor-cloud') && !localStorage.getItem('nodes-tied')) { if (saved) past.push(JSON.stringify(graph)); tied = tieNodes() && Boolean(saved); if (!tied) past = []; localStorage.setItem('nodes-tied', '1'); if (tied) saveGraph(); }
+else if (!saved) tieNodes();
 if (saved) for (const [id, list] of await store.read('nodeMedia').catch(() => null) || []) if (['idea', 'files', 'prompt'].includes(nodeOf(graph, id)?.type)) files.set(id, list);
 hud = createHud({
   graph: () => graph, eye, cardOf, states, running: () => Boolean(stop), go: goTo, free, repair: () => { // only what is there already
-    if (!free()) return; remember(); const wired = wireAll(graph).length; if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; }
+    if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; }
     states.clear(); held = ''; tidy(); status(`${wired} node ang ikinabit ko. Puwede itong i-undo.`);
   },
   moveTo: (x, y) => { eye.x = $('space').clientWidth / 2 - x * eye.scale; eye.y = $('space').clientHeight / 2 - y * eye.scale; look(); },
@@ -2522,8 +2560,9 @@ hud = createHud({
 });
 $('wishClose').addEventListener('click', () => $('wishDialog').close());
 await document.fonts.ready;
-if (!saved || saved.wide !== isWide()) tidy();
+if (!saved || tied || saved.wide !== isWide()) tidy();
 else { render(); fit(graph.wide ? 0.6 : 0.8); }
+if (tied) status('Ikinabit ko na ang Export sa Live editor, at ang Live editor sa Manager check. Puwede itong i-undo.');
 
 /* ---------- a plan from a chat app ---------- */
 
