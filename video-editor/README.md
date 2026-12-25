@@ -56,6 +56,7 @@ Website para i-edit ang maiikling video:
 - **Export, Live editor, Manager check** (`tieEnd` in `graph.js`): these three are always tied in this order before anything is posted.
 - **Defence** (`api/_block.js`, `defense.js`): the owner blocks and lets in internet addresses, accounts and single devices, says yes to every new device (`deviceSet` in `api/_people.js`), and can close the site; ten wrong passwords block an address for a day. The owner is never kept out. A copy on another Vercel project answers with an error.
 - **Control of a shared page** (`presence.js`, `screen-view.js`, `api/_now.js`): only while the user shows the screen and has said yes to this too; passwords are left alone.
+- **Code for the cloud computer** (`api/_source.js`): `GET /api/motion` with the password in the authorization header gives the code of this deployment as a .tgz, so the hourly worker does not need GitHub.
 - **Kulay** (`room.js`, `live-room.js`): color wheels, curves, 12 handang kulay, LUT na `.cube`, paggaya ng kulay ng larawan at pagtutugma ng lahat ng clip. Lahat ay nagiging isang 17×17×17 na LUT sa `clip.room`.
 - **Guhit** (`ink.js`, `live-ink.js`): drawing sa video na kusang isinusulat, o sabay sa pagtugtog. Kasama sa mga text, `kind: 'ink'`.
 - **Sound FX** (`sfx.js`, `funny.js`, `live-board.js`): 1,020 tunog na ginagawa sa device (tawa, hayop, meme, kalye at iba pa); kusang inilalagay ayon sa captions, hiwa at tahimik na sandali; at 12 isang-pindot na biro. Walang AI request.

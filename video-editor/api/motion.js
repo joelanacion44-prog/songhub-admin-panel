@@ -3,8 +3,12 @@ import { connect, explain } from './_gateway.js';
 import { falMotion } from './_fal.js';
 import { agnes } from './_plugins.js';
 import { denied, fail } from './_shared.js';
+import { source } from './_source.js';
 
 const MODEL = 'klingai/kling-4.0-flash';
+
+// The code for the cloud computer. It is in this function because it is the one that is used least, and the free plan of Vercel allows 12.
+export const GET = (request) => source(request);
 
 // Turns a picture into a video. It takes minutes, so one request starts the job and later ones ask for the result.
 export async function POST(request) {
