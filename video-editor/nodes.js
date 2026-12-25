@@ -540,6 +540,11 @@ function cardFor(node) {
   if (node.type === 'toon' && node.values.show === 'tao') late.push(...peoplePart(node));
   else if (node.type === 'toon' && (node.values.show || Object.hasOwn(DRAMAS, node.values.style))) late.push(...photoPart(node));
   if (node.type === 'myvoice') inside.append(voicePart({ how: node.values.how, tagalog: isTagalog(node), busy: Boolean(stop), ready: passwordReady, again: () => { if (stop) return; if (loadVoice() && states.get(node.id)?.kind === 'bad') states.delete(node.id); render(); } }));
+  if (node.type === 'export' && !graph.nodes.some((n) => n.type === 'finish' && ancestors(graph, n.id).includes(node)) && isReady(graph, node)) {
+    const more = Object.assign(make('button', 'Idagdag ang auto edit ng Live editor'), { type: 'button', disabled: Boolean(stop) });
+    more.addEventListener('click', () => { if (!free()) return; remember(); const id = newId(); graph.nodes.push(newNode(id, 'finish', node.x + 380, node.y)); arrived.add(id); const next = childrenOf(graph, node.id); connect(graph, node.id, id); for (const n of next) if (!refusal(graph, id, n.id)) connect(graph, id, n.id); changed(); tidy(); goTo(id); status('Idinagdag. Pagkatapos ng Export, ang Live editor ang magtatapos ng edit bago mag-post.'); });
+    late.push(more);
+  }
   if (node.type === 'live' && watching) {
     const watch = Object.assign(make('button', 'Panoorin sila', 'primary'), { type: 'button' });
     watch.addEventListener('click', () => watchLive(true));
@@ -1614,6 +1619,32 @@ const lengthOf = (blob) => new Promise((resolve) => {
   video.addEventListener('loadeddata', () => end(video.videoWidth ? (Number.isFinite(video.duration) ? video.duration : 1) : 0), { once: true });
   video.addEventListener('error', () => end(0), { once: true });
 });
+// The project behind each exported film, for the Live editor that goes over it once more.
+const projects = new Map();
+async function finishFilm(node, signal) {
+  const source = ancestors(graph, node.id).find((n) => n.type === 'export'); const film = results[source.id]; const project = projects.get(source.id); const line = ancestors(graph, source.id);
+  const pass = async (why) => { await keep(node.id, { video: film.video, name: film.name, looked: film.looked, note: why }); mark(node.id, 'skip', why); };
+  if (!project) return pass('Nilaktawan: hiwa-hiwalay ang bahagi ng mahabang video, kaya ang tapos na video ang gagamitin');
+  mark(node.id, 'now', 'Binubuksan ulit ang project sa Live editor…');
+  const toon = line.find((n) => n.type === 'toon'); const script = line.find((n) => n.type === 'script'); const password = sessionStorage.getItem(PASSWORD);
+  try {
+    await store.erase(); await store.restore(project.saved); let made; let did = ''; let looked = null;
+    await onBench({ saved: true }, password, ({ view, say, part }) => showWork(node.id, part ? `Ini-export ulit, ${Math.round(part * 100)}%` : say, view, part), signal, async (bench) => {
+      const { ed } = bench; const { finishLive } = await import('./live-finish.js');
+      did = await finishLive(ed, bench, { ask: (v, s) => patient(node, signal, () => askApi('pick', v, s)), bare: (media, time, clip, short) => bareOf(ed, media, time, clip, short), full: node.values.how === 'full', styled: line.some((n) => ['styleedit', 'smart', 'podcast', 'vlog', 'effects', 'live', 'custom'].includes(n.type)), drawn: Boolean(toon), cta: node.values.cta, hook: (script && results[script.id]?.hook) || '', tell: (say) => showWork(node.id, say, null, 0.4), signal });
+      if (graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node)) looked = await lookOver(bench, project.silent, (say) => showWork(node.id, say));
+      showWork(node.id, 'Ini-export ulit…'); made = await bench.export(); await bench.saved();
+    });
+    projects.delete(source.id);
+    await keep(node.id, { ...made, looked: looked || film.looked, note: `Ginawa ng Live editor: ${did}` });
+  } catch (error) {
+    if (signal.aborted) throw error; console.warn(error);
+    await pass(`Hindi natuloy ang auto edit (${error.message}). Ang unang Export ang gagamitin.`); // the first film is good enough to post
+  }
+  // One film goes on, not two: the first one steps back when everything after it follows the Live editor.
+  if (childrenOf(graph, source.id).every((n) => n === node)) { const { video, ...rest } = results[source.id]; results[source.id] = { ...rest, note: 'Ipinasa sa Live editor' }; mark(source.id, 'done', 'Ipinasa sa Live editor'); await saveResults(); }
+  return undefined;
+}
 async function managerCheck(node) {
   mark(node.id, 'now', 'Tinitingnan ang tapos na video…');
   const film = filmOf(node);
@@ -2016,9 +2047,11 @@ async function coverOf(node, { ed }, signal) {
   const said = ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ') || scenes.map((s) => s.say).join(' ');
   if (!topic && !said && !wish) throw new Error('Walang nagsasalita sa video. Isulat sa node kung ano ang nasa thumbnail.');
   const toon = before.find((n) => n.type === 'toon'); let frame = null; // flat drawings get a drawing of their own; the others show what is in the video
+  const lead = scenes.find((s) => s.draw?.place) || {}; const own = { place: node.values.place, props: node.values.props.split(/[,\n]+/).map((t) => t.trim()).filter(Boolean).slice(0, 3) }; await loadArt().catch(() => {});
+  const setting = { place: own.place || lead.draw?.place || '', show: own.props.length ? own.props.map(thingOf).filter(Boolean) : [], chosen: Boolean(own.place || own.props.length), time: lead.draw?.time || '', weather: lead.draw?.weather || '', who: lead.draw?.who || '', style: toon?.values.show ? '' : toon?.values.style || '' };
   if (toon && results[toon.id]?.clips && (toon.values.show || ['piksel', 'bloke', 'komiks'].includes(toon.values.style) || Object.hasOwn(DRAMAS, toon.values.style))) try { const still = toon.values.show !== 'tao' && Object.values(results[toon.id].stills || {}).flat().find((b) => b instanceof Blob); frame = still || await bestFrame(results[toon.id].clips); } catch (error) { console.warn(error); }
   return makeCover({
-    frame, people: Boolean(toon?.values.show), topic, said, wish, scenes, signal, how: node.values.how, to: before.find((n) => n.type === 'script')?.values.to || 'tl', size: [ed.canvas.width, ed.canvas.height],
+    frame, setting, people: Boolean(toon?.values.show), topic, said, wish, scenes, signal, how: node.values.how, to: before.find((n) => n.type === 'script')?.values.to || 'tl', size: [ed.canvas.width, ed.canvas.height],
     spare: ed.plan?.thumbnail?.text || ed.plan?.hook, askAi: (values) => askApi('post', values, signal), onSay: (say) => showWork(node.id, say),
   });
 }
@@ -2068,7 +2101,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         }
         if (node.type === 'effects' && made && powerOf(source) === 1) { addThrill(bench.ed, source); await bench.saved(); } // the effects of the AI may have taken their place
         const note = bench.simple() && ['effects', 'post', 'thumb'].includes(node.type) ? 'Simple muna dahil ubos ang libreng AI' : '';
-        if (node.type === 'export') return keep(node.id, { ...out, ...(looked && { looked }) });
+        if (node.type === 'export') { if (!piece && graph.nodes.some((n) => n.type === 'finish' && ancestors(graph, n.id).includes(node))) { await bench.saved(); projects.set(node.id, { saved: await store.snapshot(), silent }); } return keep(node.id, { ...out, ...(looked && { looked }) }); }
         if (node.type === 'thumb') return keep(node.id, out.blob ? { picture: out.blob, note: out.note } : { picture: out, note });
         if (node.type === 'post') return keep(node.id, { post: out, note });
         if (node.type === 'captions' && bench.silent()) { silent = true; return mark(node.id, 'done', 'Walang nagsasalita, kaya walang captions'); }
@@ -2425,6 +2458,8 @@ async function start(sure = false) { // sure: the owner has just chosen where it
     const rest = ready.filter((n) => !long.some((x) => under(x).includes(n)));
     await work(rest);
     for (const x of long) await makeLong(x, under(x).filter((n) => !filmOf(n)), work, control.signal);
+    for (const n of ready) if (n.type === 'finish' && filmOf(n)?.video) await finishFilm(n, control.signal);
+    projects.clear();
     for (const n of ready) if (n.type === 'check' && filmOf(n)?.video) await managerCheck(n);
     for (const n of ready) if (n.type === 'posting' && filmOf(n)?.video) await postingBot(n);
     for (const n of ready) if (TYPES[n.type].posts && filmOf(n)?.video) await sendOff(n, control.signal);

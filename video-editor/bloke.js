@@ -144,7 +144,7 @@ export async function readyBloke(plan) {
     await Promise.all([loadThree(), document.fonts?.load('900 60px Archivo').catch(() => {}), bring([keyOf('📱')].filter(Boolean))]);
     const probe = document.createElement('canvas').getContext('webgl2'); broken = !probe; probe?.getExtension('WEBGL_lose_context')?.loseContext();
   } catch (error) { console.warn('No 3D here', error); broken = true; }
-  if (broken) await readyKomiks(plan);
+  if (broken && !plan.back3dTried) { plan.back3dTried = true; await readyKomiks(plan); }
   return plan;
 }
 
@@ -235,6 +235,19 @@ export function drawBloke(ctx, w, h, t, part, plan) {
     pace.spent += performance.now() - began; if (pace.seen === 8) pace.slow = pace.spent / 6 > 55;
   }
   if (!pixel) ctx.drawImage(lightOf(w, h, side, plan.time === 'night'), 0, 0);
+}
+
+// Only the place, for the ink cartoon and for thumbnails; null without 3D. Kept for a while, because every scene there asks again.
+const spots = new Map();
+export async function spotPicture(plan, w, h) {
+  const key = [plan.spot, plan.time, plan.weather, w, h].join('|'); if (spots.has(key)) return spots.get(key);
+  await readyBloke(plan); if (!T || broken) return null;
+  const bare = { ...plan, style: 'bloke', say: '', items: [], show: [], act: 'talk', shots: undefined, host: null }; const world = build(bare);
+  world.hero.visible = false; for (const p of world.crowd) p.visible = false; for (const one of [world.beside, world.close]) if (one) { one.visible = false; if (one.userData.crate) one.userData.crate.visible = false; }
+  const cam = new T.PerspectiveCamera(w > h ? 40 : 58, w / h, 0.1, 200); cam.position.set(0.6, 2.7, world.inside ? 6.6 : 8.4); cam.lookAt(0, 2.5, -4);
+  const gl = renderer(Math.round(w), Math.round(h)); inkMat().uniforms.wide.value = 0.9; gl.shadowMap.needsUpdate = true; gl.render(world.scene, cam);
+  const c = Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) }); c.getContext('2d').drawImage(gl.domElement, 0, 0, c.width, c.height); forget(world.scene);
+  if (spots.size > 6) spots.delete(spots.keys().next().value); spots.set(key, c); return c;
 }
 
 // Somebody who tells the whole video from a corner. plan.host.talks(t): whether there is speech at that moment.

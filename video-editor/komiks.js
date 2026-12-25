@@ -66,12 +66,14 @@ export function shotsOf({ say = '', n = 0, items = [], act = 'talk' }, seconds) 
 
 const backs = new Map();
 function backdrop(plan, w, h) {
-  const key = [plan.at, plan.time, plan.weather, w, h, plan.crop].join('|');
+  const deep = plan.back3d ? (w > h ? plan.back3dWide : plan.back3d) : null;
+  const key = [plan.spot || plan.at, Boolean(deep), plan.time, plan.weather, w, h, plan.crop].join('|');
   if (backs.has(key)) return backs.get(key);
   if (backs.size > 3) backs.delete(backs.keys().next().value);
   const [bw, bh] = [Math.round(w * 1.2), Math.round(h * 1.2)];
   const canvas = Object.assign(document.createElement('canvas'), { width: bw, height: bh });
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (deep) { const k = max(bw / deep.width, bh / deep.height); ctx.drawImage(deep, (bw - deep.width * k) / 2, (bh - deep.height * k) / 2, deep.width * k, deep.height * k); backs.set(key, canvas); return canvas; } // it has its own ink
   drawPlace(ctx, bw, bh, 1.3, plan);
   const image = ctx.getImageData(0, 0, bw, bh);
   const { data } = image;
@@ -111,7 +113,7 @@ function kept(key, w, h, paint) {
 }
 function behind(plan, w, h, kind, side) {
   const [cw, ch] = [w * (1 + EDGE * 2), h * (1 + EDGE * 2)];
-  return kept(['place', plan.at, plan.time, plan.weather, plan.crop, plan.colors?.[0], w, h, kind, side].join('|'), cw, ch, (ctx) => {
+  return kept(['place', plan.spot || plan.at, Boolean(plan.back3d), plan.time, plan.weather, plan.crop, plan.colors?.[0], w, h, kind, side].join('|'), cw, ch, (ctx) => {
     const zoom = { wide: 1.02, mid: 1.45, face: 2.1, insert: 1.9 }[kind];
     const [bx, by] = { wide: [0.5, 0.5], mid: [0.5 + side * 0.12, 0.6], face: [0.5 - side * 0.16, 0.44], insert: [0.5 + side * 0.18, 0.74] }[kind];
     const [bw, bh] = [cw * zoom, ch * zoom];
@@ -262,7 +264,11 @@ function note(ctx, amount, t, age) { // a paper with a red ring around the numbe
 
 /* ---------- a shot ---------- */
 
-export async function readyKomiks(plan) { await bring([keyOf('📱'), keyOf('💵')].filter(Boolean)); return plan; }
+// A place that only the 3D world has is taken from there, so that the cartoon plays where the story plays.
+export async function readyKomiks(plan) {
+  if (plan.spot && plan.spot !== plan.at && plan.back3d === undefined) { const { spotPicture } = await import('./bloke.js'); plan.back3d = null; try { plan.back3d = await spotPicture(plan, 864, 1536); plan.back3dWide = await spotPicture(plan, 1536, 864); } catch (error) { console.warn('No place in 3D', error); } }
+  await bring([keyOf('📱'), keyOf('💵')].filter(Boolean)); return plan;
+}
 export function drawKomiks(ctx, w, h, t, part, plan) {
   const seconds = part > 0.001 ? t / part : 5;
   plan.shots ??= {};
@@ -293,6 +299,7 @@ export function drawKomiks(ctx, w, h, t, part, plan) {
     const floor = h * (upright ? 0.74 : 0.86);
     const s = u * (upright ? 1.12 : 1);
     if (item) inked(ctx, item, w * (side > 0 ? 0.76 : 0.24), floor - 120 * s, 260 * s);
+    for (const [i, k] of (plan.items || []).filter((x) => x !== item && pictureOf(x)).slice(0, 2).entries()) inked(ctx, k, w * (side > 0 ? [0.9, 0.58][i] : [0.1, 0.42][i]), floor + [30, 64][i] * s, 150 * s, [0.1, -0.08][i]);
     if (!alone) person(ctx, plan.other, { x: w * (side > 0 ? 0.7 : 0.3), y: floor + 6 * s, s, flip: side > 0, act: 'talk', feel, talks: Math.floor(t * 0.8) % 2 === 1, seed: seed + 1 }, t + 1);
     person(ctx, p, { x: w * (side > 0 ? 0.33 : 0.67), y: floor, s, flip: side < 0, act, feel, seed }, t);
   } else if (kind === 'mid') {

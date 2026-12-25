@@ -65,7 +65,7 @@ export const TYPES = {
   fit: { name: 'Ikasya sa oras', about: 'Pinabibilis nang kaunti at pinuputol ang sobra', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['seconds', 'Gaano kahaba?', [['15', '15 segundo'], ['30', '30 segundo'], ['60', '60 segundo']], '60']] },
   revise: { name: 'Utos mo', about: 'Isulat ang gusto mong baguhin ng AI', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['wish', 'Ano ang babaguhin?', 'text', '']] },
   custom: { name: 'Sariling node', about: 'Mga hakbang na ikaw ang gumawa sa Live editor, sa tab na Nodes', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['flow', 'Alin sa mga ginawa mo?', 'flow', '']] },
-  thumb: { name: 'Thumbnail', about: 'AI ang gagawa ng sariling larawan, hindi kuha sa video', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [['how', 'Paano gagawin?', [['design', 'Buong disenyo, libre'], ['picture', 'AI larawan ($0.003)'], ['frame', 'Kuha sa video']], 'design'], ['wish', 'Salita o gusto mo (puwedeng blangko)', 'text', '']] },
+  thumb: { name: 'Thumbnail', about: 'AI ang gagawa ng sariling larawan, hindi kuha sa video', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [['how', 'Paano gagawin?', [['design', 'Buong disenyo, libre'], ['picture', 'AI larawan ($0.003)'], ['frame', 'Kuha sa video']], 'design'], ['place', 'Lugar', [['', 'Pareho sa video'], ...Object.entries(SPOTS)], ''], ['props', 'Mga gamit (blangko: pareho sa video)', 'text', ''], ['wish', 'Salita o gusto mo (puwedeng blangko)', 'text', '']] },
   post: { name: 'Title at hashtags', about: 'Handa nang i-paste sa post', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [['to', 'Wika', LANGUAGES, 'tl']] },
   seo: { name: 'SEO bot', about: 'Keywords, title at caption na madaling mahanap, para sa app na pipiliin mo', group: 'Pagsulat ng post', takes: ['clips', 'edit'], ends: true, words: true, fields: [['platform', 'Para saan?', [['youtube', 'YouTube'], ['tiktok', 'TikTok'], ['facebook', 'Facebook'], ['instagram', 'Instagram']], 'youtube'], ['to', 'Wika', LANGUAGES, 'tl']] },
   describe: { name: 'Description', about: 'Isinusulat ang description. Ito na rin ang gagamitin sa pag-post', group: 'Pagsulat ng post', takes: ['clips', 'edit'], ends: true, words: true, fields: [['long', 'Haba', [['short', 'Maikli'], ['long', 'Mahaba, pang-YouTube']], 'long'], ['links', 'Links at contact (puwedeng blangko)', 'text', ''], ['to', 'Wika', LANGUAGES, 'tl']] },
@@ -76,6 +76,7 @@ export const TYPES = {
   subtitle: { name: 'Subtitle file', about: 'SRT na ia-upload sa YouTube o Facebook. Walang AI', group: 'Pagsulat ng post', takes: ['clips', 'edit'], ends: true, words: true, fields: [] },
   ads: { name: 'Ads', about: 'Isinusulat ang text ng ads. Walang gagastusin', group: 'Pagsulat ng post', takes: ['clips', 'edit'], ends: true, words: true, fields: [['wish', 'Ano ang ibinebenta? (puwedeng blangko)', 'text', '']] },
   export: { name: 'Export', about: 'Ginagawa ang tapos na video', group: 'Tapos', takes: ['clips', 'edit'], out: 'video', ends: true, fields: [] },
+  finish: { name: 'Live editor: auto edit', about: 'Pagkatapos ng Export, binubuksan ulit ang project, dinadagdagan ang kulang, at ine-export ang mas maayos na video', group: 'Auto post', takes: ['video'], out: 'video', ends: true, fields: [['how', 'Paano mag-e-edit?', [['add', 'Dagdagan lang ang kulang'], ['full', 'Buong edit, palitan ang estilo']], 'add'], ['cta', 'Tawag sa manonood', [['', 'Huwag'], ['follow', 'Follow'], ['subscribe', 'Subscribe'], ['like', 'Like'], ['comment', 'Comment'], ['share', 'Share']], 'follow']] },
   check: { name: 'Manager check', about: 'Tinitingnan ng Manager ang captions, tunog, larawan at title bago i-post. Inaayos niya ang kaya', group: 'Auto post', takes: ['video'], out: 'video', ends: true, fields: [['how', 'Kapag may mali pa', [['hold', 'Huwag i-post'], ['go', 'Ituloy pa rin']], 'hold']] },
   posting: { name: 'Posting bot', about: 'Siya ang magpo-post sa lahat ng app na nakakabit sa kanya', group: 'Auto post', takes: ['video'], out: 'video', ends: true, fields: [['when', 'Kailan ipo-post?', [['ask', 'Hintayin ang OK ko'], ['now', 'Kusa, kapag pasado']], 'ask']] },
   youtube: { name: 'YouTube', about: 'Ipo-post ang video sa channel mo', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [['privacy', 'Sino ang makakakita?', [['public', 'Lahat'], ['unlisted', 'May link lang'], ['private', 'Ako lang']], 'public'], WHEN] },
@@ -91,7 +92,7 @@ export const TYPES = {
   night: { name: 'Dagdag sa 24/7', about: 'Nagpapagawa ng iba pang video sa cloud', group: 'Opisina', takes: ['video'], ends: true, office: true, fields: [['topics', 'Mga paksa, isa bawat linya (hanggang 5)', 'text', '']] },
 };
 const LOGO = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
-const ENDS = ['thumb', 'post', 'seo', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads', 'export', 'check', 'posting', 'youtube', 'facebook', 'instagram', 'tiktok', 'claude', 'share', 'schedule', 'comment', 'dm', 'analysis', 'night']; // the order in which they are made
+const ENDS = ['thumb', 'post', 'seo', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads', 'export', 'finish', 'check', 'posting', 'youtube', 'facebook', 'instagram', 'tiktok', 'claude', 'share', 'schedule', 'comment', 'dm', 'analysis', 'night']; // the order in which they are made
 
 export const newNode = (id, type, x = 0, y = 0, values = {}) => ({
   id, type, x, y, values: { ...Object.fromEntries(TYPES[type].fields.map(([name, , , first]) => [name, first])), ...values },
@@ -106,7 +107,7 @@ export const ancestors = (graph, id) => {
 };
 
 // The Export whose video comes to this node, whatever stands between them.
-export const filmNode = (graph, id) => ancestors(graph, id).find((n) => n.type === 'export');
+export const filmNode = (graph, id) => ancestors(graph, id).find((n) => ['finish', 'export'].includes(n.type));
 // Whether this app gets the video without the OK of the owner. A Posting bot before it decides for all of its apps.
 export function goesAlone(graph, node) {
   if (!TYPES[node.type].posts || !node.values.when) return false;
@@ -295,9 +296,9 @@ export function addPack(graph, id, from = '') {
 const STORY = [['idea'], ['script', { seconds: '45', way: 'twist' }], ['voice', { who: 'puck' }], ['speech', { speed: '110', hard: '35' }], ['toon', { style: 'cine' }], ['styleedit', { style: 'jarvis' }], ['cta'], ['thumb'], ['post'], ['export']];
 const LINE = [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [7, 9], [7, 10]];
 // From nothing to the post, on one line, with what hangs under it. last: the nodes of the posting.
-function channel(line, ends, apps) {
-  const n = line.length; const list = [...line, ...ends, ['export'], ['check'], ['posting', { when: apps === YT ? 'now' : 'ask' }], ...apps]; const film = n + ends.length + 1; const at = film + 2;
-  return folded(list, [...line.slice(1).map((_, i) => [i + 1, i + 2]), ...ends.map((_, i) => [n, n + 1 + i]), [n, film], [film, film + 1], [film + 1, at], ...apps.map((_, i) => [at, at + 1 + i])]);
+function channel(line, ends, apps) { // after the Export the Live editor goes over it once more, and then it is posted by itself, as the owner asked
+  const n = line.length; const list = [...line, ...ends, ['export'], ['finish', { cta: apps === YT ? 'subscribe' : 'follow' }], ['check'], ['posting', { when: 'now' }], ...apps]; const film = n + ends.length + 1; const at = film + 3;
+  return folded(list, [...line.slice(1).map((_, i) => [i + 1, i + 2]), ...ends.map((_, i) => [n, n + 1 + i]), [n, film], [film, film + 1], [film + 1, film + 2], [film + 2, at], ...apps.map((_, i) => [at, at + 1 + i])]);
 }
 const YT = [['youtube']]; const FB = [['facebook'], ['comment'], ['dm']];
 const PINOY = [['prompt', { content: 'aidrama', drama: 'pinoy' }], ['script', { content: 'aidrama', seconds: '60' }], ['cast', { narrator: 'charon' }], ['speech', { speed: '100', hard: '0' }], ['toon', { show: 'ai', style: 'pinoy' }], ['styleedit', { style: 'pinoy' }]];

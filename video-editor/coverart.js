@@ -1,5 +1,6 @@
 // A thumbnail that is designed, not taken from the video: a place, a big person with a feeling, the thing it is about and large words.
-import { bring, guess, loadArt, pictureOf } from './art.js';
+import { bring, guess, keyOf, loadArt, pictureOf } from './art.js';
+import { IN_ENGLISH } from './scene-words.js';
 import { askPicture, falKey, may, overLimit, PRICE } from './paid.js';
 import { folk } from './folk.js';
 import { drawPlace, planStage, prepare } from './stage.js';
@@ -12,7 +13,7 @@ export const COVER_SIZES = { '9:16': [1080, 1920], '16:9': [1920, 1080], '1:1': 
 const imageOf = (blob) => createImageBitmap(blob);
 
 // idea: { text, badge, draw }; picture: a Blob made by an AI, which takes the place of what is drawn. story: the words of the video, for the same person.
-export async function drawCover(idea, shape, { picture = null, story = '', font = 'Anton', people = false } = {}) {
+export async function drawCover(idea, shape, { picture = null, story = '', font = 'Anton', people = false, things = [] } = {}) {
   const [W, H] = COVER_SIZES[shape] || COVER_SIZES['9:16'];
   const canvas = canvasOf(W, H);
   const ctx = canvas.getContext('2d');
@@ -26,12 +27,15 @@ export async function drawCover(idea, shape, { picture = null, story = '', font 
     const image = await imageOf(picture);
     await photo(ctx, W, H, image, look, seed, people);
     finish(ctx, W, H, look, seed, wide);
+    // The things the owner asked for, large, on a real picture that does not have them.
+    if (things.length) { const keys = things.map(keyOf).filter(Boolean).slice(0, 3); await bring(keys); keys.forEach((k, i) => { const p = pictureOf(k); if (!p) return; const size = (i ? 230 : 330) * unit; const [x, y] = wide ? [[W * 0.5, H * 0.8], [W * 0.37, H * 0.88], [W * 0.92, H * 0.84]][i] : [[W * 0.79, H * 0.86], [W * 0.19, H * 0.89], [W * 0.5, H * 0.94]][i]; figure(ctx, p, x, y, size, size, look, unit, { turn: [0.08, -0.12, 0.1][i], edge: 9 }); if (!i) ring(ctx, x, y, size * 0.6, '#ff1f3d', unit); }); }
   } else {
     const plan = planStage({ say: idea.text, picture: '', draw: { ...idea.draw, own: true } }, 1, 9, story || idea.text, '', seed);
     await prepare(plan);
     const items = plan.items || [];
     await bring(items);
-    drawPlace(ctx, W, H, 1.7, plan);
+    let deep = null; if (plan.spot !== plan.at) try { deep = await (await import('./bloke.js')).spotPicture(plan, Math.round(W / 1.5), Math.round(H / 1.5)); } catch (error) { console.warn(error); }
+    if (deep) ctx.drawImage(deep, 0, 0, W, H); else drawPlace(ctx, W, H, 1.7, plan);
     const alone = plan.act === 'view' || idea.draw?.who === 'nobody';
     const [px, ix] = alone ? [0, wide ? W * 0.72 : W / 2] : wide ? [W * 0.78, W * 0.47] : [W * 0.3, W * 0.73];
     const iy = wide ? H * 0.72 : H * (alone ? 0.67 : H / W < 1.5 ? 0.74 : 0.62);
@@ -66,7 +70,7 @@ export const shapeOfSize = (w, h) => Object.entries(COVER_SIZES).sort((a, b) => 
 
 // A whole thumbnail for a video, for the nodes, the editor and the bots. how: 'design' or 'picture'. scenes: of a drawn video, else empty.
 // askAi(values) -> the answer of the server, or throws an error with status; onSay tells what is going on. Returns { blob, note }.
-export async function makeCover({ topic = '', said = '', wish = '', how = 'design', frame: shot = null, people = false, to = 'tl', size, scenes = [], spare = '', askAi, onSay = () => {}, signal, password }) {
+export async function makeCover({ topic = '', said = '', wish = '', how = 'design', frame: shot = null, people = false, setting = {}, to = 'tl', size, scenes = [], spare = '', askAi, onSay = () => {}, signal, password }) {
   const about = [topic && `Paksa: ${topic}`, said].filter(Boolean).join('\n').slice(0, 5500) || wish;
   const shape = shapeOfSize(...size);
   const notes = [];
@@ -82,17 +86,26 @@ export async function makeCover({ topic = '', said = '', wish = '', how = 'desig
     idea = { text: wish || spare || (topic || said).split(/\s+/).slice(0, 5).join(' '), badge: '', draw: { show: lead ? [] : guess(about, 3), ...lead?.draw, act: 'surprised' }, picture: '' };
     notes.push('Simple muna dahil abala ang AI');
   }
-  let picture = shot;
+  // The thumbnail plays where the video plays, with the things of the owner before those of the AI.
+  idea.draw = { ...idea.draw, ...(setting.place && { place: setting.place, fixed: true }), ...(setting.time && { time: setting.time }), ...(setting.weather && { weather: setting.weather }), ...(setting.who && { who: setting.who }), ...(setting.show?.length && { show: [...new Set([...setting.show, ...(idea.draw?.show || [])])].slice(0, 3) }) };
+  let picture = shot; let things = setting.chosen && !['piksel', 'bloke', 'komiks'].includes(setting.style) && shot ? setting.show : [];
+  if ((setting.chosen || setting.place) && ['piksel', 'bloke', 'komiks'].includes(setting.style)) try { // a picture of its own in the style of the video, so that the place, the person and the things are all to be seen
+    const { drawToon, planScene, readyScene } = await import('./toon.js'); const [w, h] = { '16:9': [1280, 720], '1:1': [960, 960], '4:5': [864, 1080] }[shape] || [720, 1280];
+    const plan = planScene({ say: '', picture: '', draw: { ...idea.draw, act: 'surprised', weather: idea.draw.weather || 'clear' } }, 1, 9, scenes.map((s) => s.say).join(' ') || topic, '', setting.style); await readyScene(plan); plan.shots = { 100: [{ kind: 'mid', n: 0, from: 0, to: 5 }] };
+    const c = canvasOf(w, h); for (const t of [0, 0.6, 1.2, 1.8]) drawToon(c.getContext('2d'), w, h, t, 5, plan);
+    picture = await new Promise((ok) => { c.toBlob(ok, 'image/jpeg', 0.94); });
+    if (setting.style === 'komiks') things = idea.draw.show || []; // that style shows them in shots of their own
+  } catch (error) { console.warn(error); things = setting.show || []; }
   if (how === 'picture' && idea.picture) {
     try {
       if (falKey() && !may(PRICE.image)) throw new Error(overLimit());
       onSay('Gumagawa ng larawan ang AI');
-      picture = await askPicture(idea.picture, ['9:16', '4:5'].includes(shape) ? '9:16' : shape, { style: 'film', signal, ...(password && { password }) });
+      picture = await askPicture(`${idea.picture}${setting.place ? ` Setting: ${IN_ENGLISH[setting.place] || ''}.` : ''}`.slice(0, 800), ['9:16', '4:5'].includes(shape) ? '9:16' : shape, { style: 'film', signal, ...(password && { password }) });
     } catch (error) {
       if (signal?.aborted) throw error;
       notes.push(`Iginuhit muna, dahil walang AI larawan: ${error.message}`);
     }
   }
   onSay('Idinidisenyo ang thumbnail');
-  return { blob: await drawCover(idea, shape, { picture, people, story: scenes.map((s) => `${s.say} ${s.picture || ''}`).join(' ') || said }), note: notes.join('. ') || (shot ? 'Disenyo sa larawan ng video mo' : 'Buong disenyo, sariling larawan') };
+  return { blob: await drawCover(idea, shape, { picture, people, things: how === 'picture' ? [] : things, story: scenes.map((s) => `${s.say} ${s.picture || ''}`).join(' ') || said }), note: notes.join('. ') || (shot ? 'Disenyo sa larawan ng video mo' : 'Buong disenyo, sariling larawan') };
 }

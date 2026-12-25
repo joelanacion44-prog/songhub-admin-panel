@@ -1,0 +1,35 @@
+// What the Live editor still does by itself after the Export: it opens the project behind the film, adds what is missing and leaves alone what is there.
+import { KINDS } from './content.js';
+import { factsOf, sheetOf } from './director.js';
+import { EDITS } from './edits.js';
+import { loudOf } from './funny.js';
+import { soundOf } from './plan.js';
+import { guessKind, lookAndEdit } from './smart-look.js';
+import { cameraKeys, putCta } from './style-edit.js';
+import { lengthOf, startOf, totalOf } from './timeline.js';
+
+// styled: an earlier node gave the video its style. drawn: scenes with a camera of their own. Returns what was done, in words.
+export async function finishLive(ed, bench, { ask, bare, full = false, styled = false, drawn = false, cta = '', hook = '', tell = () => {}, signal }) {
+  const did = [];
+  if (!ed.captions.length && !ed.voice) { tell('Nakikinig ang bot ng Captions'); try { await bench.captions({}); if (ed.captions.length) did.push('captions'); } catch (error) { if (signal.aborted) throw error; console.warn(error); } bench.fresh(); }
+  if (full || !styled) { const { say } = await lookAndEdit(ed, { ask, bare, drawn, tell, signal }); did.push(say.replace(/^.*?Ginawa: /, '')); } else {
+    let seen = { kind: '', moments: [] }; let frames = [];
+    try { tell('Pinapanood ng Direktor ang tapos na video'); const sheet = await sheetOf(ed, 16, 180, { bare, tell, signal }); frames = sheet.frames; seen = await ask({ ask: 'mood', image: sheet.image, count: frames.length, facts: factsOf(ed) }, signal); } catch (error) { if (signal.aborted) throw error; console.warn(error); seen.kind = guessKind(factsOf(ed).said); }
+    const k = KINDS[seen.kind] || KINDS.vlog;
+    // Sounds on the moments that have none near them.
+    const made = seen.moments.flatMap(({ frame, sound }, i) => { const at = frames[frame - 1]?.time; if (at === undefined || ed.sounds.some((s) => Math.abs(s.start - at) < 0.7)) return []; const s = soundOf(sound, i, at, loudOf(sound) * 0.8, ed.newId); return s ? [{ ...s, by: 'finish' }] : []; });
+    if (made.length) { ed.put({ sounds: [...ed.sounds, ...made].sort((a, b) => a.start - b.start) }); did.push(`${made.length} tunog sa mga sandali`); }
+    if (!ed.music && k.music !== 'none') { tell('Gumagawa ng musika'); await ed.makeMusic(`${k.music || EDITS[k.edit].music}-0`); ed.set({ musicVolume: ed.captions.length || ed.voice ? 10 : 55 }); did.push('musika'); }
+    // A camera for the clips that stand still.
+    if (!drawn && ed.clips.some((c) => !c.keys?.length)) { ed.setClips(ed.clips.map((c, i) => (c.keys?.length ? c : { ...c, keys: cameraKeys(c, startOf(ed.clips, i), ed.captions, EDITS[k.edit].camera === 'none' ? 'calm' : EDITS[k.edit].camera, 0.45, i) })), 0); did.push('galaw ng kamera'); }
+  }
+  tell('Tinatapos ang mga detalye');
+  const total = totalOf(ed.clips);
+  if (hook && total > 6 && !ed.texts.some((t) => t.start < 2.5)) { ed.put({ texts: [...ed.texts, { text: hook.toUpperCase().slice(0, 40), kind: 'kinetic', start: 0.15, end: 2.6, x: 50, y: 22, size: 11, color: '#ffe04a', by: 'hook' }] }); did.push('hook sa simula'); }
+  if (cta && total > 8 && !ed.texts.some((t) => t.end > total - 2.8)) { putCta(ed, cta, 'dulo'); did.push('tawag sa manonood'); }
+  if (ed.value('bar') === 'none') { ed.set({ bar: 'bottom' }); did.push('progress bar'); }
+  // Short clips of one shot follow one another without a join: a soft one, unless a join was chosen.
+  if (ed.clips.length > 1 && ed.value('transition') === 'none' && !drawn && ed.clips.every((c) => lengthOf(c) > 1.2)) { ed.set({ transition: 'dissolve', transitionSeconds: 0.25 }); did.push('transition'); }
+  ed.commit(); await bench.saved();
+  return did.length ? did.join(', ') : 'Wala nang kailangang idagdag';
+}

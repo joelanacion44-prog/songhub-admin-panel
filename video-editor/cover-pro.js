@@ -70,13 +70,13 @@ export function frame(ctx, W, H, look) { const u = min(W, H) / 1080; const g = c
 
 // A real frame or picture as the stage: cropped to the subject, with strong light and dark. people: the person is cut out when the browser can do it, and stands before a darker, softer room.
 export async function photo(ctx, W, H, image, look, seed, people) {
-  const u = min(W, H) / 1080; const k = max(W / image.width, H / image.height) * (W > H ? 1.1 : 1.24); const [w, h] = [image.width * k, image.height * k]; const wide = W > H && image.width < image.height; const [x, y] = [(W - w) / 2, (H - h) * (wide ? 0.3 : 0.12)];
+  const u = min(W, H) / 1080; const k = max(W / image.width, H / image.height) * (W > H ? 1.1 : 1.24); const [w, h] = [image.width * k, image.height * k]; const wide = W > H && image.width < image.height; const [x, y] = [(W - w) / 2, wide ? (H - h) * 0.3 : W > H ? (H - h) * 0.12 : H * 0.1];
   let cut = null; if (people) try { const { loadPerson, cutPicture } = await import('./cutout.js'); await Promise.race([loadPerson(), new Promise((_, no) => { setTimeout(() => no(new Error('slow')), 15000); })]); cut = cutPicture(image); } catch (error) { console.info('No cut-out:', error.message); }
   if (wide) { // an upright picture on a wide stage: softly behind, and whole at the right side
     ctx.save(); ctx.filter = `blur(${26 * u}px) brightness(.5) saturate(1.4)`; ctx.drawImage(image, x - 40 * u, y - 40 * u, w + 80 * u, h + 80 * u); ctx.restore(); stage(ctx, W, H, look, [W * 0.74, H * 0.5], seed, false);
     const edge = () => { ctx.beginPath(); ctx.moveTo(W * 0.56, -40 * u); ctx.lineTo(W + 60 * u, -40 * u); ctx.lineTo(W + 60 * u, H + 40 * u); ctx.lineTo(W * 0.46, H + 40 * u); ctx.closePath(); };
     ctx.save(); Object.assign(ctx, { shadowColor: look.light, shadowBlur: 90 * u, strokeStyle: '#fff', lineWidth: 20 * u }); edge(); ctx.stroke(); ctx.restore(); ctx.save(); edge(); ctx.clip(); const f = (W * 0.56) / image.width; ctx.filter = 'contrast(1.2) saturate(1.4) brightness(1.06)'; ctx.drawImage(image, W * 0.45, (H - image.height * f) * 0.62, image.width * f, image.height * f); ctx.restore(); return;
   }
-  ctx.save(); ctx.filter = cut ? `blur(${9 * u}px) contrast(1.15) saturate(1.3) brightness(.6)` : 'contrast(1.22) saturate(1.4)'; ctx.drawImage(image, x, y, w, h); ctx.restore(); stage(ctx, W, H, look, [W / 2, H * 0.6], seed, false);
+  ctx.save(); ctx.filter = cut ? `blur(${9 * u}px) contrast(1.15) saturate(1.3) brightness(.6)` : 'contrast(1.22) saturate(1.4)'; if (y > 0) { ctx.drawImage(image, 0, 0, image.width, Math.max(1, image.height * 0.012), x, 0, w, y + 1); } ctx.drawImage(image, x, y, w, h); ctx.restore(); stage(ctx, W, H, look, [W / 2, H * 0.6], seed, false); // the room above takes the colours of its upper edge; the words stand on it
   if (cut) { const c = canvasOf(cut.width, cut.height).getContext('2d'); c.filter = 'contrast(1.12) saturate(1.2)'; c.drawImage(cut, 0, 0); figure(ctx, c.canvas, x + w / 2, y + h / 2, w, h, look, u, { edge: 9 }); }
 }
