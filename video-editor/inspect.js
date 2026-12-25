@@ -1,5 +1,6 @@
 // The settings of what is chosen on the timeline of the Live editor.
 import { setText, textOf } from './captions.js';
+import { vfxOf } from './vfx.js';
 import { changed, glide, GLIDES, LOOKS, moved, pointAt, withoutPoint, withPoint } from './glide.js';
 import { canCopy, dress, forgetLook, keepLook, keptLooks, laneOf, lookFrom } from './copycat.js';
 import { DETAILS, PLAIN } from './detail.js';
@@ -284,6 +285,10 @@ export function createInspector({ root, view, tell, swap, beat, track, match, st
           ...partPoints(given, set),
         ], [button('Sundan ang nasa ilalim', () => track('graphics', id))]];
       }
+      if (t.kind === 'vfx') return [vfxOf(t.fx)?.[1] || 'VFX', [
+        range('Laki', Math.round(t.size), [8, 220], percent, (v, last) => set({ size: v }, last)), range('Kaliwa o kanan', t.x ?? 50, [0, 100], percent, (v, last) => set({ x: v }, last)), range('Taas o baba', t.y, [0, 100], percent, (v, last) => set({ y: v }, last)), range('Ikot', Math.round(t.angle || 0), [-180, 180], (v) => `${v}°`, (v, last) => set({ angle: v }, last)),
+        color('Kulay', t.color, (v, last) => set({ color: v }, last)), ...partPoints(given, set), check('Baligtad', t.flip, (v) => set({ flip: v }, true)), check('Nasa likod ng tao (AI)', t.behind, (v) => set({ behind: v }, true)),
+      ], [button('Sundan ang nasa ilalim', () => track('graphics', id))]];
       if (t.kind === 'ink') return ['Guhit', [
         range('Laki', Math.round(t.size * 5), [15, 200], percent, (v, last) => set({ size: v / 5 }, last)), range('Kaliwa o kanan', t.x ?? 50, [0, 100], percent, (v, last) => set({ x: v }, last)), range('Taas o baba', t.y, [0, 100], percent, (v, last) => set({ y: v }, last)), range('Ikot', Math.round(t.angle || 0), [-180, 180], (v) => `${v}°`, (v, last) => set({ angle: v }, last)),
         ...partPoints(given, set), check('Gumagalaw na parang cartoon', t.boil, (v) => set({ boil: v }, true)), check('Nasa likod ng tao (AI)', t.behind, (v) => set({ behind: v }, true)),

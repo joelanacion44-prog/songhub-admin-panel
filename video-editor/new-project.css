@@ -11,3 +11,4 @@
 #startNew::before,#new::before { content:''; display:inline-block; width:1.2em; height:1.2em; margin:-.2em .5em -.05em 0; vertical-align:-.18em; background:currentColor; mask:var(--i-plus) 50%/contain no-repeat; }
 #tools #rvs { --i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 6l-7 6 7 6zM20 6l-7 6 7 6z'/%3E%3C/svg%3E"); }
 .new-project .actions .primary { flex:1; padding-inline:10px; }
+.new-empty { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px; } .new-empty[hidden] { display:none; } .new-empty label { display:grid; gap:5px; margin:0; } .new-empty select { width:100%; }

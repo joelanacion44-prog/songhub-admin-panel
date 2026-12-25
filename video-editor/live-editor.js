@@ -53,6 +53,9 @@ import { createScenes } from './live-scenes.js';
 import { createBoard } from './live-board.js';
 import { createInk } from './live-ink.js';
 import { createRoom } from './live-room.js';
+import { createThree } from './live-three.js';
+import { createVfx } from './live-vfx.js';
+import { techJobs } from './tech-jobs.js';
 import { createLab } from './live-lab.js';
 import { createRevise } from './live-revise.js';
 import { createLinkStyle } from './link-style.js';
@@ -713,7 +716,7 @@ async function letThemWork() {
   yours();
   return problem;
 }
-const AFTER = ['cutLeft', 'cutRight', 'rvs', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'smart', 'toSmart', 'scenes', 'toScenes', 'lab', 'toLab', 'board', 'toBoard', 'room', 'toRoom', 'ink', 'toInk', 'reviseBox', 'toRevise', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'flow', 'toFlow', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
+const AFTER = ['cutLeft', 'cutRight', 'rvs', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'smart', 'toSmart', 'scenes', 'toScenes', 'lab', 'toLab', 'board', 'toBoard', 'room', 'toRoom', 'ink', 'toInk', 'three', 'toThree', 'vfx', 'toVfx', 'reviseBox', 'toRevise', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'flow', 'toFlow', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
 function yours() { // the project is in the hands of the owner
   running = null;
   ed.live = true;
@@ -752,7 +755,7 @@ async function begin(id, done = () => {}) {
       origin = { clips: ed.clips, captions: ed.captions, texts: ed.texts, sounds: ed.sounds, overlays: ed.overlays };
       renderTimeline();
       if (id === 'go') { const problem = await letThemWork(); await made.saved(); if (!problem && window === parent) await flows.wake('bots'); done(problem); }
-      else { yours(); if (toRevise) { toRevise = false; panes.show('revise', true); } if (fresh) { await dressNew(ed, fresh); ed.player.seek(fresh.slides ? 1.2 : 0); renderTimeline(); } $('projectName').value = ed.projectName; say(fresh ? `Handa na ang ${fresh.name}.${fresh.slides?.some(([, , t]) => t.length) ? ' Pindutin ang text sa timeline para palitan ang nakasulat.' : ''}` : 'Ikaw ang mag-e-edit. Pindutin ang bahagi sa timeline, tapos hilahin.'); if (!saved && window === parent) await flows.wake('open'); }
+      else { yours(); if (toRevise) { toRevise = false; panes.show('revise', true); } if (fresh) { await dressNew(ed, fresh); ed.player.seek(fresh.slides ? 1.2 : 0); renderTimeline(); } if (fresh?.open) { if (fresh.open === 'vfx') { panes.show('vfx', true); vfx.open(); } else { panes.show('three', true); three.open(fresh.open); } } $('projectName').value = ed.projectName; say(fresh ? `Handa na ang ${fresh.name}.${fresh.slides?.some(([, , t]) => t.length) ? ' Pindutin ang text sa timeline para palitan ang nakasulat.' : ''}` : 'Ikaw ang mag-e-edit. Pindutin ang bahagi sa timeline, tapos hilahin.'); if (!saved && window === parent) await flows.wake('open'); }
       await new Promise(() => {}); // the editor stays open until the page is left
     });
   } catch (error) {
@@ -805,6 +808,7 @@ allProjects().then((all) => {
 }, () => {});
 $('leave').addEventListener('click', () => openNew('live'));
 $('startNew').addEventListener('click', () => openNew('live'));
+for (const b of document.querySelectorAll('[data-new]')) b.addEventListener('click', () => openNew('live', b.dataset.new));
 $('startRevise').addEventListener('click', () => $('reviseFile').click());
 $('reviseFile').addEventListener('change', () => { const [file] = $('reviseFile').files; $('reviseFile').value = ''; if (!file) return; files = [file]; saved = false; toRevise = true; showPicked(); begin('alone'); });
 $('projectName').addEventListener('change', () => { if (ed) ed.projectName = $('projectName').value.trim(); });
@@ -1371,6 +1375,9 @@ createSmart({
 });
 const withStop = (text, job) => busily(text, async () => { $('stop').hidden = false; try { await job(); } finally { $('stop').hidden = true; } });
 createBoard({ editor: () => ed, tools: () => ({ desk, study, render: bare, tell: say, signal: running.signal, pick: () => {} }), work: withStop, tell: say, snapshot, signal: () => running, changed: () => { showLog(); renderTimeline(); }, seek: (time) => { ed.player.pause(); ed.player.seek(time); } });
+const redraw = () => { showLog(); renderTimeline(); };
+const three = createThree({ editor: () => ed, work: withStop, tell: say, snapshot, signal: () => running, changed: redraw, put: (src, time) => placeMedia(ed, src, 'clips', time), title: (values) => techJobs(ed, { tell: say, stopped: () => Boolean(running?.signal.aborted) }).title(null, values) });
+const vfx = createVfx({ editor: () => ed, tell: say, signal: () => running, snapshot, changed: redraw, chosen: (i) => { choose('graphics', String(i)); panes.show('vfx'); } });
 createRoom({ editor: () => ed, work: withStop, tell: say, signal: () => running, changed: () => { showLog(); renderTimeline(); } });
 createInk({ editor: () => ed, tell: say, signal: () => running, changed: () => { showLog(); renderTimeline(); }, chosen: (i) => { choose('graphics', String(i)); panes.show('ink'); } });
 createLab({ editor: () => ed, work: withStop, tell: say, snapshot, signal: () => running, changed: () => { showLog(); renderTimeline(); } });

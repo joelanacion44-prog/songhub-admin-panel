@@ -16,7 +16,7 @@ const FIRST = ['Nakakatawa', 'Meme', 'Tao', 'Hayop'];
 const GROUPS = [...new Set(['Lahat', ...FIRST, ...[...KINDS.values()].map((k) => k.group)])];
 
 // Cuts the part [from, to) of the clip under the line loose, so that a move is only there. Returns its number.
-function loosen(ed, from, to) {
+export function loosen(ed, from, to) {
   let clips = ed.clips; const total = totalOf(clips);
   for (const at of [Math.min(to, total), from]) {
     if (at < 0.12 || at > total - 0.12) continue;

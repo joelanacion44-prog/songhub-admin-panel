@@ -78,10 +78,10 @@ export function techJobs(ed, { tell, stopped }) {
       ed.put({ overlays: [...ed.overlays, { id: ed.newId(), src, kind: 'video', start: 0, end: total, in: 0, x: 50, y: Number(spot), size: round ? 62 : 100, angle: 0, opacity: 1, shape: 'none', border: false, enter: 'none', volume: 0, cut: 'none', blend: 'lighter' }] });
       return 'Sumasabay na sa tunog ang graphics.';
     },
-    async title(id, { text, look, move, long, spot }) {
+    async title(id, { text, look, move, long, spot, font = '', colour, deep }) {
       if (!text.trim()) throw new Error('Isulat muna ang pamagat.');
       const total = totalOf(ed.clips); const start = Math.min(ed.player.time, Math.max(0, total - 1)); const seconds = Math.min(Number(long), total - start); const [width, height] = [1080, 608];
-      const title = await createTitle(text.slice(0, 40), look, move, width, height);
+      const title = await createTitle(text.slice(0, 40), look, move, width, height, { font, ...(colour && { colour }), ...(deep && { deep: Number(deep) }) });
       try {
         const file = await writeVideo({ width, height, seconds, name: `3D ${text.slice(0, 20)}`, rate: 9e6 }, (ctx, i, time) => title.draw(ctx, time, seconds), say('Hinuhulma ang mga letra'), stopped);
         if (!file) throw halted();

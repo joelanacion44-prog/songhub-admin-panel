@@ -1,0 +1,42 @@
+// The tab "VFX" of the Live editor: tap an effect and it is on the video where the line is, with its sound. Move and resize it on the picture.
+import { drawVfx, VFX } from './vfx.js';
+import { drawReal, isReal } from './vfx-real.js';
+import { loudOf } from './funny.js';
+import { loosen } from './live-board.js';
+import { soundOf } from './plan.js';
+import { totalOf } from './timeline.js';
+
+const $ = (id) => document.getElementById(id);
+const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
+const key = (text, act, className = '') => { const b = Object.assign(make('button', className, text), { type: 'button' }); b.addEventListener('click', () => act(b)); return b; };
+// Several at once: [effect, seconds later, x, y, size, colour]
+const SETS = [
+  ['Eksena sa action movie', 'Pagsabog, apoy at usok', [['rsabog', 0, 50, 48, 78], ['rapoy', 1.1, 30, 66, 46], ['rapoy', 1.3, 74, 68, 40], ['rusok', 1.2, 52, 60, 80]]], ['Bagyo at baha', 'Kidlat, ulan sa salamin at baha', [['rbaha', 0, 50, 64, 100], ['rulan', 0, 50, 50, 100], ['rkidlat', 0.8, 32, 60, 60], ['rkidlat', 3, 68, 58, 60]]], ['Pagdating ng bayani', 'Portal, alon at apoy ng enerhiya', [['rportal', 0, 50, 48, 72], ['ralon', 1.2, 50, 48, 60], ['raura', 1.4, 50, 52, 62]]],
+  ['Laban ng bayani', 'Aura, bola ng lakas, sinag at pagsabog', [['aura', 0, 28, 55, 62], ['bola', 0.8, 34, 50, 26], ['sinag', 2.2, 36, 50, 40], ['sabog', 2.7, 82, 50, 62]]], ['Pasok sa portal', 'Bubukas ang portal at may lalabas', [['portal', 0, 50, 48, 70], ['kislap', 1, 50, 48, 85], ['alon', 2.9, 50, 48, 60]]],
+  ['Bagyo', 'Kidlat, ipo-ipo at hangin', [['ipoipo', 0, 72, 55, 75], ['dahon', 0, 50, 50, 95], ['kidlat', 0.6, 24, 62, 60], ['kidlat', 2, 60, 58, 60]]], ['Selebrasyon', 'Paputok, confetti at barya', [['paputok', 0, 50, 30, 75], ['confetti', 0.4, 50, 45, 95], ['barya', 0.8, 50, 75, 80]]],
+  ['Teleport', 'Maglalaho at lilitaw', [['teleport', 0, 50, 55, 62], ['alon', 1.3, 50, 72, 62]]], ['Katapusan ng mundo', 'Bulalakaw, bitak at usok', [['bulalakaw', 0, 50, 62, 72], ['basag', 0.85, 50, 70, 85], ['usok', 1.2, 50, 62, 72]]],
+];
+// Where an effect usually goes: x, y, size.
+const USUAL = { rbaha: [50, 62, 100], rulan: [50, 50, 100], rhamog: [50, 66, 100], rkidlat: [50, 72, 60], rapoy: [50, 62, 60], rusok: [50, 62, 60], rinit: [50, 55, 90], raura: [50, 55, 70] };
+export function createVfx({ editor, tell, signal, changed, chosen, snapshot }) {
+  let group = 'Totoo'; let back = null; const sound = Object.assign(make('input'), { type: 'checkbox', checked: true }); const shake = Object.assign(make('input'), { type: 'checkbox' }); const size = Object.assign(make('input'), { type: 'range', min: 15, max: 160, value: 62 }); const longer = make('select'); longer.append(new Option('Karaniwang haba', '1'), new Option('Mas maikli', '0.6'), new Option('Mas mahaba', '1.8'), new Option('Matagal', '3')); const colour = Object.assign(make('input'), { type: 'color', value: '#3fd0ff' }); const own = Object.assign(make('input'), { type: 'checkbox' }); colour.addEventListener('input', () => { own.checked = true; });
+  const undo = key('Ibalik ang dati', () => { if (signal() || !back) return; back(); back = null; undo.hidden = true; changed(); tell('Naibalik ang dati.'); }); undo.hidden = true;
+  function put(list) { // list: [effect, seconds later, x, y, size]
+    const ed = editor(); if (!ed?.clips.length || signal()) return; ed.player.pause(); const undoIt = snapshot(); const total = totalOf(ed.clips); const from = Math.min(ed.player.time, Math.max(0, total - 0.4)); const texts = []; const sounds = [];
+    for (const [id, later, x, y, big] of list) { const [, name, , usual, seconds, heard] = VFX.find(([v]) => v === id); const start = from + later; if (start > total - 0.2) continue; texts.push({ kind: 'vfx', fx: id, text: name, x, y, size: big, color: own.checked ? colour.value : usual, start, end: Math.min(total, start + seconds * Number(longer.value)) }); if (sound.checked && heard) { const s = soundOf(heard, sounds.length, start, loudOf(heard), ed.newId); if (s) sounds.push(s); } }
+    if (shake.checked) { const n = loosen(ed, from, Math.min(total, from + 0.9)); ed.setClips(ed.clips.map((c, k) => (k === n ? { ...c, keys: ed.moveKeys(c, 'shake') } : c))); } // only while it happens
+    ed.put({ texts: [...ed.texts, ...texts], ...(sounds.length && { sounds: [...ed.sounds, ...sounds].sort((a, b) => a.start - b.start) }) }); back = undoIt; undo.hidden = false; changed(); chosen(ed.texts.length - 1); ed.player.seek(Math.min(total - 0.05, from + Math.min(0.5, (texts[0].end - texts[0].start) * 0.35))); tell(`Nailagay ang ${texts.length > 1 ? `${texts.length} VFX` : texts[0].text}. Hilahin sa preview para ilipat.`);
+  }
+  /* The small pictures move, but only those in sight, and one after another. */
+  const tiles = make('div', 'vfx-tiles'); const live = new Set(); const seen = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) live.add(e.target); else live.delete(e.target); });
+  function draw() { for (const c of live) seen.unobserve(c); live.clear(); tiles.replaceChildren(...VFX.filter(([, , g]) => group === 'Lahat' || g === group).map(([id, name]) => { const b = key('', () => { const [x, y, big] = USUAL[id] || [50, 50, 62]; put([[id, 0, x, y, Math.round(big * Number(size.value) / 62)]]); }); b.dataset.fx = id; const c = Object.assign(make('canvas'), { width: 132, height: 104 }); c.fx = id; b.append(c, make('span', '', name)); seen.observe(c); return b; })); for (const b of tabs.children) b.setAttribute('aria-pressed', b.textContent === group); }
+  const tabs = make('div', 'board-groups'); tabs.append(...['Lahat', ...new Set(VFX.map(([, , g]) => g))].map((g) => key(g, () => { group = g; draw(); }))); const calm = matchMedia('(prefers-reduced-motion:reduce)'); let before = 0; let gap = 60; let turn = 0;
+  function loop(now) { requestAnimationFrame(loop); if (!live.size || document.hidden || now - before < gap || signal() || !tiles.clientWidth) return; before = now; const began = performance.now(); const all = [...live]; const n = Math.min(all.length, group === 'Totoo' ? 2 : 8); for (let i = 0; i < n; i++) { const c = all[(turn + i) % all.length]; const [, , , col, sec] = VFX.find(([v]) => v === c.fx); const x = c.getContext('2d'); if (isReal(c.fx)) { // on the video itself
+      const v = $('picture'); const k = Math.max(132 / v.width, 104 / v.height); x.drawImage(v, (132 - v.width * k) / 2, (104 - v.height * k) / 2, v.width * k, v.height * k); drawReal(x, c.fx, { x: 66, y: ['rbaha', 'rapoy', 'rusok'].includes(c.fx) ? 66 : c.fx === 'rkidlat' ? 88 : 54, R: 30, since: calm.matches ? sec * 0.3 : (now / 1000) % sec, lasts: sec, colour: own.checked ? colour.value : col, fine: 104 }); continue; }
+    x.fillStyle = '#0b1a3b'; x.fillRect(0, 0, 132, 104); x.save(); x.translate(c.fx === 'sinag' ? 26 : 66, ['apoy', 'usok', 'baga', 'kidlat', 'tubig', 'ipoipo'].includes(c.fx) ? 74 : 54); drawVfx(x, { fx: c.fx, size: 46, color: own.checked ? colour.value : col }, calm.matches ? sec * 0.4 : (now / 1000) % (sec + 0.3), sec, 104); x.restore(); } turn += n; gap = Math.min(400, Math.max(50, (performance.now() - began) * 5)); }
+  requestAnimationFrame(loop);
+  const label = (text, el) => { const l = make('label', '', text); l.append(el); return l; }; const sw = (el, text) => { const l = make('label', 'switch'); l.append(el, ` ${text}`); return l; }; const picks = make('div', 'scene-picks'); picks.append(label('Laki', size), label('Haba', longer)); const flags = make('div', 'vfx-flags'); flags.append(sw(sound, 'May kasamang tunog'), sw(shake, 'Yanigin ang camera'), sw(own, 'Sarili kong kulay'), colour);
+  const card = (name, ...inside) => { const s = make('section', 'smart-card'); s.append(make('h3', '', name), ...inside); return s; }; const sets = make('div', 'board-gags'); sets.append(...SETS.map(([name, about, list]) => { const b = key('', () => put(list)); b.append(make('strong', '', name), make('small', '', about)); return b; }));
+  const top = make('div', 'lab-head'); top.append(make('p', 'lab-clip', 'Pindutin ang effect. Lalabas ito kung nasaan ang linya.'), undo); $('vfx').replaceChildren(top, card('Mga setting', picks, flags), card(`${VFX.length} VFX`, tabs, tiles), card('Handang eksena', sets)); $('toVfx').addEventListener('click', () => { if (!tiles.childElementCount) draw(); });
+  return { open() { if (!tiles.childElementCount) draw(); } };
+}

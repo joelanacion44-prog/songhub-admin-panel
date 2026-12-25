@@ -13,6 +13,8 @@ import { drawTone, toned } from './tone.js';
 import { drawGraphic, isGraphic } from './graphics.js';
 import { drawInk, isInk } from './ink.js';
 import { drawRoom } from './room.js';
+import { drawVfx, isVfx, vfxOf } from './vfx.js';
+import { drawReal, isReal } from './vfx-real.js';
 import { fontOf } from './styles.js';
 import { drawClipLab } from './kit-lab.js';
 import { LOOKS_MORE } from './looks.js';
@@ -259,6 +261,13 @@ export function drawText(ctx, s, given) {
     const base = Math.min(ctx.canvas.width, ctx.canvas.height); const [x, y] = [((t.x ?? 50) / 100) * ctx.canvas.width, (t.y / 100) * ctx.canvas.height];
     ctx.save(); ctx.translate(x, y); ctx.rotate(tilt); ctx.globalAlpha = Math.max(0, Math.min(1, (t.end - s.time) / 0.25)); const [wide, high] = drawInk(ctx, t.ink || [], (base / 100) * (t.size / 20), s.time - t.start, t.boil); ctx.restore();
     s.spots?.push({ t: given, angle: t.angle || 0, x, y, wide, high });
+    return;
+  }
+  if (isVfx(t.kind)) {
+    const [x, y] = [((t.x ?? 50) / 100) * ctx.canvas.width, (t.y / 100) * ctx.canvas.height]; const near = Math.min(ctx.canvas.width, ctx.canvas.height);
+    if (isReal(t.fx)) { const R = near * t.size / 200; drawReal(ctx, t.fx, { x, y, R, angle: -tilt, since: s.time - t.start, lasts: t.end - t.start, colour: t.color || vfxOf(t.fx)[3], seed: Math.round(t.start * 7) }); s.spots?.push({ t: given, angle: t.angle || 0, x, y, wide: R * 2, high: R * 2 }); return; }
+    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt); if (t.flip) ctx.scale(-1, 1);
+    const [wide, high] = drawVfx(ctx, t, s.time - t.start, t.end - t.start, Math.min(ctx.canvas.width, ctx.canvas.height)); ctx.restore(); s.spots?.push({ t: given, angle: t.angle || 0, x, y, wide, high });
     return;
   }
   if (isGraphic(t.kind)) {
