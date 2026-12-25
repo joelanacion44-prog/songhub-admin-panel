@@ -4,14 +4,6 @@ import { cutOut, loadPerson } from './cutout.js';
 import { surface } from './tech-bake.js';
 
 const { sin, cos, max, min, PI } = Math;
-export const TIME_EFFECTS = {
-  bakas: ['Bakas ng galaw', 'May naiiwang anino ang bawat galaw'],
-  ilaw: ['Guhit ng ilaw', 'Nananatili ang liwanag, parang long exposure'],
-  hiwaoras: ['Baluktot na oras', 'Bawat hanay ng larawan ay galing sa ibang sandali'],
-  kulayoras: ['Kulay na nahuhuli', 'Pula, berde at asul na magkakasunod'],
-  galawlang: ['Gumagalaw lang ang may kulay', 'Itim at puti ang lahat ng nakatigil'],
-  kopya: ['Mga kopya ng sarili', 'Naiiwan ang kopya ng tao sa dinaanan niya'],
-};
 export async function readyTime(kind) { if (kind === 'kopya') await loadPerson(); }
 export function timeEffect(kind, width, height, power = 0.6) {
   const past = []; const most = kind === 'hiwaoras' ? 26 : 9;
@@ -56,7 +48,6 @@ export function timeEffect(kind, width, height, power = 0.6) {
 
 /* ---------- depth ---------- */
 
-export const DEPTH_MOVES = { ikot: ['Ikot sa paligid', 'Umiikot ang kamera sa tao'], palapit: ['Palapit na may lalim', 'Mas mabilis lumapit ang tao kaysa sa likod'], vertigo: ['Vertigo', 'Lumalapit ang tao, lumalayo ang likod'], lutang: ['Lutang', 'Banayad na galaw, parang buhay na litrato'] };
 export const readyDepth = loadPerson;
 export function depthOf(kind, width, height, seconds, power = 0.6) {
   const back = surface(width, height); const soft = [8, 24, 64].map((n) => surface(max(2, Math.round(width / n)), max(2, Math.round(height / n))));

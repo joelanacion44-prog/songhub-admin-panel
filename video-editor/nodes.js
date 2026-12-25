@@ -9,6 +9,8 @@ import { icon } from './icons.js';
 import { secondsFor } from './generator.js';
 import { robot } from './crew.js';
 import { bareOf } from './kit-panel.js';
+import { loadArt } from './art.js';
+import { totalOf } from './timeline.js';
 import { EDITS } from './edits.js';
 import { fitTo } from './kit-pro.js';
 import { createAutoList, hourName, newAutoId, nextAuto, whenName } from './auto-list.js';
@@ -379,8 +381,8 @@ function cardFor(node) {
   inside.append(make('p', type.about));
   if (node.type === 'files') {
     const chosen = files.get(node.id) || [];
-    const input = Object.assign(make('input'), { type: 'file', accept: 'video/*', multiple: true, hidden: true });
-    const pick = Object.assign(make('button', chosen.length ? 'Palitan ang video' : 'Pumili ng video'), { type: 'button', disabled: Boolean(stop) });
+    const input = Object.assign(make('input'), { type: 'file', accept: 'video/*,image/*', multiple: true, hidden: true });
+    const pick = Object.assign(make('button', chosen.length ? 'Palitan ang video' : 'Pumili ng video o litrato'), { type: 'button', disabled: Boolean(stop) });
     pick.addEventListener('click', () => input.click());
     input.addEventListener('change', () => { if (input.files.length) { files.set(node.id, [...input.files]); states.delete(node.id); render(); } });
     if (chosen.length) inside.append(make('p', chosen.map((f) => f.name).join(', '), 'line'));
@@ -1430,6 +1432,70 @@ async function styleWork(node, bench, signal) {
     return mark(node.id, 'bad', error.message); // the video goes on without it
   }
 }
+// The high tech nodes: the same work as in the tab of the Live editor. What cannot be done is left out, and the video goes on.
+const TECH = ['slowmo', 'hdclear', 'depth3d', 'timefx', 'soundfx', 'title3d', 'broll3d', 'host3d'];
+async function techWork(node, bench, signal) {
+  const { ed } = bench; const { values, type } = node;
+  const tell = (say) => { const part = Number(say.match(/(\d+)%/)?.[1]); showWork(node.id, say, null, Number.isFinite(part) ? part / 100 : 0.5); };
+  const stopped = () => signal.aborted;
+  const cloud = Boolean(sessionStorage.getItem('editor-cloud')); // there is no graphics card there, and only an hour
+  const skip = (why) => mark(node.id, 'skip', `Nilaktawan: ${why}`);
+  try {
+    let did = '';
+    if (type === 'broll3d' || type === 'host3d') {
+      const { filmAll, partsFor, putHost } = await import('./scene-jobs.js');
+      if (type === 'host3d') { const total = await putHost(ed, values, { tell, stopped }); did = `Nagsasalita sa unang ${Math.round(total)} segundo`; } else {
+        await loadArt();
+        const lines = partsFor(ed.captions, totalOf(ed.clips), Number(values.share), ed.overlays.filter((o) => o.tall));
+        if (!lines.length) return skip('walang nabanggit na hayop, gamit, lugar o halaga. Piliin ang "Buong video" kung gusto mo pa rin');
+        const made = await filmAll(ed, lines, values.style, () => values.way, { tell, stopped, clock: (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` });
+        signal.throwIfAborted();
+        ed.put({ overlays: [...made, ...ed.overlays] }); did = `${made.length} eksena`;
+      }
+    } else {
+      const { cutPart, liveliestMoment, MOST, partOf, techJobs } = await import('./tech-jobs.js');
+      const jobs = techJobs(ed, { tell, stopped }); const total = totalOf(ed.clips);
+      const chosenClips = (ok) => { const list = ed.clips.filter(ok); return { first: list.slice(0, 1), last: list.slice(-1), alt: list.length > 1 ? list.filter((_, i) => i % 2) : list, images: list.filter((c) => c.kind === 'image') }[values.which] || list; };
+      const film = (c) => c.kind !== 'image';
+      if (type === 'soundfx') did = await jobs.sound('', values);
+      if (type === 'title3d') {
+        const said = ed.captions.flat().slice(0, 5).map((w) => w.word).join(' ').split(/(?<=[.!?])\s/)[0].replace(/[.,;:]+$/, '').replace(/(\s+(na|ng|nang|sa|ang|at|mga|ay|may|si|ni|kay|para|the|a|an|of|to|in|and|is))+$/i, ''); // a title does not end in a linking word
+        const text = values.text.trim() || said; if (!text) return skip('walang nakasulat na pamagat, at walang captions na mapagkukunan');
+        ed.player.pause(); ed.player.seek(0); await jobs.title('', { ...values, text }); did = `"${text}"`;
+      }
+      if (type === 'slowmo') {
+        if (ed.voice) return skip('may voice over ang video, at mahuhuli ito kapag binagalan');
+        const long = Math.min(total, Number(values.long));
+        const spot = values.where === 'lively' ? await liveliestMoment(ed, long, { bare: (media, time, clip, short) => bareOf(ed, media, time, clip, short), tell: (p) => tell(`Hinahanap ang pinakamagalaw: ${Math.round(p * 100)}%`), stopped }) : { start: values.where === 'end' ? total - long : 0, end: values.where === 'end' ? total : long };
+        signal.throwIfAborted();
+        if (!spot) return skip('puro larawan ang video');
+        if (spot.speaks) return skip('may nagsasalita sa buong video. Piliin ang Simula o Dulo kung gusto mo pa rin');
+        await jobs.slow(cutPart(ed, spot.start, spot.end), values); did = `${values.times}x na bagal sa ${spot.start.toFixed(1)}s`;
+      }
+      const each = { hdclear: ['clear', () => ed.clips.filter(film), cloud ? 30 : 180], depth3d: ['depth', () => chosenClips(() => true), 90], timefx: ['time', () => chosenClips(film), 180] }[type];
+      if (each) {
+        const [job, list, most] = each; const wanted = list(); let [done, spent, left] = [0, 0, 0];
+        if (!wanted.length) return skip(type === 'depth3d' && values.which === 'images' ? 'walang litrato sa video. Piliin ang "Lahat" para sa video' : 'walang clip na puwedeng gawin');
+        for (const clip of wanted) {
+          const [from, to] = partOf(clip);
+          if (to - from > MOST[job] || spent + to - from > most) { left++; continue; }
+          signal.throwIfAborted(); spent += to - from;
+          await jobs[job](clip.id, { ...values, ...(values.move === 'iba' && { move: ['ikot', 'palapit', 'lutang', 'vertigo'][done % 4] }) }); done++;
+        }
+        if (!done) return skip(`mas mahaba ang clip sa ${MOST[job]} segundo. Maglagay ng Auto cut bago nito`);
+        did = `${done} clip${left ? `, ${left} ang masyadong mahaba` : ''}`;
+      }
+    }
+    ed.commit(); await bench.saved();
+    return mark(node.id, 'done', did);
+  } catch (error) {
+    bench.fresh();
+    if (signal.aborted) throw error;
+    if (type === 'soundfx' && error.message.startsWith('Walang tunog')) return skip('walang tunog ang video. Maglagay ng Musika bago nito');
+    console.warn(error);
+    return mark(node.id, 'bad', error.message);
+  }
+}
 // The steps of the owner's own node, on the editor that is out of sight.
 async function ownSteps(node, bench, signal) {
   const { ed } = bench;
@@ -1581,6 +1647,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         if (WRITES.includes(node.type)) return writeFor(node, bench, signal);
         if (['colour', 'fit'].includes(node.type)) return quickEdit(node, bench);
         if (STYLED.includes(node.type)) return styleWork(node, bench, signal);
+        if (TECH.includes(node.type)) return techWork(node, bench, signal);
         if (node.type === 'dub') { await dubVideo(node, bench, signal); if (bench.ed.voice && bench.ed.captions.length) silent = false; return undefined; } // now somebody speaks
         if (node.type === 'custom') return ownSteps(node, bench, signal);
         const looked = node.type === 'export' && graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node) && await lookOver(bench, silent, (say) => showWork(node.id, say));

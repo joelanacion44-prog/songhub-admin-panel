@@ -1,10 +1,9 @@
 // Pictures that move with the sound of the video: the whole mix is measured, every thirtieth of a second, in low to high tones.
+import { SOUND_COLOURS } from './tech-names.js';
 import { startOf, totalOf } from './timeline.js';
 
 const RATE = 16000; const SIZE = 1024; export const BANDS = 32;
 const { sin, cos, PI, max, min } = Math;
-export const SOUND_LOOKS = { bars: 'Mga bar', salamin: 'Bar na may salamin', alon: 'Alon', bilog: 'Bilog na tumitibok', tuldok: 'Mga tuldok na sumasabog' };
-export const SOUND_COLOURS = { neon: ['#23f0c7', '#7c5cff', '#ff4fa3'], ginto: ['#fff1b0', '#ffc93b', '#ff8a1f'], apoy: ['#ffe14a', '#ff7a1a', '#ff2a4a'], yelo: ['#e8fbff', '#6fd3ff', '#3f7dff'], puti: ['#ffffff', '#ffffff', '#ffffff'] };
 
 // All that is heard, in one row of numbers: the clips, the music and the narrator.
 export async function mixOf(ed) {

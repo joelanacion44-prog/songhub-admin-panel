@@ -3,8 +3,6 @@ import { loadThree, T } from './bloke-kit.js';
 import { fontOf, loadFont } from './styles.js';
 
 const { sin, cos, min, max, PI } = Math;
-export const TITLE_LOOKS = { ginto: 'Ginto', pilak: 'Pilak', pula: 'Pulang komiks', yelo: 'Yelo', bato: 'Bato', neon: 'Neon' };
-export const TITLE_MOVES = { baliktad: 'Bumabaligtad na letra', bagsak: 'Bumabagsak na letra', lapit: 'Mula sa malayo', ikot: 'Umiikot sa paligid' };
 const LOOKS = { // front from top to bottom, side, line, font
   ginto: [['#fff6c4', '#ffd23b', '#b8740a', '#ffe48a'], '#7a4306', '#4a2602', 'Anton'], pilak: [['#ffffff', '#c3cde0', '#76829c', '#f2f6ff'], '#475069', '#232a3a', 'Anton'], pula: [['#ff6a4a', '#e8231f', '#b3101f', '#ff5a3a'], '#ffffff', '#1a0a12', 'Bangers'],
   yelo: [['#ffffff', '#a8e6ff', '#4ab4f4', '#dff7ff'], '#1f5fae', '#0f2f66', 'Titan One'], bato: [['#d8d2c8', '#a39b8f', '#6f685f', '#b9b1a5'], '#443f39', '#24201c', 'Alfa Slab One'], neon: [['#ffffff', '#ffb8f0', '#ff4fd0', '#ffffff'], '#7c1fb0', '#ff4fd0', 'Righteous'],

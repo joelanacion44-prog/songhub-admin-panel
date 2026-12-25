@@ -73,6 +73,7 @@ async function jobs() {
 const mark = (id, name) => put(`job/${id}/state/${name}`, '1', { access: 'private', allowOverwrite: true, contentType: 'text/plain', ttlDays: DAYS });
 const slug = (name) => name.normalize('NFKD').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'video';
 const kindOf = (name) => name.match(/\.(mp4|mov|webm|m4v|mkv)$/i)?.[1].toLowerCase() || 'mp4';
+const pictureOf = (name) => name.match(/\.(jpe?g|png|webp)$/i)?.[1].toLowerCase().replace('jpeg', 'jpg'); // the nodes also take photos
 // What was posted from a file: <platform>, or <platform>-2 for the second video.
 const postName = (platform, file) => `${platform}${file.match(/-\d/)?.[0] || ''}`;
 const read = async (path) => { const found = await get(path, { access: 'private' }); return found?.stream ? new Response(found.stream).text() : ''; };
@@ -192,7 +193,7 @@ const actions = {
     if (files.reduce((sum, f) => sum + f.size, 0) > MAX_BYTES) return fail(413, 'Hanggang 300 MB lang ang lahat ng video sa isang padala.');
     if ((await jobs()).filter(waiting).length >= MAX_WAITING) return fail(429, 'May 10 video pang naghihintay. Hintayin munang matapos ang ilan.');
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-nodes`;
-    const videos = await Promise.all(files.map((f, i) => sign('put', `job/${id}/in/${f.node}-${i}.${kindOf(f.name)}`, { maximumSizeInBytes: MAX_BYTES, allowedContentTypes: ['video/*'], ttlDays: DAYS })));
+    const videos = await Promise.all(files.map((f, i) => sign('put', `job/${id}/in/${f.node}-${i}.${pictureOf(f.name) || kindOf(f.name)}`, { maximumSizeInBytes: MAX_BYTES, allowedContentTypes: [pictureOf(f.name) ? 'image/*' : 'video/*'], ttlDays: DAYS })));
     return Response.json({ id, videos, plan: await sign('put', `job/${id}/in/${slug(topic)}${GRAPH}`, { maximumSizeInBytes: 30 * 1024 * 1024, allowedContentTypes: ['application/json'], ttlDays: DAYS }) });
   },
   // Worker: which node it is at, so that the office can show it.
