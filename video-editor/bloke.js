@@ -1,5 +1,6 @@
 // "3D bloke": a scene in a real 3D world of blocks, drawn in ink and three steps of light, filmed in several shots the way short story videos are:
 // a crane from above, a walk up to the person, somebody seen from the back, the thing from close by, the face. The camera never stands still.
+import { placeFor } from './camera.js';
 import { bring, keyOf } from './art.js';
 import { extra, lookOf, somebody } from './bloke-folk.js';
 import { beast, beastIn, spotOf } from './bloke-beasts.js';
@@ -179,7 +180,8 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   const { scene, hero, other, crowd, giant, beside, close, bits, feel } = world;
   const run = (t - shot.from) / max(0.3, shot.to - shot.from);
   const side = shot.n % 2 ? -1 : 1;
-  const film = filming(shot.kind === 'insert' && !close ? { ...shot, kind: 'mid' } : shot, world, side);
+  const chosen = plan.angle && shot.kind !== 'insert' && !(plan.angle === 'likod' && giant); const placed = chosen ? placeFor(plan.angle, min(1, max(0, run)), side, world.inside) : null;
+  const film = placed ? { from: placed.eye, to: placed.eye, see: placed.see, back: placed.back } : filming(shot.kind === 'insert' && !close ? { ...shot, kind: 'mid' } : shot, world, side);
   const act = world.deed;
 
   // Everybody moves; who is seen from the back looks into the world.
@@ -213,14 +215,14 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   const wide = w > h;
   const p = ease(run * 0.86 + 0.07);
   const eye = mix(film.from, film.to, p);
-  const down = ['mid', 'face'].includes(shot.kind) ? world.tall : 0; // to the height of a child
+  const down = placed && plan.angle !== 'drone' || ['mid', 'face'].includes(shot.kind) ? world.tall : 0; // to the height of a child
   const jolt = (world.danger ? 0.05 : ['shock', 'angry'].includes(feel) && shot.kind === 'face' && t - shot.from < 0.4 ? 0.07 : 0);
   const cam = (world.cam ??= new T.PerspectiveCamera(40, 1, 0.1, 200));
   cam.fov = wide ? 36 : 46; cam.aspect = w / h; cam.updateProjectionMatrix();
-  const low = wide ? 0 : shot.kind === 'face' ? 0.24 : shot.kind === 'wide' ? 0.3 : 0.32; // room for the words below the middle
+  const low = wide || placed && plan.angle !== 'mukha' ? 0 : shot.kind === 'face' ? 0.24 : shot.kind === 'wide' ? 0.3 : 0.32; // room for the words below the middle
   cam.position.set(eye[0] + sin(t * 57) * jolt, max(0.4, eye[1] - down + cos(t * 49) * jolt), eye[2]);
   cam.lookAt(film.see[0], film.see[1] - down - low, film.see[2]);
-  cam.rotateZ(side * 0.02 * (1 - run));
+  cam.rotateZ(placed ? placed.roll || 0 : side * 0.02 * (1 - run)); if (placed?.shaky) { cam.rotateX((sin(t * 5.3) + sin(t * 8.9 + 1)) * 0.007); cam.rotateY((cos(t * 4.7) + sin(t * 9.7)) * 0.008); cam.rotateZ(sin(t * 3.9) * 0.02); }
   const began = performance.now();
   const fine = pace.slow ? 0.7 : 1;
   const gl = renderer(Math.round(w * fine), Math.round(h * fine));

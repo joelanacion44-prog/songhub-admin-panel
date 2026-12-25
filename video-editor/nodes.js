@@ -13,7 +13,7 @@ import { secondsOf } from './story.js';
 import { bareOf } from './kit-panel.js';
 import { loadArt, thingOf } from './art.js';
 import { IN_ENGLISH, PLACES } from './scene-words.js';
-import { startOf, totalOf } from './timeline.js';
+import { lengthOf as clipLength, startOf, totalOf } from './timeline.js';
 import { CUSTOM, customStyle, EDITS, loadCustom, saveCustom } from './edits.js';
 import { cfKey, cfReady, dropCfKey } from './cf-key.js';
 import { alive, picturesOf, portraits, stillFilm } from './photo-film.js';
@@ -22,6 +22,7 @@ import { giveVoices, guessPerson, NARRATOR, readChosen, splitQuotes } from './sp
 import { orderFor, TTS_CHOICES } from './tts-voices.js';
 import { bufferOf, speakTagalog } from './gemini.js';
 import { DRAMAS } from './content.js';
+import { angleOf, bendOf, lightOver } from './camera.js';
 import { lensOf, thrillSounds } from './thrill.js';
 import { soundOf } from './plan.js';
 import { joinFilms, joinSrt, keepPart, lengthsOf, nameOf as filmName, onlyFilm, partOf } from './long-film.js';
@@ -617,8 +618,8 @@ function cardFor(node) {
 // What the chosen style looks like. Every picture is drawn once.
 const samples = new Map();
 function sample(node) {
-  const { style, who, place, time, weather, props } = node.values;
-  const key = `${style} ${who} ${place} ${time} ${weather} ${props}`;
+  const { style, who, place, time, weather, props, light } = node.values; const angle = angleOf(node.values.angle, 1, 5);
+  const key = `${angle} ${light} ${style} ${who} ${place} ${time} ${weather} ${props}`;
   const canvas = Object.assign(make('canvas', '', 'sample'), { width: 480, height: 300 });
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Halimbawa ng style');
@@ -626,7 +627,7 @@ function sample(node) {
   if (!samples.has(key)) {
     const big = Object.assign(make('canvas'), { width: 960, height: 600 });
     const plan = planScene(place || time || weather || props ? { say: '', picture: props, draw: { place: place || 'city', time, weather: weather || 'clear', act: 'point', who: '', show: props.split(/[,\n]+/).filter((t) => t.trim()).map(thingOf).filter(Boolean), fixed: true } } : { set: { place: 'city', layout: 'side', things: ['car', 'heart'] } }, 1, 5, 'halimbawa', who, style);
-    const paint = () => drawToon(big.getContext('2d'), 960, 600, 2.3, 5, plan);
+    plan.angle = angle; const over = [!['bloke', 'piksel'].includes(style) && bendOf(angle === 'mukha' && style === 'komiks' ? '' : angle), lightOver(light)].filter(Boolean); const paint = () => { drawToon(big.getContext('2d'), 960, 600, 2.3, 5, plan); for (const one of over) one(big.getContext('2d'), 960, 600, 2.3); };
     try { paint(); } catch (error) { console.warn(error); canvas.hidden = true; return canvas; }
     samples.set(key, big);
     readyScene(plan).then(() => { paint(); for (const seen of document.querySelectorAll(`.sample[data-key="${CSS.escape(key)}"]`)) seen.getContext('2d').drawImage(big, 0, 0, 480, 300); }).catch(console.warn); // its pictures come a little later
@@ -1521,7 +1522,9 @@ async function makeScenes(node, signal) {
   const { show } = node.values;
   const sign = signOf(graph, node) + JSON.stringify(scenes) + (list.length ? `${mix} ${keyOf(list)}` : ''); // a sound is told apart by its take
   if (results[node.id]?.clips && results[node.id].sign === sign) return mark(node.id, 'done', 'Ginamit ulit ang naunang animation');
-  const power = powerOf(node); const lens = (i) => setLens(power ? lensOf({ i: (piece?.from || 0) + i, n: piece?.all || scenes.length, seconds: secondsFor(scenes[i], 26), power }) : null);
+  const power = powerOf(node); const real3d = !show && ['bloke', 'piksel'].includes(node.values.style); const angleAt = (i) => angleOf(node.values.angle, (piece?.from || 0) + i, piece?.all || scenes.length);
+  // Over every finished frame: the angle (in a 3D world the camera itself stands there), the light, and the thrill.
+  const lens = (i) => { const seconds = secondsFor(scenes[i], 26); const over = [(!real3d || mine[i] !== undefined || shares[i]?.length) && bendOf(angleAt(i) === 'mukha' && !show && node.values.style === 'komiks' && !shares[i]?.length ? '' : angleAt(i), { i, seconds }), lightOver(node.values.light), power && lensOf({ i: (piece?.from || 0) + i, n: piece?.all || scenes.length, seconds, power })].filter(Boolean); setLens(over.length ? (...frame) => { for (const one of over) one(...frame); } : null); };
   const mine = [];
   const all = shareMedia(piece ? piece.all : scenes.length, list.length, mix); const shares = piece ? all.slice(piece.from, piece.from + scenes.length) : all;
   const times = {}; // how often each was shown
@@ -1564,7 +1567,8 @@ async function makeScenes(node, signal) {
   const clips = [];
   for (const [i, scene] of scenes.entries()) {
     lens(i);
-    const video = mine[i] || await makeToon(planScene(scene, i, scenes.length, story, node.values.who, drama ? drama.draw : node.values.style === 'larawan' ? '' : node.values.style), node.values.shape, secondsFor(scene, 26), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
+    const plan = mine[i] ? null : planScene(scene, i, scenes.length, story, node.values.who, drama ? drama.draw : node.values.style === 'larawan' ? '' : node.values.style); if (plan) plan.angle = angleAt(i);
+    const video = mine[i] || await makeToon(plan, node.values.shape, secondsFor(scene, 26), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
     if (!video) throw new Error('Itinigil.');
     clips.push({ ...scene, video });
   }
@@ -1825,7 +1829,7 @@ async function quickEdit(node, bench) {
   } catch (error) { return mark(node.id, 'skip', error.message); } // the video is short enough, or a voice over is on it
 }
 // The nodes that give a video its style, on the editor that is out of sight.
-const STYLED = ['smart', 'styleedit', 'podcast', 'vlog', 'director', 'best', 'opening', 'cta'];
+const STYLED = ['smart', 'styleedit', 'podcast', 'vlog', 'director', 'best', 'camera', 'calm', 'opening', 'cta'];
 async function styleWork(node, bench, signal) {
   const { ed } = bench;
   const { values } = node;
@@ -1848,6 +1852,13 @@ async function styleWork(node, bench, signal) {
       did.push(...await applyEdit(ed, 'podcast', { strength: values.strength, tell, signal }), putNames(ed, [values.host, values.topic]));
     }
     if (node.type === 'vlog') did.push(...await applyEdit(ed, 'vlog', { strength: values.strength, tell, signal }), putTitle(ed, values.title));
+    if (node.type === 'camera') {
+      const { movesFor, MOVES } = await import('./camera.js'); const f = Number(values.strength) / 100; let n = 0;
+      ed.setClips(ed.clips.map((c, i) => { const long = clipLength(c); if (long < 0.5) return c; const keys = movesFor(values.move, c, long, f, i, Number(values.every)); if (!keys.length) return c; n += Math.max(1, Math.round(long / Number(values.every))); return { ...c, keys }; }), 0); did.push(`${MOVES[values.move]}, ${n} kuha`);
+    }
+    if (node.type === 'calm') {
+      const { calmDown, trimEnds } = await import('./shorten.js'); did.push(...calmDown(ed)); if (values.ends) { const gone = await trimEnds(ed); if (gone) did.push(`${gone.toFixed(1)} segundong patay ang naalis`); } if (!did.length) return mark(node.id, 'skip', 'Hindi naman sobra ang galaw at tunog');
+    }
     if (node.type === 'opening') {
       const { strongStart, wakeAll } = await import('./hook-start.js'); const script = ancestors(graph, node.id).find((n) => n.type === 'script'); let words = values.words.trim() || (script && (results[script.id]?.whole || results[script.id])?.hook) || '';
       const said = ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ').slice(0, 5000);

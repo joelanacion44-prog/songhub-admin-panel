@@ -75,9 +75,10 @@ const back = (note) => new Response(null, { status: 303, headers: { location: `/
 
 export async function connectYoutube(request, { id, key }) {
   if (!/^[\w.-]{10,200}\.apps\.googleusercontent\.com$/.test(id || '') || !/^[\w-]{10,200}$/.test(key || '')) throw new Problem('Hindi tama ang Client ID o Client secret. Kopyahin ulit mula sa Google.');
-  await save({ ...await load(), youtube: { id, key } });
+  const all = await load();
+  await save({ ...all, youtube: all.youtube?.id === id ? { ...all.youtube, key } : { id, key } }); // the connection that works stays until the new one is there
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-  url.search = new URLSearchParams({ client_id: id, redirect_uri: backOf(request, 'youtube'), response_type: 'code', access_type: 'offline', prompt: 'consent', scope: `https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly ${COMMENTS}`, state: sealState('youtube') });
+  url.search = new URLSearchParams({ client_id: id, redirect_uri: backOf(request, 'youtube'), response_type: 'code', access_type: 'offline', prompt: 'consent', scope: `https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly ${COMMENTS} https://www.googleapis.com/auth/yt-analytics.readonly`, state: sealState('youtube') });
   return { url: url.href };
 }
 // Google sends the owner back here.
@@ -183,6 +184,8 @@ export async function numbers() {
   if (bad && !(bad instanceof Problem)) throw bad;
   throw bad || new Problem('Wala pang post o video na mababasa ang numbers.');
 }
+// For the page with the numbers: a key that only lasts an hour, and which channel it is.
+export async function youtubeDoor() { const { youtube } = await load(); if (!youtube?.refresh) throw new Problem('Hindi pa nakakonekta ang YouTube. I-connect ito sa Settings.'); return { token: await googleToken(youtube), id: youtube.channel || 'mine' }; }
 const googleToken = async ({ id, key, refresh }) => (await ask(GOOGLE, form({ client_id: id, client_secret: key, refresh_token: refresh, grant_type: 'refresh_token' }), 'YouTube')).body.access_token;
 const POST = {
   async youtube(account, { path, title, text, privacy }) {

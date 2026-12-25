@@ -28,6 +28,7 @@ import { trends } from './_trend.js';
 import { makePrompt } from './_prompt.js';
 import { placeActions, placeOutside, seen } from './_where.js';
 import { blockActions, gate, ours, stateFor } from './_block.js';
+import { studioActions } from './_studio.js';
 import { askAboutPhishing, event, later, newcomer, watchActions, whoIs } from './_watch.js';
 
 const DAYS = 7;
@@ -443,7 +444,7 @@ Object.assign(actions, {
   },
 });
 
-Object.assign(actions, blockActions, guardActions, watchActions, placeActions, ownVoiceActions, {
+Object.assign(actions, blockActions, studioActions, guardActions, watchActions, placeActions, ownVoiceActions, {
   ...ownerActions,
   ...peopleActions,
   /* ---------- Security bot and IT bot ---------- */

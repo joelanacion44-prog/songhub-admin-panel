@@ -1,6 +1,7 @@
 // "Komiks na kuwento": one drawn scene as several shots, the way short story videos are cut. A wide view, the person, a thing or a screen from close by, the face:
 // hard cuts on the phrases, about one and a half seconds each, and a camera that always comes a little closer.
 // The people have round white heads with thick ink lines, black thin arms and legs, and clothes in one strong colour.
+import { viewFor } from './camera.js';
 import { bring, keyOf, pictureOf, shapeOf } from './art.js';
 import { drawPlace } from './stage.js';
 
@@ -276,7 +277,7 @@ export function drawKomiks(ctx, w, h, t, part, plan) {
   const shot = shots.findLast((s) => t >= s.from - 1e-6) || shots[0];
   const age = t - shot.from;
   const run = age / max(0.3, shot.to - shot.from);
-  const { kind, n } = shot;
+  const { n } = shot; const kind = plan.angle && shot.kind !== 'insert' ? viewFor(plan.angle, shot.kind) : shot.kind;
   const side = n % 2 ? -1 : 1;
   const feel = feelingOf(plan);
   const u = min(w, h * 0.7) / 720;

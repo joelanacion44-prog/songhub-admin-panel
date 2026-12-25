@@ -7,7 +7,7 @@ import { isReady, nodeOf, problems, TYPES } from './graph.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
-const WORK = { plan: 'smart prompt idea trend research script director hooks check posting analysis schedule night live', cut: 'finish files cut short best fit export custom shape', caption: 'captions translate post seo describe subtitle chapters firstcomment repurpose comment dm', motion: 'toon title3d opening cta brand ads effects thumb', camera: 'slowmo depth3d hdclear vlog', back: 'broll broll3d host3d', colour: 'styleedit timefx colour revise', sfx: 'voice myvoice cast tts dub speech sfx clean podcast', music: 'music soundfx' };
+const WORK = { plan: 'smart prompt idea trend research script director hooks check posting analysis schedule night live', cut: 'finish files cut short best fit export custom shape', caption: 'captions translate post seo describe subtitle chapters firstcomment repurpose comment dm', motion: 'toon title3d camera calm opening cta brand ads effects thumb', camera: 'slowmo depth3d hdclear vlog', back: 'broll broll3d host3d', colour: 'styleedit timefx colour revise', sfx: 'voice myvoice cast tts dub speech sfx clean podcast', music: 'music soundfx' };
 const BOT = Object.fromEntries(Object.entries(WORK).flatMap(([bot, types]) => types.split(' ').map((t) => [t, bot])));
 const NAMES = { plan: 'Planner', cut: 'Cutter', caption: 'Captions', motion: 'Graphics', camera: 'Camera', back: 'Background', colour: 'Kulay', sfx: 'Sounds', music: 'Musika' };
 export const robotOf = (type) => BOT[type] || 'camera';
