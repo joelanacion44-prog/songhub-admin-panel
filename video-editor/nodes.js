@@ -1209,7 +1209,13 @@ async function writeScript(node, signal) {
   const seconds = Number(node.values.seconds); const count = Math.round(seconds / 6);
   const { scenes: first, people, hook } = await patient(node, signal, () => askStory({ ...order, seconds, words: ((seconds - count * 0.5) * rateOf(node)) / count }, signal));
   const scenes = await fillUp(node, first, seconds, signal);
-  return keep(node.id, { sign: scriptSign(node), scenes, ...(hook && { hook }), ...(people && { people }), note: `${scenes.length} eksena, ${countWords(scenes)} salita, mga ${guessSeconds(node, scenes)} segundo` });
+  const top = await strongLine(node, scenes, hook, signal);
+  return keep(node.id, { sign: scriptSign(node), scenes: top.scenes, ...(top.hook && { hook: top.hook }), ...(people && { people }), note: `${scenes.length} eksena, ${countWords(scenes)} salita, mga ${guessSeconds(node, scenes)} segundo${top.note}` });
+}
+// The first sentence decides whether anybody stays, so five others are tried against it. The old one stays when none is clearly better.
+async function strongLine(node, scenes, hook, signal) {
+  const same = { scenes, hook, note: '' }; if (!node.values.first || !scenes.length || /["“]/.test(scenes[0].say)) return same;
+  try { showWork(node.id, 'Hinihigpitan ang unang linya…'); const got = await askApi('post', { kind: 'first', to: node.values.to === 'en' ? 'en' : 'tl', lines: scenes.map((s) => s.say), hook: hook || '' }, signal); if (!got.say || !scenes[0].say.startsWith(got.old)) return { ...same, note: '. Pinanatili ang unang linya, dahil malakas na' }; return { scenes: scenes.map((s, i) => (i ? s : { ...s, say: `${got.say} ${s.say.slice(got.old.length).trim()}`.trim() })), hook: got.hook || hook, note: `. Pinalakas ang unang linya: ${got.now} sa 10, dati ${got.was}` }; } catch (error) { if (signal.aborted) throw error; console.warn(error); return same; }
 }
 // A long script: first the plan, then one part after another. What is written stays when the free AI has to rest.
 async function writeLong(node, order, signal) {
@@ -1567,7 +1573,7 @@ async function makeScenes(node, signal) {
   const clips = [];
   for (const [i, scene] of scenes.entries()) {
     lens(i);
-    const plan = mine[i] ? null : planScene(scene, i, scenes.length, story, node.values.who, drama ? drama.draw : node.values.style === 'larawan' ? '' : node.values.style); if (plan) plan.angle = angleAt(i);
+    const plan = mine[i] ? null : planScene(scene, i, scenes.length, story, node.values.who, drama ? drama.draw : node.values.style === 'larawan' ? '' : node.values.style); if (plan) plan.angle = angleAt(i); if (plan && power === 1 && plan.act === 'cheer') plan.act = 'surprised';
     const video = mine[i] || await makeToon(plan, node.values.shape, secondsFor(scene, 26), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
     if (!video) throw new Error('Itinigil.');
     clips.push({ ...scene, video });
@@ -1863,7 +1869,9 @@ async function styleWork(node, bench, signal) {
       const { strongStart, wakeAll } = await import('./hook-start.js'); const script = ancestors(graph, node.id).find((n) => n.type === 'script'); let words = values.words.trim() || (script && (results[script.id]?.whole || results[script.id])?.hook) || '';
       const said = ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ').slice(0, 5000);
       if (!words && said.length > 20) try { tell('Iniisip ng AI ang hook'); const got = await patient(node, signal, () => askApi('post', { kind: 'cover', to: script?.values.to === 'en' ? 'en' : 'tl', about: said }, signal)); words = got.hooks?.[0] || got.text; } catch (error) { if (signal.aborted) throw error; console.warn(error); }
-      did.push(...strongStart(ed, { text: words, teaser: Boolean(values.teaser) })); if (values.wake && ed.player.duration < 200) { const { mended, score } = wakeAll(ed); did.push(`${mended} matamlay na bahagi ang ginising, kapit ${score}`); }
+      let shot = ''; if (values.teaser && values.teaser !== 'silip') try { shot = await firstShot(node, ed, ancestors(graph, node.id).find((n) => n.type === 'toon'), values.teaser, words, signal); } catch (error) { if (signal.aborted) throw error; console.warn(error); }
+      if (shot) did.push(`unang segundo: ${(await import('./first-shot.js')).FIRSTS[shot]}`);
+      did.push(...strongStart(ed, { text: words, teaser: Boolean(values.teaser), shot: Boolean(shot) })); if (values.wake && ed.player.duration < 200) { const { mended, score } = wakeAll(ed); did.push(`${mended} matamlay na bahagi ang ginising, kapit ${score}`); }
       if (!did.length) return mark(node.id, 'skip', 'Nilaktawan: masyadong maikli ang video');
     }
     if (node.type === 'cta') did.push(putCta(ed, values.what, values.where, values.own));
@@ -2076,12 +2084,21 @@ async function goLive(node, signal) {
 // Edits everything that follows one node with clips. Where the line splits, the project is kept so that every branch starts from the same point.
 // The thumbnail that is made and not taken from the video. Returns { blob, note }.
 // What belongs to the thrill besides the picture: the sounds of the hits, and a few words that stop the thumb.
-function addThrill(ed, source) {
+// The shot of the first second, from the first scene of the animation, or from the video itself. Returns its kind, or ''.
+async function firstShot(node, ed, toon, want, words, signal) {
+  if (piece?.n || totalOf(ed.clips) < 5) return ''; const { FIRSTS, filmFirst, kindFor, putFirst } = await import('./first-shot.js'); const made = toon && results[toon.id]?.clips; const [scene] = made || []; const kind = Object.hasOwn(FIRSTS, want) ? want : kindFor(`${words} ${scene ? scene.say : ed.captions.flat().slice(0, 14).map((w) => w.word).join(' ')}`); const old = ed.overlays.find((o) => o.first); if (old?.first === kind) return kind;
+  let film = scene?.video; if (!film) { const { strikingOf } = await import('./hook-start.js'); film = strikingOf({ clips: ed.clips, sounds: ed.sounds, texts: ed.texts })?.clip.src || ed.clips[0].src; }
+  const real = !toon || toon.values.show || mediaOf(toon).list.length; const blob = await filmFirst({ film, ...(!real && scene && { scene, style: toon.values.style, who: toon.values.who, count: made.length, story: made.map((s) => s.picture).join(' ') }) }, { shape: ed.canvas.height > ed.canvas.width ? '9:16' : ed.canvas.width > ed.canvas.height ? '16:9' : '1:1', kind, onFrame: (picture, part) => showWork(node.id, `Ginagawa ang unang segundo, ${Math.round(part * 100)}%`, picture, part), stopped: () => signal.aborted }); signal.throwIfAborted(); if (!blob) return ''; await putFirst(ed, blob, kind); return kind;
+}
+async function addThrill(ed, source, node, signal) {
   const starts = ed.clips.map((_, i) => startOf(ed.clips, i)); const total = totalOf(ed.clips);
   const list = piece || ed.sounds.some((s) => s.by === 'thrill') ? [] : thrillSounds(starts, total).flatMap((s, i) => { const made = soundOf(s.kind, i, s.start, s.volume, ed.newId); return made ? [{ ...made, by: 'thrill' }] : []; });
   if (list.length) ed.put({ sounds: [...ed.sounds, ...list].sort((a, b) => a.start - b.start) });
   const script = ancestors(graph, source.id).find((n) => n.type === 'script'); const hook = !piece?.n && !ed.texts.some((t) => t.by === 'hook') && script && (results[script.id]?.whole || results[script.id])?.hook;
-  if (hook) ed.put({ texts: [...ed.texts, { text: hook.toUpperCase(), kind: 'kinetic', start: 0, end: Math.min(2.6, total), x: 50, y: 24, size: 12, color: '#ffe04a', by: 'hook' }] });
+  // A node for the hook further on makes the shot itself.
+  let shot = ''; if (source.values.first && !graph.nodes.some((n) => n.type === 'opening' && ancestors(graph, n.id).includes(source))) try { shot = await firstShot(node, ed, source, source.values.first, hook || '', signal); } catch (error) { if (signal.aborted) throw error; console.warn(error); }
+  if (shot) for (const t of ed.texts) if (t.by === 'hook') Object.assign(t, { y: 16, end: Math.min(t.end, 1.45) });
+  if (hook) ed.put({ texts: [...ed.texts, { text: hook.toUpperCase(), kind: 'kinetic', start: 0, end: Math.min(shot ? 1.45 : 2.6, total), x: 50, y: shot ? 16 : 24, size: 12, color: '#ffe04a', by: 'hook' }] });
   ed.commit();
 }
 // The best moment of the finished scenes for a thumbnail: much light and dark, strong colours, not blurred.
@@ -2129,7 +2146,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
     const run = onBench(job.open, password, ({ view, say, part }) => showWork(now.id, now.type === 'export' && part ? `Ini-export, ${Math.round(part * 100)}%` : say, view, now.type === 'export' ? part : 0), signal, async (bench) => {
       const known = !job.saved; // the AI's plan is still in the editor, so a silent video can have a thumbnail
       if (made && !job.saved) await bench.shape({ shape: source.values.shape });
-      if (made && !job.saved && powerOf(source) === 1) addThrill(bench.ed, source);
+      if (made && !job.saved && powerOf(source) === 1) await addThrill(bench.ed, source, now, signal);
       if (piece) bench.ed.set({ quality: '2' }); // an hour in high quality would be 4 GB
       const work = async (node) => {
         now = node;
@@ -2157,7 +2174,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
           console.warn(error);
           return mark(node.id, 'bad', error instanceof TypeError ? 'Hindi maabot ang server. I-check ang internet.' : error.message);
         }
-        if (node.type === 'effects' && made && powerOf(source) === 1) { addThrill(bench.ed, source); await bench.saved(); } // the effects of the AI may have taken their place
+        if (node.type === 'effects' && made && powerOf(source) === 1) { await addThrill(bench.ed, source, node, signal); await bench.saved(); } // the effects of the AI may have taken their place
         const note = bench.simple() && ['effects', 'post', 'thumb'].includes(node.type) ? 'Simple muna dahil ubos ang libreng AI' : '';
         if (node.type === 'export') { if (!piece && graph.nodes.some((n) => n.type === 'finish' && ancestors(graph, n.id).includes(node))) { await bench.saved(); projects.set(node.id, { saved: await store.snapshot(), silent }); } return keep(node.id, { ...out, ...(looked && { looked }) }); }
         if (node.type === 'thumb') return keep(node.id, out.blob ? { picture: out.blob, ...(out.choices?.length && { choices: [out.blob, ...out.choices] }), note: out.note } : { picture: out, note });

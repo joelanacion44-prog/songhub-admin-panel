@@ -22,18 +22,19 @@ export function strikingOf({ clips, sounds = [], texts = [] }) {
   return best;
 }
 // text: the words; without them the words that stand there stay. Returns what was done, in words. A second time takes the place of the first.
-export function strongStart(ed, { text = '', teaser = true } = {}) {
+// shot: a shot of its own already stands in the first second (first-shot.js) and stays.
+export function strongStart(ed, { text = '', teaser = true, shot = ed.overlays.some((o) => o.first) } = {}) {
   const total = totalOf(ed.clips); const did = []; if (total < 5) return did;
   const old = ed.texts.find((t) => t.by === 'hook'); const words = shortHook(text) || shortHook(old?.text);
-  const ours = (x) => x.by === 'hook'; let [texts, sounds, overlays] = [ed.texts.filter((t) => !ours(t)), ed.sounds.filter((s) => !ours(s)), ed.overlays.filter((o) => !ours(o))];
+  const ours = (x) => x.by === 'hook' && !(shot && x.first); let [texts, sounds, overlays] = [ed.texts.filter((t) => !ours(t)), ed.sounds.filter((s) => shot || !ours(s)), ed.overlays.filter((o) => !ours(o))];
   const put = (kind, at, loud) => { const s = soundOf(kind, 0, at, loudOf(kind) * loud, ed.newId); if (s) sounds.push({ ...s, by: 'hook' }); };
-  const best = teaser && !overlays.some((o) => o.start < 1.5) && strikingOf({ clips: ed.clips, sounds: ed.sounds, texts: ed.texts });
+  const best = teaser && !shot && !overlays.some((o) => o.start < 1.5) && strikingOf({ clips: ed.clips, sounds: ed.sounds, texts: ed.texts });
   if (best && best.clip.src !== ed.clips[0].src || best && best.clip.kind === 'video' && Math.abs(best.clip.in - ed.clips[0].in) > 2) {
     const { clip } = best; const free = Math.max(0, lengthOf(clip) - 1.25);
     overlays = [{ id: ed.newId(), src: clip.src, kind: clip.kind, start: 0, end: 1.25, in: clip.kind === 'image' ? 0 : clip.in + Math.min(free, 0.5) * clip.speed, ...LAID, by: 'hook' }, ...overlays]; put('Whoosh', 1.15, 0.9); did.push('sumisilip muna ang pinakamatinding eksena');
   }
-  put('Boom', 0.02, 1);
-  if (words) { texts = [...texts.filter((t) => t.start > 2.4 || t.kind === 'vfx'), { text: words, kind: 'kinetic', start: 0, end: Math.min(2.6, total), x: 50, y: 24, size: words.length < 16 ? 14 : 12, color: '#ffe04a', by: 'hook' }]; did.push(`malaking salita mula sa unang saglit: ${words}`); }
+  if (!shot) put('Boom', 0.02, 1);
+  if (words) { texts = [...texts.filter((t) => t.start > 2.4 || t.kind === 'vfx'), { text: words, kind: 'kinetic', start: 0, end: Math.min(shot ? 1.45 : 2.6, total), x: 50, y: shot ? 16 : 24, size: words.length < 16 ? 14 : 12, color: '#ffe04a', by: 'hook' }]; did.push(`malaking salita mula sa unang saglit: ${words}`); }
   ed.put({ texts, overlays, sounds: sounds.sort((a, b) => a.start - b.start) });
   // The camera hits right after the flash, and again before anybody looks away.
   for (const [at, move] of [[1.25, 'pulse'], [2.7, 'shake'], [4, 'pulse']]) { const to = Math.min(at + 0.9, totalOf(ed.clips) - 0.2); if (to - at < 0.5) continue; const n = loosen(ed, at, to); ed.setClips(ed.clips.map((c, k) => (k === n ? { ...c, keys: ed.moveKeys(c, move) } : c))); }
