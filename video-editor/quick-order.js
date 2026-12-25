@@ -62,6 +62,7 @@ const RULES = [
   [re('(?:hinaan|pahinain)(?: ang)? (?:tunog|audio|boses)(?: ng (?:video|mga clip|clips?))?'), (m, now) => act('clipVolume', { number: clamp(Math.round(now.clipVolume * 0.6), 5, 300) })],
   [re('(?:lakasan|palakasin)(?: ang)? (?:tunog|audio|boses)(?: ng (?:video|mga clip|clips?))?'), (m, now) => act('clipVolume', { number: clamp(Math.round(now.clipVolume * 1.4), 20, 300) })],
   [re('(?:alisin|tanggalin|burahin)(?: ang)?(?: lahat ng)? (?:mga )?sound ?effects?'), (m, now) => (now.soundEffects ? act('removeSounds') : no('Wala namang sound effect ang video.'))],
+  [re(`(?:lagyan|maglagay|dagdagan)(?: ang)?${VIDEO}(?: ng)? (?:mga )?(nakakatawang?|funny|meme|suspense|laro|pang ?laro)(?: na)? (?:tunog|sound ?effects?|sfx)`), ([, m]) => tool('add/funny', -1, { words: /meme/.test(m) ? 'meme' : /susp/.test(m) ? 'suspense' : /laro/.test(m) ? 'laro' : 'nakakatawa' })],
   // joins, shape and bar
   [re('(?:alisin|tanggalin)(?: ang)?(?: lahat ng)? (?:mga )?transitions?'), () => act('transition', { text: 'none' })],
   [re(`(?:lagyan|maglagay|palitan)(?: ang)?(?: ng)? transitions?(?: ng| na)? (${Object.keys(JOINS).join('|')})`), ([, j]) => act('transition', { text: JOINS[j] })],

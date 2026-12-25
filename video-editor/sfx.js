@@ -1,4 +1,4 @@
-// 40 kinds of sound effect in 10 variations each: 400 sounds, computed on the device from oscillators and noise.
+// Kinds of sound effect in 10 variations each, computed on the device from oscillators, noise and a small voice (a buzz through the resonances of a mouth).
 export const RATE = 44100;
 
 // A layer is a tone (T) or filtered noise (N) that glides from one frequency to another.
@@ -7,6 +7,12 @@ const N = (from, to, d, gain = 1, o = {}) => ({ from, to, d, gain, wave: 'noise'
 const swell = { shape: 'swell' };
 const rise = { shape: 'rise' };
 const notes = (list, step, d, o = {}) => list.map((f, i) => T(f, f, d, 0.8, { ...o, at: i * step }));
+
+// Where the mouth resonates for a vowel; a voice glides through a list of them.
+const [A, E, I, O, U] = [[800, 1200, 2500], [500, 1800, 2550], [300, 2250, 3000], [500, 900, 2500], [320, 800, 2300]];
+const V = (from, to, d, form, gain = 1, o = {}) => ({ ...T(from, to, d, gain, o), wave: 'voice', shape: 'flat', form, ...o });
+const crowd = (r, n, from, to, d, form, o = {}) => Array.from({ length: n }, () => { const k = 0.6 + r() * 1.1; return V(from * k, to * k, d * (0.8 + r() * 0.3), form, 0.5, { at: r() * 0.18, vibrato: 0.02 + r() * 0.03, speed: 4 + r() * 3, ...swell, ...o }); });
+const many = (r, n, long, one) => Array.from({ length: n }, (_, i) => one((i / n) * long + r() * (long / n), i));
 
 const KINDS = [
   ['Transition', 'Whoosh', () => [N(300, 2500, 0.6, 1, swell)]],
@@ -49,6 +55,69 @@ const KINDS = [
   ['Suspense', 'Tibok ng puso', () => [0, 0.28, 1, 1.28].map((at, i) => T(75, 40, 0.24, i % 2 ? 0.7 : 1, { at }))],
   ['Suspense', 'Kilabot', () => [220, 233, 311, 330, 466].map((f) => T(f, f * 1.03, 1.6, 0.35, { wave: 'saw', shape: 'flat', vibrato: 0.02, speed: 9 }))],
   ['Suspense', 'Orasan', () => [0, 0.5, 1, 1.5].map((at, i) => N(i % 2 ? 2300 : 3100, 2000, 0.035, 1, { at }))],
+  // from here on: people, animals, jokes, the house and the street. New kinds go to the end, because the number of a kind is saved in projects.
+  ['Tao', 'Tawa', (r) => [0, 1, 2, 3, 4, 5].flatMap((i) => [N(1500, 1100, 0.05, 0.35, { at: i * 0.18 }), V(235 - i * 9 + r() * 12, 190 - i * 8, 0.12, [A], 1 - i * 0.09, { at: 0.03 + i * 0.18 })])],
+  ['Tao', 'Halakhak', (r) => Array.from({ length: 10 }, (_, i) => i).flatMap((i) => [N(1700, 1000, 0.045, 0.5, { at: i * 0.145 }), V(300 + r() * 70 - i * 8, 220 - i * 6, 0.1, [i % 3 ? A : E], 1, { at: 0.03 + i * 0.145, rough: 0.25 })])],
+  ['Tao', 'Hagikgik', (r) => Array.from({ length: 8 }, (_, i) => V(470 + r() * 90 - i * 10, 400 - i * 8, 0.07, [i % 2 ? I : E], 0.9, { at: i * 0.105 }))],
+  ['Tao', 'Iyak', () => [0, 1].map((i) => V(430 + i * 30, 500, 0.72, [E, A, A, E], 1, { at: i * 0.95, vibrato: 0.045, speed: 7, rough: 0.2 }))],
+  ['Tao', 'Aray', () => [V(290, 170, 0.62, [A, A, E, I], 1, { rough: 0.12 })]],
+  ['Tao', 'Uh-oh', () => [V(285, 270, 0.15, [A]), V(205, 180, 0.34, [O], 1, { at: 0.27 })]],
+  ['Tao', 'Wow', () => [V(170, 230, 0.95, [U, A, A, U], 1, { vibrato: 0.02, speed: 5 })]],
+  ['Tao', 'Ha?', () => [N(1400, 1500, 0.05, 0.4), V(165, 330, 0.36, [A], 1, { at: 0.03 })]],
+  ['Tao', 'Sigaw', () => [V(420, 640, 0.95, [A, A, E], 1, { vibrato: 0.03, speed: 8, rough: 0.35 })]],
+  ['Tao', 'Hilik', () => [N(190, 330, 1.1, 1, { ...swell, trem: [0.85, 27] }), T(950, 520, 0.8, 0.22, { ...swell, at: 1.15 })]],
+  ['Tao', 'Dighay', () => [V(105, 72, 0.65, [O, A, O], 1, { rough: 0.8, trem: [0.4, 31] })]],
+  ['Tao', 'Utot', () => [T(105, 62, 0.5, 0.8, { wave: 'saw', shape: 'flat', vibrato: 0.32, speed: 21, trem: [0.5, 34] }), N(420, 260, 0.5, 0.35, { shape: 'flat' })]],
+  ['Tao', 'Utot na mahaba', () => [T(88, 150, 1.5, 0.8, { wave: 'saw', shape: 'flat', vibrato: 0.4, speed: 13, trem: [0.7, 24] }), T(300, 520, 0.3, 0.4, { wave: 'saw', shape: 'flat', at: 1.5, vibrato: 0.2, speed: 30 })]],
+  ['Tao', 'Bahing', () => [V(240, 420, 0.42, [A, E, I], 0.7, rise), N(4200, 1300, 0.3, 1, { at: 0.46 }), V(380, 190, 0.2, [U], 0.6, { at: 0.46 })]],
+  ['Tao', 'Lunok', () => [T(520, 170, 0.1), T(230, 640, 0.09, 0.8, { at: 0.12 })]],
+  ['Tao', 'Halik', () => [N(2400, 5200, 0.07, 0.9, swell), T(1100, 2700, 0.08, 0.6, { at: 0.03 })]],
+  ['Tao', 'Palakpakan', (r) => many(r, 95, 2.1, (at) => N(900 + r() * 1700, 800, 0.028, 0.35 + r() * 0.6, { at }))],
+  ['Tao', 'Yehey', (r) => [...crowd(r, 8, 290, 340, 1.4, [E, E, I]), N(1500, 2300, 1.5, 0.4, swell)]],
+  ['Tao', 'Ooooh', (r) => crowd(r, 8, 170, 250, 1.6, [O, O, U])],
+  ['Tao', 'Boo', (r) => crowd(r, 8, 175, 140, 1.5, [U, O, U])],
+  ['Hayop', 'Kahol ng aso', () => [0, 0.3].flatMap((at) => [V(330, 150, 0.13, [A, O], 1, { at, rough: 0.6 }), N(900, 500, 0.08, 0.5, { at })])],
+  ['Hayop', 'Ngiyaw ng pusa', () => [V(480, 660, 0.34, [I, E, A], 1, { vibrato: 0.02, speed: 6 }), V(650, 370, 0.44, [A, O, U], 1, { at: 0.32, vibrato: 0.03, speed: 6 })]],
+  ['Hayop', 'Unga ng kalabaw', () => [V(128, 104, 1.35, [U, O, O, U], 1, { rough: 0.35, vibrato: 0.02, speed: 5 })]],
+  ['Hayop', 'Kambing', () => [V(345, 300, 0.95, [E, A, E], 1, { trem: [0.6, 10], vibrato: 0.06, speed: 10, rough: 0.2 })]],
+  ['Hayop', 'Pato', () => [0, 0.21, 0.42].map((at) => V(255, 190, 0.15, [[720, 1500, 2700]], 1, { at, rough: 0.7 }))],
+  ['Hayop', 'Putak ng manok', (r) => [0, 0.17, 0.34, 0.55].map((at, i) => V(i === 3 ? 480 : 340 + r() * 40, i === 3 ? 720 : 300, i === 3 ? 0.3 : 0.08, [[850, 1700, 2900]], 1, { at, rough: 0.3 }))],
+  ['Hayop', 'Tilaok', () => [[420, 520, 0.18], [560, 640, 0.2], [700, 860, 0.32], [880, 420, 0.85]].reduce((list, [a, b, d]) => { const at = list.length ? list.at(-1).at + list.at(-1).d + 0.02 : 0; return [...list, V(a, b, d, [O, A], 1, { at, rough: 0.25, vibrato: 0.015, speed: 9 })]; }, [])],
+  ['Hayop', 'Baboy', () => [0, 0.26].flatMap((at) => [V(190, 120, 0.2, [[520, 1100, 2300]], 0.9, { at, rough: 0.9, trem: [0.6, 38] }), N(700, 400, 0.16, 0.6, { at })])],
+  ['Hayop', 'Unggoy', () => [0, 1, 2, 3, 4, 5].map((i) => V(380 + i * 75, 520 + i * 90, 0.12, [i % 2 ? A : U], 1, { at: i * 0.17, rough: 0.2 }))],
+  ['Hayop', 'Kabayo', () => [V(980, 380, 1.2, [I, E, A], 1, { vibrato: 0.13, speed: 12, rough: 0.3 })]],
+  ['Hayop', 'Palaka', () => [0, 0.45].map((at) => V(118, 150, 0.28, [O, A], 1, { at, trem: [0.9, 33], rough: 0.4 }))],
+  ['Hayop', 'Huni ng ibon', (r) => Array.from({ length: 6 }, (_, i) => T(2600 + r() * 900, 3900 + r() * 700, 0.08, 0.7, { ...swell, at: i * 0.13 }))],
+  ['Hayop', 'Kuliglig', () => [0, 0.55, 1.1].map((at) => T(4350, 4300, 0.38, 0.6, { ...swell, at, trem: [1, 38] }))],
+  ['Meme', 'Ba dum tss', () => [N(2400, 1700, 0.12, 0.8), T(200, 150, 0.12), N(2400, 1700, 0.12, 0.8, { at: 0.17 }), T(150, 105, 0.16, 1, { at: 0.17 }), N(6200, 5600, 0.9, 0.8, { at: 0.5 }), T(80, 50, 0.16, 0.9, { at: 0.5 })]],
+  ['Meme', 'Dun dun dun', () => [[196, 0], [185, 0.42], [139, 0.84]].flatMap(([f, at], i) => [1, 1.19, 1.5, 2].map((k) => T(f * k, f * k, i === 2 ? 1.6 : 0.36, 0.5, { wave: 'saw', shape: 'flat', at, vibrato: i === 2 ? 0.012 : 0, speed: 6 })))],
+  ['Meme', 'Tadaan', () => [[392, 0, 0.12], [392, 0.14, 0.12], [523, 0.3, 1.1]].flatMap(([f, at, d]) => [1, 1.26, 1.5].map((k) => T(f * k, f * k, d, 0.5, { wave: 'saw', shape: 'flat', at, vibrato: 0.006, speed: 6 })))],
+  ['Meme', 'Scratch ng plaka', () => [N(900, 5200, 0.11, 1, swell), N(5200, 700, 0.16, 1, { ...swell, at: 0.11 }), T(900, 160, 0.2, 0.5, { wave: 'saw', at: 0.12 })]],
+  ['Meme', 'Air horn', () => [0, 0.22, 0.44].flatMap((at, i) => [466, 587, 698].map((f) => T(f, f * 0.985, i === 2 ? 0.95 : 0.16, 0.5, { wave: 'saw', shape: 'flat', at })))],
+  ['Meme', 'Buzzer', () => [98, 147, 196].map((f) => T(f, f * 0.98, 0.95, 0.6, { wave: 'square', shape: 'flat' }))],
+  ['Meme', 'Drumroll', (r) => many(r, 52, 1.7, (at, i) => N(2300, 1600, 0.04, 0.25 + i / 75, { at }))],
+  ['Meme', 'Gong', () => [110, 163, 221, 297, 402].map((f, i) => T(f, f * 0.985, 2.6 - i * 0.3, 0.8 / (i + 1), { vibrato: 0.004, speed: 5 }))],
+  ['Meme', 'Bida na', () => [[165, 0], [165, 0.2], [165, 0.4], [220, 0.6], [196, 0.95], [247, 1.15]].flatMap(([f, at], i) => [1, 1.5, 2].map((k) => T(f * k, f * k, i > 2 ? 0.34 : 0.15, 0.55, { wave: 'saw', shape: 'flat', at })))],
+  ['Nakakatawa', 'Slide pataas', () => [T(330, 1900, 0.75, 0.8, { shape: 'flat', vibrato: 0.012, speed: 8 })]],
+  ['Nakakatawa', 'Slide pababa', () => [T(1900, 260, 0.95, 0.8, { shape: 'flat', vibrato: 0.012, speed: 8 })]],
+  ['Nakakatawa', 'Takbong cartoon', () => Array.from({ length: 16 }, (_, i) => T(i % 2 ? 520 : 390, i % 2 ? 430 : 330, 0.06, 0.9, { at: i * 0.062 + (i > 3 ? 0 : i * 0.02) }))],
+  ['Nakakatawa', 'Nadulas', () => [T(520, 2100, 0.34, 0.8, { shape: 'flat' }), N(1800, 4200, 0.2, 0.3, swell), T(120, 48, 0.3, 1, { at: 0.62 }), N(700, 200, 0.2, 0.9, { at: 0.62 })]],
+  ['Nakakatawa', 'Kawali', () => [710, 1130, 1790, 2570].map((f, i) => T(f, f * 0.995, 0.9 - i * 0.15, 0.9 / (i + 1), { vibrato: 0.003, speed: 9 })).concat(N(2600, 1200, 0.03, 0.9))],
+  ['Nakakatawa', 'Laruang goma', () => [T(900, 1500, 0.1, 0.9, { ...swell, vibrato: 0.05, speed: 40 }), T(1500, 820, 0.16, 0.9, { ...swell, at: 0.11, vibrato: 0.05, speed: 40 })]],
+  ['Nakakatawa', 'Spring', () => [T(210, 520, 1.3, 1, { vibrato: 0.5, speed: 19 }), T(420, 900, 0.9, 0.3, { vibrato: 0.5, speed: 19 })]],
+  ['Nakakatawa', 'Ikot ng ulo', () => Array.from({ length: 5 }, (_, i) => T(1100 - i * 60, 1700 - i * 60, 0.15, 0.6, { ...swell, at: i * 0.16 }))],
+  ['Nakakatawa', 'Kuku ng orasan', () => [0, 0.75].flatMap((at) => [T(784, 780, 0.24, 0.9, { shape: 'flat', at }), T(622, 618, 0.36, 0.9, { shape: 'flat', at: at + 0.28 })])],
+  ['Nakakatawa', 'Plok', () => [T(1300, 300, 0.07), T(420, 980, 0.07, 0.7, { at: 0.07 })]],
+  ['Nakakatawa', 'Magic', (r) => Array.from({ length: 16 }, (_, i) => T(1200 * 2 ** (i / 9), 1200 * 2 ** (i / 9), 0.5, 0.4 + r() * 0.3, { at: i * 0.055 }))],
+  ['Bahay at kalye', 'Busina', () => [0, 0.26].flatMap((at) => [392, 494].map((f) => T(f, f, at ? 0.5 : 0.16, 0.7, { wave: 'square', shape: 'flat', at })))],
+  ['Bahay at kalye', 'Tricycle', () => [T(46, 92, 1.7, 0.8, { wave: 'saw', shape: 'flat', trem: [0.8, 30], vibrato: 0.05, speed: 5 }), N(320, 640, 1.7, 0.5, { shape: 'flat', trem: [0.8, 30] })]],
+  ['Bahay at kalye', 'Sirena', () => [T(620, 1250, 0.7, 0.7, { wave: 'saw', shape: 'flat' }), T(1250, 620, 0.7, 0.7, { wave: 'saw', shape: 'flat', at: 0.7 })]],
+  ['Bahay at kalye', 'Doorbell', () => [T(659, 659, 0.9), T(523, 523, 1.2, 1, { at: 0.42 })]],
+  ['Bahay at kalye', 'Ring ng phone', () => [0, 0.85].flatMap((at) => [T(1320, 1320, 0.6, 0.7, { shape: 'flat', at, trem: [0.95, 22] }), T(1060, 1060, 0.6, 0.5, { shape: 'flat', at, trem: [0.95, 22] })])],
+  ['Bahay at kalye', 'Katok', () => [0, 0.2, 0.4].flatMap((at) => [T(210, 130, 0.09, 1, { at }), N(900, 500, 0.05, 0.6, { at })])],
+  ['Bahay at kalye', 'Basag na salamin', (r) => [N(5200, 3200, 0.22, 1), ...many(r, 22, 0.75, (at) => T(2300 + r() * 4200, 2200 + r() * 3800, 0.12, 0.25 + r() * 0.4, { at: 0.03 + at }))]],
+  ['Bahay at kalye', 'Zipper', (r) => many(r, 46, 0.55, (at, i) => N(1600 + i * 60, 1600 + i * 60, 0.012, 0.8, { at }))],
+  ['Bahay at kalye', 'Prito', (r) => [N(5200, 4800, 1.8, 0.5, { shape: 'flat' }), ...many(r, 60, 1.7, (at) => N(3000 + r() * 4000, 2600, 0.012, 0.6 + r() * 0.7, { at }))]],
 ];
 
 export const SOUNDS = KINDS.flatMap(([group, name], k) => Array.from({ length: 10 }, (_, v) => ({ id: `${k}-${v}`, group, name: `${name} ${v + 1}` })));
@@ -88,6 +157,9 @@ export function synth(id) {
     let phase = 0;
     let low = 0;
     let band = 0;
+    const mouth = l.form && [0, 1, 2].map(() => ({ a: 0, b: 0, g: 0, y1: 0, y2: 0 }));
+    let jitter = 0;
+    const small = 1 + (v - 4.5) * 0.022; // a higher voice has a smaller mouth
     for (let i = 0; i < d * RATE; i++) {
       const s = i / RATE;
       const x = s / d;
@@ -99,12 +171,24 @@ export function synth(id) {
         low += g * band;
         band += g * (r() * 2 - 1 - low - 0.7 * band);
         y = band;
+      } else if (mouth) {
+        if (i % 48 === 0) { // the resonances glide from vowel to vowel
+          const p = x * (l.form.length - 1); const n = Math.min(l.form.length - 1, Math.floor(p)); const [m0, m1] = [l.form[n], l.form[Math.min(l.form.length - 1, n + 1)]];
+          jitter = l.rough ? (r() - 0.5) * l.rough * 0.16 : 0;
+          mouth.forEach((m, q) => { const hz = (m0[q] + (m1[q] - m0[q]) * (p - n)) * small; const wide = [80, 110, 170][q]; const e = Math.exp((-Math.PI * wide) / RATE); Object.assign(m, { a: 2 * e * Math.cos((2 * Math.PI * hz) / RATE), b: -e * e, g: (1 - e) * [1, 0.75, 0.45][q] }); });
+        }
+        phase = (phase + (f * (1 + jitter)) / RATE) % 1;
+        const buzz = (phase < 0.55 ? Math.sin((Math.PI * phase) / 0.55) ** 2 : 0) - 0.27 + (r() - 0.5) * (0.05 + (l.rough || 0) * 0.35);
+        y = 0;
+        for (const m of mouth) { const next = buzz * m.g + m.a * m.y1 + m.b * m.y2; m.y2 = m.y1; m.y1 = next; y += next; }
+        y *= 9;
       } else {
         phase = (phase + f / RATE) % 1;
         if (l.wave === 'sine') y = Math.sin(2 * Math.PI * phase);
         else if (l.wave === 'square') y = phase < 0.5 ? 0.6 : -0.6;
         else y = 1.4 * phase - 0.7;
       }
+      if (l.trem) y *= 1 - l.trem[0] * (0.5 + 0.5 * Math.sin(2 * Math.PI * l.trem[1] * s));
       out[from + i] += y * l.gain * level(l.shape, x, s, d);
     }
   }

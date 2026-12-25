@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="nodes.css">
+  <link rel="stylesheet" href="nodes-hud.css">
 </head>
 <body class="nodes">
   <header>
@@ -38,6 +39,7 @@
   </header>
   <main>
     <div class="nodebar">
+      <button id="wish" type="button">Utusan ang AI</button>
       <button id="add" type="button">Magdagdag</button>
       <button id="auto" type="button">Automation</button>
       <label><span>Mga ayos</span> <select id="example"><option value="">Pumili ng ayos</option></select></label>
@@ -96,6 +98,16 @@
         <progress id="cloudPart" max="1" value="0" hidden></progress>
         <p id="cloudNote" role="status"></p>
         <div class="actions"><button id="cloudSend" class="primary" type="button">Ipadala</button><a id="cloudOpen" class="button primary" href="box.html" hidden>Tingnan sa 24/7</a><button id="cloudClose">Isara</button></div>
+      </form>
+    </dialog>
+    <dialog id="wishDialog" aria-labelledby="wishTitle">
+      <form id="wishForm">
+        <h2 id="wishTitle">Anong video ang gusto mo?</h2>
+        <label>Isulat sa isang pangungusap. Gagawin nito ang lahat ng node <textarea id="wishText" rows="3" maxlength="400" placeholder="Hal. 60 segundong komiks tungkol sa pag-iipon, boses lalaki, nakakatawang tunog"></textarea></label>
+        <div id="wishIdeas" class="ideas"><button type="button">60 segundong 3D piksel tungkol sa magsasakang nag-alaga ng pato, may twist, nakakatawang tunog</button><button type="button">I-edit ang video ko: alisin ang patlang, captions, meme na sound effects, 3D na pamagat</button><button type="button">30 segundo tungkol sa murang ulam, boses babae, i-post sa Facebook at TikTok</button></div>
+        <p id="wishSay" role="status"></p>
+        <ol id="wishParts" aria-label="Mga node na gagawin"></ol>
+        <div class="actions"><button id="wishGo" class="primary" type="submit" disabled>Gawin ang mga node</button><button id="wishClose" type="button">Isara</button></div>
       </form>
     </dialog>
     <dialog id="addDialog" aria-labelledby="addTitle">

@@ -4,10 +4,11 @@ import { addPack, ancestors, arrange, CHECK, childrenOf, connect, EXAMPLES, film
 import { flowProblem, loadFlows, parseFlow } from './flow.js';
 import { nameOfStep, runFlow } from './flow-run.js';
 import { wireAll, wireIn } from './guide.js';
+import { putSounds } from './funny.js';
+import { createHud, robotOf, robotOn, voiceList } from './nodes-hud.js';
 import './crew.js';
 import { icon } from './icons.js';
 import { secondsFor } from './generator.js';
-import { robot } from './crew.js';
 import { bareOf } from './kit-panel.js';
 import { loadArt } from './art.js';
 import { totalOf } from './timeline.js';
@@ -77,10 +78,12 @@ const newId = () => { let i = 1; while (nodeOf(graph, `n${i}`)) i++; return `n${
 /* ---------- looking around ---------- */
 
 const eye = { x: 0, y: 0, scale: 1 };
+let hud = null;
 function look() {
   $('world').style.transform = `translate(${eye.x}px,${eye.y}px) scale(${eye.scale})`;
   $('space').style.backgroundPosition = `${eye.x}px ${eye.y}px`;
   $('space').style.backgroundSize = `${26 * eye.scale}px ${26 * eye.scale}px`;
+  hud?.looked();
 }
 function zoom(factor, cx = $('space').clientWidth / 2, cy = $('space').clientHeight / 2) {
   const scale = Math.min(1.6, Math.max(0.25, eye.scale * factor));
@@ -100,7 +103,7 @@ function fit(smallest = 0.25) {
   const scale = Math.min(1, Math.max(smallest, Math.min((bw - 64) / w, (bh - 100) / h)));
   eye.scale = scale;
   eye.x = w * scale <= bw - 64 ? (bw - w * scale) / 2 - left * scale : 32 - left * scale;
-  eye.y = h * scale <= bh - 100 ? (bh - 40 - h * scale) / 2 - top * scale : 40 - top * scale;
+  eye.y = h * scale <= bh - 100 ? (bh - 40 - h * scale) / 2 - top * scale : 76 - top * scale; // under the line about the board
   look();
 }
 function goTo(id) {
@@ -287,7 +290,7 @@ function outcome(node) {
     });
     out.push(change);
   }
-  if (['voice', 'myvoice', 'tts', 'speech'].includes(node.type) && r.scenes) out.push(...r.scenes.filter((s) => s.audio).map((s) => Object.assign(make('audio'), { src: linkOf(s.audio), controls: true, preload: 'metadata', title: s.say })));
+  if (['voice', 'myvoice', 'tts', 'speech'].includes(node.type) && r.scenes) out.push(voiceList(r.scenes));
   if ((r.scenes || r.clips || r.ideas || node.type === 'research') && !stop) {
     const again = Object.assign(make('button', ['voice', 'myvoice', 'tts'].includes(node.type) ? 'Ulitin ang mga boses' : r.ideas ? 'Maghanap ng bago' : 'Gumawa ng bago'), { type: 'button' });
     again.addEventListener('click', () => { delete results[node.id]; states.delete(node.id); saveResults(); render(); status('Gagawa ng bago sa susunod na pagsimula.'); });
@@ -346,7 +349,7 @@ const GOODS = { idea: 'Ideya', scenes: 'Mga eksena', clips: 'Mga clip', edit: 'V
 // The bot of a node, with the sign of the work on it.
 function faceOf(type) {
   const face = make('span', '', 'face');
-  face.innerHTML = robot(BOT_OF[type]);
+  face.append(robotOn(type)); face.style.setProperty('--tone', `var(--bot-${robotOf(type)})`);
   const badge = make('i', '', 'glyph');
   badge.append(icon(type));
   face.append(badge);
@@ -489,11 +492,12 @@ function render() {
   settle();
   drawWires();
   $('run').textContent = stop ? 'Itigil' : 'Simulan';
-  for (const id of ['add', 'tidy', 'example', 'whole']) $(id).disabled = Boolean(stop);
+  for (const id of ['add', 'tidy', 'example', 'whole', 'wish']) $(id).disabled = Boolean(stop);
   $('auto').hidden = $('cloud').hidden = $('goOffice').hidden = Boolean(stop);
   $('mini').hidden = !stop;
   $('fold').textContent = graph.nodes.every((x) => x.small) ? 'Ibuka lahat' : 'Liitan lahat';
   $('undo').disabled = Boolean(stop) || !past.length;
+  hud?.drawn();
 }
 const wires = $('wires');
 function changed() { held = ''; $('hint').hidden = true; saveGraph(); render(); }
@@ -1309,6 +1313,12 @@ function tellDesk(bot, id, say) {
 const wordsOf = (bench) => bench.ed.captions.map((c) => `${c[0].start.toFixed(1)} ${c.map((w) => w.word).join(' ')}`).join('\n').slice(0, 7000);
 // B-roll and sounds: the same work as at their desks in the office. Without them there is still a good video, so the run goes on.
 async function deskWork(node, bench, signal) {
+  if (node.type === 'sfx' && node.values.mood) { // read from the words and the cuts, without AI
+    const { ed } = bench;
+    const made = putSounds(ed, node.values);
+    await bench.saved();
+    return mark(node.id, made.length ? 'done' : 'skip', made.length ? `Naglagay ng ${made.length} tunog: ${[...new Set(made.map((m) => m.kind))].slice(0, 4).join(', ')}` : 'Walang lugar na nakita. Maglagay ng Captions bago nito');
+  }
   const wait = (ms) => { const end = Date.now() + ms; return bench.until(() => Date.now() > end); };
   const ask = {
     shots: (video) => askBot({ bot: 'broll', video }, signal),
@@ -1988,6 +1998,19 @@ let saved = null;
 try { saved = readGraph(JSON.parse(localStorage.getItem(KEY))); } catch { /* nothing usable saved */ }
 results = await store.read('nodes').catch(() => null) || {};
 graph = saved || mine(EXAMPLES.auto[1]());
+hud = createHud({
+  graph: () => graph, eye, cardOf, states, running: () => Boolean(stop), go: goTo, free, repair: () => { // only what is there already
+    if (!free()) return; remember(); const wired = wireAll(graph).length; if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; }
+    states.clear(); held = ''; tidy(); status(`${wired} node ang ikinabit ko. Puwede itong i-undo.`);
+  },
+  moveTo: (x, y) => { eye.x = $('space').clientWidth / 2 - x * eye.scale; eye.y = $('space').clientHeight / 2 - y * eye.scale; look(); },
+  start: (next, made) => {
+    if (Object.values(results).some((r) => r.video) && !confirm('Papalitan nito ang mga node at ang mga natapos na video rito. Ituloy?')) return;
+    remember(); startOver(next);
+    status(made.own ? 'Handa na ang mga node. Piliin ang video mo sa node na Video ko, tapos pindutin ang Simulan.' : made.topic || next.nodes[0].type === 'trend' ? 'Handa na ang mga node. Pindutin ang Simulan.' : 'Handa na ang mga node. Isulat ang paksa sa node na Ideya.');
+  },
+});
+$('wishClose').addEventListener('click', () => $('wishDialog').close());
 await document.fonts.ready;
 if (!saved || saved.wide !== isWide()) tidy();
 else { render(); fit(graph.wide ? 0.6 : 0.8); }

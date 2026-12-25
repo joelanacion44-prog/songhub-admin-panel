@@ -15,6 +15,7 @@ import { LOOKS_MORE } from './looks.js';
 import { lookOf, meanLook } from './mimic.js';
 import { MOVES_MORE } from './moves.js';
 import { MOOD_NAMES } from './music.js';
+import { putSounds, SOUND_MOODS } from './funny.js';
 import { soundOf } from './plan.js';
 import { designs, palettes, styleOf } from './styles.js';
 import { POWERS, steadyClips, steadySay } from './steady.js';
@@ -219,6 +220,7 @@ export const KIT = [
       ed.hear(sound.key).catch(() => {});
       return `Tunog: ${name}`;
     } },
+    { id: 'funny', name: 'Kusang sound effects', bot: 'sfx', lane: 'sounds', options: SOUND_MOODS, run: ({ ed }, mood) => { const made = putSounds(ed, { mood }); if (!made.length) stop('Walang nakitang lugar para sa tunog. Mas marami itong makikita kapag may captions o hiwa ang video.'); return { text: `Naglagay ng ${made.length} sound effect`, play: Math.max(0, made[0].start - 0.5) }; } },
     press('clean', 'Linisin ang boses', 'cleanSound', { bot: 'sfx', lane: 'sounds' }),
     press('bleep', 'Takpan ang mura', 'bleep', { bot: 'sfx', lane: 'sounds' }),
   ] },

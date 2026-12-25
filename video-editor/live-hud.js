@@ -26,7 +26,7 @@ export const ORDERS = {
   camera: ['Dahan-dahang lumapit dito', 'Dahan-dahang lumayo dito', 'Patatagin ang video'],
   back: ['Palabuin ang likod ng tao'],
   colour: ['Pagandahin ang kulay ng buong video', 'Gawing mas maliwanag ang video', 'Gawing itim at puti ang video'],
-  sfx: ['Linisin ang boses', 'Lakasan ang boses', 'Alisin ang mga sound effect'],
+  sfx: ['Lagyan ng nakakatawang sound effects', 'Linisin ang boses', 'Lakasan ang boses', 'Alisin ang mga sound effect'],
   music: ['Lagyan ng masayang musika', 'Lagyan ng suspense na musika', 'Hinaan ang musika'],
 };
 // crew: [{ id, name, about }]; run(text): gives the order; busy(): whether something runs.

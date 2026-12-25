@@ -1,4 +1,5 @@
 // What a node graph is and which wires make sense. No page and no network, so it can be tested on its own.
+import { HOW_MANY, SOUND_MOODS } from './funny.js';
 import { EXAMPLE, HARD, SPEED } from './delivery.js';
 import { COLOUR_NAMES, DEPTH_MOVES, names, SCENE_STYLES, SOUND_LOOKS, STRENGTH, TIME_EFFECTS, TITLE_LOOKS, TITLE_MOVES, WAYS } from './tech-names.js';
 import { EDIT_NAMES } from './edits.js';
@@ -48,7 +49,7 @@ export const TYPES = {
   translate: { name: 'Salin', about: 'Isinasalin ang captions', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['to', 'Isalin sa', LANGUAGES, 'en'], ['how', 'Paano?', [['only', 'Palitan ang captions'], ['both', 'Dalawang wika nang sabay']], 'only']] },
   effects: { name: 'Effects', about: 'Galaw, transition, tunog at design ng captions', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['look', 'Istilo', [['', 'Pipiliin ng AI'], ['masigla', 'Masigla'], ['malinis', 'Malinis'], ['kuwento', 'Pangkuwento']], '']] },
   broll: { name: 'B-roll', about: 'Naglalagay ng dagdag na larawan sa sinasabi', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [] },
-  sfx: { name: 'Sound effects', about: 'Naglalagay ng tunog sa mga cut at linya', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [] },
+  sfx: { name: 'Sound effects', about: 'Tunog na bagay sa sinasabi, sa hiwa at sa tahimik na sandali. Mas marami ang makikita kapag may Captions bago ito', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['mood', 'Dating', [['', 'Sa hiwa at linya lang'], ...SOUND_MOODS.slice(0, 4)], ''], ['much', 'Gaano karami', HOW_MANY, '1']] },
   music: { name: 'Musika', about: 'Background music', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['track', 'Tugtog', [['ai', 'Bagay sa kuwento'], ['masaya', 'Masaya'], ['chill', 'Chill'], ['suspense', 'Suspense'], ['malungkot', 'Malungkot'], ['epic', 'Epic'], ['hiphop', 'Hip-hop'], ['sayaw', 'Sayaw'], ['relax', 'Relax'], ['nakakatawa', 'Nakakatawa'], ['kuwento', 'Kuwento']], 'ai']] },
   shape: { name: 'Hugis', about: 'Sukat ng video para sa bawat app', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', fields: [['shape', 'Hugis', SHAPES, '9:16'], ['follow', 'Kapag napuputol ang gilid', [['1', 'Sundan ang tao'], ['', 'Gitna lang']], '1']] },
   short: { name: 'Short clip', about: 'Pinipili ng AI ang magandang bahagi ng mahabang video', group: 'Edit', takes: ['clips', 'edit'], out: 'edit', words: true, fields: [['seconds', 'Haba', [['15', '15 segundo'], ['30', '30 segundo'], ['60', '60 segundo']], '30'], ['rank', 'Alin?', [['1', 'Pinakamaganda'], ['2', 'Pangalawa'], ['3', 'Pangatlo']], '1']] },
@@ -288,6 +289,7 @@ export function addPack(graph, id, from = '') {
 const STORY = [['idea'], ['script', { seconds: '45', way: 'twist' }], ['voice', { who: 'puck' }], ['speech', { speed: '110', hard: '35' }], ['toon', { style: 'cine' }], ['styleedit', { style: 'jarvis' }], ['cta'], ['thumb'], ['post'], ['export']];
 const LINE = [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [7, 9], [7, 10]];
 export const EXAMPLES = {
+  katatawanan: ['Katatawanan: kusang sound effects sa video ko', () => chain([['files'], ['cut'], ['captions'], ['sfx', { mood: 'nakakatawa' }], ['music', { track: 'nakakatawa' }], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
   hightech: ['High tech: 3D B-roll at 3D na pamagat sa video ko', () => chain([['files'], ['captions'], ['broll3d'], ['music'], ['title3d'], ['soundfx'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [6, 8], [6, 9]])],
   aksiyon: ['Aksiyon: slow motion, bakas ng galaw at musika', () => chain([['files'], ['slowmo'], ['timefx', { which: 'last' }], ['music'], ['title3d', { text: 'Panoorin mo ito', look: 'pula', move: 'bagsak' }], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6]])],
   litrato: ['Mga litrato ko, gawing 3D na video', () => chain([['files'], ['depth3d'], ['music'], ['title3d', { text: 'Mga alaala' }], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5]])],
