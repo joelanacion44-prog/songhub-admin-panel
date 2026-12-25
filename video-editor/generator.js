@@ -33,7 +33,7 @@ const LONG = 3; // so many refusals in a row, and the scenes are drawn on this d
 const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-export const secondsFor = (scene, most = 12) => Math.min(most, Math.max(4, Math.ceil(scene.voiceSeconds ? scene.voiceSeconds + 0.3 : scene.say.split(/\s+/).filter(Boolean).length / 2.3 + 0.6)));
+export const secondsFor = (scene, most = 12) => Math.min(most, Math.max(4, Math.ceil(scene.voiceSeconds ? scene.voiceSeconds + 0.3 + (scene.rest || 0) : (scene.rest || 0) + scene.say.split(/\s+/).filter(Boolean).length / 2.3 + 0.6)));
 export const orderOf = (scene) => `${scene.picture} ${scene.motion}`.trim();
 // Without the AI writer: the same idea from different angles.
 const ANGLES = ['Wide establishing shot, slow push in.', 'Medium shot, gentle camera movement to the side.', 'Close-up on the important detail, shallow depth of field.', 'Low angle shot, slow orbit.', 'Over the shoulder view, handheld feel.', 'Wide closing shot, camera slowly pulls back.'];

@@ -3,6 +3,7 @@ import { freePicture, hasCloudflare } from './_cloudflare.js';
 import { falKey, falPicture } from './_fal.js';
 import { connect, explain } from './_gateway.js';
 import { denied, fail } from './_shared.js';
+import { giveFilm, searchFilms } from './_film.js';
 import { DRAMAS } from '../content.js';
 
 const STYLES = {
@@ -19,7 +20,10 @@ export async function POST(request) {
   const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
 
-  const { prompt, style, shape, free: only } = await request.json().catch(() => ({})) ?? {};
+  const given = await request.json().catch(() => ({})) ?? {};
+  if (given.film === 'search') return searchFilms(request, given);
+  if (given.film === 'get') return giveFilm(given);
+  const { prompt, style, shape, free: only } = given;
   if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 800 || !Object.hasOwn(STYLES, style) || !['9:16', '16:9', '1:1'].includes(shape)) {
     return fail(400, 'Ilarawan muna ang larawan.');
   }

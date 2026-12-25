@@ -10,7 +10,7 @@ const LOOK_AGAIN = 8000; // ms between questions about a video that is being mad
 const wordsOf = (text) => text.trim().split(/\s+/).filter(Boolean);
 
 // How long a scene is shown: as long as its voice, or as long as reading it takes.
-export const secondsOf = (scene) => (scene.voiceSeconds
+export const secondsOf = (scene) => (scene.rest || 0) + (scene.voiceSeconds // rest: a moment without words after it, so that the video gets the length that was chosen
   ? scene.voiceSeconds + 0.3
   : Math.max(2.5, wordsOf(scene.say).length / 2.3 + 0.4));
 export const videoSeconds = (scene) => Math.min(10, Math.max(3, Math.ceil(secondsOf(scene))));

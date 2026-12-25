@@ -14,6 +14,7 @@ import { bareOf } from './kit-panel.js';
 import { loadArt } from './art.js';
 import { totalOf } from './timeline.js';
 import { CUSTOM, customStyle, EDITS, loadCustom, saveCustom } from './edits.js';
+import { dropPexelsKey, filmsFor, pexelsKey, pexelsReady } from './people-film.js';
 import { giveVoices, guessPerson, NARRATOR, readChosen, splitQuotes } from './speakers.js';
 import { orderFor, TTS_CHOICES } from './tts-voices.js';
 import { bufferOf, speakTagalog } from './gemini.js';
@@ -395,6 +396,16 @@ function castField(node) {
   }
   return box;
 }
+// Real people: where the films come from, and who made them.
+function peoplePart(node) {
+  const out = [make('p', 'Libreng video ng totoong tao mula sa Pexels, hinanap ayon sa bawat eksena. Mga artista at modelo sila, hindi ang mismong tauhan, kaya puwedeng mag-iba ang mukha sa bawat eksena.')];
+  const row = make('div', '', 'actions'); const key = Object.assign(make('button', pexelsKey() ? 'Alisin ang Pexels key' : 'Ilagay ang libreng Pexels key'), { type: 'button', disabled: Boolean(stop) });
+  key.addEventListener('click', async () => { if (pexelsKey()) { if (confirm('Alisin ang Pexels key sa device na ito?')) dropPexelsKey(); } else if (await pexelsReady()) status('Handa na ang Pexels. Pindutin ang Simulan.'); render(); });
+  row.append(key); out.push(row);
+  const by = [...new Map((results[node.id]?.by || []).map((b) => [b.name, b])).values()];
+  if (by.length) { const p = make('p', 'Mga video mula sa '); p.append(Object.assign(make('a', 'Pexels'), { href: 'https://www.pexels.com', target: '_blank', rel: 'noopener' }), ', kuha nina '); by.forEach((b, i) => p.append(i ? ', ' : '', Object.assign(make('a', b.name || 'Pexels'), { href: b.page, target: '_blank', rel: 'noopener' }))); out.push(p); }
+  return out;
+}
 // A drama style on the pictures and on the edit go together.
 function samePair(node) {
   const style = node.values.style; const other = node.type === 'toon' ? 'styleedit' : 'toon';
@@ -498,19 +509,21 @@ function cardFor(node) {
   if (['idea', 'prompt'].includes(node.type)) late.push(ideaFiles(node));
   if (node.type === 'prompt') late.unshift(...promptPart(node));
   if (node.type === 'script' && isLong(node)) late.push(make('p', longWords(node), 'long-note'));
-  if (node.type === 'toon' && Object.hasOwn(DRAMAS, node.values.style)) late.push(make('p', 'Libreng AI larawan ang gamit nito, at may hangganan bawat araw. Kapag naubos, iguguhit ang natitirang eksena.'));
+  if (node.type === 'toon' && node.values.show === 'tao') late.push(...peoplePart(node));
+  else if (node.type === 'toon' && (node.values.show === 'ai' || Object.hasOwn(DRAMAS, node.values.style))) late.push(make('p', 'Libreng AI larawan ang gamit nito, at may hangganan bawat araw. Kapag naubos, iguguhit ang natitirang eksena.'));
   if (node.type === 'myvoice') inside.append(voicePart({ how: node.values.how, tagalog: isTagalog(node), busy: Boolean(stop), ready: passwordReady, again: () => { if (stop) return; if (loadVoice() && states.get(node.id)?.kind === 'bad') states.delete(node.id); render(); } }));
   if (node.type === 'live' && watching) {
     const watch = Object.assign(make('button', 'Panoorin sila', 'primary'), { type: 'button' });
     watch.addEventListener('click', () => watchLive(true));
     inside.append(watch);
   }
-  if (node.type === 'toon') inside.append(sample(node));
+  if (node.type === 'toon' && !node.values.show) inside.append(sample(node));
   const poster = type.posts && ancestors(graph, node.id).some((n) => n.type === 'posting');
   if (poster) inside.append(make('p', 'Ang Posting bot ang magsasabi kung kailan.'));
   for (const [name, label, kind] of type.fields) {
     if (poster && name === 'when') continue;
     if (node.type === 'styleedit' && node.values.style !== 'custom' && CUSTOM.some(([n]) => n === name)) continue;
+    if (node.type === 'toon' && node.values.show && (name === 'style' ? !Object.hasOwn(DRAMAS, node.values.style) : false)) continue;
     if (kind === 'cast') { inside.append(castField(node)); continue; }
     if (['idea', 'prompt'].includes(node.type) && name === 'use' && !files.get(node.id)?.length) continue;
     if (kind === 'image') { inside.append(logoField(node, name, label)); continue; }
@@ -522,7 +535,7 @@ function cardFor(node) {
     field.dataset.field = name;
     field.addEventListener('focus', () => { field.before_ = JSON.stringify(graph); });
     field.addEventListener('input', () => { node.values[name] = field.value; if (node.type === 'styleedit') ownStyle(node, name); saveGraph(); });
-    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } if (node.type === 'toon') inside.querySelector('.sample').replaceWith(sample(node)); if (node.type === 'myvoice' || (['styleedit', 'toon'].includes(node.type) && name === 'style')) { samePair(node); render(); } if (node.type === 'script' && name === 'seconds') render(); });
+    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } if (node.type === 'toon') inside.querySelector('.sample')?.replaceWith(sample(node)); if (node.type === 'myvoice' || (['styleedit', 'toon'].includes(node.type) && ['style', 'show'].includes(name))) { samePair(node); render(); } if (node.type === 'script' && name === 'seconds') render(); });
     const box = make('label', label);
     if (kind.max) {
       const now = make('output', `${field.value}${kind.unit}`);
@@ -1075,7 +1088,21 @@ const old = (node, part) => (results[node.id]?.[part] && results[node.id].sign =
 // What is behind a script: the words of the user, or the idea that was chosen from the trends.
 const topicOf = (node) => (['trend', 'research', 'prompt'].includes(node.type) ? results[node.id]?.topic || '' : node.values.topic.trim());
 const dramaOf = (node) => { const style = graph.nodes.find((n) => n.type === 'toon' && Object.hasOwn(DRAMAS, n.values.style) && ancestors(graph, n.id).includes(node))?.values.style; return style || ''; };
-const scriptSign = (node) => signOf(graph, node) + dramaOf(node) + (mediaOf(node).list.length ? `media ${keyOf(mediaOf(node).list)}` : '') + ancestors(graph, node.id).filter((n) => ['trend', 'research', 'prompt'].includes(n.type)).map(topicOf).join('|') + (talks(node) ? 'talk' : '');
+const scriptSign = (node) => signOf(graph, node) + dramaOf(node) + (mediaOf(node).list.length ? `media ${keyOf(mediaOf(node).list)}` : '') + ancestors(graph, node.id).filter((n) => ['trend', 'research', 'prompt'].includes(n.type)).map(topicOf).join('|') + (talks(node) ? 'talk' : '') + (wantsPeople(node) ? 'tao' : '');
+const wantsPeople = (node) => graph.nodes.some((n) => n.type === 'toon' && n.values.show === 'tao' && ancestors(graph, n.id).includes(node)); // then the writer says what to look for
+// Words for each second at the speed of the narrator; without a voice it is read by the eye.
+const rateOf = (node) => { const speech = graph.nodes.find((n) => n.type === 'speech' && ancestors(graph, n.id).includes(node)); return 2.55 * (speech ? Number(speech.values.speed) / 100 : 1); };
+const countWords = (scenes) => scenes.reduce((n, s) => n + s.say.split(/\s+/).filter(Boolean).length, 0);
+const guessSeconds = (node, scenes) => Math.round(countWords(scenes) / rateOf(node) + scenes.length * 0.5);
+// Asks for longer lines when there are too few words for the length that was chosen.
+async function fillUp(node, scenes, seconds, signal) {
+  const need = (seconds - scenes.length * 0.5) * rateOf(node); if (countWords(scenes) >= need * 0.88) return scenes;
+  showWork(node.id, 'Maikli pa ang script. Pinahahaba…');
+  try {
+    const { lines } = await patient(node, signal, () => askStory({ longer: scenes.map((s) => s.say), words: need / scenes.length, to: node.values.to }, signal));
+    return scenes.map((s, i) => (lines[i].split(/\s+/).length > s.say.split(/\s+/).length ? { ...s, say: lines[i] } : s));
+  } catch (error) { if (signal.aborted) throw error; console.warn(error); return scenes; }
+}
 // Whether characters have voices of their own further on: then the script lets them speak.
 const talks = (node) => graph.nodes.some((n) => n.type === 'cast' && ancestors(graph, n.id).includes(node));
 // Angles and hooks for the idea. The first part that fits goes along to the script, the rest can be read in the node.
@@ -1121,23 +1148,25 @@ async function writeScript(node, signal) {
     } catch (error) { if (signal.aborted) throw error; console.warn(error); } // the script is good without it
     showWork(node.id, 'Isinusulat ang mga eksena…');
   }
-  const order = { topic, to: node.values.to, way: node.values.way || '', content: node.values.content || ancestors(graph, node.id).find((n) => n.type === 'prompt')?.values.content || '', drama: dramaOf(node) || ancestors(graph, node.id).find((n) => n.type === 'prompt')?.values.drama || '', ...(talks(node) && { talk: true }) };
+  const order = { topic, to: node.values.to, way: node.values.way || '', content: node.values.content || ancestors(graph, node.id).find((n) => n.type === 'prompt')?.values.content || '', drama: dramaOf(node) || ancestors(graph, node.id).find((n) => n.type === 'prompt')?.values.drama || '', ...(talks(node) && { talk: true }), ...(wantsPeople(node) && { real: true }) };
   if (isLong(node)) return writeLong(node, order, signal);
-  const { scenes } = await patient(node, signal, () => askStory({ ...order, seconds: Number(node.values.seconds) }, signal));
-  return keep(node.id, { sign: scriptSign(node), scenes, note: `${scenes.length} eksena` });
+  const seconds = Number(node.values.seconds); const count = Math.round(seconds / 6);
+  const { scenes: first } = await patient(node, signal, () => askStory({ ...order, seconds, words: ((seconds - count * 0.5) * rateOf(node)) / count }, signal));
+  const scenes = await fillUp(node, first, seconds, signal);
+  return keep(node.id, { sign: scriptSign(node), scenes, note: `${scenes.length} eksena, ${countWords(scenes)} salita, mga ${guessSeconds(node, scenes)} segundo` });
 }
 // A long script: first the plan, then one part after another. What is written stays when the free AI has to rest.
 async function writeLong(node, order, signal) {
   const of = Math.ceil(Number(node.values.seconds) / 180); const sign = scriptSign(node);
   const draft = results[node.id]?.draft?.sign === sign ? results[node.id].draft : { sign, plan: null, scenes: [] };
-  const speech = graph.nodes.find((n) => n.type === 'speech' && ancestors(graph, n.id).includes(node)); // a faster narrator needs more words
-  const words = Math.round(34 * (speech ? Number(speech.values.speed) / 100 : 1)); const save = async () => { results[node.id] = { draft }; await saveResults(); };
+  const words = Math.round(14.5 * rateOf(node)); // a faster narrator needs more words
+  const save = async () => { results[node.id] = { draft }; await saveResults(); };
   if (of > 1 && !draft.plan) { showWork(node.id, `Pinaplano ang ${of} bahagi…`); draft.plan = await patient(node, signal, () => askStory({ ...order, parts: of }, signal), undefined, 5); await save(); }
   while (draft.scenes.length < of) {
     const n = draft.scenes.length; showWork(node.id, `Isinusulat ang bahagi ${n + 1} ng ${of}…`, null, (n + 0.3) / of);
     const part = of > 1 ? { n: n + 1, of, now: draft.plan.parts[n], next: draft.plan.parts[n + 1] || '', people: draft.plan.people, before: draft.scenes.at(-1)?.slice(-2).map((s) => s.say).join(' ') || '' } : null;
     const { scenes } = await patient(node, signal, () => askStory({ ...order, seconds: 180, words, part }, signal), undefined, 5);
-    draft.scenes.push(scenes.slice(0, PART)); await save();
+    draft.scenes.push(await fillUp(node, scenes.slice(0, PART), 180, signal)); await save();
   }
   const scenes = draft.scenes.flat();
   return keep(node.id, { sign, scenes, cuts: draft.scenes.map((l) => l.length), note: `${scenes.length} eksena sa ${of} bahagi` });
@@ -1369,8 +1398,8 @@ async function moveScenes(node, every, sign, signal, mine) { // mine: films from
   return keep(node.id, { sign, clips, stills, note: `${paid} clip mula sa ${names.length} larawan${lack ? `, mga ${dollars(lack)}` : ''}` });
 }
 // The pictures of a drama: free ones only. What could not be made is drawn.
-async function dramaScenes(node, scenes, mine, signal) {
-  const { style, shape } = node.values; const before = results[node.id]?.stills || {}; const stills = {}; const out = []; let why = '';
+async function dramaScenes(node, scenes, mine, signal, style) {
+  const { shape } = node.values; const before = results[node.id]?.stills || {}; const stills = {}; const out = []; let why = '';
   const step = piece ? 2 : 1; const nameOf = (i) => `${style} ${shape} ${scenes[Math.floor(i / step) * step].picture}`; // in a long video two scenes share one picture, seen from another side
   for (const [i] of scenes.entries()) {
     if (mine[i]) continue;
@@ -1386,9 +1415,15 @@ async function dramaScenes(node, scenes, mine, signal) {
   return { out, stills, why };
 }
 async function drawScenes(node, signal) {
-  const { scenes } = results[parentOf(graph, node.id).id];
+  const given = results[parentOf(graph, node.id).id].scenes;
+  // What the narrator leaves over is shared out as short rests, so that a minute is a minute.
+  const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;
+  const spoken = given.reduce((n, s) => n + secondsOf(s), 0); const rest = want > spoken * 1.02 ? Math.round(Math.min(1.6, (want - spoken) / given.length) * 100) / 100 : 0;
+  const scenes = rest ? given.map((s) => ({ ...s, rest })) : given; const total = Math.round(spoken + rest * given.length);
+  const short = want && total < want * 0.85 ? `. Mga ${total} segundo lang, dahil maikli ang script. Pindutin ang Gumawa ng bago sa Script` : `, mga ${total} segundo`;
   // The words too: a new script from the same settings needs new pictures.
   const { list, mix } = mediaOf(node);
+  const { show } = node.values;
   const sign = signOf(graph, node) + JSON.stringify(scenes) + (list.length ? `${mix} ${keyOf(list)}` : ''); // a sound is told apart by its take
   if (results[node.id]?.clips && results[node.id].sign === sign) return mark(node.id, 'done', 'Ginamit ulit ang naunang animation');
   const mine = [];
@@ -1402,10 +1437,30 @@ async function drawScenes(node, signal) {
     if (!mine[i]) throw new Error('Itinigil.');
     for (const k of share) times[k] = (times[k] || 0) + 1;
   }
-  if (node.values.style === 'larawan' && !sessionStorage.getItem('editor-cloud') && shares.some((s) => !s.length)) return moveScenes(node, scenes, sign, signal, mine); // the key is on this device only
+  const by = []; let gone = '';
+  if (show === 'tao') { // real people, one or two films for a scene
+    mark(node.id, 'now', 'Naghahanap ng tunay na tao…');
+    const used = new Set(piece?.n ? results[node.id]?.used || [] : []);
+    for (const [i, scene] of scenes.entries()) {
+      if (mine[i]) continue;
+      showWork(node.id, `Naghahanap ng tunay na tao para sa eksena ${i + 1} ng ${scenes.length}`, null, i / scenes.length);
+      const seconds = secondsFor(scene, 26); let found = { files: [], by: [] };
+      if (!gone) try { found = await filmsFor(scene, { shape: node.values.shape, seconds, who: node.values.who, local: script?.values.to !== 'en', used, signal }); } catch (error) { if (signal.aborted) throw error; if (error.status === 428) throw error; console.warn(error); gone = error.message; }
+      if (!found.files.length) continue;
+      try { mine[i] = await filmFrom(found.files, { shape: node.values.shape, seconds, numbers: found.files.map((_, k) => i + k), again: found.files.map(() => 0) }, (picture, part) => showWork(node.id, `Tunay na tao, eksena ${i + 1} ng ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted); } catch (error) { if (signal.aborted) throw error; console.warn(error); continue; }
+      if (!mine[i]) throw new Error('Itinigil.');
+      by.push(...found.by);
+    }
+    // A scene for which nothing was found shows the one before it again, not a drawing between real people.
+    scenes.forEach((_, i) => { mine[i] ||= mine[i - 1] || mine.find(Boolean); });
+    if (!mine.some(Boolean)) throw new Error(gone || 'Walang nahanap na video ng tunay na tao. Baguhin ang script o ang paksa.');
+    return keep(node.id, { sign, clips: scenes.map((s, i) => ({ ...s, video: mine[i] })), by, used: [...used], note: `${scenes.length} clip, ${by.length} video ng tunay na tao${gone ? `. Inulit ang ilan: ${gone}` : ''}${short}` });
+  }
+  if (!show && node.values.style === 'larawan' && !sessionStorage.getItem('editor-cloud') && shares.some((s) => !s.length)) return moveScenes(node, scenes, sign, signal, mine); // the key is on this device only
   if (shares.some((s) => !s.length)) mark(node.id, 'now', 'Iginuguhit…');
-  const drama = DRAMAS[node.values.style]; const made = drama && shares.some((s) => !s.length) ? await dramaScenes(node, scenes, mine, signal) : null;
-  if (made) made.out.forEach((video, i) => { mine[i] = video; });
+  const look = Object.hasOwn(DRAMAS, node.values.style) ? node.values.style : show === 'ai' ? 'hyper' : ''; const drama = DRAMAS[look]; const made = drama && shares.some((s) => !s.length) ? await dramaScenes(node, scenes, mine, signal, look) : null;
+  if (made && show === 'ai' && !made.out.some(Boolean)) throw new Error(`${made.why || 'Walang nagawang AI larawan.'} Piliin muna ang "Tunay na tao (totoong video)" sa Animation.`); // drawings are not what was chosen
+  if (made) made.out.forEach((video, i) => { if (video) mine[i] = video; });
   const story = scenes.map((s) => s.picture).join(' ');
   const clips = [];
   for (const [i, scene] of scenes.entries()) {
@@ -1414,7 +1469,7 @@ async function drawScenes(node, signal) {
     clips.push({ ...scene, video });
   }
   const n = made ? made.out.filter(Boolean).length : 0;
-  return keep(node.id, { sign, clips, ...(made && { stills: made.stills }), note: `${clips.length} clip${list.length ? `, kasama ang ${list.length} upload mo` : ''}${made ? `. ${n} ang AI larawan${made.why ? `, iginuhit ang iba: ${made.why}` : ''}` : ''}` });
+  return keep(node.id, { sign, clips, ...(made && { stills: made.stills }), note: `${clips.length} clip${list.length ? `, kasama ang ${list.length} upload mo` : ''}${made ? `. ${n} ang AI larawan${made.why ? `, iginuhit ang iba: ${made.why}` : ''}` : ''}${short}` });
 }
 
 // What the owner wrote for the post, or nothing.
@@ -1633,7 +1688,7 @@ async function styleWork(node, bench, signal) {
   try {
     const did = [];
     const { applyEdit, putCta, putNames, putTitle } = await import('./style-edit.js');
-    if (node.type === 'styleedit') did.push(values.style === 'custom' ? 'Custom' : EDITS[values.style].name, ...await applyEdit(ed, values.style === 'custom' ? customStyle(values) : values.style, { strength: values.strength, drawn: !(mediaOf(node).list.length && !mediaOf(node).mix) && ancestors(graph, node.id).some((n) => n.type === 'toon' && ['komiks', 'bloke', 'piksel'].includes(n.values.style)), tell, signal }));
+    if (node.type === 'styleedit') did.push(values.style === 'custom' ? 'Custom' : EDITS[values.style].name, ...await applyEdit(ed, values.style === 'custom' ? customStyle(values) : values.style, { strength: values.strength, drawn: !ancestors(graph, node.id).some((n) => n.type === 'toon' && n.values.show) && !(mediaOf(node).list.length && !mediaOf(node).mix) && ancestors(graph, node.id).some((n) => n.type === 'toon' && ['komiks', 'bloke', 'piksel'].includes(n.values.style)), tell, signal }));
     if (node.type === 'smart') {
       const drawn = ancestors(graph, node.id).some((n) => n.type === 'toon');
       if (!ed.captions.length && !drawn) { tell('Pinapakinggan muna ang sinasabi'); try { await bench.captions({}); } catch (error) { if (signal.aborted) throw error; console.warn(error); } bench.fresh(); } // the words tell as much as the pictures
@@ -1994,7 +2049,7 @@ function openCloud() {
   if (!free()) return;
   const ready = graph.nodes.filter((n) => isReady(graph, n));
   const exports = ready.filter((n) => n.type === 'export').length;
-  const why = whyNot(ready) || (!exports ? 'Maglagay ng Export para may video na babalik mula sa 24/7.' : exports > 3 ? 'Hanggang 3 Export lang ang kaya ng 24/7 sa isang padala.' : ready.some((n) => n.type === 'script' && Number(n.values.seconds) > 180) ? 'Hanggang 3 minuto lang ang kaya ng 24/7. Para sa mas mahaba, pindutin ang Simulan dito.' : '');
+  const why = whyNot(ready) || (!exports ? 'Maglagay ng Export para may video na babalik mula sa 24/7.' : exports > 3 ? 'Hanggang 3 Export lang ang kaya ng 24/7 sa isang padala.' : ready.some((n) => n.type === 'script' && Number(n.values.seconds) > 180) ? 'Hanggang 3 minuto lang ang kaya ng 24/7. Para sa mas mahaba, pindutin ang Simulan dito.' : ready.some((n) => n.type === 'toon' && n.values.show === 'tao') ? 'Nasa device mo lang ang Pexels key, kaya ang video na may tunay na tao ay sa Simulan ginagawa, hindi sa 24/7.' : '');
   if (why) { status(why, true); return; }
   render();
   const list = cloudFiles();
@@ -2137,6 +2192,7 @@ $('autoForm').addEventListener('submit', (e) => {
   e.preventDefault();
   autoWork($('autoSave'), async () => {
     if (graph.nodes.some((n) => n.type === 'script' && isReady(graph, n) && Number(n.values.seconds) > 180)) throw new Error('Hanggang 3 minuto lang ang video sa automation. Paikliin ang Haba sa Script.');
+    if (graph.nodes.some((n) => n.type === 'toon' && isReady(graph, n) && n.values.show === 'tao')) throw new Error('Nasa device mo lang ang Pexels key, kaya hindi puwede sa automation ang tunay na tao. Piliin ang Iginuhit o AI sa Animation.');
     const first = Number($('autoHour').value);
     const hours = Array.from({ length: Number($('autoTimes').value) }, (_, i) => (first + i * 4) % 24); // four hours apart
     const topics = $('autoTopics').value.split('\n').map((t) => t.trim()).filter(Boolean);
@@ -2213,6 +2269,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   if (own.length && !sure && !sessionStorage.getItem('editor-cloud') && !confirm(`Kusang ipo-post ang video sa ${own.join(', ')} kapag natapos, nang hindi mo muna napapanood. Ituloy?`)) return undefined;
   if (await store.read('project').then((p) => p?.clips?.length, () => 0) && !await makeRoom()) return undefined;
   if (!await passwordReady() || !await voicesReady(ready)) return undefined;
+  if (ready.some((n) => n.type === 'toon' && n.values.show === 'tao') && !await pexelsReady()) return status('Ilagay ang libreng Pexels key para sa tunay na tao, o piliin ang Iginuhit sa Animation.', true);
   const control = new AbortController();
   stop = () => control.abort();
   status('');

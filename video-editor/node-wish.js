@@ -53,7 +53,7 @@ export function graphFrom(wish) {
         if (!asks(/malumanay|mahinahon|kalmado|mabagal/)) add('speech');
       }
     }
-    const style = first(text, SCENES); add('toon', { style, shape: asks(/16:9|pahalang|pahaba/) ? '16:9' : asks(/1:1|parisukat/) ? '1:1' : '9:16' });
+    const real = asks(/tunay na tao|totoong tao|real people|real person|totoong video|stock/); const style = first(text, SCENES); add('toon', { ...(real && { show: 'tao' }), style, shape: asks(/16:9|pahalang|pahaba/) ? '16:9' : asks(/1:1|parisukat/) ? '1:1' : '9:16' });
     if (['piksel', 'bloke', 'komiks', 'kdrama', 'cdrama', 'animal', 'hyper'].includes(style)) add('styleedit', { style });
   }
   if (asks(/slow ?-?mo(?:tion)?|mabagal na galaw/)) add('slowmo'); if (asks(/linaw|\bhd\b|malinaw/)) add('hdclear'); if (asks(/bakas|light ?trail|effect ng oras/)) add('timefx');

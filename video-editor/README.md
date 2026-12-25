@@ -40,6 +40,8 @@ Website para i-edit ang maiikling video:
 - **Long videos** (`long-film.js`): 3 minutes to 1 hour, made in parts of about three minutes that are kept until the film is whole, then joined without encoding again. Not in 24/7 or in an automation.
 - **Automated prompt** (`api/_prompt.js`): a start node where the AI writes the whole order for the script from one word or none. A finished run is followed by a new one; it also starts an automation.
 - **A voice for every character** (`speakers.js`, `makeCast` in `nodes.js`): the script is cut by who speaks, the narrator and each character get a voice of AI Studio, and changing one voice makes only that one again.
+- **Real people** (`people-film.js`, `api/_film.js`): on the node Animation, films of real people from Pexels for every scene, with the free key of the user that stays on the device (or `PEXELS_API_KEY`), or AI pictures that look real. Not in 24/7 or an automation.
+- **The length that was chosen** (`fillUp` in `nodes.js`): the writer is told how many words fill a scene at the speed of the narrator, short scripts are filled up once, and what is left becomes short rests.
 - **Kulay** (`room.js`, `live-room.js`): color wheels, curves, 12 handang kulay, LUT na `.cube`, paggaya ng kulay ng larawan at pagtutugma ng lahat ng clip. Lahat ay nagiging isang 17×17×17 na LUT sa `clip.room`.
 - **Guhit** (`ink.js`, `live-ink.js`): drawing sa video na kusang isinusulat, o sabay sa pagtugtog. Kasama sa mga text, `kind: 'ink'`.
 - **Sound FX** (`sfx.js`, `funny.js`, `live-board.js`): 1,020 tunog na ginagawa sa device (tawa, hayop, meme, kalye at iba pa); kusang inilalagay ayon sa captions, hiwa at tahimik na sandali; at 12 isang-pindot na biro. Walang AI request.
