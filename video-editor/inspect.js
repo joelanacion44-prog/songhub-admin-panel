@@ -284,6 +284,10 @@ export function createInspector({ root, view, tell, swap, beat, track, match, st
           ...partPoints(given, set),
         ], [button('Sundan ang nasa ilalim', () => track('graphics', id))]];
       }
+      if (t.kind === 'ink') return ['Guhit', [
+        range('Laki', Math.round(t.size * 5), [15, 200], percent, (v, last) => set({ size: v / 5 }, last)), range('Kaliwa o kanan', t.x ?? 50, [0, 100], percent, (v, last) => set({ x: v }, last)), range('Taas o baba', t.y, [0, 100], percent, (v, last) => set({ y: v }, last)), range('Ikot', Math.round(t.angle || 0), [-180, 180], (v) => `${v}°`, (v, last) => set({ angle: v }, last)),
+        ...partPoints(given, set), check('Gumagalaw na parang cartoon', t.boil, (v) => set({ boil: v }, true)), check('Nasa likod ng tao (AI)', t.behind, (v) => set({ behind: v }, true)),
+      ], [button('Sundan ang nasa ilalim', () => track('graphics', id))]];
       const words = Object.assign(make('textarea'), { value: t.text, rows: Math.min(4, t.text.split('\n').length + (t.kind ? 0 : 1)), maxLength: 400, id: 'inspectWords' });
       words.addEventListener('input', () => { if (words.value.trim()) set({ text: words.value }, false); });
       words.addEventListener('change', () => { if (words.value.trim()) set({ text: words.value }, true); else words.value = view().ed.texts[i].text; });

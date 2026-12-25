@@ -23,9 +23,14 @@ export function unlock(text) {
 const strong = (etag) => String(etag || '').replace(/^W\//, '');
 // Returns { data, etag, text }; data is null when there is no file, or when it was made with an older password.
 // A storage that cannot be reached throws, so that nobody mistakes it for an empty one.
-export async function load(file) {
+export async function load(file, again = 2) {
   // Not compressed: a compressed answer has another ETag than the file, and then nothing could be saved with it.
-  const found = await get(file, { access: 'private', useCache: false, headers: { 'accept-encoding': 'identity' } });
+  let found;
+  try { found = await get(file, { access: 'private', useCache: false, headers: { 'accept-encoding': 'identity' } }); } catch (error) {
+    if (!again || !/\b(429|503)\b/.test(error.message)) throw error; // too many at once: a moment later it is there
+    await new Promise((done) => { setTimeout(done, 500 * (3 - again) + Math.random() * 300); });
+    return load(file, again - 1);
+  }
   if (!found?.stream) return { data: null, etag: '', text: '' };
   const text = await new Response(found.stream).text();
   let data = null;

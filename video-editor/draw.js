@@ -11,6 +11,8 @@ import { moved } from './glide.js';
 import { carry } from './pin.js';
 import { drawTone, toned } from './tone.js';
 import { drawGraphic, isGraphic } from './graphics.js';
+import { drawInk, isInk } from './ink.js';
+import { drawRoom } from './room.js';
 import { fontOf } from './styles.js';
 import { drawClipLab } from './kit-lab.js';
 import { LOOKS_MORE } from './looks.js';
@@ -253,6 +255,12 @@ export function enterPose(id, since, width, height) {
 export function drawText(ctx, s, given) {
   const t = moved(given, s.time);
   const tilt = ((t.angle || 0) * Math.PI) / 180;
+  if (isInk(t.kind)) {
+    const base = Math.min(ctx.canvas.width, ctx.canvas.height); const [x, y] = [((t.x ?? 50) / 100) * ctx.canvas.width, (t.y / 100) * ctx.canvas.height];
+    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt); ctx.globalAlpha = Math.max(0, Math.min(1, (t.end - s.time) / 0.25)); const [wide, high] = drawInk(ctx, t.ink || [], (base / 100) * (t.size / 20), s.time - t.start, t.boil); ctx.restore();
+    s.spots?.push({ t: given, angle: t.angle || 0, x, y, wide, high });
+    return;
+  }
   if (isGraphic(t.kind)) {
     ctx.save();
     if (tilt) {
@@ -580,6 +588,7 @@ function hide(ctx, m, s) { for (const [, t] of coversOf(ctx, m, s)) if (!['light
 
 // The grading and the studio effects of one clip.
 function wearLooks(ctx, m, s) {
+  if (m.clip.room) drawRoom(ctx, m.clip.room);
   if (m.clip.grade) drawPro(ctx, m.clip.grade, s.time);
   if (m.clip.lab?.length) drawClipLab(ctx, m, s.time);
 }

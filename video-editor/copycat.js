@@ -3,7 +3,7 @@ import { DETAILS } from './detail.js';
 
 const CUT = ['cut', 'keyColor', 'keyRange', 'keySoft', 'keyTrim', 'keySpill'];
 const FIELDS = {
-  clips: ['look', 'light', 'contrast', 'color', 'warm', 'tone', 'tonePower', 'edge', ...DETAILS.map(([id]) => id), 'grade', 'lab', 'multi', 'edging', 'fx', 'mask', 'maskSize', 'maskSoft', ...CUT, 'fill', 'fillColor', 'rim', 'clones'],
+  clips: ['look', 'light', 'contrast', 'color', 'warm', 'tone', 'tonePower', 'edge', ...DETAILS.map(([id]) => id), 'grade', 'room', 'lab', 'multi', 'edging', 'fx', 'mask', 'maskSize', 'maskSoft', ...CUT, 'fill', 'fillColor', 'rim', 'clones'],
   graphics: ['font', 'color', 'accent', 'back', 'backColor', 'enter', 'size', 'x', 'y', 'angle', 'behind'],
   overlays: ['size', 'x', 'y', 'angle', 'opacity', 'shape', 'enter', 'border', 'borderColor', 'shadow', 'blend', ...CUT],
 };

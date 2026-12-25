@@ -51,6 +51,8 @@ import { obey as doOrder } from './flow-run.js';
 import { createSmart } from './live-ai.js';
 import { createScenes } from './live-scenes.js';
 import { createBoard } from './live-board.js';
+import { createInk } from './live-ink.js';
+import { createRoom } from './live-room.js';
 import { createLab } from './live-lab.js';
 import { createRevise } from './live-revise.js';
 import { createLinkStyle } from './link-style.js';
@@ -711,7 +713,7 @@ async function letThemWork() {
   yours();
   return problem;
 }
-const AFTER = ['cutLeft', 'cutRight', 'rvs', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'smart', 'toSmart', 'scenes', 'toScenes', 'lab', 'toLab', 'board', 'toBoard', 'reviseBox', 'toRevise', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'flow', 'toFlow', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
+const AFTER = ['cutLeft', 'cutRight', 'rvs', 'pickAll', 'keyHere', 'snap', 'before', 'toOrder', 'smart', 'toSmart', 'scenes', 'toScenes', 'lab', 'toLab', 'board', 'toBoard', 'room', 'toRoom', 'ink', 'toInk', 'reviseBox', 'toRevise', 'mark', 'full', 'many', 'toVersions', 'adder', 'finish', 'kit', 'toKit', 'flow', 'toFlow', 'narrator', 'toNarrator', 'reader', 'toReader']; // what is there when the bots are done
 function yours() { // the project is in the hands of the owner
   running = null;
   ed.live = true;
@@ -1369,6 +1371,8 @@ createSmart({
 });
 const withStop = (text, job) => busily(text, async () => { $('stop').hidden = false; try { await job(); } finally { $('stop').hidden = true; } });
 createBoard({ editor: () => ed, tools: () => ({ desk, study, render: bare, tell: say, signal: running.signal, pick: () => {} }), work: withStop, tell: say, snapshot, signal: () => running, changed: () => { showLog(); renderTimeline(); }, seek: (time) => { ed.player.pause(); ed.player.seek(time); } });
+createRoom({ editor: () => ed, work: withStop, tell: say, signal: () => running, changed: () => { showLog(); renderTimeline(); } });
+createInk({ editor: () => ed, tell: say, signal: () => running, changed: () => { showLog(); renderTimeline(); }, chosen: (i) => { choose('graphics', String(i)); panes.show('ink'); } });
 createLab({ editor: () => ed, work: withStop, tell: say, snapshot, signal: () => running, changed: () => { showLog(); renderTimeline(); } });
 createScenes({
   editor: () => ed, clock, work: withStop, tell: say, snapshot, signal: () => running, changed: () => { showLog(); renderTimeline(); },
