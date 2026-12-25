@@ -1,0 +1,5 @@
+/* The tab "High tech" of the Live editor. */
+#toLab { --i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6.500' y='6.500' width='11' height='11' rx='2.500'/%3E%3Cpath d='M10 3v3.500M14 3v3.500M10 17.500V21M14 17.500V21M3 10h3.500M3 14h3.500M17.500 10H21M17.500 14H21'/%3E%3C/svg%3E"); }
+#lab:not([hidden]) { display:grid; gap:14px; max-width:860px; } #lab.away { display:none; }
+.lab-head { display:flex; gap:12px; align-items:center; justify-content:space-between; } .live #notes .lab-clip { min-width:0; margin:0; font-size:15px; overflow-wrap:anywhere; } #labBack { flex:none; }
+#lab .scene-picks { margin:14px 0; } #lab .wide { grid-column:1/-1; } #lab .wide input { width:100%; }
