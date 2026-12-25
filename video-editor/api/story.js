@@ -32,6 +32,7 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
+SCHEMA.properties.hook = text; SCHEMA.required.push('hook');
 const withFind = structuredClone(SCHEMA); { const { items } = withFind.properties.scenes; items.properties.find = text; items.required.push('find'); }
 const withFaces = structuredClone(SCHEMA); { const { items } = withFaces.properties.scenes; Object.assign(items.properties, { cast: { type: 'array', items: text }, view2: text }); items.required.push('cast', 'view2'); withFaces.properties.people = { type: 'array', items: { type: 'object', properties: { name: text, look: text }, required: ['name', 'look'], additionalProperties: false } }; withFaces.required = ['people', 'scenes']; }
 
@@ -90,6 +91,9 @@ async function outline(request, { topic, to, parts, kind }) {
   return list.length === parts ? Response.json({ people: line(data.people, 900), parts: list, titles: list.map((_, i) => line(data.titles?.[i], 60) || `Bahagi ${i + 1}`) }) : fail(502, `${list.length} lang sa ${parts} bahagi ang naplano ng AI. Subukan ulit.`);
 }
 
+// What keeps people watching until the end. True to the story: it promises nothing that does not come.
+const KEEP = 'Write so that nobody scrolls away. Line 1 is at most 12 words and begins in the middle of the strangest or most dangerous moment, no greeting and no introduction. Until the end one question stays open. Every second scene brings something unexpected, and most scenes end on a word that makes people need the next one. About two thirds on comes the most tense moment, with very short sentences. The last line answers the question with a surprise and makes people want to see the beginning again. Show danger, secrets and choices with exact details; never blood, cruelty or a promise that is not kept.';
+
 // Writes a video as scenes: what is said, what the picture shows, and how it moves.
 export async function POST(request) {
   const refusal = await denied(request, { people: true });
@@ -103,7 +107,7 @@ export async function POST(request) {
     return fail(400, 'Isulat muna ang paksa ng video.');
   }
 
-  const kind = [WAYS[way].trim(), ORDERS[content], drama && DRAMAS[drama].order, talk === true && 'It is performed by a narrator and two or three characters, each with an own voice. In more than half of the scenes a character speaks: short lines between quotation marks, with who says it in the words of the narrator just before or after them, for example: Umiling si Ana. "Hindi ako aalis," sabi niya. Use the names of the characters.'].filter(Boolean).map((t) => `${t}\n`).join('');
+  const kind = [!['kids', 'news'].includes(content) && KEEP, WAYS[way].trim(), ORDERS[content], drama && DRAMAS[drama].order, talk === true && 'It is performed by a narrator and two or three characters, each with an own voice. In more than half of the scenes a character speaks: short lines between quotation marks, with who says it in the words of the narrator just before or after them, for example: Umiling si Ana. "Hindi ako aalis," sabi niya. Use the names of the characters.'].filter(Boolean).map((t) => `${t}\n`).join('');
   if (parts) return outline(request, { topic, to, parts, kind });
   const wide = seconds === LONG; // scenes that stand longer
   const count = wide ? 12 : Math.round(seconds / 6);
@@ -125,6 +129,7 @@ export async function POST(request) {
       + (real === true ? 'find: in English, 2 to 4 plain words to search a site of real films for a person who does just this, such as "old man cooking" or "woman crying window"; everyday things that somebody has surely filmed, no names, no fantasy. The pictures show only everyday life with real people.\n' : '')
       + (faces === true ? 'people: the 1 to 4 characters who come back. name: as in the story. look: in English, 15 to 25 words: man or woman, age, Filipino unless the story says otherwise, face, hair, clothes; an invented person. cast: the names of the people who are to be seen in the scene, the most important first. The picture names them and says what they do, where they stand and what they feel, like a shot of a film with real people. '
         + 'view2: a second shot of the same moment, in 12 to 20 words: the face of the one who listens, a close-up of hands or an object, or the room from the other side.\n' : '')
+      + `hook: 2 to 5 words in ${LANGUAGES[to]} for the screen in the first two seconds, a question or a shock that is true for this video; not the first line again.\n`
       + 'motion: in English, one simple movement that starts from that still image, for the subject and the camera, in at most 20 words.\n'
       + 'The scene is also drawn as a flat cartoon. show: 2 to 4 emoji, each one an animal, plant, food or object that this line is really about, the most important first; for a pineapple 🍍, for saving money 🪙. Look at each line again: every scene shows what is new in it, so two scenes do not have the same list. No faces, people, hands, flags, arrows or abstract signs, and not things that are only near, such as a camera. '
       + 'place, time, weather: where the scene is. who: the person in the scene, the same one in all scenes unless the story has more; nobody for a close-up of a thing or a view. act: what that person does; together when two people talk or help each other; work when something is made, cooked or fixed.\n'
@@ -141,5 +146,5 @@ export async function POST(request) {
     .slice(0, 20);
   // A story that stops halfway is not a video: asking again is better than showing two of ten scenes.
   if (scenes.length < count * 0.6) return fail(502, `${scenes.length} lang sa ${count} eksena ang naisulat ng AI. Subukan ulit.`);
-  return scenes.length ? Response.json({ by, why, scenes, freePictures: hasCloudflare, ...(faces === true && { people: (Array.isArray(data?.people) ? data.people : []).map((p) => ({ name: line(p?.name, 40), look: line(p?.look, 260) })).filter((p) => p.name && p.look).slice(0, 5) }) }) : fail(502, 'Hindi nakagawa ng mga eksena. Subukan ulit.');
+  return scenes.length ? Response.json({ by, why, scenes, hook: line(data?.hook, 40), freePictures: hasCloudflare, ...(faces === true && { people: (Array.isArray(data?.people) ? data.people : []).map((p) => ({ name: line(p?.name, 40), look: line(p?.look, 260) })).filter((p) => p.name && p.look).slice(0, 5) }) }) : fail(502, 'Hindi nakagawa ng mga eksena. Subukan ulit.');
 }

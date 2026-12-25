@@ -141,3 +141,12 @@ export function findPerson(el, rotate = 0) {
   const top = rows.findIndex((n) => { above += n; return above > all * 0.12; }); // about the face
   return { x: best.at / best.sum / width, y: top / height };
 }
+
+// One picture with only its person, for a thumbnail; null when nobody large enough is on it. loadPerson() comes first.
+export function cutPicture(el) {
+  if (!segmenter) return null;
+  personMask(el);
+  const { width, height } = mask.canvas; const seen = mask.getImageData(0, 0, width, height).data; let sum = 0; for (let i = 3; i < seen.length; i += 4) sum += seen[i] / 255;
+  const part = sum / (width * height); if (part < 0.07 || part > 0.8) return null;
+  const out = surface(); out.canvas.width = el.width; out.canvas.height = el.height; out.drawImage(el, 0, 0); out.globalCompositeOperation = 'destination-in'; out.imageSmoothingQuality = 'high'; out.drawImage(mask.canvas, 0, 0, el.width, el.height); return out.canvas;
+}

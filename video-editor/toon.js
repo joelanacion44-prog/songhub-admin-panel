@@ -77,9 +77,13 @@ export const makeToon = async (plan, shape, seconds, onFrame, stopped, quiet = f
   const sound = quiet ? null : await ambienceOf(plan, seconds).catch((error) => { console.warn('No sound', error); return null; });
   return filmOf((ctx, width, height, time) => drawToon(ctx, width, height, time, seconds, plan), shape, seconds, onFrame, stopped, sound);
 };
+// Works over every finished frame of the films that begin from now on; null: nothing. See thrill.js.
+let lens = null;
+export const setLens = (next) => { lens = next; };
 // Any drawing as a video. draw(ctx, width, height, time) paints one frame.
 export async function filmOf(draw, shape, seconds, onFrame, stopped, sound = null) {
   if (!('VideoEncoder' in window)) throw new Error('Hindi kaya ng browser na ito ang animation. Gamitin ang bagong Brave, Chrome o Edge.');
+  const over = lens;
   const mb = await import('./vendor/mediabunny.js');
   const [width, height] = SIZES[shape];
   const bitrate = 4e6;
@@ -103,6 +107,7 @@ export async function filmOf(draw, shape, seconds, onFrame, stopped, sound = nul
     for (let i = 0; i < frames; i++) {
       if (stopped()) { await output.cancel(); return null; }
       await draw(ctx, width, height, i / FPS);
+      over?.(ctx, width, height, i / FPS);
       await video.add(i / FPS, 1 / FPS);
       if (i % 5 === 0) {
         onFrame(canvas, i / frames);

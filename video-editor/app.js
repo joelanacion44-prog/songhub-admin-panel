@@ -3173,7 +3173,7 @@ $('runFlow').addEventListener('click', async () => {
     if (to) steps.push(['Isalin ang captions', () => translate(to), keep]);
   }
   if ($('flowEffects').checked) {
-    const edited = (sounds.length > 0 || clips.some(moves)) && 'may effects na';
+    const edited = (sounds.some((s) => s.by !== 'thrill') || clips.some(moves)) && 'may effects na';
     steps.push(['Maglagay ng effects, galaw at tunog', autoEdit, edited]);
   }
   const track = $('flowMusic').value;
