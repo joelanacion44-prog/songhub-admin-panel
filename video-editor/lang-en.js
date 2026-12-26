@@ -7702,4 +7702,46 @@ Bumababa mula sa itaas (crane)|Down from above (crane)
 Bumibilis na palapit (dolly)|Faster and faster closer (dolly)
 {0}, {1} kuha, parallax sa {2} clip|{0}, {1} shots, parallax on {2} clips
 Papunta sa bigla|Into the turn
-Ang bigla|The turn`);
+Ang bigla|The turn
+Utos at bantay|Command and guard
+Ideya at teksto|Ideas and text
+AI at tunog|AI and sound
+Pag-post|Posting
+Mga manonood|Viewers
+May gawain|Has a task
+May natapos|Finished something
+Kailangan ka|Needs you
+Nasa mesa|At the desk
+Gumagawa sa computer|Working at the computer
+Nagkakape|Having coffee
+Tinitingnan ang makina|Checking the machine
+Nakatanaw sa bintana|Looking out of the window
+Nasa board|At the board
+Nag-aalaga ng halaman|Taking care of the plants
+Nakikipag-usap|Talking
+Nasa harap mo|In front of you
+Sumasayaw|Dancing
+Naglalaro|Playing
+Nagtatago|Hiding
+Mga bot ng opisina|Bots of the office
+Napiling bot|Chosen bot
+Sundan|Follow
+Kausapin at utusan|Talk and give orders
+Nakabantay sa mesa|On duty at the desk
+Walang gawain|No task
+Hayaang gumala|Let it walk around
+Paupuin sa mesa|Seat at the desk
+Listahan ng mga bot|List of the bots
+Hawakan at ilipat ang tingin|Grab and move the view
+Ipakita ang mga pangalan|Show the names
+Bumalik sa lumang opisina|Back to the old office
+Buong opisina|Whole office
+Lumayo|Farther
+Pumunta sa gitna|Go to the middle
+Lumapit|Closer
+Mapa ng opisina|Map of the office
+{0} gumagawa ngayon|{0} working now
+{0} bot, handa na|{0} bots, ready
+Binubuksan ang 3D na opisina…|Opening the 3D office…
+Buksan ang 3D na opisina|Open the 3D office
+Ginagawa ngayon|Doing now`);

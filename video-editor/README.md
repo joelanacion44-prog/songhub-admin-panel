@@ -82,6 +82,7 @@ Website para i-edit ang maiikling video:
 - **What did well** (`hits.js`, `yt-hits.js`): the best videos against the median of the channel, and what they share.
 - **Hook checker** (`hook-check.js`, `hook-rules.js`, `api/_first.js`): fixed rules while typing, one question to the AI on request.
 - **Automatic sounds and parallax**: `funny.js` (mood `auto`, the arc of a story), `camera.js` and the shader `parallax` in `pro-shader.js`.
+- **3D office** (`hall.js`, `hall-mind.js`, `hall-plan.js`, `hall-bots.js`, `hall-room.js`): 24 robots that walk around what stands in the way (A*), work at screens of light, talk to each other, use things and show the real state of their work. It draws fewer points on a slow device; without a graphics chip, or with the button 2D, the drawn office (`floor.js`) is shown.
 - **Kulay** (`room.js`, `live-room.js`): color wheels, curves, 12 handang kulay, LUT na `.cube`, paggaya ng kulay ng larawan at pagtutugma ng lahat ng clip. Lahat ay nagiging isang 17×17×17 na LUT sa `clip.room`.
 - **Guhit** (`ink.js`, `live-ink.js`): drawing sa video na kusang isinusulat, o sabay sa pagtugtog. Kasama sa mga text, `kind: 'ink'`.
 - **Sound FX** (`sfx.js`, `funny.js`, `live-board.js`): 1,020 tunog na ginagawa sa device (tawa, hayop, meme, kalye at iba pa); kusang inilalagay ayon sa captions, hiwa at tahimik na sandali; at 12 isang-pindot na biro. Walang AI request.

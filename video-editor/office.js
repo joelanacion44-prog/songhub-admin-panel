@@ -2,7 +2,7 @@
 import { openPhone } from './phone.js';
 import { BOTS as WRITERS, EDITOR_BOTS } from './bots.js';
 import { JOBS, robot } from './crew.js';
-import { createOffice } from './floor.js';
+import { canHall } from './hall.js';
 import { splitPost, TYPES } from './graph.js';
 import { BOT_OF, listen } from './live.js';
 import { createLog } from './botlog.js';
@@ -848,7 +848,13 @@ const OTHERS = { admin: 'Admin', security: 'Security', it: 'IT', manager: 'Manag
 const nameOf = (id) => OTHERS[id] || (BOTS[id]?.name || EDITOR_BOTS[id][0]).replace(/ bot$/, '');
 const seatOf = (id) => [id, nameOf(id), JOBS[id]];
 const FRONT = ['gen', 'editor', 'export', 'edit', 'caption']; // where most of the work can be seen
-const floor = createOffice($('floor'), seatOf('admin'), [seatOf('seo'), seatOf('manager'), seatOf('security'), seatOf('it')], [...FRONT, ...[...EDITING, ...Object.keys(WRITERS), 'schedule', 'posting', 'night'].filter((id) => !FRONT.includes(id))].map(seatOf), (id) => {
+// The office in 3D, or the drawn one where the device cannot show it (or where the owner chose that).
+async function buildFloor(...given) {
+  if (canHall()) try { $('floor').innerHTML = '<p class="hall-wait" role="status">Binubuksan ang 3D na opisina…</p>'; const { createHall } = await import('./hall.js'); return await createHall($('floor'), ...given); } catch (error) { console.warn('No 3D', error); document.body.classList.remove('office-3d'); }
+  const { createOffice } = await import('./floor.js'); const drawn = createOffice($('floor'), ...given);
+  if (localStorage.getItem('office-3d') === '0') { const back = Object.assign(make('button', '3D', 'to-3d'), { type: 'button', title: 'Buksan ang 3D na opisina' }); back.addEventListener('click', () => { localStorage.removeItem('office-3d'); location.reload(); }); document.querySelector('.lift').append(back); } return drawn;
+}
+const floor = await buildFloor( seatOf('admin'), [seatOf('seo'), seatOf('manager'), seatOf('security'), seatOf('it')], [...FRONT, ...[...EDITING, ...Object.keys(WRITERS), 'schedule', 'posting', 'night'].filter((id) => !FRONT.includes(id))].map(seatOf), (id) => {
   openDesk(id);
 });
 function showFloor() {
