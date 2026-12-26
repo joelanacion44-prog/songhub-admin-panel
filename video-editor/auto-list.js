@@ -1,4 +1,6 @@
 // The automations of the owner as cards: the node page and the office show the same ones, from the same place on the site.
+import { voiceForCloud } from './auto-voice.js';
+
 const make = (tag, text = '', className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
 export const hourName = (h) => new Date(2026, 0, 1, h).toLocaleTimeString('fil-PH', { hour: 'numeric' });
 export const whenName = (t) => new Date(t).toLocaleString('fil-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' });
@@ -24,6 +26,7 @@ export function createAutoList({ home, ask, changed, say, open, words = 'Buksan'
         press('Gumawa ngayon', async () => { const { topic, list } = await ask({ action: 'autoNow', id: a.id }); changed(list); say(`Nasa pila na: ${topic}. Lalabas ito sa 24/7 page.`); }),
         press(a.on ? 'I-off' : 'I-on', async () => {
           if (!a.on && a.alone.length && !confirm(`Kusang ipo-post ang bawat video nito sa ${a.alone.join(', ')}, nang hindi mo muna napapanood. Ituloy?`)) { say(''); return; }
+          if (!a.on && !await voiceForCloud(ask, a.graph)) { say('Hindi pa naka-on. Kailangan ang Google key para sa boses na Tagalog.', true); return; }
           changed((await ask({ action: 'autoSave', auto: { ...a, on: !a.on } })).list);
           say(a.on ? 'Naka-off na.' : 'Naka-on na, pati ang Bot office. Puwedeng patay ang phone at PC.');
         }),

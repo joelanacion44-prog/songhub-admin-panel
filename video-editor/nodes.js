@@ -23,6 +23,7 @@ import { orderFor, TTS_CHOICES } from './tts-voices.js';
 import { bufferOf, speakTagalog } from './gemini.js';
 import { DRAMAS } from './content.js';
 import { dayName, dayOf, fillPlan, finishIdea, freeDays, later, pickIdea, readPlan as readDays, writePlan as writeDays } from './idea-plan.js';
+import { voiceForCloud } from './auto-voice.js';
 import { noteCast } from './cover-cast.js';
 import { angleOf, bendOf, lightOver } from './camera.js';
 import { isDark, lensOf, thrillSounds } from './thrill.js';
@@ -2469,6 +2470,7 @@ $('autoForm').addEventListener('submit', (e) => {
       id: autoNow?.id || newAutoId(), on: true,
       name: autoNow?.name || nameOfAuto(topics), days: [...$('autoDays').querySelectorAll('input:checked')].map((b) => Number(b.value)), hours, topics, again: empty === 'again', refill: empty === 'ai', niche: topics.join(', ').slice(0, 200), graph: copy,
     };
+    if (!await voiceForCloud(askBox, copy)) { autoSay('Hindi pa naka-on. Kailangan ang Google key para sa boses na Tagalog, o pumili ng English na boses.', true); return; }
     autos = (await askBox({ action: 'autoSave', auto })).list;
     autoNow = autos.find((a) => a.id === auto.id);
     showAutos();

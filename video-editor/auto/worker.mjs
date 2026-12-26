@@ -49,6 +49,15 @@ const run = (args, env) => new Promise((resolve, reject) => {
   child.on('close', (code) => resolve({ ok: code === 0, output }));
 });
 
+// A Tagalog voice: the site asks Google, because only the site has the key of the owner. A site that is held back for a moment is asked again.
+async function speak(path, body) {
+  for (let tries = 1; ; tries++) {
+    const response = await fetch(`${SITE}/api/box`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${password || 'proxy-injected'}` }, body: JSON.stringify({ action: 'speechSay', path, body }) });
+    const text = await response.text();
+    if (/^\s*\{/.test(text) || tries >= 4) return { status: response.status, text };
+    await resting(20 * tries);
+  }
+}
 // A graph of the node page: the page itself runs it in a headless browser.
 async function runNodes(job, folder) {
   const save = async (url, path) => {
@@ -59,7 +68,7 @@ async function runNodes(job, folder) {
   await save(job.plan, 'nodes.json');
   for (const file of job.files) await save(file.url, file.name);
   const { makeNodes } = await import('./nodes.mjs');
-  const { exports, held } = await makeNodes(folder, job.files, (step) => box('at', { id: job.id, step }).catch(() => {}), job.brand && await fetchBrand(job.brand, folder));
+  const { exports, held } = await makeNodes(folder, job.files, (step) => box('at', { id: job.id, step }).catch(() => {}), job.brand && await fetchBrand(job.brand, folder), job.speaks ? speak : null);
   const made = await readdir(join(folder, 'out'));
   for (const [name, type] of [['video-2.mp4', 'video/mp4'], ['video-3.mp4', 'video/mp4'], ['video.mp4', 'video/mp4'], ['thumbnail.jpg', 'image/jpeg'], ['post.txt', 'text/plain']]) {
     if (!made.includes(name)) continue;

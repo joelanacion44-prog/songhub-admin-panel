@@ -52,6 +52,10 @@ function showSpeaker(text = '') {
 showSpeaker();
 $('speakerKey').addEventListener('click', async () => { showSpeaker(await geminiReady() ? 'Gumagana ang key at na-save na.' : ''); });
 $('speakerDrop').addEventListener('click', () => { if (confirm('Alisin ang Google key sa device na ito? Hindi ito mabubura sa Google.')) { dropGeminiKey(); showSpeaker('Naalis ang key.'); } });
+$('speechDrop').addEventListener('click', async () => {
+  if (!confirm('Alisin ang Google key sa site? Hindi na makakagawa ng video na may boses na Tagalog ang automation.')) return;
+  try { await askBox({ action: 'speechDrop' }); showSpeaker('Naalis na ang key sa site.'); } catch (error) { showSpeaker(error.message); }
+});
 $('aiLimit').addEventListener('change', () => { setLimit(Number($('aiLimit').value)); tell('aiNote', 'Na-save ang limit.'); });
 $('aiBroll').addEventListener('change', () => { setPayBroll($('aiBroll').checked); tell('aiNote', falKey() ? 'Na-save.' : 'Na-save. Gagana ito kapag may key na.'); });
 $('aiDrop').addEventListener('click', () => {

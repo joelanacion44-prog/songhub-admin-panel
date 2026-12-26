@@ -150,6 +150,8 @@ export function removeNode(graph, id) {
 }
 
 // Has everything it needs, up to a node that starts the line.
+// Whether a voice of Google is asked for by itself, without anybody who records.
+export const speaksGoogle = (graph) => graph.nodes.some((n) => isReady(graph, n) && (['tts', 'dub', 'cast'].includes(n.type) || (n.type === 'voice' && !['ako', 'hannah', 'troy'].includes(n.values.who))));
 // Can a node of this type stand at the beginning? may: with something before it or without.
 export const starts = (type) => !TYPES[type].takes || Boolean(TYPES[type].may);
 export const isReady = (graph, node) => starts([node, ...ancestors(graph, node.id)].at(-1).type);

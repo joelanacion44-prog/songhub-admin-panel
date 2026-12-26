@@ -10,7 +10,7 @@ import { plantBrand } from './brand.mjs';
 const LONGEST = 45 * 60 * 1000;
 
 // folder holds nodes.json ({ graph, results }) and the files, each { node, name }. What is made goes in folder/out: video.mp4, video-2.mp4, video-3.mp4, thumbnail.jpg, post.txt. onStep gets the type of each node when its work starts.
-export async function makeNodes(folder, files, onStep, brand = null) { // brand: from fetchBrand
+export async function makeNodes(folder, files, onStep, brand = null, speak = null) { // brand: from fetchBrand. speak(path, body): asks the site for a voice of Google, { status, text }
   const { chromium } = createRequire(import.meta.url)('playwright');
   const { NODES_PORT: port = '3191' } = process.env;
   const plan = JSON.parse(await readFile(join(folder, 'nodes.json'), 'utf8'));
@@ -23,11 +23,21 @@ export async function makeNodes(folder, files, onStep, brand = null) { // brand:
     await new Promise((ok, bad) => { server.stdout.once('data', ok); server.once('exit', () => bad(new Error('Hindi nagsimula ang server.'))); });
     browser = await chromium.launch();
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    // The page speaks to Google as always, but what it asks goes to the site, which has the key. Here there is only a word in its place.
+    if (speak) {
+      await context.route('https://generativelanguage.googleapis.com/**', async (route) => {
+        const asked = route.request(); const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
+        if (asked.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+        const { status, text } = await speak(asked.url().split('/v1beta/')[1] || '', asked.postData() ? asked.postDataJSON() : undefined).catch((error) => { console.error(`Boses: ${error.message}`); return { status: 503, text: '{}' }; });
+        return route.fulfill({ status, headers, body: text }).catch(() => {});
+      });
+    }
     const page = await context.newPage();
     page.on('pageerror', (e) => console.error('page:', e.message));
     page.on('dialog', (d) => d.accept());
     await page.goto(`http://localhost:${port}/setup.html`); // a page of the site that does not touch the graph
-    await page.evaluate(async ({ graph, results, secret }) => {
+    await page.evaluate(async ({ graph, results, secret, speaks }) => {
+      if (speaks) localStorage.setItem('gemini-key', 'nasa-site');
       const { fromText } = await import('./brand.js');
       const blob = (data) => (typeof data === 'string' && data.startsWith('data:audio/') ? fromText(data) : null);
       for (const r of Object.values(results)) for (const s of r.scenes || []) s.audio = blob(s.audio);
@@ -35,7 +45,7 @@ export async function makeNodes(folder, files, onStep, brand = null) { // brand:
       sessionStorage.setItem('editor-password', secret);
       sessionStorage.setItem('editor-cloud', '1'); // the site posts, not this browser
       await (await import('./store.js')).write('nodes', results);
-    }, { ...plan, secret: password });
+    }, { ...plan, secret: password, speaks: Boolean(speak) });
     if (brand) await plantBrand(page, brand);
     await page.goto(`http://localhost:${port}/nodes.html`);
     await page.waitForSelector('.node');

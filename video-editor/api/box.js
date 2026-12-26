@@ -3,7 +3,7 @@
 import { del, get, issueSignedToken, list, presignUrl, put } from '@vercel/blob';
 import { randomBytes } from 'node:crypto';
 import { MOOD_NAMES } from '../music.js';
-import { ancestors, filmNode, goesAlone, readGraph, splitPost, TYPES } from '../graph.js';
+import { ancestors, filmNode, goesAlone, readGraph, speaksGoogle, splitPost, TYPES } from '../graph.js';
 import { LOOKS } from '../plan.js';
 import { SHORT_LENGTHS } from '../shorts.js';
 import { again, drop, give, given, report, rewrite, rules, take } from './_claude.js';
@@ -18,6 +18,7 @@ import { stylesSync } from './_styles.js';
 import { forgetBrand, giveBrand, keepBrand } from './_brand.js';
 import { checkup } from './_checkup.js';
 import { ownVoiceActions } from './_ownvoice.js';
+import { canSpeak, speechActions } from './_speech.js';
 import { graphOf, isDue, loadPilot, nextVideo, readPilot, savePilot } from './_pilot.js';
 import { answerNow, clearReplies, replies, replyCount, saveReplies, sendReply, skipReply, stopReplies } from './_reply.js';
 import { peopleActions } from './_people.js';
@@ -279,7 +280,7 @@ const actions = {
       if (job.id.endsWith('-nodes')) {
         const upload = Object.fromEntries(await Promise.all(Object.entries({ ...OUTPUTS, ...MORE }).map(async ([name, type]) => [name, await sign('put', `job/${job.id}/out/${name}`, { maximumSizeInBytes: 2 * MAX_BYTES, allowedContentTypes: [type], allowOverwrite: true, ttlDays: DAYS })])));
         const files = await Promise.all(job.parts.sort((a, b) => Number(a.name.split('-')[1].split('.')[0]) - Number(b.name.split('-')[1].split('.')[0])).map(async (p) => ({ node: p.name.split('-')[0], name: p.name, url: await sign('get', p.path) })));
-        return Response.json({ job: { id: job.id, kind: 'nodes', name: job.in.name.replace(GRAPH, ''), plan: await sign('get', job.in.path), files, upload, brand } });
+        return Response.json({ job: { id: job.id, kind: 'nodes', speaks: await canSpeak().catch(() => false), name: job.in.name.replace(GRAPH, ''), plan: await sign('get', job.in.path), files, upload, brand } });
       }
       const [, , spoken, texts, music = 'none', look = 'auto', size = 'original', short = ''] = job.id.split('-');
       const upload = Object.fromEntries(await Promise.all(Object.entries({ ...OUTPUTS, ...(short && MORE) }).map(async ([name, type]) => [
@@ -340,7 +341,7 @@ Object.assign(actions, {
     const old = autos.find((a) => a.id === auto?.id);
     const next = readAuto({ ...auto, last: old?.last || Date.now(), made: old?.made || 0, lastTopic: old?.lastTopic || '', note: '', at: old && JSON.stringify(old.topics) === JSON.stringify(auto.topics) ? old.at : 0 });
     if (!next) return fail(400, 'Hindi mabasa ang mga node.');
-    const why = next.on && autoProblem(next);
+    const why = next.on && autoProblem(next, speaksGoogle(next.graph) && await canSpeak());
     if (why) return fail(400, why);
     if (!old && autos.length >= MOST_AUTOS) return fail(429, `Hanggang ${MOST_AUTOS} automation lang. Burahin muna ang isa.`);
     const list = old ? autos.map((a) => (a === old ? next : a)) : [...autos, next];
@@ -458,7 +459,7 @@ Object.assign(actions, {
   },
 });
 
-Object.assign(actions, blockActions, studioActions, bantayActions(strongerVideo), guardActions, watchActions, placeActions, ownVoiceActions, {
+Object.assign(actions, blockActions, studioActions, bantayActions(strongerVideo), guardActions, watchActions, placeActions, ownVoiceActions, speechActions, {
   ...ownerActions,
   ...peopleActions,
   /* ---------- Security bot and IT bot ---------- */
@@ -501,9 +502,10 @@ const forChat = {
   report,
 };
 
-const WORKER = new Set(['take', 'at', 'finish', 'answerNow']); // the cloud computer keeps no cookies
+const WORKER = new Set(['take', 'at', 'finish', 'answerNow', 'speechSay']); // the cloud computer keeps no cookies
 // What the owner hears about when it happens.
 const TELL = {
+  speechKey: () => 'Inilagay sa site ang Google key para sa boses ng automation', speechDrop: () => 'Inalis sa site ang Google key ng boses',
   connectMeta: () => 'May nag-connect ng Facebook Page', choosePage: () => 'May pumili ng Facebook Page',
   forget: ({ platform }) => `Dinisconnect ang ${platform === 'youtube' ? 'YouTube' : 'Facebook'}`,
   studioEdit: ({ title }) => `Binago ang isang video sa YouTube: ${String(title).slice(0, 60)}`, studioCover: () => 'Pinalitan ang thumbnail ng isang video sa YouTube',

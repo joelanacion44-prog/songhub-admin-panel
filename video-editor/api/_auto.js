@@ -1,6 +1,7 @@
 // Automations: graphs of the node page that the cloud makes again and again, at the days and hours that the owner chose.
 import { get, put } from '@vercel/blob';
-import { childrenOf, isReady, readGraph, TYPES } from '../graph.js';
+import { canSpeak } from './_speech.js';
+import { childrenOf, isReady, readGraph, speaksGoogle, TYPES } from '../graph.js';
 import { trends } from './_trend.js';
 import { dayOf, fillPlan, finishIdea, pickIdea, readPlan as readDays, writePlan as writeDays } from '../idea-plan.js';
 import { makePrompt } from './_prompt.js';
@@ -26,7 +27,8 @@ export function readAuto(given) {
   };
 }
 // Why it cannot run by itself, in words; empty when it can.
-export function autoProblem(auto) {
+// speaks: the site has the Google key for the Tagalog voices.
+export function autoProblem(auto, speaks = false) {
   const ready = auto.graph.nodes.filter((n) => isReady(auto.graph, n));
   const has = (type) => ready.some((n) => n.type === type);
   if (!auto.days.length || !auto.hours.length) return 'Pumili ng araw at oras.';
@@ -34,7 +36,7 @@ export function autoProblem(auto) {
   if (!has('idea') && !has('trend') && !has('prompt') && !has('calendar')) return 'Kailangan ng Kalendaryo, Ideya, Trend research o Automated prompt sa simula.';
   if (has('idea') && !has('calendar') && !auto.topics.length && !auto.refill) return 'Maglagay ng kahit isang paksa.';
   if (has('myvoice') || ready.some((n) => n.type === 'voice' && n.values.who === 'ako')) return 'Hindi ka makakapag-record sa automation. Pumili ng boses ng AI, o alisin ang node ng boses.';
-  if (ready.some((n) => ['tts', 'dub', 'cast'].includes(n.type) || (n.type === 'voice' && !['hannah', 'troy'].includes(n.values.who)))) return 'Naka-save lang sa device mo ang Google key, kaya hindi ito magagamit ng automation. Piliin ang AI na boses sa English, o alisin ang node ng boses.';
+  if (!speaks && speaksGoogle(auto.graph)) return 'Wala pa sa site ang libreng Google key para sa boses na Tagalog. Buksan ang automation sa Nodes at i-save ulit.';
   if (!has('export')) return 'Kailangan ng Export para may lumabas na video.';
   return '';
 }
@@ -58,7 +60,7 @@ export const isDueNow = (auto, now = Date.now()) => auto.on && slots(auto, now).
 
 // Makes the graph for the next video: { topic, graph, auto } with the automation as it is after it, or { note, auto } with the reason when there is none.
 export async function nextOfAuto(request, auto) {
-  const why = autoProblem(auto);
+  const why = autoProblem(auto, speaksGoogle(auto.graph) && await canSpeak());
   if (why) return { note: why, auto: { ...auto, note: why } };
   const graph = structuredClone(auto.graph);
   const ready = graph.nodes.filter((n) => isReady(graph, n));
