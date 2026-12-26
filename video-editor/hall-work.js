@@ -71,5 +71,5 @@ export function createWork({ T, scene, stage, bar, press, look, frames, nameOf, 
     } if (tab === 'done') fill();
   }
   stage.append(line, need, sheet); for (const w of walls) w.films = () => doneOf(state.jobs).find((j) => j.id === w.id);
-  return { flow, count, open, done, eye, paint: paintBox, walls: walls.map((w) => Object.assign(w.glass, { film: () => w.films() })), tell(news) { Object.assign(state, news); if (news.autos || news.jobs) shown = ''; count(); if (news.jobs) hang(); if (tab) fill(); } };
+  return { state, flow, count, open, done, eye, paint: paintBox, walls: walls.map((w) => Object.assign(w.glass, { film: () => w.films() })), tell(news) { Object.assign(state, news); if (news.autos || news.jobs) shown = ''; count(); if (news.jobs) hang(); if (tab) fill(); } };
 }

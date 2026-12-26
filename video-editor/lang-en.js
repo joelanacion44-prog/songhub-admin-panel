@@ -548,7 +548,7 @@ Naunang clip|Previous clip
 Kasunod na clip|Next clip
 Facebook at Instagram Reels|Facebook and Instagram Reels
 Tingnan ang dati|Compare with before
-Ayos|Edit
+Ayos|Fine
 Direktor|Director
 Tao|People
 Guhit|Draw
@@ -2251,7 +2251,7 @@ Tinitingnan ang key…|Checking the key…
 Wan 2.2 sa lahat|Wan 2.2 for all
 Ibang app o site|Another app or site
 Handa na|Ready
-Wala pa|Not yet
+Wala pa|None yet
 Ginagawa ng Wan 2.2, {0} na|Wan 2.2 is making it, {0} so far
 Gagawin ng Wan 2.2|Wan 2.2 will make it
 Ginagawa ng AI ang larawan…|The AI is making the picture…
@@ -3104,7 +3104,7 @@ Lapit o layo|Near or far
 Nakasulat|Written text
 Manipis|Thin
 Makapal|Thick
-Ginagawa|What they do
+Ginagawa|Working
 Sino|Who
 Kulay ng damit|Clothes colour
 Gamitin ang tauhan ko|Use my character
@@ -3610,7 +3610,7 @@ Iguhit ang pattern mo|Draw your pattern
 Huwag muna|Not now
 Nakalimutan ko|I forgot it
 Iguhit ang pattern mo.|Draw your pattern.
-Nakapila|Queued
+Nakapila|Waiting
 {0} oras {1} min|{0} h {1} min
 Ngayong araw|Today
 Buksan ang {0}|Open {0}
@@ -7843,4 +7843,25 @@ Lampas {0} views na ang “{1}”!|“{1}” has passed {0} views!
 May {0} bagong subscriber! {1} na tayo.|{0} new subscribers! We are at {1}.
 +{0} views ang “{1}” mula noong huling tingin.|+{0} views for “{1}” since the last look.
 Tinitingnan ko sa YouTube…|Looking at YouTube…
-Tingnan ang mga computer|See the computers`);
+Tingnan ang mga computer|See the computers
+Susunod na computer|Next computer
+Kausapin|Talk
+Wala pa siyang ginagawa sa device na ito. Utusan mo siya para magkalaman ang computer niya.|This bot has done nothing on this device yet. Give it an order and its computer fills up.
+Views ng channel|Channel views
+Huling {0} oras|Last {0} hours
+Umaangat|Rising
+Mga title ayon sa views|Titles by views
+Comments sa mga video|Comments on the videos
+Susunod na 14 na araw|Next 14 days
+Mga ideya sa kalendaryo|Ideas in the calendar
+Pila ng 24/7|24/7 queue
+ginagawa|working
+Mga na-post|Posted
+{0} app|{0} app(s)
+hindi pa|not yet
+Kailangan ng may-ari|Needs the owner
+Wala kang kailangang gawin|Nothing for you to do
+Opisina ngayon|Office now
+{0} naka-on|{0} on
+{0} sa pila|{0} in the queue
+Mga huling ginawa|Last work`);

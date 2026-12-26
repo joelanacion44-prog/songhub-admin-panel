@@ -1,0 +1,27 @@
+// What really stands on the computer of every bot: the numbers, the plans and the work of this moment. Pure; the desk paints it and the card shows it to read.
+import { best, clock, rising } from './channel-facts.js';
+import { calendarOf } from './plan-board.js';
+import { dayOf, later, readPlan } from './idea-plan.js';
+
+const HOUR = 3600e3; const n = (x) => Math.round(x || 0).toLocaleString('en-US'); const cut = (t, most = 60) => (String(t).length > most ? `${String(t).slice(0, most - 1).trimEnd()}…` : String(t));
+const nice = (j) => String(j.name || 'video').replaceAll('-', ' '); const by = (jobs, ...states) => (jobs || []).filter((j) => states.includes(j.status)); const STATE = { working: 'ginagawa', waiting: 'nakapila', done: 'tapos', failed: 'hindi natuloy' };
+const day = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('fil-PH', { timeZone: 'UTC', weekday: 'short', day: 'numeric' });
+// ctx: { channel, jobs, autos, log, needs, system, ai, now }. A row: [name, value, 'good' | 'bad' | '', own]: own words of the owner are never translated.
+// Returns { title, rows, line: numbers for a curve, days: [{ d, on, done }] } or null when nothing is known yet.
+export function deskOf(id, { channel: c = null, jobs = null, autos = null, log = [], needs = [], system = [], ai = null, now = Date.now() }) {
+  const plan = new Map((autos || []).map((a) => calendarOf(a.graph)).filter(Boolean).flatMap((g) => readPlan(g.values.list)).filter((x) => x.t.trim()).map((x) => [x.d, x])); const today = dayOf(now);
+  if (id === 'analysis' && c) { const r = rising(c); return { title: 'Views ng channel', rows: [['Views', n(c.views), ''], ['Subscribers', c.subs === null ? '–' : n(c.subs), ''], ...(c.up === null ? [] : [[`Huling ${c.hours} oras`, `+${n(c.up)}`, c.up ? 'good' : 'bad']]), ...(r ? [['Umaangat', `${cut(r.title, 34)} +${n(r.up)}`, 'good', true]] : [])], line: c.rows.map((p) => p.y) }; }
+  if (id === 'seo' && c?.videos.length) return { title: 'Mga title ayon sa views', rows: [...c.videos].sort((a, b) => b.views - a.views).slice(0, 6).map((v) => [n(v.views), v.title, v.up ? 'good' : '', true]) };
+  if (id === 'comment' && c?.videos.length) return { title: 'Comments sa mga video', rows: [['Lahat', n(c.comments), ''], ...[...c.videos].sort((a, b) => b.comments - a.comments).filter((v) => v.comments).slice(0, 5).map((v) => [n(v.comments), v.title, '', true])] };
+  if (id === 'ads' && c?.videos.length) { const b = best(c); return { title: 'Pinakamalakas na video', rows: [['Video', b.title, 'good', true], ['Views', n(b.views), ''], ['Likes', n(b.likes), ''], ['Comments', n(b.comments), '']] }; }
+  if (id === 'schedule' && autos) { const next = autos.filter((a) => a.on && a.next > now).sort((a, b) => a.next - b.next)[0]; return { title: 'Susunod na 14 na araw', rows: [['Susunod', next ? `${day(dayOf(next.next))}, ${clock(next.next)}` : 'Wala', next ? 'good' : 'bad'], ['May ideya', `${Array.from({ length: 14 }, (_, i) => plan.get(later(today, i))).filter((x) => x && !x.done).length} araw`, '']], days: Array.from({ length: 14 }, (_, i) => { const d = later(today, i); const x = plan.get(d); return { d, on: Boolean(x), done: Boolean(x?.done), run: autos.some((a) => a.on && a.days?.includes(new Date(`${d}T00:00:00Z`).getUTCDay())) }; }) }; }
+  if (id === 'research' && plan.size) return { title: 'Mga ideya sa kalendaryo', rows: [...plan.values()].filter((x) => x.d >= today && !x.done).slice(0, 6).map((x) => [day(x.d), x.t.trim(), x.d === today ? 'good' : '', true]) };
+  if (id === 'night' && jobs) return { title: 'Pila ng 24/7', rows: [['Ginagawa', String(by(jobs, 'working').length), ''], ['Nakapila', String(by(jobs, 'waiting').length), ''], ...jobs.slice(0, 4).map((j) => [STATE[j.status], nice(j), j.status === 'done' ? 'good' : j.status === 'failed' ? 'bad' : '', true])] };
+  if (id === 'export' && jobs) { const done = by(jobs, 'done'); return { title: 'Mga natapos na video', rows: done.length ? done.slice(0, 6).map((j) => [dayOf(j.sent) === today ? 'Ngayon' : day(dayOf(j.sent)), nice(j), 'good', true]) : [['Natapos', 'Wala pa', '']] }; }
+  if (id === 'posting' && jobs) { const done = by(jobs, 'done'); return { title: 'Mga na-post', rows: done.length ? done.slice(0, 6).map((j) => [j.posted?.length ? `${j.posted.length} app` : 'hindi pa', nice(j), j.posted?.length ? 'good' : 'bad', true]) : [['Na-post', 'Wala pa', '']] }; }
+  if (id === 'manager') return { title: 'Kailangan ng may-ari', rows: needs.length ? needs.slice(0, 5).map((x, i) => [String(i + 1), `${x.text}${x.own ? ` ${x.own}` : ''}`, x.bad ? 'bad' : '']) : [['Ayos', 'Wala kang kailangang gawin', 'good']] };
+  if (id === 'it' && system.length) return { title: 'Lagay ng system', rows: system.slice(0, 7).map(([a, b, bad]) => [a, b, bad ? 'bad' : '']) };
+  if (id === 'admin') { const on = (autos || []).filter((a) => a.on).length; return { title: 'Opisina ngayon', rows: [...(autos ? [['Automation', on ? `${on} naka-on` : 'Naka-off', on ? 'good' : 'bad']] : []), ...(jobs ? [['24/7', `${by(jobs, 'working', 'waiting').length} sa pila`, '']] : []), ...(ai ? [['AI', `${ai.left} / ${ai.limit}`, ai.left / ai.limit <= 0.1 ? 'bad' : 'good']] : []), ['Oras', clock(now), '']] }; }
+  const own = log.filter((e) => e.bot === id).slice(0, 6); if (!own.length) return null; // the others show their last work
+  return { title: 'Mga huling ginawa', rows: own.map((e) => { const t = e.end || e.at; return [now - t < 20 * HOUR ? clock(t) : day(dayOf(t)), cut(e.text, 120), e.state === 'done' ? 'good' : e.state === 'bad' ? 'bad' : '']; }) };
+}
