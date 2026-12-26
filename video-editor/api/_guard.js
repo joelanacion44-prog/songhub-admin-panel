@@ -198,6 +198,7 @@ export async function guardCookie(remember) {
 }
 export const guardIsOn = async () => (await read()).on;
 // What touches Facebook and YouTube, and the locks themselves. A saved auto pilot and a sent graph can post by themselves later.
-export const HARD = new Set(['speechKey', 'connectYoutube', 'connectFacebook', 'connectMeta', 'choosePage', 'forget', 'post', 'postCover', 'postComment', 'studioEdit', 'studioCover', 'studioReply', 'bantayDo', 'postPhotos', 'claudeSend', 'claudeAgain', 'claudeEdit', 'claudeRules', 'replySend', 'replySave', 'replyStop', 'savePilot', 'autoSave', 'autoNow', 'sendNodes', 'lockSet', 'lockOff']);
+// The owner chose to leave the automations of Nodes (autoSave, autoNow, speechKey) out of the locks, so that a schedule is set without a PIN. The password and the second step still count.
+export const HARD = new Set(['connectYoutube', 'connectFacebook', 'connectMeta', 'choosePage', 'forget', 'post', 'postCover', 'postComment', 'studioEdit', 'studioCover', 'studioReply', 'bantayDo', 'postPhotos', 'claudeSend', 'claudeAgain', 'claudeEdit', 'claudeRules', 'replySend', 'replySave', 'replyStop', 'savePilot', 'sendNodes', 'lockSet', 'lockOff']);
 // What the password alone may do: the work of the cloud worker, making videos, and proving the second step itself.
 export const OPEN = new Set(['take', 'at', 'finish', 'answerNow', 'speechSay', 'speechState', 'replyCount', 'send', 'order', 'list', 'plan', 'key', 'trend', 'pilot', 'autos', 'office', 'linkInfo', 'stylesSync', 'brandLoad', 'accounts', 'link', 'claudeList', 'voiceState', 'guardState', 'guardIn', 'guardOff']);
