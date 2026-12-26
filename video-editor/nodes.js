@@ -25,6 +25,7 @@ import { DRAMAS } from './content.js';
 import { dayName, dayOf, fillPlan, finishIdea, freeDays, later, pickIdea, readPlan as readDays, writePlan as writeDays } from './idea-plan.js';
 import { firstOf } from './post-pack.js';
 import { cleanTags } from './tag-words.js';
+import { dressCard, scanAll } from './node-scan.js';
 import { voiceForCloud } from './auto-voice.js';
 import { noteCast } from './cover-cast.js';
 import { angleOf, bendOf, lightOver } from './camera.js';
@@ -619,6 +620,7 @@ function cardFor(node) {
     port.addEventListener('click', () => { if (pulled) { pulled = false; return; } if (free()) hold(held === node.id ? '' : node.id); });
     card.append(port);
   }
+  dressCard(card, node.id, states.get(node.id)?.kind === 'now' && !document.hidden);
   return card;
 }
 // What the chosen style looks like. Every picture is drawn once.
@@ -2651,8 +2653,25 @@ async function returnStory(story) {
   await (story ? store.write('story', story) : store.erase('story')).catch(() => {});
   await store.erase('storyKeep').catch(() => {});
 }
+// Every node is looked at before the work begins: whether it is connected and has what it needs.
+let scanning = false;
+async function scanFirst() {
+  if (sessionStorage.getItem('editor-cloud') || !graph.nodes.length) return;
+  const hurry = navigator.webdriver && !sessionStorage.getItem('scan-slow'); // a machine that presses the button does not have to see it
+  const wrong = new Set([...problems(graph).map((p) => p.id), ...graph.nodes.filter((n) => n.type === 'files' && !files.get(n.id)?.length).map((n) => n.id)]);
+  const order = [...graph.nodes].sort((a, b) => ancestors(graph, a.id).length - ancestors(graph, b.id).length || a.x - b.x);
+  const count = (kind) => order.filter((n) => resultOf(n.id) === kind).length; const resultOf = (id) => (!isReady(graph, nodeOf(graph, id)) ? 'off' : wrong.has(id) ? 'bad' : 'ok');
+  if (!hurry) { scanning = true; fit(); $('space').classList.add('scanning'); $('run').textContent = 'Ini-scan…'; status(`Ini-scan ang ${order.length} node…`); }
+  const done = scanAll(order.map((n) => [n.id, cardOf(n.id)]).filter(([, card]) => card), resultOf, eye.scale, (card) => { // the board follows the beam when a node is out of sight
+    if (hurry) return; const [box, board] = [card.getBoundingClientRect(), $('space').getBoundingClientRect()]; const low = box.bottom - (board.bottom - 90); const right = box.right - (board.right - 20);
+    if (low > 0) eye.y -= Math.min(low + board.height * 0.4, box.top - board.top - 90); if (right > 0) eye.x -= right + board.width * 0.3; if (low > 0 || right > 0) look();
+  }); if (hurry) return;
+  await done; const [bad, off] = [count('bad'), count('off')]; status([`Na-scan ang ${order.length} node.`, bad ? `${bad} ang may kulang.` : 'Handa ang lahat ng nakakabit.', off && `${off} ang hindi kasama.`].filter(Boolean).join(' '), bad > 0);
+  await new Promise((ok) => { setTimeout(ok, 450); }); scanning = false; $('space').classList.remove('scanning'); $('run').textContent = 'Simulan';
+}
 $('run').addEventListener('click', () => {
-  if (!stop) return start(false);
+  if (scanning) return undefined;
+  if (!stop) return scanFirst().then(() => start(false));
   stop();
   $('run').textContent = 'Itinitigil…';
   return undefined;
