@@ -181,20 +181,24 @@
             <p class="state" id="metaState">Ilagay muna ang password.</p>
             <label id="choicePart" hidden>Aling Page ang gagamitin? <select id="choice"></select><button id="choiceGo" class="primary" type="button">Gamitin ang Page na ito</button></label>
             <details id="metaHow"><summary>Paano mag-login</summary>
-              <p>Kailangan mo ng Facebook <b>Page</b> na ikaw ang admin. Hindi puwede ang personal na profile.</p>
+              <p>Kailangan mo ng Facebook <b>Page</b> na ikaw ang admin. Isang beses lang ito gagawin, mga 15 minuto. Mas madali sa computer.</p>
               <ol>
-                <li>Buksan ang <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">Meta for Developers</a>, mag-login, at gumawa ng app. Piliin ang tungkol sa <b>Page</b> at <b>Messenger</b>.</li>
-                <li>Sa <b>Facebook Login</b>, <b>Settings</b>, i-paste ito sa <b>Valid OAuth Redirect URIs</b>: <input id="facebookBack" readonly aria-label="Redirect URI ng Facebook"><button type="button" data-copy="facebookBack">Kopyahin</button></li>
-                <li>Sa <b>App settings</b>, <b>Basic</b>, kopyahin ang <b>App ID</b> at <b>App secret</b> at i-paste dito.</li>
+                <li>Buksan ang <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">Meta for Developers</a>, mag-login gamit ang Facebook na admin ng Page, at pindutin ang <b>Create app</b>.</li>
+                <li>Sa <b>Use cases</b>, piliin ang <b>Manage everything on your Page</b>. Buksan ito at idagdag ang <b>pages_manage_posts</b>, <b>pages_read_engagement</b> at <b>pages_show_list</b>.</li>
+                <li>Sa <b>Facebook Login for Business</b> o <b>Facebook Login</b>, <b>Settings</b>, i-paste ito sa <b>Valid OAuth Redirect URIs</b>: <input id="facebookBack" readonly aria-label="Redirect URI ng Facebook"><button type="button" data-copy="facebookBack">Kopyahin</button></li>
+                <li>Sa <b>App settings</b>, <b>Basic</b>, i-paste ito sa <b>Privacy Policy URL</b>: <input id="privacyLink" readonly aria-label="Privacy Policy URL"><button type="button" data-copy="privacyLink">Kopyahin</button> At ito sa <b>User data deletion</b>: <input id="deleteLink" readonly aria-label="Link sa pagbura ng data"><button type="button" data-copy="deleteLink">Kopyahin</button></li>
+                <li>Sa pahina ring iyon, kopyahin ang <b>App ID</b> at <b>App secret</b> at i-paste dito sa ibaba. Pindutin ang <b>Mag-login sa Facebook</b> at piliin ang Page mo.</li>
+                <li>Panghuli, pindutin ang <b>Publish</b> sa Meta for Developers. Hangga't hindi naka-publish ang app, <b>ikaw lang ang puwedeng makakita</b> ng mga post nito.</li>
               </ol>
               <label>App ID <input id="metaApp" inputmode="numeric" autocomplete="off"></label>
               <label>App secret <input id="metaKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
               <fieldset class="allow">
                 <legend>Ano ang papayagan mo?</legend>
                 <label class="check"><input type="checkbox" data-allow="post" checked> Mag-post ng video at larawan</label>
-                <label class="check"><input type="checkbox" data-allow="comments" checked> Sumagot sa mga comment</label>
-                <label class="check"><input type="checkbox" data-allow="chat" checked> Sumagot sa Messenger</label>
+                <label class="check"><input type="checkbox" data-allow="comments"> Sumagot sa mga comment</label>
+                <label class="check"><input type="checkbox" data-allow="chat"> Sumagot sa Messenger</label>
                 <label class="check"><input type="checkbox" data-allow="instagram"> Mag-post sa Instagram</label>
+                <p>Unahin muna ang pag-post. Kung may naka-check na hindi pa naidadagdag sa app mo, <b>Invalid Scopes</b> ang isasagot ng Facebook.</p>
               </fieldset>
               <button id="facebookGo" class="primary" type="button">Mag-login sa Facebook</button>
               <p>Sa Facebook ka mismo magla-login. Hindi nakikita ng site na ito ang password mo sa Facebook.</p>

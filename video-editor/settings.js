@@ -156,6 +156,7 @@ function showAccounts(now) {
 const loadAccounts = async () => showAccounts(await askBox({ action: 'accounts' }));
 const needPassword = () => { if (inside()) return false; $('login').hidden = false; $('login').scrollIntoView({ block: 'center' }); $('password').focus(); return true; };
 for (const name of ['youtube', 'facebook']) $(`${name}Back`).value = `${location.origin}/oauth/${name}`;
+$('privacyLink').value = `${location.origin}/privacy.html`; $('deleteLink').value = `${location.origin}/privacy.html#delete`;
 for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', () => { const field = $(b.dataset.copy); navigator.clipboard.writeText(field.value).then(() => { b.textContent = 'Nakopya na'; setTimeout(() => { b.textContent = 'Kopyahin'; }, 2000); }, () => field.select()); });
 $('youtubeGo').addEventListener('click', async () => {
   if (needPassword()) return;
