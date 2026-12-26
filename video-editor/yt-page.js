@@ -4,6 +4,7 @@ import { country, key, make } from './pins.js';
 import { askBox } from './publish.js';
 import { barList, brief, lineChart, whole } from './yt-charts.js';
 import { dropOf } from './yt-judge.js';
+import { hitsPart } from './yt-hits.js';
 import { guardPart } from './yt-watch.js';
 import { cityPart, earnPart, hourPart, kindPart, rhythmPart, rooms, saveReport, startsPart } from './yt-plus.js';
 import { worldMap } from './yt-map.js';
@@ -98,7 +99,7 @@ function draw() {
   for (const b of $('ytDays').children) b.setAttribute('aria-pressed', String(Number(b.dataset.days) === days)); need(); tiles(); const p = data.parts; const parts = []; const put = (id, c) => { if (!c) return; c.dataset.room = id; parts.push(c); };
   const tips = advice(data); if (tips.length) { const ul = make('ul', '', 'yt-tips'); ul.append(...tips.map(([a, b]) => { const li = make('li'); li.append(make('strong', a), make('span', b)); return li; })); const s = card('Ang susunod mong gawin', 'Galing sa numbers mo, hindi hula ng AI.', ul); s.classList.add('wide'); put('buod', s); }
   put('bantay', guardPart(card, (id) => { const v = data.videos.find((x) => x.id === id); return v && (() => openVideo(v)); }, p.traffic || []));
-  put('buod', nowPart(data, card)); if (p.days) put('buod', perDay()); put('video', videos()); put('video', startsPart(data, card)); put('video', comparePart(data, days, card, { clock })); put('video', rhythmPart(data, card)); put('video', hourPart(data, card)); put('kita', goalPart(data, card)); put('kita', earnPart(data, card));
+  put('pumatok', hitsPart(data, card, openVideo)); put('buod', nowPart(data, card)); if (p.days) put('buod', perDay()); put('video', videos()); put('video', startsPart(data, card)); put('video', comparePart(data, days, card, { clock })); put('video', rhythmPart(data, card)); put('video', hourPart(data, card)); put('kita', goalPart(data, card)); put('kita', earnPart(data, card));
   if (p.country) put('tao', card('Mga bansa', 'Kung saan nanonood. Hindi sinasabi ng YouTube ang bansa ng maliliit na bilang.', worldMap(p.country, country), barList(share(p.country, (r) => (r.country === 'ZZ' ? 'Hindi alam' : country(r.country))))));
   if (p.city?.length) put('tao', cityPart(p.city, card, share));
   if (p.type?.length) put('tao', kindPart(p.type, card, share));

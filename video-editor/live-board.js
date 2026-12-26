@@ -50,7 +50,7 @@ export function createBoard({ editor, tools, work, tell, snapshot, signal, chang
   /* ---------- sounds that find their own place ---------- */
   const auto = make('form', 'smart-card'); auto.id = 'boardAuto';
   const pick = (name, label, options, usual) => { const l = make('label', '', `${label} `); const s = make('select'); s.name = name; s.append(...options.map(([v, n]) => new Option(n, v))); s.value = usual; l.append(s); return l; };
-  const picks = make('div', 'scene-picks'); picks.append(pick('mood', 'Dating', SOUND_MOODS, 'nakakatawa'), pick('much', 'Gaano karami', HOW_MANY, '1'));
+  const picks = make('div', 'scene-picks'); picks.append(pick('mood', 'Dating', SOUND_MOODS, 'auto'), pick('much', 'Gaano karami', HOW_MANY, '1'));
   const found = make('ol', 'board-found');
   auto.append(make('h3', '', 'Kusang lagyan ng tunog'), make('p', '', 'Binabasa ang captions, hiwa at tahimik na sandali, tapos inilalagay ang bagay na tunog: tawa sa biro, kahol kapag nabanggit ang aso, kuliglig kapag walang nagsalita.'), picks, Object.assign(make('button', 'primary', 'Ilagay ang mga tunog'), { type: 'submit' }), found);
   auto.addEventListener('submit', (e) => {

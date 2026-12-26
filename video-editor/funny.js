@@ -3,7 +3,7 @@ import { startOf, totalOf } from './timeline.js';
 
 // Where a video wants a sound effect, read from its words, its cuts and its silences. No AI, no page: the Live editor, the nodes and the tests use it.
 export const SOUND_MOODS = [
-  ['nakakatawa', 'Nakakatawa'], ['meme', 'Meme'], ['suspense', 'Suspense'], ['laro', 'Laro'], ['malinis', 'Malinis, hiwa lang'],
+  ['auto', 'Kusa, ayon sa kuwento'], ['kuwento', 'Kuwento, parang sine'], ['nakakatawa', 'Nakakatawa'], ['meme', 'Meme'], ['suspense', 'Suspense'], ['laro', 'Laro'], ['malinis', 'Malinis, hiwa lang'],
 ];
 export const HOW_MANY = [['0.5', 'Kaunti'], ['1', 'Katamtaman'], ['2', 'Marami']];
 
@@ -22,12 +22,13 @@ const WORDS = [
   ['sabog* sumabog* pumutok* explode*', 'Pagsabog', 3], ['basag* nabasag* sinira* nasira* broken', 'Basag na salamin', 3], ['magic mahika* himala* biglang', 'Magic', 2], ['kotse* sasakyan* jeep* car', 'Busina', 2], ['tricycle* motor* motorsiklo*', 'Tricycle', 3],
   ['pulis* sunog* ambulansya* police', 'Sirena', 3], ['tawag* tumawag* cellphone phone call', 'Ring ng phone', 2], ['pinto* kumatok* katok* door', 'Katok', 2], ['luto* nagluto* magluto* prito* ulam* cook*', 'Prito', 2],
   ['kamera litrato* picture photo', 'Shutter', 2], ['oras segundo minuto time', 'Orasan', 1], ['puso* kinabahan* kaba* heart', 'Tibok ng puso', 3], ['handa* simula* umpisa* start', 'Drumroll', 1], ['joke* biro* patawa*', 'Ba dum tss', 3],
+  ['bumukas* binuksan* bumubukas* creak* opened opens', 'Langitngit', 3], ['hangin* wind windy', 'Whoosh', 2], ['anino* dilim* madilim* shadow* dark darkness bulong* bumulong* whisper*', 'Kilabot', 3], ['nawala* naglaho* vanish* disappear*', 'Baligtad', 3],
 ].flatMap(([words, kind, weight]) => words.split(' ').map((w) => ({ word: w.replace('*', ''), whole: !w.endsWith('*'), kind, weight })));
-const CUTS = { nakakatawa: ['Swoosh', 'Pop', 'Slide pataas', 'Plok', 'Laruang goma'], meme: ['Scratch ng plaka', 'Swoosh', 'Boom', 'Pop'], suspense: ['Whoosh', 'Baligtad', 'Sub drop'], laro: ['Talon', 'Barya', 'Laser', 'Power up'], malinis: ['Whoosh', 'Swoosh'] };
-const PAUSE = { nakakatawa: ['Kuliglig', 'Ba dum tss', 'Tawa'], meme: ['Ba dum tss', 'Kuliglig', 'Dun dun dun'], suspense: ['Tibok ng puso', 'Orasan'], laro: [], malinis: [] };
-const EMPTY = { nakakatawa: ['Boing', 'Tawa', 'Laruang goma', 'Hagikgik', 'Plok'], meme: ['Air horn', 'Uh-oh', 'Womp womp', 'Boom'], suspense: ['Kilabot', 'Tibok ng puso', 'Dun dun dun'], laro: ['Barya', 'Tama', 'Power up'], malinis: [] };
-const DARK = /Sigaw|Iyak|Tibok|Orasan|Basag|Katok|Kuliglig|Sirena|Kahol|Pagsabog|Ring|Suntok/; // the words that fit a story full of suspense
-const END = { nakakatawa: 'Tadaan', meme: 'Bida na', suspense: 'Dun dun dun', laro: 'Tama', malinis: '' };
+const CUTS = { kuwento: ['Whoosh', 'Swoosh', 'Dumaan'], nakakatawa: ['Swoosh', 'Pop', 'Slide pataas', 'Plok', 'Laruang goma'], meme: ['Scratch ng plaka', 'Swoosh', 'Boom', 'Pop'], suspense: ['Whoosh', 'Baligtad', 'Sub drop'], laro: ['Talon', 'Barya', 'Laser', 'Power up'], malinis: ['Whoosh', 'Swoosh'] };
+const PAUSE = { kuwento: ['Tibok ng puso'], nakakatawa: ['Kuliglig', 'Ba dum tss', 'Tawa'], meme: ['Ba dum tss', 'Kuliglig', 'Dun dun dun'], suspense: ['Tibok ng puso', 'Orasan'], laro: [], malinis: [] };
+const EMPTY = { kuwento: ['Whoosh', 'Sub drop'], nakakatawa: ['Boing', 'Tawa', 'Laruang goma', 'Hagikgik', 'Plok'], meme: ['Air horn', 'Uh-oh', 'Womp womp', 'Boom'], suspense: ['Kilabot', 'Tibok ng puso', 'Dun dun dun'], laro: ['Barya', 'Tama', 'Power up'], malinis: [] };
+const DARK = /Kilabot|Langitngit|Whoosh|Baligtad|Sigaw|Iyak|Tibok|Orasan|Basag|Katok|Kuliglig|Sirena|Kahol|Pagsabog|Ring|Suntok/; // the words that fit a story full of suspense
+const END = { kuwento: 'Boom', nakakatawa: 'Tadaan', meme: 'Bida na', suspense: 'Dun dun dun', laro: 'Tama', malinis: '' };
 const LOUD = { Whoosh: 0.55, Swoosh: 0.5, Kuliglig: 0.5, Mali: 0.6, 'Air horn': 0.55, Buzzer: 0.5, Sirena: 0.5, Orasan: 0.6, 'Tibok ng puso': 0.8 };
 export const loudOf = (kind) => LOUD[kind] || 0.7;
 
@@ -37,17 +38,29 @@ export function soundFor(text) {
   return WORDS.filter((w) => (w.whole ? said === w.word : said.startsWith(w.word) && said.length - w.word.length < 6)).sort((a, b) => b.word.length - a.word.length)[0] || null;
 }
 
+// What the film is about, from its words: a scary one, a funny one, or a story. Without words only the cuts are heard.
+const SCARY = /multo|takot|dilim|anino|aswang|patay|dugo|sigaw|bulong|libing|sumpa|horror|ghost|scar(y|ed)|dark|shadow|blood|dead|whisper|curse|kill/g; const FUNNY = /haha|hehe|tawa|joke|biro|prank|utot|kalokohan|funny|laugh|silly/g;
+export function moodOf(text) { const t = text.toLowerCase(); const [scary, funny] = [SCARY, FUNNY].map((re) => (t.match(re) || []).length); return !t.trim() ? 'malinis' : funny >= 2 && funny > scary ? 'nakakatawa' : scary >= 2 ? 'suspense' : 'kuwento'; }
+const SERIOUS = new RegExp(`${DARK.source}|Barya|Palakpakan|Busina|Tricycle|Shutter|Prito|Tilaok|Ngiyaw|Huni|Kabayo|Unga|Magic|Yehey`); // a story does not burp
+// The arc of a story: a hit under the hook, a rise into the turn, and a boom on it. The turn is the first line after two thirds, best after a silence.
+function arcOf(lines, seconds) {
+  if (seconds < 8 || lines.length < 3) return []; const late = lines.map((l, i) => ({ at: l[0].start, gap: i ? l[0].start - lines[i - 1].at(-1).end : 0 })).filter((l) => l.at > seconds * 0.55 && l.at < seconds * 0.88); if (!late.length) return [];
+  const turn = late.reduce((a, b) => (b.gap > a.gap + 0.05 ? b : a)).at; return [['Sub drop', 0.04, 5, 'Hook'], ['Baligtad', Math.max(0, turn - 1.5), 6, 'Papunta sa bigla'], ['Boom', turn - 0.05, 7, 'Ang bigla']];
+}
+
 // captions: lines of words [{ word, start, end }]; cuts: seconds; taken: seconds that have a sound already.
 // Returns [{ kind, start, volume, why }], in time order, never two close together and never the same joke again and again.
-export function soundPlan({ captions = [], cuts = [], seconds, mood = 'nakakatawa', much = 1, taken = [] }) {
+export function soundPlan({ captions = [], cuts = [], seconds, mood: asked = 'nakakatawa', much = 1, taken = [] }) {
+  const mood = asked === 'auto' ? moodOf(captions.flat().map((w) => w.word).join(' ')) : asked;
   const gap = 1.3 / Math.max(0.4, Number(much)); const wishes = []; const add = (kind, start, weight, why) => { if (kind && start >= 0 && start < seconds - 0.15) wishes.push({ kind, start, weight, why }); };
   const turn = (list, i) => list[i % list.length];
   cuts.forEach((at, i) => add(turn(CUTS[mood], i), at - 0.12, mood === 'malinis' ? 4 : 1.5, 'Paglipat ng clip'));
   const lines = captions.filter((l) => l.length);
   if (mood !== 'malinis') {
-    lines.flat().forEach((w) => { const hit = soundFor(w.word); if (hit && (mood !== 'suspense' || DARK.test(hit.kind))) add(hit.kind, Math.max(w.start, w.end - 0.12), hit.weight, `“${w.word.replace(/[.,!?“”"]/g, '')}”`); });
+    lines.flat().forEach((w) => { const hit = soundFor(w.word); if (hit && (mood !== 'suspense' || DARK.test(hit.kind)) && (mood !== 'kuwento' || SERIOUS.test(hit.kind))) add(hit.kind, Math.max(w.start, w.end - 0.12), hit.weight, `“${w.word.replace(/[.,!?“”"]/g, '')}”`); });
     lines.forEach((l, i) => { const end = l.at(-1).end; const next = lines[i + 1]?.[0].start ?? seconds; if (next - end > 0.9 && PAUSE[mood].length) add(turn(PAUSE[mood], i), end + 0.12, 2.5, 'Tahimik na sandali'); });
     if (seconds > 5) add(END[mood], Math.max(0, seconds - 1.7), 2, 'Dulo ng video');
+    if (['kuwento', 'suspense'].includes(mood)) for (const w of arcOf(lines, seconds)) add(...w);
     if (!lines.length) { const step = Math.max(2.4, gap * 2.2); for (let t = 1.2, i = 0; t < seconds - 1; t += step, i++) add(turn(EMPTY[mood], i), t, 1, 'Pampasigla'); }
   }
   const kept = []; const uses = new Map();
@@ -56,7 +69,7 @@ export function soundPlan({ captions = [], cuts = [], seconds, mood = 'nakakataw
     const n = uses.get(w.kind) || 0; if (mood !== 'malinis' && n >= 2 + Math.floor(seconds / 45)) continue;
     uses.set(w.kind, n + 1); kept.push(w);
   }
-  return kept.sort((a, b) => a.start - b.start).slice(0, 60).map(({ kind, start, why }) => ({ kind, start: Math.round(start * 100) / 100, volume: loudOf(kind), why }));
+  return kept.sort((a, b) => a.start - b.start).slice(0, 60).map(({ kind, start, why }) => ({ kind, start: Math.round(start * 100) / 100, volume: Math.round(loudOf(kind) * (['kuwento', 'suspense'].includes(mood) && lines.some((l) => l[0].start < start + 0.5 && l.at(-1).end > start) ? 0.62 : 1) * 100) / 100, why })); // softer while somebody speaks
 }
 
 // One tap: a joke made of a sound and what the picture does with it. tool: from the kit of the editor, used on a short part of the clip from the line on.

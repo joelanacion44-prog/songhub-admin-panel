@@ -2091,8 +2091,8 @@ Maliwanag|Bright
 Gilid ng video|Video edge
 Huwag maglagay|None
 Lakas ng musika|Music volume
-Mahina|Quiet
-Malakas|Loud
+Mahina|Weak
+Malakas|Strong
 Tunog sa bawat hiwa|Sound at every cut
 Alisin ang patlang|Remove gaps
 Mahahaba lang|Only long ones
@@ -3143,7 +3143,7 @@ Kunin ulit kung nasaan ang linya|Take the frame at the playhead again
 AI ang mag-isip|Let the AI think
 Kailangan ng captions para mabasa ng AI ang video. O isulat mo na lang ang pamagat.|Captions are needed for the AI to read the video. Or write the title yourself.
 May naisip na ang AI. Baguhin kung gusto mo.|The AI has an idea. Change it if you like.
-Salita|Words
+Salita|Word
 Pamagat, 2 hanggang 5 salita|Title, 2 to 5 words
 Maliit na tatak|Small label
 Tatlo ang mapagpipilian. Pindutin ang gusto mo, o baguhin ang salita.|There are three to choose from. Press the one you like, or change the words.
@@ -4048,7 +4048,7 @@ Naghahanap pa ng ideya…|Looking for more ideas…
 Tinitingnan ang uso ngayon para sa bawat araw…|Looking at what is trending for every day…
 Walang ideya sa Kalendaryo. Pindutin ang Punuin mula sa uso, o magsulat ng ideya.|There are no ideas in the Calendar. Press Fill from the trends, or write an idea.
 Araw|Day
-May ideya na sa araw na iyon.|That day has an idea already.
+May ideya na sa araw na iyon.|That day already has an idea.
 Pumili ng araw.|Choose a day.
 , tapos na|, done
 , ito ang gagawin|, this one is next
@@ -7495,4 +7495,211 @@ kape, cellphone, kotse|coffee, cellphone, car
 Hal. tawa, aso, busina|E.g. laugh, dog, horn
 liwanag|brightness
 Sari-sari store|Sari-sari store
-{0} taon|{0} years`);
+{0} taon|{0} years
+Pangunahing AI|Main AI
+Script, ideya, plano ng edit|Scripts, ideas, edit plans
+Pamalit na AI|Backup AI
+Sumasalo kapag naubos ang una|Takes over when the first runs out
+Mabilis na AI|Fast AI
+Title, tags, description|Title, tags, description
+Nakikinig sa video|Listens to the video
+Boses na English|English voice
+Nagbabasa ng script|Reads the script
+AI ngayon|AI today
+AI meter|AI meter
+Natitirang AI: {0} sa {1}|AI left: {0} of {1}
+Gamit ng AI|AI usage
+Wala pang bilang. Lalabas ito pagkatapos ng unang tanong sa AI, o pindutin ang Basahin ngayon.|No count yet. It appears after the first AI request, or press Read now.
+{0} tanong pa ang libre ngayon.|{0} free requests left right now.
+Ubos na ang libreng AI sa ngayon. Unti-unti itong bumabalik.|The free AI is used up for now. It comes back little by little.
+AI ng Groq|Groq AI
+Hindi pa nababasa|Not read yet
+Babalik sa loob ng {0}|Back in {0}
+Puno, {0} bawat araw|Full, {0} a day
+{0} bawat araw, puno ulit sa loob ng {1}|{0} a day, full again in {1}
+Mga tanong sa device na ito ngayong araw: {0}|Requests from this device today: {0}
+Mga tanong mula sa device na ito|Requests from this device
+Boses ng Google ngayong araw|Google voice today
+{0} request|{0} requests
+Gastos sa fal.ai ngayong araw|Spent on fal.ai today
+{0} sa {1}|{0} of {1}
+Galing sa Groq mismo ang natitira, kasama ang nagamit ng 24/7. Ang Basahin ngayon ay gumagamit ng 1 tanong sa bawat AI.|What is left comes from Groq itself and includes what 24/7 used. Read now uses 1 request for each AI.
+Basahin ngayon|Read now
+Tinatanong ang Groq…|Asking Groq…
+Nabasa na.|Read.
+Sandali lang, nagpapahinga ang AI|One moment, the AI is resting
+May limit ang libreng AI sa bawat minuto. Hindi ito sira.|The free AI has a limit per minute. Nothing is broken.
+Hintayin ang bilang sa ibaba.|Wait for the countdown below.
+Subukan ulit. Hindi nawala ang nagawa mo.|Try again. Your work is not lost.
+Ubos na ang libreng AI ngayon|The free AI is used up for now
+May bilang ang libreng tanong sa bawat 24 na oras, at nagamit na lahat.|Free requests are counted per 24 hours, and all of them are used.
+Tingnan sa AI meter kung kailan babalik.|See in the AI meter when they come back.
+Habang wala pa: mag-edit nang mano-mano, o ikaw ang magsulat ng script.|Until then: edit by hand, or write the script yourself.
+Buksan ang AI meter|Open the AI meter
+Walang credit ang bayad na AI|The paid AI has no credit
+Kailangan ng card o credit ang serbisyong ito sa Vercel.|This Vercel service needs a card or credit.
+Puwedeng huwag munang gamitin. May libreng AI para sa script at edit.|You can leave it for now. There is free AI for scripts and editing.
+Hindi makakonekta|Cannot connect
+Putol o mahina ang internet, o abala ang kabila.|The internet is off or weak, or the other side is busy.
+Tingnan kung may signal o Wi-Fi.|Check your signal or Wi-Fi.
+Subukan ulit pagkalipas ng ilang segundo.|Try again after a few seconds.
+Kulang ang Google key|The Google key is missing
+Kailangan ito ng boses na Tagalog. Libre ito.|The Tagalog voice needs it. It is free.
+Buksan ang Settings, AI key at gastos.|Open Settings, AI keys and spending.
+Kopyahin doon ang libreng key mula sa Google AI Studio.|Paste the free key from Google AI Studio there.
+May kulang na key|A key is missing
+Ang uri ng larawan o video na pinili mo ay galing sa ibang serbisyo, at kailangan nito ng key.|The kind of picture or video you chose comes from another service, and it needs a key.
+Ilagay ang key sa Settings.|Put the key in Settings.
+O piliin ang Iginuhit o 3D sa node na Animation. Walang key iyon.|Or choose Drawn or 3D in the Animation node. That needs no key.
+Naabot ang limit ng gastos mo|Your spending limit was reached
+Ikaw ang naglagay ng limit para hindi lumampas ang bayad.|You set this limit so that the cost does not go over.
+Itaas ang limit sa Settings, o piliin ang libre.|Raise the limit in Settings, or choose the free one.
+Kailangan mong mag-sign in ulit|You need to sign in again
+Tapos na ang oras ng pag-sign in mo, o mali ang password.|Your sign-in has expired, or the password is wrong.
+Mag-sign in bilang may-ari.|Sign in as the owner.
+Bumalik dito. Naka-save ang gawa mo.|Come back here. Your work is saved.
+Puno ang storage ng browser|The browser storage is full
+Wala nang lugar sa device para sa mga video at resulta.|There is no more room on the device for videos and results.
+Buksan ang Mga project at burahin ang hindi na kailangan.|Open Projects and delete what you no longer need.
+I-download muna ang mahalaga.|Download the important ones first.
+Buksan ang Mga project|Open Projects
+Hindi kaya ng device na ito|This device cannot do it
+Kulang ang browser o ang lakas ng device para sa hakbang na ito.|The browser or the device is not strong enough for this step.
+I-update ang Brave o Chrome.|Update Brave or Chrome.
+Isara ang ibang tab, o ipadala sa 24/7 para ang cloud ang gumawa.|Close other tabs, or send it to 24/7 so that the cloud makes it.
+Masyadong matagal sumagot|The answer took too long
+Abala ang kabila, kaya itinigil ang paghihintay.|The other side is busy, so the waiting was stopped.
+Subukan ulit. Karaniwang gumagana sa ikalawa.|Try again. It usually works the second time.
+Naputol ang koneksiyon sa YouTube|The YouTube connection was lost
+Binawi o nag-expire ang pahintulot ng channel.|The permission of the channel expired or was withdrawn.
+I-connect ulit ang channel sa Settings.|Connect the channel again in Settings.
+Naputol ang koneksiyon sa Facebook|The Facebook connection was lost
+Binawi o nag-expire ang pahintulot ng Page.|The permission of the Page expired or was withdrawn.
+I-connect ulit ang Page sa Settings.|Connect the Page again in Settings.
+May node na hindi natuloy|A node did not finish
+Tapos ang video, pero may bahaging hindi nagawa.|The video is finished, but one part was not done.
+Hanapin ang node na may pulang gilid. Nakasulat doon ang dahilan.|Find the node with the red edge. The reason is written there.
+Pindutin ulit ang Simulan. Hindi na uulitin ang mga tapos na.|Press Start again. What is finished is not done twice.
+Pinigil muna ang pag-post|The post was held back
+May nakita ang Manager check na dapat mong tingnan.|The Manager check found something you should look at.
+Basahin ang dahilan sa node na Manager check.|Read the reason in the Manager check node.
+Ayusin, tapos patakbuhin ulit.|Fix it, then run it again.
+Nagkaproblema ang server|The server had a problem
+Hindi ito galing sa ginawa mo.|It is not because of what you did.
+Subukan ulit pagkalipas ng isang minuto.|Try again after a minute.
+Kung paulit-ulit, kopyahin ang detalye at ipadala kay Claude.|If it keeps happening, copy the details and send them to Claude.
+May mali sa program|Something is wrong in the program
+Isang bahagi ng site ang nagkamali. Hindi mo ito kasalanan.|One part of the site failed. It is not your fault.
+I-refresh ang page at subukan ulit.|Refresh the page and try again.
+Kung bumalik, kopyahin ang detalye at ipadala kay Claude.|If it comes back, copy the details and send them to Claude.
+I-refresh ang page|Refresh the page
+Subukan ulit sa {0} segundo|Try again in {0} seconds
+Kopyahin ang detalye|Copy the details
+Eksaktong mensahe|Exact message
+Hook checker|Hook checker
+Hook check|Hook check
+{0} salita, kayang basahin sa isang segundo|{0} words, readable in one second
+{0} salita. Bawasan hanggang 10|{0} words. Cut it down to 10
+Masyadong maikli. Lagyan ng tao at nangyayari|Too short. Add a person and something that happens
+Diretso sa nangyayari|Straight into the action
+Mabagal ang simula. Alisin ang pagbati o pasakalye|Slow start. Remove the greeting or the introduction
+May panganib, lihim o bilang|Has danger, a secret or a number
+Walang tensiyon. Sabihin kung ano ang mali o kakaiba|No tension. Say what is wrong or strange
+May taong masusundan|Has a person to follow
+Walang tao. Sino ang nasa kuwento?|No person. Who is in the story?
+May nangyayari na|Something is already happening
+Walang kilos. Magsimula sa ginagawa o nangyari|No action. Start with what is done or happened
+Puwede pa|Could be better
+Nagpapahinto|Stops the scroll
+Nakikita agad|Easy to picture
+Malinaw|Clear
+Nakakabitin|Makes them curious
+Unang linya ng video|First line of the video
+Hal. Kumurap ang litrato ng lolo ko.|E.g. My grandfather's photo blinked.
+Wika ng video|Language of the video
+Isulat ang unang linya|Write the first line
+Mabilis na check, libre|Quick check, free
+Marka ng AI|AI score
+Sinusukat ng AI ang hook…|The AI is testing the hook…
+Subukan ito|Try this
+Subukan ang isa sa mga ito|Try one of these
+Ilagay sa script|Put into the script
+Gumagamit ng 1 tanong ang AI. Hula ang marka: ang totoong sagot ay ang bilang ng hindi nag-swipe sa YouTube page.|The AI uses 1 request. The score is a guess: the real answer is how many did not swipe, on the YouTube page.
+Isulat muna ang unang linya.|Write the first line first.
+Mag-sign in muna para magamit ang AI.|Sign in first to use the AI.
+Nasa script na ang bagong unang linya. Pindutin ang Simulan para gawin ulit ang boses at video.|The new first line is in the script. Press Start to make the voice and the video again.
+Ano ang pumatok|What did well
+Kailangan ng 4 na public na video na mahigit 2 araw na. {0} pa lang ang mayroon.|It needs 4 public videos older than 2 days. There are only {0}.
+{0} views, {1}% ang hindi nag-swipe, {2}% ang napanood|{0} views, {1}% did not swipe, {2}% watched
+Gawan ng kasunod|Make a follow-up
+Detalye|Details
+Halos pare-pareho ang mga video: wala pang umabot sa 1.5 beses ng karaniwan ({0} views).|The videos are nearly the same: none has reached 1.5 times the usual ({0} views).
+Pagkakapareho ng mga pumatok|What the best ones share
+{0} video, {1} views ang gitna|{0} videos, {1} views in the middle
+Kumpara ito sa ibang video ng channel mo. Hindi ito patunay na iyon ang dahilan.|This compares with the other videos of your channel. It does not prove that this is the reason.
+{0} video pa lang ang pinagbatayan, kaya hula pa ito. Lilinaw ito kapag umabot sa 15.|Only {0} videos so far, so this is still a guess. It gets clearer at 15.
+Kumpara sa karaniwang video mo, {0} views.|Compared with your usual video, {0} views.
+Hanggang 20 segundo|Up to 20 seconds
+21 hanggang 40 segundo|21 to 40 seconds
+41 hanggang 65 segundo|41 to 65 seconds
+1 hanggang 3 minuto|1 to 3 minutes
+Mahigit 3 minuto|More than 3 minutes
+Madaling-araw|Before dawn
+Tanghali|Noon
+Hapon|Afternoon
+May tanong|Has a question
+May numero|Has a number
+Maikli, hanggang 40 letra|Short, up to 40 letters
+Mahaba, higit 40 letra|Long, over 40 letters
+Content calendar|Content calendar
+Mga ideya, oras ng automation at post sa isang buwan|Ideas, automation hours and posts in one month
+Kinukuha ang mga plano…|Getting the plans…
+Naunang buwan|Previous month
+Susunod na buwan|Next month
+Buwan|Month
+Magdagdag ng ideya|Add an idea
+Kahulugan ng kulay|What the colours mean
+Naka-planong post|Planned post
+Nasa YouTube na|On YouTube already
+Hindi na-save. Subukan ulit.|Not saved. Try again.
+Sine-save…|Saving…
+May ideya|Days with ideas
+Walang laman mula {0}|Empty from {0}
+Magdagdag, o punuin mula sa uso|Add one, or fill from the trends
+Susunod na automation|Next automation
+I-on ang Automation sa Nodes|Turn on Automation in Nodes
+Mag-sign in para makita|Sign in to see it
+Nai-post ngayong buwan|Posted this month
+Galing sa YouTube|From YouTube
+Lalabas kapag naka-connect ang YouTube|Appears when YouTube is connected
+walang laman|empty
+Inilipat sa {0}.|Moved to {0}.
+Hal. Bakit umiilaw ang mata ng pusa sa dilim?|E.g. Why do the eyes of a cat glow in the dark?
+Idagdag|Add
+Inalis ang ideya.|The idea was removed.
+Na-save.|Saved.
+Nasa {0} na ang ideya.|The idea is on {0}.
+tapos na|done
+Buksan sa Bot office|Open in the Bot office
+Buksan ang mga post|Open the posts
+Walang nangyari sa araw na ito.|Nothing happened on this day.
+Wala pang laman ang araw na ito.|This day is still empty.
+Mag-sign in bilang may-ari para magamit ang AI.|Sign in as the owner to use the AI.
+Tinitingnan ang uso ngayon…|Looking at the trends of today…
+Puno na ang susunod na 7 araw.|The next 7 days are full.
+{0} ideya ang naidagdag. Basahin at baguhin kung gusto mo.|{0} ideas were added. Read them and change what you like.
+Mga ideya at post sa device na ito. Mag-sign in para makita ang automation at YouTube.|Ideas and posts on this device. Sign in to see the automation and YouTube.
+Basahin ang ideya, tapos pindutin ang Idagdag.|Read the idea, then press Add.
+Kuwento, parang sine|Story, like cinema
+Kusang pumipili ng tunog ayon sa kuwento: sa hook, sa sinasabi, sa hiwa at sa bigla. Mas marami ang makikita kapag may Captions bago ito|Chooses the sounds by the story: at the hook, the words, the cuts and the turn. It finds more when Captions come before it
+Lapit, orbit, crane, dolly at iba pa, may parallax para magkalalim ang larawan|Push in, orbit, crane, dolly and more, with parallax that gives a picture depth
+Parallax (lalim)|Parallax (depth)
+Parallax, may lalim|Parallax, with depth
+Kusa: sa larawan at iginuhit|Automatic: on pictures and drawings
+Sa lahat ng clip|On every clip
+Umiikot sa paksa (orbit)|Around the subject (orbit)
+Bumababa mula sa itaas (crane)|Down from above (crane)
+Bumibilis na palapit (dolly)|Faster and faster closer (dolly)
+{0}, {1} kuha, parallax sa {2} clip|{0}, {1} shots, parallax on {2} clips
+Papunta sa bigla|Into the turn
+Ang bigla|The turn`);

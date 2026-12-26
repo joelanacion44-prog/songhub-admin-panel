@@ -1,6 +1,7 @@
 import { ask } from './_gateway.js';
 import { order } from './_live.js';
 import { denied, fail } from './_shared.js';
+import { metered } from './_meter.js';
 import { MOOD_NAMES } from '../music.js';
 import { ACTIONS } from '../revise.js';
 import { SHORT_LENGTHS, SHORTS } from '../shorts.js';
@@ -11,7 +12,8 @@ const object = (properties) => ({ type: 'object', properties, required: Object.k
 const oneOf = (list) => ({ type: 'string', enum: list });
 
 // Asks the AI, acting as the video editor, where the effects belong. The browser checks and applies the answer.
-export async function POST(request) {
+export const POST = metered(answer);
+async function answer(request) {
   const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
 

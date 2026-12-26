@@ -61,11 +61,11 @@ export function lightOver(kind) {
 
 /* ---------- any video: moves on the clips ---------- */
 
-export const MOVES = { sinematik: 'Sari-sari, parang sine', lapit: 'Dahan-dahang lapit', layo: 'Dahan-dahang layo', pan: 'Pan sa gilid', tabingi: 'Nakatabingi, may kaba', kamay: 'Hawak-kamay', latigo: 'Mabilis na hampas (whip)', suntok: 'Suntok sa bawat hiwa' };
+export const MOVES = { sinematik: 'Sari-sari, parang sine', lapit: 'Dahan-dahang lapit', layo: 'Dahan-dahang layo', pan: 'Pan sa gilid', tabingi: 'Nakatabingi, may kaba', kamay: 'Hawak-kamay', orbit: 'Umiikot sa paksa (orbit)', drone: 'Bumababa mula sa itaas (crane)', dolly: 'Bumibilis na palapit (dolly)', latigo: 'Mabilis na hampas (whip)', suntok: 'Suntok sa bawat hiwa' };
 // Keys for one clip. from: where it starts on the timeline; f: how strong, 0 to 1; each shot lasts about `every` seconds.
 export function movesFor(kind, clip, long, f, n = 0, every = 3) {
   if (long < 0.5 || !Object.hasOwn(MOVES, kind)) return []; const base = clip.kind === 'image' ? 0 : clip.in; const key = (at, { zoom = 1, x = 0, y = 0, angle = 0 } = {}) => ({ t: base + min(long, max(0, at)) * clip.speed, zoom: Math.round(zoom * 1000) / 1000, x: Math.round(x), y: Math.round(y), angle: Math.round(angle * 10) / 10, opacity: 1 });
-  const shots = max(1, Math.round(long / every)); const keys = []; const order = ['lapit', 'pan', 'tabingi', 'layo', 'kamay', 'suntok'];
+  const shots = max(1, Math.round(long / every)); const keys = []; const order = ['lapit', 'orbit', 'pan', 'drone', 'layo', 'dolly', 'tabingi', 'kamay'];
   for (let s = 0; s < shots; s++) {
     const [a, b] = [(long * s) / shots, (long * (s + 1)) / shots - (s < shots - 1 ? 0.04 : 0)]; const what = kind === 'sinematik' ? order[(n + s) % order.length] : kind; const side = (n + s) % 2 ? -1 : 1; const d = b - a;
     if (what === 'lapit') keys.push(key(a, { zoom: 1.04 }), key(b, { zoom: 1.1 + 0.34 * f, y: -14 * f }));
@@ -73,8 +73,13 @@ export function movesFor(kind, clip, long, f, n = 0, every = 3) {
     else if (what === 'pan') keys.push(key(a, { zoom: 1.2 + 0.14 * f, x: side * 90 * f }), key(b, { zoom: 1.2 + 0.14 * f, x: -side * 90 * f }));
     else if (what === 'tabingi') keys.push(key(a, { zoom: 1.18 + 0.22 * f, angle: side * 3 * f }), key(b, { zoom: 1.24 + 0.26 * f, angle: side * 9 * f }));
     else if (what === 'kamay') for (let i = 0, count = max(3, Math.round(d * 3)); i <= count; i++) keys.push(key(a + (d * i) / count, { zoom: 1.12, x: sin(i * 2.1 + n) * 16 * f, y: cos(i * 1.7 + s) * 13 * f, angle: sin(i * 1.3) * 1.3 * f }));
+    else if (what === 'orbit') keys.push(key(a, { zoom: 1.24 + 0.16 * f, x: side * 80 * f, angle: side * 2.4 * f }), key(a + d / 2, { zoom: 1.3 + 0.24 * f }), key(b, { zoom: 1.24 + 0.16 * f, x: -side * 80 * f, angle: -side * 2.4 * f }));
+    else if (what === 'drone') keys.push(key(a, { zoom: 1.3 + 0.26 * f, y: -100 * f }), key(b, { zoom: 1.12 + 0.06 * f, y: 26 * f }));
+    else if (what === 'dolly') keys.push(key(a, { zoom: 1.04 }), key(a + d * 0.6, { zoom: 1.1 + 0.06 * f }), key(b, { zoom: 1.22 + 0.36 * f, y: -12 * f }));
     else if (what === 'latigo') keys.push(key(a, { zoom: 1.35, x: side * 260 * f }), key(a + min(0.22, d * 0.3), { zoom: 1.08 }), key(b, { zoom: 1.12 }));
     else keys.push(key(a, { zoom: 1.16 + 0.3 * f }), key(a + min(0.3, d * 0.4), { zoom: 1.03 }), key(b, { zoom: 1.08 }));
   }
   return keys.filter((k, i) => !i || k.t - keys[i - 1].t > 0.015);
 }
+// Which clips get the parallax look as well. A picture and a drawn scene need it; a filmed person moves by themself. depth: '' decides, 'all', 'off'.
+export const deepens = (depth, clip, drawn) => depth !== 'off' && !clip.fx && !clip.cut && (depth === 'all' || clip.kind === 'image' || drawn);

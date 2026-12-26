@@ -2,6 +2,7 @@ import { hasCloudflare } from './_cloudflare.js';
 import { ask } from './_gateway.js';
 import { lessonOrder } from './_bantay.js';
 import { denied, fail } from './_shared.js';
+import { metered } from './_meter.js';
 import { cleanDraw, LISTS } from '../scene-words.js';
 import { CONTENT, DRAMAS } from '../content.js';
 import { NARRATOR, sameWords } from '../speakers.js';
@@ -96,7 +97,8 @@ async function outline(request, { topic, to, parts, kind }) {
 const KEEP = 'Write so that nobody scrolls away. Line 1 is at most 12 words and begins in the middle of the strangest or most dangerous moment, no greeting and no introduction. Until the end one question stays open. Every second scene brings something unexpected, and most scenes end on a word that makes people need the next one. About two thirds on comes the most tense moment, with very short sentences. The last line answers the question with a surprise and makes people want to see the beginning again. Show danger, secrets and choices with exact details; never blood, cruelty or a promise that is not kept.';
 
 // Writes a video as scenes: what is said, what the picture shows, and how it moves.
-export async function POST(request) {
+export const POST = metered(answer);
+async function answer(request) {
   const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
 

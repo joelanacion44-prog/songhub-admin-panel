@@ -1,3 +1,4 @@
+import { countCall } from './_meter.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { isOwner, OWNER, personOf, readOwner } from './_session.js';
 import { autoBlock, gate } from './_block.js';
@@ -101,7 +102,7 @@ function passwordIn(headers) {
 }
 
 // Every free model of Groq has a number of requests per day of its own, so the next one takes over when the first is used up.
-const MODELS = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
+export const MODELS = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
 const settings = (model, effort) => ({ model, reasoning_effort: model.startsWith('qwen') ? 'none' : ['low', 'medium', 'high'].includes(effort) ? effort : 'low' });
 function spareOf(body, tried) {
   if (typeof body !== 'string') return null;
@@ -129,8 +130,8 @@ export async function groq(path, init, tried = []) {
     console.error('Groq unreachable', error);
     return { error: fail(502, 'Hindi maabot ang Groq. Subukan ulit.') };
   }
-  if (upstream.ok) return { ok: upstream };
-  const detail = await upstream.text();
+  if (upstream.ok) { countCall(init.body, upstream.headers); return { ok: upstream }; }
+  const detail = await upstream.text(); countCall(init.body, upstream.headers, detail);
   console.error('Groq error', upstream.status, detail);
   if (detail.includes('model_terms_required')) {
     return { error: fail(403, 'Tanggapin muna ang terms ng AI voice sa console.groq.com (Playground, piliin ang orpheus-v1-english).') };

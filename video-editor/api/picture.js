@@ -3,6 +3,7 @@ import { cloudflareOf, freePicture } from './_cloudflare.js';
 import { falKey, falPicture } from './_fal.js';
 import { connect, explain } from './_gateway.js';
 import { denied, fail } from './_shared.js';
+import { metered } from './_meter.js';
 import { giveFilm, searchFilms } from './_film.js';
 import { DRAMAS } from '../content.js';
 
@@ -16,7 +17,8 @@ const STYLES = {
 };
 
 // Makes the picture of one scene.
-export async function POST(request) {
+export const POST = metered(answer);
+async function answer(request) {
   const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
 

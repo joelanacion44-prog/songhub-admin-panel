@@ -1,11 +1,13 @@
 import { generateSpeech } from 'ai';
 import { connect, explain } from './_gateway.js';
 import { denied, fail } from './_shared.js';
+import { metered } from './_meter.js';
 
 const VOICES = { babae: 'hpp4J3VqNfWAUOO0d1Us', lalaki: 'CwhRBWXzGAHq8TQ4Fs17' };
 
 // Reads one scene aloud, in Tagalog or English.
-export async function POST(request) {
+export const POST = metered(answer);
+async function answer(request) {
   const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
 

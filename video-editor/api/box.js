@@ -23,7 +23,8 @@ import { graphOf, isDue, loadPilot, nextVideo, readPilot, savePilot } from './_p
 import { answerNow, clearReplies, replies, replyCount, saveReplies, sendReply, skipReply, stopReplies } from './_reply.js';
 import { peopleActions } from './_people.js';
 import { onlyOwner, outside, ownerActions, ownerBack, ownerByCode } from './_owner.js';
-import { denied, fail } from './_shared.js';
+import { denied, fail, groq, MODELS } from './_shared.js';
+import { metered } from './_meter.js';
 import { accounts, choosePage, connectFacebook, connectMeta, connectYoutube, coverYoutube, commentYoutube, DIRECT, facebookBack, forget, numbers, Problem, publish, publishPhotos, youtubeBack } from './_social.js';
 import { trends } from './_trend.js';
 import { makePrompt } from './_prompt.js';
@@ -350,6 +351,11 @@ Object.assign(actions, {
     return Response.json({ pilot: next });
   },
   autos: async () => Response.json({ list: (await loadAutos()).map(shown) }, PRIVATE),
+  // One tiny question to each free model, because only an answer tells what is left.
+  async aiLeft() {
+    await Promise.all(MODELS.map((model) => groq('chat/completions', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, max_completion_tokens: 1, messages: [{ role: 'user', content: '.' }] }) }, MODELS)));
+    return Response.json({ ok: true }, PRIVATE);
+  },
   // The page does not know what the cloud has made in the meantime, so that part is kept.
   async autoSave({ auto }) {
     const autos = await loadAutos();
@@ -543,7 +549,8 @@ export function GET(request) {
   }
   return part ? oauth(request, part) : new Response(null, { status: 405, headers: { allow: 'POST' } });
 }
-export async function POST(request) {
+export const POST = metered(answer);
+async function answer(request) {
   const part = oauthPart(new URL(request.url));
   if (Object.hasOwn(BACK, part)) return new Response(null, { status: 405, headers: { allow: 'GET' } });
   if (part) return oauth(request, part);

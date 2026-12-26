@@ -1,8 +1,10 @@
 import { denied, fail, groq } from './_shared.js';
+import { metered } from './_meter.js';
 
 const TARGETS = { tl: 'natural, conversational Filipino (Tagalog)', en: 'natural, conversational English' };
 
-export async function POST(request) {
+export const POST = metered(answer);
+async function answer(request) {
   const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
 

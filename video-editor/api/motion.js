@@ -3,11 +3,13 @@ import { connect, explain } from './_gateway.js';
 import { falMotion } from './_fal.js';
 import { agnes } from './_plugins.js';
 import { denied, fail } from './_shared.js';
+import { metered } from './_meter.js';
 
 const MODEL = 'klingai/kling-4.0-flash';
 
 // Turns a picture into a video. It takes minutes, so one request starts the job and later ones ask for the result.
-export async function POST(request) {
+export const POST = metered(answer);
+async function answer(request) {
   const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
 

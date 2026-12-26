@@ -1,9 +1,11 @@
 import { denied, fail, groq } from './_shared.js';
+import { metered } from './_meter.js';
 
 const MAX_BYTES = 4 * 1024 * 1024; // Vercel rejects bodies over 4.5 MB
 const LANGUAGES = new Set(['en', 'tl']);
 
-export async function POST(request) {
+export const POST = metered(answer);
+async function answer(request) {
   const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
 

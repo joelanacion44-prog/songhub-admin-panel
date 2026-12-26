@@ -5,9 +5,10 @@ import { group, photo, talk } from './_talk.js';
 import { digest } from './_digest.js';
 import { cover } from './_thumb.js';
 import { trim } from './_trim.js';
-import { first } from './_first.js';
+import { first, hook } from './_first.js';
 import { tags } from './_tags.js';
 import { denied, fail } from './_shared.js';
+import { metered } from './_meter.js';
 
 const LANGUAGES = { tl: 'natural, conversational Filipino (Taglish is fine)', en: 'natural, conversational English' };
 
@@ -24,13 +25,14 @@ function withoutTitle(caption, titles) {
 const TAGS = 'A hashtag names the subject, the thing shown, the kind of video or the people it is for, never a filler word. ';
 const tone = (to) => (to === 'tl' ? 'Write the way Filipinos talk: whole Filipino sentences in which everyday English words are fine, never an English title with one Filipino word in it. ' : '');
 
-export async function POST(request) {
+export const POST = metered(answer);
+async function answer(request) {
   const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
 
   const { text, to, kind, ...rest } = await request.json().catch(() => ({})) ?? {};
   if (kind === 'connections') return Response.json(connections());
-  if (['talk', 'group', 'photo', 'scenes', 'cover', 'trim', 'digest', 'first'].includes(kind)) return Object.hasOwn(LANGUAGES, to) ? { talk, group, photo, scenes, cover, trim, digest, first }[kind](request, rest, LANGUAGES[to]) : fail(400, 'Hindi tama ang wika.');
+  if (['talk', 'group', 'photo', 'scenes', 'cover', 'trim', 'digest', 'first', 'hook'].includes(kind)) return Object.hasOwn(LANGUAGES, to) ? { talk, group, photo, scenes, cover, trim, digest, first, hook }[kind](request, rest, LANGUAGES[to]) : fail(400, 'Hindi tama ang wika.');
   if (kind === 'bot') return Object.hasOwn(LANGUAGES, to) ? runBot(request, rest, LANGUAGES[to]) : fail(400, 'Hindi tama ang wika.');
   if (kind === 'tags') return Object.hasOwn(LANGUAGES, to) ? tags(request, { text, ...rest }, LANGUAGES[to]) : fail(400, 'Hindi tama ang wika.');
   if (typeof text !== 'string' || !text.trim() || text.length > 12000 || !Object.hasOwn(LANGUAGES, to)) {

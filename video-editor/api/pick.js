@@ -1,6 +1,7 @@
 import { covers, direct, find, mood, see } from './_direct.js';
 import { edit } from './_photo.js';
 import { denied, fail, groq } from './_shared.js';
+import { metered } from './_meter.js';
 import { DESIGN_IDS } from '../plan.js';
 
 const LIKE = {
@@ -32,7 +33,8 @@ async function words(image) {
 }
 
 // Shows the AI a sheet of numbered pictures and returns { pick }: the number of the best one for a thumbnail. ask: 'words' describes the captions instead, 'edit' plans the work on a photo.
-export async function POST(request) {
+export const POST = metered(answer);
+async function answer(request) {
   const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
   const { image, text = '', count = 1, ask, ...more } = await request.json().catch(() => ({})) ?? {};

@@ -3,7 +3,7 @@ import { key, make } from './pins.js';
 import { barList, brief, manyLines, whole } from './yt-charts.js';
 
 const HOUR = 3600e3; const DAY = 24 * HOUR; const MANILA = 8 * HOUR;
-export const ROOMS = [['buod', 'Buod'], ['bantay', 'Bantay'], ['video', 'Mga video'], ['tao', 'Mga nanood'], ['kita', 'Layunin at kita'], ['lahat', 'Lahat']];
+export const ROOMS = [['buod', 'Buod'], ['bantay', 'Bantay'], ['pumatok', 'Ano ang pumatok'], ['video', 'Mga video'], ['tao', 'Mga nanood'], ['kita', 'Layunin at kita'], ['lahat', 'Lahat']];
 const ROOM = 'yt-room'; let room = ROOMS.some(([id]) => id === localStorage.getItem(ROOM)) ? localStorage.getItem(ROOM) : 'buod';
 // Shows one room; every card says to which it belongs (data-room).
 export function rooms(nav, body, tiles) {

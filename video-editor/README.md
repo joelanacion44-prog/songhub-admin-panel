@@ -76,6 +76,12 @@ Website para i-edit ang maiikling video:
 - **First comment** (`commentYoutube` in `api/_social.js`, `post-pack.js`): placed by itself after a post on YouTube; in the cloud it is the line `COMMENT:` of `post.txt`. YouTube lets no app pin it.
 - **Language of the site** (`lang.js`, `lang-en.js`): the pages are written in Tagalog and shown in English by default; the switch is at the end of the menu. A new text needs a line `Tagalog|English` in `lang-en.js`. Code that reads the text of a button uses `asWritten(el)`. Browsers that are driven by a program (tests, the 24/7 worker) and hidden editors stay in Tagalog.
 - **Scan** (`node-scan.js`): a beam over every node before a run, and over the one at work.
+- **AI meter** (`ai-meter.js`, `api/_meter.js`): Groq tells with every answer how many requests of the day are left; the numbers travel in the header `x-ai-used`.
+- **Clear errors** (`oops.js`): a red status line that is known becomes a card with the reason, the steps and a button.
+- **Content calendar** (`calendar.html`, `plan-board.js`): ideas, automation hours, planned posts and videos in one month. An idea that is changed here changes in the board and in the automations.
+- **What did well** (`hits.js`, `yt-hits.js`): the best videos against the median of the channel, and what they share.
+- **Hook checker** (`hook-check.js`, `hook-rules.js`, `api/_first.js`): fixed rules while typing, one question to the AI on request.
+- **Automatic sounds and parallax**: `funny.js` (mood `auto`, the arc of a story), `camera.js` and the shader `parallax` in `pro-shader.js`.
 - **Kulay** (`room.js`, `live-room.js`): color wheels, curves, 12 handang kulay, LUT na `.cube`, paggaya ng kulay ng larawan at pagtutugma ng lahat ng clip. Lahat ay nagiging isang 17×17×17 na LUT sa `clip.room`.
 - **Guhit** (`ink.js`, `live-ink.js`): drawing sa video na kusang isinusulat, o sabay sa pagtugtog. Kasama sa mga text, `kind: 'ink'`.
 - **Sound FX** (`sfx.js`, `funny.js`, `live-board.js`): 1,020 tunog na ginagawa sa device (tawa, hayop, meme, kalye at iba pa); kusang inilalagay ayon sa captions, hiwa at tahimik na sandali; at 12 isang-pindot na biro. Walang AI request.

@@ -1,9 +1,11 @@
 import { denied, fail, groq } from './_shared.js';
+import { metered } from './_meter.js';
 
 const MAX_TEXT = 200; // limit of the Orpheus model
 const VOICES = new Set(['autumn', 'diana', 'hannah', 'austin', 'daniel', 'troy']);
 
-export async function POST(request) {
+export const POST = metered(answer);
+async function answer(request) {
   const refusal = await denied(request, { people: true });
   if (refusal) return refusal;
 

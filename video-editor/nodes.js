@@ -1915,8 +1915,8 @@ async function styleWork(node, bench, signal) {
     if (node.type === 'loop') { const { loopEnd } = await import('./jolt.js'); if (!loopEnd(ed, totalOf(ed.clips))) return mark(node.id, 'skip', 'Nilaktawan: masyadong maikli ang video'); did.push('ang dulo ay bumabalik sa simula'); }
     if (node.type === 'series') { const { putSeries } = await import('./jolt.js'); const label = putSeries(ed, values, totalOf(ed.clips)); did.push([label, values.next.trim() && `sa dulo: ${values.next.trim()}`].filter(Boolean).join(', ') || 'walang inilagay'); }
     if (node.type === 'camera') {
-      const { movesFor, MOVES } = await import('./camera.js'); const f = Number(values.strength) / 100; let n = 0;
-      ed.setClips(ed.clips.map((c, i) => { const long = clipLength(c); if (long < 0.5) return c; const keys = movesFor(values.move, c, long, f, i, Number(values.every)); if (!keys.length) return c; n += Math.max(1, Math.round(long / Number(values.every))); return { ...c, keys }; }), 0); did.push(`${MOVES[values.move]}, ${n} kuha`);
+      const { deepens, movesFor, MOVES } = await import('./camera.js'); const f = Number(values.strength) / 100; let n = 0; let deep = 0; const drawn = ancestors(graph, node.id).some((x) => x.type === 'toon' && !['tao', 'aivideo'].includes(x.values.show));
+      ed.setClips(ed.clips.map((c, i) => { const long = clipLength(c); if (long < 0.5) return c; const keys = movesFor(values.move, c, long, f, i, Number(values.every)); if (!keys.length) return c; n += Math.max(1, Math.round(long / Number(values.every))); const fx = deepens(values.depth, c, drawn); if (fx) deep++; return { ...c, keys, ...(fx && { fx: 'parallax' }) }; }), 0); did.push(`${MOVES[values.move]}, ${n} kuha${deep ? `, parallax sa ${deep} clip` : ''}`);
     }
     if (node.type === 'calm') {
       const { calmDown, trimEnds } = await import('./shorten.js'); did.push(...calmDown(ed)); if (values.ends) { const gone = await trimEnds(ed); if (gone) did.push(`${gone.toFixed(1)} segundong patay ang naalis`); } if (!did.length) return mark(node.id, 'skip', 'Hindi naman sobra ang galaw at tunog');
@@ -2481,6 +2481,15 @@ async function autoFromLink() {
   autoSay('Nasa board na ang mga node nito. I-save ulit pagkatapos mong baguhin.');
 }
 $('autoChip').addEventListener('click', () => $('auto').click());
+// The first line of the script on the board, or of the idea; what is chosen there goes into the script.
+$('hookCheck').addEventListener('click', async () => {
+  const { openHook } = await import('./hook-check.js'); const script = graph.nodes.find((n) => n.type === 'script' && results[n.id]?.scenes?.length); const scenes = script && results[script.id].scenes; const calendar = graph.nodes.find((n) => n.type === 'calendar'); const idea = graph.nodes.find((n) => n.type === 'idea')?.values.topic.trim() || (calendar && pickIdea(readDays(calendar.values.list), dayOf(), true)?.t) || '';
+  const first = (t) => t.trim().match(/^[^.!?…]+[.!?…]+["”']?/)?.[0].trim() || t.trim();
+  openHook({
+    line: scenes ? first(scenes[0].say) : '', story: scenes ? scenes.map((s) => s.say).join(' ') : idea, to: script?.values.to === 'en' ? 'en' : 'tl', ask: async (values) => { if (!await passwordReady()) throw new Error('Mag-sign in muna para magamit ang AI.'); return askApi('post', values, new AbortController().signal); },
+    use: scenes && !stop ? async (line) => { const old = first(scenes[0].say); const rest = scenes[0].say.trim().slice(old.length).trim(); results[script.id] = { ...results[script.id], scenes: scenes.map((s, i) => (i ? s : { ...s, say: `${/[.!?…]$/.test(line) ? line : `${line}.`} ${rest}`.trim() })) }; await saveResults(); states.delete(script.id); render(); status('Nasa script na ang bagong unang linya. Pindutin ang Simulan para gawin ulit ang boses at video.'); } : null,
+  });
+});
 $('autoFresh').addEventListener('click', () => { autoNow = null; fillAuto(); autoSay('Bagong automation mula sa mga node na nasa board.'); });
 $('autoForm').addEventListener('submit', (e) => {
   e.preventDefault();
