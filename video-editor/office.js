@@ -1531,18 +1531,18 @@ auto = createAutoOffice({
   ask: (values) => askBox(values), ready: passwordReady,
   tell(r) { if (!chatting?.room.all) group.add(ALL, { from: r.bot, text: r.text, at: r.at, bad: r.bad, link: ['#auto', 'Buksan ang mga ulat'] }); },
   log(entries) { reported = entries; logbook.cloud([...cloudJobs, ...reported]); },
-  changed: () => renderBots(),
+  changed: (autos) => { floor.news?.({ autos }); renderBots(); },
 });
 const loadAuto = () => (sessionStorage.getItem(PASSWORD) ? auto.load().catch((error) => console.warn(error)) : undefined);
 async function refreshNight() {
   if (!sessionStorage.getItem(PASSWORD)) return;
   inbox = await askBox({ action: 'replyCount' }).catch(() => inbox);
   const { jobs } = await askBox({ action: 'list' }).catch(() => ({}));
-  if (!jobs) return;
+  if (!jobs) return; floor.news?.({ jobs });
   const count = (...names) => jobs.filter((j) => names.includes(j.status)).length;
   const { step, nodes } = jobs.find((j) => j.status === 'working') || {};
   nightWorks = count('working') > 0 && (nodes ? 'Ginagawa ang Nodes mo sa cloud' : 'Nag-e-edit ng video sa cloud');
-  if (!nodesHere) { nodeWork.clear(); if (step) nodeWork.set(BOT_OF[step], `${TYPES[step].name}, sa cloud`); }
+  if (!nodesHere) { nodeWork.clear(); if (step) nodeWork.set(BOT_OF[step], `${TYPES[step].name}, sa cloud`); floor.stage?.(step && nightWorks ? [step] : []); }
   cloudJobs = jobs.map(({ id, sent, name, status: state, nodes: graph, step: at, note: why, posted = [], missed = [] }) => ({
     id, bot: 'night', from: '24/7', at: sent, state: { working: 'now', waiting: 'wait', failed: 'bad' }[state] || 'done',
     text: [graph ? name.replaceAll('-', ' ') : name, state === 'working' && at && `Ginagawa: ${TYPES[at]?.name || 'Nodes'}`, why && (why === 'walang-boses' ? 'Walang narinig na nagsasalita' : 'Hindi natuloy ang edit'), posted.length && `Na-post sa ${posted.length} app`, missed.length && `Hindi na-post sa ${missed.length} app`].filter(Boolean).join('. '),
@@ -1592,7 +1592,7 @@ function renderRun() {
   $('handOpen').hidden = !mayHand() || Boolean(officeRun) || !officeSaid;
   $('handBox').hidden = !mayHand() || Boolean(officeRun);
   $('handNone').hidden = !$('handBox').hidden || !$('handHow').value;
-  $('toHand').classList.toggle('due', mayHand());
+  $('toHand').classList.toggle('due', mayHand()); floor.news?.({ hand: mayHand() });
   if (!$('handBox').hidden && $('handBox').dataset.at !== String(result.at)) { $('handBox').dataset.at = result.at; $('handTitle').value = splitPost(result.post || '').title; }
   $('handGo').textContent = handing ? 'Ipinapadala…' : `Ipadala kay Claude para sa ${$('handWhere').value}`;
   $('handGo').disabled = handing;
@@ -1737,12 +1737,14 @@ addEventListener('storage', (e) => { if (e.key === KEY) { takeDesks(); renderBot
 
 const embedded = window.parent !== window; // the minimized node page shows the office
 document.body.classList.toggle('embedded', embedded);
+const kinds = new Map(); // the nodes at work now
 listen({
   now({ type, say, part }) {
     const bot = BOT_OF[type];
     const live = type.startsWith('live-'); // the nine bots of the live editor work side by side
     const text = `${live ? 'Live editor' : TYPES[type].name}: ${say}${part > 0 && !say.includes('%') ? ` ${Math.round(part * 100)}%` : ''}`;
     if (nodeWork.get(bot) === text) return;
+    kinds.set(type, Date.now()); if (!live) for (const k of kinds.keys()) if (k !== type) kinds.delete(k); floor.stage?.([...kinds.keys()]);
     const next = !nodesHere || !nodeWork.has(bot);
     nodesHere = true;
     if (!live) nodeWork.clear();
@@ -1755,11 +1757,11 @@ listen({
     message.small.close();
   },
   done({ type }) { // the page at work writes in the log by itself
-    takeDesks();
+    takeDesks(); kinds.delete(type); floor.stage?.([...kinds.keys()]);
     if (type.startsWith('live-')) { nodeWork.delete(BOT_OF[type]); showFloor(); }
   },
   end() {
-    takeDesks();
+    takeDesks(); kinds.clear(); floor.stage?.([]);
     nodesHere = false;
     nodeWork.clear();
     showFloor();

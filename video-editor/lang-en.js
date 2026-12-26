@@ -825,7 +825,7 @@ I-on ang automation|Turn on the automation
 Gawing bagong automation|Make a new automation
 Tingnan sa Bot office|See in the Bot office
 Gagawin ito sa cloud, kaya puwede mong patayin ang phone. Nagsisimula ito isang beses bawat oras.|This is done in the cloud, so you can turn off your phone. It starts once every hour.
-Tingnan sa 24/7|See in 24/7
+Tingnan sa 24/7|See it in 24/7
 Anong video ang gusto mo?|What video do you want?
 Isulat sa isang pangungusap. Gagawin nito ang lahat ng node|Write it in one sentence. All the nodes are made for you
 60 segundong 3D piksel tungkol sa magsasakang nag-alaga ng pato, may twist, nakakatawang tunog|60 second 3D pixel story about a farmer who raised a duck, with a twist, funny sounds
@@ -7767,4 +7767,29 @@ Baterya|Battery
 Storage ng site|Site storage
 Memory ng page|Page memory
 {0} gumagawa, {1} naghihintay|{0} working, {1} waiting
-Problema|Problems`);
+Problema|Problems
+Eksena|Scene
+Daloy ng video|Video progress
+Mga natapos na video|Finished videos
+Kailangan ka rito|You are needed here
+{0} kailangan mong tingnan|{0} for you to check
+Wala kang kailangang gawin. Ayos ang lahat.|Nothing for you to do. Everything is fine.
+Hindi natuloy sa 24/7:|Did not finish in 24/7:
+Tapos na pero hindi na-post:|Finished but not posted:
+{0} video ang mahigit 3 oras nang nakapila.|{0} videos have been waiting for more than 3 hours.
+I-post sa 24/7|Post it in 24/7
+Huminto ang automation: {0}|The automation stopped: {0}
+Ayusin sa Nodes|Fix it in Nodes
+May tapos na video na puwede nang i-post.|A finished video is ready to post.
+Isang araw na lang ang may ideya sa kalendaryo.|Only one more day has an idea in the calendar.
+Walang ideya sa kalendaryo para sa susunod na araw.|The calendar has no idea for the next days.
+Buksan ang kalendaryo|Open the calendar
+{0} na lang ang libreng tanong sa AI ngayon.|Only {0} free AI requests left now.
+Ubos na ang libreng AI. Babalik sa loob ng {0}.|The free AI is used up. Back in {0}.
+Walang automation na naka-on, kaya walang gagawing video nang kusa.|No automation is on, so no video is made by itself.
+I-on sa Nodes|Turn on in Nodes
+{0}, na-post sa {1} app|{0}, posted to {1} app(s)
+{0}, hindi pa na-post|{0}, not posted yet
+Wala pang natapos sa 24/7. Lalabas dito at sa dingding ang bawat matapos na video.|Nothing finished in 24/7 yet. Every finished video appears here and on the wall.
+Kulay ng opisina|Office colours
+Lalabas ang bagong kulay sa susunod na bukas|The new colours appear the next time you open it`);

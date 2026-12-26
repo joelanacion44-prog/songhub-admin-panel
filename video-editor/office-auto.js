@@ -64,7 +64,7 @@ export function createAutoOffice({ ask, ready, tell, log, changed }) {
     $('reportNone').hidden = reports.length > 0;
     $('reports').replaceChildren(...reports.slice(0, 12).map(report));
     log(office.reports.map((r) => ({ id: `r${r.at}${r.bot}`, bot: r.bot, from: 'Awtomatikong opisina', at: r.at, state: r.bad ? 'bad' : 'done', text: r.text.split('\n')[0] })));
-    changed();
+    changed(autos);
   }
   // What the bots found since the last visit is said in the chat, the oldest first.
   function news() {
