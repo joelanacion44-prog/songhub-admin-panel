@@ -1,0 +1,28 @@
+// A finished film on a big screen of light in the middle of the 3D office. The bots come to look, and the owner posts it from here.
+import { CORE } from './hall-plan.js';
+import { key, make } from './pins.js';
+
+const clock = (s) => `${Math.floor((s || 0) / 60)}:${String(Math.floor((s || 0) % 60)).padStart(2, '0')}`;
+// The whole file with its progress, so that the picture can be drawn in the room and the sound never stops.
+export async function fetchFilm(url, tell, signal) {
+  const answer = await fetch(url, { signal }); if (!answer.ok) throw new Error('Hindi makuha ang video. Buksan ulit ang opisina at subukan.'); const all = Number(answer.headers.get('content-length')) || 0; if (!answer.body || !all) return answer.blob();
+  const parts = []; let have = 0; const from = answer.body.getReader(); for (;;) { const { done, value } = await from.read(); if (done) break; parts.push(value); have += value.length; tell(have / all); } return new Blob(parts, { type: 'video/mp4' });
+}
+// began(), ended(): the room makes place and is itself again. platforms: [id, name]; post(film, platform, blob).
+export function createCinema({ T, scene, stage, began, ended, platforms, post }) {
+  const screen = new T.Group(); screen.visible = false; const edge = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: '#7ff0ff', toneMapped: false })); const glass = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: '#000', toneMapped: false })); glass.position.z = 0.02; screen.add(edge, glass); scene.add(screen);
+  const video = Object.assign(make('video', '', 'cinema-film'), { playsInline: true, preload: 'auto' }); const bar = make('section', '', 'hall-cinema'); bar.hidden = true; bar.setAttribute('aria-label', 'Sinehan ng opisina'); const title = make('strong'); title.translate = false; const say = make('small'); say.setAttribute('role', 'status'); const go = key('', () => (video.paused ? video.play().catch(() => {}) : video.pause()), 'primary cinema-go'); const seek = Object.assign(make('input'), { type: 'range', min: 0, max: 1000, value: 0 }); seek.setAttribute('aria-label', 'Bahagi ng video'); const time = make('span', '0:00'); const shut = key('Isara', () => close());
+  const where = make('select'); where.setAttribute('aria-label', 'I-post ang video'); where.append(new Option('I-post sa…', ''), ...platforms.map(([id, name]) => new Option(name, id))); const top = make('div', '', 'cinema-top'); const row = make('div', '', 'cinema-row'); top.append(title, say); row.append(go, seek, time, where, shut); bar.append(top, row); stage.append(video, bar);
+  let film = null; let blob = null; let url = ''; let stop = null; let texture = null; const kept = new Map(); const face = () => { const icon = video.paused ? 'M8 5l11 7-11 7z' : 'M7 5h4v14H7zM13 5h4v14h-4z'; go.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}" fill="currentColor"/></svg>`; go.setAttribute('aria-label', video.paused ? 'I-play' : 'I-pause'); }; face();
+  for (const name of ['play', 'pause', 'ended']) video.addEventListener(name, face); video.addEventListener('timeupdate', () => { if (!seek.held) seek.value = String(Math.round((video.currentTime / (video.duration || 1)) * 1000)); time.textContent = `${clock(video.currentTime)} / ${clock(video.duration)}`; }); seek.addEventListener('pointerdown', () => { seek.held = true; }); seek.addEventListener('change', () => { seek.held = false; }); seek.addEventListener('input', () => { video.currentTime = (Number(seek.value) / 1000) * (video.duration || 0); });
+  where.addEventListener('change', async () => { const to = where.value; where.value = ''; if (!to || !film) return; video.pause(); try { await post(film, to, blob); } catch (error) { say.textContent = error.message; } });
+  function close() { stop?.abort(); stop = null; video.pause(); video.removeAttribute('src'); video.load(); if (url) URL.revokeObjectURL(url); url = ''; texture?.dispose(); texture = null; glass.material.map = null; screen.visible = false; if (!bar.hidden) { bar.hidden = true; stage.classList.remove('watching'); film = null; ended(); } }
+  async function open(next) {
+    if (film) close(); film = next; stop = new AbortController(); const { signal } = stop; title.textContent = next.name.replaceAll('-', ' '); say.textContent = 'Kinukuha ang video…'; bar.hidden = false; stage.classList.add('watching'); go.disabled = true; began();
+    try {
+      blob = kept.get(next.id) || await fetchFilm(next.files['video.mp4'].url, (p) => { say.textContent = `Kinukuha ang video… ${Math.round(p * 100)}%`; }, signal); if (signal.aborted) return; kept.clear(); kept.set(next.id, blob); url = URL.createObjectURL(blob); video.src = url; await new Promise((ok, bad) => { video.onloadeddata = ok; video.onerror = () => bad(new Error('Hindi mabuksan ang video sa browser na ito.')); }); if (signal.aborted) return;
+      const k = video.videoWidth / video.videoHeight; const h = k < 1 ? 4.5 : 3.3; const w = h * k; glass.scale.set(w, h, 1); edge.scale.set(w + 0.1, h + 0.1, 1); screen.position.set(CORE.x, 0.72 + h / 2, CORE.z); texture = new T.VideoTexture(video); texture.colorSpace = T.SRGBColorSpace; Object.assign(glass.material, { map: texture }); glass.material.color.set('#fff'); glass.material.needsUpdate = true; screen.visible = true; go.disabled = false; say.textContent = ''; began(k < 1); await video.play().catch(() => { say.textContent = 'Pindutin ang play.'; });
+    } catch (error) { if (!signal.aborted) { say.textContent = error.message; go.disabled = true; } }
+  }
+  return { open, close, get on() { return !bar.hidden; }, get playing() { return !bar.hidden && !video.paused; }, video };
+}

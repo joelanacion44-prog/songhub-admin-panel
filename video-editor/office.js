@@ -1552,6 +1552,14 @@ async function refreshNight() {
   cloud = `${count('waiting', 'working')} nakapila, ${count('done')} tapos na.`;
   renderBots();
 }
+// What the owner can do from the room itself: one more video now, and posting a finished one.
+floor.news?.({ act: {
+  async make(id) { if (!await passwordReady()) throw new Error('Mag-sign in muna.'); const { topic, list } = await askBox({ action: 'autoNow', id }); floor.news?.({ autos: list }); refreshNight(); return topic; },
+  async post(job, platform, video) {
+    if (!await passwordReady()) throw new Error('Mag-sign in muna.'); const words = job.files['post.txt'] ? await fetch(job.files['post.txt'].url).then((r) => (r.ok ? r.text() : '')).catch(() => '') : ''; const again = (job.posted || []).includes(platform); if (again && !confirm('Na-post na ito roon. Ituloy pa rin?')) return;
+    openPublish({ platform, video: platform === 'tiktok' ? video : null, from: { job: job.id, file: 'video.mp4' }, name: 'video.mp4', ...splitPost(words, 1), again, cover: platform === 'youtube' && Boolean(job.files['thumbnail.jpg']), ready: passwordReady, done: (url) => { note('posting', `Na-post: ${url}`); refreshNight(); } });
+  },
+} });
 refreshNight();
 setInterval(() => { if ((waitingNight || inbox?.on) && !document.hidden) refreshNight(); }, 90000);
 loadAuto();

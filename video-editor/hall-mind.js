@@ -117,6 +117,11 @@ export function createMind(ids, { say = () => {}, spark = () => {} } = {}) {
     state(id, state, must) { const b = bots.get(id); if (b.state === 'working' && state !== 'working' && !still) { feel(b, 'happy', 4); b.cheer = time + 1.8; } if (state === 'working' && b.state !== state) b.faceUntil = 0; b.state = state; b.must = must; if (must) { b.until = 0; b.link = null; } },
     call(id, seconds) { const b = bots.get(id); if (!b) return; if (!seconds) { b.until = 0; return; } if (b.must) { feel(b, 'happy', 2); return; } if (game?.group.includes(b)) over(); const news = b.until < time; b.until = time + seconds; if (news) for (const o of all) if (o.goal?.kind === 'front') o.goal = null; feel(b, 'happy', 3); },
     speak(id, ms) { const b = bots.get(id); if (b) b.talk = time + ms / 1000; }, play, kind: () => game?.kind || '',
+    // A film is shown over the machine: those who are free come to look. on = false: they may go, and are glad.
+    watch(on) {
+      if (!on) { for (const b of all) if (b.goal?.film) { b.until = 0; b.goal.film = false; feel(b, 'happy', 3); b.cheer = time + 1.6; } return 0; } if (still) return 0; if (game) over(); const places = [...Array(6).keys()].map((i) => [4.35, (i - 2.5) * 0.33]).concat([...Array(8).keys()].map((i) => [5.45, (i - 3.5) * 0.24])).map(([r, a]) => [CORE.x + sin(a) * r, CORE.z + cos(a) * r, a]).filter(([x, z]) => costAt(x, z) < 9);
+      const come = all.filter(free).sort((a, b) => hypot(a.x - CORE.x, a.z - 3) - hypot(b.x - CORE.x, b.z - 3)).slice(0, places.length); come.forEach((b, i) => { const [x, z, a] = places[i]; b.until = Infinity; send(b, { kind: 'front', film: true, x, z, yaw: a + PI, act: 'stand' }); }); return come.length;
+    },
     // The owner holds a finger on the floor: those that are free come there. Returns how many.
     gather(x, z, seconds = 12) { if (still) return 0; const near = all.filter(free).sort((a, b) => hypot(a.x - x, a.z - z) - hypot(b.x - x, b.z - z)).slice(0, 7); near.forEach((b, i) => { const a = (i / near.length) * 2 * PI; const [px, pz] = [x + sin(a) * 0.95, z + cos(a) * 0.95]; if (costAt(px, pz) === 9) return; b.until = time + seconds; send(b, { kind: 'front', x: px, z: pz, yaw: Math.atan2(x - px, z - pz), act: 'wave' }); feel(b, 'happy', 4); }); return near.length; },
     // Two that work one after the other: a line of light between them for a while.

@@ -7792,4 +7792,31 @@ I-on sa Nodes|Turn on in Nodes
 {0}, hindi pa na-post|{0}, not posted yet
 Wala pang natapos sa 24/7. Lalabas dito at sa dingding ang bawat matapos na video.|Nothing finished in 24/7 yet. Every finished video appears here and on the wall.
 Kulay ng opisina|Office colours
-Lalabas ang bagong kulay sa susunod na bukas|The new colours appear the next time you open it`);
+Lalabas ang bagong kulay sa susunod na bukas|The new colours appear the next time you open it
+Hindi makuha ang video. Buksan ulit ang opisina at subukan.|Cannot get the video. Open the office again and try.
+Sinehan ng opisina|Cinema of the office
+Bahagi ng video|Position in the video
+I-post ang video|Post the video
+Kinukuha ang video… {0}%|Getting the video… {0}%
+Hindi mabuksan ang video sa browser na ito.|This browser cannot open the video.
+Pindutin ang play.|Press play.
+Ulat|Report
+Gagawin mo|To do
+Natapos|Finished
+Panoorin dito|Watch here
+natapos na video|videos finished
+na-post|posted
+nakapila|waiting
+Huling 24 oras|Last 24 hours
+{0} gawain ng mga bot sa device na ito. Pinakamasipag:|{0} tasks of the bots on this device. The busiest:
+Susunod na video: {0}|Next video: {0}
+Walang nakatakdang video.|No video is planned.
+{0} na lang ang libreng tanong sa AI. Baka hindi matapos ang video. Ituloy pa rin?|Only {0} free AI requests are left. The video may not be finished. Go on anyway?
+Gumawa ng video ngayon|Make a video now
+Nasa pila na: {0}|In the queue: {0}
+May bagong video tayo, team!|We have a new video, team!
+Gagawin ito sa 24/7 gamit ang automation mo at ang libreng AI. Ang node ng YouTube o Facebook sa automation ang magpapasya kung ipo-post.|It is made in 24/7 with your automation and the free AI. The YouTube or Facebook node of the automation decides whether it is posted.
+Gumawa ng automation|Make an automation
+Ulat ngayon|Report of today
+Mag-sign in muna.|Sign in first.
+Na-post na ito roon. Ituloy pa rin?|It was posted there already. Go on anyway?`);
