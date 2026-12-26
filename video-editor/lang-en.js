@@ -7842,4 +7842,5 @@ Ako ang bantay ng views mo, Boss. {0} na lahat.|I guard your views, Boss. {0} in
 Lampas {0} views na ang “{1}”!|“{1}” has passed {0} views!
 May {0} bagong subscriber! {1} na tayo.|{0} new subscribers! We are at {1}.
 +{0} views ang “{1}” mula noong huling tingin.|+{0} views for “{1}” since the last look.
-Tinitingnan ko sa YouTube…|Looking at YouTube…`);
+Tinitingnan ko sa YouTube…|Looking at YouTube…
+Tingnan ang mga computer|See the computers`);
