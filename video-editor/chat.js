@@ -208,7 +208,7 @@ function trending() {
   if (now?.turns.at(-1)?.who === 'me') now.turns.pop();
   say('Ano ang uso ngayon?');
   answer(async (signal) => {
-    const { ideas } = await ask('/api/box', { action: 'trend', niche: String(readMine().niche || '').slice(0, 200), place: 'PH', angle: '', to: 'tl' }, signal);
+    const { ideas } = await ask('/api/box', { action: 'trend', niche: String(readMine().niche || '').slice(0, 200), place: 'all', angle: '', to: 'tl' }, signal);
     return {
       who: 'ai', text: 'Galing ito sa Google Trends at Google News ngayon. Pumili ng gagawan ng script.',
       cards: ideas.map((i) => ({ kind: 'idea', title: '', text: `${i.topic} ${i.why}`.trim(), from: `Mula sa: ${i.from.title}${i.from.searches ? ` (${i.from.searches.toLocaleString('en')}+ na naghanap)` : ''}` })),

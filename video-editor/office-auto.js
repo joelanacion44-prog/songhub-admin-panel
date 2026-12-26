@@ -3,7 +3,7 @@ import { createAutoList, hourName, newAutoId, nextAuto, whenName } from './auto-
 import { chain, isReady } from './graph.js';
 import { robot } from './crew.js';
 import { BOT_OF } from './live.js';
-import { applyMine } from './mine.js';
+import { applyMine, readMine } from './mine.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text = '', className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
@@ -18,7 +18,7 @@ export function createAutoOffice({ ask, ready, tell, log, changed }) {
   let seen = 0;
   try { seen = Number(localStorage.getItem(SEEN)) || 0; } catch { /* they are told again */ }
   const say = (text, bad = false) => { $('autoSay').textContent = text; $('autoSay').classList.toggle('bad', bad); };
-  const list = createAutoList({ home: $('autoList'), ask, say, words: 'Buksan sa Nodes', changed(next) { autos = next; show(); }, open(a) { location.href = `nodes.html#auto=${a.id}`; } });
+  const list = createAutoList({ home: $('autoList'), ask, say, words: 'Buksan sa Nodes', changed(next) { autos = next; show(); load().catch(() => {}); }, open(a) { location.href = `nodes.html#auto=${a.id}`; } });
 
   for (const [id, [name, about]] of Object.entries(DUTIES)) {
     const row = make('label', '', 'duty');
@@ -57,7 +57,6 @@ export function createAutoOffice({ ask, ready, tell, log, changed }) {
     $('toAuto').classList.toggle('on', office.on || Boolean(next));
     $('officeOn').checked = office.on;
     $('dutyHour').value = String(office.hour);
-    if (document.activeElement !== $('dutyNiche')) $('dutyNiche').value = office.niche;
     for (const box of $('dutyList').querySelectorAll('input')) box.checked = office.duties[box.value];
     list.show(autos);
     $('autoNone').hidden = autos.length > 0;
@@ -83,15 +82,17 @@ export function createAutoOffice({ ask, ready, tell, log, changed }) {
     show();
     news();
   }
-  const values = () => ({ on: $('officeOn').checked, hour: Number($('dutyHour').value), niche: $('dutyNiche').value.trim(), duties: Object.fromEntries([...$('dutyList').querySelectorAll('input')].map((b) => [b.value, b.checked])) });
+  // What the page is about is not asked here: it stands in the Settings or in the Trend research of Nodes already.
+  const nicheNow = () => { let own = ''; try { own = readMine().niche || JSON.parse(localStorage.getItem('editor-nodes') || '{}').nodes?.find((n) => n.type === 'trend' && n.values?.niche?.trim())?.values.niche || ''; } catch { /* unreadable */ } return String(own || office?.niche || '').trim().slice(0, 200); };
+  const values = () => ({ on: $('officeOn').checked, hour: Number($('dutyHour').value), niche: nicheNow(), duties: Object.fromEntries([...$('dutyList').querySelectorAll('input')].map((b) => [b.value, b.checked])) });
   async function save() {
     office = (await ask({ action: 'officeSave', office: values() })).office;
     show();
   }
   const during = (el, run) => list.during(el, async () => { try { await run(); } catch (error) { show(); throw error; } });
-  $('officeOn').addEventListener('change', () => during($('officeOn'), async () => { await save(); say(office.on ? `Naka-on na. Unang ulat: ${whenName(office.next)}. Puwedeng patay ang phone at PC.` : 'Naka-off na ang awtomatikong opisina. Hindi kasama rito ang mga automation ng Nodes.'); }));
-  for (const id of ['dutyHour', 'dutyNiche', 'dutyList']) $(id).addEventListener('change', () => during($(id), async () => { await save(); say('Na-save.'); }));
-  $('dutyNow').addEventListener('click', () => during($('dutyNow'), async () => { say('Nag-iikot na ang mga bot. Sandali lang…'); office = (await ask({ action: 'officeNow' })).office; show(); news(); say('Tapos na ang mga bot. Nasa ibaba ang ulat nila, at nasa Bot chat din.'); $('reports').scrollIntoView({ block: 'nearest' }); }));
+  $('officeOn').addEventListener('change', () => during($('officeOn'), async () => { await save(); say(office.on ? `Naka-on na. Unang ulat: ${whenName(office.next)}. ${autos.some((a) => a.on) ? 'Puwedeng patay ang phone at PC.' : 'Para gumawa rin ng video, pindutin ang I-on sa automation sa ibaba.'}` : 'Naka-off na ang awtomatikong opisina. Hindi kasama rito ang mga automation ng Nodes.'); }));
+  for (const id of ['dutyHour', 'dutyList']) $(id).addEventListener('change', () => during($(id), async () => { await save(); say('Na-save.'); }));
+  $('dutyNow').addEventListener('click', () => during($('dutyNow'), async () => { say('Nag-iikot na ang mga bot. Sandali lang…'); if (nicheNow() !== office?.niche) await save(); office = (await ask({ action: 'officeNow' })).office; show(); news(); say('Tapos na ang mga bot. Nasa ibaba ang ulat nila, at nasa Bot chat din.'); $('reports').scrollIntoView({ block: 'nearest' }); }));
   async function open() {
     if (!await ready()) return;
     say('');

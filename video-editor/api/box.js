@@ -345,6 +345,11 @@ Object.assign(actions, {
     if (!old && autos.length >= MOST_AUTOS) return fail(429, `Hanggang ${MOST_AUTOS} automation lang. Burahin muna ang isa.`);
     const list = old ? autos.map((a) => (a === old ? next : a)) : [...autos, next];
     await saveAutos(list);
+    // One switch for all: an automation that is turned on takes the daily round of the office with it. Whoever turns the office off later keeps it off.
+    if (next.on && !old?.on) {
+      const office = await loadOffice();
+      if (!office.on) { const niche = office.niche || next.graph.nodes.find((n) => n.type === 'trend')?.values.niche || next.niche || ''; await saveOffice(readOffice({ ...office, on: true, last: Date.now(), niche, ...(!DUTIES.some((id) => office.duties[id]) && { duties: {} }) })); }
+    }
     return Response.json({ list: list.map(shown) }, PRIVATE);
   },
   async autoDrop({ id }) {

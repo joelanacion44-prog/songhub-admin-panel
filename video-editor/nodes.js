@@ -260,7 +260,7 @@ function outcome(node) {
       const dot = Object.assign(make('input'), { type: 'radio', name: `idea-${node.id}`, checked: idea.topic === r.topic, disabled: Boolean(stop) });
       dot.addEventListener('change', () => { results[node.id] = { ...r, topic: idea.topic, note: 'Ikaw ang pumili ng ideya' }; states.delete(node.id); saveResults(); render(); });
       const { title, searches, source, url } = idea.from;
-      const about = make('small', `${idea.why} Mula sa: ${title}${searches ? `, ${searches.toLocaleString('en-US')}+ naghanap` : ''}. `);
+      const about = make('small', `${idea.why} Mula sa: ${title}${searches ? `, ${searches.toLocaleString('en-US')}+ naghanap` : ''}${idea.from.where ? ` sa ${idea.from.where}` : ''}. `);
       if (url) about.append(Object.assign(make('a', source || 'Basahin'), { href: url, target: '_blank', rel: 'noopener' }));
       row.append(dot, make('strong', idea.topic), make('b', String(idea.score)), about);
       set.append(row);
@@ -1201,7 +1201,7 @@ const trendOf = (node) => childrenOf(graph, node.id).find((n) => n.type === 'tre
 async function fillDays(node, signal) {
   const trend = trendOf(node); const script = graph.nodes.find((n) => n.type === 'script' && ancestors(graph, n.id).includes(node)); const today = dayOf(); const many = Number(node.values.days); let days = readDays(node.values.list); const before = days.filter((x) => x.t).length; const ask = trend?.values || {};
   for (let turn = 0; turn < 3 && freeDays(days, today, many); turn++) {
-    mark(node.id, 'now', turn ? 'Naghahanap pa ng ideya…' : 'Tinitingnan ang uso ngayon para sa bawat araw…'); let got; try { got = await askBox({ action: 'trend', niche: ask.niche || '', place: ask.place || 'PH', angle: ask.angle || '', to: script?.values.to || 'tl', count: Math.max(3, Math.min(7, freeDays(days, today, many))), used: days.map((x) => x.t).filter(Boolean).slice(-60) }, signal); } catch (error) { if (signal?.aborted || days.filter((x) => x.t).length === before) throw error; console.warn(error); break; }
+    mark(node.id, 'now', turn ? 'Naghahanap pa ng ideya…' : 'Tinitingnan ang uso ngayon para sa bawat araw…'); let got; try { got = await askBox({ action: 'trend', niche: ask.niche || '', place: ask.place || 'all', angle: ask.angle || '', to: script?.values.to || 'tl', count: Math.max(3, Math.min(7, freeDays(days, today, many))), used: days.map((x) => x.t).filter(Boolean).slice(-60) }, signal); } catch (error) { if (signal?.aborted || days.filter((x) => x.t).length === before) throw error; console.warn(error); break; }
     const next = fillPlan(days, got.ideas.map((x) => x.topic), today, many); if (writeDays(next) === writeDays(days)) break; days = next; node.values.list = writeDays(days); saveGraph();
   } return days.filter((x) => x.t).length - before;
 }
@@ -2393,11 +2393,12 @@ function showAutos() {
   autoList.show(autos);
   $('autoMine').hidden = !autos?.length;
 }
+// Nobody has to think of a name: it comes from what the videos are about, with a number when there is one like it.
+function nameOfAuto(topics) { const of = (type) => graph.nodes.find((n) => n.type === type && isReady(graph, n)); const about = topics[0] || of('trend')?.values.niche.trim() || of('prompt')?.values.topic.trim() || (of('calendar') ? 'Kalendaryo araw-araw' : 'Uso araw-araw'); const name = about.replace(/\s+/g, ' ').slice(0, 40).trim(); let n = 2; let full = name; while ((autos || []).some((a) => a.name === full)) full = `${name} ${n++}`; return full; }
 const startsWith = (type) => graph.nodes.some((n) => n.type === type && isReady(graph, n) && childrenOf(graph, n.id).length);
 function fillAuto() {
   const idea = graph.nodes.find((n) => n.type === 'idea');
   const now = autoNow || { name: '', days: [0, 1, 2, 3, 4, 5, 6], hours: [18], topics: idea?.values.topic.trim() ? [idea.values.topic.trim()] : [], again: false };
-  $('autoName').value = now.name;
   for (const box of $('autoDays').querySelectorAll('input')) box.checked = now.days.includes(Number(box.value));
   $('autoHour').value = String(now.hours[0] ?? 18);
   $('autoTimes').value = String(now.hours.length || 1);
@@ -2466,13 +2467,13 @@ $('autoForm').addEventListener('submit', (e) => {
     if (own.length && !confirm(`Kusang ipo-post ang bawat video ng automation na ito sa ${own.join(', ')}, nang hindi mo muna napapanood. Ituloy?`)) { autoSay('Hindi pa naka-on.'); return; }
     const auto = {
       id: autoNow?.id || newAutoId(), on: true,
-      name: $('autoName').value.trim() || topics[0]?.slice(0, 40) || 'Uso araw-araw', days: [...$('autoDays').querySelectorAll('input:checked')].map((b) => Number(b.value)), hours, topics, again: empty === 'again', refill: empty === 'ai', niche: topics.join(', ').slice(0, 200), graph: copy,
+      name: autoNow?.name || nameOfAuto(topics), days: [...$('autoDays').querySelectorAll('input:checked')].map((b) => Number(b.value)), hours, topics, again: empty === 'again', refill: empty === 'ai', niche: topics.join(', ').slice(0, 200), graph: copy,
     };
     autos = (await askBox({ action: 'autoSave', auto })).list;
     autoNow = autos.find((a) => a.id === auto.id);
     showAutos();
     fillAuto();
-    autoSay(`Naka-on na. Unang video: ${whenName(autoNow.next)}. Puwede mong patayin ang phone o PC.`);
+    autoSay(`Naka-on na, pati ang Bot office. Unang video: ${whenName(autoNow.next)}. Puwede mong patayin ang phone o PC.`);
   });
 });
 if (!sessionStorage.getItem('editor-cloud')) loadAutoList(false).catch(() => {}); // only the line at the top; the window says what is wrong

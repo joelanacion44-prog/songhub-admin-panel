@@ -25,7 +25,7 @@ export function createAutoList({ home, ask, changed, say, open, words = 'Buksan'
         press(a.on ? 'I-off' : 'I-on', async () => {
           if (!a.on && a.alone.length && !confirm(`Kusang ipo-post ang bawat video nito sa ${a.alone.join(', ')}, nang hindi mo muna napapanood. Ituloy?`)) { say(''); return; }
           changed((await ask({ action: 'autoSave', auto: { ...a, on: !a.on } })).list);
-          say(a.on ? 'Naka-off na.' : 'Naka-on na.');
+          say(a.on ? 'Naka-off na.' : 'Naka-on na, pati ang Bot office. Puwedeng patay ang phone at PC.');
         }),
         press(words, async () => { say(''); await open(a); }),
         press('Burahin', async () => { if (!confirm(`Burahin ang automation na "${a.name}"?`)) { say(''); return; } changed((await ask({ action: 'autoDrop', id: a.id })).list, a.id); say('Nabura na.'); }),
