@@ -53,7 +53,7 @@ export function createAutoOffice({ ask, ready, tell, log, changed }) {
     if (!office) return;
     const next = nextAuto(autos);
     $('autoLine').hidden = !office.on && !next;
-    $('autoLine').textContent = [office.on && `Awtomatiko ang opisina. Susunod na ulat: ${whenName(office.next)}`, next && `Susunod na video: ${next.name}, ${whenName(next.next)}`].filter(Boolean).join('  ·  ');
+    $('autoLine').replaceChildren(...[office.on && `Awtomatiko ang opisina. Susunod na ulat: ${whenName(office.next)}`, next && `Susunod na video: ${next.name}, ${whenName(next.next)}`].filter(Boolean).map((text) => Object.assign(document.createElement('span'), { textContent: text })));
     $('toAuto').classList.toggle('on', office.on || Boolean(next));
     $('officeOn').checked = office.on;
     $('dutyHour').value = String(office.hour);

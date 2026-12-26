@@ -44,7 +44,7 @@ export function createBots(T, scene, bots, tones, plastic) {
   const node = (parent, x = 0, y = 0, z = 0) => { const o = new T.Object3D(); o.position.set(x, y, z); o.rotation.order = 'YXZ'; parent?.add(o); return o; };
   const root = node(null); const hip = node(root, 0, 0.42, 0); const neck = node(hip, 0, 0.43, 0); const head = node(neck, 0, 0.275, 0); const shoulder = [node(hip, 0.215, 0.335, 0), node(hip, -0.215, 0.335, 0)]; const elbow = shoulder.map((s) => node(s, 0, -0.2, 0)); const hand = node(elbow[0], 0, -0.25, 0.03); const leg = [node(root, 0.095, 0.44, 0), node(root, -0.095, 0.44, 0)]; const knee = leg.map((l) => node(l, 0, -0.2, 0)); const none = new T.Matrix4().makeScale(0, 0, 0); const flatOne = new T.Object3D();
   const soft = (a, b, k) => a + (b - a) * k;
-  function pose(b, t, dt, loud) {
+  function pose(b, t, dt, loud, gaze) {
     const p = (b.pose ||= { a: [[0, 0.12, 0], [0, 0.12, 0]], head: [0, 0, 0], y: 0, lean: 0, turn: 0 }); const s = b.sit; const w = min(1, b.speed / 1.2); const beat = t * (6.2 + b.speed * 1.6) + b.seed; const breath = sin(t * 1.7 + b.seed) * 0.5 + 0.5; const talk = b.talk > b.now;
     // The wishes of this moment: shoulder forward, shoulder outward, elbow; head down, side, tilt.
     let A = [[-0.05 - 0.5 * w * sin(beat), 0.14, -0.22 - 0.35 * w], [-0.05 + 0.5 * w * sin(beat), 0.14, -0.22 - 0.35 * w]]; let H = [0.03 * sin(t * 0.9 + b.seed), 0.35 * sin(t * 0.31 + b.seed) * sin(t * 0.17 + b.seed * 2), 0.04 * sin(t * 0.7 + b.seed)]; let y = breath * 0.008; let lean = 0; let turn = 0;
@@ -56,18 +56,20 @@ export function createBots(T, scene, bots, tones, plastic) {
     if (b.act === 'stand' && talk) A = [[-0.9 + 0.35 * sin(t * 3.7 + b.seed), 0.25, -0.8], [-0.7 + 0.35 * cos(t * 2.9 + b.seed), 0.25, -0.8]]; if (talk) { H[0] += 0.07 * sin(t * 9); H[2] += 0.05 * sin(t * 4 + b.seed); }
     if (b.cheer > b.now) { A = [[-0.4, 2.7 + 0.2 * sin(t * 12), -0.2], [-0.4, 2.7 - 0.2 * sin(t * 12), -0.2]]; y += 0.03 * Math.abs(sin(t * 9)); }
     if (loud > 0.02 && !w) { H[0] += loud * 0.22 * sin(t * 8); y += loud * 0.02 * Math.abs(sin(t * 8)); } // they move with the sound that is played on the page
+    // They look where the pointer or the finger is, unless they work or talk with somebody.
+    b.glance = 0; if (gaze && !w && b.act !== 'type' && !b.link && !talk) { const [gx, gz] = [gaze[0] - b.x, gaze[1] - b.z]; const far = Math.hypot(gx, gz); if (far < 9) { let a = Math.atan2(gx, gz) - b.yaw; a = Math.atan2(sin(a), cos(a)); if (Math.abs(a) < 1.9) { H[1] = max(-1.05, min(1.05, a)); H[0] = min(0.35, 0.5 / max(0.8, far)); b.glance = max(-1, min(1, a)); } } }
     const k = min(1, dt * 9); for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) p.a[i][j] = soft(p.a[i][j], A[i][j], b.act === 'type' || w ? min(1, dt * 16) : k); for (let j = 0; j < 3; j++) p.head[j] = soft(p.head[j], H[j], k); p.y = soft(p.y, y, k); p.lean = soft(p.lean, lean + 0.06 * w, k); p.turn = soft(p.turn, turn, k);
-    root.position.set(b.x, 0, b.z); root.rotation.y = b.yaw + p.turn; hip.position.y = 0.42 + p.y + 0.02 * s + w * 0.022 * Math.abs(sin(beat)); hip.rotation.set(p.lean, 0, w * 0.045 * sin(beat)); neck.rotation.set(p.head[0], p.head[1], p.head[2]);
+    root.position.set(b.x, 0, b.z); root.scale.set(max(0.001, b.fade ?? 1), max(0.001, 0.3 + 0.7 * (b.fade ?? 1)) * ((b.fade ?? 1) > 0.02 ? 1 : 0.001), max(0.001, b.fade ?? 1)); root.rotation.y = b.yaw + p.turn; hip.position.y = 0.42 + p.y + 0.02 * s + w * 0.022 * Math.abs(sin(beat)); hip.rotation.set(p.lean, 0, w * 0.045 * sin(beat)); neck.rotation.set(p.head[0], p.head[1], p.head[2]);
     for (let i = 0; i < 2; i++) { const m = i ? -1 : 1; shoulder[i].rotation.set(p.a[i][0], 0, m * p.a[i][1]); elbow[i].rotation.set(p.a[i][2], 0, 0); const go = m * sin(beat) * w; const low = b.act === 'crouch' ? 0.7 : 0; leg[i].position.y = 0.44 + p.y; leg[i].rotation.set(-1.5 * s + go * 0.62 * (1 - s) - low, 0, m * 0.05 * s); knee[i].rotation.x = 1.5 * s + max(0, -m * cos(beat)) * 0.75 * w * (1 - s) + low * 1.5; }
     root.updateMatrixWorld(true);
   }
   const at = new T.Vector3();
-  function draw(t, dt, now, loud, seen = null) {
+  function draw(t, dt, now, loud, seen = null, gaze = null) {
     bots.forEach((b, i) => {
-      b.now = now; pose(b, t, dt, loud); for (const [name, o] of [['head', head], ['visor', head], ['face', head], ['ears', head], ['body', hip], ['belt', hip]]) part[name].setMatrixAt(i, o.matrixWorld);
+      b.now = now; pose(b, t, dt, loud, gaze); for (const [name, o] of [['head', head], ['visor', head], ['face', head], ['ears', head], ['body', hip], ['belt', hip]]) part[name].setMatrixAt(i, o.matrixWorld);
       for (let j = 0; j < 2; j++) { part.upper.setMatrixAt(i * 2 + j, shoulder[j].matrixWorld); part.fore.setMatrixAt(i * 2 + j, elbow[j].matrixWorld); part.elbows.setMatrixAt(i * 2 + j, elbow[j].matrixWorld); part.thigh.setMatrixAt(i * 2 + j, leg[j].matrixWorld); part.shin.setMatrixAt(i * 2 + j, knee[j].matrixWorld); }
-      part.mug.setMatrixAt(i, b.holds === 'mug' ? hand.matrixWorld : none); at.setFromMatrixPosition(head.matrixWorld); b.top = at.y; const f = max(0, FACES.indexOf(b.frame)); cells.setXY(i, f % 4, f < 4 ? 1 : 0);
-      flatOne.position.set(b.x, 0.012, b.z); flatOne.scale.setScalar(1); flatOne.updateMatrix(); part.shade.setMatrixAt(i, flatOne.matrix); const on = b.id === seen ? 1.35 : { working: 1 + 0.1 * sin(t * 5), alert: 1.15 + 0.2 * sin(t * 8), todo: 0.9, ready: 1 }[b.state] || (b.until > now ? 0.9 : 0); flatOne.position.y = 0.02; flatOne.scale.setScalar(max(on, 0.0001)); flatOne.updateMatrix(); part.ring.setMatrixAt(i, flatOne.matrix);
+      part.mug.setMatrixAt(i, b.holds === 'mug' ? hand.matrixWorld : none); at.setFromMatrixPosition(head.matrixWorld); b.top = at.y; const f = max(0, FACES.indexOf(b.frame)); b.eyes = (b.eyes || 0) + (b.glance - (b.eyes || 0)) * min(1, dt * 12); cells.setXY(i, (f % 4) - b.eyes * 0.05, f < 4 ? 1 : 0);
+      flatOne.position.set(b.x, 0.012, b.z); flatOne.scale.setScalar(b.fade ?? 1); flatOne.updateMatrix(); part.shade.setMatrixAt(i, flatOne.matrix); const on = b.id === seen ? 1.35 : { working: 1 + 0.1 * sin(t * 5), alert: 1.15 + 0.2 * sin(t * 8), todo: 0.9, ready: 1 }[b.state] || (b.until > now ? 0.9 : 0); flatOne.position.y = 0.02; flatOne.scale.setScalar(max(on, 0.0001)); flatOne.updateMatrix(); part.ring.setMatrixAt(i, flatOne.matrix);
     });
     for (const m of Object.values(part)) m.instanceMatrix.needsUpdate = true; cells.needsUpdate = true;
   }

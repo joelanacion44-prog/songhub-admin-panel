@@ -21,6 +21,8 @@ export const SPOTS = [
   { id: 'board1', x: -1.3, z: -7.7, yaw: Math.PI, act: 'write' }, { id: 'board2', x: 1.3, z: -7.7, yaw: Math.PI, act: 'write' },
   { id: 'halaman1', x: -10.3, z: 9.6, yaw: -Math.PI * 0.75, act: 'water' }, { id: 'halaman2', x: 10.3, z: 9.6, yaw: Math.PI * 0.75, act: 'water' },
 ];
+// Whoever steps into one comes out of the other.
+export const PORTALS = [{ x: -3.95, z: -7.9 }, { x: 3.95, z: -7.9 }]; SPOTS.push(...PORTALS.map((p, i) => ({ id: `portal${i}`, x: p.x, z: p.z, yaw: Math.PI, act: 'portal', to: PORTALS[1 - i] })));
 export const THINGS = { coffee: [-11.2, 5.1, 0.7, 2.2], board: [0, -8.5, 4.6, 0.5], plants: [[-11, 10.4], [11, 10.4], [-11, -8.1], [11, -8.1]] };
 // Where they stand when the owner calls: rows before the first tables.
 export const frontOf = (i, n) => { const row = Math.floor(i / 12); const here = Math.min(12, n - row * 12); return { x: ((i % 12) - (here - 1) / 2) * Math.min(1.35, 17 / Math.max(1, here)), z: 9.2 + row * 1.25, yaw: 0 }; };

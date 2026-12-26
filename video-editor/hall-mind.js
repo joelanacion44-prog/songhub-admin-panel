@@ -5,7 +5,7 @@ import { CORE, costAt, frontOf, pathTo, SEATS, SPOTS } from './hall-plan.js';
 const { abs, cos, floor, hypot, max, min, PI, random, sin } = Math; const pick = (list) => list[floor(random() * list.length)]; const mixed = (list) => list.map((x) => [random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 export const turnTo = (a, b, most) => { const d = ((b - a + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI; return a + max(-most, min(most, d)); };
 const SPEED = 1.35; const OUT = 8; // how many may be away from their desks when nobody needs them
-const LONG = { drink: [7, 12], touch: [5, 9], look: [6, 12], write: [6, 10], water: [5, 8] };
+const LONG = { drink: [7, 12], touch: [5, 9], look: [6, 12], write: [6, 10], water: [5, 8], portal: [1.7, 1.8] };
 
 // say(id, words, ms): a bubble; spark(kind, from, to): something to see, such as a pulse of the core.
 export function createMind(ids, { say = () => {}, spark = () => {} } = {}) {
@@ -21,7 +21,7 @@ export function createMind(ids, { say = () => {}, spark = () => {} } = {}) {
   /* ---------- by themselves ---------- */
 
   function wander(b) {
-    const spot = pick(SPOTS.filter((s) => !all.some((o) => o.goal?.spot === s.id))); if (!spot) return home(b); const [a, z] = LONG[spot.act]; return send(b, { kind: 'spot', spot: spot.id, x: spot.x, z: spot.z, yaw: spot.yaw, act: spot.act, long: a + random() * (z - a) });
+    const spot = pick(SPOTS.filter((s) => !all.some((o) => o.goal?.spot === s.id))); if (!spot) return home(b); const [a, z] = LONG[spot.act]; return send(b, { kind: 'spot', spot: spot.id, x: spot.x, z: spot.z, yaw: spot.yaw, act: spot.act, to: spot.to, long: a + random() * (z - a) });
   }
   function meet(words = null, group = null) {
     const talk = words || pick(DIALOGUES); const many = 1 + max(...talk.lines.map(([who]) => who)); const able = all.filter(free); if (able.length < many) return false; const suits = (talk.who || []).map((id) => bots.get(id)).filter((b) => b && free(b));
@@ -79,7 +79,7 @@ export function createMind(ids, { say = () => {}, spark = () => {} } = {}) {
     for (const b of all) { if (!(game?.ready && game.kind !== 'hide' && game.group.includes(b))) move(b, dt); mood(b); }
   }
   function move(b, dt) {
-    const g = b.goal; if (!g) return; const inSeat = g.kind === 'seat' && !b.path.length;
+    const g = b.goal; if (g?.act !== 'portal' || b.path.length) b.fade = min(1, (b.fade ?? 1) + dt * 2); if (!g) return; const inSeat = g.kind === 'seat' && !b.path.length;
     if (b.path.length && b.sit > 0.02) { b.sit = max(0, b.sit - dt * 2.4); b.speed = 0; return; } // gets up first
     if (b.path.length) {
       let [x, z] = b.path[0]; let d = hypot(x - b.x, z - b.z); if (d < 0.12 || (b.path.length > 1 && d < 0.3)) { b.path.shift(); if (!b.path.length) { b.arrived = time; if (g.kind !== 'game') { b.x = g.x; b.z = g.z; } } else { [x, z] = b.path[0]; d = hypot(x - b.x, z - b.z); } }
@@ -92,6 +92,7 @@ export function createMind(ids, { say = () => {}, spark = () => {} } = {}) {
       }
     }
     b.near = undefined; b.speed *= max(0, 1 - dt * 9); b.yaw = turnTo(b.yaw, g.yaw, 6 * dt); b.sit = inSeat && cos(b.yaw - g.yaw) > 0.92 ? min(1, b.sit + dt * 2.4) : max(0, b.sit - dt * 2.4); b.act = inSeat ? (b.state === 'working' ? 'type' : 'sit') : g.act;
+    if (g.act === 'portal') through(b, g);
     b.holds = b.act === 'drink' ? 'mug' : ''; if (b.act === 'touch' && time > (b.tap || 0)) { b.tap = time + 1.6 + random() * 2; spark('core', b); }
   }
   // Nobody stands inside somebody else: the one that walks gives way.
@@ -101,7 +102,9 @@ export function createMind(ids, { say = () => {}, spark = () => {} } = {}) {
       for (const [o, k] of [[a, -wa / (wa + wb)], [b, wb / (wa + wb)]]) { const [x, z] = [o.x + (dx / d + (dx || 0.3) * 0.01) * push * k, o.z + (dz / d) * push * k]; if (costAt(x, z) < 9) { o.x = x; o.z = z; } }
     }
   }
-  function settle(b) { Object.assign(b, { x: b.seat.x, z: b.seat.z, yaw: b.seat.yaw, sit: 1, path: [], speed: 0, link: null, holds: '', act: b.state === 'working' ? 'type' : 'sit', goal: { kind: 'seat', x: b.seat.x, z: b.seat.z, yaw: b.seat.yaw, act: 'sit' } }); }
+  // Falls apart before the light, and comes together on the other side.
+  function through(b, g) { const t = time - b.arrived; if (t < 0.8) { if (!g.gone) { g.gone = 1; spark('dust', b); } b.fade = max(0, 1 - t / 0.7); return; } if (g.gone === 1) { g.gone = 2; Object.assign(b, { x: g.to.x, z: g.to.z, yaw: 0 }); Object.assign(g, { x: g.to.x, z: g.to.z, yaw: 0 }); spark('dust', b); } b.fade = min(1, (t - 0.8) / 0.7); }
+  function settle(b) { Object.assign(b, { fade: 1, x: b.seat.x, z: b.seat.z, yaw: b.seat.yaw, sit: 1, path: [], speed: 0, link: null, holds: '', act: b.state === 'working' ? 'type' : 'sit', goal: { kind: 'seat', x: b.seat.x, z: b.seat.z, yaw: b.seat.yaw, act: 'sit' } }); }
   function mood(b) {
     if (time > b.faceUntil) b.face = b.state === 'working' ? 'focus' : b.state === 'alert' ? 'surprised' : b.state === 'ready' ? 'happy' : ['wave', 'dance', 'drink'].includes(b.act) ? 'happy' : b.act === 'look' ? 'wonder' : 'neutral';
     if (time > b.blink) { b.shut = time + 0.13; b.blink = time + (random() < 0.15 ? 0.3 : 2.2 + random() * 4); } // now and then twice
@@ -114,6 +117,8 @@ export function createMind(ids, { say = () => {}, spark = () => {} } = {}) {
     state(id, state, must) { const b = bots.get(id); if (b.state === 'working' && state !== 'working' && !still) { feel(b, 'happy', 4); b.cheer = time + 1.8; } if (state === 'working' && b.state !== state) b.faceUntil = 0; b.state = state; b.must = must; if (must) { b.until = 0; b.link = null; } },
     call(id, seconds) { const b = bots.get(id); if (!b) return; if (!seconds) { b.until = 0; return; } if (b.must) { feel(b, 'happy', 2); return; } if (game?.group.includes(b)) over(); const news = b.until < time; b.until = time + seconds; if (news) for (const o of all) if (o.goal?.kind === 'front') o.goal = null; feel(b, 'happy', 3); },
     speak(id, ms) { const b = bots.get(id); if (b) b.talk = time + ms / 1000; }, play, kind: () => game?.kind || '',
+    // The owner holds a finger on the floor: those that are free come there. Returns how many.
+    gather(x, z, seconds = 12) { if (still) return 0; const near = all.filter(free).sort((a, b) => hypot(a.x - x, a.z - z) - hypot(b.x - x, b.z - z)).slice(0, 7); near.forEach((b, i) => { const a = (i / near.length) * 2 * PI; const [px, pz] = [x + sin(a) * 0.95, z + cos(a) * 0.95]; if (costAt(px, pz) === 9) return; b.until = time + seconds; send(b, { kind: 'front', x: px, z: pz, yaw: Math.atan2(x - px, z - pz), act: 'wave' }); feel(b, 'happy', 4); }); return near.length; },
     // Two that work one after the other: a line of light between them for a while.
     link(a, b, seconds = 6) { const x = bots.get(a); if (x) { x.link = b; x.linkUntil = time + seconds; } },
   };

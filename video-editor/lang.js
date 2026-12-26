@@ -91,6 +91,7 @@
     const walk = document.createTreeWalker(top, 5); for (let n = top; n; n = walk.nextNode()) { if (n.nodeType === 3) word(n); else if (n.hasAttributes?.()) names(n); } return undefined;
   }
   function start() {
+    window.siteText = inside; // for words that are painted in a picture
     const watch = new MutationObserver((list) => { for (const m of list) { if (m.type === 'characterData') word(m.target); else if (m.type === 'attributes') names(m.target); else m.addedNodes.forEach(all); } });
     all(root); watch.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: NAMES });
     for (const name of ['alert', 'confirm', 'prompt']) { const real = window[name].bind(window); window[name] = (text, ...more) => real(String(text ?? '').split('\n').map(inside).join('\n'), ...more); }

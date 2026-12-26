@@ -7744,4 +7744,27 @@ Mapa ng opisina|Map of the office
 {0} bot, handa na|{0} bots, ready
 Binubuksan ang 3D na opisina…|Opening the 3D office…
 Buksan ang 3D na opisina|Open the 3D office
-Ginagawa ngayon|Doing now`);
+Ginagawa ngayon|Doing now
+Dumadaan sa portal|Going through the portal
+Lagay ng system|System status
+Mga gawain|Tasks
+Sinuri ang opisina|Scanned the office
+Bantay sarado! May kailangang tingnan.|On full guard! Something needs a look.
+Naka-on ang kalasag. Ligtas tayo, Boss!|The shield is on. We are safe, Boss!
+Radar|Radar
+I-scan ang opisina|Scan the office
+Network ng mga bot|Network of the bots
+Wala pang nangyayari|Nothing has happened yet
+Sabihin sa Bot chat ang gusto mo|Tell the Bot chat what you want
+Bukas na ang opisina|The office is open
+Bilis ng larawan|Picture speed
+Trabaho ng bawat larawan|Work for each picture
+Nakakonekta|Connected
+Walang koneksiyon|No connection
+Natitirang AI|AI left
+Baterya|Battery
+{0}%, naka-charge|{0}%, charging
+Storage ng site|Site storage
+Memory ng page|Page memory
+{0} gumagawa, {1} naghihintay|{0} working, {1} waiting
+Problema|Problems`);
