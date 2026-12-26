@@ -10,7 +10,7 @@ export function placeFor(graph, id) {
   const fits = graph.nodes.filter((n) => n.id !== id && isReady(graph, n) && !refusal(graph, n.id, id) && rank(n) <= rank(node));
   return fits.reduce((best, n) => (!best || depth(graph, n) > depth(graph, best) ? n : best), null);
 }
-export const looseOf = (graph) => graph.nodes.filter((n) => TYPES[n.type].takes && !parentOf(graph, n.id));
+export const looseOf = (graph) => graph.nodes.filter((n) => TYPES[n.type].takes && !TYPES[n.type].may && !parentOf(graph, n.id));
 
 // Connects one node where it belongs. What came after that place and belongs later follows the new node.
 export function wireIn(graph, id) {
@@ -28,6 +28,7 @@ export function wireIn(graph, id) {
 // Connects everything that is loose, earlier steps first. Returns [[from, to]] of the new places.
 export function wireAll(graph) {
   const made = [];
+  const days = graph.nodes.find((n) => n.type === 'calendar' && !childrenOf(graph, n.id).length); const trend = days && graph.nodes.find((n) => n.type === 'trend' && !parentOf(graph, n.id)); if (trend) { connect(graph, days.id, trend.id); made.push([days.id, trend.id]); } // the research can begin alone, but the calendar goes before it
   for (const n of looseOf(graph).sort((a, b) => rank(a) - rank(b))) {
     const before = wireIn(graph, n.id);
     if (before) made.push([before.id, n.id]);

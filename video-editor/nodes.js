@@ -530,7 +530,7 @@ function cardFor(node) {
   const inside = make('div', '', 'inside');
   const io = make('div', '', 'io');
   const side = (way, kind, text) => { const el = make('span', '', `${way} ${kind}`); el.append(make('b', way === 'in' ? 'IN' : 'OUT'), ` ${text}`); return el; };
-  io.append(type.takes ? side('in', type.takes.at(-1), GOODS[type.takes.at(-1)]) : side('in', 'none', 'Simula'), side('out', type.out || 'end', type.out ? GOODS[type.out] : GOODS.end));
+  io.append(type.takes && !(type.may && !parentOf(graph, node.id)) ? side('in', type.takes.at(-1), GOODS[type.takes.at(-1)]) : side('in', 'none', 'Simula'), side('out', type.out || 'end', type.out ? GOODS[type.out] : GOODS.end));
   inside.append(make('p', type.about));
   const late = []; // comes under the fields
   if (node.type === 'files') {
@@ -870,10 +870,12 @@ function addNode(type, from) {
   arrived.add(id);
   if (from) connect(graph, from.id, id);
   // Without a chosen place the node goes where it belongs.
-  const before = !from && TYPES[type].takes && wireIn(graph, id);
+  let before = !from && TYPES[type].takes && wireIn(graph, id); let follows = '';
+  if (!from && type === 'calendar') { const next = graph.nodes.find((n) => n.type === 'trend' && !parentOf(graph, n.id)) || graph.nodes.find((n) => n.type === 'script' && !parentOf(graph, n.id)); if (next) { connect(graph, id, next.id); follows = TYPES[next.type].name; } } // it comes first
   if (['finish', 'check', 'posting'].includes(type) && tieNodes(true)) tidy();
   changed();
   if (before) { tidy(); status(`Ikinabit ko ang ${TYPES[type].name} pagkatapos ng ${TYPES[before.type].name}. Puwede itong i-undo.`); }
+  if (follows) { tidy(); status(`Nauna ang Kalendaryo, tapos ang ${follows}. Puwede itong i-undo.`); }
   goTo(id);
 }
 $('addDialog').addEventListener('close', () => { if ($('addDialog').returnValue !== 'added' && held) hold(''); });
@@ -881,7 +883,7 @@ $('add').addEventListener('click', () => openAdd());
 $('tidy').addEventListener('click', () => { remember(); tidy(); });
 $('whole').addEventListener('click', () => {
   if (!free()) return;
-  if (!graph.nodes.some((n) => !TYPES[n.type].takes)) { status('Pumili muna ng Buong opisina sa Mga ayos.', true); return; }
+  if (!graph.nodes.some((n) => !TYPES[n.type].takes || TYPES[n.type].may)) { status('Pumili muna ng Buong opisina sa Mga ayos.', true); return; }
   const before = JSON.stringify(graph);
   const written = graph.nodes.some((n) => n.type === 'script' && results[n.id]?.scenes); // research would change a script that is finished
   const had = new Set(graph.nodes.map((n) => n.id));
@@ -1187,15 +1189,17 @@ async function writePrompt(node, signal, anew = false) {
   return keep(node.id, { sign, topic: prompt, titles: [...titles, title].slice(-15), used: false, note: `Prompt: ${title}` });
 }
 async function findTrends(node, signal) {
+  const days = parentOf(graph, node.id); if (days?.type === 'calendar') { const { topic = '', note } = results[days.id] || {}; return keep(node.id, { topic, note }); } // the calendar was filled by its settings
   if (old(node, 'ideas')) return mark(node.id, 'done', 'Ginamit ulit ang naunang research');
   mark(node.id, 'now', 'Tinitingnan ang mga hinahanap at balita ngayon…');
   const script = childrenOf(graph, node.id).find((n) => n.type === 'script');
   const { ideas } = await askBox({ action: 'trend', ...node.values, to: script?.values.to || 'tl' }, signal);
   return keep(node.id, { sign: signOf(graph, node), ideas, topic: ideas[0].topic, note: `${ideas.length} ideya, pinili ang pinakamataas` });
 }
-// The calendar of ideas. Fills its free days from what is searched for now; the Trend node before it says for whom and how.
+// The calendar of ideas. Fills its free days from what is searched for now; the Trend node after it says for whom and how.
+const trendOf = (node) => childrenOf(graph, node.id).find((n) => n.type === 'trend');
 async function fillDays(node, signal) {
-  const from = parentOf(graph, node.id); const script = graph.nodes.find((n) => n.type === 'script' && ancestors(graph, n.id).includes(node)); const today = dayOf(); const many = Number(node.values.days); let days = readDays(node.values.list); const before = days.filter((x) => x.t).length; const ask = from?.type === 'trend' ? from.values : { niche: (from ? topicOf(from) : '').slice(0, 200) };
+  const trend = trendOf(node); const script = graph.nodes.find((n) => n.type === 'script' && ancestors(graph, n.id).includes(node)); const today = dayOf(); const many = Number(node.values.days); let days = readDays(node.values.list); const before = days.filter((x) => x.t).length; const ask = trend?.values || {};
   for (let turn = 0; turn < 3 && freeDays(days, today, many); turn++) {
     mark(node.id, 'now', turn ? 'Naghahanap pa ng ideya…' : 'Tinitingnan ang uso ngayon para sa bawat araw…'); let got; try { got = await askBox({ action: 'trend', niche: ask.niche || '', place: ask.place || 'PH', angle: ask.angle || '', to: script?.values.to || 'tl', count: Math.max(3, Math.min(7, freeDays(days, today, many))), used: days.map((x) => x.t).filter(Boolean).slice(-60) }, signal); } catch (error) { if (signal?.aborted || days.filter((x) => x.t).length === before) throw error; console.warn(error); break; }
     const next = fillPlan(days, got.ideas.map((x) => x.topic), today, many); if (writeDays(next) === writeDays(days)) break; days = next; node.values.list = writeDays(days); saveGraph();
@@ -1206,8 +1210,6 @@ async function takeDay(node, signal) {
   const today = dayOf(); let idea = pickIdea(readDays(node.values.list), today, true); if (!idea && node.values.refill) { await fillDays(node, signal); idea = pickIdea(readDays(node.values.list), today, true); render(); }
   if (!idea) throw new Error('Walang ideya sa Kalendaryo. Pindutin ang Punuin mula sa uso, o magsulat ng ideya.'); return keep(node.id, { topic: idea.t, day: idea.d, note: `${dayName(idea.d, today)}: ${idea.t.slice(0, 90)}${idea.t.length > 90 ? '…' : ''}` });
 }
-// Is the research needed? Not when only a calendar follows that has an idea already.
-const wantsTrend = (node) => { const next = childrenOf(graph, node.id); return next.length > 0 && !next.every((n) => n.type === 'calendar'); };
 function daysField(node) {
   const box = make('div', '', 'idea-days'); const today = dayOf(); const list = readDays(node.values.list); const save = (next) => { node.values.list = writeDays(next); saveGraph(); }; const again = () => { states.delete(node.id); render(); }; const press = (text, act, className = '') => { const b = Object.assign(make('button', text, className), { type: 'button', disabled: Boolean(stop) }); b.addEventListener('click', act); return b; };
   const shown = list.filter((x) => x.d >= today || !x.done).slice(0, 31); const hidden = list.length - shown.length; const use = pickIdea(list, today, true);
@@ -2334,8 +2336,8 @@ async function sendCloud() {
     const ready = graph.nodes.filter((n) => isReady(graph, n));
     say('Inihahanda ang script…');
     for (const n of ready) if (n.type === 'prompt' && childrenOf(graph, n.id).length) await writePrompt(n, control.signal);
-    for (const n of ready) if (n.type === 'trend' && wantsTrend(n)) await findTrends(n, control.signal);
     for (const n of ready) if (n.type === 'calendar' && childrenOf(graph, n.id).length) await takeDay(n, control.signal);
+    for (const n of ready) if (n.type === 'trend' && childrenOf(graph, n.id).length) await findTrends(n, control.signal);
     for (const n of ready) if (n.type === 'research' && childrenOf(graph, n.id).length) await doResearch(n, control.signal);
     for (const n of ready) if (n.type === 'script') await writeScript(n, control.signal);
     const voices = ready.filter((n) => ['tts', 'cast'].includes(n.type) || (n.type === 'myvoice' || (n.type === 'voice' && (n.values.who === 'ako' || wantsGoogle(n)))) && parentOf(graph, n.id).type === 'script');
@@ -2345,7 +2347,7 @@ async function sendCloud() {
     const parts = {};
     for (const n of ready) {
       const { clips, video, picture, sounds, ...r } = results[n.id] || {};
-      if ((n.type === 'trend' && r.ideas) || (n.type === 'calendar' && r.topic) || (n.type === 'prompt' && r.topic) || (n.type === 'research' && r.parts)) parts[n.id] = r;
+      if ((n.type === 'trend' && (r.ideas || r.topic)) || (n.type === 'calendar' && r.topic) || (n.type === 'prompt' && r.topic) || (n.type === 'research' && r.parts)) parts[n.id] = r;
       if (['script', 'voice', 'myvoice', 'tts', 'cast'].includes(n.type) && r.scenes) parts[n.id] = { ...r, scenes: await Promise.all(r.scenes.map(async (s) => ({ ...s, audio: s.audio ? await dataOf(s.audio) : null }))) };
     }
     const list = cloudFiles();
@@ -2402,7 +2404,7 @@ function fillAuto() {
   $('autoTopics').value = now.topics.join('\n');
   $('autoEmpty').value = now.refill ? 'ai' : now.again ? 'again' : '';
   $('autoIdeas').hidden = !startsWith('idea');
-  $('autoTrend').hidden = !startsWith('trend') && !startsWith('prompt'); $('autoTrend').textContent = graph.nodes.some((n) => n.type === 'calendar' && isReady(graph, n)) ? 'Ang ideya ng araw na iyon sa Kalendaryo ang gagamitin. Kapag ubos na, kukuha ito ng bago sa uso.' : startsWith('prompt') ? 'Bagong prompt ang gagawin ng AI para sa bawat video.' : 'Ang AI ang hahanap ng uso para sa bawat video.';
+  $('autoTrend').hidden = !startsWith('calendar') && !startsWith('trend') && !startsWith('prompt'); $('autoTrend').textContent = graph.nodes.some((n) => n.type === 'calendar' && isReady(graph, n)) ? 'Ang ideya ng araw na iyon sa Kalendaryo ang gagamitin. Kapag ubos na, kukuha ito ng bago sa uso.' : startsWith('prompt') ? 'Bagong prompt ang gagawin ng AI para sa bawat video.' : 'Ang AI ang hahanap ng uso para sa bawat video.';
   $('autoSave').textContent = autoNow ? 'I-save ang pagbabago' : 'I-on ang automation';
   $('autoFresh').hidden = !autoNow;
   const ready = graph.nodes.filter((n) => isReady(graph, n));
@@ -2562,8 +2564,8 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   try {
     for (const n of ready) if (['idea', 'files'].includes(n.type)) states.set(n.id, { kind: 'done', say: '' });
     for (const n of ready) if (n.type === 'prompt' && childrenOf(graph, n.id).length) await writePrompt(n, control.signal);
-    for (const n of ready) if (n.type === 'trend' && wantsTrend(n)) await findTrends(n, control.signal);
     for (const n of ready) if (n.type === 'calendar' && childrenOf(graph, n.id).length) await takeDay(n, control.signal);
+    for (const n of ready) if (n.type === 'trend' && childrenOf(graph, n.id).length) await findTrends(n, control.signal);
     for (const n of ready) if (n.type === 'research' && childrenOf(graph, n.id).length) await doResearch(n, control.signal);
     for (const n of ready) if (n.type === 'script') await writeScript(n, control.signal);
     const work = async (list) => {

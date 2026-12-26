@@ -25,8 +25,8 @@ const WHEN = ['when', 'Kailan ipo-post?', [['ask', 'Hintayin ang OK ko'], ['now'
 export const TYPES = {
   idea: { name: 'Ideya', about: 'Paksa ng video', group: 'Simula', out: 'idea', fields: [['topic', 'Tungkol saan?', 'text', ''], ['use', 'Saan gagamitin ang upload mo?', [['all', 'Sa lahat ng eksena'], ['mix', 'Salit-salit sa iginuhit']], 'all']] },
   prompt: { name: 'Automated prompt', about: 'AI ang gumagawa ng buong prompt: tauhan, simula, gulo, twist at wakas. Isang salita lang ang kailangan, o wala', group: 'Simula', out: 'idea', fields: [['topic', 'Paksa (puwedeng blangko, AI ang mag-iisip)', 'text', ''], ['content', 'Anong content?', CONTENT.map(([id, name]) => [id, name]), ''], ['drama', 'Estilo ng drama', [['', 'Ayon sa Animation'], ...DRAMA_NAMES], ''], ['fresh', 'Kailan gagawa ng bago?', [['new', 'Sa bawat takbo'], ['keep', 'Kapag pinindot ko lang']], 'new'], ['use', 'Saan gagamitin ang upload mo?', [['all', 'Sa lahat ng eksena'], ['mix', 'Salit-salit sa iginuhit']], 'all']] },
-  trend: { name: 'Trend research', about: 'Hinahanap ng AI ang uso ngayon at pinipili ang magandang ideya', group: 'Simula', out: 'idea', fields: [['niche', 'Niche mo (puwedeng blangko)', 'text', ''], ['place', 'Uso saan?', [['PH', 'Pilipinas'], ['US', 'Amerika']], 'PH'], ['angle', 'Paano ikukuwento?', [['', 'Pipiliin ng AI'], ['paliwanag', 'Paliwanag'], ['tips', 'Tips'], ['kuwento', 'Kuwento'], ['alam', 'Alam mo ba?']], '']] },
-  calendar: { name: 'Kalendaryo ng ideya', about: 'Isang ideya bawat araw. Pinupuno mula sa Trend research, at ang ideya ngayong araw ang ginagamit', group: 'Simula', takes: ['idea'], out: 'idea', fields: [['list', 'Mga ideya', 'days', ''], ['days', 'Ilang araw ang pupunuin?', [['7', '7 araw'], ['14', '14 na araw']], '7'], ['refill', 'Kapag wala nang ideya', [['1', 'Kusang punuin mula sa uso'], ['', 'Huminto at sabihin sa akin']], '1']] },
+  trend: { name: 'Trend research', about: 'Hinahanap ng AI ang uso ngayon at pinipili ang magandang ideya', group: 'Simula', takes: ['idea'], may: true, out: 'idea', fields: [['niche', 'Niche mo (puwedeng blangko)', 'text', ''], ['place', 'Uso saan?', [['PH', 'Pilipinas'], ['US', 'Amerika']], 'PH'], ['angle', 'Paano ikukuwento?', [['', 'Pipiliin ng AI'], ['paliwanag', 'Paliwanag'], ['tips', 'Tips'], ['kuwento', 'Kuwento'], ['alam', 'Alam mo ba?']], '']] },
+  calendar: { name: 'Kalendaryo ng ideya', about: 'Isang ideya bawat araw. Pinupuno ng Trend research na kasunod nito, at ang ideya ngayong araw ang ginagamit', group: 'Simula', out: 'idea', fields: [['list', 'Mga ideya', 'days', ''], ['days', 'Ilang araw ang pupunuin?', [['7', '7 araw'], ['14', '14 na araw']], '7'], ['refill', 'Kapag wala nang ideya', [['1', 'Kusang punuin mula sa uso'], ['', 'Huminto at sabihin sa akin']], '1']] },
   research: { name: 'Research', about: 'Hinahanapan ng AI ng anggulo at hook ang ideya bago isulat', group: 'Simula', takes: ['idea'], out: 'idea', fields: [['wish', 'Dagdag na utos (puwedeng blangko)', 'text', '']] },
   files: { name: 'Video ko', about: 'Video o mga litrato mula sa device mo', group: 'Simula', out: 'clips', fields: [['caption', 'Caption ng post (puwedeng blangko, AI ang susulat)', 'text', '']] },
   live: { name: 'Live editor bots', about: 'Siyam na bot ang sabay-sabay na mag-e-edit, at mapapanood mo sila', group: 'Edit', takes: ['clips'], out: 'edit', fields: [['style', 'Istilo', [...RECIPES.map((r) => [r.id, r.name]), ['copy', 'Huling kinopya (Copy style)']], 'auto'], ['shape', 'Hugis', [['original', 'Gaya ng video'], ...SHAPES], 'original'], ['music', 'Musika', [['ai', 'Bagay sa istilo'], ['none', 'Huwag']], 'ai']] },
@@ -129,6 +129,7 @@ export function refusal(graph, from, to) {
   if (!a || !b || a === b) return 'Pumili ng ibang node.';
   if (!TYPES[b.type].takes) return `Simula ang ${TYPES[b.type].name}, kaya walang papasok dito.`;
   if (!TYPES[a.type].out) return `Dulo na ang ${TYPES[a.type].name}.`;
+  if (b.type === 'trend' && a.type !== 'calendar') return 'Kalendaryo lang ang puwedeng ikabit bago ang Trend research.';
   if (!TYPES[b.type].takes.includes(TYPES[a.type].out)) return `Hindi puwedeng ikabit ang ${TYPES[a.type].name} sa ${TYPES[b.type].name}.`;
   if (b.type === 'live' && a.type !== 'files') return 'Sa Video ko lang puwedeng ikabit ang Live editor bots.'; // they start from the files themselves
   if (ancestors(graph, from).includes(b)) return 'Iikot lang ang linya. Ikabit sa kasunod na node.';
@@ -149,7 +150,9 @@ export function removeNode(graph, id) {
 }
 
 // Has everything it needs, up to a node that starts the line.
-export const isReady = (graph, node) => !TYPES[[node, ...ancestors(graph, node.id)].at(-1).type].takes;
+// Can a node of this type stand at the beginning? may: with something before it or without.
+export const starts = (type) => !TYPES[type].takes || Boolean(TYPES[type].may);
+export const isReady = (graph, node) => starts([node, ...ancestors(graph, node.id)].at(-1).type);
 
 const hasWords = (types) => ['captions', 'toon', 'live', 'smart'].some((t) => types.includes(t));
 // What has to be repaired before a run: [{ id, text }]. Loose nodes are no problem, they are left out.
@@ -230,7 +233,7 @@ export function planAll({ style = 'auto', shape = 'original', wish = '', caption
   return chain(list, wires);
 }
 // The sensible order of the steps in one line.
-export const ORDER = ['trend', 'prompt', 'idea', 'calendar', 'research', 'script', 'voice', 'myvoice', 'tts', 'cast', 'speech', 'files', 'live', 'toon', 'cut', 'captions', 'clean', 'translate', 'short', 'best', 'director', 'dub', 'smart', 'styleedit', 'podcast', 'vlog', 'effects', 'broll', 'broll3d', 'slowmo', 'timefx', 'depth3d', 'hdclear', 'sfx', 'music', 'colour', 'fit', 'host3d', 'camera', 'opening', 'jolt', 'cta', 'series', 'calm', 'loop', 'title3d', 'soundfx', 'revise', 'custom', 'shape', 'brand', ...ENDS];
+export const ORDER = ['calendar', 'trend', 'prompt', 'idea', 'research', 'script', 'voice', 'myvoice', 'tts', 'cast', 'speech', 'files', 'live', 'toon', 'cut', 'captions', 'clean', 'translate', 'short', 'best', 'director', 'dub', 'smart', 'styleedit', 'podcast', 'vlog', 'effects', 'broll', 'broll3d', 'slowmo', 'timefx', 'depth3d', 'hdclear', 'sfx', 'music', 'colour', 'fit', 'host3d', 'camera', 'opening', 'jolt', 'cta', 'series', 'calm', 'loop', 'title3d', 'soundfx', 'revise', 'custom', 'shape', 'brand', ...ENDS];
 export const CHECK = 'Itama ang mga maling spelling sa captions'; // may find nothing to change
 // Gives every bot of the office its place on the main line, the one that ends in the first Export. What is there already stays as it is.
 // skip: types to leave out. Returns the types that were added.
@@ -292,7 +295,7 @@ export function wholeOffice(graph, skip = []) {
 export function tieEnd(graph, always = false) {
   const film = graph.nodes.find((n) => n.type === 'export' && isReady(graph, n) && !ancestors(graph, n.id).some((a) => a.type === 'short'));
   if (!film) return [];
-  const loose = (n) => TYPES[n.type].takes && !parentOf(graph, n.id);
+  const loose = (n) => !starts(n.type) && !parentOf(graph, n.id);
   const mine = (n) => loose(n) || filmNode(graph, n.id) === film || ancestors(graph, n.id).includes(film);
   const sends = (n) => n.type === 'posting' || (TYPES[n.type].posts && !ancestors(graph, n.id).some((a) => a.type === 'posting'));
   if (!always && !graph.nodes.some((n) => mine(n) && (sends(n) || ['finish', 'check'].includes(n.type)))) return [];
@@ -403,7 +406,7 @@ export const EXAMPLES = {
   opisinaVideo: ['Buong opisina, mula sa video ko', () => office([['files'], ['export']])],
   lahat: ['Auto post, pati TikTok sa tulong ni Claude', () => planAll({ apps: ['youtube', 'facebook', 'instagram'], claude: 'TikTok' })],
   seo: ['Video ko, kumpletong post at SEO', () => folded([['files'], ['captions'], ['effects'], ['music'], ['thumb'], ['post'], ['seo'], ['describe'], ['chapters'], ['firstcomment'], ['subtitle'], ['export']], [[1, 2], [2, 3], [3, 4], ...[5, 6, 7, 8, 9, 10, 11, 12].map((n) => [4, n])])],
-  kalendaryo: ['Araw-araw na ideya: uso, kalendaryo, video, post', () => chain([['trend', { angle: 'kuwento' }], ['calendar'], ['script', { seconds: '30' }], ['toon', { style: 'komiks' }], ['effects'], ['music'], ['opening'], ['cta', { what: 'follow' }], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [8, 10], [8, 11]])],
+  kalendaryo: ['Araw-araw na ideya: kalendaryo, uso, video, post', () => chain([['calendar'], ['trend', { angle: 'kuwento' }], ['script', { seconds: '30' }], ['toon', { style: 'komiks' }], ['effects'], ['music'], ['opening'], ['cta', { what: 'follow' }], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [8, 10], [8, 11]])],
   uso: ['Trend hanggang upload', () => chain([['trend'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export'], ['youtube'], ['facebook'], ['instagram'], ['tiktok']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [8, 9], [8, 10], [8, 11], [8, 12]])],
   ideya: ['Ideya hanggang tapos na video', () => chain([['idea'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
   boses: ['Ideya, may boses ko', () => chain([['idea'], ['script'], ['voice'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [6, 8], [6, 9]])],
@@ -433,7 +436,10 @@ export function readGraph(saved) {
     if (n.small) node.small = true; // folded on the page; no part of the result
     graph.nodes.push(node);
   }
-  for (const w of saved.wires) if (w && !refusal(graph, w.from, w.to)) connect(graph, w.from, w.to);
+  // The calendar stood behind the research for a day; now it comes first.
+  let wires = saved.wires; const turned = wires.find((w) => w && nodeOf(graph, w.from)?.type === 'trend' && nodeOf(graph, w.to)?.type === 'calendar');
+  if (turned) { const [t, c] = [nodeOf(graph, turned.from), nodeOf(graph, turned.to)]; wires = wires.map((w) => (w === turned ? { from: c.id, to: t.id } : w?.from === c.id ? { ...w, from: t.id } : w)); [t.x, c.x, t.y, c.y] = [c.x, t.x, c.y, t.y]; }
+  for (const w of wires) if (w && !refusal(graph, w.from, w.to)) connect(graph, w.from, w.to);
   return graph.nodes.length ? graph : null;
 }
 

@@ -1,6 +1,6 @@
 // Automations: graphs of the node page that the cloud makes again and again, at the days and hours that the owner chose.
 import { get, put } from '@vercel/blob';
-import { isReady, parentOf, readGraph, TYPES } from '../graph.js';
+import { childrenOf, isReady, readGraph, TYPES } from '../graph.js';
 import { trends } from './_trend.js';
 import { dayOf, fillPlan, finishIdea, pickIdea, readPlan as readDays, writePlan as writeDays } from '../idea-plan.js';
 import { makePrompt } from './_prompt.js';
@@ -31,7 +31,7 @@ export function autoProblem(auto) {
   const has = (type) => ready.some((n) => n.type === type);
   if (!auto.days.length || !auto.hours.length) return 'Pumili ng araw at oras.';
   if (has('files')) return 'Hindi puwede ang Video ko sa automation, dahil walang pipili ng video. Gamitin ang Ideya o Trend research.';
-  if (!has('idea') && !has('trend') && !has('prompt')) return 'Kailangan ng Ideya, Trend research o Automated prompt sa simula.';
+  if (!has('idea') && !has('trend') && !has('prompt') && !has('calendar')) return 'Kailangan ng Kalendaryo, Ideya, Trend research o Automated prompt sa simula.';
   if (has('idea') && !has('calendar') && !auto.topics.length && !auto.refill) return 'Maglagay ng kahit isang paksa.';
   if (has('myvoice') || ready.some((n) => n.type === 'voice' && n.values.who === 'ako')) return 'Hindi ka makakapag-record sa automation. Pumili ng boses ng AI, o alisin ang node ng boses.';
   if (ready.some((n) => ['tts', 'dub', 'cast'].includes(n.type) || (n.type === 'voice' && !['hannah', 'troy'].includes(n.values.who)))) return 'Naka-save lang sa device mo ang Google key, kaya hindi ito magagamit ng automation. Piliin ang AI na boses sa English, o alisin ang node ng boses.';
@@ -68,14 +68,14 @@ export async function nextOfAuto(request, auto) {
   const prompt = ready.find((n) => n.type === 'prompt');
   const calendar = ready.find((n) => n.type === 'calendar'); let kept = auto.graph;
   if (calendar) { // the idea of today; an empty calendar is filled from what is searched for now
-    const from = parentOf(graph, calendar.id); const today = dayOf(); let days = readDays(calendar.values.list); let idea = pickIdea(days, today);
+    const from = childrenOf(graph, calendar.id).find((n) => n.type === 'trend'); const today = dayOf(); let days = readDays(calendar.values.list); let idea = pickIdea(days, today);
     if (!idea) {
       if (!calendar.values.refill) { const note = 'Ubos na ang ideya sa Kalendaryo. Magdagdag ng bago.'; return { note, auto: { ...auto, note } }; }
-      const ask = from?.type === 'trend' ? from.values : { niche: String(from?.values.topic || auto.niche || '').slice(0, 200) }; const { ideas, error } = await trends(request, { ...ask, to: ready.find((n) => n.type === 'script')?.values.to || 'tl', count: 7, used: days.map((x) => x.t) });
+      const ask = from?.values || { niche: String(auto.niche || '').slice(0, 200) }; const { ideas, error } = await trends(request, { ...ask, to: ready.find((n) => n.type === 'script')?.values.to || 'tl', count: 7, used: days.map((x) => x.t) });
       if (!ideas) { const note = (await error.json()).error; return { note, auto: { ...auto, note } }; } days = fillPlan(days, ideas.map((x) => x.topic), days.some((x) => x.d === today && x.done) ? dayOf(Date.now() + DAY) : today, 14); idea = pickIdea(days, today); if (!idea) return { note: 'Walang nahanap na ideya.', auto: { ...auto, note: 'Walang nahanap na ideya.' } };
     }
     topic = idea.t; days = finishIdea(days, idea.d); kept = { ...auto.graph, nodes: auto.graph.nodes.map((n) => (n.id === calendar.id ? { ...n, values: { ...n.values, list: writeDays(days) } } : n)) };
-    graph.wires = graph.wires.filter((w) => w.to !== calendar.id); if (from && !graph.wires.some((w) => w.from === from.id)) graph.nodes = graph.nodes.filter((n) => n.id !== from.id); Object.assign(calendar, { type: 'idea', values: { topic: topic.slice(0, 500), use: 'all' } });
+    if (from) { graph.wires = graph.wires.filter((w) => w.to !== from.id).map((w) => (w.from === from.id ? { ...w, from: calendar.id } : w)); graph.nodes = graph.nodes.filter((n) => n.id !== from.id); } Object.assign(calendar, { type: 'idea', values: { topic: topic.slice(0, 500), use: 'all' } });
   } else if (prompt) {
     const to = ready.find((n) => n.type === 'script')?.values.to || 'tl'; const drama = prompt.values.drama || (ready.find((n) => n.type === 'toon' && Object.hasOwn(DRAMAS, n.values.style))?.values.style ?? '');
     const made = await makePrompt(request, { ...prompt.values, topic: prompt.values.topic.slice(0, 500), drama, to }, past || []);
