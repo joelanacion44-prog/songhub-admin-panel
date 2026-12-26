@@ -1,4 +1,5 @@
 // What a node graph is and which wires make sense. No page and no network, so it can be tested on its own.
+import { writePlan as writeDays } from './idea-plan.js';
 import { ANGLES, LIGHTS, MOVES } from './camera.js';
 import { HOW_MANY, SOUND_MOODS } from './funny.js';
 import { EXAMPLE, HARD, SPEED } from './delivery.js';
@@ -25,6 +26,7 @@ export const TYPES = {
   idea: { name: 'Ideya', about: 'Paksa ng video', group: 'Simula', out: 'idea', fields: [['topic', 'Tungkol saan?', 'text', ''], ['use', 'Saan gagamitin ang upload mo?', [['all', 'Sa lahat ng eksena'], ['mix', 'Salit-salit sa iginuhit']], 'all']] },
   prompt: { name: 'Automated prompt', about: 'AI ang gumagawa ng buong prompt: tauhan, simula, gulo, twist at wakas. Isang salita lang ang kailangan, o wala', group: 'Simula', out: 'idea', fields: [['topic', 'Paksa (puwedeng blangko, AI ang mag-iisip)', 'text', ''], ['content', 'Anong content?', CONTENT.map(([id, name]) => [id, name]), ''], ['drama', 'Estilo ng drama', [['', 'Ayon sa Animation'], ...DRAMA_NAMES], ''], ['fresh', 'Kailan gagawa ng bago?', [['new', 'Sa bawat takbo'], ['keep', 'Kapag pinindot ko lang']], 'new'], ['use', 'Saan gagamitin ang upload mo?', [['all', 'Sa lahat ng eksena'], ['mix', 'Salit-salit sa iginuhit']], 'all']] },
   trend: { name: 'Trend research', about: 'Hinahanap ng AI ang uso ngayon at pinipili ang magandang ideya', group: 'Simula', out: 'idea', fields: [['niche', 'Niche mo (puwedeng blangko)', 'text', ''], ['place', 'Uso saan?', [['PH', 'Pilipinas'], ['US', 'Amerika']], 'PH'], ['angle', 'Paano ikukuwento?', [['', 'Pipiliin ng AI'], ['paliwanag', 'Paliwanag'], ['tips', 'Tips'], ['kuwento', 'Kuwento'], ['alam', 'Alam mo ba?']], '']] },
+  calendar: { name: 'Kalendaryo ng ideya', about: 'Isang ideya bawat araw. Pinupuno mula sa Trend research, at ang ideya ngayong araw ang ginagamit', group: 'Simula', takes: ['idea'], out: 'idea', fields: [['list', 'Mga ideya', 'days', ''], ['days', 'Ilang araw ang pupunuin?', [['7', '7 araw'], ['14', '14 na araw']], '7'], ['refill', 'Kapag wala nang ideya', [['1', 'Kusang punuin mula sa uso'], ['', 'Huminto at sabihin sa akin']], '1']] },
   research: { name: 'Research', about: 'Hinahanapan ng AI ng anggulo at hook ang ideya bago isulat', group: 'Simula', takes: ['idea'], out: 'idea', fields: [['wish', 'Dagdag na utos (puwedeng blangko)', 'text', '']] },
   files: { name: 'Video ko', about: 'Video o mga litrato mula sa device mo', group: 'Simula', out: 'clips', fields: [['caption', 'Caption ng post (puwedeng blangko, AI ang susulat)', 'text', '']] },
   live: { name: 'Live editor bots', about: 'Siyam na bot ang sabay-sabay na mag-e-edit, at mapapanood mo sila', group: 'Edit', takes: ['clips'], out: 'edit', fields: [['style', 'Istilo', [...RECIPES.map((r) => [r.id, r.name]), ['copy', 'Huling kinopya (Copy style)']], 'auto'], ['shape', 'Hugis', [['original', 'Gaya ng video'], ...SHAPES], 'original'], ['music', 'Musika', [['ai', 'Bagay sa istilo'], ['none', 'Huwag']], 'ai']] },
@@ -178,7 +180,7 @@ export const nextOf = (graph, id) => {
 };
 
 // Everything that decides what comes out of a node, to know if an earlier result can be used again.
-export const signOf = (graph, node) => JSON.stringify([node, ...ancestors(graph, node.id)].map((n) => [n.type, n.type === 'idea' ? { topic: n.values.topic } : n.type === 'prompt' ? { ...n.values, use: undefined, fresh: undefined } : n.type === 'script' && !n.values.content ? { ...n.values, content: undefined } : n.type === 'toon' ? { ...n.values, first: undefined, jolt: undefined } : n.values])); // the first shot and the jolts are laid over the scenes later, so the scenes stay
+export const signOf = (graph, node) => JSON.stringify([node, ...ancestors(graph, node.id)].map((n) => [n.type, n.type === 'idea' ? { topic: n.values.topic } : n.type === 'prompt' ? { ...n.values, use: undefined, fresh: undefined } : n.type === 'script' && !n.values.content ? { ...n.values, content: undefined } : n.type === 'calendar' ? {} : n.type === 'toon' ? { ...n.values, first: undefined, jolt: undefined } : n.values])); // the first shot and the jolts are laid over the scenes later, so the scenes stay
 
 // Places the nodes by how far they are from the start. size(id): { w, h }; wide: from left to right, otherwise from top to bottom.
 export function arrange(graph, size, wide) {
@@ -228,7 +230,7 @@ export function planAll({ style = 'auto', shape = 'original', wish = '', caption
   return chain(list, wires);
 }
 // The sensible order of the steps in one line.
-export const ORDER = ['trend', 'prompt', 'idea', 'research', 'script', 'voice', 'myvoice', 'tts', 'cast', 'speech', 'files', 'live', 'toon', 'cut', 'captions', 'clean', 'translate', 'short', 'best', 'director', 'dub', 'smart', 'styleedit', 'podcast', 'vlog', 'effects', 'broll', 'broll3d', 'slowmo', 'timefx', 'depth3d', 'hdclear', 'sfx', 'music', 'colour', 'fit', 'host3d', 'camera', 'opening', 'jolt', 'cta', 'series', 'calm', 'loop', 'title3d', 'soundfx', 'revise', 'custom', 'shape', 'brand', ...ENDS];
+export const ORDER = ['trend', 'prompt', 'idea', 'calendar', 'research', 'script', 'voice', 'myvoice', 'tts', 'cast', 'speech', 'files', 'live', 'toon', 'cut', 'captions', 'clean', 'translate', 'short', 'best', 'director', 'dub', 'smart', 'styleedit', 'podcast', 'vlog', 'effects', 'broll', 'broll3d', 'slowmo', 'timefx', 'depth3d', 'hdclear', 'sfx', 'music', 'colour', 'fit', 'host3d', 'camera', 'opening', 'jolt', 'cta', 'series', 'calm', 'loop', 'title3d', 'soundfx', 'revise', 'custom', 'shape', 'brand', ...ENDS];
 export const CHECK = 'Itama ang mga maling spelling sa captions'; // may find nothing to change
 // Gives every bot of the office its place on the main line, the one that ends in the first Export. What is there already stays as it is.
 // skip: types to leave out. Returns the types that were added.
@@ -401,6 +403,7 @@ export const EXAMPLES = {
   opisinaVideo: ['Buong opisina, mula sa video ko', () => office([['files'], ['export']])],
   lahat: ['Auto post, pati TikTok sa tulong ni Claude', () => planAll({ apps: ['youtube', 'facebook', 'instagram'], claude: 'TikTok' })],
   seo: ['Video ko, kumpletong post at SEO', () => folded([['files'], ['captions'], ['effects'], ['music'], ['thumb'], ['post'], ['seo'], ['describe'], ['chapters'], ['firstcomment'], ['subtitle'], ['export']], [[1, 2], [2, 3], [3, 4], ...[5, 6, 7, 8, 9, 10, 11, 12].map((n) => [4, n])])],
+  kalendaryo: ['Araw-araw na ideya: uso, kalendaryo, video, post', () => chain([['trend', { angle: 'kuwento' }], ['calendar'], ['script', { seconds: '30' }], ['toon', { style: 'komiks' }], ['effects'], ['music'], ['opening'], ['cta', { what: 'follow' }], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [8, 10], [8, 11]])],
   uso: ['Trend hanggang upload', () => chain([['trend'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export'], ['youtube'], ['facebook'], ['instagram'], ['tiktok']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [8, 9], [8, 10], [8, 11], [8, 12]])],
   ideya: ['Ideya hanggang tapos na video', () => chain([['idea'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
   boses: ['Ideya, may boses ko', () => chain([['idea'], ['script'], ['voice'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [6, 8], [6, 9]])],
@@ -414,6 +417,7 @@ export const EXAMPLES = {
 };
 
 // A graph from storage; anything that is not usable is left out.
+const readJson = (text) => { try { return JSON.parse(text || '[]'); } catch { return []; } };
 export function readGraph(saved) {
   if (!Array.isArray(saved?.nodes) || !Array.isArray(saved.wires)) return null;
   const graph = { wide: Boolean(saved.wide), nodes: [], wires: [] };
@@ -423,6 +427,7 @@ export function readGraph(saved) {
     for (const [name, , kind] of TYPES[n.type].fields) {
       const value = String(n.values?.[name] ?? node.values[name]);
       if (kind?.max) { const v = Number(value); if (value && Number.isFinite(v)) node.values[name] = String(Math.min(kind.max, Math.max(kind.min, v))); continue; }
+      if (kind === 'days') { node.values[name] = value.length <= 40000 ? writeDays(readJson(value)) : ''; continue; }
       if (kind === 'flow') { const flow = value.length <= 12000 && parseFlow(value); node.values[name] = flow ? JSON.stringify(flow) : ''; } else if (kind === 'image') { if (LOGO.test(value) && value.length <= 200000) node.values[name] = value; } else if (kind === 'cast') { const chosen = value.length <= 2000 ? readChosen(value) : {}; node.values[name] = Object.keys(chosen).length ? JSON.stringify(chosen) : ''; } else if (kind === 'text' || kind.some(([v]) => v === value)) node.values[name] = value;
     }
     if (n.small) node.small = true; // folded on the page; no part of the result
