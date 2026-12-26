@@ -1,4 +1,5 @@
 // The social media accounts of the owner and posting to them. Tokens are stored encrypted, and never go to the browser.
+import { cleanTags } from '../tag-words.js';
 import { createHmac } from 'node:crypto';
 import { get } from '@vercel/blob';
 import { originOf, sealState, validState } from './_oauth.js';
@@ -188,7 +189,7 @@ export async function numbers() {
 export async function youtubeDoor() { const { youtube } = await load(); if (!youtube?.refresh) throw new Problem('Hindi pa nakakonekta ang YouTube. I-connect ito sa Settings.'); return { token: await googleToken(youtube), id: youtube.channel || 'mine' }; }
 const googleToken = async ({ id, key, refresh }) => (await ask(GOOGLE, form({ client_id: id, client_secret: key, refresh_token: refresh, grant_type: 'refresh_token' }), 'YouTube')).body.access_token;
 const POST = {
-  async youtube(account, { path, title, text, privacy }) {
+  async youtube(account, { path, title, text, privacy, tags }) {
     const token = await googleToken(account);
     const file = await get(path, { access: 'private' });
     if (!file?.stream) throw new Problem('Wala na ang video na ito.');
@@ -197,7 +198,7 @@ const POST = {
     const { response } = await ask('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json; charset=UTF-8', 'x-upload-content-type': type, 'x-upload-content-length': String(file.blob.size) },
-      body: JSON.stringify({ snippet: { title: (title || 'Video').replace(/[<>]/g, '').slice(0, 100), description: text.replace(/[<>]/g, '').slice(0, 4900), categoryId: '22' }, status: { privacyStatus: privacy, selfDeclaredMadeForKids: false } }),
+      body: JSON.stringify({ snippet: { title: (title || 'Video').replace(/[<>]/g, '').slice(0, 100), description: text.replace(/[<>]/g, '').slice(0, 4900), ...(tags.length && { tags }), categoryId: '22' }, status: { privacyStatus: privacy, selfDeclaredMadeForKids: false } }),
     }, 'YouTube');
     const place = response.headers.get('location');
     if (!place) throw new Problem('Hindi tinanggap ng YouTube ang video. Subukan ulit.');
@@ -229,7 +230,7 @@ async function finishInstagram({ id, ...account }, draft) {
   return { draft };
 }
 // Returns { url, locked } or { draft } when Instagram is not ready yet.
-export async function publish(platform, { path, link, title = '', text = '', privacy = 'public', draft = '' }) {
+export async function publish(platform, { path, link, title = '', text = '', privacy = 'public', draft = '', tags = '' }) {
   if (!DIRECT.includes(platform) || !PRIVACY.includes(privacy) || typeof title !== 'string' || typeof text !== 'string' || text.length > 5000) throw new Problem('Hindi tama ang ipo-post.');
   const account = (await load())[platform];
   if (!account || (platform === 'youtube' && !account.refresh)) throw new Problem(`Hindi pa nakakonekta ang ${NAMES[platform]}. Gawin ito sa Settings.`);
@@ -237,7 +238,7 @@ export async function publish(platform, { path, link, title = '', text = '', pri
     if (platform !== 'instagram' || !/^\d{5,30}$/.test(draft)) throw new Problem('Hindi tama ang ipo-post.');
     return finishInstagram(account, draft);
   }
-  return POST[platform](account, { path, link, title: title.trim(), text: text.trim(), privacy });
+  return POST[platform](account, { path, link, title: title.trim(), text: text.trim(), privacy, tags: cleanTags(tags) });
 }
 // The thumbnail of a video that is on YouTube already. YouTube itself asks to wait until the video is processed, or a Short may not take it.
 // last: do not wait any longer. Returns { state: 'ok' | 'wait' | 'bad', why }.

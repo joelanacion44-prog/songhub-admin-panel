@@ -23,6 +23,7 @@ import { orderFor, TTS_CHOICES } from './tts-voices.js';
 import { bufferOf, speakTagalog } from './gemini.js';
 import { DRAMAS } from './content.js';
 import { dayName, dayOf, fillPlan, finishIdea, freeDays, later, pickIdea, readPlan as readDays, writePlan as writeDays } from './idea-plan.js';
+import { cleanTags } from './tag-words.js';
 import { voiceForCloud } from './auto-voice.js';
 import { noteCast } from './cover-cast.js';
 import { angleOf, bendOf, lightOver } from './camera.js';
@@ -1006,7 +1007,7 @@ function showOutcome() {
     else {
       const text = parts.map((p) => `${p.title}\n${p.text}`).join('\n\n');
       const copy = Object.assign(make('button', 'Kopyahin'), { type: 'button' });
-      copy.addEventListener('click', () => navigator.clipboard.writeText(node.type === 'describe' ? results[node.id].words.text : text).then(() => note('Nakopya na.'), () => note('Hindi makopya. Pindutin nang matagal ang text.')));
+      copy.addEventListener('click', () => navigator.clipboard.writeText(node.type === 'describe' ? results[node.id].words.text : results[node.id].tags || text).then(() => note('Nakopya na.'), () => note('Hindi makopya. Pindutin nang matagal ang text.')));
       card.append(make('pre', text), copy);
     }
     cards.push(card);
@@ -1625,7 +1626,12 @@ function ownWords(node) {
   return title ? { title: title.slice(0, 100), text: (title.length > 100 ? [title, ...text] : text).join('\n').trim() } : null;
 }
 // The words that belong to a video: those of the post node that shares most of its line.
+// With the tags of the Tags node, or else the keywords of the SEO bot, for the box of YouTube.
 function wordsFor(node) {
+  const words = textsFor(node); if (!['youtube', 'claude'].includes(node.type)) return words;
+  const all = graph.nodes.map((n) => results[n.id]).filter(Boolean); const tags = all.find((r) => r.tags)?.tags || all.find((r) => r.words?.tags)?.words.tags; return tags ? { ...words, tags } : words;
+}
+function textsFor(node) {
   const path = pathOf(node);
   const own = ownWords(node);
   if (own) return own;
@@ -1778,7 +1784,7 @@ const DESKS = 'editor-office';
 // The work also lies on the desk of the bot in the office, open or not.
 function tellDesk(bot, id, say) {
   const { type } = nodeOf(graph, id);
-  if (!['research', 'broll', 'sfx', 'ads', 'seo', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'schedule', 'comment', 'dm', 'analysis', 'night', 'captions', 'effects', 'music', 'translate', 'revise'].includes(type)) return;
+  if (!['research', 'broll', 'sfx', 'ads', 'seo', 'tags', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'schedule', 'comment', 'dm', 'analysis', 'night', 'captions', 'effects', 'music', 'translate', 'revise'].includes(type)) return;
   try {
     const office = JSON.parse(localStorage.getItem(DESKS)) || {};
     office.results = { ...office.results, [bot]: { task: '', parts: results[id]?.parts || [{ title: 'Ginawa sa Nodes', text: say || 'Tapos na' }], at: Date.now() } };
@@ -1820,7 +1826,7 @@ async function writeAds(node, bench, signal) {
   }
 }
 // The bots that write around the video. Without their text there is still a video, so the run goes on.
-const WRITES = ['seo', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads'];
+const WRITES = ['seo', 'tags', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads'];
 async function writeFor(node, bench, signal) {
   if (node.type === 'ads') return writeAds(node, bench, signal);
   const { values, type } = node;
@@ -1835,8 +1841,14 @@ async function writeFor(node, bench, signal) {
       const tags = seo.hashtags.slice(0, values.platform === 'youtube' ? 3 : 6).join(' ');
       return keep(node.id, {
         parts: [{ title: 'Handa nang i-paste', text }, { title: 'Keywords', text: seo.keywords.join(', ') }, { title: 'Iba pang title', text: seo.titles.slice(1).join('\n') }, { title: 'Mga hashtag', text: seo.hashtags.join(' ') }].filter((p) => p.text),
-        words: { platform: values.platform, title: seo.titles[0], text: `${seo.captions[values.platform]}\n\n${tags}` }, note: `${seo.keywords.length} keyword para sa ${chosen(node)}`,
+        words: { platform: values.platform, ...(values.platform === 'youtube' && { tags: cleanTags(seo.keywords).join(', ') }), title: seo.titles[0], text: `${seo.captions[values.platform]}\n\n${tags}` }, note: `${seo.keywords.length} keyword para sa ${chosen(node)}`,
       });
+    }
+    if (type === 'tags') {
+      const own = cleanTags(values.own); const many = Number(values.many); let made = []; let missed = '';
+      if (many) try { made = (await patient(node, signal, () => askApi('post', { kind: 'tags', to: values.to === 'en' ? 'en' : 'tl', mix: values.to === 'mix', count: many, text: said }, signal), wait)).tags; } catch (error) { if (signal.aborted || !own.length) throw error; missed = '. Hindi nakadagdag ang AI'; }
+      const list = cleanTags([...own, ...made]); if (!list.length) return mark(node.id, 'skip', 'Walang tags. Magsulat ng sarili mo, o pumili ng bilang para sa AI');
+      return keep(node.id, { parts: [{ title: 'Tags para sa YouTube', text: list.join(', ') }], tags: list.join(', '), note: `${list.length} tags, kusang ilalagay sa YouTube${missed}` });
     }
     if (type === 'chapters') {
       const rows = grouped(captions, 220);

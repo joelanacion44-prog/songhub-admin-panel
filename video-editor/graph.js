@@ -77,6 +77,7 @@ export const TYPES = {
   thumb: { name: 'Thumbnail', about: 'AI ang gagawa ng sariling larawan, hindi kuha sa video', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [['how', 'Paano gagawin?', [['design', 'Buong disenyo, libre'], ['picture', 'AI larawan ($0.003)'], ['frame', 'Kuha sa video']], 'design'], ['layout', 'Ayos', [['', 'Kusa, ayon sa kuwento'], ['close', 'Malaking mukha'], ['shadow', 'May anino sa likod'], ['split', 'Tao at bagay'], ['scene', 'Eksena mula sa video']], ''], ['place', 'Lugar', [['', 'Pareho sa video'], ...Object.entries(SPOTS)], ''], ['props', 'Mga gamit (blangko: pareho sa video)', 'text', ''], ['wish', 'Salita o gusto mo (puwedeng blangko)', 'text', '']] },
   post: { name: 'Title at hashtags', about: 'Handa nang i-paste sa post', group: 'Tapos', takes: ['clips', 'edit'], ends: true, words: true, fields: [['to', 'Wika', LANGUAGES, 'tl']] },
   seo: { name: 'SEO bot', about: 'Keywords, title at caption na madaling mahanap, para sa app na pipiliin mo', group: 'Pagsulat ng post', takes: ['clips', 'edit'], ends: true, words: true, fields: [['platform', 'Para saan?', [['youtube', 'YouTube'], ['tiktok', 'TikTok'], ['facebook', 'Facebook'], ['instagram', 'Instagram']], 'youtube'], ['to', 'Wika', LANGUAGES, 'tl']] },
+  tags: { name: 'Tags', about: 'Mga salitang hinahanap ng tao. Kusang ilalagay sa Tags ng YouTube pag na-post ang video', group: 'Pagsulat ng post', takes: ['clips', 'edit'], ends: true, words: true, fields: [['own', 'Sarili mong tags, may kuwit sa pagitan (puwedeng blangko)', 'text', ''], ['many', 'Ilang tags ang idadagdag ng AI?', [['10', '10'], ['15', '15'], ['25', '25'], ['0', 'Wala, sarili ko lang']], '15'], ['to', 'Wika ng tags', [['mix', 'Halo: English at Tagalog'], ['en', 'English'], ['tl', 'Tagalog']], 'mix']] },
   describe: { name: 'Description', about: 'Isinusulat ang description. Ito na rin ang gagamitin sa pag-post', group: 'Pagsulat ng post', takes: ['clips', 'edit'], ends: true, words: true, fields: [['long', 'Haba', [['short', 'Maikli'], ['long', 'Mahaba, pang-YouTube']], 'long'], ['links', 'Links at contact (puwedeng blangko)', 'text', ''], ['to', 'Wika', LANGUAGES, 'tl']] },
   hooks: { name: 'Hook bot', about: 'Limang unang linya na magpapatigil sa nag-i-scroll', group: 'Pagsulat ng post', takes: ['clips', 'edit'], ends: true, words: true, fields: [['to', 'Wika', LANGUAGES, 'tl']] },
   chapters: { name: 'Chapters', about: 'Oras at pamagat ng bawat bahagi, para sa YouTube, at buod', group: 'Pagsulat ng post', takes: ['clips', 'edit'], ends: true, words: true, fields: [['to', 'Wika', LANGUAGES, 'tl']] },
@@ -101,7 +102,7 @@ export const TYPES = {
   night: { name: 'Dagdag sa 24/7', about: 'Nagpapagawa ng iba pang video sa cloud', group: 'Opisina', takes: ['video'], ends: true, office: true, fields: [['topics', 'Mga paksa, isa bawat linya (hanggang 5)', 'text', '']] },
 };
 const LOGO = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
-const ENDS = ['thumb', 'post', 'seo', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads', 'export', 'finish', 'check', 'posting', 'youtube', 'facebook', 'instagram', 'tiktok', 'claude', 'share', 'schedule', 'comment', 'dm', 'analysis', 'night']; // the order in which they are made
+const ENDS = ['thumb', 'post', 'seo', 'tags', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads', 'export', 'finish', 'check', 'posting', 'youtube', 'facebook', 'instagram', 'tiktok', 'claude', 'share', 'schedule', 'comment', 'dm', 'analysis', 'night']; // the order in which they are made
 
 export const newNode = (id, type, x = 0, y = 0, values = {}) => ({
   id, type, x, y, values: { ...Object.fromEntries(TYPES[type].fields.map(([name, , , first]) => [name, first])), ...values },
@@ -316,7 +317,7 @@ export function tieEnd(graph, always = false) {
   if (!childrenOf(graph, check.id).some(sends)) for (const n of graph.nodes) if (loose(n) && n.type === 'posting') connect(graph, check.id, n.id);
   return made;
 }
-const WRITERS = ['post', 'seo', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads'];
+const WRITERS = ['post', 'seo', 'tags', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads'];
 const folded = (list, wires) => { const graph = chain(list, wires); for (const n of graph.nodes) if (WRITERS.includes(n.type)) n.small = true; return graph; }; // many ends stay easy to see
 const office = (list) => { const graph = chain(list, list.slice(1).map((_, i) => [i + 1, i + 2])); wholeOffice(graph); return graph; };
 // Several nodes that are added together, behind one name. from: the node they are tied to when it gives a video.
@@ -341,7 +342,7 @@ function channel(line, ends, apps) { // after the Export the Live editor goes ov
 const YT = [['youtube']]; const FB = [['facebook'], ['comment'], ['dm']];
 const PINOY = [['prompt', { content: 'aidrama', drama: 'pinoy' }], ['script', { content: 'aidrama', seconds: '60' }], ['cast', { narrator: 'charon' }], ['speech', { speed: '100', hard: '0' }], ['toon', { show: 'ai', style: 'pinoy' }], ['styleedit', { style: 'pinoy' }]];
 const REAL = (content, seconds, shape, style, voice) => [['prompt', { content }], ['script', { content, seconds }], ['tts', { voice }], ['speech', { speed: '105', hard: '20' }], ['toon', { show: 'tao', shape }], ['styleedit', { style }]];
-const SEO_YT = [['thumb'], ['post'], ['seo', { platform: 'youtube' }], ['describe'], ['firstcomment']]; const SEO_LONG = [['thumb'], ['post'], ['seo', { platform: 'youtube' }], ['describe', { long: 'long' }], ['chapters'], ['subtitle']]; const SEO_FB = [['thumb'], ['post'], ['seo', { platform: 'facebook' }], ['hooks']];
+const SEO_YT = [['thumb'], ['post'], ['seo', { platform: 'youtube' }], ['tags'], ['describe'], ['firstcomment']]; const SEO_LONG = [['thumb'], ['post'], ['seo', { platform: 'youtube' }], ['tags'], ['describe', { long: 'long' }], ['chapters'], ['subtitle']]; const SEO_FB = [['thumb'], ['post'], ['seo', { platform: 'facebook' }], ['hooks']];
 // The arrangements for a channel or a Page, by where they go.
 // The first two groups run by themselves in the cloud: nothing in them needs a key that is only on the device. DAILY tells the page to point at the Automation.
 const ALONE = (content, seconds, style, { voice = '', shape = '9:16', way = '', start = ['prompt', { content }] } = {}) => [start, ['script', { content, seconds, way, to: voice ? 'en' : 'tl' }], ...(voice ? [['voice', { who: voice }], ['speech', { speed: '105', hard: '20' }]] : []), ['toon', { style, shape }], ['styleedit', { style: ['piksel', 'bloke', 'komiks'].includes(style) ? style : 'jarvis' }]];
@@ -458,8 +459,10 @@ export function readPlan(saved) {
 }
 
 // The words of a post as { title, text }: the other titles that the AI offers are left out. number: which one, when a file has the words of several short clips.
-export function splitPost(words, number = 1) {
+// TAGS: the last line that the cloud writes, for the search tags of YouTube.
+export function splitPost(all, number = 1) {
+  const tags = all.match(/^TAGS: (.+)$/m)?.[1].trim(); const words = all.replace(/^TAGS: .*$/m, '');
   const shorts = words.split(/^SHORT \d+$/m).map((s) => s.trim()).filter(Boolean);
   const [titles = '', ...rest] = (/^SHORT \d+$/m.test(words) ? shorts[number - 1] || '' : words.trim()).split(/\n\s*\n/);
-  return { title: titles.split('\n')[0].trim(), text: rest.slice(0, 2).join('\n\n').trim() };
+  return { title: titles.split('\n')[0].trim(), text: rest.slice(0, 2).join('\n\n').trim(), ...(tags && { tags }) };
 }

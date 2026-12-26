@@ -98,8 +98,8 @@ async function postAll(job, exports, held) {
     const at = placeOf(node);
     const file = at > 0 ? `video-${at + 1}.mp4` : 'video.mp4';
     if (at < 0 || !job.out.some((o) => o.name === file)) continue;
-    const { title, text } = splitPost(await read(`job/${job.id}/out/post.txt`));
-    await give({ where: node.values.where, title: title || job.in.name.replace(GRAPH, '').replaceAll('-', ' '), text, at: { job: job.id, file } }).catch((error) => console.error('Not given to Claude', error.message));
+    const { title, text, tags } = splitPost(await read(`job/${job.id}/out/post.txt`));
+    await give({ tags, where: node.values.where, title: title || job.in.name.replace(GRAPH, '').replaceAll('-', ' '), text, at: { job: job.id, file } }).catch((error) => console.error('Not given to Claude', error.message));
   }
   if (!nodes.length) return;
   const words = splitPost(await read(`job/${job.id}/out/post.txt`));
@@ -437,9 +437,9 @@ Object.assign(actions, {
     return Response.json(await publishPhotos({ links, text }));
   },
   // Videos for Claude to post with the connector of the owner.
-  async claudeSend({ where, title, text, privacy, ...from }) {
+  async claudeSend({ where, title, text, privacy, tags, ...from }) {
     pathOf(from);
-    const apps = await give({ where, title, text, privacy, at: from.job ? { job: from.job, file: from.file || 'video.mp4' } : { post: from.post } });
+    const apps = await give({ where, title, text, privacy, tags, at: from.job ? { job: from.job, file: from.file || 'video.mp4' } : { post: from.post } });
     await note(`Ibinigay kay Claude ang isang video para sa ${apps.join(', ')}`);
     return Response.json({ apps });
   },
@@ -449,11 +449,11 @@ Object.assign(actions, {
   claudeDrop: async ({ id }) => Response.json({ ok: await drop(id) }),
   claudeAgain: async ({ id }) => Response.json({ ok: await again(id) }),
   link: async (from) => Response.json({ url: await sign('get', pathOf(from)) }),
-  async post({ platform, title, text, privacy, draft, again, ...from }) {
+  async post({ platform, title, text, privacy, draft, again, tags, ...from }) {
     const path = pathOf(from);
     const name = from.job && postName(String(platform), from.file || 'video.mp4');
     if (name && !again && (await list({ prefix: `job/${from.job}/state/posted-${name}`, limit: 5 })).blobs.some((b) => b.pathname.endsWith(`posted-${name}`))) return fail(409, 'Na-post na ang video na ito.');
-    const made = await publish(platform, { path, link: () => sign('get', path), title, text, privacy, draft });
+    const made = await publish(platform, { path, link: () => sign('get', path), title, text, privacy, draft, tags });
     if (name && made.url) await mark(from.job, `posted-${name}`);
     return Response.json(made);
   },
@@ -497,7 +497,7 @@ const forChat = {
   videos: async () => (await (await actions.list()).json()).jobs,
   async posts() {
     const { mine, held } = await take();
-    return { held, posts: await Promise.all(mine.map(async ({ id, app, title, text, privacy, channel, place }) => ({ id, app, ...(channel && { only_to_channel: channel }), title, caption: text, privacy, video_url: await sign('get', pathOf(place)) }))) };
+    return { held, posts: await Promise.all(mine.map(async ({ id, app, title, text, privacy, channel, tags, place }) => ({ id, app, ...(channel && { only_to_channel: channel }), title, caption: text, ...(tags && { tags }), privacy, video_url: await sign('get', pathOf(place)) }))) };
   },
   report,
 };

@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { Problem } from './_social.js';
 import { change, load } from './_store.js';
+import { cleanTags } from '../tag-words.js';
 
 const FILE = 'settings/claude.json';
 const MOST = 40;
@@ -18,10 +19,10 @@ export function appsOf(where) {
   return [...new Set(words)];
 }
 // at: { post } or { job, file }, the place of the video.
-export async function give({ where, title, text = '', privacy = 'public', at }) {
+export async function give({ where, title, text = '', privacy = 'public', tags = '', at }) {
   if (typeof title !== 'string' || !title.trim()) throw new Problem('Isulat muna ang title ng video.');
   const apps = appsOf(where);
-  const made = apps.map((app) => ({ id: randomBytes(9).toString('hex'), at: Date.now(), app, title: title.trim().slice(0, 100), text: String(text).slice(0, 5000), privacy: PRIVACY.includes(privacy) ? privacy : 'public', place: at, state: 'waiting' }));
+  const made = apps.map((app) => ({ id: randomBytes(9).toString('hex'), at: Date.now(), app, title: title.trim().slice(0, 100), text: String(text).slice(0, 5000), privacy: PRIVACY.includes(privacy) ? privacy : 'public', ...(app === 'youtube' && cleanTags(tags).length && { tags: cleanTags(tags) }), place: at, state: 'waiting' }));
   const full = await change(FILE, (data) => {
     const list = fresh(data);
     return list.length + made.length > MOST ? { result: true } : { data: { ...data, list: [...list, ...made] }, result: false };

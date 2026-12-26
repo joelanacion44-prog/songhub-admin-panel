@@ -6,6 +6,7 @@ import { digest } from './_digest.js';
 import { cover } from './_thumb.js';
 import { trim } from './_trim.js';
 import { first } from './_first.js';
+import { tags } from './_tags.js';
 import { denied, fail } from './_shared.js';
 
 const LANGUAGES = { tl: 'natural, conversational Filipino (Taglish is fine)', en: 'natural, conversational English' };
@@ -31,6 +32,7 @@ export async function POST(request) {
   if (kind === 'connections') return Response.json(connections());
   if (['talk', 'group', 'photo', 'scenes', 'cover', 'trim', 'digest', 'first'].includes(kind)) return Object.hasOwn(LANGUAGES, to) ? { talk, group, photo, scenes, cover, trim, digest, first }[kind](request, rest, LANGUAGES[to]) : fail(400, 'Hindi tama ang wika.');
   if (kind === 'bot') return Object.hasOwn(LANGUAGES, to) ? runBot(request, rest, LANGUAGES[to]) : fail(400, 'Hindi tama ang wika.');
+  if (kind === 'tags') return Object.hasOwn(LANGUAGES, to) ? tags(request, { text, ...rest }, LANGUAGES[to]) : fail(400, 'Hindi tama ang wika.');
   if (typeof text !== 'string' || !text.trim() || text.length > 12000 || !Object.hasOwn(LANGUAGES, to)) {
     return fail(400, 'Hindi tama ang ipinadalang text.');
   }

@@ -91,14 +91,14 @@ export async function coverNow({ at, url, signal, onSay = () => {}, pause = 1200
   }
   return 'Hindi na nahintay ang thumbnail. Ilagay ito sa YouTube Studio.';
 }
-export async function postNow({ platform, video, from, cover = null, title = '', text = '', privacy = 'public', again = false, signal, onSay = () => {} }) {
+export async function postNow({ platform, video, from, cover = null, title = '', text = '', tags = '', privacy = 'public', again = false, signal, onSay = () => {} }) {
   const at = await place(video, from, onSay, platform === 'youtube' ? cover : null);
   signal?.throwIfAborted();
   onSay(`Ipino-post sa ${APPS[platform].name}…`, 0);
-  let made = await askBox({ action: 'post', ...at, platform, title, text, privacy, again });
+  let made = await askBox({ action: 'post', ...at, platform, title, text, ...(tags && { tags }), privacy, again });
   for (let i = 0; made.draft && i < 12; i++) {
     onSay('Inihahanda pa ng Instagram ang video…', 0);
-    made = await askBox({ action: 'post', ...at, platform, title, text, privacy, again, draft: made.draft });
+    made = await askBox({ action: 'post', ...at, platform, title, text, ...(tags && { tags }), privacy, again, draft: made.draft });
   }
   if (!made.url) throw new Error('Matagal pa ang Instagram. Tingnan ang account mo bago ulitin, para hindi madoble.');
   return { ...made, at };
@@ -107,23 +107,24 @@ export async function postNow({ platform, video, from, cover = null, title = '',
 // Puts a finished video in the list that Claude takes and posts by himself. where: the apps, in words.
 const CLAUDE_MOST = 100 * 1024 * 1024; // what the YouTube upload of Windsor.ai takes
 export const CLAUDE_SAYS = 'Nasa pila na ni Claude. Kusa niya itong ipo-post, bawat oras siya tumitingin. Makikita ang resulta sa 24/7 page. Para sa YouTube, dapat nakasulat muna roon ang pangalan ng channel mo.';
-export async function handToClaude({ where, video, from, title = '', text = '', privacy = 'public', signal, onSay = () => {} }) {
+export async function handToClaude({ where, video, from, title = '', text = '', tags = '', privacy = 'public', signal, onSay = () => {} }) {
   if (!title.trim()) throw new Error('Isulat muna ang title ng video.');
   if (video?.size > CLAUDE_MOST && /youtube/i.test(where)) throw new Error('Hanggang 100 MB lang ang kaya ni Claude sa YouTube. I-connect ang YouTube sa Settings para site ang mag-post.');
   const at = await place(video, from, onSay);
   signal?.throwIfAborted();
-  await askBox({ action: 'claudeSend', ...at, where, title, text, privacy });
+  await askBox({ action: 'claudeSend', ...at, where, title, text, ...(tags && { tags }), privacy });
 }
 
 let dialog = null;
 // video: a Blob, or from: { job, file }. cover: the thumbnail for YouTube, or true when it is beside the video of the job. ready(): asks for the password. done(url): after it was posted here.
-export async function openPublish({ platform, video = null, from = null, name = 'video.mp4', title = '', text = '', privacy = 'public', again = false, cover = null, ready, done }) {
+export async function openPublish({ platform, video = null, from = null, name = 'video.mp4', title = '', text = '', tags = '', privacy = 'public', again = false, cover = null, ready, done }) {
   const app = APPS[platform];
   dialog?.remove();
   dialog = Object.assign(make('dialog'), { id: 'publishDialog' });
   const field = (label, el) => { const box = make('label', label); box.append(el); return box; };
   const head = Object.assign(make('input'), { value: title, maxLength: 100 });
   const words = Object.assign(make('textarea'), { value: text, rows: 5, maxLength: app.most });
+  const search = Object.assign(make('textarea'), { value: tags, rows: 2, maxLength: 480, placeholder: 'mystery story, hidden message' });
   const say = make('p', '', 'say');
   say.setAttribute('role', 'status');
   const ways = make('div', '', 'ways');
@@ -131,11 +132,11 @@ export async function openPublish({ platform, video = null, from = null, name = 
   const heading = make('h2', `I-post sa ${app.name}`);
   heading.id = 'publishTitle';
   dialog.setAttribute('aria-labelledby', heading.id);
-  dialog.append(heading, field(platform === 'youtube' ? 'Title' : 'Unang linya', head), field('Caption at hashtags', words), say, ways, close);
+  dialog.append(heading, field(platform === 'youtube' ? 'Title' : 'Unang linya', head), field('Caption at hashtags', words), ...(platform === 'youtube' ? [field('Tags, may kuwit sa pagitan', search)] : []), say, ways, close);
   document.body.append(dialog);
   dialog.addEventListener('cancel', (e) => { if (close.disabled) e.preventDefault(); });
   dialog.showModal();
-  const now = () => ({ title: head.value.trim(), text: words.value.trim(), privacy });
+  const now = () => ({ title: head.value.trim(), text: words.value.trim(), ...(platform === 'youtube' && search.value.trim() && { tags: search.value.trim() }), privacy });
   const all = () => [head.value.trim(), words.value.trim()].filter(Boolean).join('\n\n');
   const tell = (message, bad = false) => { say.textContent = message; say.classList.toggle('bad', bad); };
   const work = async (task) => {

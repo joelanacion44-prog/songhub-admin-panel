@@ -7,12 +7,12 @@ import { isReady, nodeOf, problems, TYPES } from './graph.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
-const WORK = { plan: 'smart prompt idea trend calendar research script director hooks check posting analysis schedule night live', cut: 'finish files cut short best fit export custom shape', caption: 'captions translate post seo describe subtitle chapters firstcomment repurpose comment dm', motion: 'toon title3d camera calm jolt loop series opening cta brand ads effects thumb', camera: 'slowmo depth3d hdclear vlog', back: 'broll broll3d host3d', colour: 'styleedit timefx colour revise', sfx: 'voice myvoice cast tts dub speech sfx clean podcast', music: 'music soundfx' };
+const WORK = { plan: 'smart prompt idea trend calendar research script director hooks check posting analysis schedule night live', cut: 'finish files cut short best fit export custom shape', caption: 'captions translate post seo tags describe subtitle chapters firstcomment repurpose comment dm', motion: 'toon title3d camera calm jolt loop series opening cta brand ads effects thumb', camera: 'slowmo depth3d hdclear vlog', back: 'broll broll3d host3d', colour: 'styleedit timefx colour revise', sfx: 'voice myvoice cast tts dub speech sfx clean podcast', music: 'music soundfx' };
 const BOT = Object.fromEntries(Object.entries(WORK).flatMap(([bot, types]) => types.split(' ').map((t) => [t, bot])));
 const NAMES = { plan: 'Planner', cut: 'Cutter', caption: 'Captions', motion: 'Graphics', camera: 'Camera', back: 'Background', colour: 'Kulay', sfx: 'Sounds', music: 'Musika' };
 export const robotOf = (type) => BOT[type] || 'camera';
 export const robotOn = (type) => robotFace(robotOf(type));
-const ASKS_AI = new Set('finish smart prompt cast trend research script tts dub myvoice director captions translate effects broll short revise thumb post seo describe hooks chapters firstcomment repurpose ads comment dm'.split(' '));
+const ASKS_AI = new Set('finish smart prompt cast trend research script tts dub myvoice director captions translate effects broll short revise thumb post seo tags describe hooks chapters firstcomment repurpose ads comment dm'.split(' '));
 
 // The voices of the scenes, as one row each. One player for all: twenty players of the browser make the board slow and are hard to see from afar.
 let player = null; let playing = null;
