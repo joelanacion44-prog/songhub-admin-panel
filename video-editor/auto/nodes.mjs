@@ -63,7 +63,7 @@ export async function makeNodes(folder, files, onStep, brand = null, speak = nul
       const text = (blob) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(';base64,') + 8)); r.readAsDataURL(blob); });
       const kept = await (await import('./store.js')).read('nodes');
       const all = Object.values(kept);
-      return { exports: Object.keys(kept).filter((id) => kept[id].video), held: Object.keys(kept).filter((id) => kept[id].held), videos: await Promise.all(all.filter((r) => r.video).map((r) => text(r.video))), picture: await Promise.all(all.filter((r) => r.picture).slice(0, 1).map((r) => text(r.picture))), posts: all.filter((r) => r.post).map((r) => r.post), description: all.find((r) => r.words && !r.words.platform)?.words.text || '', tags: all.find((r) => r.tags)?.tags || all.find((r) => r.words?.tags)?.words.tags || '', more: all.filter((r) => r.parts && !r.tags && !(r.words && !r.words.platform)).flatMap((r) => r.parts.map((p) => `${p.title}\n${p.text}`)) };
+      return { exports: Object.keys(kept).filter((id) => kept[id].video), held: Object.keys(kept).filter((id) => kept[id].held), videos: await Promise.all(all.filter((r) => r.video).map((r) => text(r.video))), picture: await Promise.all(all.filter((r) => r.picture).slice(0, 1).map((r) => text(r.picture))), posts: all.filter((r) => r.post).map((r) => r.post), description: all.find((r) => r.words && !r.words.platform)?.words.text || '', tags: all.find((r) => r.tags)?.tags || all.find((r) => r.words?.tags)?.words.tags || '', comment: all.find((r) => r.comment)?.comment || '', more: all.filter((r) => r.parts && !r.tags && !(r.words && !r.words.platform)).flatMap((r) => r.parts.map((p) => `${p.title}\n${p.text}`)) };
     });
     if (!made.videos.length) throw new Error('Walang nagawang video.');
     for (const [i, video] of made.videos.slice(0, 3).entries()) {
@@ -79,7 +79,7 @@ export async function makeNodes(folder, files, onStep, brand = null, speak = nul
       made.posts[0] = [title, made.description.trim().replace(/\n\s*\n/g, '\n'), rest.findLast((b) => b.trim().startsWith('#')) || ''].filter(Boolean).join('\n\n');
       if (made.more.length) made.posts[0] += `\n\n${made.more.join('\n\n')}`;
     }
-    if (made.posts.length) await writeFile(join(out, 'post.txt'), `${made.posts.join('\n\n')}\n${made.tags ? `\nTAGS: ${made.tags.replace(/\s+/g, ' ')}\n` : ''}`);
+    if (made.posts.length) await writeFile(join(out, 'post.txt'), `${made.posts.join('\n\n')}\n${made.tags ? `\nTAGS: ${made.tags.replace(/\s+/g, ' ')}\n` : ''}${made.comment ? `\nCOMMENT: ${made.comment.replace(/\s+/g, ' ')}\n` : ''}`);
     return { exports: made.exports, held: made.held }; // the nodes of the videos, in the same order, and the checks that were not passed
   } finally {
     await browser?.close();

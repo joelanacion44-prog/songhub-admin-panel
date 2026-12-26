@@ -33,6 +33,8 @@ import { correct, createGuide, isUpright, review } from './check.js';
 import { readableStyle } from './plan.js';
 import { list as allProjects, load as loadProject, makeRoom } from './projects.js';
 import { openPublish } from './publish.js';
+import { packFor } from './post-pack.js';
+import { tongueOf } from './cover-cast.js';
 import { createCleaner } from './clean-panel.js';
 import { createReader } from './reader.js';
 import { createTranscript } from './transcript.js';
@@ -1933,10 +1935,11 @@ for (const [platform, name] of [['youtube', 'YouTube'], ['facebook', 'Facebook']
   const button = Object.assign(make('button', '', name), { type: 'button' });
   button.addEventListener('click', async () => {
     if (!await passwordReady()) return;
-    $('doneSay').textContent = 'Isinusulat ang title at hashtags…';
-    const words = silent ? '' : await desk.post('tl').catch(() => '');
-    $('doneSay').textContent = '';
-    openPublish({ platform, video: film.video, cover: film.cover, name: film.name, ...splitPost(words), ready: passwordReady, done: () => { $('doneSay').textContent = `Na-post na sa ${name}.`; } });
+    const tube = platform === 'youtube' && !silent; $('doneSay').textContent = tube ? 'Isinusulat ang title, description, tags at unang comment…' : 'Isinusulat ang title at hashtags…';
+    const said = ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' '); const to = tongueOf(said);
+    const [words, pack] = silent ? ['', {}] : await Promise.all([desk.post(tube ? to : 'tl').catch(() => ''), tube && said.length > 20 ? packFor({ said, to, ask: (path, values) => askApi(path, values) }) : {}]);
+    $('doneSay').textContent = ''; const post = splitPost(words); const marks = post.text.match(/#[\p{L}\p{N}_]+/gu)?.join(' ') || '';
+    openPublish({ platform, video: film.video, cover: film.cover, name: film.name, ...post, ...pack, ...(pack.text && { text: [pack.text, marks].filter(Boolean).join('\n\n') }), ready: passwordReady, done: () => { $('doneSay').textContent = `Na-post na sa ${name}.`; } });
   });
   $('postTo').append(button);
 }

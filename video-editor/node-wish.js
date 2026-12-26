@@ -70,7 +70,7 @@ export function graphFrom(wish) {
   const hang = (type, values = {}, from = last) => { line.push([type, values]); wires.push([from, line.length]); return line.length; };
   const worded = !own || line.some(([t]) => TYPES[t].name === 'Captions');
   if (!off(/thumbnail/) && worded) hang('thumb'); if (!off(/title/) && worded) hang('post', { to: english ? 'en' : 'tl' });
-  if (worded && asks(/\bseo\b|keywords?/)) hang('seo'); if (worded && asks(/\btags?\b/)) hang('tags'); if (worded && asks(/\bhooks?\b/)) hang('hooks'); if (worded && asks(/\bsrt\b|subtitle file/)) hang('subtitle');
+  if (worded && asks(/\bseo\b|keywords?/)) hang('seo'); if (worded && asks(/\btags?\b/)) hang('tags'); if (worded && asks(/unang comment|first comment/)) hang('firstcomment'); if (worded && asks(/\bhooks?\b/)) hang('hooks'); if (worded && asks(/\bsrt\b|subtitle file/)) hang('subtitle');
   const film = hang('export');
   const apps = asks(/i-?post|ipost|upload|publish/) ? APPS.filter(([re]) => asks(re)).map(([, id]) => id) : [];
   if (apps.length) { const post = hang('posting', { when: 'ask' }, hang('check', {}, film)); apps.forEach((a) => hang(a, {}, post)); }

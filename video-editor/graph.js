@@ -50,6 +50,7 @@ export const TYPES = {
   loop: { name: 'Umiikot na dulo', about: 'Bumabalik ang dulo sa simula, kaya parang tuloy-tuloy kapag umulit ang Short', group: 'Istilo', takes: ['clips', 'edit'], out: 'edit', fields: [] },
   series: { name: 'Serye', about: 'Pangalan ng serye at bilang ng episode sa video, at pambitin sa dulo', group: 'Istilo', takes: ['clips', 'edit'], out: 'edit', fields: [['name', 'Pangalan ng serye', 'text', ''], ['n', 'Bilang ng episode', 'text', '1'], ['next', 'Pambitin sa dulo (puwedeng blangko)', 'text', 'Itutuloy…'], ['up', 'Dagdagan ang bilang pagkatapos ng Export?', [['1', 'Oo'], ['', 'Huwag']], '1']] },
   opening: { name: 'Malakas na hook', about: 'Nakakagulat na mukha, malaking salita at tunog sa unang segundo, tapos galaw hanggang ika-5', group: 'Istilo', takes: ['clips', 'edit'], out: 'edit', fields: [['words', 'Salita sa simula (blangko: AI ang pipili)', 'text', ''], ['teaser', 'Unang segundo', [['1', 'Kusa, ayon sa kuwento'], ['rush', 'Bumubulusok sa mukha'], ['hands', 'May kamay mula sa dilim'], ['crack', 'Nababasag ang screen'], ['eyes', 'Mata lang sa dilim'], ['flip', 'Baligtad, tapos bumabalik'], ['silip', 'Silip sa pinakamatinding eksena'], ['', 'Salita lang']], '1'], ['wake', 'Gisingin ang matamlay na bahagi?', [['1', 'Oo'], ['', 'Huwag']], '1']] },
+  viral: { name: 'Viral', about: 'Sinusukat kung saan aalis ang nanonood, inaayos ang matamlay na bahagi, at pinipili ang thumbnail na pinakamaakit', group: 'Istilo', takes: ['clips', 'edit'], out: 'edit', fields: [['cut', 'Paikliin kapag mahaba?', [['', 'Huwag, buo pa rin'], ['60', 'Hanggang 60 segundo'], ['45', 'Hanggang 45 segundo'], ['35', 'Hanggang 35 segundo, mas natatapos']], ''], ['cta', 'Sa dulo, kung wala pa', [['subscribe', 'Subscribe'], ['follow', 'Follow'], ['comment', 'Comment'], ['', 'Huwag maglagay']], 'subscribe'], ['pick', 'Sino ang pipili ng thumbnail?', [['1', 'AI, ang pinakamaakit'], ['', 'Ako']], '1']] },
   cta: { name: 'Tawag sa manonood', about: 'Follow, Subscribe, Like, Comment o Share sa video', group: 'Istilo', takes: ['clips', 'edit'], out: 'edit', fields: [['what', 'Ano ang ipapagawa?', [['follow', 'Follow'], ['subscribe', 'Subscribe'], ['like', 'Like'], ['comment', 'Comment'], ['share', 'Share']], 'follow'], ['where', 'Saan ilalagay?', [['dulo', 'Dulo'], ['gitna', 'Gitna'], ['simula', 'Simula']], 'dulo'], ['own', 'Sariling salita (puwedeng blangko)', 'text', '']] },
   slowmo: { name: 'Super slow motion', about: 'Hinahanap ang pinakamagalaw na sandali at pinababagal nang makinis, may mga gawa-gawang frame', group: 'High tech', takes: ['clips', 'edit'], out: 'edit', fields: [['where', 'Aling bahagi?', [['lively', 'Pinakamagalaw na sandali'], ['start', 'Simula'], ['end', 'Dulo']], 'lively'], ['times', 'Gaano kabagal', [['2', '2x'], ['4', '4x'], ['8', '8x']], '4'], ['long', 'Haba ng pababagalin', [['0.8', '0.8 segundo'], ['1.5', '1.5 segundo'], ['3', '3 segundo']], '1.5']] },
   hdclear: { name: 'Linaw HD', about: 'Nililinis ang butil, pinatatalas, at pinalalaki ang malabong video hanggang 1080p', group: 'High tech', takes: ['clips', 'edit'], out: 'edit', fields: [['power', 'Talas', STRENGTH, '0.6'], ['grain', 'Alis ng butil', [['0', 'Wala'], ['0.4', 'Katamtaman'], ['1', 'Malakas']], '0.4']] },
@@ -236,7 +237,7 @@ export function planAll({ style = 'auto', shape = 'original', wish = '', caption
   return chain(list, wires);
 }
 // The sensible order of the steps in one line.
-export const ORDER = ['calendar', 'trend', 'prompt', 'idea', 'research', 'script', 'voice', 'myvoice', 'tts', 'cast', 'speech', 'files', 'live', 'toon', 'cut', 'captions', 'clean', 'translate', 'short', 'best', 'director', 'dub', 'smart', 'styleedit', 'podcast', 'vlog', 'effects', 'broll', 'broll3d', 'slowmo', 'timefx', 'depth3d', 'hdclear', 'sfx', 'music', 'colour', 'fit', 'host3d', 'camera', 'opening', 'jolt', 'cta', 'series', 'calm', 'loop', 'title3d', 'soundfx', 'revise', 'custom', 'shape', 'brand', ...ENDS];
+export const ORDER = ['calendar', 'trend', 'prompt', 'idea', 'research', 'script', 'voice', 'myvoice', 'tts', 'cast', 'speech', 'files', 'live', 'toon', 'cut', 'captions', 'clean', 'translate', 'short', 'best', 'director', 'dub', 'smart', 'styleedit', 'podcast', 'vlog', 'effects', 'broll', 'broll3d', 'slowmo', 'timefx', 'depth3d', 'hdclear', 'sfx', 'music', 'colour', 'fit', 'host3d', 'camera', 'opening', 'jolt', 'cta', 'series', 'calm', 'viral', 'loop', 'title3d', 'soundfx', 'revise', 'custom', 'shape', 'brand', ...ENDS];
 export const CHECK = 'Itama ang mga maling spelling sa captions'; // may find nothing to change
 // Gives every bot of the office its place on the main line, the one that ends in the first Export. What is there already stays as it is.
 // skip: types to leave out. Returns the types that were added.
@@ -276,7 +277,7 @@ export function wholeOffice(graph, skip = []) {
   }
   const last = parentOf(graph, film.id);
   const missing = (type) => !skip.includes(type) && !graph.nodes.some((n) => n.type === type);
-  for (const type of ['thumb', 'post', 'seo', 'describe', 'ads']) if (missing(type)) { const made = add(type, last); if (['seo', 'describe'].includes(type)) made.small = true; }
+  for (const type of ['thumb', 'post', 'seo', 'tags', 'describe', 'firstcomment', 'ads']) if (missing(type)) { const made = add(type, last); if (['seo', 'tags', 'describe', 'firstcomment'].includes(type)) made.small = true; }
   // The Manager and the Posting bot stand between the video and the apps. Apps that do not all wait, or all go by themselves, stay where they are.
   const apps = childrenOf(graph, film.id).filter((n) => TYPES[n.type].posts);
   const alone = apps.filter((n) => goesAlone(graph, n)).length;
@@ -409,7 +410,7 @@ export const EXAMPLES = {
   opisinaVideo: ['Buong opisina, mula sa video ko', () => office([['files'], ['export']])],
   lahat: ['Auto post, pati TikTok sa tulong ni Claude', () => planAll({ apps: ['youtube', 'facebook', 'instagram'], claude: 'TikTok' })],
   seo: ['Video ko, kumpletong post at SEO', () => folded([['files'], ['captions'], ['effects'], ['music'], ['thumb'], ['post'], ['seo'], ['describe'], ['chapters'], ['firstcomment'], ['subtitle'], ['export']], [[1, 2], [2, 3], [3, 4], ...[5, 6, 7, 8, 9, 10, 11, 12].map((n) => [4, n])])],
-  kalendaryo: ['Araw-araw na ideya: kalendaryo, uso, video, post', () => chain([['calendar'], ['trend', { angle: 'kuwento' }], ['script', { seconds: '30' }], ['toon', { style: 'komiks' }], ['effects'], ['music'], ['opening'], ['cta', { what: 'follow' }], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [8, 10], [8, 11]])],
+  kalendaryo: ['Araw-araw na ideya: kalendaryo, uso, video, post', () => chain([['calendar'], ['trend', { angle: 'kuwento' }], ['script', { seconds: '30' }], ['toon', { style: 'komiks' }], ['effects'], ['music'], ['opening'], ['cta', { what: 'subscribe' }], ['viral'], ['thumb'], ['post'], ['tags'], ['describe'], ['firstcomment'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], ...[10, 11, 12, 13, 14, 15].map((n) => [9, n])])],
   uso: ['Trend hanggang upload', () => chain([['trend'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export'], ['youtube'], ['facebook'], ['instagram'], ['tiktok']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [8, 9], [8, 10], [8, 11], [8, 12]])],
   ideya: ['Ideya hanggang tapos na video', () => chain([['idea'], ['script'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8]])],
   boses: ['Ideya, may boses ko', () => chain([['idea'], ['script'], ['voice'], ['toon'], ['effects'], ['music'], ['thumb'], ['post'], ['export']], [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [6, 8], [6, 9]])],
@@ -459,10 +460,10 @@ export function readPlan(saved) {
 }
 
 // The words of a post as { title, text }: the other titles that the AI offers are left out. number: which one, when a file has the words of several short clips.
-// TAGS: the last line that the cloud writes, for the search tags of YouTube.
+// TAGS and COMMENT: the last lines that the cloud writes, for the search tags and the first comment on YouTube.
 export function splitPost(all, number = 1) {
-  const tags = all.match(/^TAGS: (.+)$/m)?.[1].trim(); const words = all.replace(/^TAGS: .*$/m, '');
+  const tags = all.match(/^TAGS: (.+)$/m)?.[1].trim(); const comment = all.match(/^COMMENT: (.+)$/m)?.[1].trim(); const words = all.replace(/^(TAGS|COMMENT): .*$/gm, '');
   const shorts = words.split(/^SHORT \d+$/m).map((s) => s.trim()).filter(Boolean);
   const [titles = '', ...rest] = (/^SHORT \d+$/m.test(words) ? shorts[number - 1] || '' : words.trim()).split(/\n\s*\n/);
-  return { title: titles.split('\n')[0].trim(), text: rest.slice(0, 2).join('\n\n').trim(), ...(tags && { tags }) };
+  return { title: titles.split('\n')[0].trim(), text: rest.slice(0, 2).join('\n\n').trim(), ...(tags && { tags }), ...(comment && { comment }) };
 }

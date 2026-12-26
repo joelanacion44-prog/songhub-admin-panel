@@ -1,4 +1,4 @@
-import { direct, find, mood, see } from './_direct.js';
+import { covers, direct, find, mood, see } from './_direct.js';
 import { edit } from './_photo.js';
 import { denied, fail, groq } from './_shared.js';
 import { DESIGN_IDS } from '../plan.js';
@@ -39,6 +39,7 @@ export async function POST(request) {
   if (ask === 'edit') return edit({ image, ...more });
   if (ask === 'direct') return direct({ image, count, ...more });
   if (ask === 'mood') return mood({ image, count, ...more });
+  if (ask === 'covers') return covers({ image, count, ...more });
   if (ask === 'see') return see({ image, count });
   if (ask === 'find') return find({ image, count, text });
   if (typeof image !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 3e6

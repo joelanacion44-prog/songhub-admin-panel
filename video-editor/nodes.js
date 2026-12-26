@@ -23,6 +23,7 @@ import { orderFor, TTS_CHOICES } from './tts-voices.js';
 import { bufferOf, speakTagalog } from './gemini.js';
 import { DRAMAS } from './content.js';
 import { dayName, dayOf, fillPlan, finishIdea, freeDays, later, pickIdea, readPlan as readDays, writePlan as writeDays } from './idea-plan.js';
+import { firstOf } from './post-pack.js';
 import { cleanTags } from './tag-words.js';
 import { voiceForCloud } from './auto-voice.js';
 import { noteCast } from './cover-cast.js';
@@ -48,7 +49,7 @@ import { loadVoice } from './myvoice.js';
 import { heard, sampleNow, voicePart } from './voicecopy.js';
 import { needsGoogle, readLines, voiceReady } from './voices.js';
 import { applyMine } from './mine.js';
-import { CLAUDE_SAYS, coverNow, handToClaude, openPublish, postNow } from './publish.js';
+import { CLAUDE_SAYS, commentNow, coverNow, handToClaude, openPublish, postNow } from './publish.js';
 import { askPicture, dollars, falKey, may, overLimit, PRICE, shareOut } from './paid.js';
 import { movingPicture } from './pan.js';
 import { makeRoom } from './projects.js';
@@ -874,6 +875,7 @@ function addNode(type, from) {
   // Without a chosen place the node goes where it belongs.
   let before = !from && TYPES[type].takes && wireIn(graph, id); let follows = '';
   if (!from && type === 'calendar') { const next = graph.nodes.find((n) => n.type === 'trend' && !parentOf(graph, n.id)) || graph.nodes.find((n) => n.type === 'script' && !parentOf(graph, n.id)); if (next) { connect(graph, id, next.id); follows = TYPES[next.type].name; } } // it comes first
+  if (type === 'viral' && before && !graph.nodes.some((n) => n.type === 'thumb')) { const pic = newId(); graph.nodes.push(applyMine(newNode(pic, 'thumb', spot.x + 330, spot.y))); wireIn(graph, pic); arrived.add(pic); } // it needs thumbnails to choose from
   if (['finish', 'check', 'posting'].includes(type) && tieNodes(true)) tidy();
   changed();
   if (before) { tidy(); status(`Ikinabit ko ang ${TYPES[type].name} pagkatapos ng ${TYPES[before.type].name}. Puwede itong i-undo.`); }
@@ -1629,7 +1631,7 @@ function ownWords(node) {
 // With the tags of the Tags node, or else the keywords of the SEO bot, for the box of YouTube.
 function wordsFor(node) {
   const words = textsFor(node); if (!['youtube', 'claude'].includes(node.type)) return words;
-  const all = graph.nodes.map((n) => results[n.id]).filter(Boolean); const tags = all.find((r) => r.tags)?.tags || all.find((r) => r.words?.tags)?.words.tags; return tags ? { ...words, tags } : words;
+  const all = graph.nodes.map((n) => results[n.id]).filter(Boolean); const tags = all.find((r) => r.tags)?.tags || all.find((r) => r.words?.tags)?.words.tags; const comment = node.type === 'youtube' && all.find((r) => r.comment)?.comment; return { ...words, ...(tags && { tags }), ...(comment && { comment }) };
 }
 function textsFor(node) {
   const path = pathOf(node);
@@ -1655,9 +1657,9 @@ function coverFor(node) {
 const uncovered = [];
 async function putCovers(signal) {
   while (uncovered.length) {
-    const [node, at, note] = uncovered.shift(); const { url } = results[node.id] || {};
-    mark(node.id, 'now', 'Ikinakabit ang thumbnail…');
-    const say = await coverNow({ at, url, signal, onSay: (words, part) => showWork(node.id, words, null, part) }).catch((error) => { console.warn(error); return 'Hindi naikabit ang thumbnail.'; });
+    const [node, at, note, picture, comment] = uncovered.shift(); const { url } = results[node.id] || {}; const onSay = (words, part) => showWork(node.id, words, null, part);
+    mark(node.id, 'now', 'Ikinakabit ang thumbnail at unang comment…');
+    const say = [picture && await coverNow({ at, url, signal, onSay }).catch((error) => { console.warn(error); return 'Hindi naikabit ang thumbnail.'; }), comment && await commentNow({ url, comment, signal, onSay }).catch((error) => { console.warn(error); return 'Hindi nailagay ang unang comment.'; })].filter(Boolean).join(' ');
     await keep(node.id, { url, note: say ? `${note}. ${say}` : note });
   }
 }
@@ -1679,7 +1681,7 @@ async function sendOff(node, signal, sure = false) { // sure: the owner has just
     const picture = node.type === 'youtube' ? coverFor(node) : null;
     const { url, locked, at } = await postNow({ platform: node.type, video: film.video, cover: picture, ...words, privacy: node.values.privacy, signal, onSay: (say, part) => showWork(node.id, say, null, part) });
     const note = locked ? 'Na-post, pero ginawang private ng YouTube dahil hindi pa nasusuri ng Google ang app mo. Buksan ang YouTube Studio para gawing public' : 'Na-post na';
-    if (picture && url) uncovered.push([node, at, note]);
+    const comment = !locked && node.values.privacy !== 'private' && words.comment; if ((picture || comment) && url) uncovered.push([node, at, note, picture, comment]);
     return keep(node.id, { url, note });
   } catch (error) {
     if (signal.aborted) throw error;
@@ -1859,7 +1861,7 @@ async function writeFor(node, bench, signal) {
     }
     const task = type === 'describe' ? `${values.long === 'long' ? 'Haba: 3 maikling talata, mga 80 hanggang 130 salita.' : 'Haba: 2 pangungusap lang.'}${values.links.trim() ? `\nLinks at contact: ${values.links.trim()}` : ''}` : type === 'repurpose' ? values.wish.trim() || 'Gumawa ng iba pang post mula sa video na ito.' : 'Gawin para sa video na ito.';
     const { parts } = await patient(node, signal, () => askApi('post', { kind: 'bot', bot: type, to: values.to || 'tl', task, video: wordsOf(bench) }, signal), wait);
-    return keep(node.id, { parts, ...(type === 'describe' && { words: { text: parts.map((p) => p.text).join('\n\n') } }), note: type === 'describe' ? 'Ito ang gagamiting description sa pag-post' : `${parts.length} bahagi ang naisulat` });
+    return keep(node.id, { parts, ...(type === 'describe' && { words: { text: parts.map((p) => p.text).join('\n\n') } }), ...(type === 'firstcomment' && { comment: firstOf(parts) }), note: type === 'describe' ? 'Ito ang gagamiting description sa pag-post' : type === 'firstcomment' ? 'Kusang ilalagay sa YouTube pagka-post' : `${parts.length} bahagi ang naisulat` });
   } catch (error) {
     if (signal.aborted) throw error;
     console.warn(error);
@@ -1882,7 +1884,7 @@ async function quickEdit(node, bench) {
   } catch (error) { return mark(node.id, 'skip', error.message); } // the video is short enough, or a voice over is on it
 }
 // The nodes that give a video its style, on the editor that is out of sight.
-const STYLED = ['smart', 'styleedit', 'podcast', 'vlog', 'director', 'best', 'camera', 'calm', 'jolt', 'loop', 'series', 'opening', 'cta'];
+const STYLED = ['smart', 'styleedit', 'podcast', 'vlog', 'director', 'best', 'camera', 'calm', 'jolt', 'loop', 'series', 'opening', 'cta', 'viral'];
 async function styleWork(node, bench, signal) {
   const { ed } = bench;
   const { values } = node;
@@ -1925,6 +1927,11 @@ async function styleWork(node, bench, signal) {
       if (shot) did.push(`unang segundo: ${(await import('./first-shot.js')).FIRSTS[shot]}`);
       did.push(...strongStart(ed, { text: words, teaser: Boolean(values.teaser), shot: Boolean(shot) })); if (values.wake && ed.player.duration < 200) { const { mended, score } = wakeAll(ed); did.push(`${mended} matamlay na bahagi ang ginising, kapit ${score}`); }
       if (!did.length) return mark(node.id, 'skip', 'Nilaktawan: masyadong maikli ang video');
+    }
+    if (node.type === 'viral') {
+      const { reviveAll } = await import('./viral-fix.js'); const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const hook = (script && (results[script.id]?.whole || results[script.id])?.hook) || '';
+      const { did: list, from, to, short } = await reviveAll(ed, bench, { ask: (path, v, s) => patient(node, signal, () => askApi(path, v, s)), bare, hook, cut: Number(values.cut), cta: values.cta, tell, signal });
+      if (short) return mark(node.id, 'skip', 'Nilaktawan: masyadong maikli ang video'); did.push(`Kapit sa manonood: ${from}, naging ${to} sa 95`, ...(list.length ? list : ['malakas na, walang binago']));
     }
     if (node.type === 'cta') did.push(putCta(ed, values.what, values.where, values.own));
     if (node.type === 'best') {
@@ -2175,6 +2182,18 @@ async function bestFrame(clips) {
   }
   return best && new Promise((ok) => { best.canvas.toBlob(ok, 'image/jpeg', 0.94); });
 }
+// The Viral node on the board chooses the thumbnail, unless the owner wants to.
+const viralPicks = () => graph.nodes.find((n) => n.type === 'viral' && n.values.pick && isReady(graph, n));
+async function chooseCover(node, bench, made, signal) {
+  let blobs = [made.blob, ...(made.choices || [])]; if (!viralPicks() || !made.blob || blobs.length < 2) return made;
+  const { pickCover } = await import('./viral-pick.js'); const about = bench.ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' '); const ask = (v) => patient(node, signal, () => askApi('pick', v, signal));
+  showWork(node.id, 'Pinipili ng AI ang pinakamaakit na thumbnail'); let got = await pickCover(blobs, { ask, about, signal }); let again = false;
+  if (got.scores.length && got.scores[got.best] < 6.5) try { // none is good enough: three others, with other words
+    showWork(node.id, 'Mahina pa. Gumagawa ng iba pang thumbnail'); const more = await coverOf(node, bench, signal); const all = [blobs[got.best], more.blob, ...(more.choices || [])]; const next = await pickCover(all, { ask, about, signal }); if (next.scores.length) { blobs = all; got = next; again = true; }
+  } catch (error) { if (signal.aborted) throw error; console.warn(error); }
+  const best = blobs[got.best]; const score = got.scores[got.best];
+  return { ...made, blob: best, choices: blobs.filter((b) => b !== best), note: got.by === 'AI' ? `Pinili ng AI: ${score} sa 10 ang akit${again ? ', sa ikalawang gawa' : ''}. ${got.why}` : 'Pinili ang pinakamalinaw sa maliit na screen, dahil abala ang AI' };
+}
 async function coverOf(node, { ed }, signal) {
   const wish = node.values.wish.trim();
   const before = ancestors(graph, node.id);
@@ -2188,7 +2207,7 @@ async function coverOf(node, { ed }, signal) {
   if (toon && results[toon.id]?.clips && (toon.values.show || ['piksel', 'bloke', 'komiks'].includes(toon.values.style) || Object.hasOwn(DRAMAS, toon.values.style))) try { const still = toon.values.show !== 'tao' && Object.values(results[toon.id].stills || {}).flat().find((b) => b instanceof Blob); frame = still || await bestFrame(results[toon.id].clips); } catch (error) { console.warn(error); }
   return makeCover({
     frame, setting, people: Boolean(toon?.values.show), topic, said, wish, scenes, signal, how: node.values.how, to: before.find((n) => n.type === 'script')?.values.to || 'tl', size: [ed.canvas.width, ed.canvas.height],
-    layout: node.values.layout, more: !sessionStorage.getItem('editor-cloud'), spare: ed.plan?.thumbnail?.text || ed.plan?.hook, askAi: (values) => askApi('post', values, signal), onSay: (say) => showWork(node.id, say),
+    layout: node.values.layout, more: Boolean(viralPicks()) || !sessionStorage.getItem('editor-cloud'), spare: ed.plan?.thumbnail?.text || ed.plan?.hook, askAi: (values) => askApi('post', values, signal), onSay: (say) => showWork(node.id, say),
   });
 }
 async function editFrom(source, signal, live = null) { // live: { silent }, when the nine bots have worked on it already
@@ -2225,7 +2244,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         if (node.type === 'custom') return ownSteps(node, bench, signal);
         const looked = node.type === 'export' && graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node) && await lookOver(bench, silent, (say) => showWork(node.id, say));
         let out;
-        try { out = await (node.type === 'revise' ? patient(node, signal, () => { bench.fresh(); return bench.revise(node.values); }, (ms) => { bench.fresh(); const end = Date.now() + ms; return bench.until(() => Date.now() > end); }) : node.type === 'thumb' && node.values.how !== 'frame' ? coverOf(node, bench, signal) : bench[node.type](node.values)); } catch (error) {
+        try { out = await (node.type === 'revise' ? patient(node, signal, () => { bench.fresh(); return bench.revise(node.values); }, (ms) => { bench.fresh(); const end = Date.now() + ms; return bench.until(() => Date.now() > end); }) : node.type === 'thumb' && node.values.how !== 'frame' ? coverOf(node, bench, signal).then((made) => chooseCover(node, bench, made, signal)) : bench[node.type](node.values)); } catch (error) {
           // Without a title or thumbnail there is still a video. After a limit the cloud tries the whole graph again.
           if (!signal.aborted && node.type === 'revise' && node.values.wish.trim() === CHECK && !LIMIT.test(error.message)) { // only a check: the video is good without it
             bench.fresh();

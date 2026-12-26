@@ -48,8 +48,9 @@ export function graphOf(pilot, topic, more = {}) {
   const last = steps.length;
   const posts = Object.keys(pilot.posts);
   const team = posts.length ? [['check'], ['posting', { when: 'now' }]] : [];
-  const all = [...steps, ['thumb'], ['post', { to: pilot.to }], ['export'], ...team, ...posts.map((id) => [id, { when: 'now', ...(id === 'youtube' && { privacy: pilot.privacy }) }])];
-  return readGraph(chain(all, [...steps.slice(1).map((_, i) => [i + 1, i + 2]), [last, last + 1], [last, last + 2], [last, last + 3], ...team.map((_, i) => [last + 3 + i, last + 4 + i]), ...posts.map((_, i) => [last + 5, last + 6 + i])]));
+  const words = pilot.posts.youtube ? ['tags', 'describe', 'firstcomment'].map((type) => [type, type === 'tags' ? { to: pilot.to === 'en' ? 'en' : 'mix' } : { to: pilot.to }]) : []; // what belongs to a post on YouTube
+  const all = [...steps, ['thumb'], ['post', { to: pilot.to }], ['export'], ...team, ...posts.map((id) => [id, { when: 'now', ...(id === 'youtube' && { privacy: pilot.privacy }) }]), ...words];
+  return readGraph(chain(all, [...steps.slice(1).map((_, i) => [i + 1, i + 2]), [last, last + 1], [last, last + 2], [last, last + 3], ...team.map((_, i) => [last + 3 + i, last + 4 + i]), ...posts.map((_, i) => [last + 5, last + 6 + i]), ...words.map((_, i) => [last, last + 6 + posts.length + i])]));
 }
 
 // Returns { topic, graph } for the next video, or { note } with the reason when there is none; the settings page shows that too.

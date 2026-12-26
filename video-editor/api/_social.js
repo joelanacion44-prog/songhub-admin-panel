@@ -262,6 +262,26 @@ export async function coverYoutube(video, path, last = false) {
   }
 }
 // Photos on the Facebook Page. Several photos are sent up unseen first and then shown together in one post.
+// The first comment of the owner under a video that is on YouTube already; the same answers as coverYoutube. YouTube has no way for an app to pin it.
+export async function commentYoutube(video, text, last = false) {
+  const said = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 900); if (!said) return { state: 'bad', why: 'Walang nakasulat na comment.' };
+  const { youtube } = await load();
+  if (!youtube?.refresh) return { state: 'bad', why: 'Hindi pa nakakonekta ang YouTube.' };
+  if (!youtube.can?.includes('comments')) return { state: 'bad', why: 'Hindi pa pinapayagan ang pag-comment. I-connect ulit ang YouTube sa Settings at lagyan ng check ang lahat.' };
+  try {
+    const headers = { authorization: `Bearer ${await googleToken(youtube)}` };
+    const { body } = await ask(`${YOUTUBE}/videos?${new URLSearchParams({ part: 'processingDetails,status', id: video })}`, { headers }, 'YouTube'); const found = body.items?.[0];
+    if (found?.status?.privacyStatus === 'private') return { state: 'bad', why: 'Private ang video, at walang comment sa private na video.' };
+    if (!last && (found?.processingDetails?.processingStatus || 'processing') === 'processing') return { state: 'wait' };
+    const own = await ask(`${YOUTUBE}/commentThreads?${new URLSearchParams({ part: 'snippet', videoId: video, maxResults: 50, order: 'time', textFormat: 'plainText' })}`, { headers }, 'YouTube').catch(() => null); // sent once already, but the answer was lost
+    if (own?.body.items?.some((t) => t.snippet.topLevelComment.snippet.authorChannelId?.value === youtube.channel)) return { state: 'ok' };
+    await ask(`${YOUTUBE}/commentThreads?part=snippet`, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ snippet: { videoId: video, topLevelComment: { snippet: { textOriginal: said } } } }) }, 'YouTube');
+    return { state: 'ok' };
+  } catch (error) {
+    if (!(error instanceof Problem)) throw error;
+    return !last && error.message.startsWith('Hindi maabot') ? { state: 'wait' } : { state: 'bad', why: error.message };
+  }
+}
 export async function publishPhotos({ links, text = '' }) {
   if (typeof text !== 'string' || text.length > 5000) throw new Problem('Masyadong mahaba ang caption.');
   const { facebook } = await load();

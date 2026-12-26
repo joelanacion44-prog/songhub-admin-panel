@@ -72,6 +72,8 @@ Website para i-edit ang maiikling video:
 - **Trends of all countries** (`api/_trend.js`): 26 countries are asked at once and mixed, so that no large country fills the list. Turning on an automation of Nodes also turns on the daily round of the office (`autoSave` in `api/box.js`).
 - **Tagalog voices in the cloud** (`api/_speech.js`, `auto-voice.js`): the owner can lend the free Google key to the site. It is stored encrypted; the worker sends what has to be read to the site (`speechSay`) and never sees the key.
 - **Tags** (`tag-words.js`, `api/_tags.js`, node `tags`): search words for the tags box of YouTube. They go with every upload; the cloud keeps them as the line `TAGS:` in `post.txt`.
+- **Viral** (`viral-fix.js`, `viral-pick.js`, node `viral`): measures the hold of a video, mends its slack parts, measures again, and lets the AI choose among the thumbnails (`ask: 'covers'` in `api/_direct.js`).
+- **First comment** (`commentYoutube` in `api/_social.js`, `post-pack.js`): placed by itself after a post on YouTube; in the cloud it is the line `COMMENT:` of `post.txt`. YouTube lets no app pin it.
 - **Kulay** (`room.js`, `live-room.js`): color wheels, curves, 12 handang kulay, LUT na `.cube`, paggaya ng kulay ng larawan at pagtutugma ng lahat ng clip. Lahat ay nagiging isang 17×17×17 na LUT sa `clip.room`.
 - **Guhit** (`ink.js`, `live-ink.js`): drawing sa video na kusang isinusulat, o sabay sa pagtugtog. Kasama sa mga text, `kind: 'ink'`.
 - **Sound FX** (`sfx.js`, `funny.js`, `live-board.js`): 1,020 tunog na ginagawa sa device (tawa, hayop, meme, kalye at iba pa); kusang inilalagay ayon sa captions, hiwa at tahimik na sandali; at 12 isang-pindot na biro. Walang AI request.

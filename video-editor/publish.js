@@ -91,6 +91,21 @@ export async function coverNow({ at, url, signal, onSay = () => {}, pause = 1200
   }
   return 'Hindi na nahintay ang thumbnail. Ilagay ito sa YouTube Studio.';
 }
+// The first comment of the owner, in the same way as the thumbnail.
+export async function commentNow({ url, comment, signal, onSay = () => {}, pause = 12000, tries = 25 }) {
+  const video = url?.match(/youtu\.be\/([\w-]{11})$/)?.[1];
+  if (!video || !comment?.trim()) return '';
+  for (let i = 1; i <= tries && !signal?.aborted; i++) {
+    try {
+      const { state, why } = await askBox({ action: 'postComment', video, text: comment, last: i === tries }, signal);
+      if (state === 'ok') return 'Nailagay na ang unang comment.';
+      if (state === 'bad') return `Hindi nailagay ang unang comment: ${why}`;
+      onSay('Na-post na. Hinihintay ang YouTube para mailagay ang unang comment…', i / tries);
+    } catch (error) { if (signal?.aborted) break; if (i === tries || /password|kandado|PIN/i.test(error.message)) return `Hindi nailagay ang unang comment: ${error.message}`; }
+    await rest(pause, signal);
+  }
+  return 'Hindi na nahintay ang unang comment. Ilagay ito sa YouTube.';
+}
 export async function postNow({ platform, video, from, cover = null, title = '', text = '', tags = '', privacy = 'public', again = false, signal, onSay = () => {} }) {
   const at = await place(video, from, onSay, platform === 'youtube' ? cover : null);
   signal?.throwIfAborted();
@@ -117,7 +132,7 @@ export async function handToClaude({ where, video, from, title = '', text = '', 
 
 let dialog = null;
 // video: a Blob, or from: { job, file }. cover: the thumbnail for YouTube, or true when it is beside the video of the job. ready(): asks for the password. done(url): after it was posted here.
-export async function openPublish({ platform, video = null, from = null, name = 'video.mp4', title = '', text = '', tags = '', privacy = 'public', again = false, cover = null, ready, done }) {
+export async function openPublish({ platform, video = null, from = null, name = 'video.mp4', title = '', text = '', tags = '', comment = '', privacy = 'public', again = false, cover = null, ready, done }) {
   const app = APPS[platform];
   dialog?.remove();
   dialog = Object.assign(make('dialog'), { id: 'publishDialog' });
@@ -125,6 +140,7 @@ export async function openPublish({ platform, video = null, from = null, name = 
   const head = Object.assign(make('input'), { value: title, maxLength: 100 });
   const words = Object.assign(make('textarea'), { value: text, rows: 5, maxLength: app.most });
   const search = Object.assign(make('textarea'), { value: tags, rows: 2, maxLength: 480, placeholder: 'mystery story, hidden message' });
+  const first = Object.assign(make('textarea'), { value: comment, rows: 2, maxLength: 900, placeholder: 'Kayo, ano ang gagawin ninyo?' });
   const say = make('p', '', 'say');
   say.setAttribute('role', 'status');
   const ways = make('div', '', 'ways');
@@ -132,7 +148,7 @@ export async function openPublish({ platform, video = null, from = null, name = 
   const heading = make('h2', `I-post sa ${app.name}`);
   heading.id = 'publishTitle';
   dialog.setAttribute('aria-labelledby', heading.id);
-  dialog.append(heading, field(platform === 'youtube' ? 'Title' : 'Unang linya', head), field('Caption at hashtags', words), ...(platform === 'youtube' ? [field('Tags, may kuwit sa pagitan', search)] : []), say, ways, close);
+  dialog.append(heading, field(platform === 'youtube' ? 'Title' : 'Unang linya', head), field('Caption at hashtags', words), ...(platform === 'youtube' ? [field('Tags, may kuwit sa pagitan', search), field('Unang comment, kusang ilalagay pag diretso mula sa site', first)] : []), say, ways, close);
   document.body.append(dialog);
   dialog.addEventListener('cancel', (e) => { if (close.disabled) e.preventDefault(); });
   dialog.showModal();
@@ -179,7 +195,10 @@ export async function openPublish({ platform, video = null, from = null, name = 
     done?.(made.url);
     const said = made.locked ? 'Na-upload, pero ginawang private ng YouTube. Kailangan munang ma-verify ng Google ang project mo.' : 'Na-post na.';
     tell(said);
-    if (platform === 'youtube' && cover) { close.disabled = false; tell(`${said} ${await coverNow({ at: made.at, url: made.url, onSay: (words_) => { close.disabled = false; tell(words_); } })}`); }
+    if (platform === 'youtube') {
+      const after = { url: made.url, onSay: (words_) => { close.disabled = false; tell(words_); } }; close.disabled = false; const told = first.value.trim() && privacy !== 'private' && !made.locked ? await commentNow({ ...after, comment: first.value }) : '';
+      tell([said, told, cover && await coverNow({ at: made.at, ...after })].filter(Boolean).join(' '));
+    }
     box.append(Object.assign(make('a', 'Tingnan ang post', 'button'), { href: made.url, target: '_blank', rel: 'noopener' }));
   })));
   ways.prepend(box);

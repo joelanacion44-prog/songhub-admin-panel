@@ -24,7 +24,7 @@ import { answerNow, clearReplies, replies, replyCount, saveReplies, sendReply, s
 import { peopleActions } from './_people.js';
 import { onlyOwner, outside, ownerActions, ownerBack, ownerByCode } from './_owner.js';
 import { denied, fail } from './_shared.js';
-import { accounts, choosePage, connectFacebook, connectMeta, connectYoutube, coverYoutube, DIRECT, facebookBack, forget, numbers, Problem, publish, publishPhotos, youtubeBack } from './_social.js';
+import { accounts, choosePage, connectFacebook, connectMeta, connectYoutube, coverYoutube, commentYoutube, DIRECT, facebookBack, forget, numbers, Problem, publish, publishPhotos, youtubeBack } from './_social.js';
 import { trends } from './_trend.js';
 import { makePrompt } from './_prompt.js';
 import { placeActions, placeOutside, seen } from './_where.js';
@@ -61,7 +61,7 @@ async function jobs() {
   for (const blob of blobs) {
     const [, id, folder, name] = blob.pathname.split('/');
     if (!ID.test(id) || !name) continue;
-    if (!found.has(id)) found.set(id, { id, sent: Number(id.slice(0, 13)), in: null, parts: [], step: '', out: [], tries: [], done: false, failed: null, posted: [], missed: [], covers: [], covered: [] });
+    if (!found.has(id)) found.set(id, { id, sent: Number(id.slice(0, 13)), in: null, parts: [], step: '', out: [], tries: [], done: false, failed: null, posted: [], missed: [], covers: [], covered: [], says: [], told: [] });
     const job = found.get(id);
     if (folder === 'in' && id.endsWith('-nodes') && !name.endsWith(GRAPH)) job.parts.push({ path: blob.pathname, name });
     else if (folder === 'in') job.in = { path: blob.pathname, name, size: blob.size };
@@ -71,6 +71,7 @@ async function jobs() {
     if (folder === 'state' && name === 'done') job.done = true;
     if (folder === 'state' && /^(posted|missed)-/.test(name)) job[name.slice(0, 6)].push(name.slice(7));
     if (folder === 'state' && /^cover(ed)?-/.test(name)) (name.startsWith('covered-') ? job.covered : job.covers).push(name.slice(name.indexOf('-') + 1));
+    if (folder === 'state' && /^(says|told)-/.test(name)) job[name.slice(0, 4)].push(name.slice(5));
     if (folder === 'state' && name.startsWith('failed-')) job.failed = name.slice(7);
   }
   for (const [, job, step] of steps.sort((a, b) => a[0] - b[0])) job.step = step; // the last one counts
@@ -113,7 +114,9 @@ async function postAll(job, exports, held) {
       if (!words.title) throw new Error('no title'); // the owner gives it one on the page
       const { url } = await publish(node.type, { path, link: () => sign('get', path), ...words, privacy: node.values.privacy });
       await mark(job.id, `${url ? 'posted' : 'missed'}-${name}`);
-      const video = file === 'video.mp4' && node.type === 'youtube' && job.out.some((o) => o.name === 'thumbnail.jpg') && url?.match(/youtu\.be\/([\w-]{11})$/)?.[1];
+      const up = node.type === 'youtube' && url?.match(/youtu\.be\/([\w-]{11})$/)?.[1];
+      if (up && words.comment && node.values.privacy !== 'private') await mark(job.id, `says-${up}`); // the first comment also waits until the video is ready
+      const video = file === 'video.mp4' && job.out.some((o) => o.name === 'thumbnail.jpg') && up;
       if (video) await mark(job.id, `cover-${video}`); // YouTube has to finish the video first, so the thumbnail follows in a later round
     } catch (error) {
       console.error('Not posted', node.type, error.message);
@@ -129,6 +132,17 @@ async function coverRound() {
     if (state === 'wait') continue;
     await mark(job.id, `covered-${video}`);
     if (state === 'bad') { console.error('Thumbnail', why); later(event('job', `Na-post ang video sa YouTube, pero walang thumbnail: ${why}`, 'warn')); }
+  }
+}
+// The first comments, in the same way.
+async function commentRound() {
+  const open = (await jobs()).flatMap((job) => job.says.filter((v) => !job.told.includes(v)).map((video) => ({ job, video }))).slice(0, 6);
+  for (const { job, video } of open) {
+    const { comment } = splitPost(await read(`job/${job.id}/out/post.txt`));
+    const { state, why } = await commentYoutube(video, comment, Date.now() - Math.max(job.sent, ...job.tries) > 6 * HOUR);
+    if (state === 'wait') continue;
+    await mark(job.id, `told-${video}`);
+    if (state === 'bad') { console.error('First comment', why); later(event('job', `Na-post ang video sa YouTube, pero walang unang comment: ${why}`, 'warn')); }
   }
 }
 // A graph that the site makes by itself, for the worker.
@@ -268,6 +282,7 @@ const actions = {
     await pulse().catch((error) => console.warn('Pulse', error.message));
     later(bantayRound(request, strongerVideo).catch((error) => console.error('Bantay', error.message))); // beside the work, so that no video waits for it
     await coverRound().catch((error) => console.error('Thumbnail round', error));
+    await commentRound().catch((error) => console.error('Comment round', error));
     await pilotJob(request).catch((error) => console.error('Auto pilot', error));
     await autoJobs(request).catch((error) => console.error('Automation', error));
     await officeRound(request).catch((error) => console.error('Office round', error));
@@ -424,6 +439,11 @@ Object.assign(actions, {
     if (typeof video !== 'string' || !/^[\w-]{11}$/.test(video)) return fail(400, 'Hindi tama ang video.');
     pathOf(from);
     return Response.json(await coverYoutube(video, from.job ? `job/${from.job}/out/thumbnail.jpg` : photoPath(from.post, 0), last === true));
+  },
+  // The first comment of the owner under it.
+  async postComment({ video, text, last }) {
+    if (typeof video !== 'string' || !/^[\w-]{11}$/.test(video) || typeof text !== 'string') return fail(400, 'Hindi tama ang comment.');
+    return Response.json(await commentYoutube(video, text, last === true));
   },
   // Photos of a page, all JPEG; the page makes them small enough and leaves out where they were taken.
   async sendPhotos({ sizes }) {
