@@ -9,7 +9,7 @@ const TONES = {
 // What everybody does, in a few words.
 export const JOBS = {
   admin: 'Nag-aannounce sa Manager', security: 'Bantay sa phishing at umaatake', it: 'Tinitingnan kung may sira',
-  gen: 'Gumagawa ng AI video', editor: 'Binubuo ang video', export: 'Ginagawang MP4', manager: 'Hinahati ang trabaho', research: 'Naghahanap ng ideya', repurpose: 'Isang video, maraming post', analysis: 'Binabasa ang views at likes',
+  gen: 'Gumagawa ng AI video', editor: 'Binubuo ang video', export: 'Ginagawang MP4', manager: 'Hinahati ang trabaho', research: 'Naghahanap ng ideya', repurpose: 'Isang video, maraming post', analysis: 'Bantay ng views at subscribers',
   comment: 'Sumasagot sa comments', dm: 'Sumasagot sa messages', ads: 'Nagsusulat ng ads', edit: 'Effects at galaw', caption: 'Ginagawang text ang boses', revise: 'Binabago ang sinabi mo', broll: 'Dagdag na clip',
   music: 'Naglalagay ng musika', sfx: 'Naglalagay ng tunog', translate: 'Tagalog at English', seo: 'Title at keywords', schedule: 'Oras ng pag-post', posting: 'Naghahanda ng post', night: 'Edit kahit tulog ka',
 };

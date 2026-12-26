@@ -6,6 +6,8 @@ import { canHall } from './hall.js';
 import { splitPost, TYPES } from './graph.js';
 import { BOT_OF, listen } from './live.js';
 import { createLog } from './botlog.js';
+import { answerFact, factsFor, readChannel } from './channel-facts.js';
+import { leftNow } from './ai-meter.js';
 import { createGenerator } from './generator.js';
 import { createLogbook } from './logbook.js';
 import { createTalk } from './deskchat.js';
@@ -529,6 +531,7 @@ async function myTurn() {
   }
 }
 async function answerChat(bot, text, file) {
+  if (!file && await sureAnswer(text, bot)) return undefined;
   const again = !file && autoIn(text);
   if (again) { wantsTopic = false; return reply(await auto.order(again), { link: again.off ? undefined : ['nodes.html#auto', 'Tingnan sa Nodes'] }); }
   if (!file && !pictures.has(bot) && bot !== 'night') {
@@ -571,11 +574,21 @@ async function answerChat(bot, text, file) {
   return work(bot, task);
 }
 function factsOf(bot) {
-  const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const past = logbook.all().filter((e) => e.bot === bot).slice(0, 3).map((e) => `${when(e.at)}: ${e.text}`);
-  return [`Today is ${today}.`, auto.facts(), has ? `A video is open in the editor: ${project.clips.length} clips, ${project.captions?.length || 0} captions.` : 'No video is open.', result?.video ? 'A finished video is ready to download.' : 'There is no finished video yet.',
+  return [factsFor(known()).slice(0, 2300), auto.facts(), has ? `A video is open in the editor: ${project.clips.length} clips, ${project.captions?.length || 0} captions.` : 'No video is open.', result?.video ? 'A finished video is ready to download.' : 'There is no finished video yet.',
     atWork().size ? `Working now: ${[...atWork().keys()].map(nameOf).join(', ')}.` : 'Nobody is working now.', past.length ? `Last work of this bot: ${past.join('; ')}` : 'This bot has not worked yet.', 'The owner can send a video or a picture here with what to change.',
-    ownerNotes().length ? `What the owner told before: ${ownerNotes().join(' ')}` : '', aboutVideo()].filter(Boolean).join(' ').slice(0, 3400);
+    ownerNotes().length ? `What the owner told before: ${ownerNotes().join(' ')}` : '', aboutVideo()].filter(Boolean).join(' ').slice(0, 3950);
+}
+// The real numbers of this moment. The channel is read again every ten minutes while somebody looks.
+let channel = null; let channelWhy = ''; let channelLoaded = false; let reading = null; let cloudList = null; let autoList = null;
+const aiLeft = () => { try { return leftNow((JSON.parse(localStorage.getItem('ai-meter')) || {}).models?.['openai/gpt-oss-120b']); } catch { return null; } };
+const known = () => ({ channel, why: channelWhy, loaded: channelLoaded, jobs: cloudList, autos: autoList, ai: aiLeft() });
+function loadChannel() {
+  if (!sessionStorage.getItem(PASSWORD)) return Promise.resolve(); reading ??= askBox({ action: 'studio', days: 28 }).then((data) => { const next = readChannel(data); if (next) { channel = next; channelWhy = ''; floor.news?.({ channel }); } }, (error) => { channelWhy = error.message; floor.news?.({ channelWhy }); }).finally(() => { reading = null; channelLoaded = true; }); return reading;
+}
+// Questions about numbers and times are answered from what is really known, without the AI. True when that was enough.
+async function sureAnswer(text, bot) {
+  if ($('language').value !== 'tl') return false; let got = answerFact(text, known()); if (got === 'load') { during('Tinitingnan ko sa YouTube…'); await loadChannel(); got = answerFact(text, { ...known(), loaded: true }); } if (!got || got === 'load') return false; if (chatting.room.all) chatting.from = bot || got.bot; reply(got.text, got.link ? { link: got.link } : {}); return true;
 }
 // The open video for the AI: how long, what is said and when, and what is on it.
 function aboutVideo() {
@@ -981,7 +994,8 @@ $('groupRun').addEventListener('click', async () => {
   sayGroup('');
   $('groupInput').value = '';
   attachGroup(null);
-  floor.call(bot ? [bot] : floor.everybody);
+  // Only who is meant comes: one for a question, everybody for work.
+  const sure = !file && $('language').value === 'tl' ? answerFact(text, known()) : null; floor.call(bot ? [bot] : sure === 'load' ? ['analysis'] : sure ? [sure.bot] : !file && (ASKS.test(text) || SMALL.test(text)) ? ['manager'] : floor.everybody);
   if (!bot && file && waits.has(asked)) bot = asked;
   // The bot that was chosen looks it up itself; the picture of this chat is with the Video Editor bot.
   const speaker = bot || (file ? (kindOfFile(file) === 'picture' || !text ? 'editor' : kindOfFile(file) === 'audio' ? 'revise' : 'manager') : pictures.has('editor') && (BACK.test(text) || PICTURE.test(text)) ? 'editor' : 'manager');
@@ -990,13 +1004,14 @@ $('groupRun').addEventListener('click', async () => {
   return undefined;
 });
 async function answerAll(text) {
+  if (await sureAnswer(text, '')) return undefined;
   if (autoIn(text)) return answerChat('manager', text, null);
   const order = orderIn(text);
   if (order?.kind === 'make' || (wantsTopic && !(/\bang video\b/i.test(text) && stepsIn(text).length))) return answerChat('gen', text, null);
   wantsTopic = false;
   if (await forScenes(text)) { chatting.from = 'gen'; return changeScenes(text); }
   const facts = [factsOf('manager'), office.plan.some((s) => !s.done) && `Waiting work: ${office.plan.filter((s) => !s.done).map((s) => nameOf(s.bot)).join(', ')}.`,
-    `Newest work of the office: ${logbook.all().slice(0, 6).map((e) => `${nameOf(e.bot)}, ${when(e.at)}: ${e.text.slice(0, 90)}`).join('; ') || 'none'}`].filter(Boolean).join(' ').slice(0, 4000);
+    `Newest work of the office: ${logbook.all().slice(0, 6).map((e) => `${nameOf(e.bot)}, ${when(e.at)}: ${e.text.slice(0, 90)}`).join('; ') || 'none'}`].filter(Boolean).join(' ').slice(0, 3990);
   const { replies, task, move, next, remember: fact } = await askBot({
     kind: 'group', facts, staff: everyone.map((id) => ({ id, name: nameOf(id), job: JOBS[id] })),
     turns: past().map((m) => ({ me: Boolean(m.me), text: m.text.slice(0, 2000), ...(!m.me && { from: nameOf(m.from) }) })),
@@ -1530,14 +1545,14 @@ auto = createAutoOffice({
   ask: (values) => askBox(values), ready: passwordReady,
   tell(r) { if (!chatting?.room.all) group.add(ALL, { from: r.bot, text: r.text, at: r.at, bad: r.bad, link: ['#auto', 'Buksan ang mga ulat'] }); },
   log(entries) { reported = entries; logbook.cloud([...cloudJobs, ...reported]); },
-  changed: (autos) => { floor.news?.({ autos }); renderBots(); },
+  changed: (autos) => { autoList = autos; floor.news?.({ autos }); renderBots(); },
 });
 const loadAuto = () => (sessionStorage.getItem(PASSWORD) ? auto.load().catch((error) => console.warn(error)) : undefined);
 async function refreshNight() {
   if (!sessionStorage.getItem(PASSWORD)) return;
   inbox = await askBox({ action: 'replyCount' }).catch(() => inbox);
   const { jobs } = await askBox({ action: 'list' }).catch(() => ({}));
-  if (!jobs) return; floor.news?.({ jobs });
+  if (!jobs) return; cloudList = jobs; floor.news?.({ jobs });
   const count = (...names) => jobs.filter((j) => names.includes(j.status)).length;
   const { step, nodes } = jobs.find((j) => j.status === 'working') || {};
   nightWorks = count('working') > 0 && (nodes ? 'Ginagawa ang Nodes mo sa cloud' : 'Nag-e-edit ng video sa cloud');
@@ -1556,7 +1571,7 @@ floor.news?.({ act: {
   // An order that was written in the room goes the same way as one in the chat. Returns why it could not be sent.
   order(text) { $('groupTo').value = ''; $('groupInput').value = text; $('groupRun').click(); return $('groupStatus').classList.contains('bad') ? $('groupStatus').textContent : ''; },
   chat() { showSide('chat'); },
-  async make(id) { if (!await passwordReady()) throw new Error('Mag-sign in muna.'); const { topic, list } = await askBox({ action: 'autoNow', id }); floor.news?.({ autos: list }); refreshNight(); return topic; },
+  async make(id) { if (!await passwordReady()) throw new Error('Mag-sign in muna.'); const { topic, list } = await askBox({ action: 'autoNow', id }); autoList = list; floor.news?.({ autos: list }); refreshNight(); return topic; },
   async post(job, platform, video) {
     if (!await passwordReady()) throw new Error('Mag-sign in muna.'); const words = job.files['post.txt'] ? await fetch(job.files['post.txt'].url).then((r) => (r.ok ? r.text() : '')).catch(() => '') : ''; const again = (job.posted || []).includes(platform); if (again && !confirm('Na-post na ito roon. Ituloy pa rin?')) return;
     openPublish({ platform, video: platform === 'tiktok' ? video : null, from: { job: job.id, file: 'video.mp4' }, name: 'video.mp4', ...splitPost(words, 1), again, cover: platform === 'youtube' && Boolean(job.files['thumbnail.jpg']), ready: passwordReady, done: (url) => { note('posting', `Na-post: ${url}`); refreshNight(); } });
@@ -1564,7 +1579,8 @@ floor.news?.({ act: {
 } });
 refreshNight();
 setInterval(() => { if ((waitingNight || inbox?.on) && !document.hidden) refreshNight(); }, 90000);
-loadAuto();
+loadAuto(); loadChannel();
+setInterval(() => { if (!document.hidden) loadChannel(); }, 10 * 60000);
 setInterval(() => { if (!document.hidden) loadAuto(); }, 10 * 60000);
 
 /* ---------- the whole office at once, and then Claude ---------- */
