@@ -74,6 +74,8 @@ Website para i-edit ang maiikling video:
 - **Tags** (`tag-words.js`, `api/_tags.js`, node `tags`): search words for the tags box of YouTube. They go with every upload; the cloud keeps them as the line `TAGS:` in `post.txt`.
 - **Viral** (`viral-fix.js`, `viral-pick.js`, node `viral`): measures the hold of a video, mends its slack parts, measures again, and lets the AI choose among the thumbnails (`ask: 'covers'` in `api/_direct.js`).
 - **First comment** (`commentYoutube` in `api/_social.js`, `post-pack.js`): placed by itself after a post on YouTube; in the cloud it is the line `COMMENT:` of `post.txt`. YouTube lets no app pin it.
+- **Language of the site** (`lang.js`, `lang-en.js`): the pages are written in Tagalog and shown in English by default; the switch is at the end of the menu. A new text needs a line `Tagalog|English` in `lang-en.js`. Code that reads the text of a button uses `asWritten(el)`. Browsers that are driven by a program (tests, the 24/7 worker) and hidden editors stay in Tagalog.
+- **Scan** (`node-scan.js`): a beam over every node before a run, and over the one at work.
 - **Kulay** (`room.js`, `live-room.js`): color wheels, curves, 12 handang kulay, LUT na `.cube`, paggaya ng kulay ng larawan at pagtutugma ng lahat ng clip. Lahat ay nagiging isang 17×17×17 na LUT sa `clip.room`.
 - **Guhit** (`ink.js`, `live-ink.js`): drawing sa video na kusang isinusulat, o sabay sa pagtugtog. Kasama sa mga text, `kind: 'ink'`.
 - **Sound FX** (`sfx.js`, `funny.js`, `live-board.js`): 1,020 tunog na ginagawa sa device (tawa, hayop, meme, kalye at iba pa); kusang inilalagay ayon sa captions, hiwa at tahimik na sandali; at 12 isang-pindot na biro. Walang AI request.

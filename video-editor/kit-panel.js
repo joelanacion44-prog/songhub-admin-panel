@@ -121,7 +121,7 @@ export function createKitPanel({ editor, shown: picture, view, busy, say, run })
     opened = null;
     $('kitFind').value = '';
     $('kitOptions').hidden = true;
-    for (const tab of $('kitTabs').children) { const on = tab.textContent === group.name; tab.setAttribute('aria-selected', on); tab.tabIndex = on ? 0 : -1; if (on && $('kit').offsetParent) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    for (const tab of $('kitTabs').children) { const on = (window.asWritten?.(tab) ?? tab.textContent) === group.name; tab.setAttribute('aria-selected', on); tab.tabIndex = on ? 0 : -1; if (on && $('kit').offsetParent) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     freshFaces();
     $('kitTools').replaceChildren(...(group === MINE ? mineButtons() : group.tools.map((tool) => toolButton(tool, group))));
     $('kitTools').scrollTop = 0;

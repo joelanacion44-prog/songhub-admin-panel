@@ -1350,7 +1350,7 @@ $('keyHere').addEventListener('click', () => {
   if (running) return;
   if (!['clips', 'graphics', 'overlays'].includes(chosen?.lane)) choose('clips', underLine().clip.id);
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    const point = [...$('inspect').querySelectorAll('button')].find((b) => /ang punto$|ng punto$/.test(b.textContent));
+    const point = [...$('inspect').querySelectorAll('button')].find((b) => /ang punto$|ng punto$/.test(window.asWritten?.(b) ?? b.textContent));
     if (point) point.click(); else say('Walang galaw ang bahaging ito. Pumili ng clip, text o larawan.');
   }));
 });
@@ -1799,7 +1799,7 @@ async function busily(text, work) {
 let undoOrder = null; // everything as it was before the last order, the settings too
 $('order').addEventListener('submit', (e) => { e.preventDefault(); obey($('wish').value.trim()); });
 $('wish').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('order').requestSubmit(); } });
-for (const b of $('orderIdeas').children) b.addEventListener('click', () => { if (!running) obey(b.textContent); });
+for (const b of $('orderIdeas').children) b.addEventListener('click', () => { if (!running) obey(window.asWritten?.(b) ?? b.textContent); });
 $('orderBack').addEventListener('click', () => { if (!running) undoOrder?.(); });
 async function obey(wish) {
   if (running || !ed) return undefined;

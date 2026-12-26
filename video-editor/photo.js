@@ -623,7 +623,7 @@ async function openFiles(files) {
   say('Binubuksan…');
   try {
     const id = await readPicture(list[0]);
-    if (!$('say').textContent.startsWith('Pina')) say('');
+    if (!(window.asWritten?.($('say')) ?? $('say').textContent).startsWith('Pina')) say('');
     begin(fresh(id));
     if (list.length > 1) await addPictures(list.slice(1));
   } catch (error) { console.warn(error); say('Hindi mabuksan ang larawan. Subukan ang JPG o PNG.', true); }

@@ -82,7 +82,7 @@ export function createBoard({ editor, tools, work, tell, snapshot, signal, chang
   const turn = (by) => { version = (version + by + 10) % 10; now.textContent = `${version + 1} ng 10`; }; less.addEventListener('click', () => turn(-1)); more.addEventListener('click', () => turn(1)); turn(0);
   function draw() {
     const wish = search.value.trim().toLowerCase();
-    for (const b of tabs.children) b.setAttribute('aria-pressed', !wish && b.textContent === group);
+    for (const b of tabs.children) b.setAttribute('aria-pressed', !wish && (window.asWritten?.(b) ?? b.textContent) === group);
     const list = [...KINDS].filter(([name, k]) => (wish ? `${name} ${k.group}`.toLowerCase().includes(wish) : group === 'Lahat' || k.group === group));
     none.hidden = list.length > 0;
     pads.replaceChildren(...list.map(([name, k]) => {

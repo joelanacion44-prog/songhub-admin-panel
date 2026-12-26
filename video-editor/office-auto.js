@@ -98,7 +98,7 @@ export function createAutoOffice({ ask, ready, tell, log, changed }) {
     say('');
     if (!$('autoDialog').open) $('autoDialog').showModal();
     if (!office) say('Kinukuha…');
-    await load().then(() => { if ($('autoSay').textContent === 'Kinukuha…') say(''); }, (error) => say(error.message, true));
+    await load().then(() => { if ((window.asWritten?.($('autoSay')) ?? $('autoSay').textContent) === 'Kinukuha…') say(''); }, (error) => say(error.message, true));
   }
   $('toAuto').addEventListener('click', open);
   $('autoLine').addEventListener('click', open);

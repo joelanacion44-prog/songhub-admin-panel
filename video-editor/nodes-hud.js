@@ -85,7 +85,7 @@ export function createHud({ graph, eye, cardOf, states, running, go, repair, sta
     seen.replaceChildren(...(ready?.graph?.nodes || []).map((n) => { const li = make('li'); li.style.setProperty('--tone', ACCENT[robotOf(n.type)]); li.append(robotOn(n.type), make('span', '', TYPES[n.type].name)); return li; }));
   };
   text.addEventListener('input', read);
-  for (const b of $('wishIdeas').children) b.addEventListener('click', () => { text.value = b.textContent; read(); text.focus(); });
+  for (const b of $('wishIdeas').children) b.addEventListener('click', () => { text.value = window.siteLang === 'en' ? window.asWritten(b) : b.textContent; read(); text.focus(); });
   $('wish').addEventListener('click', () => { if (!free()) return; dialog.showModal(); read(); text.focus(); });
   $('wishForm').addEventListener('submit', (e) => { e.preventDefault(); if (!ready?.graph || !free()) return; dialog.close(); start(ready.graph, ready); });
 
