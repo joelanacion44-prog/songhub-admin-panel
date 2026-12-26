@@ -25,7 +25,12 @@ async function feed(url) {
 }
 // The AI is told to leave these out too, but does not always listen, and the auto pilot has nobody who looks.
 const UNFIT = /\b(lotto|lottery|jackpot|casino|gambl\w*|betting|sabong|e-?sabong|sugal|dies|died|dead|death|deaths|kill(s|ed|ing)?|murder\w*|patay|namatay|pinatay|suicide|rape\w*|shooting|stabb\w*|scandal|sex\w*|porn\w*|nude\w*|arrest\w*|election\w*|senator|impeach\w*)\b/i;
-export const isFit = ({ title, news = '' }) => !UNFIT.test(`${title} ${news}`);
+// The same for the other languages of the world; without \b, which knows only Latin letters.
+const UNFIT_ABROAD = /(?<!\p{L})(muri[óo]|muere\w*|muert\w+|falleci\w+|asesin\w+|morre\w*|morreu|morto|morta|morti|mort|morte|décès|décéd\w+|meurtre|gestorben|tot|tote|mord|getötet|meninggal|tewas|dibunuh|maut|öldü|ölüm\w*|cinayet|chết|tử vong|qua đời|elecci\w+|elei\w+|élection\w*|wahl\w*|pemilu|loter[ií]a|lotto|loteria|mega.?sena|quiniela|togel|xổ số)(?!\p{L})|死|亡|殺|杀|逝|선거|사망|숨진|살해|별세|로또|เสียชีวิต|ฆ่า|หวย|ตาย|وفاة|مقتل|قتل|توفي|انتخابات|宝くじ|彩券|樂透|選挙|選舉/iu;
+export const isFit = ({ title, news = '' }) => !UNFIT.test(`${title} ${news}`) && !UNFIT_ABROAD.test(`${title} ${news}`);
+// Matches and players fill the lists of every country on a day with games, and there is little to draw from a score.
+const GAME = /\b(vs?|versus|contra)\b\.?|\S (x|-|–|@) \S|\b(nba|nfl|nhl|mlb|ufc|ipl|pba|uefa|fifa|cricket|football|soccer|basketball|baseball|tennis|league|liga|premier|playoffs?|quarterback|touchdown|dunks?|alley-oop|layup|rebounds|box score|scoring|stat line|recap|highlights|injury|coach|wickets?|innings|ashes|test match|boxing day test|goals?|striker|midfielder|warriors|nuggets|lakers|celtics|sixers|thunder|timberwolves|wolves|knicks|bucks|heat|rams|raiders|titans)\b/i;
+export const isGame = ({ title, news = '' }) => GAME.test(title) || GAME.test(news);
 // 0 to 10: how many people search for it, or how new the article is.
 export const heatOf = (found, now = Date.now()) => (found.searches ? Math.min(10, 2 * Math.log10(found.searches)) : Math.max(1, 7 - (now - found.at) / (12 * HOUR)));
 
@@ -36,7 +41,8 @@ export function mixWorld(lists, most = 36) {
     const key = f.title.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); const old = all.get(key); if (!key) continue;
     if (!old) all.set(key, { ...f, turn, where: [country] }); else if (!old.where.includes(country)) { old.where.push(country); old.searches += f.searches; old.news ||= f.news; }
   }
-  return [...all.values()].sort((a, b) => b.where.length - a.where.length || a.turn - b.turn || b.searches - a.searches).slice(0, most); // the best of each country, then the second ones
+  let games = 0;
+  return [...all.values()].sort((a, b) => b.where.length - a.where.length || a.turn - b.turn || b.searches - a.searches).filter((f) => !isGame(f) || (games += 1) <= 3).slice(0, most); // the best of each country, then the second ones
 }
 const string = { type: 'string' };
 const SCHEMA = {
@@ -52,7 +58,7 @@ export async function trends(request, { niche = '', place: where = 'all', angle 
   const { name, news } = PLACES[place];
   const topic = niche.trim();
   const [searched, written] = await Promise.all([
-    place === 'all' ? Promise.all(Object.entries(WORLD).map(async ([geo, country]) => [country, readTrends(await feed(`https://trends.google.com/trending/rss?geo=${geo}`)).filter((f) => f.title && isFit(f)).slice(0, 10)])).then(mixWorld) : feed(`https://trends.google.com/trending/rss?geo=${place.toUpperCase()}`).then((xml) => readTrends(xml).slice(0, 20)),
+    place === 'all' ? Promise.all(Object.entries(WORLD).map(async ([geo, country]) => [country, readTrends(await feed(`https://trends.google.com/trending/rss?geo=${geo}`)).filter((f) => f.title && isFit(f))])).then((lists) => mixWorld(lists)) : feed(`https://trends.google.com/trending/rss?geo=${place.toUpperCase()}`).then((xml) => readTrends(xml).slice(0, 20)),
     feed(topic ? `https://news.google.com/rss/search?q=${encodeURIComponent(`${topic} when:7d`)}&${news}` : `https://news.google.com/rss?${news}`),
   ]);
   const found = [...searched, ...readNews(written).slice(0, place === 'all' ? 10 : 15)].filter((f) => f.title && isFit(f));
