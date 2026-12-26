@@ -1070,7 +1070,7 @@ $('videoFile').addEventListener('change', () => { chooseVideo([...$('videoFile')
 $('screen').addEventListener('dragover', (e) => e.preventDefault());
 $('screen').addEventListener('drop', (e) => { e.preventDefault(); chooseVideo([...e.dataTransfer.files], !$('screenPlan').hidden); });
 function tapStudio(id) {
-  if (id === 'gen' && !stopEdit) generator.open();
+  if (id === 'gen' && !stopEdit) { if (generator.active()) generator.open(); else { showSide('chat'); $('groupTo').value = 'gen'; $('groupInput').value ||= 'Gumawa ng video tungkol sa '; $('groupInput').focus({ preventScroll: true }); return; } }
   $('screen').hidden = !stopEdit && !$('screenStart').hidden;
   if ($('screen').hidden) tidySide(); else showSide('video');
   if (id === 'editor' && !stopEdit && $('screenPlan').hidden) pickFiles(false);
@@ -1248,7 +1248,6 @@ generator = createGenerator({
   },
 });
 $('sceneAgainAll').addEventListener('click', () => generator.again());
-for (const id of ['openGen', 'openGen2']) $(id).addEventListener('click', () => { generator.open(); showSide('video'); });
 for (const id of ['genBack', 'shotsBack']) $(id).addEventListener('click', () => showScreen(result ? 'screenDone' : 'screenStart'));
 
 // Videos shared to the installed app: clips the AI Video bot waits for, or a new edit.
@@ -1554,6 +1553,9 @@ async function refreshNight() {
 }
 // What the owner can do from the room itself: one more video now, and posting a finished one.
 floor.news?.({ act: {
+  // An order that was written in the room goes the same way as one in the chat. Returns why it could not be sent.
+  order(text) { $('groupTo').value = ''; $('groupInput').value = text; $('groupRun').click(); return $('groupStatus').classList.contains('bad') ? $('groupStatus').textContent : ''; },
+  chat() { showSide('chat'); },
   async make(id) { if (!await passwordReady()) throw new Error('Mag-sign in muna.'); const { topic, list } = await askBox({ action: 'autoNow', id }); floor.news?.({ autos: list }); refreshNight(); return topic; },
   async post(job, platform, video) {
     if (!await passwordReady()) throw new Error('Mag-sign in muna.'); const words = job.files['post.txt'] ? await fetch(job.files['post.txt'].url).then((r) => (r.ok ? r.text() : '')).catch(() => '') : ''; const again = (job.posted || []).includes(platform); if (again && !confirm('Na-post na ito roon. Ituloy pa rin?')) return;

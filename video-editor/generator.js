@@ -835,7 +835,6 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
   $('shotsFile').addEventListener('change', () => { const files = [...$('shotsFile').files]; $('shotsFile').value = ''; if (files.length) receive(files); });
   $('shotsFolder').addEventListener('click', watch);
   $('shotsEdit').addEventListener('click', startEdit);
-  $('shotsNew').addEventListener('click', () => { showPlugin(); show('screenGen'); });
   $('genPlugin').value = Object.hasOwn(PLUGINS, localStorage.getItem('gen-plugin')) ? localStorage.getItem('gen-plugin') : 'toon';
   $('genAi').value = localStorage.getItem('gen-ai') === 'pick' ? 'pick' : ''; // what costs money is chosen again every time
   showPlugin();
@@ -920,7 +919,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
     active: () => Boolean(gen && !gen.done),
     kept: () => Boolean(gen?.done),
     wants: () => Boolean(gen && !gen.done && !direct() && missing().length),
-    open() { showPlugin(); show(gen && !gen.done ? 'screenShots' : 'screenGen'); render(); },
+    open() { if (!gen) return; showPlugin(); show('screenShots'); render(); },
     // Back to the scenes of the finished video, to change them and edit again.
     async again() {
       Object.assign(gen, { done: false, auto: false, open: true });

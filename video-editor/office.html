@@ -47,7 +47,6 @@
       <button id="officeRun" class="primary" type="button">Run bot office</button>
       <button id="toAuto" type="button">Automation</button>
       <button id="toUpload" type="button">Mag-upload</button>
-      <button id="openGen" type="button">Gumawa ng AI video</button>
       <button id="toChat" type="button" aria-controls="side">Bot chat</button>
       <button id="toLog" type="button" aria-controls="side">Bot log</button>
       <button id="toPosts" type="button">Schedule</button>
@@ -138,7 +137,7 @@
           <p id="nightNote"></p>
           <button id="otherVideo" class="quiet" type="button">Ibang video</button>
         </div>
-        <div id="screenGen" hidden>
+        <div id="screenGen" hidden data-only="settings of the drawn videos that are ordered in the chat; it is never shown">
           <h4>Gumawa ng AI video</h4>
           <label>Ideya ng video <textarea id="genIdea" rows="3" maxlength="500" placeholder="Hal. Batang mangingisda na nakahuli ng higanteng isda sa bagyo"></textarea></label>
           <label>Plugin <select id="genPlugin"></select></label>
@@ -178,7 +177,7 @@
           <button id="shotsPick" type="button">Kunin sa file manager</button>
           <button id="shotsFolder" type="button">Bantayan ang folder ng downloads</button>
           <p id="shotsShare">Kung naka-install ang app, puwede ring pindutin ang Share sa Gallery at piliin ang Eksena.</p>
-          <div class="pair"><button id="shotsNew" type="button">Bagong ideya</button><button id="shotsBack" type="button">Mag-upload</button></div>
+          <div><button id="shotsBack" type="button">Mag-upload</button></div>
           <ol id="shotsLog" aria-label="Mga nangyari"></ol>
           <input id="scenePhoto" type="file" accept="image/*" hidden>
           <input id="shotsFile" type="file" accept="video/*" multiple hidden>
@@ -202,7 +201,6 @@
           <div class="pair"><a id="getThumb" class="button">Thumbnail</a><button id="getPost" type="button">Kopya ng title</button></div>
           <div class="pair"><a class="button" href="./#bot=edit">Ayusin sa Editor</a><button id="newVideo" type="button">Bagong video</button></div>
           <button id="sceneAgainAll" type="button" hidden>Baguhin ang mga eksena</button>
-          <button id="openGen2" type="button">Gumawa ng AI video</button>
           <div id="reviseBox">
             <label>May gusto ka bang baguhin? <textarea id="videoWish" rows="2" maxlength="1000" placeholder="Hal. Lakihan ang captions at gawing masaya ang musika"></textarea></label>
             <button id="reviseVideo" type="button">Ipabago sa mga bot</button>

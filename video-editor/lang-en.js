@@ -7819,4 +7819,14 @@ Gagawin ito sa 24/7 gamit ang automation mo at ang libreng AI. Ang node ng YouTu
 Gumawa ng automation|Make an automation
 Ulat ngayon|Report of today
 Mag-sign in muna.|Sign in first.
-Na-post na ito roon. Ituloy pa rin?|It was posted there already. Go on anyway?`);
+Na-post na ito roon. Ituloy pa rin?|It was posted there already. Go on anyway?
+Utusan ang mga bot…|Give the bots an order…
+Utusan si {0}…|Give {0} an order…
+Utos sa mga bot|Order for the bots
+Nag-iisip…|Thinking…
+Sandali lang, binubuksan pa ang opisina.|One moment, the office is still opening.
+Buksan ang chat|Open the chat
+Ano ang ginagawa ninyo?|What are you doing?
+Bigyan mo ako ng 3 ideya|Give me 3 ideas
+Bumalik sa mesa|Back to the desk
+Sayaw tayo|Let's dance`);
