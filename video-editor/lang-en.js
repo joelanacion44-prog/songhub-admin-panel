@@ -7864,4 +7864,23 @@ Wala kang kailangang gawin|Nothing for you to do
 Opisina ngayon|Office now
 {0} naka-on|{0} on
 {0} sa pila|{0} in the queue
-Mga huling ginawa|Last work`);
+Mga huling ginawa|Last work
+Mga skill para kay Claude|Skills for Claude
+Ang skill ay gabay na binabasa ni Claude para alam niya kung paano gamitin ang Eksena. I-download ang gusto mo, tapos i-install sa Claude.|A skill is a guide that Claude reads to know how to use Eksena. Download the ones you want, then install them in Claude.
+Gumawa at mag-edit ng video|Make and edit videos
+Sumusulat ng eksena at naghahanda ng plano ng video. Kailangan ang connector sa itaas.|Writes the scenes and prepares the plan of the video. Needs the connector above.
+Subukan: “Gawa ka ng 60 segundong kuwento tungkol sa lumang radyo.”|Try: “Make a 60 second story about an old radio.”
+Hook, title at SEO|Hook, title and SEO
+Unang linya, title, thumbnail, tags at unang comment. Hindi kailangan ang connector.|First line, title, thumbnail, tags and first comment. Needs no connector.
+Subukan: “Palakasin mo ang simula ng video ko.”|Try: “Make the start of my video stronger.”
+Mag-post ng tapos na video|Post finished videos
+Inilalabas ang mga video na ipinasa mo kay Claude. Kailangan ang connector at ang Windsor.ai, at magtatanong muna siya bago mag-post.|Publishes the videos you handed to Claude. Needs the connector and Windsor.ai, and it asks you before it posts.
+Subukan: “I-post mo na ang video ko.”|Try: “Post my video now.”
+Paano i-install|How to install
+Sa browser, buksan ang|In the browser, open
+Capabilities ng Claude|Claude's Capabilities
+Skills ng Claude|Claude's Skills
+ang nasa menu mo, pindutin ang|is in your menu, press
+Piliin ang ZIP na na-download. Huwag itong buksan o i-extract.|Choose the downloaded ZIP. Do not open or extract it.
+I-on ang skill sa listahan. Ulitin sa bawat ZIP.|Turn the skill on in the list. Repeat for every ZIP.
+Kasama ito sa libreng Claude. Walang password o key sa loob ng mga file.|This is included in free Claude. There is no password or key inside the files.`);
