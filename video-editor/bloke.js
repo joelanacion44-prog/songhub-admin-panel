@@ -246,6 +246,7 @@ export async function spotPicture(plan, w, h) {
   await readyBloke(plan); if (!T || broken) return null;
   const bare = { ...plan, style: 'bloke', say: '', items: [], show: [], act: 'talk', shots: undefined, host: null }; const world = build(bare);
   world.hero.visible = false; for (const p of world.crowd) p.visible = false; for (const one of [world.beside, world.close]) if (one) { one.visible = false; if (one.userData.crate) one.userData.crate.visible = false; }
+  if (world.inside) world.scene.background = new T.Color('#6d6690'); // above the wall is the ceiling, not the sky
   const cam = new T.PerspectiveCamera(w > h ? 40 : 58, w / h, 0.1, 200); cam.position.set(0.6, 2.7, world.inside ? 6.6 : 8.4); cam.lookAt(0, 2.5, -4);
   const gl = renderer(Math.round(w), Math.round(h)); inkMat().uniforms.wide.value = 0.9; gl.shadowMap.needsUpdate = true; gl.render(world.scene, cam);
   const c = Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) }); c.getContext('2d').drawImage(gl.domElement, 0, 0, c.width, c.height); forget(world.scene);

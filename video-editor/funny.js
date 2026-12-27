@@ -50,14 +50,14 @@ function arcOf(lines, seconds) {
 
 // captions: lines of words [{ word, start, end }]; cuts: seconds; taken: seconds that have a sound already.
 // Returns [{ kind, start, volume, why }], in time order, never two close together and never the same joke again and again.
-export function soundPlan({ captions = [], cuts = [], seconds, mood: asked = 'nakakatawa', much = 1, taken = [] }) {
+export function soundPlan({ captions = [], cuts = [], seconds, mood: asked = 'nakakatawa', much = 1, taken = [], chosen = false }) { // chosen: somebody has put sounds on the words already, so only the cuts and the arc of the story are filled in
   const mood = asked === 'auto' ? moodOf(captions.flat().map((w) => w.word).join(' ')) : asked;
   const gap = 1.3 / Math.max(0.4, Number(much)); const wishes = []; const add = (kind, start, weight, why) => { if (kind && start >= 0 && start < seconds - 0.15) wishes.push({ kind, start, weight, why }); };
   const turn = (list, i) => list[i % list.length];
   cuts.forEach((at, i) => add(turn(CUTS[mood], i), at - 0.12, mood === 'malinis' ? 4 : 1.5, 'Paglipat ng clip'));
   const lines = captions.filter((l) => l.length);
   if (mood !== 'malinis') {
-    lines.flat().forEach((w) => { const hit = soundFor(w.word); if (hit && (mood !== 'suspense' || DARK.test(hit.kind)) && (mood !== 'kuwento' || SERIOUS.test(hit.kind))) add(hit.kind, Math.max(w.start, w.end - 0.12), hit.weight, `“${w.word.replace(/[.,!?“”"]/g, '')}”`); });
+    if (!chosen) lines.flat().forEach((w) => { const hit = soundFor(w.word); if (hit && (mood !== 'suspense' || DARK.test(hit.kind)) && (mood !== 'kuwento' || SERIOUS.test(hit.kind))) add(hit.kind, Math.max(w.start, w.end - 0.12), hit.weight, `“${w.word.replace(/[.,!?“”"]/g, '')}”`); });
     lines.forEach((l, i) => { const end = l.at(-1).end; const next = lines[i + 1]?.[0].start ?? seconds; if (next - end > 0.9 && PAUSE[mood].length) add(turn(PAUSE[mood], i), end + 0.12, 2.5, 'Tahimik na sandali'); });
     if (seconds > 5) add(END[mood], Math.max(0, seconds - 1.7), 2, 'Dulo ng video');
     if (['kuwento', 'suspense'].includes(mood)) for (const w of arcOf(lines, seconds)) add(...w);
@@ -65,7 +65,7 @@ export function soundPlan({ captions = [], cuts = [], seconds, mood: asked = 'na
   }
   const kept = []; const uses = new Map();
   for (const w of wishes.sort((a, b) => b.weight - a.weight || a.start - b.start)) {
-    if (kept.some((k) => Math.abs(k.start - w.start) < gap) || taken.some((t) => Math.abs(t - w.start) < 0.35)) continue;
+    if (kept.some((k) => Math.abs(k.start - w.start) < gap) || taken.some((t) => Math.abs(t - w.start) < (chosen ? 1 : 0.35))) continue;
     const n = uses.get(w.kind) || 0; if (mood !== 'malinis' && n >= 2 + Math.floor(seconds / 45)) continue;
     uses.set(w.kind, n + 1); kept.push(w);
   }
@@ -88,10 +88,23 @@ export const GAGS = [
   { id: 'slip', name: 'Nadulas', about: 'Tumatagilid ang larawan at bagsak', sound: 'Nadulas', part: 1, tool: 'dutch' },
 ];
 
+// The sounds that were written for the scenes, on the word that was named. scenes: [{ from, to, cues: [{ sound, on, loud }] }] in seconds of the film.
+const LEVEL = { soft: 0.55, normal: 1, strong: 1.35 };
+export function putCues(ed, scenes) {
+  const words = ed.captions.flat(); const made = [];
+  for (const { from, to, cues = [] } of scenes) for (const { sound, on = '', loud = 'normal' } of cues) {
+    const inside = words.filter((w) => w.start >= from - 0.15 && w.start < to); const wish = on.split(/\s+/).map(plain).filter(Boolean); let start = from + 0.05;
+    if (on === 'end') start = to - 0.7; else if (wish.length && on !== 'start') { const i = inside.findIndex((_, n) => wish.every((w, k) => plain(inside[n + k]?.word || '') === w)); const hit = inside[i >= 0 ? i + wish.length - 1 : inside.findIndex((w) => plain(w.word).startsWith(wish[0]))]; if (!hit) continue; start = Math.max(hit.start, hit.end - 0.12); } // a word that is not said gets no sound
+    if (made.some((m) => Math.abs(m.start - start) < 0.12 && m.kind === sound)) continue;
+    const s = soundOf(sound, made.length, Math.max(0, start), Math.round(Math.min(1, loudOf(sound) * (LEVEL[loud] || 1) * 0.85) * 100) / 100, ed.newId); if (s) made.push({ id: s.id, kind: sound, start: s.start, sound: s });
+  }
+  if (made.length) ed.put({ sounds: [...ed.sounds, ...made.map((m) => m.sound)] });
+  return made;
+}
 // Puts the sounds into an open editor. Returns what was put: [{ id, kind, start, why }].
-export function putSounds(ed, { mood = 'nakakatawa', much = 1 } = {}) {
+export function putSounds(ed, { mood = 'nakakatawa', much = 1, chosen = false } = {}) {
   const cuts = ed.clips.slice(1).map((_, i) => startOf(ed.clips, i + 1));
-  const plan = soundPlan({ captions: ed.captions, cuts, seconds: totalOf(ed.clips), mood, much, taken: ed.sounds.map((s) => s.start) });
+  const plan = soundPlan({ captions: ed.captions, cuts, seconds: totalOf(ed.clips), mood, much, chosen, taken: ed.sounds.map((s) => s.start) });
   const made = plan.map((p, i) => ({ ...p, sound: soundOf(p.kind, i, p.start, p.volume, ed.newId) })).filter((p) => p.sound);
   if (made.length) ed.put({ sounds: [...ed.sounds, ...made.map((p) => p.sound)].sort((a, b) => a.start - b.start) });
   return made.map(({ sound, kind, start, why }) => ({ id: sound.id, key: sound.key, kind, start, why }));

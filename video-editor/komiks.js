@@ -3,6 +3,7 @@
 // The people have round white heads with thick ink lines, black thin arms and legs, and clothes in one strong colour.
 import { viewFor } from './camera.js';
 import { bring, keyOf, pictureOf, shapeOf } from './art.js';
+import { createCast } from './komiks-cast.js';
 import { drawPlace } from './stage.js';
 
 const INK = '#15131c';
@@ -146,15 +147,19 @@ const shape = (ctx, draw, color, width = 9) => { ctx.beginPath(); draw(); if (co
 const oval = (ctx, x, y, rx, ry, color, width = 9, turn = 0) => shape(ctx, () => ctx.ellipse(x, y, rx, ry, turn, 0, 7), color, width);
 
 const FEEL = { cheer: 'happy', sad: 'sad', surprised: 'shock', think: 'doubt', together: 'happy' };
-export function feelingOf({ act, say = '', tense = '' }) {
+export function feelingOf({ act, say = '', tense = '', kept: own = false }) {
+  if (own && FEEL[act] && act !== 'together') return FEEL[act]; // what was chosen for the scene, not what a word suggests
   if (/\b(galit|nagalit|inis|bwisit|angry|mad)\b/i.test(say)) return 'angry';
   if (/\b(umiyak|iyak|natalo|naubos|nawala|hiya|malungkot|namatay|cry|lost)\b/i.test(say)) return 'sad';
   if (/\b(nanalo|panalo|masaya|yumaman|salamat|happy|won)\b/i.test(say)) return 'happy';
   if (/\b(nagulat|gulat|biglang|bigla|milyon|suddenly|million)\b/i.test(say)) return 'shock';
   return FEEL[act] || tense || 'plain'; // in a story with thrill nobody looks bored
 }
+let castOf = null; // the people with a look of their own
+const cast = () => (castOf ??= createCast({ INK, line, shape, oval, inked, pictureOf }));
 const HATS = ['#c8232c', '#2f6fd6', '#e08a1e', '#6b3fa8'];
 function headOf(ctx, person, feel, t, talks, seed) { // around 0,0; the head is about 200 wide
+  if (person.look) { cast().head(ctx, person, feel, t, talks); return; }
   const who = person.who || 'man';
   const hair = person.ink || '#26202c';
   if (['woman', 'girl', 'teacher', 'student'].includes(who)) shape(ctx, () => { ctx.moveTo(-104, -20); ctx.bezierCurveTo(-120, -130, 120, -130, 104, -20); ctx.lineTo(112, 96); ctx.quadraticCurveTo(92, 116, 74, 92); ctx.lineTo(-74, 92); ctx.quadraticCurveTo(-92, 116, -112, 96); ctx.closePath(); }, hair, 9);
@@ -192,6 +197,7 @@ function headOf(ctx, person, feel, t, talks, seed) { // around 0,0; the head is 
 }
 // A whole person. x, y: the feet; about 470 high at s 1. hold: a picture in the hand.
 function person(ctx, p, { x, y, s = 1, flip = false, act = 'talk', feel = 'plain', talks = true, seed = 0, hold = '' }, t) {
+  if (p.look) { cast().person(ctx, p, { x, y, s, flip, act, feel, talks, seed, hold }, t); return; }
   const child = ['boy', 'girl', 'student'].includes(p.who);
   const k = s * (child ? 0.74 : 1);
   const hop = act === 'cheer' ? abs(sin(t * 7)) * 26 : 0;
@@ -267,7 +273,7 @@ function note(ctx, amount, t, age) { // a paper with a red ring around the numbe
 
 // A place that only the 3D world has is taken from there, so that the cartoon plays where the story plays.
 export async function readyKomiks(plan) {
-  if (plan.spot && plan.spot !== plan.at && plan.back3d === undefined) { const { spotPicture } = await import('./bloke.js'); plan.back3d = null; try { plan.back3d = await spotPicture(plan, 864, 1536); plan.back3dWide = await spotPicture(plan, 1536, 864); } catch (error) { console.warn('No place in 3D', error); } }
+  if (plan.spot && (plan.spot !== plan.at || (plan.person?.look && !['plain', 'sky', 'space'].includes(plan.spot))) && plan.back3d === undefined) { const { spotPicture } = await import('./bloke.js'); plan.back3d = null; try { plan.back3d = await spotPicture(plan, 864, 1536); plan.back3dWide = await spotPicture(plan, 1536, 864); } catch (error) { console.warn('No place in 3D', error); } }
   await bring([keyOf('📱'), keyOf('💵')].filter(Boolean)); return plan;
 }
 export function drawKomiks(ctx, w, h, t, part, plan) {
@@ -314,10 +320,12 @@ export function drawKomiks(ctx, w, h, t, part, plan) {
     ctx.translate(w * (0.5 - side * 0.02), h * (upright ? 0.4 : 0.48) + sin(t * 2.4) * 3 * u);
     const s = u * (feel === 'shock' ? 3.25 : 2.75);
     ctx.scale(side < 0 ? -s : s, s);
+    if (p.look) cast().bust(ctx, p, feel, t); else {
     shape(ctx, () => { ctx.moveTo(-54, 84); ctx.quadraticCurveTo(0, 66, 54, 84); ctx.quadraticCurveTo(78, 170, 74, 330); ctx.lineTo(-74, 330); ctx.quadraticCurveTo(-78, 170, -54, 84); }, p.top === '#ffffff' ? '#e9e6ee' : p.top || '#1f9f7a', 9);
     ctx.fillStyle = 'rgba(14,18,60,.28)'; ctx.beginPath(); ctx.moveTo(-50, 90); ctx.lineTo(-22, 84); ctx.quadraticCurveTo(-40, 180, -30, 330); ctx.lineTo(-70, 330); ctx.quadraticCurveTo(-74, 170, -50, 90); ctx.fill();
     for (const k of [-1, 1]) line(ctx, [[k * 58, 108], [k * 112, 180], [k * 96, 330]], 15);
     headOf(ctx, p, feel, t, true, seed);
+    }
     ctx.restore();
   } else {
     // A table under what is shown, then the thing itself, tilted and from close by.
@@ -345,7 +353,7 @@ export function drawKomiks(ctx, w, h, t, part, plan) {
 // The head and shoulders of the person of this cartoon on an empty sheet, for a thumbnail. Returns { canvas, head: [x, y], wide }.
 export function komiksFace(plan, size = 1100) {
   const canvas = Object.assign(document.createElement('canvas'), { width: size, height: Math.round(size * 1.25) }); const ctx = canvas.getContext('2d'); const k = size / 330; const p = plan.person; const feel = { surprised: 'shock', cheer: 'happy', sad: 'sad' }[plan.act] || 'shock'; const y = size * 0.43;
-  ctx.translate(size / 2, y); ctx.scale(k, k); const top = p.top === '#ffffff' ? '#e9e6ee' : p.top || '#1f9f7a';
+  ctx.translate(size / 2, y); ctx.scale(k, k); if (p.look) { cast().bust(ctx, p, feel, 0.4, 92); return { canvas, head: [size / 2, y], wide: 164 * k }; } const top = p.top === '#ffffff' ? '#e9e6ee' : p.top || '#1f9f7a';
   shape(ctx, () => { ctx.moveTo(-54, 84); ctx.quadraticCurveTo(0, 66, 54, 84); ctx.quadraticCurveTo(108, 130, 118, 330); ctx.lineTo(-118, 330); ctx.quadraticCurveTo(-108, 130, -54, 84); }, top, 9);
   ctx.fillStyle = 'rgba(14,18,60,.28)'; ctx.beginPath(); ctx.moveTo(-50, 90); ctx.lineTo(-22, 84); ctx.quadraticCurveTo(-52, 180, -46, 330); ctx.lineTo(-114, 330); ctx.quadraticCurveTo(-104, 140, -50, 90); ctx.fill();
   headOf(ctx, p, feel, 0.4, true, plan.seed || 0); return { canvas, head: [size / 2, y], wide: 164 * k };

@@ -7913,4 +7913,19 @@ Linaw ng guhit|Sharpness of the drawing
 Mabilis (720p)|Fast (720p)
 Malinaw (Full HD)|Sharp (Full HD)
 Eksaktong salita sa thumbnail (blangko: AI ang pipili)|Exact words on the thumbnail (empty: the AI chooses)
-Maliit na tatak, hal. MISTERYO (puwedeng blangko)|Small label, e.g. MYSTERY (may stay empty)`);
+Maliit na tatak, hal. MISTERYO (puwedeng blangko)|Small label, e.g. MYSTERY (may stay empty)
+Si Claude ang gagawa ng mga tauhan, lugar at sound effects, at pipili ng ilaw, kulay, captions, unang segundo at thumbnail ayon sa kuwento. Full HD ang guhit. Puwede mo ring sabihin: “Katatakutan ang design” o “Parang sine, tunay na tao.”|Claude makes the characters, places and sound effects, and chooses the light, colours, captions, first second and thumbnail to fit the story. Scenes are drawn in Full HD. You can also say: “Use the horror design” or “Like a film, real people.”
+Sementeryo|Cemetery
+Ilog at tulay|River and bridge
+Bubungan sa lungsod|City rooftop
+Mahabang pasilyo|Long hallway
+Loob ng tren|Inside a train
+Laboratoryo|Laboratory
+Yabag|Footsteps
+Pinto sumara|Door slam
+Kandado|Lock
+Radyo static|Radio static
+Kulog|Thunder
+Kampana|Church bell
+Kiskisan ng gulong|Tyre screech
+Kubyertos|Cutlery`);

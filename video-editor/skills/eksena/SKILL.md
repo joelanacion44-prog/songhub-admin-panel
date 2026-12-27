@@ -1,6 +1,6 @@
 ---
 name: eksena
-description: Designs, makes, edits and posts short videos by itself with the Nodes, Live editor and bot office of Eksena, the user's own video site, and writes hooks, titles, thumbnail words, tags and first comments. Use it whenever the user wants a video, Reel, Short, TikTok, animated story or explainer, wants their own recording edited, captioned, cut, translated or reshaped, wants a video uploaded or posted, asks for a design, look, colours, caption style, thumbnail, hook, title, SEO or tags, or asks why a video gets few views, even if they do not say "Eksena". Typical requests are "gawa ka ng video", "i-edit mo video ko", "gawa ka tapos i-post mo sa YouTube", "palakasin mo ang simula", "gandahan mo ang design", "ano magandang title" and "i-post mo na ang video ko".
+description: Designs, makes, edits and posts short videos by itself with the Nodes, Live editor and bot office of Eksena, the user's own video site, and writes hooks, titles, thumbnail words, tags and first comments. Use it whenever the user wants a video, Reel, Short, TikTok, animated story or explainer, wants their own recording edited, captioned, cut, translated or reshaped, wants a video uploaded or posted, asks for characters, places, sound effects, a design, look, colours, caption style, thumbnail, hook, title, SEO or tags, or asks why a video gets few views or how to get millions, even if they do not say "Eksena". Typical requests are "gawa ka ng video", "i-edit mo video ko", "gawa ka tapos i-post mo sa YouTube", "palakasin mo ang simula", "gandahan mo ang design", "ano magandang title" and "i-post mo na ang video ko".
 ---
 
 # Eksena: make, edit and upload videos
@@ -12,7 +12,8 @@ You never see the finished video, and it takes a while. Say that the bots have t
 The guides:
 
 - `references/design.md`: light, colour, camera, captions, first second, sound and thumbnail, with eight ready recipes. Read it before every new video, because the design decides whether people stop.
-- `references/viral.md`: the first line, title, thumbnail, SEO, tags, or why a video gets few views. Read it also before you write the first scene of a story.
+- `references/world.md`: characters, places, air and sound effects on the right word. Read it before every new drawn video.
+- `references/viral.md`: the first line, title, thumbnail, SEO, tags, why a video gets few views, or how to reach very many. Read it also before you write the first scene of a story.
 - `references/post.md`: posting a video that already exists and was handed to Claude, or posting to TikTok.
 
 Answer in the language the user writes in, briefly. Many users write Tagalog on a phone.
@@ -53,14 +54,14 @@ Leave `where` out: the order goes straight to the Nodes and the bot office. It s
 2. **First scene.** Begin in the middle of the strangest moment, with a person and an action, in 3 to 10 words. A greeting or "Isang araw…" loses the viewer before the story starts.
 3. **Middle.** Each scene changes something. Cut a scene that only repeats the last one.
 4. **End.** Resolve or turn the first line around, so that it makes sense to watch again.
-5. **Pictures.** Give each scene a `place`, the `person`, what they are `doing`, and in `show` the emoji of the things in that line. A wrong object is worse than none.
+5. **World.** Invent the `characters` first, with a name and a look of their own. Then give each scene its `place`, `person`, `doing`, the emoji of its things in `show`, and the `sounds` on the words where they happen. See `references/world.md`. A wrong object or sound is worse than none.
 6. **Design.** Take the closest recipe of `references/design.md` with its `style`, `music` and `design`, and change two or three values for this story. Then go through its quality list. For real people or "parang sine", see `pictures` there. If the tool has no `design`, the connector is an older copy: use only `style` and `music`, and tell the user to turn Eksena off and on again under Connectors.
 7. **Voice.** For a Tagalog story use `tagalog_man` or `tagalog_woman`, or `characters` when people talk to each other. If the tool answers that the voice key is missing, use `none` (captions) and say so. The English voices are only for English lines.
 
 Example of one scene:
 
 ```json
-{ "say": "Kumurap ang litrato ni Lolo. Pitong taon na siyang patay.", "place": "bedroom", "time": "night", "person": "girl", "doing": "surprised", "show": ["🖼️"] }
+{ "say": "Kumurap ang litrato ni Lolo. Pitong taon na siyang patay.", "place": "bedroom", "time": "night", "person": "Mika", "doing": "surprised", "show": ["🖼️"], "air": "dust", "ambience": "clock", "sounds": [{ "sound": "Kilabot", "on": "Kumurap" }] }
 ```
 
 Facts such as numbers, health or money must be true. If you are not sure of one, leave it out and say so.

@@ -5,6 +5,7 @@ import { drawCine } from './cine.js';
 import { drawCraft } from './craft.js';
 import { drawKomiks, readyKomiks } from './komiks.js';
 import { drawStick } from './stick.js';
+import { drawAir, drawFront } from './air.js';
 import { ambienceOf } from './ambience.js';
 import { keyOf } from './art.js';
 import { drawStage, PLACES as STAGES, planStage, prepare, toOld } from './stage.js';
@@ -68,6 +69,8 @@ export async function readyScene(plan) {
 export function drawToon(ctx, w, h, t, seconds, plan) {
   if (plan.host) { drawHost(ctx, w, h, t, plan); return; }
   if (STYLES[plan.style]) STYLES[plan.style](ctx, w, h, t, clamp(t / seconds), ['cine', 'komiks', 'bloke', 'piksel'].includes(plan.style) ? plan : { ...plan, person: plan.who, colors: plan.paper }); else drawStage(ctx, w, h, t, seconds, plan);
+  if (plan.air) drawAir(ctx, w, h, t, plan.air, plan.time === 'night');
+  if (plan.front) drawFront(ctx, w, h, t, plan.front);
 }
 
 // Makes the clip of a scene. onFrame(canvas, part) sees every picture; stopped() ends it early with null.

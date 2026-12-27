@@ -455,6 +455,7 @@ export function readPlan(saved) {
   const scenes = (Array.isArray(saved.scenes) ? saved.scenes : []).slice(0, 12).map((s) => ({
     say: line(s?.say, 300), picture: line(s?.picture, 800), motion: line(s?.motion, 200), ...(s?.find && { find: line(s.find, 60) }), ...(s?.view2 && { view2: line(s.view2, 300) }), ...(Array.isArray(s?.cast) && s.cast.length && { cast: s.cast.slice(0, 3).map((n) => line(n, 40)).filter(Boolean) }),
     set: { place: line(s?.set?.place, 20), layout: line(s?.set?.layout, 20), things: (Array.isArray(s?.set?.things) ? s.set.things : []).slice(0, 3).map((t) => line(t, 20)) },
+    ...(Array.isArray(s?.cues) && s.cues.length && { cues: s.cues.slice(0, 5).map((c) => ({ sound: line(c?.sound, 30), on: line(c?.on, 60), loud: line(c?.loud, 8) })).filter((c) => c.sound) }),
     ...(s?.draw && typeof s.draw === 'object' && { draw: cleanDraw(s.draw, s.draw.own === true) }),
   })).filter((s) => s.say);
   const people = (Array.isArray(saved.people) ? saved.people : []).slice(0, 5).map((p) => ({ name: line(p?.name, 40), look: line(p?.look, 400) })).filter((p) => p.name && p.look);

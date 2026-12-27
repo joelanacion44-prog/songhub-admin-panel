@@ -28,19 +28,19 @@ When the user names a look ("gusto ko madilim", "parang sine", "makulay"), that 
 ### 1. Katatakutan (fear)
 
 ```json
-{ "style": "komiks", "music": "suspense", "design": { "light": "multo", "angle": "tabingi", "time": "night", "first_second": "eyes", "captions": "komiks", "caption_colour": "Dilaw", "caption_words": "3", "frame": "vignette", "sounds": "suspense", "sound_amount": "some", "jolts": 2, "loop": true, "thumbnail": "shadow" } }
+{ "style": "komiks", "music": "suspense", "design": { "light": "dilim", "angle": "tabingi", "time": "night", "first_second": "eyes", "captions": "komiks", "caption_colour": "Dilaw", "caption_words": "3", "sounds": "suspense", "sound_amount": "some", "jolts": 2, "loop": true, "thumbnail": "shadow" } }
 ```
 
 ### 2. Misteryo (curiosity)
 
 ```json
-{ "style": "cine", "music": "suspense", "design": { "light": "dilim", "angle": "sinematik", "time": "night", "first_second": "eyes", "captions": "box", "caption_colour": "Yelo", "caption_words": "3", "frame": "cinema", "camera": "lapit", "sounds": "suspense", "sound_amount": "few", "thumbnail": "split" } }
+{ "style": "komiks", "music": "suspense", "design": { "light": "dilim", "angle": "sinematik", "time": "night", "first_second": "eyes", "captions": "box", "caption_colour": "Yelo", "caption_words": "3", "frame": "cinema", "sounds": "suspense", "sound_amount": "few", "thumbnail": "split" } }
 ```
 
 ### 3. Drama ng pamilya (tears)
 
 ```json
-{ "style": "cine", "music": "malungkot", "design": { "light": "sine", "time": "sunset", "energy": "soft", "first_second": "words", "captions": "sine", "caption_colour": "Dilaw", "caption_words": "4", "camera": "lapit", "sounds": "kuwento", "sound_amount": "few", "thumbnail": "close" } }
+{ "style": "komiks", "music": "malungkot", "design": { "light": "sine", "time": "sunset", "energy": "soft", "first_second": "words", "captions": "sine", "caption_colour": "Dilaw", "caption_words": "4", "sounds": "kuwento", "sound_amount": "few", "thumbnail": "close" } }
 ```
 
 ### 4. Katatawanan (laughter)
@@ -115,7 +115,7 @@ Keep the clothes and age of a person the same words every time. Do not ask for l
 
 The drawing shows only what you give it, so a scene without a person, an action or a thing is empty. For every scene set:
 
-- `person`: the same one in the whole story, unless the story changes to somebody else.
+- `person`: a name from `characters` (see `world.md`), the same one in the whole story, unless it changes to somebody else.
 - `doing`: the feeling of this line. `surprised` or `sad` in fear and tears; `think` looks content. `cheer` belongs only to a happy moment, also in the last scene.
 - `show`: the emoji of the thing that the line is about (📻 for a radio, 🐔 for a chicken). Another thing in every scene. Emoji are drawn as they look: 👻 and 💀 smile, so in horror show the thing that frightens instead (🚪 🕯️ 🪞 📻).
 - `place`, and `time` or `weather` when they carry the mood. Change the place at least once in 30 seconds.

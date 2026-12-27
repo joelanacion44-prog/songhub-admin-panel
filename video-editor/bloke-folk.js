@@ -1,4 +1,5 @@
 // The people of the 3D block world: a square head with a drawn face, a body, arms and legs that turn at the joints.
+import { HAIRS } from './komiks-cast.js';
 import { Kit, T, board, isPixel } from './bloke-kit.js';
 
 const { sin, cos, abs, PI } = Math;
@@ -49,7 +50,7 @@ function faceSheet(feel, old) {
 
 export function lookOf(p, seed) { // colours for a person of the script
   const old = ['grandmother', 'grandfather'].includes(p.who);
-  return { who: p.who || 'man', top: p.top === '#ffffff' ? '#eef0ff' : p.top || TOPS[seed % TOPS.length], legs: p.legs || '#3b4a78', skin: p.skin || '#f0c49c', hair: old ? '#cfccdc' : HAIR[seed % HAIR.length], old };
+  return { who: p.who || 'man', top: p.top === '#ffffff' ? '#eef0ff' : p.top || TOPS[seed % TOPS.length], legs: p.legs || '#3b4a78', skin: p.skin || '#f0c49c', hair: p.look ? HAIRS[p.look.hair_colour][0] : old ? '#cfccdc' : HAIR[seed % HAIR.length], old, ...(p.look && { wear: p.look.wear, cut: p.look.hair }) };
 }
 // Gives a body its movements. neck: how high the head begins.
 export function comeAlive(root, { body, head, armL, armR, legL, legR, face }, { feel, seed, neck }) {
@@ -71,7 +72,7 @@ export function comeAlive(root, { body, head, armL, armR, legL, legR, face }, { 
 }
 export function somebody(look, feel, seed = 0) {
   if (isPixel()) return pixelBody(look, feel, seed);
-  const { who, top, legs, skin, hair, old } = look;
+  const { who, top, legs, skin, hair, old, wear, cut } = look;
   const female = ['woman', 'girl', 'teacher', 'grandmother'].includes(who);
   const long = female && !old;
   const root = new T.Group();
@@ -101,9 +102,11 @@ export function somebody(look, feel, seed = 0) {
       side(long ? 0.5 : 0.36, long ? 0.34 : 0.46);
       if (long) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.ball(s * (0.56 + (who === 'girl' ? 0.08 : 0)), 0.3 - i * 0.23, 0.02, 0.17, hair);
       if (who === 'grandmother') k.ball(0, 1.14, -0.16, 0.3, hair);
-      if (!female && seed % 2 === 0 && who !== 'student' && who !== 'doctor') k.box(0, 0.72, -0.02, 1.12, 0.34, 1.06, '#d1342f', '', { round: 0.1 }).box(0, 0.7, 0.68, 0.96, 0.08, 0.52, '#d1342f', '', { round: 0.03 }); // a cap
+      if (cut === 'curly') for (let i = 0; i < 9; i++) k.ball(Math.cos(i * 0.7) * 0.42, 1 + (i % 2) * 0.1, Math.sin(i * 0.7) * 0.4, 0.25, hair); if (cut === 'spiky') for (let i = 0; i < 5; i++) k.drum(-0.4 + i * 0.2, 0.98, (i % 2) * 0.24 - 0.1, 0.01, 0.16, 0.36, hair, { sides: 6 }); if (cut === 'bun' && who !== 'grandmother') k.ball(0, 1.16, -0.16, 0.28, hair);
+      if (wear ? wear.includes('cap') : !female && seed % 2 === 0 && who !== 'student' && who !== 'doctor') k.box(0, 0.72, -0.02, 1.12, 0.34, 1.06, '#d1342f', '', { round: 0.1 }).box(0, 0.7, 0.68, 0.96, 0.08, 0.52, '#d1342f', '', { round: 0.03 }); // a cap
     }
   });
+  if (wear?.includes('glasses')) { const k = new Kit(); for (const x of [-0.21, 0.21]) k.add(new T.TorusGeometry(0.17, 0.018, 6, 16), { at: [x, 0.5, 0.5], color: '#2a2438' }); k.box(0, 0.49, 0.5, 0.1, 0.04, 0.04, '#2a2438', '', { ink: false }); head.add(k.done()); }
   head.children[0].receiveShadow = false; // a hat would leave the face in the dark
   const face = board(0.86, 0.86, CELL * 4, CELL * 2, faceSheet(feel, old), { clear: true });
   face.material.map.repeat.set(0.25, 0.5); face.position.set(0, 0.42, 0.452); face.receiveShadow = false; head.add(face);
@@ -143,7 +146,7 @@ function pixelFaces(feel, look) {
 }
 const darker = (color, by = 0.82) => `#${new T.Color(color).multiplyScalar(by).getHexString()}`;
 function pixelBody(look, feel, seed) {
-  const { who, top, legs, skin, hair, old } = look;
+  const { who, top, legs, skin, hair, old, wear } = look;
   const female = ['woman', 'girl', 'teacher', 'grandmother'].includes(who);
   const army = who === 'soldier';
   const root = new T.Group();
@@ -172,7 +175,7 @@ function pixelBody(look, feel, seed) {
       back(female && !old ? -4 : 2);
       if (who === 'girl') for (const s of [-1, 1]) k.box(s * 5 * P, 0, -1 * P, 2 * P, 5 * P, 2 * P, hair).box(s * 5 * P, 5 * P, -1 * P, 2.2 * P, 1 * P, 2.2 * P, '#ee4a78');
       if (who === 'grandmother') k.box(0, 8.6 * P, -1.6 * P, 4 * P, 3 * P, 4 * P, hair);
-      if (who === 'man' && seed % 2 === 0) k.box(0, 6.4 * P, 0, 9 * P, 3 * P, 9 * P, '#d8342a').box(0, 6.2 * P, 6 * P, 8 * P, 0.8 * P, 4 * P, '#d8342a');
+      if (wear ? wear.includes('cap') : who === 'man' && seed % 2 === 0) k.box(0, 6.4 * P, 0, 9 * P, 3 * P, 9 * P, '#d8342a').box(0, 6.2 * P, 6 * P, 8 * P, 0.8 * P, 4 * P, '#d8342a');
     }
   });
   head.children[0].receiveShadow = false;

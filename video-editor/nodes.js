@@ -1805,7 +1805,9 @@ const wordsOf = (bench) => bench.ed.captions.map((c) => `${c[0].start.toFixed(1)
 async function deskWork(node, bench, signal) {
   if (node.type === 'sfx' && node.values.mood) { // read from the words and the cuts, without AI
     const { ed } = bench;
-    const made = putSounds(ed, node.values);
+    const drawn = ancestors(graph, node.id).find((n) => n.type === 'toon'); const parts = results[drawn?.id]?.clips || []; let at = 0; const own = [];
+    if (parts.some((p) => p.cues?.length)) { const { putCues } = await import('./funny.js'); const { startOf } = await import('./timeline.js'); const same = parts.length === ed.clips.length; const all = ed.player.duration; const scenes = parts.map((p, i) => { const from = same ? startOf(ed.clips, i) : at; const to = same ? (i + 1 < parts.length ? startOf(ed.clips, i + 1) : all) : from + all / parts.length; at = to; return { from, to, cues: p.cues }; }); own.push(...putCues(ed, scenes)); }
+    const made = [...own, ...putSounds(ed, { ...node.values, chosen: own.length > 0 })];
     await bench.saved();
     return mark(node.id, made.length ? 'done' : 'skip', made.length ? `Naglagay ng ${made.length} tunog: ${[...new Set(made.map((m) => m.kind))].slice(0, 4).join(', ')}` : 'Walang lugar na nakita. Maglagay ng Captions bago nito');
   }

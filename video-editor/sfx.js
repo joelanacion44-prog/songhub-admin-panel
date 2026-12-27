@@ -118,9 +118,25 @@ const KINDS = [
   ['Bahay at kalye', 'Basag na salamin', (r) => [N(5200, 3200, 0.22, 1), ...many(r, 22, 0.75, (at) => T(2300 + r() * 4200, 2200 + r() * 3800, 0.12, 0.25 + r() * 0.4, { at: 0.03 + at }))]],
   ['Bahay at kalye', 'Zipper', (r) => many(r, 46, 0.55, (at, i) => N(1600 + i * 60, 1600 + i * 60, 0.012, 0.8, { at }))],
   ['Bahay at kalye', 'Prito', (r) => [N(5200, 4800, 1.8, 0.5, { shape: 'flat' }), ...many(r, 60, 1.7, (at) => N(3000 + r() * 4000, 2600, 0.012, 0.6 + r() * 0.7, { at }))]],
+  // New kinds only at the end: the number of a kind is part of the name of a saved sound.
+  ['Suspense', 'Yabag', () => [0, 0.55, 1.1].flatMap((at) => [T(120, 55, 0.11, 0.9, { at }), N(900, 260, 0.08, 0.5, { at }), N(2400, 1500, 0.04, 0.2, { at: at + 0.09 })])],
+  ['Suspense', 'Bulong', (r) => many(r, 9, 1.3, (at) => N(2600 + r() * 2600, 1700 + r() * 1800, 0.13, 0.35 + r() * 0.35, { at, ...swell }))],
+  ['Suspense', 'Hingal', () => [0, 0.95].flatMap((at) => [N(700, 1900, 0.42, 0.7, { at, ...swell }), N(1700, 500, 0.46, 0.55, { at: at + 0.45, ...swell })])],
+  ['Suspense', 'Pinto sumara', () => [N(420, 700, 0.3, 0.3, swell), T(130, 42, 0.5, 1, { at: 0.28 }), N(1500, 180, 0.2, 0.9, { at: 0.28 }), N(2600, 2200, 0.05, 0.5, { at: 0.36 })]],
+  ['Suspense', 'Kandado', () => [0, 0.16, 0.42].flatMap((at) => [N(3600, 2600, 0.03, 0.8, { at }), T(1900, 1500, 0.05, 0.4, { at })])],
+  ['Suspense', 'Radyo static', (r) => [N(3200, 2800, 1.3, 0.5, { shape: 'flat', trem: [0.6, 11] }), ...many(r, 14, 1.2, (at) => T(500 + r() * 1900, 400 + r() * 2200, 0.05, 0.25, { at, wave: 'square' }))]],
+  ['Suspense', 'Stinger', () => [220, 233, 311, 466].flatMap((f) => [T(f, f * 1.01, 1.1, 0.5, { wave: 'saw' })]).concat([N(5000, 700, 0.25, 0.8), T(70, 36, 0.9, 0.9)])],
+  ['Suspense', 'Riser', () => [T(90, 760, 2.2, 0.45, { wave: 'saw', ...rise, vibrato: 0.02, speed: 7 }), N(300, 7500, 2.2, 0.6, rise)]],
+  ['Bahay at kalye', 'Kulog', (r) => [N(2200, 300, 0.3, 0.8), N(260, 70, 2.4, 1), ...many(r, 5, 1.6, (at) => N(180, 60, 0.6, 0.5, { at: 0.2 + at }))]],
+  ['Bahay at kalye', 'Kampana', () => [392, 588, 784, 1176].map((f, i) => T(f, f, 2.4 - i * 0.4, 0.55 / (i + 1)))],
+  ['Bahay at kalye', 'Tubig', () => [N(900, 2600, 0.5, 0.7, swell), ...[0.1, 0.22, 0.31, 0.46].map((at) => T(500 + at * 900, 1500, 0.09, 0.5, { at }))]],
+  ['Bahay at kalye', 'Papel', () => [0, 0.17].map((at) => N(3800, 6200, 0.16, 0.6, { at, ...swell }))],
+  ['Bahay at kalye', 'Kiskisan ng gulong', () => [T(980, 620, 0.9, 0.5, { wave: 'saw', shape: 'flat', vibrato: 0.03, speed: 21 }), N(2300, 1500, 0.9, 0.6, { shape: 'flat' })]],
+  ['Bahay at kalye', 'Kubyertos', (r) => many(r, 6, 0.8, (at) => T(2300 + r() * 1800, 2200 + r() * 1600, 0.16, 0.4, { at }))],
 ];
 
 export const SOUNDS = KINDS.flatMap(([group, name], k) => Array.from({ length: 10 }, (_, v) => ({ id: `${k}-${v}`, group, name: `${name} ${v + 1}` })));
+export const SOUND_KINDS = KINDS.map(([, name]) => name);
 export const soundName = (id) => SOUNDS.find((s) => s.id === id)?.name;
 
 function random(seed) { // small seeded generator, so a sound is the same every time

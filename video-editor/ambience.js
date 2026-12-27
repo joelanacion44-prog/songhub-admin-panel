@@ -7,7 +7,7 @@ export function soundsOf(plan, seconds) {
   const { at = 'plain', time, weather, act, items = [] } = plan;
   const wet = weather === 'rain' || weather === 'storm';
   const inside = INSIDE.has(at);
-  const beds = [];
+  const beds = []; const events = [];
   if (at === 'sea') beds.push('under'); else if (at === 'space') beds.push('space'); else if (wet) beds.push(inside ? 'rainFar' : 'rain');
   if (at === 'beach') beds.push('waves');
   if (at === 'market') beds.push('crowd');
@@ -16,16 +16,16 @@ export function soundsOf(plan, seconds) {
   if (['farm', 'village', 'forest', 'mountain', 'beach'].includes(at) && !wet) beds.push(time === 'night' ? 'crickets' : at === 'beach' ? '' : 'birds');
   if (act === 'work' && (at === 'kitchen' || items.some((k) => /[🍳🍲🥘]/u.test(k)))) beds.push('sizzle');
   if (act === 'work' && at === 'office') beds.push('keys');
-  const events = [];
+  if (plan.hear) beds.splice(0, beds.length, ...(plan.hear === 'none' ? [] : [plan.hear, ...(wet && !plan.hear.startsWith('rain') ? [inside ? 'rainFar' : 'rain'] : [])])); // chosen for this scene
   const beat = (i) => 0.35 + i * Math.min(1.15, seconds * 0.19); // when stage.js shows the things
   items.forEach((key, i) => {
     const own = [[/🐓|🐔/u, 'rooster'], [/🐕|🐶|🐩/u, 'bark'], [/🐈|🐱/u, 'meow'], [/🐄|🐃|🐂/u, 'moo'], [/🐖/u, 'oink'], [/🐐|🐑|🐏/u, 'baa'], [/🐸/u, 'ribbit'], [/🦆/u, 'quack'], [/🚗|🚌|🚕|🛺|🚚|🏍|🛵/u, 'horn'], [/🔔|🛎|🏫|⛪/u, 'bell'], [/🪙|💰/u, 'coin'], [/⏰|⌛|⏱|⏲|🕰/u, 'tick'], [/⚡|🌩|⛈/u, 'thunder'], [/💧|🚿|☔/u, 'drop'], [/🐘/u, 'trumpet'], [/🦁|🐅|🐆|🐻|🦖|🐉/u, 'roar'], [/🐦|🐤|🐥|🦜|🦅|🦉/u, 'chirp'], [/🐝|🦟/u, 'buzz'], [/🚜|🚤/u, 'motor'], [/✈|🚀|🛸|🚁|💨|🌪/u, 'rush'], [/🚢|⛴/u, 'ship'],
       [/📱|📞|☎/u, 'ring'], [/🔥|🌋/u, 'fire'], [/🌊|🐋|🐳|🐬|🐟|🐠|🦈/u, 'splash'], [/🎁|🏆|💎|👑|❤|🌟|⭐|✨/u, 'shine'], [/🎵|🎶|🎸|🎹|🎤|🎷|🎺|🎻|🥁/u, 'tune'], [/🔨|🪓|🪵|🚪/u, 'knock'], [/📖|📚|📝|📄|📰|🧾/u, 'paper']].find(([words]) => words.test(key))?.[1];
-    events.push([beat(i), 'pop']);
-    if (own && beat(i) + 0.5 < seconds) events.push([beat(i) + 0.3, own]);
+    if (!plan.quiet) events.push([beat(i), 'pop']); // a story with sounds of its own needs no cartoon pops
+    if (own && !plan.quiet && beat(i) + 0.5 < seconds) events.push([beat(i) + 0.3, own]);
   });
   if (weather === 'storm') for (let t = 0.1; t < seconds - 0.4; t += 2.7 * 2) events.push([t, 'thunder']);
-  if (act === 'cheer') events.push([0.15, 'tada'], [0.5, 'clap']);
+  if (act === 'cheer' && !plan.quiet) events.push([0.15, 'tada'], [0.5, 'clap']);
   if (act === 'walk' && at !== 'sky' && at !== 'space') for (let t = Math.PI / 7.2 / 2; t < seconds - 0.1; t += Math.PI / 7.2) events.push([t, 'step']);
   return { beds: [...new Set(beds.filter(Boolean))], events: events.sort((a, b) => a[0] - b[0]) };
 }
@@ -79,6 +79,11 @@ const BEDS = {
   birds: (c, o, s) => { for (let t = 0.5; t < s - 0.5; t += 0.9 + ((t * 5.7) % 1) * 1.3) { const f = 2600 + ((t * 731) % 1500); for (let k = 0; k < 2 + (Math.floor(t * 3) % 3); k++) tone(c, o, t + k * 0.13, 0.09, 0.035, [[0, f], [0.5, f * 1.35], [1, f * 0.95]]); } },
   crickets: (c, o, s) => { for (let t = 0.1; t < s - 0.3; t += 0.62) for (let k = 0; k < 4; k++) tone(c, o, t + k * 0.055, 0.035, 0.03, [[0, 4300], [1, 4350]]); },
   sizzle: (c, o, s) => { startBed(c, o, 0.05, 6.5, 0.4, filter(c, 'highpass', 4200)); for (let t = 0.8; t < s - 0.2; t += 0.42) hush(c, o, t, 0.05, 0.16, filter(c, 'bandpass', 1300, 2)); },
+  fire: (c, o, s) => { startBed(c, o, 0.14, 0.9, 0.35, filter(c, 'lowpass', 520)); for (let t = 0.1; t < s - 0.1; t += 0.09 + ((t * 17.3) % 1) * 0.22) hush(c, o, t, 0.03, 0.2, filter(c, 'highpass', 1800)); },
+  drone: (c, o, s) => { for (const [f, l] of [[48, 0.13], [51.2, 0.1], [97, 0.035]]) tone(c, o, 0, s * 1.7, l, [[0, f], [1, f * 0.985]], 'triangle'); startBed(c, o, 0.1, 0.13, 0.7, filter(c, 'bandpass', 240, 1.2)); },
+  hum: (c, o, s) => { for (const [f, l] of [[60, 0.05], [120, 0.035], [240, 0.012]]) tone(c, o, 0, s * 1.7, l, [[0, f], [1, f]], 'triangle'); startBed(c, o, 0.03, 0, 0, filter(c, 'bandpass', 900, 0.6)); },
+  drip: (c, o, s) => { startBed(c, o, 0.05, 0.2, 0.4, filter(c, 'lowpass', 300)); for (let t = 0.4; t < s - 0.3; t += 1.1 + ((t * 3.7) % 1) * 0.9) { tone(c, o, t, 0.1, 0.11, [[0, 900], [1, 1700]]); tone(c, o, t + 0.16, 0.14, 0.03, [[0, 860], [1, 1500]]); } },
+  clock: (c, o, s) => { for (let t = 0.2, k = 0; t < s - 0.1; t += 0.5, k++) hush(c, o, t, 0.035, 0.2, filter(c, 'bandpass', k % 2 ? 1800 : 2500, 5)); },
   keys: (c, o, s) => { for (let t = 0.3; t < s - 0.1; t += 0.12 + ((t * 9.1) % 1) * 0.12) hush(c, o, t, 0.03, 0.1, filter(c, 'bandpass', 2400, 1.6)); },
 };
 const EVENTS = {

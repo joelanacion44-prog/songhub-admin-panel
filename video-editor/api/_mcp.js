@@ -6,7 +6,8 @@ import { LAYOUT_NAMES, PLACE_NAMES, THING_NAMES } from '../toon.js';
 import { originOf, validToken } from './_oauth.js';
 import { denied } from './_shared.js';
 import { DRAMAS } from '../content.js';
-import { ACTS, cleanDraw, PEOPLE, TIMES, WEATHERS } from '../scene-words.js';
+import { SOUND_KINDS } from '../sfx.js';
+import { ACTS, AIR_NAMES, cleanDraw, FRONT_NAMES, HEARD, LOOKS, PEOPLE, TIMES, WEATHERS, WORN } from '../scene-words.js';
 import { ICONS } from '../stage.js';
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
@@ -42,11 +43,16 @@ const EDITS_OF = ['opening_words', 'captions', 'caption_colour', 'caption_words'
 const richScenes = {
   ...scenesOf, items: object({
     ...scenesOf.items.properties,
-    person: choice(Object.keys(PEOPLE), 'Who is seen. The same person has to stay the same in every scene. nobody: only the place and the things.'),
+    person: string(`Who is seen: the name of one of the characters, or ${Object.keys(PEOPLE).join(', ')}. nobody: only the place and the things.`, 40),
+    with: string('A second character beside them, by name; only with doing: together', 40),
     doing: choice(Object.keys(ACTS), 'What the person does or feels: surprised and sad for fear and tears, cheer only for a happy moment, together for two people who talk.'),
     show: { type: 'array', maxItems: 4, items: string('One emoji', 16), description: 'What is seen besides the person: 0 to 4 emoji of real things, animals, plants or food in this line, the most important first, such as 📻 or 🐔. No faces, hands or signs. Leave out when nothing fits.' },
     time: choice(Object.keys(TIMES), 'Time of day'),
     weather: choice(Object.keys(WEATHERS), 'Weather'),
+    air: choice(AIR_NAMES, 'What floats in the air: fog, dust in the light, rays of sun, fireflies, embers, leaves, petals, smoke, sparkles, bokeh lights, or a lamp that flickers'),
+    front: choice(FRONT_NAMES, 'Something dark and near that the viewer looks past, for depth: leaves, window, door (through a gap), bars, grass, curtain, shelf'),
+    ambience: choice(HEARD, 'What is heard all through the scene; left out: what belongs to the place. drone: low and threatening; hum: electric; clock: ticking; drip: water; rainFar: rain heard from inside; none: silence'),
+    sounds: { type: 'array', maxItems: 3, items: object({ sound: choice(SOUND_KINDS, 'The sound'), on: string('The word or two of say on which it is heard, exactly as written; or start or end of the scene', 60), loud: choice(['soft', 'normal', 'strong'], 'Default normal') }, ['sound', 'on']), description: 'The sounds of what really happens in this line. 0 to 2 are enough.' },
     picture: string('Only for ai_photo: the moment as a film still, in English: who with age and clothes, what they do, the place, the light, how close the camera is', 500),
     other_angle: string('Only for ai_photo: the same moment from another side or closer, in English', 300),
     people: { type: 'array', maxItems: 3, items: string('A name from people', 40), description: 'Only for ai_photo: who of the people is in this scene' },
@@ -99,6 +105,10 @@ const TOOLS = [
       style: choice(DRAWN, 'How it is drawn. komiks: ink cartoon in several shots (default); bloke: 3D story film with blocky people; piksel: 3D world of small cubes; cine: layered cinematic drawing; block, craft, stick: simpler looks.'),
       character: choice(options('toon', 'who'), 'The person in every scene: lalaki is a man, babae a woman, bata a child. Leave out to choose from the words.'),
       voice: choice(['none', 'tagalog_woman', 'tagalog_man', 'characters', 'english_woman', 'english_man'], 'none: only captions (default). tagalog_*: a firm narrator. characters: a narrator and a voice for each character. english_*: only when every line is English and at most 200 characters.'),
+      characters: { type: 'array', maxItems: 4, description: 'How the drawn people look, the same in every scene. Give every person of the story a name and their own hair, clothes and colour.', items: object({
+        name: string('The name that the scenes use in person', 40), who: choice(Object.keys(PEOPLE).filter((k) => k !== 'nobody'), 'What kind of person'), skin: choice(LOOKS.skin, 'Default tan'), hair: choice(LOOKS.hair, 'Hair'), hair_colour: choice(LOOKS.hair_colour, 'Default black, grey for the old'), clothes: choice(LOOKS.clothes, 'duster: flowered house dress; barong: formal Filipino shirt; uniform: of a school'), colour: choice(LOOKS.colour, 'Colour of the clothes'), wear: { type: 'array', maxItems: 3, items: choice(WORN), description: 'Besides the clothes' },
+      }, ['name', 'who']) },
+      faces: choice(['detailed', 'simple'], 'detailed: skin, eyes, hair and clothes of their own (default); simple: round white heads with dots for eyes, the older cartoon.'),
       pictures: choice(['drawn', 'ai_photo', 'real_people'], 'drawn: drawn in the chosen style, free and without a key (default). ai_photo: AI pictures that look like a film with real people, with the free Cloudflare key of the user. real_people: real films from Pexels, with the free Pexels key of the user. The page asks for a missing key once. Not in the cloud.'),
       film_look: choice(Object.keys(DRAMAS), 'Only for ai_photo. hyper: realistic film (default); pinoy: Filipino family drama; kdrama; cdrama; animal: animals that live like people.'),
       people: { type: 'array', maxItems: 5, items: object({ name: string('Name in the story', 40), look: string('Age, face, hair, build and clothes, in English', 400) }, ['name', 'look']), description: 'Only for ai_photo: the invented characters, so that their faces stay the same. Never a real or famous person.' },
@@ -181,12 +191,15 @@ const writtenBy = (a) => a.scenes.map(({ say, place = '', layout = '', things = 
 const POSES = { side: 'point', arc: 'think', hero: 'view', finish: 'cheer' };
 function drawnBy(a) {
   const simple = ['block', 'craft', 'stick'].includes(a.style); const end = { suspense: 'surprised', malungkot: 'sad' }[a.music];
-  return a.scenes.map(({ say, place = '', layout = '', things = [], person = '', doing = '', show = [], time = '', weather = '', picture = '', other_angle: other = '', people = [], film = '' }, i) => {
+  const cast = new Map((a.characters || []).map((p) => [p.name.trim().toLowerCase(), p])); const of = (name) => { const p = cast.get(name.trim().toLowerCase()); return p ? { who: p.who, look: p } : { who: name, look: a.faces === 'simple' ? null : {} }; }; const heard = a.scenes.some((s) => s.sounds?.length); const only = cast.size === 1 ? [...cast.values()][0].name : '';
+  return a.scenes.map(({ say, place = '', layout = '', things = [], person: named = '', with: second = '', air, front, ambience, sounds = [], doing = '', show = [], time = '', weather = '', picture = '', other_angle: other = '', people = [], film = '' }, i) => {
+    const { who: person, look } = of(named || only); const mate = second ? of(second) : null;
     const act = doing || POSES[layout] || (i === a.scenes.length - 1 && end) || ''; const known = Object.keys(ICONS).filter((n) => show.some((e) => e.replace(/\ufe0f/g, '') === ICONS[n]));
     const pose = Object.keys(POSES).find((p) => POSES[p] === act) || (act ? 'side' : i === a.scenes.length - 1 && i ? 'finish' : '');
     return {
       say, picture: a.pictures === 'ai_photo' && picture ? picture : `${a.title}. ${say}`.slice(0, 800), motion: 'slow push in', ...(film && { find: film }), ...(other && { view2: other }), ...(people.length && { cast: people }), set: simple ? { place, layout: pose, things: [...new Set([...things, ...known])].slice(0, 3) } : { place: '', layout: '', things: [] },
-      draw: { ...cleanDraw({ place: place === 'night' ? 'city' : place, time: time || (place === 'night' ? 'night' : ''), weather, who: person, act: act === 'view' ? '' : act, show: [...show, ...things.map((n) => ICONS[n])] }, true), ...(act === 'view' && { who: 'nobody' }) },
+      ...(sounds.length && { cues: sounds.map(({ sound, on, loud = 'normal' }) => ({ sound, on, loud })) }),
+      draw: { ...cleanDraw({ look: look || undefined, mate, air, front, hear: ambience, quiet: heard || Boolean(end), place: place === 'night' ? 'city' : place, time: time || (place === 'night' ? 'night' : ''), weather, who: person, act: act === 'view' ? '' : act, show: [...show, ...things.map((n) => ICONS[n])] }, true), ...(act === 'view' && { who: 'nobody' }) },
     };
   });
 }
@@ -330,6 +343,10 @@ async function call(name, given, origin, box) {
   }
   if (name === 'report_video_post') return (await box.report(given.id, given)) ? text('Naitala na.') : text('This entry is not waiting for a report.', true);
   if (given.scenes && (!given.title.trim() || given.scenes.some((s) => !s.say.trim()))) return text('title and every say need words', true);
+  if (name === 'make_and_upload_video') {
+    const known = new Set([...Object.keys(PEOPLE), ...(given.characters || []).map((p) => p.name.trim().toLowerCase())]); const lost = given.scenes.flatMap((s, i) => [s.person, s.with].filter((p) => p && !known.has(p.trim().toLowerCase())).map((p) => `scene ${i + 1}: ${p}`)); if (lost.length) return text(`These are not in characters: ${lost.join('; ')}. Use a name from characters, or one of ${Object.keys(PEOPLE).join(', ')}.`, true);
+    const unsaid = given.scenes.flatMap((s, i) => (s.sounds || []).filter(({ on }) => !['start', 'end'].includes(on) && !s.say.toLowerCase().includes(on.toLowerCase().trim())).map(({ on }) => `scene ${i + 1}: "${on}"`)); if (unsaid.length) return text(`A sound has to stand on a word of its own say, or on start or end. Not said: ${unsaid.join('; ')}.`, true);
+  }
   const foreign = given.scenes && given.voice?.startsWith('english_') ? given.scenes.findIndex((s) => TAGALOG.test(s.say)) : -1;
   if (foreign >= 0) return text(`Scene ${foreign + 1} is in Tagalog, but the AI voices speak only English. Call the tool again with voice "none", or "own" if the user wants to record the lines, and tell the user why.`, true);
   if (name === 'make_and_upload_video' && given.where === 'cloud' && ['ai_photo', 'real_people'].includes(given.pictures)) return text('The keys for ai_photo and real_people are only on the device of the user. Leave where out, or use pictures drawn.', true);
