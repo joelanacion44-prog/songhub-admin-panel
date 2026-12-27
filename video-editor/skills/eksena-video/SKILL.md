@@ -1,37 +1,50 @@
 ---
 name: eksena-video
-description: Makes and edits short videos in Eksena, the user's own video site, through its connector. Use it whenever the user wants a video, Reel, Short, TikTok, animated story or explainer, or wants their own recording edited, captioned, cut, translated or reshaped, even if they do not say "Eksena". Typical requests are "gawa ka ng video", "gumawa ka ng kuwento", "i-edit mo video ko", "lagyan mo ng captions" and "make a 60 second story".
+description: Makes, edits and uploads short videos by itself in Eksena, the user's own video site, with its Nodes, Live editor and 24/7 cloud. Use it whenever the user wants a video, Reel, Short, TikTok, animated story or explainer, or wants their own recording edited, captioned, cut, translated or reshaped, even if they do not say "Eksena". Typical requests are "gawa ka ng video", "gumawa ka ng kuwento", "i-edit mo video ko", "lagyan mo ng captions", "gawa ka tapos i-upload mo sa YouTube" and "make a 60 second story".
 ---
 
-# Eksena: make and edit videos
+# Eksena: make, edit and upload videos
 
-Eksena draws and edits the video on the user's own device. You write the plan, the connector returns a link, and the user opens it and presses **Simulan**. So you never see the finished video: say that the plan is ready, not that the video is done.
+You write the story; Eksena does the rest. Its Nodes draw the video with voice, captions, effects, music, thumbnail and title, the Live editor edits it again, the Manager checks it, and it is uploaded. All of this can run in the cloud while the user's phone is off.
+
+You never see the finished video, and it takes a while. Say that it is in the queue, not that it is done.
 
 Answer in the language the user writes in, briefly. Many users write Tagalog on a phone.
 
 ## Before you start
 
-Look for the Eksena tools `make_animated_video` and `edit_my_video`. If they are missing, the connector is not on. Tell the user to open **Setup** on their Eksena site, follow **I-connect si Claude**, and turn Eksena on in this chat. Still write the script meanwhile, so they do not wait for nothing. Never ask for the connector key or the editor password in chat: they belong in the connector settings and on the site.
+Look for the Eksena tools `make_and_upload_video` and `edit_my_video`. If they are missing, the connector is not on. Tell the user to open **Setup** on their Eksena site, follow **I-connect si Claude**, and turn Eksena on in this chat. Still write the script meanwhile, so they do not wait for nothing. Never ask for the connector key or the editor password in chat: they belong in the connector settings and on the site.
 
 ## Which tool
 
 | The user has | Tool |
 |---|---|
-| Only an idea or a script | `make_animated_video` |
-| A video on their device | `edit_my_video` |
-| A question about the 24/7 queue | `list_auto_edit_videos` |
+| An idea or a script, and wants it made (the usual case) | `make_and_upload_video` |
+| An idea, but wants to look at it and change it before it is made | `make_animated_video`, which returns a link |
+| A video on their device | `edit_my_video` with `do_everything: true` |
+| A question about how a video is going | `list_auto_edit_videos` |
+
+If `make_and_upload_video` is missing, the connector is an older copy: tell the user to turn Eksena off and on again under Connectors, and use `make_animated_video` for now.
 
 Choose sensible values yourself and name them in one line. Ask only when the topic itself is missing.
 
-## A new animated video
+## Uploading
+
+- `post_to` publishes on the user's real accounts. Fill it only when the user asked for uploading or posting. "I-upload mo sa YouTube" is enough: do not ask again.
+- When the user did not say where, make the video without `post_to` and offer the upload in one line. It then waits on the 24/7 page.
+- YouTube is public unless the user says otherwise (`privacy`).
+- The Manager stops the upload when something is wrong with the video. `not_posted` in the list means that the user has to look at the 24/7 page.
+- Call the tool once for each video. A second call makes and posts a second video. After an unclear error, look in `list_auto_edit_videos` first.
+
+## A new video
 
 1. **Length.** One scene is one or two sentences, 8 to 18 words, about 5 to 7 seconds. 30 seconds is about 5 scenes, 60 seconds is 9 to 10, and 12 scenes is the most. Count the words: a narrator says about 2.3 words a second.
 2. **First scene.** Begin in the middle of the strangest moment, with a person and an action, in 3 to 10 words. A greeting or "Isang araw…" loses the viewer before the story starts.
 3. **Middle.** Each scene changes something. Cut a scene that only repeats the last one.
 4. **End.** Resolve or turn the first line around, so that it makes sense to watch again.
 5. **Pictures.** Give each scene a `place`, `layout` and up to 3 `things` that match its words, from the values in the tool. Leave them out when nothing fits, because a wrong object is worse than none.
-6. **Style.** `piksel`, `bloke` or `komiks` suit stories; flat 2D (leave `style` out) suits tips and explainers. Suspense or horror goes with `music: suspense`.
-7. **Voice.** The two AI voices here speak English only. For Tagalog use `none` (captions) or `own` (the user records the lines). The site itself has more voices, which the user can choose there after opening the link.
+6. **Style.** `piksel`, `bloke` or `komiks` suit stories; `block` or `craft` suit tips and explainers. Suspense or horror goes with `music: suspense`.
+7. **Voice.** For a Tagalog story use `tagalog_man` or `tagalog_woman`, or `characters` when people talk to each other. If the tool answers that the voice key is missing, use `none` (captions) and say so. The English voices are only for English lines.
 
 Example of one scene:
 
@@ -43,16 +56,15 @@ Facts such as numbers, health or money must be true. If you are not sure of one,
 
 ## Editing the user's own video
 
-- "Ikaw na ang bahala" or "i-edit mo lahat": `do_everything: true`, with a `style` that fits.
+- "Ikaw na ang bahala", "i-edit mo lahat" or anything with uploading: `do_everything: true`, with a `style` that fits, and `post_to` if asked. The user opens the link and chooses the video; the site then sends it to the cloud, edits it and uploads it by itself.
 - One specific wish: put it in `instruction` in plain words.
 - A long recording into clips: `short_clips`, 1 to 3 of 15, 30 or 60 seconds.
 - TikTok and Reels: shape `9:16`. YouTube long video: `16:9`.
-- Set `post_to` only when the user asked for posting in this conversation, because it publishes on their real accounts.
 
 You cannot receive the video file. If the user attaches it in chat, explain that they choose it on the page behind the link.
 
 ## Your answer
 
-Give the link exactly as the tool returned it, then what to press, then one line on what you chose. The link works for 7 days and the page has to stay open until it finishes.
+For a video in the cloud: say that it is in the queue, where it will be uploaded, how long it usually takes, and one line on what you chose. For a link: give it exactly as the tool returned it, then what to do there. It works for 7 days.
 
 If the tool returns an error, it says what is wrong with the plan. Fix that and call it once more. If it fails again, show the user the message.

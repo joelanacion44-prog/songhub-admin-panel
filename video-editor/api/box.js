@@ -183,9 +183,9 @@ async function officeRound(request, now = false) {
 }
 // What the page of the office shows. safe: the numbers of the accounts are only for who has passed the second step.
 const officeShown = (office, safe) => ({ ...office, next: nextRound(office), reports: office.reports.filter((r) => safe || r.bot !== 'analysis') });
-async function queue(topic, graph) {
+async function queue(topic, graph, results = {}) {
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-nodes`;
-  await put(`job/${id}/in/${slug(topic)}${GRAPH}`, JSON.stringify({ graph, results: {} }), { access: 'private', contentType: 'application/json', ttlDays: DAYS });
+  await put(`job/${id}/in/${slug(topic)}${GRAPH}`, JSON.stringify({ graph, results }), { access: 'private', contentType: 'application/json', ttlDays: DAYS });
   return id;
 }
 // A stronger version of a weak video, made like those of the auto pilot, but never posted by itself.
@@ -526,6 +526,21 @@ const forChat = {
     return { held, posts: await Promise.all(mine.map(async ({ id, app, title, text, privacy, channel, tags, place }) => ({ id, app, ...(channel && { only_to_channel: channel }), title, caption: text, ...(tags && { tags }), privacy, video_url: await sign('get', pathOf(place)) }))) };
   },
   report,
+  // A video that Claude wrote: made, edited and posted by the cloud. Nothing starts when it could not be posted.
+  async make(title, { graph, results }, { apps, speaks }) {
+    if (speaks && !await canSpeak()) return { problem: 'Wala pa sa site ang libreng Google key para sa boses na Tagalog. Gamitin ang voice na none, o sabihin sa may-ari na i-save ang isang automation na may boses sa Nodes.' };
+    const line = (await jobs()).filter(waiting);
+    if (line.length >= MAX_WAITING) return { problem: 'Puno pa ang pila ng 24/7. Subukan ulit kapag may natapos.' };
+    if (line.some((j) => j.in.name === `${slug(title)}${GRAPH}`)) return { problem: 'Nasa pila na ang video na ito. Tingnan sa list_auto_edit_videos. Kung ibang video ito, palitan ang title.' };
+    const [own, { paused }] = apps.length ? [await accounts(), await given()] : [{}, {}];
+    if (paused) return { problem: 'Itinigil ng may-ari ang pag-post ni Claude sa 24/7 page. Hindi ko sinimulan ang video.' };
+    const lost = apps.filter((app) => !own[app]);
+    if (lost.length) return { problem: `Hindi pa nakakonekta sa Settings ng site: ${lost.map((app) => TYPES[app].name).join(', ')}. Hindi ko sinimulan ang video. Ikonekta muna, o gawin ito nang walang post_to.` };
+    const where = apps.map((app) => `${TYPES[app].name}${own[app].name ? ` (${own[app].name})` : ''}`);
+    await queue(title, graph, results);
+    later(event('job', `Nagpagawa si Claude ng video: ${title.slice(0, 80)}${where.length ? `. Ia-upload sa ${where.join(', ')}` : ''}`));
+    return { where };
+  },
 };
 
 const WORKER = new Set(['take', 'at', 'finish', 'answerNow', 'speechSay']); // the cloud computer keeps no cookies

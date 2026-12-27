@@ -142,7 +142,8 @@ function wordFaults(ed, faults, silent) {
     if (!spot || !(spot.wide > 0)) continue;
     const box = { x: (spot.x / width) * 100, y: (spot.y / height) * 100, wide: (spot.wide / width) * 100, high: (spot.high / height) * 100 };
     const found = better(box, captionBand({ ...scene, position: place, width, height }, t.start, t.end), upright);
-    if (found?.at && !t.keys?.length) { if (found.why === 'edge') edge++; else over++; moves.set(t, { x: (t.x ?? 50) + found.at.x - box.x, y: t.y + found.at.y - box.y }); } else if (found) stuck ??= t;
+    const same = found?.at && Math.hypot(found.at.x - box.x, found.at.y - box.y) < 0.6; // as good as it gets: too large to fit, so moving it again would change nothing
+    if (found?.at && !same && !t.keys?.length) { if (found.why === 'edge') edge++; else over++; moves.set(t, { x: (t.x ?? 50) + found.at.x - box.x, y: t.y + found.at.y - box.y }); } else if (found) stuck ??= t;
     const need = t.text.trim().split(/\s+/).length * 0.27 + 0.4;
     const end = Math.min(total, t.start + need);
     if (t.end - t.start < need - 0.25 && end > t.end + 0.2) longer.set(t, end);

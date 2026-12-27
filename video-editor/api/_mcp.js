@@ -1,7 +1,7 @@
 // The connector for Claude, ChatGPT and Gemini (Model Context Protocol, streamable HTTP without sessions). It shares the box function, because Vercel's free plan allows 12.
-// The chat app writes the plan of a video; the user opens the link and the node page makes it on their own device. It also hands Claude the videos that the owner wants posted. Nothing is posted or paid here.
+// The chat app writes the plan of a video; the user opens the link and the node page makes it on their own device, or the cloud (24/7) makes, edits and posts it alone. It also hands Claude the videos that the owner wants posted. Nothing is paid here.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { chain, planAll, readPlan, TYPES } from '../graph.js';
+import { chain, planAll, readPlan, signOf, TYPES } from '../graph.js';
 import { LAYOUT_NAMES, PLACE_NAMES, THING_NAMES } from '../toon.js';
 import { originOf, validToken } from './_oauth.js';
 import { denied } from './_shared.js';
@@ -24,7 +24,39 @@ const music = choice([...options('music', 'track'), 'none'], 'Background music. 
 const look = choice(options('effects', 'look'), 'Editing style: masigla is lively, malinis is clean, kuwento is calm. Leave out to let the editor choose.');
 const post = choice(['tl', 'en', 'none'], 'Language of the title and hashtags. Default tl (Tagalog).');
 
+const scenesOf = {
+  type: 'array', minItems: 1, maxItems: 12, description: 'In order. 3 to 8 scenes are best.',
+  items: object({
+    say: string('One or two short, complete sentences of 8 to 18 words, in the language the user wants (Tagalog by default)', 300),
+    place: choice(Object.keys(PLACE_NAMES), 'Background: room, city, field, sea, night or plain'),
+    layout: choice(Object.keys(LAYOUT_NAMES), 'side: person points at the things; arc: things around a thinking person; hero: one big thing and a walking person; finish: cheering with confetti, for the end'),
+    things: { type: 'array', maxItems: 3, items: choice(Object.keys(THING_NAMES)), description: 'Up to 3 objects that match the words' },
+  }, ['say']),
+};
+const APPS = ['youtube', 'facebook', 'instagram'];
+const DRAWN = ['block', 'craft', 'piksel', 'bloke', 'komiks', 'cine', 'stick']; // what the cloud draws for nothing
+const privacy = choice(['public', 'unlisted', 'private'], 'Who can see it on YouTube. Default public. Facebook and Instagram are always public.');
 const TOOLS = [
+  {
+    name: 'make_and_upload_video',
+    title: 'Gumawa, i-edit at i-upload ang video',
+    description: 'Makes a whole video alone in the cloud from scenes that you write: the nodes draw it with voice, captions, effects, music, thumbnail, title, description and tags, the Live editor edits it again, the Manager checks it, and it is uploaded to the connected accounts of the user. The phone may be off. It takes about 20 to 90 minutes, so say that it is in the queue, not that it is finished. '
+      + 'Set post_to only when the user asked to post or upload; without it the finished video waits on the 24/7 page. Call it once for each video. See how it goes with list_auto_edit_videos.',
+    inputSchema: object({
+      title: string('Topic of the video in a few words', 200),
+      scenes: scenesOf,
+      shape: choice(options('toon', 'shape'), 'Default 9:16 (Shorts, Reels).'),
+      style: choice(DRAWN, 'How it is drawn. komiks: ink cartoon in several shots (default); bloke: 3D story film with blocky people; piksel: 3D world of small cubes; cine: layered cinematic drawing; block, craft, stick: simpler looks.'),
+      character: choice(options('toon', 'who'), 'The person in every scene: lalaki is a man, babae a woman, bata a child. Leave out to choose from the words.'),
+      voice: choice(['none', 'tagalog_woman', 'tagalog_man', 'characters', 'english_woman', 'english_man'], 'none: only captions (default). tagalog_*: a firm narrator. characters: a narrator and a voice for each character. english_*: only when every line is English and at most 200 characters.'),
+      look, music, post_language: post,
+      live_edit: choice(['add', 'full'], 'What the Live editor does after the first export. add: only what is missing (default); full: a complete new edit.'),
+      ending: choice(['follow', 'subscribe', 'like', 'comment', 'share', 'none'], 'What the viewer is asked at the end. Default follow.'),
+      post_to: { type: 'array', maxItems: 3, items: choice(APPS), description: 'Where it is uploaded by itself. Only what the user asked for.' },
+      privacy,
+    }, ['title', 'scenes']),
+    openWorldHint: true,
+  },
   {
     name: 'make_animated_video',
     title: 'Gumawa ng animated na video',
@@ -37,21 +69,13 @@ const TOOLS = [
       character: choice(options('toon', 'who'), 'The person in every scene: lalaki is a man, babae a woman, bata a child. Leave out to choose from the words.'),
       voice: choice(['none', 'own', 'english_woman', 'english_man'], 'none: only captions (default). own: the user reads each line aloud and records it. The two AI voices speak only English, so use them only when every line is English and at most 200 characters.'),
       look, music, post_language: post,
-      scenes: {
-        type: 'array', minItems: 1, maxItems: 12, description: 'In order. 3 to 8 scenes are best.',
-        items: object({
-          say: string('One or two short, complete sentences of 8 to 18 words, in the language the user wants (Tagalog by default)', 300),
-          place: choice(Object.keys(PLACE_NAMES), 'Background: room, city, field, sea, night or plain'),
-          layout: choice(Object.keys(LAYOUT_NAMES), 'side: person points at the things; arc: things around a thinking person; hero: one big thing and a walking person; finish: cheering with confetti, for the end'),
-          things: { type: 'array', maxItems: 3, items: choice(Object.keys(THING_NAMES)), description: 'Up to 3 objects that match the words' },
-        }, ['say']),
-      },
+      scenes: scenesOf,
     }, ['title', 'scenes']),
   },
   {
     name: 'edit_my_video',
     title: 'Ihanda ang edit ng video ng user',
-    description: 'Prepares the editing steps for a video that is on the user\'s device, and returns a link. The user opens the link, chooses the video there and presses Simulan. You cannot see or receive the video. '
+    description: 'Prepares the editing steps for a video that is on the user\'s device, and returns a link. The user opens the link and chooses the video there; the rest goes by itself. You cannot see or receive the video. '
       + 'Several shapes or languages make one finished video for each combination. Give the link to the user exactly as returned.',
     inputSchema: object({
       cut_silence: flag('Remove pauses without speech. Default true.'),
@@ -67,7 +91,9 @@ const TOOLS = [
       thumbnail: flag('Default true.'),
       do_everything: flag('Nine bots edit the video together in the live editor, where the user can watch them. Use this when the user leaves the editing to the bots. Only instruction, style, post_to and shapes (the first one) are used with it.'),
       style: choice(options('live', 'style').filter((id) => id !== 'copy'), 'Style of the nine bots, only with do_everything.'),
-      post_to: { type: 'array', maxItems: 3, items: choice(['youtube', 'facebook', 'instagram']), description: 'Post the finished video by itself to the connected accounts of the user, only with do_everything and only when the user asked for it. The page asks the user once more before it starts.' },
+      post_to: { type: 'array', maxItems: 3, items: choice(['youtube', 'facebook', 'instagram']), description: 'Post the finished video by itself to the connected accounts of the user, only with do_everything and only when the user asked for it.' },
+      privacy,
+      where: choice(['cloud', 'device'], 'cloud: the chosen video is sent to the 24/7 editor, which edits and posts it while the phone is off (default; at most 300 MB). device: it is edited on the open page.'),
     }),
   },
   {
@@ -91,8 +117,16 @@ const TOOLS = [
     description: 'Tells the site what became of one entry of take_videos_to_post, so that the user sees it on the 24/7 page. Give url when it was posted, or problem when it was not.',
     inputSchema: object({ id: string('id of the entry', 40), url: string('https address of the post, if the app returned one', 500), problem: string('Why it was not posted, in short, simple Tagalog. Leave out when it was posted.', 300) }, ['id']),
   },
-].map(({ readOnlyHint = false, ...tool }) => ({ ...tool, annotations: { title: tool.title, readOnlyHint, destructiveHint: false, openWorldHint: false } }));
+].map(({ readOnlyHint = false, openWorldHint = false, ...tool }) => ({ ...tool, annotations: { title: tool.title, readOnlyHint, destructiveHint: false, openWorldHint } }));
 
+// Words that nearly every Tagalog sentence has and no English one.
+const TAGALOG = /\b(ang|mga|ng|ay|nang|hindi|ito|natin|kung|yung)\b/i;
+const writtenBy = (a) => a.scenes.map(({ say, place = '', layout = '', things = [] }) => ({ say, picture: a.title, motion: 'slow push in', set: { place, layout, things } }));
+// What the cloud needs: the graph, and the script as if the node had written it (scriptSign in nodes.js), so that the cloud keeps every word.
+export function cloudJob({ scenes, ...graph }) {
+  const script = graph.nodes.find((n) => n.type === 'script');
+  return { graph, results: { [script.id]: { sign: signOf(graph, script) + (graph.nodes.some((n) => n.type === 'cast') ? 'talk' : ''), scenes, note: `${scenes.length} eksena mula kay Claude` } } };
+}
 // The graph of a plan. Exported for the tests.
 export function planOf(name, a) {
   const list = [];
@@ -104,6 +138,25 @@ export function planOf(name, a) {
     add('export', from);
   };
   const track = a.music || 'ai';
+  if (name === 'make_and_upload_video') {
+    const to = a.scenes.some((s) => TAGALOG.test(s.say)) ? 'tl' : 'en';
+    let at = add('script', add('idea', 0, { topic: a.title }), { to });
+    if (a.voice?.startsWith('english_')) at = add('voice', at, { who: a.voice === 'english_man' ? 'troy' : 'hannah' });
+    else if (a.voice === 'characters') at = add('cast', at, { language: to });
+    else if (a.voice && a.voice !== 'none') at = add('tts', at, { voice: a.voice === 'tagalog_man' ? 'alnilam' : 'kore', language: to });
+    if (a.voice && a.voice !== 'none') at = add('speech', at);
+    at = add('toon', at, { shape: a.shape || '9:16', style: a.style || 'komiks', who: a.character || '' });
+    for (const [type, values] of [['effects', { look: a.look || '' }], ['opening'], ['sfx']]) at = add(type, at, values);
+    if (track !== 'none') at = add('music', at, { track });
+    const words = a.post_language === 'none' ? 'tl' : a.post_language || 'tl'; // a post needs a title
+    add('thumb', at); add('post', at, { to: words });
+    const apps = [...new Set(a.post_to || [])];
+    if (apps.includes('youtube')) { add('tags', at, { to: words === 'en' ? 'en' : 'mix' }); add('describe', at, { to: words }); add('firstcomment', at, { to: words }); }
+    const film = add('finish', add('export', at), { how: a.live_edit || 'add', cta: a.ending === 'none' ? '' : a.ending || 'follow' });
+    const poster = apps.length ? add('posting', add('check', film), { when: 'now' }) : 0;
+    for (const app of apps) add(app, poster, { when: 'now', ...(app === 'youtube' && { privacy: a.privacy || 'public' }) });
+    return readPlan({ ...chain(list, wires), scenes: writtenBy(a) });
+  }
   if (name === 'make_animated_video') {
     const script = add('script', add('idea', 0, { topic: a.title }));
     const spoken = { own: 'ako', english_woman: 'hannah', english_man: 'troy' }[a.voice];
@@ -111,10 +164,13 @@ export function planOf(name, a) {
     at = add('effects', at, { look: a.look || '' });
     if (track !== 'none') at = add('music', at, { track });
     ends(at, true);
-    const scenes = a.scenes.map(({ say, place = '', layout = '', things = [] }) => ({ say, picture: a.title, motion: 'slow push in', set: { place, layout, things } }));
-    return readPlan({ ...chain(list, wires), scenes });
+    return readPlan({ ...chain(list, wires), scenes: writtenBy(a) });
   }
-  if (a.do_everything) return readPlan(planAll({ style: a.style, shape: a.shapes?.[0], wish: a.instruction, apps: [...new Set(a.post_to || [])] }));
+  if (a.do_everything) {
+    const plan = readPlan(planAll({ style: a.style, shape: a.shapes?.[0], wish: a.instruction, apps: [...new Set(a.post_to || [])] }));
+    for (const n of plan.nodes) if (n.type === 'youtube' && a.privacy) n.values.privacy = a.privacy;
+    return plan;
+  }
   const words = a.captions !== false;
   let at = add('files', 0);
   if (a.cut_silence !== false) at = add('cut', at);
@@ -168,30 +224,35 @@ export function mismatch(schema, value, at = 'arguments') {
   return '';
 }
 
-// Words that nearly every Tagalog sentence has and no English one.
-const TAGALOG = /\b(ang|mga|ng|ay|nang|hindi|ito|natin|kung|yung)\b/i;
 const text = (value, isError = false) => ({ content: [{ type: 'text', text: value }], isError });
 
-// box: { savePlan(id, plan), videos(), posts(), report(id, { url, problem }) }
+// box: { savePlan(id, plan), videos(), posts(), report(id, { url, problem }), make(title, job, { apps, speaks }) }
 async function call(name, given, origin, box) {
   const tool = TOOLS.find((t) => t.name === name);
   const why = mismatch(tool.inputSchema, given);
   if (why) return text(why, true);
   if (name === 'list_auto_edit_videos') {
     const jobs = await box.videos();
-    return text(jobs.length ? JSON.stringify(jobs.map((j) => ({ name: j.name, sent: new Date(j.sent).toISOString(), status: j.status, files: Object.fromEntries(Object.entries(j.files).map(([file, { url }]) => [file, url])) }))) : 'Walang video sa 24/7 ngayon.');
+    return text(jobs.length ? JSON.stringify(jobs.map((j) => ({ name: j.name, sent: new Date(j.sent).toISOString(), status: j.status, ...(j.status === 'working' && j.step && { now_at: TYPES[j.step]?.name || j.step }), ...(j.posted?.length && { posted_to: j.posted }), ...(j.missed?.length && { not_posted: j.missed }), files: Object.fromEntries(Object.entries(j.files).map(([file, { url }]) => [file, url])) }))) : 'Walang video sa 24/7 ngayon.');
   }
   if (name === 'take_videos_to_post') {
     const { posts, held } = await box.posts();
     return text(posts.length ? JSON.stringify(posts) : held ? `Walang ipo-post ngayon. May ${held} na naghihintay pa ng oras o ng ayos ng may-ari sa 24/7 page.` : 'Walang video na naghihintay na i-post.');
   }
   if (name === 'report_video_post') return (await box.report(given.id, given)) ? text('Naitala na.') : text('This entry is not waiting for a report.', true);
-  if (name === 'make_animated_video' && (!given.title.trim() || given.scenes.some((s) => !s.say.trim()))) return text('title and every say need words', true);
-  const foreign = name === 'make_animated_video' && given.voice?.startsWith('english_') ? given.scenes.findIndex((s) => TAGALOG.test(s.say)) : -1;
+  if (given.scenes && (!given.title.trim() || given.scenes.some((s) => !s.say.trim()))) return text('title and every say need words', true);
+  const foreign = given.scenes && given.voice?.startsWith('english_') ? given.scenes.findIndex((s) => TAGALOG.test(s.say)) : -1;
   if (foreign >= 0) return text(`Scene ${foreign + 1} is in Tagalog, but the AI voices speak only English. Call the tool again with voice "none", or "own" if the user wants to record the lines, and tell the user why.`, true);
+  if (name === 'make_and_upload_video') {
+    const plan = planOf(name, given);
+    const { problem, where } = await box.make(given.title.trim(), cloudJob(plan), { apps: [...new Set(given.post_to || [])], speaks: ['tagalog_woman', 'tagalog_man', 'characters'].includes(given.voice) });
+    if (problem) return text(problem, true);
+    return text(`Nasa pila na ng 24/7. Kusa itong gagawin, ie-edit sa Live editor at titingnan ng Manager${where.length ? `, tapos ia-upload sa ${where.join(', ')}` : ''}. Puwedeng patayin ang phone. Karaniwang 20 hanggang 90 minuto. Makikita ang lagay sa ${origin}/box.html${where.length ? '' : ', at doon din mapapanood ang tapos na video'}.`);
+  }
   const id = randomBytes(9).toString('hex');
-  await box.savePlan(id, planOf(name, given));
-  const next = name === 'edit_my_video' ? 'Piliin ang video sa node na Video ko, tapos pindutin ang Simulan.' : 'Pindutin ang Simulan at iwanang bukas ang page hanggang matapos.';
+  const go = name !== 'edit_my_video' ? '' : given.where === 'device' ? 'here' : 'cloud';
+  await box.savePlan(id, { ...planOf(name, given), ...(go && { go }) });
+  const next = go ? `Piliin ang video sa node na Video ko. Pagkatapos, kusa na itong ${go === 'cloud' ? 'ipapadala sa 24/7 at ie-edit; hintaying maipadala bago isara ang page' : 'ie-edit; iwanang bukas ang page hanggang matapos'}.` : 'Pindutin ang Simulan at iwanang bukas ang page hanggang matapos.';
   return text(`Handa na ang plano. Buksan ang link: ${origin}/nodes.html#plan=${id}\n${next} Kailangan ang password ng editor. Gumagana ang link sa loob ng 7 araw.`);
 }
 
@@ -211,7 +272,7 @@ export async function mcp(request, box) {
         protocolVersion: VERSIONS.includes(params?.protocolVersion) ? params.protocolVersion : VERSIONS[0],
         capabilities: { tools: {} },
         serverInfo: { name: 'video-editor', title: 'Eksena', version: '1.0.0' },
-        instructions: 'Makes and edits short videos for the user in their own video site, Eksena. Write scripts in natural Tagalog unless the user asks for another language. The tools return a link; the video itself is made when the user opens it, so never say that a video is finished.',
+        instructions: 'Makes and edits short videos for the user in their own video site, Eksena. Write scripts in natural Tagalog unless the user asks for another language. make_and_upload_video makes, edits and uploads a video alone in the cloud; the other tools return a link that the user opens. In both cases the video is made later, so never say that it is finished.',
       },
     });
   }

@@ -542,7 +542,7 @@ function cardFor(node) {
     const input = Object.assign(make('input'), { type: 'file', accept: 'video/*,image/*', multiple: true, hidden: true });
     const pick = Object.assign(make('button', chosen.length ? 'Palitan ang video' : 'Pumili ng video o litrato'), { type: 'button', disabled: Boolean(stop) });
     pick.addEventListener('click', () => input.click());
-    input.addEventListener('change', () => { if (input.files.length) { files.set(node.id, [...input.files]); states.delete(node.id); keepFiles(); lookFirst(node); render(); } });
+    input.addEventListener('change', () => { if (input.files.length) { files.set(node.id, [...input.files]); states.delete(node.id); keepFiles(); lookFirst(node); render(); goOn(); } });
     if (chosen.length) inside.append(make('p', chosen.map((f) => f.name).join(', '), 'line'));
     inside.append(pick, input);
   }
@@ -1700,11 +1700,15 @@ async function lookOver(bench, silent, say) {
   try {
     const { correct, review } = await import('./check.js');
     const { faults } = await review(bench.ed, silent);
-    const fixed = correct(faults.filter((f) => f.bad && !f.ask)).map((f) => f.text);
+    const fixed = []; const tried = new Set(); let left = faults; // a tall word is drawn a little lower than it is asked for, so one move is not always enough
+    for (let tries = 0; tries < 3; tries++) {
+      const done = correct(left.filter((f) => f.bad && !f.ask)); if (!done.length) break;
+      fixed.push(...done.filter((f) => !tried.has(f.id)).map((f) => f.text)); for (const f of done) tried.add(f.id); left = (await review(bench.ed, silent)).faults;
+    }
     if (fixed.length) await bench.saved();
-    const left = fixed.length ? (await review(bench.ed, silent)).faults : faults;
     const { scoreOf } = await import('./viral-score.js'); const { factsFor } = await import('./hook-start.js'); const { score, marks } = scoreOf(factsFor(bench.ed)); const worst = [...marks].sort((a, b) => a.value - b.value)[0];
-    return { fixed, score, bad: left.filter((f) => f.bad).map((f) => f.text), tips: [`Kapit sa manonood: ${score} sa 95. ${worst.value < 80 ? `Pinakamahina: ${worst.name.toLowerCase()}. ${worst.say}` : 'Walang mahinang bahagi'}`, ...left.filter((f) => !f.bad).map((f) => f.text)] };
+    return { fixed, score, bad: left.filter((f) => f.bad && !tried.has(f.id)).map((f) => f.text), tips: [ // what the Manager has corrected as far as it goes is only advice, and does not stop the post
+      `Kapit sa manonood: ${score} sa 95. ${worst.value < 80 ? `Pinakamahina: ${worst.name.toLowerCase()}. ${worst.say}` : 'Walang mahinang bahagi'}`, ...left.filter((f) => !f.bad || tried.has(f.id)).map((f) => f.text)] };
   } catch (error) { console.warn(error); return { fixed: [], bad: [], tips: ['Hindi natingnan ang loob ng edit'] }; }
 }
 const lengthOf = (blob) => new Promise((resolve) => {
@@ -2356,6 +2360,13 @@ function openCloud() {
 }
 $('cloudDialog').addEventListener('cancel', (e) => { if (stop) e.preventDefault(); });
 $('cloudSend').addEventListener('click', sendCloud);
+// The plan of Claude goes on by itself when every video is there.
+async function goOn() {
+  if (!goAfter || stop || graph.nodes.some((n) => n.type === 'files' && isReady(graph, n) && !files.get(n.id)?.length)) return;
+  const go = goAfter; goAfter = '';
+  if (go === 'here') { await start(true); return; }
+  openCloud(); if ($('cloudDialog').open) await sendCloud();
+}
 async function sendCloud() {
   if (!await passwordReady() || !await voicesReady(graph.nodes.filter((n) => isReady(graph, n)))) return;
   const say = (text) => { $('cloudNote').textContent = text; };
@@ -2719,7 +2730,8 @@ if (tied) status('Ikinabit ko na ang Export sa Live editor, at ang Live editor s
 
 /* ---------- a plan from a chat app ---------- */
 
-async function usePlan(plan) {
+let goAfter = ''; // from Claude: what happens by itself when the video is chosen, 'cloud' or 'here'
+async function usePlan(plan, go = '') {
   if (Object.values(results).some((r) => r.video) && !confirm('Papalitan ng plano ng AI chat ang mga node at ang mga natapos na video rito. Ituloy?')) return;
   remember();
   const { scenes, ...next } = plan;
@@ -2730,6 +2742,8 @@ async function usePlan(plan) {
     await saveResults();
     tidy();
   }
+  goAfter = !script && graph.nodes.some((n) => n.type === 'files') ? go : '';
+  if (goAfter) { status(goAfter === 'cloud' ? 'Piliin ang video mo sa Video ko. Kusa na itong ipapadala sa 24/7, ie-edit at ia-upload kung iyon ang utos mo.' : 'Piliin ang video mo sa Video ko. Kusa nang magsisimula ang pag-edit.'); goTo(graph.nodes.find((n) => n.type === 'files').id); return; }
   status(script ? 'Handa na ang plano mo. Basahin ang script, tapos pindutin ang Simulan.' : 'Handa na ang plano mo. Piliin ang video mo, tapos pindutin ang Simulan.');
 }
 // From the AI chat of this site: the plan waits in the storage of the browser.
@@ -2752,7 +2766,7 @@ async function takePlan() {
     if (!response.ok) throw new Error(body.error);
     const plan = readPlan(body);
     if (!plan) throw new Error('Hindi mabasa ang plano. Humingi ng bagong link sa AI chat.');
-    await usePlan(plan);
+    await usePlan(plan, ['cloud', 'here'].includes(body.go) ? body.go : '');
   } catch (error) { status(error instanceof TypeError ? 'Hindi maabot ang server. I-check ang internet.' : error.message, true); }
 }
 // From the YouTube page: a video that comes after one that did well.

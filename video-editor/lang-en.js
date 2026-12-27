@@ -7883,4 +7883,9 @@ Skills ng Claude|Claude's Skills
 ang nasa menu mo, pindutin ang|is in your menu, press
 Piliin ang ZIP na na-download. Huwag itong buksan o i-extract.|Choose the downloaded ZIP. Do not open or extract it.
 I-on ang skill sa listahan. Ulitin sa bawat ZIP.|Turn the skill on in the list. Repeat for every ZIP.
-Kasama ito sa libreng Claude. Walang password o key sa loob ng mga file.|This is included in free Claude. There is no password or key inside the files.`);
+Kasama ito sa libreng Claude. Walang password o key sa loob ng mga file.|This is included in free Claude. There is no password or key inside the files.
+Gumawa, mag-edit at mag-upload|Make, edit and upload
+Si Claude ang susulat. Ang Nodes at Live editor sa 24/7 ang gagawa, mag-e-edit at mag-a-upload, kahit patay ang phone. Kailangan ang connector sa itaas.|Claude writes it. The Nodes and the Live editor in 24/7 make, edit and upload it, even with the phone off. Needs the connector above.
+Subukan: “Gawa ka ng 60 segundong kuwento tungkol sa lumang radyo, tapos i-upload mo sa YouTube.”|Try: “Make a 60 second story about an old radio, then upload it to YouTube.”
+Piliin ang video mo sa Video ko. Kusa na itong ipapadala sa 24/7, ie-edit at ia-upload kung iyon ang utos mo.|Choose your video in My video. It is sent to 24/7, edited, and uploaded if you asked for that, all by itself.
+Piliin ang video mo sa Video ko. Kusa nang magsisimula ang pag-edit.|Choose your video in My video. The editing then starts by itself.`);
