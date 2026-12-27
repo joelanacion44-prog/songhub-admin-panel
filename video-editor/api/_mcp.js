@@ -5,6 +5,7 @@ import { chain, planAll, readPlan, signOf, TYPES } from '../graph.js';
 import { LAYOUT_NAMES, PLACE_NAMES, THING_NAMES } from '../toon.js';
 import { originOf, validToken } from './_oauth.js';
 import { denied } from './_shared.js';
+import { DRAMAS } from '../content.js';
 import { ACTS, cleanDraw, PEOPLE, TIMES, WEATHERS } from '../scene-words.js';
 import { ICONS } from '../stage.js';
 
@@ -35,6 +36,8 @@ const scenesOf = {
     things: { type: 'array', maxItems: 3, items: choice(Object.keys(THING_NAMES)), description: 'Up to 3 objects that match the words' },
   }, ['say']),
 };
+// The part of it that fits a video that exists already.
+const EDITS_OF = ['opening_words', 'captions', 'caption_colour', 'caption_words', 'caption_size', 'frame', 'colour', 'camera', 'sounds', 'sound_amount', 'loop', 'thumbnail', 'thumbnail_words', 'thumbnail_label', 'thumbnail_things'];
 // The same, with all that a drawn scene can show.
 const richScenes = {
   ...scenesOf, items: object({
@@ -44,6 +47,10 @@ const richScenes = {
     show: { type: 'array', maxItems: 4, items: string('One emoji', 16), description: 'What is seen besides the person: 0 to 4 emoji of real things, animals, plants or food in this line, the most important first, such as 📻 or 🐔. No faces, hands or signs. Leave out when nothing fits.' },
     time: choice(Object.keys(TIMES), 'Time of day'),
     weather: choice(Object.keys(WEATHERS), 'Weather'),
+    picture: string('Only for ai_photo: the moment as a film still, in English: who with age and clothes, what they do, the place, the light, how close the camera is', 500),
+    other_angle: string('Only for ai_photo: the same moment from another side or closer, in English', 300),
+    people: { type: 'array', maxItems: 3, items: string('A name from people', 40), description: 'Only for ai_photo: who of the people is in this scene' },
+    film: string('Only for real_people: 2 to 4 English words to find a film, such as "worried woman phone night"', 60),
   }, ['say']),
 };
 const APPS = ['youtube', 'facebook', 'instagram'];
@@ -52,6 +59,7 @@ const privacy = choice(['public', 'unlisted', 'private'], 'Who can see it on You
 // The art direction: what Claude chooses for the look of the whole video. Every part may be left out.
 const design = {
   ...object({
+    detail: choice(['full_hd', 'fast'], 'full_hd: sharp scenes in 1080p (default; a slow device goes back by itself). fast: 720p.'),
     light: choice(options('toon', 'light'), 'Light of the scenes. sine: teal and orange; dilim: dark, tense; pula: red danger; ginto: golden afternoon; neon: neon at night; multo: cold and ghostly.'),
     angle: choice(options('toon', 'angle'), 'Camera angle in the scenes. sinematik: mixed like a film; mababa: from below; mataas: from above; likod: over the shoulder; tagilid: side; tabingi: tilted; ikot: around the person; drone; mukha: very close on the face; kamay: shaky hand.'),
     time: choice(options('toon', 'time'), 'Time of day in every scene. Leave out when it changes in the story.'),
@@ -71,11 +79,13 @@ const design = {
     jolts: { type: 'integer', enum: [0, 1, 2, 3], description: 'Sudden scares in the middle, only for horror and mystery. Leave out for the rest.' },
     loop: flag('The end goes back to the beginning, so that a Short plays on.'),
     thumbnail: choice(options('thumb', 'layout'), 'close: a large face; shadow: a face with something behind it; split: a person and a thing; scene: a scene of the video.'),
-    thumbnail_words: string('What stands on the thumbnail: 2 to 4 words that add to the title', 60),
-    thumbnail_things: string('Objects on the thumbnail in one or two words each, with commas', 80),
+    thumbnail_words: string('The exact words on the thumbnail: 2 to 4 words that add to the title. Always give them, otherwise an AI makes them up.', 60),
+    thumbnail_label: string('A small label above them, one word such as MISTERYO', 24),
+    thumbnail_things: string('1 or 2 emoji of things that really are in the story, with a comma, such as 📻, 🕯️', 80),
   }),
   description: 'The design of the whole video. Choose one mood and let light, colour, captions, sound and thumbnail say the same thing.',
 };
+const editDesign = { ...object(Object.fromEntries(EDITS_OF.map((k) => [k, design.properties[k]]))), description: 'The design that is laid over the video of the user. Leave out what they did not ask for and what the video has already.' };
 const TOOLS = [
   {
     name: 'make_and_upload_video',
@@ -89,6 +99,9 @@ const TOOLS = [
       style: choice(DRAWN, 'How it is drawn. komiks: ink cartoon in several shots (default); bloke: 3D story film with blocky people; piksel: 3D world of small cubes; cine: layered cinematic drawing; block, craft, stick: simpler looks.'),
       character: choice(options('toon', 'who'), 'The person in every scene: lalaki is a man, babae a woman, bata a child. Leave out to choose from the words.'),
       voice: choice(['none', 'tagalog_woman', 'tagalog_man', 'characters', 'english_woman', 'english_man'], 'none: only captions (default). tagalog_*: a firm narrator. characters: a narrator and a voice for each character. english_*: only when every line is English and at most 200 characters.'),
+      pictures: choice(['drawn', 'ai_photo', 'real_people'], 'drawn: drawn in the chosen style, free and without a key (default). ai_photo: AI pictures that look like a film with real people, with the free Cloudflare key of the user. real_people: real films from Pexels, with the free Pexels key of the user. The page asks for a missing key once. Not in the cloud.'),
+      film_look: choice(Object.keys(DRAMAS), 'Only for ai_photo. hyper: realistic film (default); pinoy: Filipino family drama; kdrama; cdrama; animal: animals that live like people.'),
+      people: { type: 'array', maxItems: 5, items: object({ name: string('Name in the story', 40), look: string('Age, face, hair, build and clothes, in English', 400) }, ['name', 'look']), description: 'Only for ai_photo: the invented characters, so that their faces stay the same. Never a real or famous person.' },
       design, look, music, post_language: post,
       live_edit: choice(['add', 'full'], 'What the Live editor does after the first export. add: only what is missing (default); full: a complete new edit.'),
       ending: choice(['follow', 'subscribe', 'like', 'comment', 'share', 'none'], 'What the viewer is asked at the end. Default follow.'),
@@ -131,6 +144,7 @@ const TOOLS = [
       languages: { type: 'array', maxItems: 3, items: choice(['original', ...options('translate', 'to')]), description: 'Caption languages: original, tl or en. Default only original.' },
       thumbnail: flag('Default true.'),
       do_everything: flag('Nine bots edit the video together in the live editor, where the user can watch them. Use this when the user leaves the editing to the bots. Only instruction, style, post_to and shapes (the first one) are used with it.'),
+      design: editDesign,
       style: choice(options('live', 'style').filter((id) => id !== 'copy'), 'Style of the nine bots, only with do_everything.'),
       post_to: { type: 'array', maxItems: 3, items: choice(['youtube', 'facebook', 'instagram']), description: 'Post the finished video by itself to the connected accounts of the user, only with do_everything and only when the user asked for it.' },
       privacy,
@@ -167,17 +181,17 @@ const writtenBy = (a) => a.scenes.map(({ say, place = '', layout = '', things = 
 const POSES = { side: 'point', arc: 'think', hero: 'view', finish: 'cheer' };
 function drawnBy(a) {
   const simple = ['block', 'craft', 'stick'].includes(a.style); const end = { suspense: 'surprised', malungkot: 'sad' }[a.music];
-  return a.scenes.map(({ say, place = '', layout = '', things = [], person = '', doing = '', show = [], time = '', weather = '' }, i) => {
+  return a.scenes.map(({ say, place = '', layout = '', things = [], person = '', doing = '', show = [], time = '', weather = '', picture = '', other_angle: other = '', people = [], film = '' }, i) => {
     const act = doing || POSES[layout] || (i === a.scenes.length - 1 && end) || ''; const known = Object.keys(ICONS).filter((n) => show.some((e) => e.replace(/\ufe0f/g, '') === ICONS[n]));
     const pose = Object.keys(POSES).find((p) => POSES[p] === act) || (act ? 'side' : i === a.scenes.length - 1 && i ? 'finish' : '');
     return {
-      say, picture: `${a.title}. ${say}`.slice(0, 800), motion: 'slow push in', set: simple ? { place, layout: pose, things: [...new Set([...things, ...known])].slice(0, 3) } : { place: '', layout: '', things: [] },
+      say, picture: a.pictures === 'ai_photo' && picture ? picture : `${a.title}. ${say}`.slice(0, 800), motion: 'slow push in', ...(film && { find: film }), ...(other && { view2: other }), ...(people.length && { cast: people }), set: simple ? { place, layout: pose, things: [...new Set([...things, ...known])].slice(0, 3) } : { place: '', layout: '', things: [] },
       draw: { ...cleanDraw({ place: place === 'night' ? 'city' : place, time: time || (place === 'night' ? 'night' : ''), weather, who: person, act: act === 'view' ? '' : act, show: [...show, ...things.map((n) => ICONS[n])] }, true), ...(act === 'view' && { who: 'nobody' }) },
     };
   });
 }
 // What the cloud needs: the graph, and the script as if the node had written it (scriptSign in nodes.js), so that the cloud keeps every word.
-export function cloudJob({ scenes, ...graph }) {
+export function cloudJob({ scenes, people, ...graph }) {
   const script = graph.nodes.find((n) => n.type === 'script');
   return { graph, results: { [script.id]: { sign: signOf(graph, script) + (graph.nodes.some((n) => n.type === 'cast') ? 'talk' : ''), scenes, note: `${scenes.length} eksena mula kay Claude` } } };
 }
@@ -187,11 +201,18 @@ export function planOf(name, a) {
   const wires = [];
   const add = (type, from, values = {}) => { list.push([type, values]); if (from) wires.push([from, list.length]); return list.length; };
   const ends = (from, words) => {
-    if (words && a.thumbnail !== false) add('thumb', from);
+    if (words && a.thumbnail !== false) add('thumb', from, cover);
     if (words && a.post_language !== 'none') add('post', from, { to: a.post_language || 'tl' });
     add('export', from);
   };
   const track = a.music || 'ai';
+  const d = a.design || {}; const given = (values) => Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined));
+  const byHand = Boolean(d.captions || d.caption_colour || d.caption_words || d.caption_size || d.frame);
+  // Captions that are chosen by hand need no AI.
+  const lettered = (from) => (byHand ? add('styleedit', from, { style: 'custom', camera: 'none', join: 'dissolve', look: 'none', music: 'none', hit: '', bar: 'none', gaps: '', ...given({ design: d.captions, tint: d.caption_colour, words: d.caption_words, size: { small: '6', medium: '8', large: '10', huge: '12' }[d.caption_size], frame: d.frame }) }) : from);
+  const sounded = (from) => add('sfx', from, given({ mood: d.sounds, much: { few: '0.5', some: '1', many: '2' }[d.sound_amount] }));
+  const graded = (from) => { let now = from; if (d.colour) now = add('colour', now, { look: d.colour }); if (d.camera) now = add('camera', now, { move: d.camera }); return now; };
+  const cover = given({ layout: d.thumbnail, exact: d.thumbnail_words, tag: d.thumbnail_label, props: d.thumbnail_things });
   if (name === 'make_and_upload_video') {
     const to = a.scenes.some((s) => TAGALOG.test(s.say)) ? 'tl' : 'en';
     let at = add('script', add('idea', 0, { topic: a.title }), { to });
@@ -199,27 +220,22 @@ export function planOf(name, a) {
     else if (a.voice === 'characters') at = add('cast', at, { language: to });
     else if (a.voice && a.voice !== 'none') at = add('tts', at, { voice: a.voice === 'tagalog_man' ? 'alnilam' : 'kore', language: to });
     if (a.voice && a.voice !== 'none') at = add('speech', at);
-    const d = a.design || {}; const given = (values) => Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined));
     const first = options('toon', 'first').includes(d.first_second) ? d.first_second : d.first_second ? '' : undefined;
-    at = add('toon', at, { shape: a.shape || '9:16', style: a.style || 'komiks', who: a.character || '', ...given({ light: d.light, angle: d.angle, time: d.time, weather: d.weather, first, thrill: d.energy === 'calm' ? '' : d.energy, jolt: d.jolts === undefined ? undefined : '' }) });
-    // Captions that are chosen by hand need no AI; otherwise the AI chooses the whole look.
-    if (d.captions || d.caption_colour || d.caption_words || d.caption_size || d.frame) at = add('styleedit', at, { style: 'custom', camera: 'none', join: 'dissolve', look: 'none', music: 'none', hit: '', bar: 'none', ...given({ design: d.captions, tint: d.caption_colour, words: d.caption_words, size: { small: '6', medium: '8', large: '10', huge: '12' }[d.caption_size], frame: d.frame }) });
-    else at = add('effects', at, { look: a.look || '' });
-    at = add('sfx', at, given({ mood: d.sounds, much: { few: '0.5', some: '1', many: '2' }[d.sound_amount] }));
+    at = add('toon', at, { shape: a.shape || '9:16', style: a.pictures === 'ai_photo' ? a.film_look || 'hyper' : a.style || 'komiks', show: { ai_photo: 'ai', real_people: 'tao' }[a.pictures] || '', clear: d.detail === 'fast' ? '' : '1', who: a.character || '', ...given({ light: d.light, angle: d.angle, time: d.time, weather: d.weather, first, thrill: d.energy === 'calm' ? '' : d.energy, jolt: d.jolts === undefined ? undefined : '' }) });
+    at = sounded(byHand ? lettered(at) : add('effects', at, { look: a.look || '' }));
     if (track !== 'none') at = add('music', at, { track });
-    if (d.colour) at = add('colour', at, { look: d.colour });
-    if (d.camera) at = add('camera', at, { move: d.camera });
+    at = graded(at);
     at = add('opening', at, given({ words: d.opening_words, teaser: d.first_second === 'words' ? '' : d.first_second }));
     if (d.jolts) at = add('jolt', at, { count: String(d.jolts) });
     if (d.loop) at = add('loop', at);
     const words = a.post_language === 'none' ? 'tl' : a.post_language || 'tl'; // a post needs a title
-    add('thumb', at, given({ layout: d.thumbnail, wish: d.thumbnail_words, props: d.thumbnail_things })); add('post', at, { to: words });
+    add('thumb', at, cover); add('post', at, { to: words });
     const apps = [...new Set(a.post_to || [])];
     if (apps.includes('youtube')) { add('tags', at, { to: words === 'en' ? 'en' : 'mix' }); add('describe', at, { to: words }); add('firstcomment', at, { to: words }); }
     const film = add('finish', add('export', at), { how: a.live_edit || 'add', cta: a.ending === 'none' ? '' : a.ending || 'follow' });
     const poster = apps.length ? add('posting', add('check', film), { when: 'now' }) : 0;
     for (const app of apps) add(app, poster, { when: 'now', ...(app === 'youtube' && { privacy: a.privacy || 'public' }) });
-    return readPlan({ ...chain(list, wires), scenes: drawnBy(a) });
+    return readPlan({ ...chain(list, wires), scenes: drawnBy(a), people: a.pictures === 'ai_photo' ? a.people : [] });
   }
   if (name === 'make_animated_video') {
     const script = add('script', add('idea', 0, { topic: a.title }));
@@ -232,8 +248,15 @@ export function planOf(name, a) {
   }
   if (a.do_everything) {
     const plan = readPlan(planAll({ style: a.style, shape: a.shapes?.[0], wish: a.instruction, apps: [...new Set(a.post_to || [])] }));
-    for (const n of plan.nodes) if (n.type === 'youtube' && a.privacy) n.values.privacy = a.privacy;
-    return plan;
+    for (const n of plan.nodes) { if (n.type === 'youtube' && a.privacy) n.values.privacy = a.privacy; if (n.type === 'thumb') Object.assign(n.values, cover); }
+    if (!a.design) return plan;
+    // The design goes between the nine bots and everything that comes after them.
+    const last = plan.nodes.find((n) => n.type === 'revise') || plan.nodes.find((n) => n.type === 'live'); const after = plan.wires.filter((w) => w.from === last.id); const own = [];
+    list.length = 0; wires.length = 0; add('files', 0); let at = lettered(1); if (d.sounds || d.sound_amount) at = sounded(at); at = graded(at); if (d.opening_words) at = add('opening', at, { words: d.opening_words, teaser: '' }); if (d.loop) at = add('loop', at);
+    if (at === 1) return plan;
+    const { nodes } = chain(list, wires); nodes.slice(1).forEach((n, i) => own.push({ ...n, id: `d${i + 1}` })); plan.nodes.push(...own);
+    plan.wires = [...plan.wires.filter((w) => !after.includes(w)), { from: last.id, to: 'd1' }, ...own.slice(1).map((n, i) => ({ from: `d${i + 1}`, to: n.id })), ...after.map((w) => ({ ...w, from: own.at(-1).id }))];
+    return readPlan(plan);
   }
   const words = a.captions !== false;
   let at = add('files', 0);
@@ -248,7 +271,9 @@ export function planOf(name, a) {
   const count = words && a.short_clips ? a.short_clips.count : 0;
   for (let rank = Math.min(1, count); rank <= count; rank++) {
     at = rank ? add('short', start, { seconds: String(a.short_clips.seconds), rank: String(rank) }) : start;
-    if (words) at = add('effects', at, { look: a.look || '' });
+    if (words) at = byHand ? lettered(at) : add('effects', at, { look: a.look || '' });
+    if (d.sounds || d.sound_amount) at = sounded(at);
+    at = graded(at); if (d.opening_words) at = add('opening', at, { words: d.opening_words, teaser: '' });
     if (words && a.instruction?.trim()) at = add('revise', at, { wish: a.instruction.trim() });
     if (track !== 'none') at = add('music', at, { track });
     if (a.brand_name?.trim()) at = add('brand', at, { name: a.brand_name.trim() });
@@ -307,6 +332,8 @@ async function call(name, given, origin, box) {
   if (given.scenes && (!given.title.trim() || given.scenes.some((s) => !s.say.trim()))) return text('title and every say need words', true);
   const foreign = given.scenes && given.voice?.startsWith('english_') ? given.scenes.findIndex((s) => TAGALOG.test(s.say)) : -1;
   if (foreign >= 0) return text(`Scene ${foreign + 1} is in Tagalog, but the AI voices speak only English. Call the tool again with voice "none", or "own" if the user wants to record the lines, and tell the user why.`, true);
+  if (name === 'make_and_upload_video' && given.where === 'cloud' && ['ai_photo', 'real_people'].includes(given.pictures)) return text('The keys for ai_photo and real_people are only on the device of the user. Leave where out, or use pictures drawn.', true);
+  if (name === 'make_and_upload_video' && given.pictures === 'ai_photo' && given.scenes.some((s) => !s.picture?.trim())) return text('With ai_photo every scene needs picture: the moment as a film still, in English.', true);
   if (name === 'make_and_upload_video' && given.where !== 'cloud') {
     const id = randomBytes(9).toString('hex'); const title = given.title.trim();
     const { problem, where } = await box.order(id, title, [...new Set(given.post_to || [])]);

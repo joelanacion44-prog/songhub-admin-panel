@@ -73,6 +73,44 @@ When the user names a look ("gusto ko madilim", "parang sine", "makulay"), that 
 { "style": "piksel", "music": "hiphop", "design": { "light": "neon", "time": "night", "first_second": "crack", "captions": "neon", "caption_colour": "Kuryente", "caption_words": "2", "caption_size": "large", "sounds": "laro", "sound_amount": "some", "jolts": 0, "loop": true, "thumbnail": "scene" } }
 ```
 
+## Quality: what separates good from cheap
+
+Go through this list before you call the tool. Each point is a mistake that was really made.
+
+1. **Every word is yours.** Always give `opening_words`, `thumbnail_words` and `thumbnail_label`. What you leave out is written by a small AI that invents words and shows things that are not in the story.
+2. **Every thing is in the story.** `show` and `thumbnail_things` hold only what a line names. A knife on the thumbnail of a story without a knife is a broken promise.
+3. **Every scene is another picture.** Two scenes with the same place, action and thing look like a mistake. Change at least two of the three.
+4. **The person stays the same** in every scene, also in `people` and `picture`.
+5. **Sharp.** Leave `detail` out: the scenes are drawn in Full HD, and a slow device goes back by itself.
+6. **Room for the words.** Opening words are at the top and captions at the bottom, so the important thing belongs in the middle.
+7. **The last scene is planned.** It answers the first one: the same place, seen differently.
+
+Read your scenes once more as a list of pictures without the words. If somebody could still tell what happens, the design is good.
+
+## Pictures that look real
+
+`pictures` decides what the video is made of:
+
+| Value | Looks like | Needs |
+|---|---|---|
+| `drawn` (default) | A drawn or 3D film | Nothing |
+| `ai_photo` | A film with real people | The free Cloudflare key of the user |
+| `real_people` | Real films of people and places | The free Pexels key of the user |
+
+Use the last two when the user asks for real people, "parang sine" or "makatotohanan". Tell them that the page asks for the free key once. They do not work with `where: cloud`.
+
+**ai_photo.** Set `film_look`, list the characters in `people`, and give every scene `picture`, `other_angle` and its `people`. Write `picture` in English as one film still, in this order: shot, person with age and clothes, what they do, place, light.
+
+> Medium close-up of Lola Ising, 72, grey bun, faded blue duster, holding an old wooden radio to her ear, dark bedroom of a Filipino house, only the green radio dial lights her face, shallow depth of field.
+
+Keep the clothes and age of a person the same words every time. Do not ask for letters or signs in a picture, because they come out wrong. Characters are invented: never a real, famous or named private person, and no nudity or gore.
+
+**real_people.** Give every scene `film`: 2 to 4 plain English words for something that can be filmed, such as "old woman kitchen night". Feelings and ghosts cannot be found, so show the person who feels it.
+
+```json
+{ "pictures": "ai_photo", "film_look": "pinoy", "music": "malungkot", "design": { "light": "sine", "energy": "soft", "first_second": "silip", "captions": "sine", "caption_colour": "Dilaw", "caption_words": "4", "sounds": "kuwento", "sound_amount": "few", "jolts": 0, "thumbnail": "scene" } }
+```
+
 ## The scenes themselves
 
 The drawing shows only what you give it, so a scene without a person, an action or a thing is empty. For every scene set:
@@ -88,7 +126,13 @@ A channel is recognised by what stays the same. When the user makes a series or 
 
 ## The user's own recording
 
-`edit_my_video` has no `design`. Choose its `style` by the feeling (`horror`, `cine`, `docu`, `kinetic`, `podcast`, `teach`, `sell`, `vhs` and so on), and put one wish about colour or captions in `instruction`.
+`edit_my_video` takes a smaller `design`: opening words, captions, frame, colour, camera, sounds, loop and thumbnail. Choose its `style` by the feeling (`horror`, `cine`, `docu`, `kinetic`, `podcast`, `teach`, `sell`, `vhs` and so on), then lay over it only what serves the video:
+
+- A person who talks: captions `box` or `pill`, 3 or 4 words, colour `hollywood`, no camera movement or only `lapit`.
+- Products and food: captions `sticker`, 2 words, colour `golden`, camera `dolly`.
+- Travel and places: captions `clean`, colour `hollywood`, camera `sinematik`.
+
+You have not seen the recording. Ask in one line what happens in it when the user did not say, because opening words and thumbnail words depend on it.
 
 ## What the user sees
 

@@ -58,7 +58,7 @@ import { phoneButton } from './phone.js';
 import * as store from './store.js';
 import { onBench, upload } from './studio.js';
 import { makeCover } from './coverart.js';
-import { drawToon, makeToon, planScene, readyScene, setLens } from './toon.js';
+import { drawToon, makeToon, planScene, readyScene, setClear, setLens } from './toon.js';
 
 // The live editor works in its own page, so it is no step of the hidden editor.
 const nextOf = (graph, id) => { const { ends, lines } = allNext(graph, id); return { ends, lines: lines.filter((n) => n.type !== 'live') }; };
@@ -1555,7 +1555,8 @@ async function withSet(node, scenes) {
 // The thrill of the scenes, by where they stand in the story.
 const powerOf = (node) => ({ thrill: 1, soft: 0.4 }[node.values.thrill] || 0);
 async function drawScenes(node, signal) {
-  try { return await makeScenes(node, signal); } finally { setLens(null); }
+  setClear(node.values.clear === '1');
+  try { return await makeScenes(node, signal); } finally { setLens(null); setClear(false); }
 }
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
@@ -2206,13 +2207,14 @@ async function coverOf(node, { ed }, signal) {
   const scenes = before.map((n) => results[n.id]?.scenes || results[n.id]?.clips).find((list) => list?.some((s) => s.say)) || [];
   const topic = before.map((n) => n.values.topic).find(Boolean) || '';
   const said = ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ') || scenes.map((s) => s.say).join(' ');
-  if (!topic && !said && !wish) throw new Error('Walang nagsasalita sa video. Isulat sa node kung ano ang nasa thumbnail.');
+  const exact = node.values.exact.trim().slice(0, 60);
+  if (!topic && !said && !wish && !exact) throw new Error('Walang nagsasalita sa video. Isulat sa node kung ano ang nasa thumbnail.');
   const toon = before.find((n) => n.type === 'toon'); let frame = null; // flat drawings get a drawing of their own; the others show what is in the video
   const lead = scenes.find((s) => s.draw?.place) || {}; const own = { place: node.values.place, props: node.values.props.split(/[,\n]+/).map((t) => t.trim()).filter(Boolean).slice(0, 3) }; await loadArt().catch(() => {});
   const setting = { place: own.place || lead.draw?.place || '', show: own.props.length ? own.props.map(thingOf).filter(Boolean) : [], chosen: Boolean(own.place || own.props.length), time: lead.draw?.time || '', weather: lead.draw?.weather || '', who: lead.draw?.who || '', style: toon?.values.show ? '' : toon?.values.style || '', actor: toon?.values.who || '' };
   if (toon && results[toon.id]?.clips && (toon.values.show || ['piksel', 'bloke', 'komiks'].includes(toon.values.style) || Object.hasOwn(DRAMAS, toon.values.style))) try { const still = toon.values.show !== 'tao' && Object.values(results[toon.id].stills || {}).flat().find((b) => b instanceof Blob); frame = still || await bestFrame(results[toon.id].clips); } catch (error) { console.warn(error); }
   return makeCover({
-    frame, setting, people: Boolean(toon?.values.show), topic, said, wish, scenes, signal, how: node.values.how, to: before.find((n) => n.type === 'script')?.values.to || 'tl', size: [ed.canvas.width, ed.canvas.height],
+    frame, setting, exact, tag: node.values.tag.trim().slice(0, 24), people: Boolean(toon?.values.show), topic, said, wish, scenes, signal, how: node.values.how, to: before.find((n) => n.type === 'script')?.values.to || 'tl', size: [ed.canvas.width, ed.canvas.height],
     layout: node.values.layout, more: Boolean(viralPicks()) || !sessionStorage.getItem('editor-cloud'), spare: ed.plan?.thumbnail?.text || ed.plan?.hook, askAi: (values) => askApi('post', values, signal), onSay: (say) => showWork(node.id, say),
   });
 }
@@ -2742,11 +2744,11 @@ let goAfter = ''; // from Claude: what happens by itself when the video is chose
 async function usePlan(plan, go = '') {
   if (go !== 'now' || !posted()) if (Object.values(results).some((r) => r.video) && !confirm('Papalitan ng plano ng AI chat ang mga node at ang mga natapos na video rito. Ituloy?')) return;
   remember();
-  const { scenes, ...next } = plan;
+  const { scenes, people = [], ...next } = plan;
   startOver(next);
   const script = graph.nodes.find((n) => n.type === 'script');
   if (script && scenes.length) {
-    results[script.id] = { sign: signOf(graph, script), scenes, note: `${scenes.length} eksena mula sa AI chat` };
+    results[script.id] = { sign: scriptSign(script), scenes, ...(people.length && { people }), note: `${scenes.length} eksena mula sa AI chat` };
     await saveResults();
     tidy();
   }

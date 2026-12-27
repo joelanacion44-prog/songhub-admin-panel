@@ -7907,4 +7907,10 @@ Tips at paliwanag|Tips and explainers
 Alam mo ba|Did you know
 Alamat|Legend
 Teknolohiya|Technology
-Si Claude ang susulat. Ang Nodes, Live editor at mga bot ang gagawa, mag-e-edit at kusang magpo-post. Kasama na ang design, hook, title, thumbnail at tags. Kailangan ang connector sa itaas.|Claude writes it. The Nodes, Live editor and bots make, edit and post it by themselves. Design, hooks, titles, thumbnails and tags are included. Needs the connector above.`);
+Si Claude ang susulat. Ang Nodes, Live editor at mga bot ang gagawa, mag-e-edit at kusang magpo-post. Kasama na ang design, hook, title, thumbnail at tags. Kailangan ang connector sa itaas.|Claude writes it. The Nodes, Live editor and bots make, edit and post it by themselves. Design, hooks, titles, thumbnails and tags are included. Needs the connector above.
+Si Claude ang pipili ng ilaw, kulay, camera, captions, unang segundo at thumbnail ayon sa kuwento. Full HD ang guhit. Puwede mo ring sabihin: “Katatakutan ang design” o “Parang sine, tunay na tao.”|Claude chooses the light, colours, camera, captions, first second and thumbnail to fit the story. Scenes are drawn in Full HD. You can also say: “Use the horror design” or “Like a film, real people.”
+Linaw ng guhit|Sharpness of the drawing
+Mabilis (720p)|Fast (720p)
+Malinaw (Full HD)|Sharp (Full HD)
+Eksaktong salita sa thumbnail (blangko: AI ang pipili)|Exact words on the thumbnail (empty: the AI chooses)
+Maliit na tatak, hal. MISTERYO (puwedeng blangko)|Small label, e.g. MYSTERY (may stay empty)`);

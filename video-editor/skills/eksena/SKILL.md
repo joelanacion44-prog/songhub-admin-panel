@@ -54,7 +54,7 @@ Leave `where` out: the order goes straight to the Nodes and the bot office. It s
 3. **Middle.** Each scene changes something. Cut a scene that only repeats the last one.
 4. **End.** Resolve or turn the first line around, so that it makes sense to watch again.
 5. **Pictures.** Give each scene a `place`, the `person`, what they are `doing`, and in `show` the emoji of the things in that line. A wrong object is worse than none.
-6. **Design.** Take the closest recipe of `references/design.md` with its `style`, `music` and `design`, and change two or three values for this story. If the tool has no `design`, the connector is an older copy: use only `style` and `music`, and tell the user to turn Eksena off and on again under Connectors.
+6. **Design.** Take the closest recipe of `references/design.md` with its `style`, `music` and `design`, and change two or three values for this story. Then go through its quality list. For real people or "parang sine", see `pictures` there. If the tool has no `design`, the connector is an older copy: use only `style` and `music`, and tell the user to turn Eksena off and on again under Connectors.
 7. **Voice.** For a Tagalog story use `tagalog_man` or `tagalog_woman`, or `characters` when people talk to each other. If the tool answers that the voice key is missing, use `none` (captions) and say so. The English voices are only for English lines.
 
 Example of one scene:

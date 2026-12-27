@@ -80,14 +80,23 @@ export const makeToon = async (plan, shape, seconds, onFrame, stopped, quiet = f
 // Works over every finished frame of the films that begin from now on; null: nothing. See thrill.js.
 let lens = null;
 export const setLens = (next) => { lens = next; };
+// Full HD for the films that begin from now on. A device that needs too long for a picture goes back to the smaller size by itself.
+let clear = false;
+export const setClear = (on) => { clear = on; };
+const LONGEST_FRAME = 150; // milliseconds
+class Slow extends Error {}
 // Any drawing as a video. draw(ctx, width, height, time) paints one frame.
-export async function filmOf(draw, shape, seconds, onFrame, stopped, sound = null) {
+export async function filmOf(...args) {
+  if (clear) try { return await filmAt(1.5, ...args); } catch (error) { if (!(error instanceof Slow)) throw error; clear = false; }
+  return filmAt(1, ...args);
+}
+async function filmAt(scale, draw, shape, seconds, onFrame, stopped, sound = null) {
   if (!('VideoEncoder' in window)) throw new Error('Hindi kaya ng browser na ito ang animation. Gamitin ang bagong Brave, Chrome o Edge.');
   const over = lens;
   const mb = await import('./vendor/mediabunny.js');
-  const [width, height] = SIZES[shape];
-  const bitrate = 4e6;
-  if (!await mb.canEncodeVideo('avc', { width, height, bitrate })) throw new Error('Hindi kaya ng device na ito ang gumawa ng MP4.');
+  const [width, height] = SIZES[shape].map((n) => Math.round((n * scale) / 2) * 2);
+  const bitrate = scale > 1 ? 12e6 : 4e6;
+  if (!await mb.canEncodeVideo('avc', { width, height, bitrate })) throw scale > 1 ? new Slow() : new Error('Hindi kaya ng device na ito ang gumawa ng MP4.');
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
   const ctx = canvas.getContext('2d');
   const target = new mb.BufferTarget();
@@ -104,7 +113,10 @@ export async function filmOf(draw, shape, seconds, onFrame, stopped, sound = nul
   try {
     if (voice) { await voice.add(sound); voice.close(); }
     const frames = Math.round(seconds * FPS);
+    let began = 0;
     for (let i = 0; i < frames; i++) {
+      if (i === 3) began = performance.now(); // the first ones load things
+      if (scale > 1 && i === 15 && (performance.now() - began) / 12 > LONGEST_FRAME) throw new Slow();
       if (stopped()) { await output.cancel(); return null; }
       await draw(ctx, width, height, i / FPS);
       over?.(ctx, width, height, i / FPS);

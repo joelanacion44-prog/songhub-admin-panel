@@ -92,13 +92,13 @@ export async function faceOf(draw, style, cast = '', actor = '') {
 }
 // A whole thumbnail for a video, for the nodes, the editor and the bots. how: 'design' or 'picture'. scenes: of a drawn video, else empty.
 // askAi(values) -> the answer of the server, or throws an error with status; onSay tells what is going on. Returns { blob, note }.
-export async function makeCover({ topic = '', said = '', wish = '', how = 'design', frame: shot = null, people = false, setting = {}, to = 'tl', size, scenes = [], spare = '', askAi, onSay = () => {}, signal, password, layout = '', more = false }) {
+export async function makeCover({ topic = '', said = '', wish = '', how = 'design', frame: shot = null, people = false, setting = {}, to = 'tl', size, scenes = [], spare = '', askAi, onSay = () => {}, signal, password, layout = '', more = false, exact = '', tag = '' }) { // exact: the words as they are, with the things that were chosen and no others; the AI is not asked
   const about = [topic && `Paksa: ${topic}`, said].filter(Boolean).join('\n').slice(0, 5500) || wish;
   const shape = shapeOfSize(...size);
   const notes = [];
   let idea;
-  onSay('Iniisip ng AI ang thumbnail');
-  try {
+  if (exact) { await loadArt().catch(() => {}); const lead = scenes.find((s) => s.draw); const felt = scenes.map((s) => s.draw?.act); if (layout === 'split' && setting.show) setting = { ...setting, show: setting.show.slice(0, 1) }; /* one thing beside the person, a second would hide behind the words */ idea = { text: exact, badge: tag, hooks: [], draw: { ...lead?.draw, show: setting.show?.length ? [] : (lead?.draw?.show || []).slice(0, 2), act: felt.includes('sad') ? 'sad' : 'surprised' }, picture: '' }; } else onSay('Iniisip ng AI ang thumbnail');
+  if (!idea) try {
     idea = await askAi({ kind: 'cover', to, about, wish });
     if (!idea.text) throw Object.assign(new Error('Walang salita'), { status: 502 });
   } catch (error) {
