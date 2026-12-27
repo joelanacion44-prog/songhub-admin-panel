@@ -77,3 +77,5 @@
   .hall-pc { left:8px; right:8px; top:auto; bottom:calc(134px + env(safe-area-inset-bottom)); width:auto; max-height:40%; } .hall:has(.hall-pc:not([hidden])) .hall-line { display:none; }
 }
 .menued :is(.hall-need,.hall-count,.hall-line) { visibility:hidden; } .hack .hall-stage > .hall-side { background:#050b0afc; }
+/* behind the nodes: nothing blinks, the video needs the machine */
+.embedded *,.embedded *::before,.embedded *::after { animation-iteration-count:1 !important; } .embedded .hall-tags * { transition:none !important; }

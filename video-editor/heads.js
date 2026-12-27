@@ -558,7 +558,7 @@ export function createHeads(scene, levels, seats, still, say) {
   }
   function again() {
     if (resting || timer || !onScreen) return;
-    timer = setTimeout(() => requestAnimationFrame(tick), root.classList.contains('busy') ? 100 : 22); // a video that is being made comes first
+    timer = setTimeout(() => requestAnimationFrame(tick), document.body.classList.contains('embedded') ? 180 : root.classList.contains('busy') ? 100 : 22); // a video that is being made comes first
   }
   let first = true;
   new IntersectionObserver(([e]) => {

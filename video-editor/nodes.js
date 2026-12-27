@@ -2360,11 +2360,19 @@ function openCloud() {
 }
 $('cloudDialog').addEventListener('cancel', (e) => { if (stop) e.preventDefault(); });
 $('cloudSend').addEventListener('click', sendCloud);
+// Whether every finished film on the board has gone to an app already, so that nothing is lost when the next order takes its place.
+const posted = () => { const films = graph.nodes.filter((n) => results[n.id]?.video); return !films.length || graph.nodes.some((n) => TYPES[n.type].posts && results[n.id]?.url); };
+// An order of Claude: the nodes work, and the office of the bots shows it. Afterwards the next one.
+async function runOrder() {
+  const run = start(true); let shown = false;
+  const show = setInterval(() => { if (stop && !shown && !document.querySelector('dialog[open]')) { shown = true; clearInterval(show); $('mini').click(); } }, 400);
+  await run; clearInterval(show); claude?.look(true);
+}
 // The plan of Claude goes on by itself when every video is there.
 async function goOn() {
   if (!goAfter || stop || graph.nodes.some((n) => n.type === 'files' && isReady(graph, n) && !files.get(n.id)?.length)) return;
   const go = goAfter; goAfter = '';
-  if (go === 'here') { await start(true); return; }
+  if (go === 'here') { await runOrder(); return; }
   openCloud(); if ($('cloudDialog').open) await sendCloud();
 }
 async function sendCloud() {
@@ -2732,7 +2740,7 @@ if (tied) status('Ikinabit ko na ang Export sa Live editor, at ang Live editor s
 
 let goAfter = ''; // from Claude: what happens by itself when the video is chosen, 'cloud' or 'here'
 async function usePlan(plan, go = '') {
-  if (Object.values(results).some((r) => r.video) && !confirm('Papalitan ng plano ng AI chat ang mga node at ang mga natapos na video rito. Ituloy?')) return;
+  if (go !== 'now' || !posted()) if (Object.values(results).some((r) => r.video) && !confirm('Papalitan ng plano ng AI chat ang mga node at ang mga natapos na video rito. Ituloy?')) return;
   remember();
   const { scenes, ...next } = plan;
   startOver(next);
@@ -2742,6 +2750,8 @@ async function usePlan(plan, go = '') {
     await saveResults();
     tidy();
   }
+  if (script && go === 'now') { status('Utos ni Claude: sisimulan na ng mga bot.'); runOrder(); return; }
+  if (go === 'again') { status('Nasimulan na dati ang utos na ito. Kung gusto mong gawin ulit, pindutin ang Simulan.'); return; }
   goAfter = !script && graph.nodes.some((n) => n.type === 'files') ? go : '';
   if (goAfter) { status(goAfter === 'cloud' ? 'Piliin ang video mo sa Video ko. Kusa na itong ipapadala sa 24/7, ie-edit at ia-upload kung iyon ang utos mo.' : 'Piliin ang video mo sa Video ko. Kusa nang magsisimula ang pag-edit.'); goTo(graph.nodes.find((n) => n.type === 'files').id); return; }
   status(script ? 'Handa na ang plano mo. Basahin ang script, tapos pindutin ang Simulan.' : 'Handa na ang plano mo. Piliin ang video mo, tapos pindutin ang Simulan.');
@@ -2766,7 +2776,7 @@ async function takePlan() {
     if (!response.ok) throw new Error(body.error);
     const plan = readPlan(body);
     if (!plan) throw new Error('Hindi mabasa ang plano. Humingi ng bagong link sa AI chat.');
-    await usePlan(plan, ['cloud', 'here'].includes(body.go) ? body.go : '');
+    await usePlan(plan, ['cloud', 'here', 'now', 'again'].includes(body.go) ? body.go : '');
   } catch (error) { status(error instanceof TypeError ? 'Hindi maabot ang server. I-check ang internet.' : error.message, true); }
 }
 // From the YouTube page: a video that comes after one that did well.
@@ -2776,6 +2786,7 @@ async function takeIdea() {
   if (!given?.topic || (Object.values(results).some((r) => r.video) && !confirm('Papalitan nito ang mga node at ang mga natapos na video rito. Ituloy?'))) return;
   remember(); const next = mine(EXAMPLES.komiks[1]()); next.nodes.find((n) => n.type === 'idea').values.topic = String(given.topic).slice(0, 900); next.nodes.find((n) => n.type === 'script').values.seconds = '30'; startOver(next); status('Handa na ang kasunod na video. Basahin o baguhin ang ideya, tapos pindutin ang Simulan.');
 }
+let claude = null; // looks for orders of Claude
 addEventListener('hashchange', () => { takeIdea(); takePlan(); takeChat(); autoFromLink(); });
 await takePlan();
 await takeChat();
@@ -2795,4 +2806,8 @@ if (location.hash === '#gawin') {
     render();
     if (given.cloud) { openCloud(); await sendCloud(); } else await start(true);
   } else status('Hindi nakarating ang video. Piliin ulit ito sa node na Video ko.', true);
+}
+if (!sessionStorage.getItem('editor-cloud') && window.parent === window) {
+  const { watchOrders } = await import('./claude-orders.js');
+  claude = watchOrders({ ask: (values) => askBox(values), free: () => !stop && Boolean(sessionStorage.getItem(PASSWORD)) && posted() && !goAfter && !document.querySelector('dialog[open]'), go: async ({ id }) => { location.hash = `plan=${id}`; } });
 }

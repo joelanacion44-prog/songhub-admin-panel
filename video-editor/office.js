@@ -1830,3 +1830,8 @@ postsFromLink();
 await runFromLink();
 // What was planned and not finished goes on by itself in an automatic office. Films that may cost money wait for the owner.
 if (auto.isOn() && !officeRun && !embedded && sessionStorage.getItem(PASSWORD) && !generator.left() && $('screenPlan').hidden && office.plan.some((s) => !s.done && !s.said)) { group.add(ALL, { from: 'manager', text: 'Itutuloy namin ang mga gawaing hindi pa tapos.' }); runOffice(); }
+// What Claude ordered in a chat goes to the Nodes, which show this office while they work.
+if (!embedded) {
+  const { watchOrders } = await import('./claude-orders.js');
+  watchOrders({ ask: (values) => askBox(values), free: () => !busy && !nodesHere && !officeRun && !stopEdit && !handing && Boolean(sessionStorage.getItem(PASSWORD)) && !document.querySelector('dialog[open]') && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName), go: async ({ id, title }) => { status(`Utos ni Claude: ${title}. Sinisimulan na ng mga bot.`); await pause(1200); location.href = `nodes.html#plan=${id}`; } });
+}

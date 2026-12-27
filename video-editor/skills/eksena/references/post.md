@@ -1,13 +1,8 @@
----
-name: eksena-post
-description: Posts finished videos that the user handed to Claude in Eksena, on YouTube, Facebook, Instagram or TikTok, with the Eksena connector and a social media connector such as Windsor.ai. Use it when the user says "i-post mo na ang video ko", "ilabas mo na", "post my finished video", asks which videos are waiting to be posted, or asks whether a video was posted.
----
-
-# Eksena: post finished videos
+# Post finished videos
 
 This publishes on the user's real accounts, so the order of the steps matters.
 
-A new video that has to be made and uploaded needs none of this: `make_and_upload_video` (skill eksena-video) uploads by itself to the accounts that are connected in Eksena. The steps below are for videos that already exist and wait for Claude, or for apps that Eksena cannot reach, such as TikTok.
+A new video that has to be made and uploaded needs none of this: `make_and_upload_video` uploads by itself to the accounts that are connected in Eksena. The steps below are for videos that already exist and wait for Claude, or for apps that Eksena cannot reach, such as TikTok.
 
 You need two connectors: **Eksena** (`list_auto_edit_videos`, `take_videos_to_post`, `report_video_post`) and one that can post, such as **Windsor.ai for Social Media**. If one is missing, say which one and stop. The user connects Eksena under **Setup** on their site.
 

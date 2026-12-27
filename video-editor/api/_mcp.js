@@ -1,5 +1,5 @@
 // The connector for Claude, ChatGPT and Gemini (Model Context Protocol, streamable HTTP without sessions). It shares the box function, because Vercel's free plan allows 12.
-// The chat app writes the plan of a video; the user opens the link and the node page makes it on their own device, or the cloud (24/7) makes, edits and posts it alone. It also hands Claude the videos that the owner wants posted. Nothing is paid here.
+// The chat app writes the plan of a video; the node page and the office of the bots make, edit and post it on the user's own device: by themselves when one of them is open, otherwise through the link. The cloud (24/7) does it only when asked. It also hands Claude the videos that the owner wants posted. Nothing is paid here.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chain, planAll, readPlan, signOf, TYPES } from '../graph.js';
 import { LAYOUT_NAMES, PLACE_NAMES, THING_NAMES } from '../toon.js';
@@ -40,8 +40,8 @@ const TOOLS = [
   {
     name: 'make_and_upload_video',
     title: 'Gumawa, i-edit at i-upload ang video',
-    description: 'Makes a whole video alone in the cloud from scenes that you write: the nodes draw it with voice, captions, effects, music, thumbnail, title, description and tags, the Live editor edits it again, the Manager checks it, and it is uploaded to the connected accounts of the user. The phone may be off. It takes about 20 to 90 minutes, so say that it is in the queue, not that it is finished. '
-      + 'Set post_to only when the user asked to post or upload; without it the finished video waits on the 24/7 page. Call it once for each video. See how it goes with list_auto_edit_videos.',
+    description: 'Makes a whole video from scenes that you write, in the Nodes and the bot office of the user: the nodes draw it with voice, captions, effects, music, thumbnail, title, description and tags, the Live editor edits it again, the Manager checks it, and it is uploaded to the connected accounts of the user. It starts by itself when the page Mga bot or Nodes is open on a device of the user, or when they open the link that is returned; give them that link. The page has to stay open until the video is posted. '
+      + 'Set post_to only when the user asked to post or upload; without it the finished video waits in the Nodes. Call it once for each video.',
     inputSchema: object({
       title: string('Topic of the video in a few words', 200),
       scenes: scenesOf,
@@ -54,6 +54,7 @@ const TOOLS = [
       ending: choice(['follow', 'subscribe', 'like', 'comment', 'share', 'none'], 'What the viewer is asked at the end. Default follow.'),
       post_to: { type: 'array', maxItems: 3, items: choice(APPS), description: 'Where it is uploaded by itself. Only what the user asked for.' },
       privacy,
+      where: choice(['office', 'cloud'], 'office: in the Nodes and the bot office on the device of the user (default). cloud: in the unattended 24/7 editor, only when the user asks for 24/7 or says that the device will be off; see how it goes with list_auto_edit_videos.'),
     }, ['title', 'scenes']),
     openWorldHint: true,
   },
@@ -93,7 +94,7 @@ const TOOLS = [
       style: choice(options('live', 'style').filter((id) => id !== 'copy'), 'Style of the nine bots, only with do_everything.'),
       post_to: { type: 'array', maxItems: 3, items: choice(['youtube', 'facebook', 'instagram']), description: 'Post the finished video by itself to the connected accounts of the user, only with do_everything and only when the user asked for it.' },
       privacy,
-      where: choice(['cloud', 'device'], 'cloud: the chosen video is sent to the 24/7 editor, which edits and posts it while the phone is off (default; at most 300 MB). device: it is edited on the open page.'),
+      where: choice(['cloud', 'device'], 'device: the nodes and the bots edit and post it on the open page (default). cloud: it is sent to the 24/7 editor, only when the user asks for 24/7 or says that the device will be off (at most 300 MB).'),
     }),
   },
   {
@@ -226,7 +227,7 @@ export function mismatch(schema, value, at = 'arguments') {
 
 const text = (value, isError = false) => ({ content: [{ type: 'text', text: value }], isError });
 
-// box: { savePlan(id, plan), videos(), posts(), report(id, { url, problem }), make(title, job, { apps, speaks }) }
+// box: { savePlan(id, plan), videos(), posts(), report(id, { url, problem }), make(title, job, { apps, speaks }), order(id, title, apps) }
 async function call(name, given, origin, box) {
   const tool = TOOLS.find((t) => t.name === name);
   const why = mismatch(tool.inputSchema, given);
@@ -243,6 +244,13 @@ async function call(name, given, origin, box) {
   if (given.scenes && (!given.title.trim() || given.scenes.some((s) => !s.say.trim()))) return text('title and every say need words', true);
   const foreign = given.scenes && given.voice?.startsWith('english_') ? given.scenes.findIndex((s) => TAGALOG.test(s.say)) : -1;
   if (foreign >= 0) return text(`Scene ${foreign + 1} is in Tagalog, but the AI voices speak only English. Call the tool again with voice "none", or "own" if the user wants to record the lines, and tell the user why.`, true);
+  if (name === 'make_and_upload_video' && given.where !== 'cloud') {
+    const id = randomBytes(9).toString('hex'); const title = given.title.trim();
+    const { problem, where } = await box.order(id, title, [...new Set(given.post_to || [])]);
+    if (problem) return text(problem, true);
+    await box.savePlan(id, { ...planOf(name, given), go: 'now' });
+    return text(`Naibigay na sa mga bot. Kusa itong magsisimula kapag bukas ang Mga bot o Nodes sa device mo (hanggang 3 minuto), o buksan ang link: ${origin}/nodes.html#plan=${id}\nGagawin ito ng Nodes, ie-edit ng Live editor at titingnan ng Manager${where.length ? `, tapos kusang ipo-post sa ${where.join(', ')}` : ''}. Iwanang bukas ang page hanggang matapos.`);
+  }
   if (name === 'make_and_upload_video') {
     const plan = planOf(name, given);
     const { problem, where } = await box.make(given.title.trim(), cloudJob(plan), { apps: [...new Set(given.post_to || [])], speaks: ['tagalog_woman', 'tagalog_man', 'characters'].includes(given.voice) });
@@ -250,7 +258,7 @@ async function call(name, given, origin, box) {
     return text(`Nasa pila na ng 24/7. Kusa itong gagawin, ie-edit sa Live editor at titingnan ng Manager${where.length ? `, tapos ia-upload sa ${where.join(', ')}` : ''}. Puwedeng patayin ang phone. Karaniwang 20 hanggang 90 minuto. Makikita ang lagay sa ${origin}/box.html${where.length ? '' : ', at doon din mapapanood ang tapos na video'}.`);
   }
   const id = randomBytes(9).toString('hex');
-  const go = name !== 'edit_my_video' ? '' : given.where === 'device' ? 'here' : 'cloud';
+  const go = name !== 'edit_my_video' ? '' : given.where === 'cloud' ? 'cloud' : 'here';
   await box.savePlan(id, { ...planOf(name, given), ...(go && { go }) });
   const next = go ? `Piliin ang video sa node na Video ko. Pagkatapos, kusa na itong ${go === 'cloud' ? 'ipapadala sa 24/7 at ie-edit; hintaying maipadala bago isara ang page' : 'ie-edit; iwanang bukas ang page hanggang matapos'}.` : 'Pindutin ang Simulan at iwanang bukas ang page hanggang matapos.';
   return text(`Handa na ang plano. Buksan ang link: ${origin}/nodes.html#plan=${id}\n${next} Kailangan ang password ng editor. Gumagana ang link sa loob ng 7 araw.`);
@@ -272,7 +280,7 @@ export async function mcp(request, box) {
         protocolVersion: VERSIONS.includes(params?.protocolVersion) ? params.protocolVersion : VERSIONS[0],
         capabilities: { tools: {} },
         serverInfo: { name: 'video-editor', title: 'Eksena', version: '1.0.0' },
-        instructions: 'Makes and edits short videos for the user in their own video site, Eksena. Write scripts in natural Tagalog unless the user asks for another language. make_and_upload_video makes, edits and uploads a video alone in the cloud; the other tools return a link that the user opens. In both cases the video is made later, so never say that it is finished.',
+        instructions: 'Makes and edits short videos for the user in their own video site, Eksena. Write scripts in natural Tagalog unless the user asks for another language. make_and_upload_video hands a video to the bots of the site, which make, edit and upload it in the Nodes and the bot office. The tools return a link. The video is made later, so never say that it is finished.',
       },
     });
   }

@@ -1,9 +1,4 @@
----
-name: eksena-viral
-description: Writes and checks the words that make people stop at a short video - first line (hook), title, thumbnail words, description, tags and first comment - for YouTube Shorts, TikTok, Reels and Facebook. Use it whenever the user asks for a hook, title, thumbnail text, SEO, tags, hashtags or caption of a video, asks why a video gets few views, or says things like "palakasin mo ang simula", "bakit mababa ang views" or "ano magandang title". Needs no connector.
----
-
-# Eksena: hook, title, thumbnail and SEO
+# Hook, title, thumbnail and SEO
 
 A viewer decides in about one second. These words have one job: make a true promise that is hard to scroll past. A promise that the video does not keep makes people leave early, so never write one.
 

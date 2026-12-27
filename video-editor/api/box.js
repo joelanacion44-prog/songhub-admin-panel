@@ -8,6 +8,7 @@ import { LOOKS } from '../plan.js';
 import { SHORT_LENGTHS } from '../shorts.js';
 import { again, drop, give, given, report, rewrite, rules, take } from './_claude.js';
 import { linkInfo } from './_link.js';
+import { addOrder, orders, takeOrder } from './_orders.js';
 import { connectorKey, mcp } from './_mcp.js';
 import { oauth, oauthPart } from './_oauth.js';
 import { autoProblem, isDueNow, loadAutos, MOST as MOST_AUTOS, nextOfAuto, readAuto, saveAutos, shown } from './_auto.js';
@@ -268,8 +269,11 @@ const actions = {
     if (!PLAN.test(id)) return fail(400, 'Hindi tama ang link ng plano.');
     const found = await get(`plan/${id}.json`, { access: 'private' });
     if (!found?.stream) return fail(404, 'Wala na ang planong ito. Humingi ng bagong link sa AI chat.');
-    return Response.json(await new Response(found.stream).json());
+    const plan = await new Response(found.stream).json();
+    if (plan.go === 'now' && !await takeOrder(id)) plan.go = 'again'; // made by itself only once
+    return Response.json(plan, PRIVATE);
   },
+  orders: async () => Response.json({ orders: await orders() }, PRIVATE),
 
   async remove({ id }) {
     if (!ID.test(id)) return fail(400, 'Hindi tama ang video.');
@@ -518,6 +522,14 @@ Object.assign(actions, blockActions, studioActions, bantayActions(strongerVideo)
   async replyClear() { await clearReplies(); return Response.json(await replies(), PRIVATE); },
 });
 
+// The accounts where a video of Claude would go, in words, or why it cannot go there.
+async function postable(apps) {
+  const [own, { paused }] = apps.length ? [await accounts(), await given()] : [{}, {}];
+  if (paused) return { problem: 'Itinigil ng may-ari ang pag-post ni Claude sa 24/7 page. Hindi ko sinimulan ang video.' };
+  const lost = apps.filter((app) => !own[app]);
+  if (lost.length) return { problem: `Hindi pa nakakonekta sa Settings ng site: ${lost.map((app) => TYPES[app].name).join(', ')}. Hindi ko sinimulan ang video. Ikonekta muna, o gawin ito nang walang post_to.` };
+  return { where: apps.map((app) => `${TYPES[app].name}${own[app].name ? ` (${own[app].name})` : ''}`) };
+}
 const forChat = {
   savePlan: (id, plan) => put(`plan/${id}.json`, JSON.stringify(plan), { access: 'private', contentType: 'application/json', ttlDays: DAYS }),
   videos: async () => (await (await actions.list()).json()).jobs,
@@ -526,17 +538,21 @@ const forChat = {
     return { held, posts: await Promise.all(mine.map(async ({ id, app, title, text, privacy, channel, tags, place }) => ({ id, app, ...(channel && { only_to_channel: channel }), title, caption: text, ...(tags && { tags }), privacy, video_url: await sign('get', pathOf(place)) }))) };
   },
   report,
+  // A video that Claude wrote, for the Nodes and the office on the device of the owner.
+  async order(id, title, apps) {
+    const { problem, where } = await postable(apps); if (problem) return { problem };
+    const why = await addOrder(id, title);
+    if (why) return { problem: why === 'same' ? 'Naibigay na sa mga bot ang video na ito at hindi pa nasisimulan. Kung ibang video ito, palitan ang title.' : 'May 10 utos pang naghihintay sa mga bot. Buksan muna ang Mga bot para masimulan ang mga iyon.' };
+    later(event('job', `Nagpagawa si Claude ng video sa mga bot: ${title.slice(0, 80)}`));
+    return { where };
+  },
   // A video that Claude wrote: made, edited and posted by the cloud. Nothing starts when it could not be posted.
   async make(title, { graph, results }, { apps, speaks }) {
     if (speaks && !await canSpeak()) return { problem: 'Wala pa sa site ang libreng Google key para sa boses na Tagalog. Gamitin ang voice na none, o sabihin sa may-ari na i-save ang isang automation na may boses sa Nodes.' };
     const line = (await jobs()).filter(waiting);
     if (line.length >= MAX_WAITING) return { problem: 'Puno pa ang pila ng 24/7. Subukan ulit kapag may natapos.' };
     if (line.some((j) => j.in.name === `${slug(title)}${GRAPH}`)) return { problem: 'Nasa pila na ang video na ito. Tingnan sa list_auto_edit_videos. Kung ibang video ito, palitan ang title.' };
-    const [own, { paused }] = apps.length ? [await accounts(), await given()] : [{}, {}];
-    if (paused) return { problem: 'Itinigil ng may-ari ang pag-post ni Claude sa 24/7 page. Hindi ko sinimulan ang video.' };
-    const lost = apps.filter((app) => !own[app]);
-    if (lost.length) return { problem: `Hindi pa nakakonekta sa Settings ng site: ${lost.map((app) => TYPES[app].name).join(', ')}. Hindi ko sinimulan ang video. Ikonekta muna, o gawin ito nang walang post_to.` };
-    const where = apps.map((app) => `${TYPES[app].name}${own[app].name ? ` (${own[app].name})` : ''}`);
+    const { problem, where } = await postable(apps); if (problem) return { problem };
     await queue(title, graph, results);
     later(event('job', `Nagpagawa si Claude ng video: ${title.slice(0, 80)}${where.length ? `. Ia-upload sa ${where.join(', ')}` : ''}`));
     return { where };

@@ -7888,4 +7888,15 @@ Gumawa, mag-edit at mag-upload|Make, edit and upload
 Si Claude ang susulat. Ang Nodes at Live editor sa 24/7 ang gagawa, mag-e-edit at mag-a-upload, kahit patay ang phone. Kailangan ang connector sa itaas.|Claude writes it. The Nodes and the Live editor in 24/7 make, edit and upload it, even with the phone off. Needs the connector above.
 Subukan: “Gawa ka ng 60 segundong kuwento tungkol sa lumang radyo, tapos i-upload mo sa YouTube.”|Try: “Make a 60 second story about an old radio, then upload it to YouTube.”
 Piliin ang video mo sa Video ko. Kusa na itong ipapadala sa 24/7, ie-edit at ia-upload kung iyon ang utos mo.|Choose your video in My video. It is sent to 24/7, edited, and uploaded if you asked for that, all by itself.
-Piliin ang video mo sa Video ko. Kusa nang magsisimula ang pag-edit.|Choose your video in My video. The editing then starts by itself.`);
+Piliin ang video mo sa Video ko. Kusa nang magsisimula ang pag-edit.|Choose your video in My video. The editing then starts by itself.
+Skill para kay Claude|Skill for Claude
+Isang file lang ito. Kapag naka-install, alam na ni Claude kung paano utusan ang mga bot, Nodes at Live editor mo.|This is one file. Once installed, Claude knows how to give orders to your bots, Nodes and Live editor.
+Gumawa, mag-edit at mag-post|Make, edit and post
+Si Claude ang susulat. Ang Nodes, Live editor at mga bot ang gagawa, mag-e-edit at kusang magpo-post. Kasama na ang hook, title, thumbnail at tags. Kailangan ang connector sa itaas.|Claude writes it. The Nodes, Live editor and bots make, edit and post it by themselves. Hooks, titles, thumbnails and tags are included. Needs the connector above.
+Subukan: “Gawa ka ng 60 segundong kuwento tungkol sa lumang radyo, tapos i-post mo sa YouTube.”|Try: “Make a 60 second story about an old radio, then post it on YouTube.”
+Kapag bukas ang Mga bot o Nodes, kusa itong magsisimula. Kung sarado, buksan ang link na ibibigay ni Claude.|When Bots or Nodes is open, it starts by itself. If they are closed, open the link that Claude gives you.
+I-on ang skill sa listahan. Kung may luma kang eksena-video, eksena-viral o eksena-post, burahin ang mga iyon.|Turn the skill on in the list. If you have the old eksena-video, eksena-viral or eksena-post, delete them.
+Kasama ito sa libreng Claude. Walang password o key sa loob ng file.|This is included in free Claude. There is no password or key inside the file.
+Utos ni Claude: sisimulan na ng mga bot.|Order from Claude: the bots are starting.
+Utos ni Claude: {0}. Sinisimulan na ng mga bot.|Order from Claude: {0}. The bots are starting.
+Nasimulan na dati ang utos na ito. Kung gusto mong gawin ulit, pindutin ang Simulan.|This order was started before. To make it again, press Start.`);

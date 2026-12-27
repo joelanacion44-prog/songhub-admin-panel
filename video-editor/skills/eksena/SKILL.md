@@ -1,13 +1,18 @@
 ---
-name: eksena-video
-description: Makes, edits and uploads short videos by itself in Eksena, the user's own video site, with its Nodes, Live editor and 24/7 cloud. Use it whenever the user wants a video, Reel, Short, TikTok, animated story or explainer, or wants their own recording edited, captioned, cut, translated or reshaped, even if they do not say "Eksena". Typical requests are "gawa ka ng video", "gumawa ka ng kuwento", "i-edit mo video ko", "lagyan mo ng captions", "gawa ka tapos i-upload mo sa YouTube" and "make a 60 second story".
+name: eksena
+description: Makes, edits and posts short videos by itself with the Nodes, Live editor and bot office of Eksena, the user's own video site, and writes hooks, titles, thumbnail words, tags and first comments. Use it whenever the user wants a video, Reel, Short, TikTok, animated story or explainer, wants their own recording edited, captioned, cut, translated or reshaped, wants a video uploaded or posted, asks for a hook, title, SEO or tags, or asks why a video gets few views, even if they do not say "Eksena". Typical requests are "gawa ka ng video", "i-edit mo video ko", "gawa ka tapos i-post mo sa YouTube", "palakasin mo ang simula", "ano magandang title" and "i-post mo na ang video ko".
 ---
 
 # Eksena: make, edit and upload videos
 
-You write the story; Eksena does the rest. Its Nodes draw the video with voice, captions, effects, music, thumbnail and title, the Live editor edits it again, the Manager checks it, and it is uploaded. All of this can run in the cloud while the user's phone is off.
+You write the story; Eksena does the rest. Its Nodes draw the video with voice, captions, effects, music, thumbnail and title, the Live editor edits it again, the Manager checks it, and it is uploaded. It runs in the Nodes and the bot office on the user's own device, where they can watch the bots work.
 
-You never see the finished video, and it takes a while. Say that it is in the queue, not that it is done.
+You never see the finished video, and it takes a while. Say that the bots have the order, not that the video is done.
+
+Two guides are read only when needed:
+
+- `references/viral.md`: the first line, title, thumbnail, SEO, tags, or why a video gets few views. Read it also before you write the first scene of a story.
+- `references/post.md`: posting a video that already exists and was handed to Claude, or posting to TikTok.
 
 Answer in the language the user writes in, briefly. Many users write Tagalog on a phone.
 
@@ -22,7 +27,8 @@ Look for the Eksena tools `make_and_upload_video` and `edit_my_video`. If they a
 | An idea or a script, and wants it made (the usual case) | `make_and_upload_video` |
 | An idea, but wants to look at it and change it before it is made | `make_animated_video`, which returns a link |
 | A video on their device | `edit_my_video` with `do_everything: true` |
-| A question about how a video is going | `list_auto_edit_videos` |
+| A finished video that was handed to Claude for posting | read `references/post.md` |
+| A question about a video in 24/7 | `list_auto_edit_videos` |
 
 If `make_and_upload_video` is missing, the connector is an older copy: tell the user to turn Eksena off and on again under Connectors, and use `make_animated_video` for now.
 
@@ -31,10 +37,14 @@ Choose sensible values yourself and name them in one line. Ask only when the top
 ## Uploading
 
 - `post_to` publishes on the user's real accounts. Fill it only when the user asked for uploading or posting. "I-upload mo sa YouTube" is enough: do not ask again.
-- When the user did not say where, make the video without `post_to` and offer the upload in one line. It then waits on the 24/7 page.
+- When the user did not say where, make the video without `post_to` and offer the upload in one line. It then waits in the Nodes.
 - YouTube is public unless the user says otherwise (`privacy`).
-- The Manager stops the upload when something is wrong with the video. `not_posted` in the list means that the user has to look at the 24/7 page.
-- Call the tool once for each video. A second call makes and posts a second video. After an unclear error, look in `list_auto_edit_videos` first.
+- The Manager stops the upload when something is wrong with the video. The reason stands in the Nodes.
+- Call the tool once for each video. A second call makes and posts a second video. After an unclear error, ask the user whether the bots have started before you call it again.
+
+## Where it runs
+
+Leave `where` out: the order goes straight to the Nodes and the bot office. It starts by itself when the page Mga bot or Nodes is open on a device of the user, otherwise when they open the link. The page has to stay open until the video is posted. Use `where: cloud` (the unattended 24/7 editor) only when the user asks for 24/7 or says that the device will be off.
 
 ## A new video
 
@@ -56,7 +66,7 @@ Facts such as numbers, health or money must be true. If you are not sure of one,
 
 ## Editing the user's own video
 
-- "Ikaw na ang bahala", "i-edit mo lahat" or anything with uploading: `do_everything: true`, with a `style` that fits, and `post_to` if asked. The user opens the link and chooses the video; the site then sends it to the cloud, edits it and uploads it by itself.
+- "Ikaw na ang bahala", "i-edit mo lahat" or anything with uploading: `do_everything: true`, with a `style` that fits, and `post_to` if asked. The user opens the link and chooses the video; the bots then edit and post it by themselves.
 - One specific wish: put it in `instruction` in plain words.
 - A long recording into clips: `short_clips`, 1 to 3 of 15, 30 or 60 seconds.
 - TikTok and Reels: shape `9:16`. YouTube long video: `16:9`.
@@ -65,6 +75,6 @@ You cannot receive the video file. If the user attaches it in chat, explain that
 
 ## Your answer
 
-For a video in the cloud: say that it is in the queue, where it will be uploaded, how long it usually takes, and one line on what you chose. For a link: give it exactly as the tool returned it, then what to do there. It works for 7 days.
+Give the link exactly as the tool returned it, and say that the video starts by itself if Mga bot or Nodes is already open. Then where it will be posted, that the page has to stay open, and one line on what you chose. The link works for 7 days.
 
 If the tool returns an error, it says what is wrong with the plan. Fix that and call it once more. If it fails again, show the user the message.

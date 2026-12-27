@@ -31,7 +31,7 @@ export function createTeller() {
       open = true;
       log.work(BOT_OF[type], say && !OLD.test(say) ? say : 'Ginagawa…');
       if (next) tell({ kind: 'now', ...now });
-      if (!heard || !picture?.width || Date.now() - sent < 160) return;
+      if (!heard || !picture?.width || Date.now() - sent < 400) return;
       sent = Date.now();
       const scale = Math.min(1, 360 / picture.width);
       createImageBitmap(picture, { resizeWidth: Math.round(picture.width * scale), resizeHeight: Math.round(picture.height * scale) }).then((small) => { if (now) tell({ kind: 'picture', type, say, part, small }); small.close(); }, () => {});
