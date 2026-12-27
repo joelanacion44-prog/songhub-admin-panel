@@ -1,5 +1,6 @@
 // "Copy style": reads another video shot by shot and edits yours the same way. It takes the rhythm, the camera, the joins, the colour and the look
 // of the words; the pictures and the sound of that video are not used.
+import { freshTrack } from './music.js';
 import { change, lookOf as numbersOf, meanLook } from './mimic.js';
 import { readableStyle, soundOf } from './plan.js';
 import { MOST_STYLES } from './style-merge.js';
@@ -375,7 +376,7 @@ export async function copyOnto(ed, given, parts, { render, tell = () => {}, sign
   if (parts.has('sounds') && given.custom?.hit) { const n = hitCuts(ed, given.custom); did.push(n ? `${n} sound effect` : 'walang sound effect'); }
   const level = given.custom?.musicLevel;
   if (parts.has('music') && level && ed.music) ed.set({ musicVolume: level });
-  if (parts.has('music') && style.mood && (!ed.music || given.custom?.mood)) { tell('Gumagawa ng musika'); await ed.makeMusic(`${style.mood}-0`); ed.set({ musicVolume: level || (talking ? 14 : 70) }); did.push('musika'); }
+  if (parts.has('music') && style.mood && (!ed.music || given.custom?.mood)) { tell('Gumagawa ng musika'); await ed.makeMusic(freshTrack(style.mood)); ed.set({ musicVolume: level || (talking ? 14 : 70) }); did.push('musika'); }
   return did;
 }
 export function wearWords(ed, given) {

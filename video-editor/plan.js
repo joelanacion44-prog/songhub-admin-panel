@@ -26,11 +26,12 @@ function pointsOf(move, seconds) {
   return [[0, {}], [0.12, { zoom: 1.2 }], [seconds - 0.2, { zoom: 1.24 }], [last, {}]];
 }
 
+const SHIFT = Math.floor(Math.random() * 10);
 // The sound of a kind, another one each time (n), or null when the kind does not exist.
 export function soundOf(kind, n, start, volume, newId) {
   const all = SOUNDS.filter((s) => kindOf(s) === kind);
   if (!all.length) return null;
-  const pick = all[(n * 3) % all.length];
+  const pick = all[(n * 3 + SHIFT + Math.floor(Date.now() / 600000)) % all.length]; // not the same variation in every video
   return { id: newId(), key: pick.id, name: pick.name, start, end: start + 0.05, volume };
 }
 

@@ -9,6 +9,7 @@ import { SHORT_LENGTHS } from '../shorts.js';
 import { again, drop, give, given, report, rewrite, rules, take } from './_claude.js';
 import { linkInfo } from './_link.js';
 import { addOrder, orders, takeOrder } from './_orders.js';
+import { remember, tooClose } from './_original.js';
 import { connectorKey, mcp } from './_mcp.js';
 import { oauth, oauthPart } from './_oauth.js';
 import { autoProblem, isDueNow, loadAutos, MOST as MOST_AUTOS, nextOfAuto, readAuto, saveAutos, shown } from './_auto.js';
@@ -538,6 +539,7 @@ const forChat = {
     return { held, posts: await Promise.all(mine.map(async ({ id, app, title, text, privacy, channel, tags, place }) => ({ id, app, ...(channel && { only_to_channel: channel }), title, caption: text, ...(tags && { tags }), privacy, video_url: await sign('get', pathOf(place)) }))) };
   },
   report,
+  tooClose, remember,
   // A video that Claude wrote, for the Nodes and the office on the device of the owner.
   async order(id, title, apps) {
     const { problem, where } = await postable(apps); if (problem) return { problem };

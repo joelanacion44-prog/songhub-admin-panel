@@ -1,6 +1,7 @@
 // Editing styles that are put on a finished or half-finished video in one go: in the Live editor and as a node. No AI service is asked.
 // "Kuwentista" follows what was measured in short story videos: the camera moves most of the time, comes closer in about half of its moves, goes back in a fifth,
 // reaches its subject on a word, rests for less than half a second and never stands quite still; scenes melt into each other in a moment.
+import { freshTrack } from './music.js';
 import { EDITS } from './edits.js';
 import { hitCuts } from './copystyle.js';
 import { groupWords } from './captions.js';
@@ -112,7 +113,7 @@ export async function applyEdit(ed, id, { parts = new Set(EDIT_PARTS.map(([p]) =
   stopped();
   if (parts.has('music') && style.music !== 'none') {
     // Music of the owner stays; that of an earlier style makes way.
-    if (!ed.music || ed.music.name === ed.styleMusic) { tell('Gumagawa ng musika'); await ed.makeMusic(`${style.music}-0`); ed.styleMusic = ed.music.name; }
+    if (!ed.music || ed.music.name === ed.styleMusic) { tell('Gumagawa ng musika'); await ed.makeMusic(freshTrack(style.music)); ed.styleMusic = ed.music.name; }
     ed.set({ musicVolume: talking ? style.level : 60 });
     did.push('musika');
   }

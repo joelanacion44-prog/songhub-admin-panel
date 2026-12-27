@@ -3,6 +3,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chain, planAll, readPlan, signOf, TYPES } from '../graph.js';
 import { LAYOUT_NAMES, PLACE_NAMES, THING_NAMES } from '../toon.js';
+import { sameInside } from '../original.js';
 import { originOf, validToken } from './_oauth.js';
 import { denied } from './_shared.js';
 import { DRAMAS } from '../content.js';
@@ -97,7 +98,7 @@ const TOOLS = [
     name: 'make_and_upload_video',
     title: 'Gumawa, i-edit at i-upload ang video',
     description: 'Makes a whole video from scenes that you write, in the Nodes and the bot office of the user: the nodes draw it with voice, captions, effects, music, thumbnail, title, description and tags, the Live editor edits it again, the Manager checks it, and it is uploaded to the connected accounts of the user. It starts by itself when the page Mga bot or Nodes is open on a device of the user, or when they open the link that is returned; give them that link. The page has to stay open until the video is posted. '
-      + 'Set post_to only when the user asked to post or upload; without it the finished video waits in the Nodes. Call it once for each video.',
+      + 'Set post_to only when the user asked to post or upload; without it the finished video waits in the Nodes. Call it once for each video. A video that repeats itself, uses worn-out lines or is too close to an earlier one is refused with the reasons: write it anew, do not only swap words.',
     inputSchema: object({
       title: string('Topic of the video in a few words', 200),
       scenes: richScenes,
@@ -117,6 +118,8 @@ const TOOLS = [
       ending: choice(['follow', 'subscribe', 'like', 'comment', 'share', 'none'], 'What the viewer is asked at the end. Default follow.'),
       post_to: { type: 'array', maxItems: 3, items: choice(APPS), description: 'Where it is uploaded by itself. Only what the user asked for.' },
       privacy,
+      my_words: flag('The user wrote the lines of say themselves and wants them unchanged. Then the wording is not judged.'),
+      again: flag('The same video once more, only when the user asks for that, for example because the first one failed or was deleted.'),
       where: choice(['office', 'cloud'], 'office: in the Nodes and the bot office on the device of the user (default). cloud: in the unattended 24/7 editor, only when the user asks for 24/7 or says that the device will be off; see how it goes with list_auto_edit_videos.'),
     }, ['title', 'scenes']),
     openWorldHint: true,
@@ -139,7 +142,7 @@ const TOOLS = [
   {
     name: 'edit_my_video',
     title: 'Ihanda ang edit ng video ng user',
-    description: 'Prepares the editing steps for a video that is on the user\'s device, and returns a link. The user opens the link and chooses the video there; the rest goes by itself. You cannot see or receive the video. '
+    description: 'Prepares the editing steps for a video that is on the user\'s device, and returns a link. The user opens the link and chooses the video there; the rest goes by itself. You cannot see or receive the video. Only for recordings of the user, or that they may use: never to repost a video of somebody else. '
       + 'Several shapes or languages make one finished video for each combination. Give the link to the user exactly as returned.',
     inputSchema: object({
       cut_silence: flag('Remove pauses without speech. Default true.'),
@@ -349,19 +352,24 @@ async function call(name, given, origin, box) {
   }
   const foreign = given.scenes && given.voice?.startsWith('english_') ? given.scenes.findIndex((s) => TAGALOG.test(s.say)) : -1;
   if (foreign >= 0) return text(`Scene ${foreign + 1} is in Tagalog, but the AI voices speak only English. Call the tool again with voice "none", or "own" if the user wants to record the lines, and tell the user why.`, true);
+  if (name === 'make_and_upload_video') {
+    const why = [...sameInside(given, { said: given.my_words === true }), ...(given.again ? [] : await box.tooClose(given))];
+    if (why.length) return text(`Not started, because it would look mass produced: ${why.slice(0, 8).join('; ')}. Rewrite these parts with something that only this story has, and call again.`, true);
+  }
   if (name === 'make_and_upload_video' && given.where === 'cloud' && ['ai_photo', 'real_people'].includes(given.pictures)) return text('The keys for ai_photo and real_people are only on the device of the user. Leave where out, or use pictures drawn.', true);
   if (name === 'make_and_upload_video' && given.pictures === 'ai_photo' && given.scenes.some((s) => !s.picture?.trim())) return text('With ai_photo every scene needs picture: the moment as a film still, in English.', true);
   if (name === 'make_and_upload_video' && given.where !== 'cloud') {
     const id = randomBytes(9).toString('hex'); const title = given.title.trim();
     const { problem, where } = await box.order(id, title, [...new Set(given.post_to || [])]);
     if (problem) return text(problem, true);
-    await box.savePlan(id, { ...planOf(name, given), go: 'now' });
+    await box.savePlan(id, { ...planOf(name, given), go: 'now' }); await box.remember(given);
     return text(`Naibigay na sa mga bot. Kusa itong magsisimula kapag bukas ang Mga bot o Nodes sa device mo (hanggang 3 minuto), o buksan ang link: ${origin}/nodes.html#plan=${id}\nGagawin ito ng Nodes, ie-edit ng Live editor at titingnan ng Manager${where.length ? `, tapos kusang ipo-post sa ${where.join(', ')}` : ''}. Iwanang bukas ang page hanggang matapos.`);
   }
   if (name === 'make_and_upload_video') {
     const plan = planOf(name, given);
     const { problem, where } = await box.make(given.title.trim(), cloudJob(plan), { apps: [...new Set(given.post_to || [])], speaks: ['tagalog_woman', 'tagalog_man', 'characters'].includes(given.voice) });
     if (problem) return text(problem, true);
+    await box.remember(given);
     return text(`Nasa pila na ng 24/7. Kusa itong gagawin, ie-edit sa Live editor at titingnan ng Manager${where.length ? `, tapos ia-upload sa ${where.join(', ')}` : ''}. Puwedeng patayin ang phone. Karaniwang 20 hanggang 90 minuto. Makikita ang lagay sa ${origin}/box.html${where.length ? '' : ', at doon din mapapanood ang tapos na video'}.`);
   }
   const id = randomBytes(9).toString('hex');

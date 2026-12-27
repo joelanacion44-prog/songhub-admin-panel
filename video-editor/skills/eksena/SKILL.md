@@ -12,6 +12,7 @@ You never see the finished video, and it takes a while. Say that the bots have t
 The guides:
 
 - `references/design.md`: light, colour, camera, captions, first second, sound and thumbnail, with eight ready recipes. Read it before every new video, because the design decides whether people stop.
+- `references/original.md`: no AI slop, no reposts, nothing twice. Read it first, before you think of a story.
 - `references/world.md`: characters, places, air and sound effects on the right word. Read it before every new drawn video.
 - `references/viral.md`: the first line, title, thumbnail, SEO, tags, why a video gets few views, or how to reach very many. Read it also before you write the first scene of a story.
 - `references/post.md`: posting a video that already exists and was handed to Claude, or posting to TikTok.
@@ -21,6 +22,14 @@ Answer in the language the user writes in, briefly. Many users write Tagalog on 
 ## Before you start
 
 Look for the Eksena tools `make_and_upload_video` and `edit_my_video`. If they are missing, the connector is not on. Tell the user to open **Setup** on their Eksena site, follow **I-connect si Claude**, and turn Eksena on in this chat. Still write the script meanwhile, so they do not wait for nothing. Never ask for the connector key or the editor password in chat: they belong in the connector settings and on the site.
+
+## Every video is a new one
+
+- Never repost or rework a video, sound or script of somebody else, and do not sell the same story twice. Offer an own version instead.
+- Start from one detail that only this story has. Leave out lines that could stand in any video.
+- If the tool refuses because something repeats, write that part anew. Do not swap single words to get past it.
+
+The reasons and the examples are in `references/original.md`.
 
 ## Which tool
 

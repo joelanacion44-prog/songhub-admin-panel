@@ -7928,4 +7928,5 @@ Radyo static|Radio static
 Kulog|Thunder
 Kampana|Church bell
 Kiskisan ng gulong|Tyre screech
-Kubyertos|Cutlery`);
+Kubyertos|Cutlery
+Si Claude ang gagawa ng mga tauhan, lugar at sound effects, at pipili ng ilaw, kulay, captions, unang segundo at thumbnail ayon sa kuwento. Full HD ang guhit. Tinatanggihan nito ang repost, gasgas na linya at paulit-ulit na eksena, at bago ang tugtog ng bawat video. Puwede mo ring sabihin: “Katatakutan ang design” o “Parang sine, tunay na tao.”|Claude makes the characters, places and sound effects, and chooses the light, colours, captions, first second and thumbnail to fit the story. Scenes are drawn in Full HD. It refuses reposts, worn-out lines and repeated scenes, and every video gets new music. You can also say: “Use the horror design” or “Like a film, real people.”`);

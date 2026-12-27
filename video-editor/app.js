@@ -4,7 +4,7 @@ import {
 import { findBeat, onBeat } from './beats.js';
 import { applyBrand, isBranded, readBrand, removeBrand } from './brand.js';
 import { findPerson, loadPerson } from './cutout.js';
-import { beatAway, composeAway, MOOD_NAMES, RATE as MUSIC_RATE, trackName } from './music.js';
+import { beatAway, composeAway, freshTrack, MOOD_NAMES, RATE as MUSIC_RATE, trackName } from './music.js';
 import { hit, OverlayPlayer } from './overlays.js';
 import { openPhone } from './phone.js';
 import { splitPost } from './graph.js';
@@ -2732,7 +2732,7 @@ const REVISE = {
   music: async ({ text }) => {
     if (text === 'none') { if (music) removeMusic(); return 'Inalis ang musika'; }
     await setupAudio();
-    await makeMusic(`${text}-0`);
+    await makeMusic(freshTrack(text));
     return `Musika: ${music.name}`;
   },
   musicVolume: ({ number }) => { setLevel('musicVolume', number); return `Lakas ng musika: ${number}%`; },
@@ -3182,7 +3182,7 @@ $('runFlow').addEventListener('click', async () => {
       status('Ginagawa ang musika…');
       await setupAudio();
       await paintedOnce();
-      await makeMusic(`${track === 'ai' ? plan?.music || 'kuwento' : track}-0`);
+      await makeMusic(freshTrack(track === 'ai' ? plan?.music || 'kuwento' : track));
     }, music && 'may musika na']);
   }
   if ($('flowThumbnail').checked) steps.push(['Gumawa ng thumbnail', makeThumbnail]);

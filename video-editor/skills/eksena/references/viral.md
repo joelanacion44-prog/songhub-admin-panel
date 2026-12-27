@@ -74,7 +74,7 @@ When the user names a goal such as one or three million views, take it seriously
 - Choose one series: the same main character, look and kind of story. People subscribe to somebody they want to see again.
 - Make 3 openings for the same story, choose the strongest, and keep the other two for later.
 - Post regularly at a pace the user can hold. Ten good videos teach more than one perfect one.
-- After 5 to 10 videos compare the numbers. Take the best one and make its next three relatives: the same kind of opening, another story. Drop what did not work, without mourning it.
+- After 5 to 10 videos compare the numbers. Take the best one and make its next three relatives: the same person and kind of surprise, but another event, place, first picture and ending. A relative is not a copy. Drop what did not work, without mourning it.
 - Change one thing at a time, otherwise nobody knows what helped.
 
 Do not copy somebody else's video, do not promise what the video does not show, and never suggest bought views, comment groups or tricks. They bring people who do not watch, and that is exactly what stops a video.

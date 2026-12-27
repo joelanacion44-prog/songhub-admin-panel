@@ -1,4 +1,5 @@
 // The Viral node: measures where people would leave a video, mends those places, and measures again. What cannot be measured, the story itself, it leaves alone.
+import { freshTrack } from './music.js';
 import { KINDS } from './content.js';
 import { factsOf } from './director.js';
 import { factsFor, wakeAll } from './hook-start.js';
@@ -24,7 +25,7 @@ export async function reviveAll(ed, bench, { ask, bare, hook = '', cut = 0, cta 
   for (let turn = 0; turn < 3; turn++) { const before = now(); if (!before.weak.length) break; const { mended, weak } = wakeAll(ed, 12); woken += Math.max(0, before.weak.length - weak.length); signal?.throwIfAborted(); if (!mended || weak.length >= before.weak.length) break; }
   if (woken) did.push(`${woken} matamlay na bahagi ang ginising`);
   if (much()) did.push(...calmDown(ed));
-  if (!ed.music) await careful(async () => { const k = KINDS[guessKind(factsOf(ed).said)] || KINDS.vlog; if (k.music === 'none') return; tell('Gumagawa ng musika'); await ed.makeMusic(`${k.music || 'masaya'}-0`); ed.set({ musicVolume: ed.captions.length || ed.voice ? 10 : 55 }); did.push('musika'); });
+  if (!ed.music) await careful(async () => { const k = KINDS[guessKind(factsOf(ed).said)] || KINDS.vlog; if (k.music === 'none') return; tell('Gumagawa ng musika'); await ed.makeMusic(freshTrack(k.music || 'masaya')); ed.set({ musicVolume: ed.captions.length || ed.voice ? 10 : 55 }); did.push('musika'); });
   if (cta && mark('end') < 100) { putCta(ed, cta, 'dulo'); did.push('tawag sa manonood sa dulo'); }
   ed.commit(); return { did, from, to: now().score };
 }

@@ -1,4 +1,4 @@
-// Original background music, computed on the device: 10 moods in 5 versions each. Every track loops without a gap.
+// Original background music, computed on the device: 10 moods in 5 versions to choose from, and any number of others: a video that is made by itself gets a track that no video had before. Every track loops without a gap.
 export const RATE = 22050;
 
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
@@ -20,14 +20,18 @@ const KEYS = [0, -3, 2, 5, -5];
 export const MOOD_NAMES = Object.entries(MOODS).map(([id, { name }]) => [id, name]);
 export const trackName = (id) => {
   const [mood, version] = id.split('-');
-  return Object.hasOwn(MOODS, mood) && KEYS[version] !== undefined ? `${MOODS[mood].name} ${Number(version) + 1}` : null;
+  return Object.hasOwn(MOODS, mood) && /^\d{1,7}$/.test(version) ? `${MOODS[mood].name} ${Number(version) + 1}` : null;
 };
+// A track of this mood that was never made before.
+export const freshTrack = (mood) => `${mood}-${5 + Math.floor(Math.random() * 9e5)}`;
+// Other chords for the same feeling.
+const WAYS = { major: [[0, 4, 5, 3], [0, 5, 3, 4], [3, 4, 2, 5], [0, 2, 3, 4], [5, 3, 0, 4], [0, 3, 0, 4], [0, 4, 3, 3]], minor: [[0, 5, 2, 6], [0, 0, 5, 4], [0, 3, 5, 4], [0, 6, 5, 6], [5, 6, 0, 0], [0, 2, 6, 3], [0, 0, 3, 4]] };
 
 const rest = () => new Promise((resolve) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); resolve(); }; port2.postMessage(0); }); // a timer is slow in a hidden tab
 // Returns mono samples of 16 bars. The same id always gives the same track. It rests after every bar, so that the page does not stand still.
 export async function compose(id) {
   const [moodId, version] = id.split('-');
-  const mood = MOODS[moodId];
+  const own = Number(version) > 4; const mood = { ...MOODS[moodId] };
   let seed = Object.keys(MOODS).indexOf(moodId) * 101 + Number(version) * 7919 + 1;
   const random = () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -35,10 +39,14 @@ export async function compose(id) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const step = 60 / (mood.bpm * (1 + (Number(version) - 2) * 0.03)) / 4;
+  if (own) { // everything that makes a tune: chords, how busy it is, how high, and where the drums fall
+    const ways = WAYS[mood.scale === MAJOR ? 'major' : 'minor']; mood.chords = ways[Math.floor(random() * ways.length)]; mood.busy *= 0.75 + random() * 0.6; mood.pluck *= 0.8 + random() * 0.45; mood.pad *= 0.8 + random() * 0.4; if (random() < 0.3) mood.octave = 1 - mood.octave;
+    const turned = (p, by) => (p ? p.slice(by) + p.slice(0, by) : p); const thin = (p) => [...p].map((x, i) => (x === 'x' && i % 4 && random() < 0.22 ? '.' : x)).join(''); mood.bass = thin(mood.bass); mood.hat = random() < 0.35 ? turned(mood.hat, 2) : thin(mood.hat); mood.kick = thin(mood.kick);
+  }
+  const step = 60 / (mood.bpm * (own ? 0.91 + random() * 0.18 : 1 + (Number(version) - 2) * 0.03)) / 4;
   const bars = 16;
   const out = new Float32Array(Math.round(bars * 16 * step * RATE));
-  const root = 48 + KEYS[version];
+  const root = 48 + (own ? Math.floor(random() * 12) - 5 : KEYS[version]);
   const pitch = (degree, octave = 0) => {
     const n = mood.scale[((degree % 7) + 7) % 7] + 12 * (Math.floor(degree / 7) + octave);
     return 440 * 2 ** ((root + n - 69) / 12);

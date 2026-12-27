@@ -242,12 +242,13 @@ export function drawBloke(ctx, w, h, t, part, plan) {
 // Only the place, for the ink cartoon and for thumbnails; null without 3D. Kept for a while, because every scene there asks again.
 const spots = new Map();
 export async function spotPicture(plan, w, h) {
-  const key = [plan.spot, plan.time, plan.weather, w, h].join('|'); if (spots.has(key)) return spots.get(key);
+  const key = [plan.spot, plan.time, plan.weather, plan.view || 0, w, h].join('|'); if (spots.has(key)) return spots.get(key);
   await readyBloke(plan); if (!T || broken) return null;
   const bare = { ...plan, style: 'bloke', say: '', items: [], show: [], act: 'talk', shots: undefined, host: null }; const world = build(bare);
   world.hero.visible = false; for (const p of world.crowd) p.visible = false; for (const one of [world.beside, world.close]) if (one) { one.visible = false; if (one.userData.crate) one.userData.crate.visible = false; }
+  if (world.inside) world.scene.traverse((o) => { if (o.geometry?.parameters?.radius === 80) o.visible = false; });
   if (world.inside) world.scene.background = new T.Color('#6d6690'); // above the wall is the ceiling, not the sky
-  const cam = new T.PerspectiveCamera(w > h ? 40 : 58, w / h, 0.1, 200); cam.position.set(0.6, 2.7, world.inside ? 6.6 : 8.4); cam.lookAt(0, 2.5, -4);
+  const cam = new T.PerspectiveCamera(w > h ? 40 : 58, w / h, 0.1, 200); const v = plan.view || 0; const [vx, vy, vz, lx] = [[0.6, 2.7, 0, 0], [-1.1, 2.5, 0.2, 0.5], [1.7, 2.9, -0.4, -0.7], [-0.3, 3.3, 0.5, 0.2], [1.1, 2.2, -0.9, -0.2], [-1.8, 2.8, -0.3, 0.9], [0.2, 2.4, -1.3, 0.1]][v % 7]; cam.position.set(vx * (world.inside ? 0.8 : 1), vy, (world.inside ? 6.4 : 8.4) + vz); cam.lookAt(lx, 2.5, -4); // another side of the place in every video and every scene
   const gl = renderer(Math.round(w), Math.round(h)); inkMat().uniforms.wide.value = 0.9; gl.shadowMap.needsUpdate = true; gl.render(world.scene, cam);
   const c = Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) }); c.getContext('2d').drawImage(gl.domElement, 0, 0, c.width, c.height); forget(world.scene);
   if (spots.size > 6) spots.delete(spots.keys().next().value); spots.set(key, c); return c;

@@ -1,5 +1,5 @@
 // What the editing bots of the office really do to the open project. The editor runs out of sight (studio.js); bench is one opened project.
-import { MOOD_NAMES } from './music.js';
+import { freshTrack, MOOD_NAMES } from './music.js';
 import { payBroll } from './paid.js';
 import { soundOf } from './plan.js';
 import { SHORT_LENGTHS } from './shorts.js';
@@ -84,7 +84,7 @@ export async function workOn(bot, task, bench, ask, onSay, signal) {
     if (!ed.music) return step(await bench.music({ track: mood }), 'Nalagyan ng musika');
     if (CHANGE.test(wish)) return revise();
     if (mood === 'ai') return skip('may musika na. Isulat kung anong klase ang gusto mo');
-    await ed.makeMusic(`${mood}-0`);
+    await ed.makeMusic(freshTrack(mood));
     return made('Napalitan ang musika');
   }
   if (bot === 'sfx') {

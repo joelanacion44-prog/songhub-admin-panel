@@ -46,7 +46,7 @@ export function planStage({ say = '', picture = '', draw = null, set = {} }, i, 
   if (!layout && !(d.own && d.act) && i === count - 1 && count > 1 && !['sad', 'together'].includes(act)) act = 'cheer';
   if (act === 'work' && at === 'sky' && !d.own) act = 'point';
   const female = /\b(woman|mother|she|her|girl|babae|nanay|lola|ate)\b/i.test(story);
-  return { at: NEAR[at] || at, spot: at, time, weather, act, n: i, seed, text: `${picture} ${say}`, show: d.show || [], kept: Boolean(d.own), person: looked(dress(one, seed, female), d.look), ...(d.air && { air: d.air }), ...(d.front && { front: d.front }), ...(d.hear && { hear: d.hear }), ...(d.quiet && { quiet: true }), other: d.mate ? looked(dress(d.mate.who, seed + 13, !female), d.mate.look) : dress({ man: 'woman', woman: 'man', boy: 'grandmother', girl: 'grandmother', grandmother: 'girl', grandfather: 'boy' }[one] || 'woman', seed + 13, !female), colors: ROOMS[(seed + (INSIDE.has(at) ? 0 : i)) % ROOMS.length] };
+  return { at: NEAR[at] || at, spot: at, time, weather, act, n: i, seed, ...(d.look && { view: (seed + i * 3) % 7 }), text: `${picture} ${say}`, show: d.show || [], kept: Boolean(d.own), person: looked(dress(one, seed, female), d.look), ...(d.air && { air: d.air }), ...(d.front && { front: d.front }), ...(d.hear && { hear: d.hear }), ...(d.quiet && { quiet: true }), other: d.mate ? looked(dress(d.mate.who, seed + 13, !female), d.mate.look) : dress({ man: 'woman', woman: 'man', boy: 'grandmother', girl: 'grandmother', grandmother: 'girl', grandfather: 'boy' }[one] || 'woman', seed + 13, !female), colors: ROOMS[(seed + (INSIDE.has(at) ? 0 : i)) % ROOMS.length] };
 }
 // The look of a character for the flat people; the ink cartoon reads the look itself.
 function looked(p, look) {

@@ -1,5 +1,6 @@
 // The nine bots of the live editor. Every step really changes the project in the editor (`ed`, window.studio of app.js);
 // `stage` only shows it: the cursor goes to the place, then the change is made.
+import { freshTrack } from './music.js';
 import { slice } from './beats.js';
 import { loadFont } from './styles.js';
 import { atWords, hitCuts, inRhythm, tinted, wearWords, withEffect, withJoins, withLook, withMoves, worn } from './copystyle.js';
@@ -180,7 +181,7 @@ export async function runCrew(ed, options, stage, signal) {
     if (picked === 'none') return void skip('music', 'Walang musika, gaya ng pinili mo sa style');
     if (!options.music) return void skip('music', 'Walang musika, gaya ng pinili mo');
     const mood = options.music === 'ai' ? picked || recipe.music || plan.music || 'kuwento' : options.music;
-    await act('music', 'Gumagawa ng musika', () => ({ time: 0, lane: 'music' }), () => ed.makeMusic(`${mood}-0`), () => `Musika: ${ed.music.name}`);
+    await act('music', 'Gumagawa ng musika', () => ({ time: 0, lane: 'music' }), () => ed.makeMusic(freshTrack(mood)), () => `Musika: ${ed.music.name}`);
     await act('music', 'Inaayos ang lakas', () => ({ time: Math.min(3, totalOf(ed.clips) / 2), lane: 'music' }), () => ed.set({ musicVolume: copied?.custom?.musicLevel || (silent ? 70 : recipe.quiet ? 12 : 16) }), silent ? '' : 'Humihina ang musika kapag may nagsasalita');
     done('music', ed.music.name);
   }

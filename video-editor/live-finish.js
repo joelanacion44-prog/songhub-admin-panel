@@ -1,4 +1,5 @@
 // What the Live editor still does by itself after the Export: it opens the project behind the film, adds what is missing and leaves alone what is there.
+import { freshTrack } from './music.js';
 import { KINDS } from './content.js';
 import { factsOf, sheetOf } from './director.js';
 import { EDITS } from './edits.js';
@@ -26,7 +27,7 @@ export async function finishLive(ed, bench, { ask, bare, full = false, styled = 
     // Sounds on the moments that have none near them.
     const made = seen.moments.flatMap(({ frame, sound }, i) => { const at = frames[frame - 1]?.time; if (at === undefined || ed.sounds.some((s) => Math.abs(s.start - at) < 0.7)) return []; const s = soundOf(sound, i, at, loudOf(sound) * 0.8, ed.newId); return s ? [{ ...s, by: 'finish' }] : []; });
     if (made.length) { ed.put({ sounds: [...ed.sounds, ...made].sort((a, b) => a.start - b.start) }); did.push(`${made.length} tunog sa mga sandali`); }
-    if (!ed.music && k.music !== 'none') { tell('Gumagawa ng musika'); await ed.makeMusic(`${k.music || EDITS[k.edit].music}-0`); ed.set({ musicVolume: ed.captions.length || ed.voice ? 10 : 55 }); did.push('musika'); }
+    if (!ed.music && k.music !== 'none') { tell('Gumagawa ng musika'); await ed.makeMusic(freshTrack(k.music || EDITS[k.edit].music)); ed.set({ musicVolume: ed.captions.length || ed.voice ? 10 : 55 }); did.push('musika'); }
     // A camera for the clips that stand still.
     if (!drawn && ed.clips.some((c) => !c.keys?.length)) { ed.setClips(ed.clips.map((c, i) => (c.keys?.length ? c : { ...c, keys: cameraKeys(c, startOf(ed.clips, i), ed.captions, EDITS[k.edit].camera === 'none' ? 'calm' : EDITS[k.edit].camera, 0.45, i) })), 0); did.push('galaw ng kamera'); }
   }

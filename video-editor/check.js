@@ -183,6 +183,9 @@ function shapeFaults(ed, faults) {
   const total = totalOf(ed.clips);
   const short = ed.clips.findIndex((c, i) => lengthOf(c) < 0.12 && i < ed.clips.length - 1);
   if (short >= 0) faults.push({ id: 'blink', time: startOf(ed.clips, short), ask: true, text: 'May clip na kumikislap lang dahil sobrang ikli', name: 'Alisin', fix: () => ed.setClips(ed.clips.filter((c) => lengthOf(c) >= 0.12), 0) });
+  // The same piece of film shown again. A short replay is a choice; a third of the video is filler that viewers and platforms take for a copy.
+  const twice = ed.clips.filter((c, i) => !c.brand && c.kind === 'video' && lengthOf(c) > 1 && ed.clips.slice(0, i).some((b) => b.src === c.src && Math.min(b.out, c.out) - Math.max(b.in, c.in) > 0.7 * (c.out - c.in))); const again = twice.reduce((n, c) => n + lengthOf(c), 0);
+  if (again > total * 0.33) faults.push({ id: 'repeat', bad: true, ask: true, time: startOf(ed.clips, ed.clips.indexOf(twice[0])), text: `Paulit-ulit ang kuha: ${Math.round(again)} sa ${Math.round(total)} segundo ay naipakita na`, name: 'Alisin ang ulit', fix: () => ed.setClips(ed.clips.filter((c) => !twice.includes(c)), 0) });
   const small = ed.clips.findIndex((c) => { const s = ed.sources.get(c.src); return c.kind === 'video' && Math.min(s.w, s.h) < 480; });
   if (small >= 0) faults.push({ id: 'small', time: startOf(ed.clips, small), text: 'Mababa ang linaw ng isang video, kaya malabo ito. Gamitin ang orihinal na file kung meron' });
   if (isUpright(ed.canvas) && total > 180) faults.push({ id: 'long', time: 180, text: 'Lampas 3 minuto: hindi ito lalabas bilang Short sa YouTube' });

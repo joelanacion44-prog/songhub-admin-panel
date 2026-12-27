@@ -69,7 +69,7 @@ export function shotsOf({ say = '', n = 0, items = [], act = 'talk' }, seconds) 
 const backs = new Map();
 function backdrop(plan, w, h) {
   const deep = plan.back3d ? (w > h ? plan.back3dWide : plan.back3d) : null;
-  const key = [plan.spot || plan.at, Boolean(deep), plan.time, plan.weather, w, h, plan.crop].join('|');
+  const key = [plan.spot || plan.at, plan.view || 0, Boolean(deep), plan.time, plan.weather, w, h, plan.crop].join('|');
   if (backs.has(key)) return backs.get(key);
   if (backs.size > 3) backs.delete(backs.keys().next().value);
   const [bw, bh] = [Math.round(w * 1.2), Math.round(h * 1.2)];
@@ -115,7 +115,7 @@ function kept(key, w, h, paint) {
 }
 function behind(plan, w, h, kind, side) {
   const [cw, ch] = [w * (1 + EDGE * 2), h * (1 + EDGE * 2)];
-  return kept(['place', plan.spot || plan.at, Boolean(plan.back3d), plan.time, plan.weather, plan.crop, plan.colors?.[0], w, h, kind, side].join('|'), cw, ch, (ctx) => {
+  return kept(['place', plan.spot || plan.at, plan.view || 0, Boolean(plan.back3d), plan.time, plan.weather, plan.crop, plan.colors?.[0], w, h, kind, side].join('|'), cw, ch, (ctx) => {
     const zoom = { wide: 1.02, mid: 1.45, face: 2.1, insert: 1.9 }[kind];
     const [bx, by] = { wide: [0.5, 0.5], mid: [0.5 + side * 0.12, 0.6], face: [0.5 - side * 0.16, 0.44], insert: [0.5 + side * 0.18, 0.74] }[kind];
     const [bw, bh] = [cw * zoom, ch * zoom];
