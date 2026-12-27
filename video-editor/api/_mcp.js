@@ -5,6 +5,8 @@ import { chain, planAll, readPlan, signOf, TYPES } from '../graph.js';
 import { LAYOUT_NAMES, PLACE_NAMES, THING_NAMES } from '../toon.js';
 import { originOf, validToken } from './_oauth.js';
 import { denied } from './_shared.js';
+import { ACTS, cleanDraw, PEOPLE, TIMES, WEATHERS } from '../scene-words.js';
+import { ICONS } from '../stage.js';
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const digest = (s) => createHash('sha256').update(s).digest();
@@ -33,9 +35,47 @@ const scenesOf = {
     things: { type: 'array', maxItems: 3, items: choice(Object.keys(THING_NAMES)), description: 'Up to 3 objects that match the words' },
   }, ['say']),
 };
+// The same, with all that a drawn scene can show.
+const richScenes = {
+  ...scenesOf, items: object({
+    ...scenesOf.items.properties,
+    person: choice(Object.keys(PEOPLE), 'Who is seen. The same person has to stay the same in every scene. nobody: only the place and the things.'),
+    doing: choice(Object.keys(ACTS), 'What the person does or feels: surprised and sad for fear and tears, cheer only for a happy moment, together for two people who talk.'),
+    show: { type: 'array', maxItems: 4, items: string('One emoji', 16), description: 'What is seen besides the person: 0 to 4 emoji of real things, animals, plants or food in this line, the most important first, such as 📻 or 🐔. No faces, hands or signs. Leave out when nothing fits.' },
+    time: choice(Object.keys(TIMES), 'Time of day'),
+    weather: choice(Object.keys(WEATHERS), 'Weather'),
+  }, ['say']),
+};
 const APPS = ['youtube', 'facebook', 'instagram'];
 const DRAWN = ['block', 'craft', 'piksel', 'bloke', 'komiks', 'cine', 'stick']; // what the cloud draws for nothing
 const privacy = choice(['public', 'unlisted', 'private'], 'Who can see it on YouTube. Default public. Facebook and Instagram are always public.');
+// The art direction: what Claude chooses for the look of the whole video. Every part may be left out.
+const design = {
+  ...object({
+    light: choice(options('toon', 'light'), 'Light of the scenes. sine: teal and orange; dilim: dark, tense; pula: red danger; ginto: golden afternoon; neon: neon at night; multo: cold and ghostly.'),
+    angle: choice(options('toon', 'angle'), 'Camera angle in the scenes. sinematik: mixed like a film; mababa: from below; mataas: from above; likod: over the shoulder; tagilid: side; tabingi: tilted; ikot: around the person; drone; mukha: very close on the face; kamay: shaky hand.'),
+    time: choice(options('toon', 'time'), 'Time of day in every scene. Leave out when it changes in the story.'),
+    weather: choice(options('toon', 'weather'), 'Weather in every scene. Leave out when it changes in the story.'),
+    energy: choice(['thrill', 'soft', 'calm'], 'How much the pictures move. Default thrill.'),
+    first_second: choice([...options('opening', 'teaser').filter((v) => v !== '1'), 'words'], 'The first second. rush: something rushes at the face; hands: hands from the dark; crack: the screen cracks; eyes: only eyes in the dark; flip: upside down, then back; silip: a glimpse of the strongest scene; words: only the big words. Leave out to choose by the story.'),
+    opening_words: string('The big words of the first second: 2 to 4 words in capitals, not the title', 40),
+    captions: choice(options('styleedit', 'design'), 'Design of the captions. For stories: komiks, comic, box, sine, retro; for tips: pill, box, marker, underline; for news: news; for technology: neon, type; for music: karaoke, jump.'),
+    caption_colour: choice(options('styleedit', 'tint'), 'Colour of the spoken word: Dilaw yellow, Pula red, Asul blue, Ginto gold, Krema cream, Yelo ice, Turkesa turquoise, Rosas pink, Ube purple, Puti white and so on. It has to stand out from the scenes.'),
+    caption_words: choice(options('styleedit', 'words'), 'Words at a time. 1 to 2 is fast, 3 to 4 is calm. Default 3.'),
+    caption_size: choice(['small', 'medium', 'large', 'huge'], 'Default medium. Large only with 1 or 2 words at a time.'),
+    frame: choice(options('styleedit', 'frame'), 'vignette: dark edges; cinema: black bars. Default none.'),
+    colour: choice(options('colour', 'look'), 'Colour grade over everything. hollywood: teal and orange, safe for skin; golden: golden hour; kodak: old film; bloom: soft cinema glow; mono: black and white; daynight: day becomes night.'),
+    camera: choice(options('camera', 'move'), 'Camera movement added in the edit. komiks, bloke and piksel have shots of their own, so leave it out there.'),
+    sounds: choice(options('sfx', 'mood').filter((v) => v !== 'auto'), 'Mood of the sound effects. Leave out to choose by the story.'),
+    sound_amount: choice(['few', 'some', 'many'], 'Default some.'),
+    jolts: { type: 'integer', enum: [0, 1, 2, 3], description: 'Sudden scares in the middle, only for horror and mystery. Leave out for the rest.' },
+    loop: flag('The end goes back to the beginning, so that a Short plays on.'),
+    thumbnail: choice(options('thumb', 'layout'), 'close: a large face; shadow: a face with something behind it; split: a person and a thing; scene: a scene of the video.'),
+    thumbnail_words: string('What stands on the thumbnail: 2 to 4 words that add to the title', 60),
+    thumbnail_things: string('Objects on the thumbnail in one or two words each, with commas', 80),
+  }),
+  description: 'The design of the whole video. Choose one mood and let light, colour, captions, sound and thumbnail say the same thing.',
+};
 const TOOLS = [
   {
     name: 'make_and_upload_video',
@@ -44,12 +84,12 @@ const TOOLS = [
       + 'Set post_to only when the user asked to post or upload; without it the finished video waits in the Nodes. Call it once for each video.',
     inputSchema: object({
       title: string('Topic of the video in a few words', 200),
-      scenes: scenesOf,
+      scenes: richScenes,
       shape: choice(options('toon', 'shape'), 'Default 9:16 (Shorts, Reels).'),
       style: choice(DRAWN, 'How it is drawn. komiks: ink cartoon in several shots (default); bloke: 3D story film with blocky people; piksel: 3D world of small cubes; cine: layered cinematic drawing; block, craft, stick: simpler looks.'),
       character: choice(options('toon', 'who'), 'The person in every scene: lalaki is a man, babae a woman, bata a child. Leave out to choose from the words.'),
       voice: choice(['none', 'tagalog_woman', 'tagalog_man', 'characters', 'english_woman', 'english_man'], 'none: only captions (default). tagalog_*: a firm narrator. characters: a narrator and a voice for each character. english_*: only when every line is English and at most 200 characters.'),
-      look, music, post_language: post,
+      design, look, music, post_language: post,
       live_edit: choice(['add', 'full'], 'What the Live editor does after the first export. add: only what is missing (default); full: a complete new edit.'),
       ending: choice(['follow', 'subscribe', 'like', 'comment', 'share', 'none'], 'What the viewer is asked at the end. Default follow.'),
       post_to: { type: 'array', maxItems: 3, items: choice(APPS), description: 'Where it is uploaded by itself. Only what the user asked for.' },
@@ -123,6 +163,19 @@ const TOOLS = [
 // Words that nearly every Tagalog sentence has and no English one.
 const TAGALOG = /\b(ang|mga|ng|ay|nang|hindi|ito|natin|kung|yung)\b/i;
 const writtenBy = (a) => a.scenes.map(({ say, place = '', layout = '', things = [] }) => ({ say, picture: a.title, motion: 'slow push in', set: { place, layout, things } }));
+// The scenes for a drawing that shows exactly what Claude chose. The three simple styles know only the older words, layout and things.
+const POSES = { side: 'point', arc: 'think', hero: 'view', finish: 'cheer' };
+function drawnBy(a) {
+  const simple = ['block', 'craft', 'stick'].includes(a.style); const end = { suspense: 'surprised', malungkot: 'sad' }[a.music];
+  return a.scenes.map(({ say, place = '', layout = '', things = [], person = '', doing = '', show = [], time = '', weather = '' }, i) => {
+    const act = doing || POSES[layout] || (i === a.scenes.length - 1 && end) || ''; const known = Object.keys(ICONS).filter((n) => show.some((e) => e.replace(/\ufe0f/g, '') === ICONS[n]));
+    const pose = Object.keys(POSES).find((p) => POSES[p] === act) || (act ? 'side' : i === a.scenes.length - 1 && i ? 'finish' : '');
+    return {
+      say, picture: `${a.title}. ${say}`.slice(0, 800), motion: 'slow push in', set: simple ? { place, layout: pose, things: [...new Set([...things, ...known])].slice(0, 3) } : { place: '', layout: '', things: [] },
+      draw: { ...cleanDraw({ place: place === 'night' ? 'city' : place, time: time || (place === 'night' ? 'night' : ''), weather, who: person, act: act === 'view' ? '' : act, show: [...show, ...things.map((n) => ICONS[n])] }, true), ...(act === 'view' && { who: 'nobody' }) },
+    };
+  });
+}
 // What the cloud needs: the graph, and the script as if the node had written it (scriptSign in nodes.js), so that the cloud keeps every word.
 export function cloudJob({ scenes, ...graph }) {
   const script = graph.nodes.find((n) => n.type === 'script');
@@ -146,17 +199,27 @@ export function planOf(name, a) {
     else if (a.voice === 'characters') at = add('cast', at, { language: to });
     else if (a.voice && a.voice !== 'none') at = add('tts', at, { voice: a.voice === 'tagalog_man' ? 'alnilam' : 'kore', language: to });
     if (a.voice && a.voice !== 'none') at = add('speech', at);
-    at = add('toon', at, { shape: a.shape || '9:16', style: a.style || 'komiks', who: a.character || '' });
-    for (const [type, values] of [['effects', { look: a.look || '' }], ['opening'], ['sfx']]) at = add(type, at, values);
+    const d = a.design || {}; const given = (values) => Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined));
+    const first = options('toon', 'first').includes(d.first_second) ? d.first_second : d.first_second ? '' : undefined;
+    at = add('toon', at, { shape: a.shape || '9:16', style: a.style || 'komiks', who: a.character || '', ...given({ light: d.light, angle: d.angle, time: d.time, weather: d.weather, first, thrill: d.energy === 'calm' ? '' : d.energy, jolt: d.jolts === undefined ? undefined : '' }) });
+    // Captions that are chosen by hand need no AI; otherwise the AI chooses the whole look.
+    if (d.captions || d.caption_colour || d.caption_words || d.caption_size || d.frame) at = add('styleedit', at, { style: 'custom', camera: 'none', join: 'dissolve', look: 'none', music: 'none', hit: '', bar: 'none', ...given({ design: d.captions, tint: d.caption_colour, words: d.caption_words, size: { small: '6', medium: '8', large: '10', huge: '12' }[d.caption_size], frame: d.frame }) });
+    else at = add('effects', at, { look: a.look || '' });
+    at = add('sfx', at, given({ mood: d.sounds, much: { few: '0.5', some: '1', many: '2' }[d.sound_amount] }));
     if (track !== 'none') at = add('music', at, { track });
+    if (d.colour) at = add('colour', at, { look: d.colour });
+    if (d.camera) at = add('camera', at, { move: d.camera });
+    at = add('opening', at, given({ words: d.opening_words, teaser: d.first_second === 'words' ? '' : d.first_second }));
+    if (d.jolts) at = add('jolt', at, { count: String(d.jolts) });
+    if (d.loop) at = add('loop', at);
     const words = a.post_language === 'none' ? 'tl' : a.post_language || 'tl'; // a post needs a title
-    add('thumb', at); add('post', at, { to: words });
+    add('thumb', at, given({ layout: d.thumbnail, wish: d.thumbnail_words, props: d.thumbnail_things })); add('post', at, { to: words });
     const apps = [...new Set(a.post_to || [])];
     if (apps.includes('youtube')) { add('tags', at, { to: words === 'en' ? 'en' : 'mix' }); add('describe', at, { to: words }); add('firstcomment', at, { to: words }); }
     const film = add('finish', add('export', at), { how: a.live_edit || 'add', cta: a.ending === 'none' ? '' : a.ending || 'follow' });
     const poster = apps.length ? add('posting', add('check', film), { when: 'now' }) : 0;
     for (const app of apps) add(app, poster, { when: 'now', ...(app === 'youtube' && { privacy: a.privacy || 'public' }) });
-    return readPlan({ ...chain(list, wires), scenes: writtenBy(a) });
+    return readPlan({ ...chain(list, wires), scenes: drawnBy(a) });
   }
   if (name === 'make_animated_video') {
     const script = add('script', add('idea', 0, { topic: a.title }));

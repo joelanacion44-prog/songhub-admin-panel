@@ -1,6 +1,6 @@
 ---
 name: eksena
-description: Makes, edits and posts short videos by itself with the Nodes, Live editor and bot office of Eksena, the user's own video site, and writes hooks, titles, thumbnail words, tags and first comments. Use it whenever the user wants a video, Reel, Short, TikTok, animated story or explainer, wants their own recording edited, captioned, cut, translated or reshaped, wants a video uploaded or posted, asks for a hook, title, SEO or tags, or asks why a video gets few views, even if they do not say "Eksena". Typical requests are "gawa ka ng video", "i-edit mo video ko", "gawa ka tapos i-post mo sa YouTube", "palakasin mo ang simula", "ano magandang title" and "i-post mo na ang video ko".
+description: Designs, makes, edits and posts short videos by itself with the Nodes, Live editor and bot office of Eksena, the user's own video site, and writes hooks, titles, thumbnail words, tags and first comments. Use it whenever the user wants a video, Reel, Short, TikTok, animated story or explainer, wants their own recording edited, captioned, cut, translated or reshaped, wants a video uploaded or posted, asks for a design, look, colours, caption style, thumbnail, hook, title, SEO or tags, or asks why a video gets few views, even if they do not say "Eksena". Typical requests are "gawa ka ng video", "i-edit mo video ko", "gawa ka tapos i-post mo sa YouTube", "palakasin mo ang simula", "gandahan mo ang design", "ano magandang title" and "i-post mo na ang video ko".
 ---
 
 # Eksena: make, edit and upload videos
@@ -9,8 +9,9 @@ You write the story; Eksena does the rest. Its Nodes draw the video with voice, 
 
 You never see the finished video, and it takes a while. Say that the bots have the order, not that the video is done.
 
-Two guides are read only when needed:
+The guides:
 
+- `references/design.md`: light, colour, camera, captions, first second, sound and thumbnail, with eight ready recipes. Read it before every new video, because the design decides whether people stop.
 - `references/viral.md`: the first line, title, thumbnail, SEO, tags, or why a video gets few views. Read it also before you write the first scene of a story.
 - `references/post.md`: posting a video that already exists and was handed to Claude, or posting to TikTok.
 
@@ -52,14 +53,14 @@ Leave `where` out: the order goes straight to the Nodes and the bot office. It s
 2. **First scene.** Begin in the middle of the strangest moment, with a person and an action, in 3 to 10 words. A greeting or "Isang araw…" loses the viewer before the story starts.
 3. **Middle.** Each scene changes something. Cut a scene that only repeats the last one.
 4. **End.** Resolve or turn the first line around, so that it makes sense to watch again.
-5. **Pictures.** Give each scene a `place`, `layout` and up to 3 `things` that match its words, from the values in the tool. Leave them out when nothing fits, because a wrong object is worse than none.
-6. **Style.** `piksel`, `bloke` or `komiks` suit stories; `block` or `craft` suit tips and explainers. Suspense or horror goes with `music: suspense`.
+5. **Pictures.** Give each scene a `place`, the `person`, what they are `doing`, and in `show` the emoji of the things in that line. A wrong object is worse than none.
+6. **Design.** Take the closest recipe of `references/design.md` with its `style`, `music` and `design`, and change two or three values for this story. If the tool has no `design`, the connector is an older copy: use only `style` and `music`, and tell the user to turn Eksena off and on again under Connectors.
 7. **Voice.** For a Tagalog story use `tagalog_man` or `tagalog_woman`, or `characters` when people talk to each other. If the tool answers that the voice key is missing, use `none` (captions) and say so. The English voices are only for English lines.
 
 Example of one scene:
 
 ```json
-{ "say": "Kumurap ang litrato ni Lolo. Pitong taon na siyang patay.", "place": "bedroom", "layout": "side", "things": ["camera", "clock"] }
+{ "say": "Kumurap ang litrato ni Lolo. Pitong taon na siyang patay.", "place": "bedroom", "time": "night", "person": "girl", "doing": "surprised", "show": ["🖼️"] }
 ```
 
 Facts such as numbers, health or money must be true. If you are not sure of one, leave it out and say so.
@@ -75,6 +76,6 @@ You cannot receive the video file. If the user attaches it in chat, explain that
 
 ## Your answer
 
-Give the link exactly as the tool returned it, and say that the video starts by itself if Mga bot or Nodes is already open. Then where it will be posted, that the page has to stay open, and one line on what you chose. The link works for 7 days.
+Give the link exactly as the tool returned it, and say that the video starts by itself if Mga bot or Nodes is already open. Then where it will be posted, that the page has to stay open, and the design in four short lines (see `references/design.md`). The link works for 7 days.
 
 If the tool returns an error, it says what is wrong with the plan. Fix that and call it once more. If it fails again, show the user the message.

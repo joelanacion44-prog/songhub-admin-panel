@@ -6,7 +6,7 @@ import { EXAMPLE, HARD, SPEED } from './delivery.js';
 import { COLOUR_NAMES, DEPTH_MOVES, names, SCENE_STYLES, SOUND_LOOKS, STRENGTH, TIME_EFFECTS, TITLE_LOOKS, TITLE_MOVES, WAYS } from './tech-names.js';
 import { CUSTOM, EDIT_NAMES } from './edits.js';
 import { readChosen } from './speakers.js';
-import { PLACES as SPOTS, TIMES, WEATHERS } from './scene-words.js';
+import { cleanDraw, PLACES as SPOTS, TIMES, WEATHERS } from './scene-words.js';
 import { CONTENT, DRAMA_NAMES, KINDS, LENGTHS } from './content.js';
 import { PEOPLE, PLACES } from './scene-words.js';
 import { TTS_CHOICES, TTS_MOODS } from './tts-voices.js';
@@ -455,6 +455,7 @@ export function readPlan(saved) {
   const scenes = (Array.isArray(saved.scenes) ? saved.scenes : []).slice(0, 12).map((s) => ({
     say: line(s?.say, 300), picture: line(s?.picture, 800), motion: line(s?.motion, 200),
     set: { place: line(s?.set?.place, 20), layout: line(s?.set?.layout, 20), things: (Array.isArray(s?.set?.things) ? s.set.things : []).slice(0, 3).map((t) => line(t, 20)) },
+    ...(s?.draw && typeof s.draw === 'object' && { draw: cleanDraw(s.draw, s.draw.own === true) }),
   })).filter((s) => s.say);
   return { ...graph, scenes };
 }

@@ -37,7 +37,7 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
   const { say = '', picture = '', motion = '', set = {} } = scene;
   const text = `${say} ${picture}`;
   const things = [...new Set(WORDS.filter(([re]) => re.test(text)).map(([, thing]) => thing))].slice(0, i ? 3 : 2); // the title is above the first scene
-  for (const thing of ['star', 'bulb', 'heart']) if (things.length < 2 && !things.includes(thing)) things.push(thing);
+  if (!scene.draw?.own) for (const thing of ['star', 'bulb', 'heart']) if (things.length < 2 && !things.includes(thing)) things.push(thing);
   const place = PLACES.find(([re]) => re.test(picture))?.[1] || PLACES.find(([re]) => re.test(say))?.[1] || ['plain', 'city', 'room', 'field'][i % 4];
   const seed = [...story].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
   const stage = planStage(scene, i, count, story, who, seed);

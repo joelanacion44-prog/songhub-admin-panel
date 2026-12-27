@@ -208,7 +208,7 @@ export function drawCraft(ctx, w, h, time, part, plan) {
   };
   for (const [depth, layer] of layers) at(depth, () => ctx.drawImage(layer, -mx, -my));
   at(0.9, () => {
-    if (cast.hero && cast.things[0].size > 0) piece(ctx, disc(w / 2, ground - 420 * u, 205 * u * Math.min(1, t / 0.4)), '#fff3dc', u, 1.4);
+    if (cast.hero && cast.things[0]?.size > 0) piece(ctx, disc(w / 2, ground - 420 * u, 205 * u * Math.min(1, t / 0.4)), '#fff3dc', u, 1.4);
     for (const { name, x, y, size, turn } of cast.things) {
       if (size <= 0) continue;
       Object.assign(ctx, { strokeStyle: 'rgba(255,250,242,.8)', lineWidth: 2.5 * u });

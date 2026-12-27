@@ -7899,4 +7899,12 @@ I-on ang skill sa listahan. Kung may luma kang eksena-video, eksena-viral o ekse
 Kasama ito sa libreng Claude. Walang password o key sa loob ng file.|This is included in free Claude. There is no password or key inside the file.
 Utos ni Claude: sisimulan na ng mga bot.|Order from Claude: the bots are starting.
 Utos ni Claude: {0}. Sinisimulan na ng mga bot.|Order from Claude: {0}. The bots are starting.
-Nasimulan na dati ang utos na ito. Kung gusto mong gawin ulit, pindutin ang Simulan.|This order was started before. To make it again, press Start.`);
+Nasimulan na dati ang utos na ito. Kung gusto mong gawin ulit, pindutin ang Simulan.|This order was started before. To make it again, press Start.
+Walong handang design|Eight ready designs
+Si Claude ang pipili ng ilaw, kulay, camera, captions, unang segundo at thumbnail ayon sa kuwento. Puwede mo ring sabihin: “Katatakutan ang design.”|Claude chooses the light, colours, camera, captions, first second and thumbnail to fit the story. You can also say: “Use the horror design.”
+Drama ng pamilya|Family drama
+Tips at paliwanag|Tips and explainers
+Alam mo ba|Did you know
+Alamat|Legend
+Teknolohiya|Technology
+Si Claude ang susulat. Ang Nodes, Live editor at mga bot ang gagawa, mag-e-edit at kusang magpo-post. Kasama na ang design, hook, title, thumbnail at tags. Kailangan ang connector sa itaas.|Claude writes it. The Nodes, Live editor and bots make, edit and post it by themselves. Design, hooks, titles, thumbnails and tags are included. Needs the connector above.`);
