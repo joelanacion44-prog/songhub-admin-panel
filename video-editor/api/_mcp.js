@@ -12,6 +12,7 @@ import { SOUND_KINDS } from '../sfx.js';
 import { FEELINGS } from '../doings.js';
 import { ACTS, AIR_NAMES, cleanDraw, FRONT_NAMES, HEARD, LOOKS, PEOPLE, TIMES, WEATHERS, WORN } from '../scene-words.js';
 import { ICONS } from '../stage.js';
+import { LIT } from '../style-engine.js';
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const digest = (s) => createHash('sha256').update(s).digest();
@@ -72,7 +73,7 @@ const design = {
   ...object({
     detail: choice(['full_hd', 'fast'], 'full_hd: sharp scenes in 1080p (default; a slow device goes back by itself). fast: 720p.'),
     light: choice(options('toon', 'light'), 'Light of the scenes. sine: teal and orange; dilim: dark, tense; pula: red danger; ginto: golden afternoon; neon: neon at night; multo: cold and ghostly.'),
-    engine: choice(options('toon', 'engine'), 'Style engine: how the drawn world itself is lit, for komiks, bloke, piksel and block. auto (default): by the story, the hour and the weather, a little different in every video. araw: clear day; umaga: fresh morning; sine: warm light, teal shadows; ginto: golden hour; dapithapon: pink and purple dusk; gabi: moonlight; dilim: horror; multo: pale mist; pula: red danger; neon; ulan: rain. One name counts for every scene, so leave it out when the hour changes in the story.'),
+    engine: choice(options('toon', 'engine'), 'Style engine: how the drawn world itself is lit, for all drawn styles. auto (default): by the story, the hour and the weather, a little different in every video. araw: clear day; umaga: fresh morning; sine: warm light, teal shadows; ginto: golden hour; dapithapon: pink and purple dusk; gabi: moonlight; dilim: horror; multo: pale mist; pula: red danger; neon; ulan: rain. One name counts for every scene, so leave it out when the hour changes in the story.'),
     angle: choice(options('toon', 'angle'), 'Camera angle in the scenes. sinematik: mixed like a film; mababa: from below; mataas: from above; likod: over the shoulder; tagilid: side; tabingi: tilted; ikot: around the person; drone; mukha: very close on the face; kamay: shaky hand.'),
     time: choice(options('toon', 'time'), 'Time of day in every scene. Leave out when it changes in the story.'),
     weather: choice(options('toon', 'weather'), 'Weather in every scene. Leave out when it changes in the story.'),
@@ -85,7 +86,7 @@ const design = {
     caption_size: choice(['small', 'medium', 'large', 'huge'], 'Default medium. Large only with 1 or 2 words at a time.'),
     frame: choice(options('styleedit', 'frame'), 'vignette: dark edges; cinema: black bars. Default none.'),
     colour: choice(options('colour', 'look'), 'Colour grade over everything. hollywood: teal and orange, safe for skin; golden: golden hour; kodak: old film; bloom: soft cinema glow; mono: black and white; daynight: day becomes night.'),
-    camera: choice(options('camera', 'move'), 'Camera movement added in the edit. komiks, bloke and piksel have shots of their own, so leave it out there.'),
+    camera: choice(options('camera', 'move'), 'Camera movement added in the edit. The drawn styles have shots of their own, so leave it out there.'),
     sounds: choice(options('sfx', 'mood').filter((v) => v !== 'auto'), 'Mood of the sound effects. Leave out to choose by the story.'),
     sound_amount: choice(['few', 'some', 'many'], 'Default some.'),
     jolts: { type: 'integer', enum: [0, 1, 2, 3], description: 'Sudden scares in the middle, only for horror and mystery. Leave out for the rest.' },
@@ -108,7 +109,7 @@ const TOOLS = [
       title: string('Topic of the video in a few words', 200),
       scenes: richScenes,
       shape: choice(options('toon', 'shape'), 'Default 9:16 (Shorts, Reels).'),
-      style: choice(DRAWN, 'How it is drawn. komiks: ink cartoon in several shots (default); bloke: 3D story film with blocky people; piksel: 3D world of small cubes; block: smooth 3D film with soft light and a lens; cine: layered cinematic drawing; craft, stick: simpler looks.'),
+      style: choice(DRAWN, 'How it is drawn. komiks: ink cartoon in several shots (default); bloke: 3D story film with blocky people; piksel: 3D world of small cubes; block: smooth 3D film with soft light and a lens; cine: drawn people with coloured lines in a softly lit film world; craft: everything cut from paper with white edges; stick: stick people in a white pencil world where only one colour is strong. All of them do the same doings, in the same places, with the same shots.'),
       character: choice(options('toon', 'who'), 'The person in every scene: lalaki is a man, babae a woman, bata a child. Leave out to choose from the words.'),
       voice: choice(['none', 'tagalog_woman', 'tagalog_man', 'characters', 'english_woman', 'english_man'], 'none: only captions (default). tagalog_*: a firm narrator. characters: a narrator and a voice for each character. english_*: only when every line is English and at most 200 characters.'),
       characters: { type: 'array', maxItems: 4, description: 'How the drawn people look, the same in every scene. Give every person of the story a name and their own hair, clothes and colour.', items: object({
@@ -145,7 +146,7 @@ const TOOLS = [
     inputSchema: object({
       title: string('Topic of the video, shown to the user', 200),
       shape: choice(options('toon', 'shape'), 'Default 9:16 (TikTok, Reels).'),
-      style: choice(options('toon', 'style'), 'How it is drawn. piksel: real 3D world of small cubes with fields and herds of animals; bloke: real 3D story film with blocky people, several shots a line; komiks: ink cartoon in several shots; block: 3D world of cubes with sunlight; craft: cut paper theatre; stick: hand drawn stickman. Leave out for flat 2D.'),
+      style: choice(options('toon', 'style'), 'How it is drawn. piksel: real 3D world of small cubes with fields and herds of animals; bloke: real 3D story film with blocky people, several shots a line; komiks: ink cartoon in several shots; block: 3D world of cubes with sunlight; cine: drawn people in a softly lit film world; craft: cut paper; stick: stick people in a white pencil world. Leave out for flat 2D.'),
       character: choice(options('toon', 'who'), 'The person in every scene: lalaki is a man, babae a woman, bata a child. Leave out to choose from the words.'),
       voice: choice(['none', 'own', 'english_woman', 'english_man'], 'none: only captions (default). own: the user reads each line aloud and records it. The two AI voices speak only English, so use them only when every line is English and at most 200 characters.'),
       look, music, post_language: post,
@@ -203,17 +204,17 @@ const TOOLS = [
 // Words that nearly every Tagalog sentence has and no English one.
 const TAGALOG = /\b(ang|mga|ng|ay|nang|hindi|ito|natin|kung|yung)\b/i;
 const writtenBy = (a) => a.scenes.map(({ say, place = '', layout = '', things = [] }) => ({ say, picture: a.title, motion: 'slow push in', set: { place, layout, things } }));
-// The scenes for a drawing that shows exactly what Claude chose. The three simple styles know only the older words, layout and things.
+// The scenes for a drawing that shows exactly what Claude chose.
 const POSES = { side: 'point', arc: 'think', hero: 'view', finish: 'cheer' };
 function drawnBy(a) {
-  const simple = ['craft', 'stick'].includes(a.style); const end = { suspense: 'surprised', malungkot: 'sad' }[a.music];
+  const end = { suspense: 'surprised', malungkot: 'sad' }[a.music];
   const cast = new Map((a.characters || []).map((p) => [p.name.trim().toLowerCase(), p])); const of = (name) => { const p = cast.get(name.trim().toLowerCase()); return p ? { who: p.who, look: p } : { who: name, look: a.faces === 'simple' ? null : {} }; }; const heard = a.scenes.some((s) => s.sounds?.length); const only = cast.size === 1 ? [...cast.values()][0].name : '';
   return a.scenes.map(({ say, place = '', layout = '', things = [], person: named = '', with: second = '', with_doing: theirs, air, front, ambience, feeling, sounds = [], doing = '', show = [], time = '', weather = '', picture = '', other_angle: other = '', people = [], film = '' }, i) => {
     const { who: person, look } = of(named || only); const mate = second ? { ...of(second), ...(theirs && { act: theirs }) } : null;
     const act = doing || POSES[layout] || (i === a.scenes.length - 1 && end) || ''; const known = Object.keys(ICONS).filter((n) => show.some((e) => e.replace(/\ufe0f/g, '') === ICONS[n]));
     const pose = Object.keys(POSES).find((p) => POSES[p] === act) || (act ? 'side' : i === a.scenes.length - 1 && i ? 'finish' : '');
     return {
-      say, picture: a.pictures === 'ai_photo' && picture ? picture : `${a.title}. ${say}`.slice(0, 800), motion: 'slow push in', ...(film && { find: film }), ...(other && { view2: other }), ...(people.length && { cast: people }), set: simple ? { place, layout: pose, things: [...new Set([...things, ...known])].slice(0, 3) } : { place: '', layout: '', things: [] },
+      say, picture: a.pictures === 'ai_photo' && picture ? picture : `${a.title}. ${say}`.slice(0, 800), motion: 'slow push in', ...(film && { find: film }), ...(other && { view2: other }), ...(people.length && { cast: people }), set: { place: '', layout: '', things: [] },
       ...(sounds.length && { cues: sounds.map(({ sound, on, loud = 'normal' }) => ({ sound, on, loud })) }),
       draw: { ...cleanDraw({ look: look || undefined, simple: a.faces === 'simple', mate, feeling, air, front, hear: ambience, quiet: heard || Boolean(end), place: place === 'night' ? 'city' : place, time: time || (place === 'night' ? 'night' : ''), weather, who: person, act: act === 'view' ? '' : act, show: [...show, ...things.map((n) => ICONS[n])] }, true), ...(act === 'view' && { who: 'nobody' }) },
     };
@@ -235,7 +236,7 @@ export function planOf(name, a) {
     add('export', from);
   };
   const track = a.music || 'ai';
-  const own3d = !a.pictures?.startsWith?.('ai') && a.pictures !== 'real_people' && ['komiks', 'bloke', 'block', 'piksel'].includes(a.style || 'komiks') && name === 'make_and_upload_video';
+  const own3d = !a.pictures?.startsWith?.('ai') && a.pictures !== 'real_people' && LIT.includes(a.style || 'komiks') && name === 'make_and_upload_video';
   const d = { ...a.design }; if (own3d) { delete d.colour; delete d.camera; if (d.frame === 'vignette') delete d.frame; if (!d.captions) Object.assign(d, { captions: 'komiks', caption_colour: d.caption_colour || 'Puti', caption_words: d.caption_words || '2', caption_size: d.caption_size || 'large' }); } // these worlds have light and cameras of their own; a filter or a second camera spoils them
   const given = (values) => Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined));
   const byHand = Boolean(d.captions || d.caption_colour || d.caption_words || d.caption_size || d.frame);

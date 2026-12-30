@@ -1,6 +1,6 @@
 # Characters, places and sound
 
-A viewer stays for a person in a place where something is about to happen. This guide is for `characters` and the scenes of `make_and_upload_video`. It works best with `style: komiks`; the 3D styles and `cine` show skin, hair, hat, glasses and the colour of the clothes, but not every detail.
+A viewer stays for a person in a place where something is about to happen. This guide is for `characters` and the scenes of `make_and_upload_video`. It works best with `style: komiks`; `cine` and `craft` show the same people in every detail; the 3D styles show skin, hair, hat, glasses and the colour of the clothes; `stick` shows hair, what they wear and one strong colour each, so give every person another `colour`.
 
 ## Characters
 

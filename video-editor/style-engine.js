@@ -17,7 +17,9 @@ export const LOOKS = {
 };
 export const LOOK_NAMES = Object.entries(LOOKS).map(([id, { name, about }]) => [id, `${name}: ${about}`]);
 // The styles of scenes whose world the engine can light. The others are flat drawings, photos and films.
-export const LIT = ['komiks', 'bloke', 'piksel', 'block'];
+export const LIT = ['komiks', 'bloke', 'piksel', 'block', 'cine', 'craft', 'stick'];
+// Those with drawn people inside the 3D world.
+export const DRAWN = ['komiks', 'cine', 'craft', 'stick'];
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); const hex = (list) => `#${list.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')}`;
 // The same colour a few degrees further round the wheel.

@@ -592,6 +592,7 @@ function cardFor(node) {
       box.classList.add('slide');
       box.append(now);
     }
+    if (node.type === 'toon' && name === 'style' && !node.values.show) inside.append(stylePictures(field));
     box.append(field);
     inside.append(box);
   }
@@ -625,6 +626,15 @@ function cardFor(node) {
   }
   dressCard(card, node.id, states.get(node.id)?.kind === 'now' && !document.hidden);
   return card;
+}
+// The drawn styles as pictures to press; all of them side by side in styles.webp. The list below keeps the AI pictures too.
+const PICTURED = [['komiks', 'Komiks'], ['cine', 'Cine'], ['craft', 'Craft'], ['stick', 'Stickman'], ['block', 'Cinematic'], ['bloke', '3D bloke'], ['piksel', '3D piksel'], ['', 'Flat 2D']];
+function stylePictures(field) {
+  const group = make('div', '', 'styles'); group.setAttribute('role', 'group'); group.setAttribute('aria-label', 'Pumili ng style');
+  group.append(...PICTURED.map(([id, name], i) => {
+    const b = Object.assign(make('button'), { type: 'button', disabled: field.disabled }); b.setAttribute('aria-pressed', String(field.value === id)); const picture = make('i'); picture.style.backgroundPositionX = `${(i / (PICTURED.length - 1)) * 100}%`; b.append(picture, make('span', name));
+    b.addEventListener('click', () => { if (field.value === id) return; field.before_ = JSON.stringify(graph); field.value = id; field.dispatchEvent(new Event('input')); field.dispatchEvent(new Event('change')); }); return b;
+  })); return group;
 }
 // What the chosen style looks like. Every picture is drawn once.
 // Three moments as they will really look: from the script when there is one, otherwise three everyday ones. Made when the node is seen, one after another, so that nothing stands still.
@@ -1570,7 +1580,7 @@ async function drawScenes(node, signal) {
   setClear(node.values.clear === '1');
   try { return await makeScenes(node, signal); } finally { setLens(null); setClear(false); }
 }
-const DRAWN_AS = 'mga tauhan 5 '; // another one when the drawings have changed, so that films of the old look are made anew
+const DRAWN_AS = 'mga tauhan 6 '; // another one when the drawings have changed, so that films of the old look are made anew
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;
@@ -1916,7 +1926,7 @@ async function styleWork(node, bench, signal) {
     const did = [];
     const { applyEdit, EDIT_PARTS, putCta, putNames, putTitle } = await import('./style-edit.js');
     if (node.type === 'styleedit') did.push(values.style === 'custom' ? 'Custom' : EDITS[values.style].name, ...await applyEdit(ed, values.style === 'custom' ? customStyle(values) : values.style, { ...(ancestors(graph, node.id).some((n) => n.type === 'toon') && { parts: new Set(EDIT_PARTS.map(([id]) => id).filter((id) => id !== 'gaps')) }), strength: // a drawn scene without a voice is quiet, not empty
-       values.strength, drawn: !ancestors(graph, node.id).some((n) => n.type === 'toon' && n.values.show) && !(mediaOf(node).list.length && !mediaOf(node).mix) && ancestors(graph, node.id).some((n) => n.type === 'toon' && ['komiks', 'bloke', 'piksel', 'block'].includes(n.values.style)), tell, signal }));
+       values.strength, drawn: !ancestors(graph, node.id).some((n) => n.type === 'toon' && n.values.show) && !(mediaOf(node).list.length && !mediaOf(node).mix) && ancestors(graph, node.id).some((n) => n.type === 'toon' && LIT.includes(n.values.style)), tell, signal }));
     if (node.type === 'smart') {
       const drawn = ancestors(graph, node.id).some((n) => n.type === 'toon');
       if (!ed.captions.length && !drawn) { tell('Pinapakinggan muna ang sinasabi'); try { await bench.captions({}); } catch (error) { if (signal.aborted) throw error; console.warn(error); } bench.fresh(); } // the words tell as much as the pictures
@@ -2227,7 +2237,7 @@ async function coverOf(node, { ed }, signal) {
   const toon = before.find((n) => n.type === 'toon'); let frame = null; // flat drawings get a drawing of their own; the others show what is in the video
   const lead = scenes.find((s) => s.draw?.place) || {}; const own = { place: node.values.place, props: node.values.props.split(/[,\n]+/).map((t) => t.trim()).filter(Boolean).slice(0, 3) }; await loadArt().catch(() => {});
   const setting = { place: own.place || lead.draw?.place || '', show: own.props.length ? own.props.map(thingOf).filter(Boolean) : [], chosen: Boolean(own.place || own.props.length), time: lead.draw?.time || '', weather: lead.draw?.weather || '', who: lead.draw?.who || '', engine: toon && !toon.values.show ? choiceOf(toon.values, darkStory(scenes)) : null, style: toon?.values.show ? '' : toon?.values.style || '', actor: toon?.values.who || '' };
-  if (toon && results[toon.id]?.clips && (toon.values.show || ['piksel', 'bloke', 'block', 'komiks'].includes(toon.values.style) || Object.hasOwn(DRAMAS, toon.values.style))) try { const still = toon.values.show !== 'tao' && Object.values(results[toon.id].stills || {}).flat().find((b) => b instanceof Blob); frame = still || await bestFrame(results[toon.id].clips); } catch (error) { console.warn(error); }
+  if (toon && results[toon.id]?.clips && (toon.values.show || LIT.includes(toon.values.style) || Object.hasOwn(DRAMAS, toon.values.style))) try { const still = toon.values.show !== 'tao' && Object.values(results[toon.id].stills || {}).flat().find((b) => b instanceof Blob); frame = still || await bestFrame(results[toon.id].clips); } catch (error) { console.warn(error); }
   return makeCover({
     frame, setting, exact, tag: node.values.tag.trim().slice(0, 24), people: Boolean(toon?.values.show), topic, said, wish, scenes, signal, how: node.values.how, to: before.find((n) => n.type === 'script')?.values.to || 'tl', size: [ed.canvas.width, ed.canvas.height],
     layout: node.values.layout, more: Boolean(viralPicks()) || !sessionStorage.getItem('editor-cloud'), spare: ed.plan?.thumbnail?.text || ed.plan?.hook, askAi: (values) => askApi('post', values, signal), onSay: (say) => showWork(node.id, say),

@@ -8,7 +8,7 @@ import { beast, beastIn, spotOf } from './bloke-beasts.js';
 import { cloudsOf } from './bloke-pixel.js';
 import { board, chance, forget, inkMat, Kit, loadThree, setLook, T } from './bloke-kit.js';
 import { buildPlace, CROWDED, isIndoors, makeProp, propFor } from './bloke-world.js';
-import { lookFor } from './style-engine.js';
+import { DRAWN, lookFor } from './style-engine.js';
 import { through } from './bloke-lens.js';
 import { directed, standFor } from './shots.js';
 import { secondSpeaks, speechOf } from './acting.js';
@@ -74,8 +74,8 @@ const SUNS = { day: ['#fff2d0', 4.5, '#a4c4ff', '#6a62b0', 2], sunset: ['#ffbe78
 function build(plan) {
   if (plan.spot && plan.spot !== plan.at) plan = { ...plan, at: plan.spot }; // here every place is built
   const pixel = plan.style === 'piksel';
-  const film = plan.style === 'block'; const paper = plan.style === 'komiks'; const real = !pixel && !plan.host; const eng = plan.engine || (film ? lookFor({ look: 'auto' }, plan) : null);
-  setLook(pixel ? 'pixel' : film ? 'film' : 'ink', Boolean(eng));
+  const film = plan.style === 'block'; const paper = DRAWN.includes(plan.style); const cine = plan.style === 'cine'; const real = !pixel && !plan.host; const eng = plan.engine || (film || (paper && plan.style !== 'komiks') ? lookFor({ look: 'auto' }, plan) : null);
+  setLook(pixel ? 'pixel' : film ? 'film' : { cine: 'cine', craft: 'craft', stick: 'sketch' }[plan.style] || 'ink', Boolean(eng));
   const scene = new T.Scene();
   const say = plan.say || '';
   const night = plan.time === 'night';
@@ -95,13 +95,14 @@ function build(plan) {
   }, { lit: true });
   sky.geometry.dispose(); sky.geometry = new T.SphereGeometry(80, 24, 12); sky.material.side = T.BackSide; sky.material.depthWrite = false; scene.add(sky);
   scene.fog = inside ? null : new T.Fog(low, ...(eng ? eng.haze : [26, 88])); sky.material.fog = false;
-  const [sun, power, over, under, soft] = eng ? [eng.sun[0], eng.sun[1] * (pixel ? 1.35 : film ? 1 : 0.8), eng.air[0], eng.air[1], eng.air[2] * (film || pixel ? 1 : 0.85)] : lights[inside && !danger ? 'room' : kind] || lights.day;
+  const [sun, power, over, under, soft] = eng ? [eng.sun[0], eng.sun[1] * (pixel ? 1.35 : film || cine ? 1 : 0.8), eng.air[0], eng.air[1], eng.air[2] * (film || pixel || cine ? 1 : 0.85)] : lights[inside && !danger ? 'room' : kind] || lights.day;
   const dim = night || ['dilim', 'multo', 'pula'].includes(eng?.id); // a room at night: less light from everywhere, a warm lamp, and shadows
-  const key = new T.DirectionalLight(sun, inside && night ? power * (eng && !pixel ? 0.42 : 0.8) : inside && eng && !pixel ? power * 0.8 : power);
+  const paler = (c) => (plan.style === 'stick' ? `#${new T.Color(c).lerp(new T.Color('#ffffff'), dim ? 0.3 : 0.62).getHexString()}` : c); // white paper keeps its white
+  const key = new T.DirectionalLight(paler(sun), inside && night ? power * (eng && !pixel ? 0.42 : 0.8) : (inside && eng && !pixel ? power * 0.8 : power) * (plan.style === 'stick' ? 0.8 : 1));
   key.position.set(...(eng ? (inside ? [eng.sun[2][0] * 0.6, 12, 10] : eng.sun[2].map((v, i) => (i === 1 ? Math.max(6, v) : v))) : [-6, 12, 9])); key.target.position.set(0, 0, -3); key.castShadow = true;
-  Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -12, near: 1, far: 40 }); key.shadow.mapSize.set(pixel ? 1536 : 1024, pixel ? 1536 : 1024); key.shadow.bias = -0.002; key.shadow.normalBias = film ? 0.1 : 0.05; if (film) key.shadow.radius = 2.5;
-  scene.add(key, key.target, new T.HemisphereLight(over, under, soft * (eng && inside && !pixel ? (dim ? 0.62 : 0.85) : 1)));
-  if (eng) { const rim = new T.DirectionalLight(...eng.rim); rim.position.set(key.position.x > 0 ? -6 : 6, 4.5, -7); rim.target.position.set(0, 1.6, 0); scene.add(rim, rim.target); const front = new T.DirectionalLight('#fff4ea', pixel ? 0.5 : dim ? 0.4 : 0.8); front.position.set(rim.position.x * 0.3, 3, 10); front.target.position.set(0, 2, 0); scene.add(front, front.target); if (inside) { const lamp = new T.PointLight(dim ? '#ffc890' : eng.sun[0], dim ? 13 : 9, 15, 1.7); lamp.position.set(-2.4, 4.3, 1.4); scene.add(lamp); } }
+  Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -12, near: 1, far: 40 }); key.shadow.mapSize.set(pixel ? 1536 : 1024, pixel ? 1536 : 1024); key.shadow.bias = -0.002; key.shadow.normalBias = film ? 0.1 : 0.05; if (film || cine) key.shadow.radius = 2.5;
+  scene.add(key, key.target, new T.HemisphereLight(paler(over), paler(under), soft * (eng && inside && !pixel ? (dim ? 0.62 : 0.85) : 1)));
+  if (eng) { const rim = new T.DirectionalLight(paler(eng.rim[0]), eng.rim[1] * (plan.style === 'stick' ? 0.4 : 1)); rim.position.set(key.position.x > 0 ? -6 : 6, 4.5, -7); rim.target.position.set(0, 1.6, 0); scene.add(rim, rim.target); const front = new T.DirectionalLight('#fff4ea', pixel ? 0.5 : dim ? 0.4 : 0.8); front.position.set(rim.position.x * 0.3, 3, 10); front.target.position.set(0, 2, 0); scene.add(front, front.target); if (inside) { const lamp = new T.PointLight(dim ? '#ffc890' : eng.sun[0], dim ? 13 : 9, 15, 1.7); lamp.position.set(-2.4, 4.3, 1.4); scene.add(lamp); } }
   scene.add(buildPlace(plan.at, night));
   const clouds = pixel && !inside && !['space', 'sea'].includes(plan.at) ? cloudsOf(plan.seed % 9) : null;
   if (clouds) { if (night || danger) clouds.material.color.set(night ? '#5a6cb0' : '#ffb0a0'); scene.add(clouds); }
@@ -111,7 +112,7 @@ function build(plan) {
   const deed = plan.act === 'view' ? 'point' : danger && plan.act === 'cheer' ? 'surprised' : plan.act;
   const seed = plan.seed || 0;
   const army = SOLDIER.test(say) && ['man', 'worker', 'grandfather'].includes(plan.person.who);
-  const draws = (p, f, n, small) => paperFolk(p, { feel: f, seed: n, engine: eng, small, night: dim }); const hero = paper ? draws(plan.person, feel, seed % 7) : somebody(lookOf(army ? { ...plan.person, who: pixel ? 'soldier' : 'worker' } : plan.person, seed), feel, seed % 7, deed); scene.add(hero);
+  const draws = (p, f, n, small) => paperFolk(p, { feel: f, seed: n, engine: eng, small, night: dim, style: plan.style, side: key.position.x > 0 ? 1 : -1 }); const hero = paper ? draws(plan.person, feel, seed % 7) : somebody(lookOf(army ? { ...plan.person, who: pixel ? 'soldier' : 'worker' } : plan.person, seed), feel, seed % 7, deed); scene.add(hero);
   const pair = Boolean(plan.pair) && plan.act !== 'together'; const theirs = pair ? (['run', 'hide', 'fall'].includes(plan.mate) ? 'shock' : plan.mate === 'cry' ? 'sad' : ['laugh', 'cheer', 'dance', 'wave'].includes(plan.mate) ? 'happy' : plan.mate === 'surprised' ? 'shock' : 'plain') : ''; const other = pair ? paper ? draws(plan.other, theirs, 5) : somebody(lookOf(plan.other, seed + 3), theirs, 5, plan.mate) : plan.act === 'together' ? paper ? draws(plan.other, feel === 'plain' ? 'happy' : feel, 5) : somebody(lookOf(plan.other, seed + 3), feel === 'plain' ? 'happy' : feel, 5) : null;
   hero.userData.acts = true; if (other) other.userData.acts = true;
   if (other) { other.position.set(1.9, 0, -0.35); other.rotation.y = -0.5; scene.add(other); }
@@ -173,7 +174,7 @@ function build(plan) {
     if (['street', 'city', 'terminal'].includes(plan.at) || ['street', 'city', 'terminal'].includes(plan.spot)) { const car = makeProp(['jeep', 'trike', 'car'][seed % 3]); const way = seed % 2 ? 1 : -1; car.rotation.y = way > 0 ? 0 : PI; scene.add(car); life.push((t) => { const p = ((t * 0.2 + (seed % 7) / 7) % 1.5); car.visible = p < 1; car.position.set(way * (-17 + 34 * p), Math.abs(sin(t * 13)) * 0.03, -6.4); }); }
     if (['street', 'city', 'terminal', 'market', 'village', 'school'].includes(plan.spot) && !herd.length) for (const n of [0, 1]) { const who = ['woman', 'student', 'man', 'grandmother'][(seed + n) % 4]; const p = paper ? draws(looked(dress(who, seed + n * 57, n), lookFrom(who, Math.imul(seed + n * 177 + 9, 2654435761) >>> 0)), 'plain', n, true) : extra(seed + n * 3, 'plain', 'walk'); scene.add(p); const way = (seed + n) % 2 ? 1 : -1; let drawn = -1; life.push((t) => { const x = ((t * 1.3 + n * 6 + (seed % 5)) % 15) - 7.5; p.position.set(way * x, 0, inside ? -4.4 : -4.6 - n * 0.9); if (p.userData.paper) p.userData.flip = way < 0; else p.rotation.y = way * 1.35; const now = Math.floor(t * 12); if (now !== drawn) { drawn = now; p.userData.move(t + n, 'walk', false); } }); life.passers = [...(life.passers || []), p]; }
   }
-  return { scene, hero, other, pair, life, crowd, giant, beside, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball'].includes(plan.at), inside, danger, feel, deed, eng, film, paper, real, unseen: UNSEEN.test(say), lens: Boolean(eng) && !pixel && !pace.slow, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
+  return { scene, hero, other, pair, life, crowd, giant, beside, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball'].includes(plan.at), inside, danger, feel, deed, eng, film, line: { craft: '#fff4e2', stick: '#1d1b26' }[plan.style] || '#191531', paper, real, unseen: UNSEEN.test(say), lens: Boolean(eng) && !pixel && plan.style !== 'stick' && !pace.slow, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
 }
 const worlds = new Map(); // the last few scenes, by their plan
 function worldOf(plan) {
@@ -287,7 +288,7 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   const began = performance.now(); if (world.real && !world.paper && beside?.userData.glass) reflect(world, beside);
   const fine = pace.slow ? 0.7 : 1;
   const gl = renderer(Math.round(w * fine), Math.round(h * fine));
-  inkMat().uniforms.wide.value = (wide ? 0.8 : 1.15) * (pixel ? 0.6 : 1);
+  inkMat().uniforms.wide.value = (wide ? 0.8 : 1.15) * (pixel ? 0.6 : plan.style === 'craft' ? 1.25 : 1); inkMat().uniforms.color.value.set(world.line);
   const cut = world.last !== shot; world.last = shot; if (cut && pace.slow) world.lens = false;
   gl.shadowMap.needsUpdate = !pace.slow || cut || pace.turn++ % 4 === 0;
   if (world.lens) through(gl, scene, cam, { focus: Math.max(1.6, cam.position.distanceTo(new T.Vector3(film.thing ? 0 : hero.position.x, 1.8, film.thing ? 2.3 : hero.position.z))), soft: { face: 1, insert: 1, mid: 0.75, wide: 0.35 }[shot.kind] ?? 0.5, glow: world.eng.glow }); else gl.render(scene, cam);
@@ -310,7 +311,7 @@ export async function spotPicture(plan, w, h) {
   if (world.inside) world.scene.traverse((o) => { if (o.geometry?.parameters?.radius === 80) o.visible = false; });
   if (world.inside) world.scene.background = new T.Color('#6d6690'); // above the wall is the ceiling, not the sky
   const cam = new T.PerspectiveCamera(w > h ? 40 : 58, w / h, 0.1, 200); const v = plan.view || 0; const [vx, vy, vz, lx] = [[0.6, 2.7, 0, 0], [-1.1, 2.5, 0.2, 0.5], [1.7, 2.9, -0.4, -0.7], [-0.3, 3.3, 0.5, 0.2], [1.1, 2.2, -0.9, -0.2], [-1.8, 2.8, -0.3, 0.9], [0.2, 2.4, -1.3, 0.1]][v % 7]; cam.position.set(vx * (world.inside ? 0.8 : 1), vy, (world.inside ? 6.4 : 8.4) + vz); cam.lookAt(lx, 2.5, -4); // another side of the place in every video and every scene
-  const gl = renderer(Math.round(w), Math.round(h)); inkMat().uniforms.wide.value = 0.9; gl.shadowMap.needsUpdate = true; if (world.lens) through(gl, world.scene, cam, { focus: 8, soft: 0.15, glow: world.eng.glow }); else gl.render(world.scene, cam);
+  const gl = renderer(Math.round(w), Math.round(h)); inkMat().uniforms.wide.value = 0.9; inkMat().uniforms.color.value.set(world.line); gl.shadowMap.needsUpdate = true; if (world.lens) through(gl, world.scene, cam, { focus: 8, soft: 0.15, glow: world.eng.glow }); else gl.render(world.scene, cam);
   const c = Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) }); c.getContext('2d').drawImage(gl.domElement, 0, 0, c.width, c.height); forget(world.scene);
   if (spots.size > 6) spots.delete(spots.keys().next().value); spots.set(key, c); return c;
 }
@@ -331,7 +332,7 @@ export function drawHost(ctx, w, h, t, plan) {
   cam.position.set(sin(t * 0.35) * 0.45, 2.62 - drop, 4.7 + sin(t * 0.5) * 0.12);
   cam.lookAt(0, 2.42 - drop, 0);
   const gl = renderer(w, h);
-  inkMat().uniforms.wide.value = world.pixel ? 0.7 : 1.1;
+  inkMat().uniforms.wide.value = world.pixel ? 0.7 : 1.1; inkMat().uniforms.color.value.set(world.line);
   gl.shadowMap.needsUpdate = true;
   gl.render(scene, cam);
   ctx.drawImage(gl.domElement, 0, 0, w, h);
@@ -345,7 +346,7 @@ export async function blokeFace(plan, size = 1100) {
   hero.visible = true; hero.position.set(0, 0, 0); hero.rotation.set(0, 0.22, 0); hero.userData.move(0.55, ['surprised', 'sad', 'cheer', 'think'].includes(plan.act) ? plan.act : 'surprised', true);
   scene.fog = null; const lamp = new T.PointLight('#ffffff', 26, 0, 1.6); lamp.position.set(1.6, 3.3 - world.tall, 3); scene.add(lamp);
   const cam = new T.PerspectiveCamera(30, size / h, 0.1, 60); const up = 2.3 - world.tall; cam.position.set(0.15, up + 0.05, 5.6); cam.lookAt(0, up, 0);
-  const gl = renderer(size, h); inkMat().uniforms.wide.value = world.pixel ? 0.7 : 1.2; const film = (colour) => { scene.background = new T.Color(colour); gl.shadowMap.needsUpdate = true; gl.render(scene, cam); const c = Object.assign(document.createElement('canvas'), { width: size, height: h }).getContext('2d', { willReadFrequently: true }); c.drawImage(gl.domElement, 0, 0); return c; };
+  const gl = renderer(size, h); inkMat().uniforms.wide.value = world.pixel ? 0.7 : 1.2; inkMat().uniforms.color.value.set(world.line); const film = (colour) => { scene.background = new T.Color(colour); gl.shadowMap.needsUpdate = true; gl.render(scene, cam); const c = Object.assign(document.createElement('canvas'), { width: size, height: h }).getContext('2d', { willReadFrequently: true }); c.drawImage(gl.domElement, 0, 0); return c; };
   const [black, white] = [film('#000000'), film('#ffffff')]; const a = black.getImageData(0, 0, size, h); const b = white.getImageData(0, 0, size, h).data; const d = a.data;
   for (let i = 0; i < d.length; i += 4) { const see = max(0, 255 - max(b[i] - d[i], b[i + 1] - d[i + 1], b[i + 2] - d[i + 2])); d[i + 3] = see; if (see > 0 && see < 255) for (let j = 0; j < 3; j++) d[i + j] = Math.min(255, (d[i + j] * 255) / see); }
   black.putImageData(a, 0, 0); scene.background = null; forget(scene);

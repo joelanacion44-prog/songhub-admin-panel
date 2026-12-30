@@ -16,4 +16,4 @@ export const TITLE_MOVES = { baliktad: 'Bumabaligtad na letra', bagsak: 'Bumabag
 export const WAYS = { full: 'Buong screen', top: 'Kalahati sa itaas, ikaw sa ibaba', bottom: 'Kalahati sa ibaba, ikaw sa itaas', circle: 'Bilog sa sulok', clip: 'Bagong clip sa timeline' };
 export const names = (list) => Object.entries(list).map(([id, n]) => [id, Array.isArray(n) ? n[0] : n]);
 export const STRENGTH = [['0.3', 'Mahina'], ['0.6', 'Katamtaman'], ['1', 'Malakas']];
-export const SCENE_STYLES = [['piksel', '3D piksel'], ['bloke', '3D bloke'], ['komiks', 'Komiks na kuwento'], ['cine', 'Cinematic 2.5D'], ['stick', 'Stickman v3']];
+export const SCENE_STYLES = [['piksel', '3D piksel'], ['bloke', '3D bloke'], ['komiks', 'Komiks na kuwento'], ['cine', 'Cine: guhit na parang pelikula'], ['craft', 'Craft: ginupit na papel'], ['stick', 'Stickman: guhit sa puting papel']];

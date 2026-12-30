@@ -1,8 +1,5 @@
 // Animated 2D scenes made on this device: no key, no queue, no cost. The words of a scene choose the place, the person and the things.
 import { drawBloke, drawHost, readyBloke } from './bloke.js';
-import { drawCine } from './cine.js';
-import { drawCraft } from './craft.js';
-import { drawStick } from './stick.js';
 import { drawAir, drawFront } from './air.js';
 import { ambienceOf } from './ambience.js';
 import { LIT, lookFor } from './style-engine.js';
@@ -60,19 +57,19 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
 }
 
 // The styles somebody can choose, besides flat.
-const STYLES = { block: drawBloke, craft: drawCraft, stick: drawStick, cine: drawCine, komiks: drawBloke, bloke: drawBloke, piksel: drawBloke };
+const STYLES = Object.fromEntries(LIT.map((style) => [style, drawBloke]));
 
 // Gets the pictures of a scene; before that a scene is drawn without its things.
 export async function readyScene(plan) {
   await prepare(plan); if (LIT.includes(plan.style) && Object.hasOwn(DOINGS, plan.act) && !plan.show?.length && !plan.chosen.length) plan.items = []; // a doing brings its own things; guessed ones would only be in the way
-  if (['komiks', 'bloke', 'piksel', 'block'].includes(plan.style)) await readyBloke(plan);
+  if (LIT.includes(plan.style)) await readyBloke(plan);
   if (plan.style && plan.items?.length && !plan.chosen.length) plan.things = plan.items.slice(0, 3).filter(keyOf);
   return plan;
 }
 // The picture of a scene at time t, of so many seconds.
 export function drawToon(ctx, w, h, t, seconds, plan) {
   if (plan.host) { drawHost(ctx, w, h, t, plan); return; }
-  if (STYLES[plan.style]) STYLES[plan.style](ctx, w, h, t, clamp(t / seconds), ['cine', 'komiks', 'bloke', 'piksel', 'block'].includes(plan.style) ? plan : { ...plan, person: plan.who, colors: plan.paper }); else drawStage(ctx, w, h, t, seconds, plan);
+  if (STYLES[plan.style]) STYLES[plan.style](ctx, w, h, t, clamp(t / seconds), plan); else drawStage(ctx, w, h, t, seconds, plan);
   if (plan.air) drawAir(ctx, w, h, t, plan.air, plan.time === 'night');
   if (plan.front) drawFront(ctx, w, h, t, plan.front);
 }

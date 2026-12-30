@@ -8,7 +8,7 @@ export const loadThree = () => (loading ??= import('./vendor/three.js').then((m)
 // clean: surfaces without scratches and stains, for the style engine.
 let look = 'ink'; let clean = false;
 export const setLook = (name, tidy = false) => { look = name; clean = tidy; };
-export const isFilm = () => look === 'film';
+export const isFilm = () => look === 'film' || look === 'cine';
 export const isPixel = () => look === 'pixel';
 const INK = '#191531';
 export const chance = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -65,18 +65,23 @@ function coarse(name) {
   return made.get(key);
 }
 function surface(name) {
-  const key = clean ? `clean ${name}` : name;
+  const key = `${look === 'craft'}${clean ? 'clean ' : ''}${name}`;
   if (!made.has(key)) {
     const canvas = Object.assign(document.createElement('canvas'), { width: TILE, height: TILE });
     const c = canvas.getContext('2d');
     c.fillStyle = clean ? '#9a97ae' : '#4d4a78'; c.fillRect(0, 0, TILE, TILE); // the joints
-    PAINT[name](c);
+    if (name) PAINT[name](c); else { c.fillStyle = '#fff'; c.fillRect(0, 0, TILE, TILE); }
+    if (look === 'craft') fibres(c);
     const map = new T.CanvasTexture(canvas);
     Object.assign(map, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, colorSpace: T.SRGBColorSpace, anisotropy: 4 });
     made.set(key, map);
   }
   return made.get(key);
 }
+// Paper: short fibres, light and dark.
+function fibres(c) { for (let i = 0; i < 900; i++) { const [x, y, a] = [chance(i * 2.3) * TILE, chance(i * 5.9) * TILE, chance(i * 9.1) * 6.3]; const l = 4 + chance(i * 1.7) * 13; c.strokeStyle = i % 2 ? `rgba(60,40,30,${0.05 + chance(i) * 0.09})` : 'rgba(255,255,255,.34)'; c.lineWidth = 0.8 + chance(i * 3) * 1.1; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); } }
+// A pencil world: everything is white paper with a breath of its colour, only strong red and yellow stay.
+const pale = (mat) => { mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 c = diffuseColor.rgb; float hi = max(c.r, max(c.g, c.b)); float lo = min(c.r, min(c.g, c.b)); float strong = smoothstep(.5, .75, hi - lo) * step(c.b, c.r * .3) * step(c.b, c.g + .02); vec3 grey = vec3(dot(c, vec3(.3, .59, .11))); vec3 sheet = mix(vec3(.97, .965, .94), mix(grey, c, .8), .2); sheet *= .8 + .2 * smoothstep(0., .5, grey.r); diffuseColor.rgb = mix(sheet, c, strong * .9); }'); }; mat.customProgramCacheKey = () => 'pale'; return mat; };
 // Three steps of light instead of a soft fall: that is what makes it look drawn.
 let steps = null;
 function ramp() {
@@ -91,7 +96,7 @@ export function matOf(name, pixel = false) {
     return mats.get(key);
   }
   const key = `${look} ${clean} ${name}`;
-  if (!mats.has(key)) mats.set(key, isFilm() ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, map: name ? surface(name) : null }) : new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), map: name ? surface(name) : null }));
+  if (!mats.has(key)) mats.set(key, isFilm() ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, map: name ? surface(name) : null }) : look === 'craft' ? new T.MeshLambertMaterial({ vertexColors: true, map: surface(name || '') }) : look === 'sketch' ? pale(new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), map: name ? surface(name) : null })) : new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), map: name ? surface(name) : null }));
   return mats.get(key);
 }
 // The line around everything: the same shape a little larger, seen from inside. As wide close by as far away, within limits.
@@ -129,7 +134,7 @@ function bevelled(w, h, d, r) {
 // Collects shapes and joins those with the same surface. y is always the bottom of a shape.
 export class Kit {
   // lines: whether the pixel look draws a line around it, as it does for people
-  constructor({ lines = false } = {}) { this.parts = new Map(); this.pixel = isPixel(); this.lines = look === 'ink' || (this.pixel && lines); }
+  constructor({ lines = false } = {}) { this.parts = new Map(); this.pixel = isPixel(); this.lines = ['ink', 'craft', 'sketch'].includes(look) || (this.pixel && lines); }
 
   // Cubes that fill a shape: only the sides that can be seen. inside(i, j, k) tells which cubes are there.
   cubes(x, y, z, side, count, inside, color, skin = '') {
@@ -242,7 +247,7 @@ export function board(w, h, width, height, paint, { lit = false, clear = false, 
   if (few < 1) map.magFilter = T.NearestFilter;
   const kind = lit ? T.MeshBasicMaterial : isFilm() ? T.MeshLambertMaterial : T.MeshToonMaterial;
   const mat = new kind({ map, transparent: clear, alphaTest: clear ? 0.03 : 0, ...(lit || isFilm() ? {} : { gradientMap: ramp() }) });
-  const mesh = new T.Mesh(new T.PlaneGeometry(w, h), mat);
+  if (look === 'sketch') pale(mat); const mesh = new T.Mesh(new T.PlaneGeometry(w, h), mat);
   mesh.receiveShadow = !lit;
   return mesh;
 }
