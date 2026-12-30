@@ -640,9 +640,9 @@ function sample(node) {
     if (samples.has(key)) { if (canvas.isConnected) show(canvas); return; } if (stop || !canvas.isConnected) { if (canvas.isConnected) wait(); return; } const big = Object.assign(make('canvas'), { width: canvas.width, height: canvas.height }); const c = big.getContext('2d'); const things = props.split(/[,\n]+/).filter((t) => t.trim()).map(thingOf).filter(Boolean); const story = own ? told.map((s) => s.picture).join(' ') : `halimbawa ${style}`; const dark = own && darkStory(told, script);
     for (const [n, i] of chosen.entries()) {
       const scene = { ...all[i], draw: { ...all[i].draw, ...(place && { place }), ...(time && { time }), ...(weather && { weather }), ...(things.length && { show: things }), ...((place || time) && { fixed: true }) } }; const plan = planScene(scene, i, all.length + (own ? 0 : 1), story, who, style); const angle = angleOf(node.values.angle, i, all.length); plan.angle = angle; plan.engine = lit ? lookFor(choiceOf(node.values, dark), plan) : null;
-      if (own && i === 0 || angle !== 'mukha') plan.shots = new Proxy({}, { get: () => [{ kind: 'mid', n: n * 2, from: 0, to: 4 }], set: () => true });
+      const view = plan.show.length && n === 1 ? ['insert', 'insert'] : [['full', 'wide'], ['side', 'mid'], ['mid', 'mid']][n]; plan.shots = new Proxy({}, { get: () => [{ view: view[0], kind: view[1], n: n * 2, from: 0, to: 4 }], set: () => true });
       await readyScene(plan); const f = Object.assign(make('canvas'), { width: fw, height: fh }); const x = f.getContext('2d'); drawToon(x, fw, fh, 1.75, 4, plan);
-      for (const one of [!['bloke', 'piksel', 'block'].includes(style) && bendOf(angle === 'mukha' && style === 'komiks' ? '' : angle), !lit && lightOver(light)]) if (one) one(x, fw, fh, 1.75);
+      for (const one of [!LIT.includes(style) && bendOf(angle), !lit && lightOver(light)]) if (one) one(x, fw, fh, 1.75);
       c.save(); c.beginPath(); c.roundRect(n * (fw + 8), 0, fw, fh, 14); c.clip(); c.drawImage(f, n * (fw + 8), 0); c.restore(); if (canvas.isConnected) canvas.getContext('2d').drawImage(big, 0, 0); await new Promise((ok) => { setTimeout(ok, 60); });
     }
     if (samples.size > 12) samples.delete(samples.keys().next().value); samples.set(key, big); for (const seen of document.querySelectorAll('.sample')) if (seen.dataset.key === key) show(seen);
@@ -1564,7 +1564,7 @@ async function drawScenes(node, signal) {
   setClear(node.values.clear === '1');
   try { return await makeScenes(node, signal); } finally { setLens(null); setClear(false); }
 }
-const DRAWN_AS = 'mga tauhan 2 '; // another one when the drawings have changed, so that films of the old look are made anew
+const DRAWN_AS = 'mga tauhan 3 '; // another one when the drawings have changed, so that films of the old look are made anew
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;
@@ -1575,9 +1575,9 @@ async function makeScenes(node, signal) {
   const { show } = node.values;
   const sign = DRAWN_AS + signOf(graph, node) + JSON.stringify(scenes) + (list.length ? `${mix} ${keyOf(list)}` : ''); // a sound is told apart by its take
   if (results[node.id]?.clips && results[node.id].sign === sign) return mark(node.id, 'done', 'Ginamit ulit ang naunang animation');
-  const power = powerOf(node); const real3d = !show && ['bloke', 'piksel', 'block'].includes(node.values.style); const lit = !show && LIT.includes(node.values.style) && choiceOf(node.values, darkStory(scenes, script)); setEngine(lit || null); const angleAt = (i) => angleOf(node.values.angle, (piece?.from || 0) + i, piece?.all || scenes.length);
+  const power = powerOf(node); const real3d = !show && LIT.includes(node.values.style); const lit = !show && LIT.includes(node.values.style) && choiceOf(node.values, darkStory(scenes, script)); setEngine(lit || null); const angleAt = (i) => angleOf(node.values.angle, (piece?.from || 0) + i, piece?.all || scenes.length);
   // Over every finished frame: the angle (in a 3D world the camera itself stands there), the light, and the thrill.
-  const lens = (i) => { const seconds = secondsFor(scenes[i], 26); const over = [(!real3d || mine[i] !== undefined || shares[i]?.length) && bendOf(angleAt(i) === 'mukha' && !show && node.values.style === 'komiks' && !shares[i]?.length ? '' : angleAt(i), { i, seconds }), (!lit || mine[i] !== undefined || shares[i]?.length) && lightOver(node.values.light), power && lensOf({ i: (piece?.from || 0) + i, n: piece?.all || scenes.length, seconds, power })].filter(Boolean); setLens(over.length ? (...frame) => { for (const one of over) one(...frame); } : null); };
+  const lens = (i) => { const seconds = secondsFor(scenes[i], 26); const over = [(!real3d || mine[i] !== undefined || shares[i]?.length) && bendOf(angleAt(i) === 'mukha' && !show && node.values.style === 'komiks' && !shares[i]?.length ? '' : angleAt(i), { i, seconds }), (!lit || mine[i] !== undefined || shares[i]?.length) && lightOver(node.values.light), power && lensOf({ i: (piece?.from || 0) + i, n: piece?.all || scenes.length, seconds, power, calm: real3d && node.values.style !== 'piksel' && mine[i] === undefined && !shares[i]?.length })].filter(Boolean); setLens(over.length ? (...frame) => { for (const one of over) one(...frame); } : null); };
   const mine = [];
   const all = shareMedia(piece ? piece.all : scenes.length, list.length, mix); const shares = piece ? all.slice(piece.from, piece.from + scenes.length) : all;
   const times = {}; // how often each was shown

@@ -1,4 +1,5 @@
 // The places and the things of the 3D block world. A person is three units high and stands at the origin; the camera looks from +z.
+import { makeReal, realOf } from './real-things.js';
 import { Kit, T, board, chance, isPixel, words } from './bloke-kit.js';
 import { beast } from './bloke-beasts.js';
 import { dotted, PIXEL_SETS } from './bloke-pixel.js';
@@ -52,7 +53,7 @@ const PROPS = {
 // Words of the line that name a thing we can build, and the pictures that stand for it.
 const NAMED = [['truck', /\btrak\b|\btruck\w*/i], ['jeep', /\bjeep\w*|\bdyip\w*/i], ['trike', /\btricycle\w*|\btraysikel\w*/i], ['fridge', /\bfreezer\w*|\bref\b|\brefrigerator\w*|\bfridge/i], ['store', /\bsari-?sari\b|\btindahan\w*/i], ['hut', /\bkubo\b/i], ['tv', /\bTV\b|\btelebisyon\w*/i], ['pot', /\bkaldero\w*|\bpagluto|\bnagluto|\bsabaw|\bulam\b/i], ['cash', /\bpera\w*|\bpiso\b|\bsahod|\bsweldo|\bmoney\b/i], ['car', /\bkotse\w*|\bcar\b/i]];
 const BY_PICTURE = { '🚙': 'jeep', '🚗': 'car', '🚚': 'truck', '🛻': 'truck', '🚕': 'car', '🏠': 'house', '🏡': 'house', '🛖': 'hut', '🍲': 'pot', '🥘': 'pot', '💵': 'cash', '💰': 'cash', '📺': 'tv', '🏪': 'store', '🧊': 'fridge' };
-export const propFor = (say, [...items] = []) => { while (/[🎵🎶🎼]/u.test(items[0] || '')) items.shift(); return NAMED.find(([, re]) => re.test(say))?.[0] || BY_PICTURE[items[0]] || (items[0] === '📱' ? 'phone' : items[0] ? `picture:${items[0]}` : ''); };
+export const propFor = (say, [...items] = [], real = false) => { while (/[🎵🎶🎼]/u.test(items[0] || '')) items.shift(); return NAMED.find(([, re]) => re.test(say))?.[0] || BY_PICTURE[items[0]] || (real && realOf(items[0]) ? `real:${items[0]}` : '') || (items[0] === '📱' ? 'phone' : items[0] ? `picture:${items[0]}` : ''); };
 
 // Any other thing: its picture, cut out and made thick.
 function cutOut(key) {
@@ -90,7 +91,8 @@ function paper(amount) {
   s.position.set(0, 0.95, 0.035); g.add(s);
   return g;
 }
-export function makeProp(name, { amount = '', gold = false, key = '' } = {}) {
+export function makeProp(name, { amount = '', gold = false, key = '', night = false } = {}) {
+  if (name.startsWith('real:')) return makeReal(name.slice(5), night);
   const group = new T.Group();
   let size = 2.2;
   if (name.startsWith('beast:')) { const b = beast(name.slice(6)); group.add(b); group.userData.beast = b; size = b.userData.size; } else if (name === 'phone') group.add(phone(amount, gold, key)); else if (name === 'paper') group.add(paper(amount)); else if (name.startsWith('picture:')) group.add(cutOut(name.slice(8))); else {

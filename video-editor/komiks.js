@@ -178,6 +178,7 @@ function headOf(ctx, person, feel, t, talks, seed) { // around 0,0; the head is 
     line(ctx, [[-6, -112], [6, -84], [2, -48]], 5, 'rgba(21,19,28,.55)');
   }
   if (who === 'doctor') { shape(ctx, () => ctx.roundRect(-34, -98, 68, 34, 8), '#fff', 7); line(ctx, [[0, -92], [0, -70]], 8, '#e23b45'); line(ctx, [[-12, -81], [12, -81]], 8, '#e23b45'); }
+  if (person.away) return; // seen from behind
   // the face looks a little to its right
   const blink = t % 2.7 > 2.58;
   const [lx, rx, ey] = [-14, 48, 2];
@@ -287,6 +288,7 @@ export async function readyKomiks(plan) {
 // A person under the light of the style engine: the shadow side takes the colour of the air, and light from behind runs along the edge. Only the person, never the place.
 let sheet = null; let mask = null;
 const page = (c, w, h) => { const one = c || document.createElement('canvas').getContext('2d'); if (one.canvas.width !== w || one.canvas.height !== h) Object.assign(one.canvas, { width: w, height: h }); else { one.setTransform(1, 0, 0, 1, 0, 0); one.clearRect(0, 0, w, h); } return one; };
+export { litBy as underLight, person as drawPerson };
 function litBy(ctx, w, h, { body, rim, sun }, unit, draw) {
   sheet = page(sheet, w, h); sheet.setTransform(ctx.getTransform()); sheet.save(); draw(sheet); sheet.restore(); sheet.setTransform(1, 0, 0, 1, 0, 0);
   const from = sun[2][0] > 0 ? 1 : -1; const g = sheet.createLinearGradient(from > 0 ? w : 0, 0, from > 0 ? 0 : w, h * 0.7); g.addColorStop(0.15, body[0]); g.addColorStop(1, body[1]);

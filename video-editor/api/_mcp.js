@@ -225,10 +225,12 @@ export function planOf(name, a) {
     add('export', from);
   };
   const track = a.music || 'ai';
-  const d = a.design || {}; const given = (values) => Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined));
+  const own3d = !a.pictures?.startsWith?.('ai') && a.pictures !== 'real_people' && ['komiks', 'bloke', 'block', 'piksel'].includes(a.style || 'komiks') && name === 'make_and_upload_video';
+  const d = { ...a.design }; if (own3d) { delete d.colour; delete d.camera; if (d.frame === 'vignette') delete d.frame; if (!d.captions) Object.assign(d, { captions: 'komiks', caption_colour: d.caption_colour || 'Puti', caption_words: d.caption_words || '2', caption_size: d.caption_size || 'large' }); } // these worlds have light and cameras of their own; a filter or a second camera spoils them
+  const given = (values) => Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined));
   const byHand = Boolean(d.captions || d.caption_colour || d.caption_words || d.caption_size || d.frame);
   // Captions that are chosen by hand need no AI.
-  const lettered = (from) => (byHand ? add('styleedit', from, { style: 'custom', camera: 'none', join: 'dissolve', look: 'none', music: 'none', hit: '', bar: 'none', gaps: '', ...given({ design: d.captions, tint: d.caption_colour, words: d.caption_words, size: { small: '6', medium: '8', large: '10', huge: '12' }[d.caption_size], frame: d.frame }) }) : from);
+  const lettered = (from) => (byHand ? add('styleedit', from, { style: 'custom', camera: 'none', join: own3d ? 'none' : 'dissolve', look: 'none', music: 'none', hit: '', bar: 'none', gaps: '', ...given({ design: d.captions, tint: d.caption_colour, words: d.caption_words, size: { small: '6', medium: '8', large: '10', huge: '12' }[d.caption_size], frame: d.frame }) }) : from);
   const sounded = (from) => add('sfx', from, given({ mood: d.sounds, much: { few: '0.5', some: '1', many: '2' }[d.sound_amount] }));
   const graded = (from) => { let now = from; if (d.colour) now = add('colour', now, { look: d.colour }); if (d.camera) now = add('camera', now, { move: d.camera }); return now; };
   const cover = given({ layout: d.thumbnail, exact: d.thumbnail_words, tag: d.thumbnail_label, props: d.thumbnail_things });

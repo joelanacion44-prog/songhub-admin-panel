@@ -1,0 +1,41 @@
+// The director of a drawn scene: which view follows which, the way short story videos are cut. Every cut stands somewhere else: the whole place, from behind, the thing itself, the face. No page and no 3D, so it can be tested.
+const { max, min } = Math;
+// Orders of views; a scene takes the one of its number, so that two scenes never begin alike.
+const ORDERS = [
+  ['wide', 'mid', 'insert', 'face', 'side', 'low'],
+  ['back', 'face', 'insert', 'full', 'mid', 'high'],
+  ['side', 'insert', 'mid', 'high', 'face', 'back'],
+  ['low', 'mid', 'back', 'insert', 'face', 'full'],
+  ['high', 'full', 'insert', 'side', 'face', 'mid'],
+];
+export const VIEWS = ['wide', 'full', 'mid', 'face', 'side', 'low', 'high', 'back', 'insert'];
+const FIRST = { mukha: 'face', drone: 'high', mababa: 'low', mataas: 'high', likod: 'back', tagilid: 'side' }; // an angle that was chosen begins the scene
+const STRONG = ['surprised', 'sad', 'cry', 'fall', 'hide', 'laugh'];
+const LYING = ['sleep', 'fall'];
+const TABLED = ['eat', 'write', 'type', 'cook', 'read', 'wash']; // from behind there is nothing to see of it
+// Where a cut may be: on the end of a phrase, about one and a half seconds apart.
+export function cutsFor(say, seconds, every = 1.55) {
+  const count = max(1, Math.round(seconds / every)); const ends = []; let at = 0; const all = say.length || 1; for (const m of say.matchAll(/\S+\s*/g)) { at += m[0].length; if (at < all) ends.push([(at / all) * seconds, /[.,!?;:…]\s*$/.test(m[0])]); }
+  const cuts = [0]; for (let i = 1; i < count; i++) { const usual = (seconds * i) / count; const near = ends.filter(([t]) => Math.abs(t - usual) < 0.5 && t - cuts.at(-1) > 0.75 && seconds - t > 0.7).sort((a, b) => Math.abs(a[0] - usual) - (a[1] ? 0.35 : 0) - Math.abs(b[0] - usual) + (b[1] ? 0.35 : 0))[0]; const t = near ? near[0] : usual; if (t - cuts.at(-1) > 0.7) cuts.push(t); }
+  return cuts;
+}
+// [{ from, to, view, kind, n }]. kind: the older name, for what only knows those. things: whether there is a thing to show from close by.
+export function directed({ say = '', n = 0, act = 'talk', angle = '', things = false }, seconds) {
+  const cuts = cutsFor(say, seconds); let order = ORDERS[n % ORDERS.length].filter((v) => (v !== 'insert' || things) && !(v === 'back' && TABLED.includes(act)));
+  if (LYING.includes(act)) order = ['wide', 'mid', 'face', ...(things ? ['insert'] : [])]; const lead = FIRST[angle]; if (lead && order.includes(lead)) order = [lead, ...order.filter((v) => v !== lead)];
+  if (['sit_down', 'stand_up', 'fall', 'walk', 'run', 'knock'].includes(act) && ['face', 'insert'].includes(order[0])) order = [order[1], order[0], ...order.slice(2)]; // first it has to be seen
+  if (things && cuts.length > 1 && !order.slice(0, cuts.length).includes('insert')) order[1] = 'insert'; if (STRONG.includes(act) && cuts.length > 1 && !order.slice(0, cuts.length).includes('face')) order[order[cuts.length - 1] === 'insert' ? max(0, cuts.length - 2) : cuts.length - 1] = 'face';
+  let last = ''; return cuts.map((from, i) => { let view = order[i % order.length]; if (view === last) view = order[(i + 1) % order.length]; last = view; return { from, to: min(seconds, cuts[i + 1] ?? seconds), view, kind: { full: 'wide', side: 'mid', low: 'mid', high: 'wide', back: 'mid' }[view] || view, n: n * 7 + i }; });
+}
+// Where the camera stands: { from, to, see, back }. The person stands at 0,0,0 and looks to +z, the eyes at 2.45. s: the side, 1 or -1. It only glides; it is never tilted.
+export function standFor(view, s, inside) {
+  const k = inside ? 0.86 : 1; const at = (from, to, see, more) => ({ from, to, see, ...more });
+  if (view === 'wide') return at([s * 3.9 * k, 3.7 * k, 10.4 * k], [s * 3 * k, 3.2 * k, 9.4 * k], [s * -0.2, 1.55, -0.8]);
+  if (view === 'full') return at([s * -1.5, 1.8, 7.9 * k], [s * -0.9, 1.8, 7.3 * k], [s * 0.15, 1.6, 0]);
+  if (view === 'mid') return at([s * 1.5, 2.3, 5.5], [s * 1.1, 2.3, 5.05], [s * 0.1, 1.95, 0]);
+  if (view === 'side') return at([s * 4.1 * k, 2.2, 3], [s * 3.8 * k, 2.25, 2.5], [0, 1.95, 0]);
+  if (view === 'low') return at([s * 1.7, 0.55, 5.3], [s * 1.4, 0.5, 4.8], [0, 2.15, 0]);
+  if (view === 'high') return at([s * -2.9 * k, 5.5 * k, 6.9 * k], [s * -2.4 * k, 5.1 * k, 6.3 * k], [0, 1.25, -0.4]);
+  if (view === 'back') return at([s * 1.7, 3, 4.6], [s * 1.5, 2.95, 4.2], [s * -0.7, 1.95, -4], { back: true });
+  return at([s * 0.7, 2.55, 3.75], [s * 0.45, 2.55, 3.35], [0, 2.38, 0]);
+}

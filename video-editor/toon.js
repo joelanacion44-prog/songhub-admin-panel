@@ -2,7 +2,6 @@
 import { drawBloke, drawHost, readyBloke } from './bloke.js';
 import { drawCine } from './cine.js';
 import { drawCraft } from './craft.js';
-import { drawKomiks, readyKomiks } from './komiks.js';
 import { drawStick } from './stick.js';
 import { drawAir, drawFront } from './air.js';
 import { ambienceOf } from './ambience.js';
@@ -61,13 +60,12 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
 }
 
 // The styles somebody can choose, besides flat.
-const STYLES = { block: drawBloke, craft: drawCraft, stick: drawStick, cine: drawCine, komiks: drawKomiks, bloke: drawBloke, piksel: drawBloke };
+const STYLES = { block: drawBloke, craft: drawCraft, stick: drawStick, cine: drawCine, komiks: drawBloke, bloke: drawBloke, piksel: drawBloke };
 
 // Gets the pictures of a scene; before that a scene is drawn without its things.
 export async function readyScene(plan) {
   await prepare(plan); if (LIT.includes(plan.style) && Object.hasOwn(DOINGS, plan.act) && !plan.show?.length && !plan.chosen.length) plan.items = []; // a doing brings its own things; guessed ones would only be in the way
-  if (plan.style === 'komiks') await readyKomiks(plan);
-  if (['bloke', 'piksel', 'block'].includes(plan.style)) await readyBloke(plan);
+  if (['komiks', 'bloke', 'piksel', 'block'].includes(plan.style)) await readyBloke(plan);
   if (plan.style && plan.items?.length && !plan.chosen.length) plan.things = plan.items.slice(0, 3).filter(keyOf);
   return plan;
 }

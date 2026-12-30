@@ -29,6 +29,16 @@ When the user names a look ("gusto ko madilim", "parang sine", "makulay"), that 
 - **Name one** (`araw`, `umaga`, `sine`, `ginto`, `dapithapon`, `gabi`, `dilim`, `multo`, `pula`, `neon`, `ulan`) only when the whole video plays in one light.
 - **Keep the picture clean.** No old film, paper, grain, scan lines, dirt or faded colours: do not use `kodak`, `vignette` or `mono` unless the user asks for them. A look that comes from a filter is what cheap videos have in common.
 
+## How it is cut
+
+In `komiks`, `block` and `bloke` the people stand inside a real 3D place, and the site films them like a short film: about every one and a half seconds a clean cut to another view (the whole place, from behind, from the side, from below, the thing, the face). You do not choose these shots, but you decide whether there is something to film:
+
+- **One thing that matters in each scene**, in `show`. It stands there as large as it is and gets a shot of its own: 🪞 a mirror as tall as a person that shows them, 🪟 window, 🚪 door, 🕯️ candle with its light, 📻 radio, 🖼️ portrait, 🛏️ bed, 🪑 chair, 🛋️ sofa, 🕰️ tall clock, ⏰ alarm clock, 📦 box, 🎁 gift, ⚰️ coffin, 🪦 grave, 💡 bulb, 📖 book, 🔑 key, ☎️ telephone, 🧸 bear, 🗄️ cabinet, 📱 phone, 📺 TV, 🧊 fridge, vehicles and houses. Prefer these to other emoji, which are only flat pictures.
+- **Lines of 6 to 14 words.** They give two to four shots. A long line keeps one place on the screen too long.
+- **Leave out `angle`, `colour`, `camera` and `frame`.** A tilted camera, a filter or a second movement over it looks cheap; the site ignores the last three in these styles.
+- **Captions:** white `komiks`, two words, large. It is the default there.
+- **`jolts`: 0** unless the story really has a scare in the middle.
+
 ## Recipes
 
 `style` and `music` stand beside `design` in the call, not inside it.
@@ -36,25 +46,25 @@ When the user names a look ("gusto ko madilim", "parang sine", "makulay"), that 
 ### 1. Katatakutan (fear)
 
 ```json
-{ "style": "komiks", "music": "suspense", "design": { "light": "dilim", "angle": "tabingi", "time": "night", "first_second": "eyes", "captions": "komiks", "caption_colour": "Dilaw", "caption_words": "3", "sounds": "suspense", "sound_amount": "some", "jolts": 2, "loop": true, "thumbnail": "shadow" } }
+{ "style": "komiks", "music": "suspense", "design": { "light": "dilim", "time": "night", "first_second": "eyes", "captions": "komiks", "caption_colour": "Puti", "caption_words": "2", "caption_size": "large", "sounds": "suspense", "sound_amount": "some", "jolts": 0, "loop": true, "thumbnail": "shadow" } }
 ```
 
 ### 2. Misteryo (curiosity)
 
 ```json
-{ "style": "komiks", "music": "suspense", "design": { "light": "dilim", "angle": "sinematik", "time": "night", "first_second": "eyes", "captions": "box", "caption_colour": "Yelo", "caption_words": "3", "frame": "cinema", "sounds": "suspense", "sound_amount": "few", "thumbnail": "split" } }
+{ "style": "komiks", "music": "suspense", "design": { "light": "dilim", "time": "night", "first_second": "eyes", "captions": "komiks", "caption_colour": "Puti", "caption_words": "2", "caption_size": "large", "sounds": "suspense", "sound_amount": "few", "thumbnail": "split" } }
 ```
 
 ### 3. Drama ng pamilya (tears)
 
 ```json
-{ "style": "komiks", "music": "malungkot", "design": { "light": "sine", "time": "sunset", "energy": "soft", "first_second": "words", "captions": "sine", "caption_colour": "Dilaw", "caption_words": "4", "sounds": "kuwento", "sound_amount": "few", "thumbnail": "close" } }
+{ "style": "komiks", "music": "malungkot", "design": { "light": "sine", "time": "sunset", "energy": "soft", "first_second": "words", "captions": "komiks", "caption_colour": "Puti", "caption_words": "2", "caption_size": "large", "sounds": "kuwento", "sound_amount": "few", "thumbnail": "close" } }
 ```
 
 ### 4. Katatawanan (laughter)
 
 ```json
-{ "style": "komiks", "music": "nakakatawa", "design": { "energy": "thrill", "first_second": "rush", "captions": "comic", "caption_colour": "Dilaw", "caption_words": "2", "caption_size": "large", "sounds": "nakakatawa", "sound_amount": "some", "jolts": 0, "loop": true, "thumbnail": "close" } }
+{ "style": "komiks", "music": "nakakatawa", "design": { "energy": "thrill", "first_second": "rush", "captions": "komiks", "caption_colour": "Puti", "caption_words": "2", "caption_size": "large", "sounds": "nakakatawa", "sound_amount": "some", "jolts": 0, "loop": true, "thumbnail": "close" } }
 ```
 
 ### 5. Tips at paliwanag (trust)
@@ -66,7 +76,7 @@ When the user names a look ("gusto ko madilim", "parang sine", "makulay"), that 
 ### 6. Alam mo ba, balita (attention)
 
 ```json
-{ "style": "block", "music": "epic", "design": { "light": "sine", "angle": "drone", "first_second": "words", "captions": "news", "caption_colour": "Kahel", "caption_words": "4", "colour": "hollywood", "sounds": "kuwento", "sound_amount": "some", "jolts": 0, "thumbnail": "split" } }
+{ "style": "block", "music": "epic", "design": { "light": "sine", "angle": "drone", "first_second": "words", "captions": "news", "caption_colour": "Kahel", "caption_words": "4", "sounds": "kuwento", "sound_amount": "some", "jolts": 0, "thumbnail": "split" } }
 ```
 
 ### 7. Alamat at kasaysayan (wonder)

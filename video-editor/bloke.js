@@ -10,11 +10,34 @@ import { board, chance, forget, inkMat, Kit, loadThree, setLook, T } from './blo
 import { buildPlace, CROWDED, isIndoors, makeProp, propFor } from './bloke-world.js';
 import { lookFor } from './style-engine.js';
 import { through } from './bloke-lens.js';
+import { directed, standFor } from './shots.js';
+import { paperFolk } from './paper-folk.js';
+import { sideTable } from './real-things.js';
+import { looked } from './stage.js';
+import { dress } from './folk.js';
+import { lookFrom } from './scene-words.js';
 import { amountIn, drawKomiks, feelingOf, lightOf, readyKomiks, shotsOf } from './komiks.js';
 
 const { sin, cos, min, max, PI } = Math;
 const ease = (p) => { const x = min(1, max(0, p)); return x * x * (3 - 2 * x); };
-const inside_ = (world) => world.inside;
+const inside_ = (world) => world.inside; const deed_ = (world) => world.deed;
+// The thing itself from close by, where it stands, with the place behind it.
+function besideView(it, side) {
+  const { size, wall, floor } = it.userData; const { x, y, z } = it.position; const mid = y + size * (floor && !wall ? 0.6 : 0.45); const far = max(3, size * 1.5 + 1.2); const a = it.rotation.y + side * 0.32; const spot = (k) => [x + sin(a) * far * k, max(0.5, mid + 0.35), z + cos(a) * far * k]; return { from: spot(1.14), to: spot(1), see: [x, mid, z], real: true };
+}
+// The people of the 3D looks are filmed once more from the front, for the glass of a mirror.
+let pool = null;
+function reflect(world, beside) {
+  if (!view) return; const { glass } = beside.userData; pool ??= { to: new T.WebGLRenderTarget(256, 480, { type: T.HalfFloatType }), cam: new T.PerspectiveCamera(38, 256 / 480, 0.1, 60) }; const { hero } = world; const { x, z } = hero.position; pool.cam.position.set(x + 0.5, 2.1, z + 6); pool.cam.lookAt(x, 1.7 - world.tall * 0.4, z);
+  if (glass.pane.material.map !== pool.to.texture) { pool.to.texture.wrapS = T.RepeatWrapping; pool.to.texture.repeat.x = -1; pool.to.texture.offset.x = 1; glass.pane.material.map = pool.to.texture; glass.pane.material.color.set('#cfe2ea'); glass.pane.material.needsUpdate = true; }
+  beside.visible = false; view.setRenderTarget(pool.to); view.render(world.scene, pool.cam); view.setRenderTarget(null); beside.visible = true;
+}
+// Who stands before a mirror is seen in it: the same drawing, the other way round, cut at the frame.
+function mirrored(world, beside, cam) {
+  const { hero } = world; const { twin } = hero.userData; const glass = beside?.userData.glass; twin.visible = Boolean(glass); if (!glass) return;
+  const k = 0.7; const main = hero.children[0]; const v = beside.worldToLocal(cam.position.clone()); const lean = max(-0.34, min(0.34, v.x * -0.05)); twin.scale.set(-main.scale.x * k, main.scale.y * k, 1); twin.position.set(lean, 0.5 + main.position.y * k + (hero.userData.low || 0), glass.z); twin.rotation.set(0, 0, 0); twin.renderOrder = 2;
+  const cut = (nx, d) => { const p = new T.Plane(new T.Vector3(nx, 0, 0), d); return p.applyMatrix4(beside.matrixWorld); }; beside.updateMatrixWorld(); const top = new T.Plane(new T.Vector3(0, -1, 0), glass.y + glass.h / 2).applyMatrix4(beside.matrixWorld); const floor = new T.Plane(new T.Vector3(0, 1, 0), -(glass.y - glass.h / 2)).applyMatrix4(beside.matrixWorld); twin.material.clippingPlanes = [cut(1, glass.w / 2), cut(-1, glass.w / 2), top, floor];
+}
 const mix = (a, b, p) => a.map((v, i) => v + (b[i] - v) * p);
 const DANGER = /\b(dudurog\w*|gigising|nagising ang higante|sunog|nasusunog|giyera|sumabog|delikado|kapahamakan|demonyo|halimaw|crush|fire|danger|monster|explode\w*)\b/i;
 const ASLEEP = /\b(tulog|natutulog|himbing|nakapikit|asleep|sleep\w*)\b/i;
@@ -30,7 +53,7 @@ const pace = { seen: 0, spent: 0, slow: false, turn: 0 };
 function renderer(w, h) {
   if (!view) {
     view = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    view.outputColorSpace = T.SRGBColorSpace;
+    view.outputColorSpace = T.SRGBColorSpace; view.localClippingEnabled = true;
     view.shadowMap.enabled = true; view.shadowMap.type = T.PCFShadowMap; view.shadowMap.autoUpdate = false;
     view.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); worlds.clear(); view = null; });
   }
@@ -49,7 +72,7 @@ const SUNS = { day: ['#fff2d0', 4.5, '#a4c4ff', '#6a62b0', 2], sunset: ['#ffbe78
 function build(plan) {
   if (plan.spot && plan.spot !== plan.at) plan = { ...plan, at: plan.spot }; // here every place is built
   const pixel = plan.style === 'piksel';
-  const film = plan.style === 'block'; const eng = plan.engine || (film ? lookFor({ look: 'auto' }, plan) : null);
+  const film = plan.style === 'block'; const paper = plan.style === 'komiks'; const real = !pixel && !plan.host; const eng = plan.engine || (film ? lookFor({ look: 'auto' }, plan) : null);
   setLook(pixel ? 'pixel' : film ? 'film' : 'ink', Boolean(eng));
   const scene = new T.Scene();
   const say = plan.say || '';
@@ -71,11 +94,12 @@ function build(plan) {
   sky.geometry.dispose(); sky.geometry = new T.SphereGeometry(80, 24, 12); sky.material.side = T.BackSide; sky.material.depthWrite = false; scene.add(sky);
   scene.fog = inside ? null : new T.Fog(low, ...(eng ? eng.haze : [26, 88])); sky.material.fog = false;
   const [sun, power, over, under, soft] = eng ? [eng.sun[0], eng.sun[1] * (pixel ? 1.35 : film ? 1 : 0.8), eng.air[0], eng.air[1], eng.air[2] * (film || pixel ? 1 : 0.85)] : lights[inside && !danger ? 'room' : kind] || lights.day;
-  const key = new T.DirectionalLight(sun, inside && night ? power * 0.8 : power);
+  const dim = night || ['dilim', 'multo', 'pula'].includes(eng?.id); // a room at night: less light from everywhere, a warm lamp, and shadows
+  const key = new T.DirectionalLight(sun, inside && night ? power * (eng && !pixel ? 0.42 : 0.8) : inside && eng && !pixel ? power * 0.8 : power);
   key.position.set(...(eng ? (inside ? [eng.sun[2][0] * 0.6, 12, 10] : eng.sun[2].map((v, i) => (i === 1 ? Math.max(6, v) : v))) : [-6, 12, 9])); key.target.position.set(0, 0, -3); key.castShadow = true;
   Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -12, near: 1, far: 40 }); key.shadow.mapSize.set(pixel ? 1536 : 1024, pixel ? 1536 : 1024); key.shadow.bias = -0.002; key.shadow.normalBias = film ? 0.1 : 0.05; if (film) key.shadow.radius = 2.5;
-  scene.add(key, key.target, new T.HemisphereLight(over, under, soft));
-  if (eng) { const rim = new T.DirectionalLight(...eng.rim); rim.position.set(key.position.x > 0 ? -6 : 6, 4.5, -7); rim.target.position.set(0, 1.6, 0); scene.add(rim, rim.target); const front = new T.DirectionalLight('#fff4ea', pixel ? 0.5 : 0.95); front.position.set(rim.position.x * 0.3, 3, 10); front.target.position.set(0, 2, 0); scene.add(front, front.target); if (inside) { const lamp = new T.PointLight(eng.sun[0], 16, 14, 1.7); lamp.position.set(-2.2, 4.4, 2.6); scene.add(lamp); } }
+  scene.add(key, key.target, new T.HemisphereLight(over, under, soft * (eng && inside && !pixel ? (dim ? 0.62 : 0.85) : 1)));
+  if (eng) { const rim = new T.DirectionalLight(...eng.rim); rim.position.set(key.position.x > 0 ? -6 : 6, 4.5, -7); rim.target.position.set(0, 1.6, 0); scene.add(rim, rim.target); const front = new T.DirectionalLight('#fff4ea', pixel ? 0.5 : dim ? 0.4 : 0.8); front.position.set(rim.position.x * 0.3, 3, 10); front.target.position.set(0, 2, 0); scene.add(front, front.target); if (inside) { const lamp = new T.PointLight(dim ? '#ffc890' : eng.sun[0], dim ? 13 : 9, 15, 1.7); lamp.position.set(-2.4, 4.3, 1.4); scene.add(lamp); } }
   scene.add(buildPlace(plan.at, night));
   const clouds = pixel && !inside && !['space', 'sea'].includes(plan.at) ? cloudsOf(plan.seed % 9) : null;
   if (clouds) { if (night || danger) clouds.material.color.set(night ? '#5a6cb0' : '#ffb0a0'); scene.add(clouds); }
@@ -85,8 +109,8 @@ function build(plan) {
   const deed = plan.act === 'view' ? 'point' : danger && plan.act === 'cheer' ? 'surprised' : plan.act;
   const seed = plan.seed || 0;
   const army = SOLDIER.test(say) && ['man', 'worker', 'grandfather'].includes(plan.person.who);
-  const hero = somebody(lookOf(army ? { ...plan.person, who: pixel ? 'soldier' : 'worker' } : plan.person, seed), feel, seed % 7, deed); scene.add(hero);
-  const other = plan.act === 'together' ? somebody(lookOf(plan.other, seed + 3), feel === 'plain' ? 'happy' : feel, 5) : null;
+  const draws = (p, f, n, small) => paperFolk(p, { feel: f, seed: n, engine: eng, small, night: dim }); const hero = paper ? draws(plan.person, feel, seed % 7) : somebody(lookOf(army ? { ...plan.person, who: pixel ? 'soldier' : 'worker' } : plan.person, seed), feel, seed % 7, deed); scene.add(hero);
+  const other = plan.act === 'together' ? paper ? draws(plan.other, feel === 'plain' ? 'happy' : feel, 5) : somebody(lookOf(plan.other, seed + 3), feel === 'plain' ? 'happy' : feel, 5) : null;
   if (other) { other.position.set(1.9, 0, -0.35); other.rotation.y = -0.5; scene.add(other); }
   const crowd = [];
   // Animals: one beside the person, or a herd all over the place. They run when the line says so.
@@ -94,36 +118,39 @@ function build(plan) {
   const herd = [];
   if (animal && (animal.many || animal.kind === 'fish') && !inside) for (let i = 0; i < (animal.many ? 15 : 5); i++) { const b = beast(animal.kind, i); const [x, z] = spotOf(i, seed % 11); b.position.set(x, animal.kind === 'fish' && plan.at === 'sea' ? 1 + chance(i) * 4 : 0, z); b.rotation.y = chance(i * 11) * 6.3; b.scale.setScalar(animal.kind === 'emu' ? 1 : 1.25); b.userData.home = [x, z, b.rotation.y]; scene.add(b); herd.push(b); }
   const runs = /\b(tak(bo|as)\w*|tumakbo|tumatakbo|nagtakbuhan|kumalat|sumugod|hinabol|habulan|run\w*|scatter\w*|charge\w*|chase\w*|outrun)\b/i.test(say);
-  const many = plan.host ? 0 : MANY.test(say) ? 9 : herd.length ? 0 : army ? 5 : CROWDED.has(plan.at) && !other ? 5 : 0;
+  const many = plan.host ? 0 : MANY.test(say) ? (paper ? 6 : 9) : herd.length || (paper && plan.tense) ? 0 : army ? 5 : CROWDED.has(plan.at) && !other ? 5 : 0;
   for (let i = 0; i < many; i++) {
-    const p = extra(i + (seed % 5), plan.tense ? 'shock' : feel === 'plain' || feel === 'doubt' ? (i % 3 ? 'plain' : 'happy') : feel);
+    const p = paper ? draws(looked(dress(['man', 'woman', 'boy', 'worker', 'student', 'girl'][(i + seed) % 6], seed + i * 31, i % 2), lookFrom(['man', 'woman', 'boy', 'worker', 'student', 'girl'][(i + seed) % 6], Math.imul(seed + i * 91 + 5, 2654435761) >>> 0)), plan.tense ? 'shock' : feel === 'plain' ? 'plain' : feel, i, true) : extra(i + (seed % 5), plan.tense ? 'shock' : feel === 'plain' || feel === 'doubt' ? (i % 3 ? 'plain' : 'happy') : feel);
     const row = Math.floor(i / 5);
     p.position.set((i % 5 - 2) * 1.95 + (chance(i + seed) - 0.5) * 0.7 + row * 0.7, 0, -2.9 - row * 1.7 - chance(i * 3) * 1.1);
     if (plan.at === 'school') p.position.z -= 0.2;
     p.rotation.y = -p.position.x * 0.07; scene.add(p); crowd.push(p);
   }
   let giant = null;
-  if (GIANT.test(say) && !inside) { giant = somebody({ who: 'farmer', top: '#3f8f4f', legs: '#5a4636', skin: '#e8a08c', hair: '#3f9f3f', old: false }, danger ? 'angry' : feel === 'plain' ? 'happy' : feel, 1); giant.scale.setScalar(8.5); giant.position.set(1, -11, -30); giant.userData.asleep = ASLEEP.test(say); scene.add(giant); }
+  if (GIANT.test(say) && !inside && !paper) { giant = somebody({ who: 'farmer', top: '#3f8f4f', legs: '#5a4636', skin: '#e8a08c', hair: '#3f9f3f', old: false }, danger ? 'angry' : feel === 'plain' ? 'happy' : feel, 1); giant.scale.setScalar(8.5); giant.position.set(1, -11, -30); giant.userData.asleep = ASLEEP.test(say); scene.add(giant); }
 
   // The thing of the line: beside the person, and once more on a stand for the shot from close by.
   const amount = amountIn(say);
   const items = plan.items?.filter((k) => plan.show.length || !/[⭐❤💡🌟]/u.test(k)) || []; // these are guesses for a line without a thing
-  let name = animal ? `beast:${animal.kind}` : propFor(say, items);
+  let name = animal ? `beast:${animal.kind}` : propFor(say, items, real);
   if (plan.host || (Object.hasOwn(DOINGS, plan.act) && !plan.show.length && !animal)) name = '';
   if (amount && !plan.host && !herd.length && (!name || !['phone', 'jeep', 'trike', 'fridge', 'store', 'hut', 'house', 'car', 'truck'].includes(name) || /\b(gcash|cellphone|phone|app|online|balanse|panalo|nanalo|jackpot)\b/i.test(say))) name = /\b(gcash|cellphone|phone|app|online|bangko|bank|load|balanse|panalo|nanalo|jackpot|milyon)\b/i.test(say) ? 'phone' : 'paper';
-  const make = () => makeProp(name, { amount, gold: feel === 'happy' || /milyon|jackpot|panalo|nanalo/i.test(say), key: items[0] });
+  const make = () => makeProp(name, { amount, gold: feel === 'happy' || /milyon|jackpot|panalo|nanalo/i.test(say), key: items[0], night });
   let beside = null; let close = null;
   if (name) {
     beside = make(); close = make();
-    const big = beside.userData.size;
+    const big = beside.userData.size; const at = beside.userData;
+    if (at.real) { // it stands where such a thing stands, as large as it is
+      const table = !at.floor && deed !== 'hold' ? sideTable() : null; const x = at.wide ? 2.5 : at.wall ? 1.9 : 1.75; const z = at.wall ? (inside ? -5.3 : -2.6) : at.wide ? -2.2 : at.floor ? -0.75 : 0.15; beside.position.set(x, at.wall || (table ? 1.15 : 0), z); beside.rotation.y = at.wall ? 0 : -0.42; if (table) { beside.scale.setScalar(0.85); table.position.set(x, 0, z); scene.add(table); at.table = table; } close.visible = false; scene.add(beside);
+    } else {
     if (big > 3) beside.position.set(big > 5 ? 4.4 : 3.4, 0, big > 5 ? -4.6 : -2.6); else { beside.scale.setScalar(0.72); beside.position.set(1.75, 0.9, -0.2); if (animal) { beside.position.set(big > 2.2 ? 2.5 : 1.7, 0, big > 2.2 ? -1.2 : 0.1); beside.scale.setScalar(1); beside.rotation.y = -0.9; } else { const k = new Kit(); k.box(1.75, 0, -0.2, 1.3, 0.9, 1.1, '#c98d55', 'plank'); const crate = k.done(); scene.add(crate); beside.userData.crate = crate; } }
-    close.scale.setScalar(2.1 / big); scene.add(beside, close);
+    close.scale.setScalar(2.1 / big); scene.add(beside, close); }
   }
   // The other things of the line, and those the owner asked for: around the person, small ones on a table.
   const around = []; const seen = new Set([name]);
   if (!plan.host && !herd.length) for (const key of items) {
-    const n = propFor('', [key]); if (!n || seen.has(n) || around.length > 2) continue; seen.add(n);
-    const it = makeProp(n, { key }); const size = it.userData.size; const i = around.length;
+    const n = propFor('', [key], real); if (!n || seen.has(n) || around.length > 2) continue; seen.add(n);
+    const it = makeProp(n, { key, night }); if (it.userData.real) { const u = it.userData; const left = around.length % 2 === 0; const x = (left ? -1 : 1) * (u.wide ? 2.7 : u.wall ? 2.2 : 2.05); const z = u.wall ? (inside ? -5.25 : -2.8) : u.wide ? -2.6 : u.floor ? -1.3 : -0.5; it.position.set(x, u.wall || (u.floor ? 0 : 1.15), z); it.rotation.y = u.wall ? 0 : left ? 0.4 : -0.4; if (!u.floor) { u.crate = sideTable(); u.crate.position.set(x, 0, z); scene.add(u.crate); } scene.add(it); around.push(it); continue; } const size = it.userData.size; const i = around.length;
     if (size > 3) { it.position.set(i % 2 ? 5.2 : -4.8, 0, -4.4 - i); it.rotation.y = i % 2 ? -0.5 : 0.5; if (inside) it.scale.setScalar(0.6); } else {
       const [x, z] = [0, 0]; // where it stands depends on the shape of the picture
       const k = new Kit(); k.box(x, 0.68, z, 1.36, 0.14, 1.1, '#b9824f', 'plank'); for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(x + a * 0.56, 0, z + b * 0.42, 0.12, 0.68, 0.12, '#7a4c38'); it.userData.crate = k.done(); scene.add(it.userData.crate);
@@ -137,7 +164,7 @@ function build(plan) {
   if (NOTES.test(say)) bit(9, 0.55, 0.55, (c) => { c.font = '900 58px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 12; c.lineJoin = 'round'; c.strokeStyle = '#191531'; c.strokeText('♪', 32, 34); c.fillStyle = '#fff'; c.fillText('♪', 32, 34); }, (m, i, t) => { const p = (t * 0.45 + i / 9) % 1; m.position.set((i % 2 ? 1 : -1) * (0.9 + chance(i) * 1.1) + sin(t * 3 + i) * 0.15, 2.3 + p * 2.6, 0.4); m.scale.setScalar(0.4 + sin(p * PI) * 0.8); });
   if (wet && !inside) bit(130, 0.03, 0.8, (c) => { c.fillStyle = 'rgba(214,230,255,.75)'; c.fillRect(0, 0, 64, 64); }, (m, i, t) => m.position.set((chance(i * 3) - 0.5) * 13, 8 - ((t * 13 + chance(i) * 9) % 9), (chance(i * 7) - 0.5) * 11));
   if (plan.at === 'sea') bit(26, 0.24, 0.24, (c) => { c.strokeStyle = '#eaffff'; c.lineWidth = 7; c.beginPath(); c.arc(32, 32, 25, 0, 7); c.stroke(); }, (m, i, t) => m.position.set((chance(i * 3) - 0.5) * 10 + sin(t * 2 + i) * 0.2, (t * (0.6 + chance(i)) + chance(i * 5) * 8) % 8, -4 + chance(i * 7) * 5));
-  return { scene, hero, other, crowd, giant, beside, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball'].includes(plan.at), inside, danger, feel, deed, eng, film, lens: Boolean(eng) && !pixel && !pace.slow, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
+  return { scene, hero, other, crowd, giant, beside, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball'].includes(plan.at), inside, danger, feel, deed, eng, film, paper, real, lens: Boolean(eng) && !pixel && !pace.slow, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
 }
 const worlds = new Map(); // the last few scenes, by their plan
 function worldOf(plan) {
@@ -184,7 +211,7 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   if (!T || broken) { drawKomiks(ctx, w, h, t, part, plan); return; }
   const seconds = part > 0.001 ? t / part : 5;
   plan.shots ??= {};
-  const shots = (plan.shots[Math.round(seconds * 20)] ??= shotsOf(plan, seconds));
+  const shots = (plan.shots[Math.round(seconds * 20)] ??= plan.style === 'piksel' || plan.host ? shotsOf(plan, seconds) : directed({ say: plan.say, n: plan.n, act: plan.act, angle: plan.angle, things: worldOf(plan).beside !== null || Boolean(amountIn(plan.say || '')) }, seconds));
   const at = max(0, shots.findLastIndex((s) => t >= s.from - 1e-6));
   const shot = shots[at];
   const world = worldOf(plan);
@@ -192,10 +219,11 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   const { scene, hero, other, crowd, giant, beside, close, bits, feel } = world;
   const run = (t - shot.from) / max(0.3, shot.to - shot.from);
   const side = shot.n % 2 ? -1 : 1;
-  const chosen = plan.angle && shot.kind !== 'insert' && !(plan.angle === 'likod' && giant); const placed = chosen ? placeFor(plan.angle, min(1, max(0, run)), side, world.inside) : null;
-  const film = placed ? { from: placed.eye, to: placed.eye, see: placed.see, back: placed.back } : filming(shot.kind === 'insert' && !close ? { ...shot, kind: 'mid' } : shot, world, side);
+  const chosen = !shot.view && plan.angle && shot.kind !== 'insert' && !(plan.angle === 'likod' && giant); const placed = chosen ? placeFor(plan.angle, min(1, max(0, run)), side, world.inside) : null;
+  const thing = shot.kind === 'insert' && beside?.userData.real ? beside : null; const film = thing ? besideView(thing, side) : shot.view && shot.kind !== 'insert' ? standFor(shot.view, side, world.inside) : placed ? { from: placed.eye, to: placed.eye, see: placed.see, back: placed.back } : filming(shot.kind === 'insert' && !close ? { ...shot, kind: 'mid' } : shot, world, side);
   const act = world.deed;
 
+  if (hero.userData.paper) { hero.userData.away = Boolean(film.back); hero.userData.flip = side < 0; hero.userData.size = ({ wide: 0.6, high: 0.75, full: 0.8 }[shot.view] || 1) * min(1.4, max(0.55, h / 1280)); for (const [i, p] of crowd.entries()) p.userData.flip = i % 2 === 1; if (other) other.userData.flip = true; }
   // Everybody moves; who is seen from the back looks into the world.
   const goes = film.thing || film.back && act !== 'walk' && act !== 'run' ? 0 : SPEED[act] || 0; const does = !film.back && !film.thing && (goes || Object.hasOwn(DOINGS, act)); const lies = does && ['sleep', 'fall'].includes(act);
   hero.rotation.y = film.back ? PI : film.thing ? 0.1 : 0; hero.position.set(film.thing ? side * -1.5 : 0, 0, film.thing ? -0.6 : 0);
@@ -205,7 +233,7 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   hero.userData.move(t, film.thing ? (Object.hasOwn(DOINGS, act) ? ALIKE[act] : act) : film.back ? (['cheer', 'point', 'walk', 'run'].includes(act) ? act : '') : act, !film.back && (!does || Math.floor(t / 1.6) % 2 === 0), 0);
   const far = goes ? min(goes * hero.scale.x, 6.4 / max(0.5, shot.to - shot.from)) * (t - (shot.from + shot.to) / 2) : 0; if (goes) { const way = film.back ? PI : hero.rotation.y; hero.position.x = sin(way) * far; hero.position.z = cos(way) * far; if (inside_(world)) { hero.position.x = max(-3, min(3, hero.position.x)); hero.position.z = max(-2.6, min(2.6, hero.position.z)); } }
   other?.userData.move(t + 1.3, 'talk', Math.floor(t * 0.8) % 2 === 1);
-  crowd.forEach((p, i) => { p.visible = !(shot.kind === 'insert' && Math.abs(p.position.x) < 1); p.userData.move(t + i * 0.7, feel === 'happy' ? 'cheer' : feel === 'shock' ? (i % 2 ? 'surprised' : 'cheer') : i % 4 === 1 ? 'point' : 'talk', i % 2 === 0); });
+  if (world.paper) { const turn = Math.floor(t * 30); crowd.forEach((p, i) => { p.visible = !thing && !(shot.kind === 'face') && Math.abs(p.position.x) > 0.7; if (p.userData.drawn === undefined || (turn + i * 2) % (crowd.length * 3) === 0) { p.userData.drawn = turn; p.userData.move(t + i * 0.7, feel === 'happy' ? 'cheer' : feel === 'shock' ? 'surprised' : 'talk', i % 2 === 0); } }); } else crowd.forEach((p, i) => { p.visible = !(shot.kind === 'insert' && Math.abs(p.position.x) < 1); p.userData.move(t + i * 0.7, feel === 'happy' ? 'cheer' : feel === 'shock' ? (i % 2 ? 'surprised' : 'cheer') : i % 4 === 1 ? 'point' : 'talk', i % 2 === 0); });
   herd.forEach((b, i) => {
     const [x, z, turn] = b.userData.home;
     const pace2 = runs ? 1 : i % 3 === 0 ? 0.35 : 0;
@@ -216,37 +244,38 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   if (clouds) clouds.position.x = t * 0.5;
   for (const p of [beside, close]) p?.userData.beast?.userData.move(t, runs && p === beside ? 0.4 : 0);
   if (giant) giant.userData.move(t * 0.5, '', !giant.userData.asleep);
-  if (beside) { beside.visible = !film.thing && !(film.back && !world.big); if (beside.userData.crate) beside.userData.crate.visible = beside.visible; if (animal) beside.rotation.y = -0.9 + sin(t * 0.9) * 0.15; else if (!world.big) {
+  if (beside?.userData.real) { const glass = beside.userData.glass; if (glass && hero.userData.paper) { const { twin } = hero.userData; if (twin.parent !== beside) beside.add(twin); } else if (deed_(world) === 'hold' && !beside.userData.floor) { beside.position.set(0.5, 1.5 - world.tall * 0.6, 0.6); beside.scale.setScalar(0.6); } } else if (beside) { beside.visible = !film.thing && !(film.back && !world.big); if (beside.userData.crate) beside.userData.crate.visible = beside.visible; if (animal) beside.rotation.y = -0.9 + sin(t * 0.9) * 0.15; else if (!world.big) {
     beside.rotation.y = sin(t * 1.4) * 0.25;
     if (act === 'hold') { beside.position.set(0, 1.42 - world.tall * 0.8, 1.05); beside.scale.setScalar(0.42); if (beside.userData.crate) beside.userData.crate.visible = false; }
   } else beside.rotation.y = -0.35; }
   // An upright picture is narrow: there the things stand before the person, low enough to leave the face free.
   const slim = h > w; const place3 = (it, i) => { if (it.userData.size > 3) return; const [x, y, z] = slim ? [[-1.12, 0.42, 1.1], [-0.2, 0.2, 2.05], [-2.1, 0.82, -1.4]][i] : [[-2, 0.82, -0.5], [3.1, 0.82, -1.3], [-3.4, 0.82, -1.7]][i]; it.position.set(x, y, z); it.scale.setScalar(slim ? [0.42, 0.33, 0.6][i] : 0.66); const c = it.userData.crate; if (c) { const k = slim ? [0.68, 0.56, 1][i] : 1; c.scale.setScalar(k); c.position.set(x, y - 0.82 * k, z); } };
-  for (const [i, it] of world.around.entries()) { place3(it, i); it.visible = !film.thing && !film.back; if (it.userData.crate) it.userData.crate.visible = it.visible; if (it.userData.size <= 3) it.rotation.y = (it.position.x < 0 ? 0.3 : -0.3) + sin(t * 1.2 + i) * 0.16; }
-  if (beside && !world.big && !animal && act !== 'hold') { const c = beside.userData.crate; beside.position.set(slim ? 1.22 : 1.75, 0.9, slim ? 0.55 : -0.2); c?.position.set(slim ? -0.53 : 0, 0, slim ? 0.75 : 0); }
-  if (close) { close.visible = Boolean(film.thing); const land = 1 + 0.22 * (1 - ease(run / 0.16)); close.scale.setScalar((2.15 / close.userData.size) * land); close.position.set(0, animal && animal.kind !== 'fish' ? 0 : 0.62 + sin(t * 2.2) * 0.04, film.pack ? 1.2 : 2.3); close.rotation.set(0, animal ? -PI / 2 + side * (animal.kind === 'fish' ? 0.9 : -0.32 + 0.3 * run) : side * (0.42 - 0.3 * run), animal ? 0 : side * -0.04); if (animal && animal.kind !== 'fish') close.position.z -= 0.9; }
+  for (const [i, it] of world.around.entries()) { if (it.userData.real) continue; place3(it, i); it.visible = !film.thing && !film.back; if (it.userData.crate) it.userData.crate.visible = it.visible; if (it.userData.size <= 3) it.rotation.y = (it.position.x < 0 ? 0.3 : -0.3) + sin(t * 1.2 + i) * 0.16; }
+  if (beside && !beside.userData.real && !world.big && !animal && act !== 'hold') { const c = beside.userData.crate; beside.position.set(slim ? 1.22 : 1.75, 0.9, slim ? 0.55 : -0.2); c?.position.set(slim ? -0.53 : 0, 0, slim ? 0.75 : 0); }
+  if (close && !beside.userData.real) { close.visible = Boolean(film.thing); const land = 1 + 0.22 * (1 - ease(run / 0.16)); close.scale.setScalar((2.15 / close.userData.size) * land); close.position.set(0, animal && animal.kind !== 'fish' ? 0 : 0.62 + sin(t * 2.2) * 0.04, film.pack ? 1.2 : 2.3); close.rotation.set(0, animal ? -PI / 2 + side * (animal.kind === 'fish' ? 0.9 : -0.32 + 0.3 * run) : side * (0.42 - 0.3 * run), animal ? 0 : side * -0.04); if (animal && animal.kind !== 'fish') close.position.z -= 0.9; }
   for (const [m, i, move] of bits) move(m, i, t);
 
   // The camera: it glides, and shakes a little when something strong happens.
   const wide = w > h;
   const p = ease(run * 0.86 + 0.07);
   const eye = mix(film.from, film.to, p);
-  const e = hero.userData.eye || [0, 0, 0]; const size = hero.scale.x; const near = { face: 1, mid: 0.72, wide: 0.3 }[shot.kind] ?? 0; const lead = does ? [(sin(hero.rotation.y) * e[2] + cos(hero.rotation.y) * e[0]) * size, 0, cos(hero.rotation.y) * e[2] * size] : [0, 0, 0]; const with_ = goes ? { face: 1, mid: 0.93, wide: 0.55 }[shot.kind] ?? 0.9 : 0;
-  const down = (placed && plan.angle !== 'drone' || ['mid', 'face'].includes(shot.kind) ? world.tall : 0) - (does ? e[1] * size * (lies ? 0 : near) : 0); // to the height of a child, and of who sits
+  const e = hero.userData.eye || [0, 0, 0]; const size = hero.scale.x; const near = { face: 1, mid: 0.72, wide: 0.3 }[shot.kind] ?? 0; const lead = does ? [(sin(hero.rotation.y) * e[2] + cos(hero.rotation.y) * e[0]) * size, 0, cos(hero.rotation.y) * e[2] * size] : [0, 0, 0]; const with_ = goes ? { wide: 0.62, full: 0.9, high: 0.95 }[shot.view] ?? { face: 1, mid: 0.93, wide: 0.55 }[shot.kind] ?? 0.9 : 0;
+  const down = thing ? 0 : (placed && plan.angle !== 'drone' || ['mid', 'face'].includes(shot.kind) ? world.tall : 0) - (does ? e[1] * size * (lies ? 0 : near) : 0); // to the height of a child, and of who sits
   const film_ = lies ? { face: [[side * 0.3 - 0.9, 1.9, 4.2], [-0.95, 1.7, 3.5], [-0.95, act === 'sleep' ? 0.95 : 0.42, 0]], mid: [[1.4 * side, 2.7, 7], [0.5 * side, 2.3, 5.9], [-0.35, 0.75, 0]] }[shot.kind] || [[2 * side, 4, 9.4], [1 * side, 3.1, 7.8], [0, 0.9, 0]] : null; if (film_) [film.from, film.to, film.see] = film_;
   const jolt = (world.danger ? 0.05 : ['shock', 'angry'].includes(feel) && shot.kind === 'face' && t - shot.from < 0.4 ? 0.07 : 0);
   const cam = (world.cam ??= new T.PerspectiveCamera(40, 1, 0.1, 200));
   cam.fov = wide ? 36 : 46; cam.aspect = w / h; cam.updateProjectionMatrix();
-  const low = wide || placed && plan.angle !== 'mukha' ? 0 : shot.kind === 'face' ? 0.24 : shot.kind === 'wide' ? 0.3 : 0.32; // room for the words below the middle
+  const low = thing ? 0.12 : shot.view ? { face: 0.3, wide: 0.55, full: 0.35, high: 0.3 }[shot.view] ?? 0.28 : wide || placed && plan.angle !== 'mukha' ? 0 : shot.kind === 'face' ? 0.24 : shot.kind === 'wide' ? 0.3 : 0.32; // room for the words below the middle
   const eye_ = film_ ? mix(film_[0], film_[1], p) : eye; const [ax, az] = [lead[0] * near * (lies ? 0 : 1) + hero.position.x * with_, lead[2] * near * (lies ? 0 : 1) + hero.position.z * with_];
   cam.position.set(eye_[0] + ax + sin(t * 57) * jolt, max(0.4, eye_[1] - (lies ? 0 : down) + cos(t * 49) * jolt), eye_[2] + az);
   cam.lookAt(film.see[0] + ax, film.see[1] - (lies ? 0 : down) - low, film.see[2] + az);
-  cam.rotateZ(placed ? placed.roll || 0 : side * 0.02 * (1 - run)); if (placed?.shaky) { cam.rotateX((sin(t * 5.3) + sin(t * 8.9 + 1)) * 0.007); cam.rotateY((cos(t * 4.7) + sin(t * 9.7)) * 0.008); cam.rotateZ(sin(t * 3.9) * 0.02); }
-  const began = performance.now();
+  cam.rotateZ(placed ? placed.roll || 0 : shot.view ? 0 : side * 0.02 * (1 - run)); if (placed?.shaky) { cam.rotateX((sin(t * 5.3) + sin(t * 8.9 + 1)) * 0.007); cam.rotateY((cos(t * 4.7) + sin(t * 9.7)) * 0.008); cam.rotateZ(sin(t * 3.9) * 0.02); }
+  if (hero.userData.paper) { hero.userData.face(cam); other?.userData.face?.(cam); for (const p of crowd) p.userData.face?.(cam); mirrored(world, beside, cam); }
+  const began = performance.now(); if (world.real && !world.paper && beside?.userData.glass) reflect(world, beside);
   const fine = pace.slow ? 0.7 : 1;
   const gl = renderer(Math.round(w * fine), Math.round(h * fine));
   inkMat().uniforms.wide.value = (wide ? 0.8 : 1.15) * (pixel ? 0.6 : 1);
-  const cut = world.last !== shot; world.last = shot;
+  const cut = world.last !== shot; world.last = shot; if (cut && pace.slow) world.lens = false;
   gl.shadowMap.needsUpdate = !pace.slow || cut || pace.turn++ % 4 === 0;
   if (world.lens) through(gl, scene, cam, { focus: Math.max(1.6, cam.position.distanceTo(new T.Vector3(film.thing ? 0 : hero.position.x, 1.8, film.thing ? 2.3 : hero.position.z))), soft: { face: 1, insert: 1, mid: 0.75, wide: 0.35 }[shot.kind] ?? 0.5, glow: world.eng.glow }); else gl.render(scene, cam);
   ctx.imageSmoothingQuality = 'low'; // the better one takes as long as the drawing itself

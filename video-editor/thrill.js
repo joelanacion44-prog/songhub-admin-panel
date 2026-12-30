@@ -8,9 +8,11 @@ const out3 = (t) => 1 - (1 - min(1, max(0, t))) ** 3;
 export const roleOf = (i, n) => (i === 0 ? 'hook' : i === n - 1 && n > 2 ? 'end' : n > 3 && i >= floor(n * 0.6) && i <= floor(n * 0.6) + max(0, floor(n / 8)) ? 'peak' : 'build');
 
 // Gives (ctx, w, h, t) that works over a finished frame. power: 1 for thrill, 0.4 for a little.
-export function lensOf({ i, n, seconds, power = 1 }) {
+// calm: the scene has cuts and a camera of its own, so there is only one push at the beginning of the hook and of the peak.
+export function lensOf({ i, n, seconds, power = 1, calm = false }) {
   const role = roleOf(i, n); const hot = role === 'peak' || role === 'hook'; const copy = document.createElement('canvas'); const c = copy.getContext('2d');
-  const step = role === 'peak' ? 1.1 : role === 'hook' ? 1.35 : 2; const side = i % 2 ? 1 : -1;
+  const step = calm ? 999 : role === 'peak' ? 1.1 : role === 'hook' ? 1.35 : 2; const side = i % 2 ? 1 : -1;
+  if (calm && (!hot || !i)) return () => {};
   return (ctx, w, h, t) => {
     if (copy.width !== w || copy.height !== h) { copy.width = w; copy.height = h; }
     c.drawImage(ctx.canvas, 0, 0);

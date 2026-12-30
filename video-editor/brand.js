@@ -123,7 +123,7 @@ export function removeEnds(ed) {
 }
 async function endOf(ed, brand, which) {
   const kind = brand[which];
-  const card = kind === 'card' && (brand.logo || brand.name.trim() || (which === 'outro' && brand.line.trim()));
+  const card = kind === 'card' && (brand.logo || brand.name.trim());
   const file = card ? await fileOf(await drawCard(brand, which === 'outro' ? brand.line : ''), `${which}.png`) : kind === 'file' ? brand[`${which}File`] : null;
   if (!file) return null;
   const { src, kind: type, source } = await ed.openFile(file);
