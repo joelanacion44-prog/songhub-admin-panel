@@ -41,7 +41,7 @@ export function busy(root, joints, act, { film = false } = {}) {
     const [up, fore] = [1 + 1.45 * cos(lean), 1.45 * sin(lean)]; root.userData.eye = [x - up * sin(tilt), y + up * cos(tilt) - 2.45, fore]; root.userData.asleep_ = Boolean(p?.shut);
     if (!p) return null;
     for (const [l, k, [f, out, bend], s] of [[legL, kneeL, p.legL, -1], [legR, kneeR, p.legR, 1]]) { l.rotation.set(-f, 0, s * out); if (k) k.rotation.x = bend; }
-    arm(armL, elbowL, handL, -1, p.armL); arm(armR, elbowR, handR, 1, p.armR); head.rotation.x += p.head[0]; head.rotation.y += p.head[1] - (tilt ? 0 : p.yaw * (p.down > 0.5 ? 0.25 : 0.55)); head.rotation.z += p.head[2]; body.rotation.set(0, 0, 0);
+    arm(armL, elbowL, handL, -1, p.armL); arm(armR, elbowR, handR, 1, p.armR); head.rotation.x += p.head[0]; head.rotation.y += p.head[1] - (Math.abs(tilt) > 0.5 ? 0 : p.yaw * (p.down > 0.5 ? 0.25 : 0.55)); head.rotation.z += p.head[2]; body.rotation.set(0, 0, 0);
     for (const g of own) { if (g.userData.name === 'broom') { g.position.set(0.1 + p.swing * 0.55, 0, 1.12); g.rotation.set(-0.32, 0, p.swing * 0.3); } if (g.userData.name === 'hoe') { const a = p.swing; g.position.set(0.02, 1.02 + a * 1.15, 0.86 - a * 0.42); g.rotation.x = 1.55 - a * 1.95; } }
     for (const g of own) { if (g.userData.name === 'door') { g.visible = !root.userData.near; g.position.x = root.rotation.y < 0 ? -0.62 : 0.62; } if (g.userData.name === 'upright') { const [ox, oy, oz] = g.userData.off; const a = p.armR[2] - p.armR[0] - lean; g.rotation.set(a + g.userData.lean, g.userData.spin, 0); g.position.set(ox, -0.15 + oy * cos(a) - oz * sin(a), oy * sin(a) + oz * cos(a)); } }
     if (film && handL && ['eat', 'read', 'carry'].includes(what)) handL.rotation.x = -0.2;

@@ -127,7 +127,9 @@ function build(plan) {
   if (animal && (animal.many || animal.kind === 'fish') && !inside) for (let i = 0; i < (animal.many ? 15 : 5); i++) { const b = beast(animal.kind, i); const [x, z] = spotOf(i, seed % 11); b.position.set(x, animal.kind === 'fish' && plan.at === 'sea' ? 1 + chance(i) * 4 : 0, z); b.rotation.y = chance(i * 11) * 6.3; b.scale.setScalar(animal.kind === 'emu' ? 1 : 1.25); b.userData.home = [x, z, b.rotation.y]; scene.add(b); herd.push(b); }
   const runs = /\b(tak(bo|as)\w*|tumakbo|tumatakbo|nagtakbuhan|kumalat|sumugod|hinabol|habulan|run\w*|scatter\w*|charge\w*|chase\w*|outrun)\b/i.test(say);
   const many = plan.host ? 0 : MANY.test(say) ? (paper ? 6 : 9) : herd.length || (paper && plan.tense) ? 0 : army ? 5 : CROWDED.has(plan.at) && !other ? 5 : 0;
-  for (let i = 0; i < many; i++) {
+  const busyHere = real && !paper && !pixel && !plan.host && !MANY.test(say) && !plan.tense && !['shock', 'happy'].includes(feel) && !herd.length && !other ? livesIn(plan.at, seed) : null;
+  for (const [i, one] of (busyHere || []).entries()) { const p = extra(i * 2 + (seed % 5), 'plain', one.does || ''); p.position.set(one.x, 0, one.z); p.rotation.y = one.turn; p.userData.does = one.does || 'talk'; p.userData.says = one.says; scene.add(p); crowd.push(p); }
+  for (let i = 0; i < (busyHere ? 0 : many); i++) {
     const p = paper ? draws(looked(dress(['man', 'woman', 'boy', 'worker', 'student', 'girl'][(i + seed) % 6], seed + i * 31, i % 2), lookFrom(['man', 'woman', 'boy', 'worker', 'student', 'girl'][(i + seed) % 6], Math.imul(seed + i * 91 + 5, 2654435761) >>> 0)), plan.tense ? 'shock' : feel === 'plain' ? 'plain' : feel, i, true) : extra(i + (seed % 5), plan.tense ? 'shock' : feel === 'plain' || feel === 'doubt' ? (i % 3 ? 'plain' : 'happy') : feel);
     const row = Math.floor(i / 5);
     p.position.set((i % 5 - 2) * 1.95 + (chance(i + seed) - 0.5) * 0.7 + row * 0.7, 0, -2.9 - row * 1.7 - chance(i * 3) * 1.1);
@@ -141,6 +143,7 @@ function build(plan) {
   const amount = amountIn(say);
   const items = plan.items?.filter((k) => plan.show.length || !/[⭐❤💡🌟]/u.test(k)) || []; // these are guesses for a line without a thing
   let name = animal ? `beast:${animal.kind}` : propFor(say, items, real);
+  if (real && !pixel && isThere(name, plan.at, inside)) name = '';
   if (plan.host || (Object.hasOwn(DOINGS, plan.act) && !plan.show.length && !animal)) name = '';
   if (amount && !plan.host && !herd.length && (!name || !['phone', 'jeep', 'trike', 'fridge', 'store', 'hut', 'house', 'car', 'truck'].includes(name) || /\b(gcash|cellphone|phone|app|online|balanse|panalo|nanalo|jackpot)\b/i.test(say))) name = /\b(gcash|cellphone|phone|app|online|bangko|bank|load|balanse|panalo|nanalo|jackpot|milyon)\b/i.test(say) ? 'phone' : 'paper';
   const make = () => makeProp(name, { amount, gold: feel === 'happy' || /milyon|jackpot|panalo|nanalo/i.test(say), key: items[0], night });
@@ -157,7 +160,7 @@ function build(plan) {
   // The other things of the line, and those the owner asked for: around the person, small ones on a table.
   const around = []; const seen = new Set([name]);
   if (!plan.host && !herd.length) for (const key of items) {
-    const n = propFor('', [key], real); if (!n || seen.has(n) || around.length > 2) continue; seen.add(n);
+    const n = propFor('', [key], real); if (!n || (real && !pixel && isThere(n, plan.at, inside)) || seen.has(n) || around.length > 2) continue; seen.add(n);
     const it = makeProp(n, { key, night }); if (it.userData.real) { const u = it.userData; const left = around.length % 2 === 0; const x = (left ? -1 : 1) * (u.wide ? 2.7 : u.wall ? 2.2 : 2.05); const z = u.wall ? (inside ? -5.25 : -2.8) : u.wide ? -2.6 : u.floor ? -1.3 : -0.5; it.position.set(x, u.wall || (u.floor ? 0 : 1.15), z); it.rotation.y = u.wall ? 0 : left ? 0.4 : -0.4; if (!u.floor) { u.crate = sideTable(); u.crate.position.set(x, 0, z); scene.add(u.crate); } scene.add(it); around.push(it); continue; } const size = it.userData.size; const i = around.length;
     if (size > 3) { it.position.set(i % 2 ? 5.2 : -4.8, 0, -4.4 - i); it.rotation.y = i % 2 ? -0.5 : 0.5; if (inside) it.scale.setScalar(0.6); } else {
       const [x, z] = [0, 0]; // where it stands depends on the shape of the picture
@@ -179,6 +182,24 @@ function build(plan) {
     if (['street', 'city', 'terminal', 'market', 'village', 'school', 'vigan', 'luneta', 'intramuros', 'paoay', 'edsa'].includes(plan.spot) && !herd.length) for (const n of [0, 1]) { const who = ['woman', 'student', 'man', 'grandmother'][(seed + n) % 4]; const p = paper ? draws(looked(dress(who, seed + n * 57, n), lookFrom(who, Math.imul(seed + n * 177 + 9, 2654435761) >>> 0)), 'plain', n, true) : extra(seed + n * 3, 'plain', 'walk'); scene.add(p); const way = (seed + n) % 2 ? 1 : -1; let drawn = -1; life.push((t) => { const x = ((t * 1.3 + n * 6 + (seed % 5)) % 15) - 7.5; p.position.set(way * x, 0, inside ? -4.4 : -4.6 - n * 0.9); if (p.userData.paper) p.userData.flip = way < 0; else p.rotation.y = way * 1.35; const now = Math.floor(t * 12); if (now !== drawn) { drawn = now; p.userData.move(t + n, 'walk', false); } }); life.passers = [...(life.passers || []), p]; }
   }
   return { scene, hero, other, pair, life, crowd, giant, beside, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball'].includes(plan.at), inside, danger, feel, deed, eng, film, line: { craft: '#fff4e2', stick: '#1d1b26' }[plan.style] || '#191531', paper, real, unseen: UNSEEN.test(say), lens: Boolean(eng) && !pixel && plan.style !== 'stick' && !pace.slow, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
+}
+// What the place already has is not put before it once more as a small copy, and no house stands in a room.
+const HAS = { store: ['store', 'street', 'city', 'market', 'terminal', 'basketball', 'village'], house: ['street', 'city', 'market', 'village', 'terminal', 'basketball', 'store', 'vigan'], hut: ['village', 'farm'], tv: ['home'], fridge: ['kitchen', 'eatery'], pot: ['kitchen', 'eatery'] };
+export const isThere = (name, at, inside) => Boolean(HAS[name]?.includes(at) || (inside && ['store', 'house', 'hut'].includes(name)));
+// What people do in the background of a place, each for themselves: two who talk to each other, somebody with a phone, pupils who write, guests who eat.
+function livesIn(at, seed) {
+  const pair = (x, z, says = 0) => [{ x: x - 0.75, z, turn: 1.15, does: 'talk', says }, { x: x + 0.75, z: z - 0.15, turn: -1.15, does: 'talk', says: 1 - says }]; const flip = seed % 2 ? -1 : 1;
+  switch (at) {
+    case 'school': return [[-4.2, -1.9], [-2.3, -3.1], [2.5, -3.1], [4.3, -1.9]].map(([x, z], i) => ({ x, z, turn: x < 0 ? 0.5 : -0.5, does: i % 3 === 1 ? 'read' : 'write' }));
+    case 'eatery': return [{ x: -4.3, z: -2.2, turn: 0.7, does: 'eat' }, { x: 3.9, z: -2, turn: -0.7, does: 'eat' }];
+    case 'office': return [{ x: -3.9, z: -3.3, turn: 0.6, does: 'type' }, { x: 3.7, z: -3.5, turn: -0.5, does: 'type' }];
+    case 'church': return [{ x: -3.1, z: -5.2, turn: PI, does: 'pray' }, { x: 3.4, z: -5.2, turn: PI, does: 'pray' }, { x: 4.6, z: -7.4, turn: PI, does: 'pray' }];
+    case 'store': return [{ x: -2.7, z: -2.6, turn: 0.5, does: 'phone' }];
+    case 'police': return [{ x: 2.6, z: -4.75, turn: -0.2, does: 'call' }];
+    case 'hospital': return [{ x: 1.4, z: -4.1, turn: -0.9, does: 'talk', says: 0 }];
+    case 'street': case 'city': case 'market': case 'village': case 'terminal': case 'basketball': case 'plain': return [...pair(flip * -2.5, -4.3), { x: flip * 3.1, z: -4, turn: flip * -0.5, does: 'phone' }, ...pair(flip * 4.9, -6.2, 1)];
+    default: return null;
+  }
 }
 const worlds = new Map(); // the last few scenes, by their plan
 function worldOf(plan) {
@@ -254,7 +275,7 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   if (other && world.pair) { // the second one does something too: behind the first when both go somewhere, otherwise beside, turned to them
     const chases = goes && SPEED[plan.mate]; other.userData.near = Boolean(them); other.userData.mouth = 0; if (chases) { const way = hero.rotation.y; other.position.set(hero.position.x - sin(way) * 2, 0, hero.position.z - cos(way) * 2 - 0.25); other.rotation.y = way; if (other.userData.paper) other.userData.flip = hero.userData.flip; } else { const x = beside && beside.position.x > 0 ? -1.75 : 1.85; other.position.set(x + (goes ? 0 : hero.position.x), 0, -0.3); other.rotation.y = x > 0 ? -0.7 : 0.7; if (other.userData.paper) other.userData.flip = x > 0; } other.visible = !(shot.kind === 'face' && !them) && !film.thing; other.userData.mouth = theirs && speech.on ? speech.open : 0; other.userData.move(t + 0.23, plan.mate || 'think', theirs && speech.on); hero.visible = !them && !clear;
   } else if (other) { other.userData.mouth = speech.on ? speech.open : 0; other.userData.move(t + 1.3, 'talk', speech.on && Math.floor(t / 1.7) % 2 === 1); hero.visible = !them && !clear; }
-  if (world.paper) { const turn = Math.floor(t * 30); crowd.forEach((p, i) => { p.visible = !thing && !(shot.kind === 'face') && Math.abs(p.position.x) > 0.7; if (p.userData.drawn === undefined || (turn + i * 2) % (crowd.length * 3) === 0) { p.userData.drawn = turn; p.userData.move(t + i * 0.7, feel === 'happy' ? 'cheer' : feel === 'shock' ? 'surprised' : i % 3 === 1 ? 'phone' : i % 3 === 2 ? 'think' : 'talk', i % 2 === 0); } }); } else crowd.forEach((p, i) => { p.visible = !(shot.kind === 'insert' && Math.abs(p.position.x) < 1); p.userData.move(t + i * 0.7, feel === 'happy' ? 'cheer' : feel === 'shock' ? (i % 2 ? 'surprised' : 'cheer') : i % 4 === 1 ? 'point' : 'talk', i % 2 === 0); });
+  if (world.paper) { const turn = Math.floor(t * 30); crowd.forEach((p, i) => { p.visible = !thing && !(shot.kind === 'face') && Math.abs(p.position.x) > 0.7; if (p.userData.drawn === undefined || (turn + i * 2) % (crowd.length * 3) === 0) { p.userData.drawn = turn; p.userData.move(t + i * 0.7, feel === 'happy' ? 'cheer' : feel === 'shock' ? 'surprised' : i % 3 === 1 ? 'phone' : i % 3 === 2 ? 'think' : 'talk', i % 2 === 0); } }); } else crowd.forEach((p, i) => { p.visible = !(shot.kind === 'insert' && Math.abs(p.position.x) < 1); if (p.userData.does) { p.userData.move(t + i * 1.3, p.userData.does, p.userData.does === 'talk' && Math.floor(t / 2.3 + i * 0.5) % 2 === (p.userData.says || 0)); return; } p.userData.move(t + i * 0.7, feel === 'happy' ? 'cheer' : feel === 'shock' ? (i % 2 ? 'surprised' : 'cheer') : i % 4 === 1 ? 'point' : 'talk', i % 2 === 0); });
   herd.forEach((b, i) => {
     const [x, z, turn] = b.userData.home;
     const pace2 = runs ? 1 : i % 3 === 0 ? 0.35 : 0;

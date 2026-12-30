@@ -46,11 +46,21 @@ export function flatGesture(act, t, seed = 0, talks = false) {
 }
 export function deepGesture(act, t, seed = 0, talks = false) {
   if (act === 'hold' || act === 'cheer') return null; const at = posesAt(act, t, seed, talks); if (!at) return null; const [a, b, k] = [poseOf(DEEP, at[0]), DEEP[at[1]], at[2]]; const w = weight(t, seed); const beat = talks ? sin(t * 5.6) : 0; const [armL, armR] = mix(a[0], b[0], k).map((p) => [...p]); armR[0] -= beat * 0.05; armL[0] += beat * 0.03;
-  return { y: -abs(w) * 0.012, x: w * 0.045, tilt: -w * 0.022, turn: w * 0.07 + beat * 0.015, lean: mix(a[1], b[1], k), legL: [max(0, w) * 0.12, 0.03 + max(0, w) * 0.05, 0.02 + max(0, w) * 0.24], legR: [max(0, -w) * 0.12, 0.03 + max(0, -w) * 0.05, 0.02 + max(0, -w) * 0.24], armL, armR, head: mix(a[2], b[2], k).map((v, i) => v + (i === 0 ? beat * 0.025 : i === 2 ? w * 0.03 : 0)), yaw: 0, down: 0 };
+  return { y: -abs(w) * 0.03, x: w * 0.075, tilt: -w * 0.04, turn: w * 0.1 + beat * 0.02, lean: mix(a[1], b[1], k), legL: [max(0, w) * 0.24, 0.05 + max(0, w) * 0.09, 0.02 + max(0, w) * 0.46], legR: [max(0, -w) * 0.24, 0.05 + max(0, -w) * 0.09, 0.02 + max(0, -w) * 0.46], armL, armR, head: mix(a[2], b[2], k).map((v, i) => v + (i === 0 ? beat * 0.025 : i === 2 ? w * 0.055 : 0)), yaw: 0, down: 0 };
 }
 // Poses that flow into each other whenever somebody begins something else: what was left of the old pose goes away in a quarter of a second. Gives (pose, key, t) => pose.
 const PARTS = ['low', 'lean', 'hop', 'legs', 'arms', 'nod', 'y', 'x', 'tilt', 'turn', 'legL', 'legR', 'armL', 'armR', 'head', 'yaw'];
 const less = (a, b) => (Array.isArray(b) ? b.map((v, i) => less(a[i], v)) : a - b); const plus = (a, d, k) => (Array.isArray(a) ? a.map((v, i) => plus(v, d[i], k)) : a + d * k);
+// What hangs from a head comes later than the head, swings past and comes to rest: (t, aside, down, beat) => [aside, back].
+export function swinging() {
+  let at = [0, 0]; let speed = [0, 0]; let was = null; let before = 0; const most = 0.24;
+  return (t, aside, down, beat = 0) => {
+    const dt = t - before; before = t; const now = [aside, down]; if (!was || dt <= 0 || dt > 0.2) { was = now; at = [0, 0]; speed = [0, 0]; return [0, beat]; }
+    const steps = Math.ceil(dt / 0.012); const h = dt / steps; at = at.map((v, i) => max(-most, min(most, v - (now[i] - was[i]) * 0.75))); was = now;
+    for (let n = 0; n < steps; n++) for (const i of [0, 1]) { speed[i] += (-at[i] * 95 - speed[i] * 6.5) * h; at[i] += speed[i] * h; }
+    return [at[0], at[1] + beat];
+  };
+}
 export function flowing(long = 0.26) {
   let last = null; let left = null; let since = 0; let before = -9; let name = '';
   return (pose, key, t) => {

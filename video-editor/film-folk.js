@@ -3,6 +3,7 @@
 import { Kit, T, board, chance } from './bloke-kit.js';
 import { busy } from './doings-3d.js';
 import { feelAt, springAt } from './acting.js';
+import { swinging } from './gestures.js';
 
 const { sin, cos, abs, min, max, PI, floor } = Math;
 const DARK = '#241c2e';
@@ -53,7 +54,8 @@ function shell(w, h, d, low, tilt) {
   for (let i = 0; i < p.count; i++) p.setXYZ(i, (to(p.getX(i)) * w) / 2, (to(p.getY(i)) * h) / 2, (to(p.getZ(i)) * d) / 2);
   g.computeVertexNormals(); seamless(g); g.rotateX(-tilt); return g;
 }
-function hairOn(k, cut, hair, girl) {
+// loose: where the hair goes that hangs down and swings.
+function hairOn(k, cut, hair, girl, loose = k) {
   const Y = 0.5; const light = mixed(hair, '#ffffff', 0.07);
   if (cut === 'bald') { for (const s of [-1, 1]) blob(k, s * 0.5, 0.42, -0.16, 0.16, 0.34, 0.42, hair); blob(k, 0, 0.38, -0.44, 0.86, 0.32, 0.2, hair); return; }
   put(k, shell(1.17, 1.14, 1.13, 0.485, 0.36), 0, Y + 0.03, -0.02, hair); blob(k, 0, 0.44, -0.4, 1, 0.6, 0.34, hair, { sharp: 0.66 });
@@ -62,11 +64,11 @@ function hairOn(k, cut, hair, girl) {
   if (!['spiky', 'curly'].includes(cut)) locks.forEach(([x, y, z, w, turn], i) => blob(k, x, y + 0.06, z - 0.02, w, 0.22, 0.2, i % 2 ? light : hair, { turn: [0.35, x * 0.7, turn], sharp: 0.85 }));
   if (cut === 'spiky') for (let i = 0; i < 17; i++) { const a = i * 2.39996; const r = Math.sqrt((i + 0.5) / 17); const [x, z] = [cos(a) * r * 0.5, sin(a) * r * 0.46]; put(k, new T.ConeGeometry(0.15, 0.42, 9), x, 1.08 - r * r * 0.24, z, i % 3 ? hair : light, { turn: [z * 1.7 + 0.15, 0, -x * 1.7] }); }
   if (cut === 'curly') for (let i = 0; i < 40; i++) { const a = i * 2.39996; const y = 1 - (i / 40) * 1.12; const r = Math.sqrt(max(0, 1 - y * y)); const z = sin(a) * r; if (z > 0.45 && y < 0.55) continue; put(k, new T.IcosahedronGeometry(0.17 + chance(i) * 0.05, 2), cos(a) * r * 0.6, Y + 0.08 + y * 0.6, z * 0.56 - 0.03, i % 3 ? hair : light); }
-  const down = (low, wide) => { blob(k, 0, (0.9 + low) / 2, -0.4, 1.08, 0.9 - low, 0.36, hair, { sharp: 0.62 }); for (const s of [-1, 1]) blob(k, s * 0.51, (0.84 + low) / 2, -0.1, wide, 0.84 - low, 0.46, s > 0 ? light : hair, { sharp: 0.7 }); };
+  const down = (low, wide) => { blob(loose, 0, (0.9 + low) / 2, -0.4, 1.08, 0.9 - low, 0.36, hair, { sharp: 0.62 }); for (const s of [-1, 1]) blob(loose, s * 0.51, (0.84 + low) / 2, -0.1, wide, 0.84 - low, 0.46, s > 0 ? light : hair, { sharp: 0.7 }); };
   if (cut === 'bob') down(-0.04, 0.24);
   if (cut === 'long') down(-0.52, 0.22);
-  if (cut === 'wavy') { down(-0.2, 0.22); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) put(k, new T.SphereGeometry(0.17 - i * 0.012, 14, 10), s * (0.52 + (i % 2) * 0.07), 0.12 - i * 0.2, 0.02 - (i % 2) * 0.05, i % 2 ? light : hair); }
-  if (['ponytail', 'pigtails'].includes(cut)) for (const s of cut === 'pigtails' ? [-1, 1] : [0]) { const [x, y, z] = s ? [s * 0.62, 0.62, -0.12] : [0, 0.94, -0.56]; put(k, new T.TorusGeometry(0.1, 0.045, 8, 16), x, y, z, '#e84a72', { turn: s ? [0, PI / 2, 0] : [0.7, 0, 0] }); for (let i = 0; i < 5; i++) put(k, new T.SphereGeometry(0.17 - abs(i - 1.4) * 0.022, 14, 10), x + s * (0.1 + sin(i * 0.8) * 0.06), y - i * 0.17 + (s ? 0 : 0.02), z - (s ? 0 : 0.1 + sin(i * 0.7) * 0.1), i % 2 ? light : hair); }
+  if (cut === 'wavy') { down(-0.2, 0.22); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) put(loose, new T.SphereGeometry(0.17 - i * 0.012, 14, 10), s * (0.52 + (i % 2) * 0.07), 0.12 - i * 0.2, 0.02 - (i % 2) * 0.05, i % 2 ? light : hair); }
+  if (['ponytail', 'pigtails'].includes(cut)) for (const s of cut === 'pigtails' ? [-1, 1] : [0]) { const [x, y, z] = s ? [s * 0.62, 0.62, -0.12] : [0, 0.94, -0.56]; put(loose, new T.TorusGeometry(0.1, 0.045, 8, 16), x, y, z, '#e84a72', { turn: s ? [0, PI / 2, 0] : [0.7, 0, 0] }); for (let i = 0; i < 5; i++) put(loose, new T.SphereGeometry(0.17 - abs(i - 1.4) * 0.022, 14, 10), x + s * (0.1 + sin(i * 0.8) * 0.06), y - i * 0.17 + (s ? 0 : 0.02), z - (s ? 0 : 0.1 + sin(i * 0.7) * 0.1), i % 2 ? light : hair); }
   if (cut === 'bun') { put(k, new T.SphereGeometry(0.27, 18, 14), 0, 1.2, -0.2, hair); put(k, new T.TorusGeometry(0.2, 0.045, 8, 20), 0, 1.03, -0.16, light, { turn: [PI / 2 - 0.2, 0, 0] }); }
 }
 
@@ -114,12 +116,12 @@ export function filmBody(look, feel, seed = 0, deed = '') {
 
   // The head.
   const hatted = who === 'cook' || who === 'worker' || has('cap') || has('straw_hat') || has('headscarf') || has('hood') || (who === 'farmer' && !look.wear);
-  const head = at(root, 0, 2.16, 0, (k) => {
+  const loose = new Kit(); const head = at(root, 0, 2.16, 0, (k) => {
     blob(k, 0, 0.5, 0, 1.06, 1.0, 0.98, skin, { sharp: 0.76, taper: -0.05, fine: 2 });
     for (const s of [-1, 1]) { blob(k, s * 0.53, 0.44, -0.04, 0.13, 0.24, 0.19, skin, { sharp: 0.9 }); blob(k, s * 0.565, 0.44, -0.02, 0.06, 0.13, 0.1, tone, { sharp: 0.9 }); }
     blob(k, 0, 0.38, 0.5, 0.15, 0.13, 0.14, mixed(skin, '#e0705a', 0.16), { sharp: 0.95 });
     const straw = has('straw_hat') || (who === 'farmer' && !look.wear);
-    if (straw || who === 'cook' || who === 'worker' || has('cap') || has('hood')) { if (cut === 'bald') hairOn(k, cut, hair, girl); else { for (const s of [-1, 1]) blob(k, s * 0.5, 0.56, -0.1, 0.13, 0.42, 0.5, hair, { sharp: 0.7 }); blob(k, 0, 0.5, -0.42, 1, 0.6, 0.24, hair, { sharp: 0.65 }); if (girl) hairOn(k, cut === 'bun' ? 'long' : cut, hair, girl); } } else hairOn(k, cut, hair, girl);
+    if (straw || who === 'cook' || who === 'worker' || has('cap') || has('hood')) { if (cut === 'bald') hairOn(k, cut, hair, girl, loose); else { for (const s of [-1, 1]) blob(k, s * 0.5, 0.56, -0.1, 0.13, 0.42, 0.5, hair, { sharp: 0.7 }); blob(k, 0, 0.5, -0.42, 1, 0.6, 0.24, hair, { sharp: 0.65 }); if (girl) hairOn(k, cut === 'bun' ? 'long' : cut, hair, girl); } } else hairOn(k, cut, hair, girl, loose);
     if (straw) { put(k, new T.CylinderGeometry(0.98, 1.06, 0.06, 40), 0, 0.86, 0, '#e8c46a', { turn: [-0.08, 0, 0] }); put(k, new T.SphereGeometry(0.6, 28, 14, 0, PI * 2, 0, PI / 2), 0, 0.86, 0, '#f0d080', { scale: [1, 0.86, 1] }); put(k, new T.CylinderGeometry(0.605, 0.61, 0.12, 32), 0, 0.94, 0, '#a5432f'); }
     if (who === 'cook') { put(k, new T.CylinderGeometry(0.54, 0.54, 0.26, 28), 0, 0.98, -0.02, '#ffffff'); for (let i = 0; i < 7; i++) put(k, new T.SphereGeometry(0.29, 14, 10), cos(i * 0.9) * 0.34, 1.26, sin(i * 0.9) * 0.34, '#ffffff'); put(k, new T.SphereGeometry(0.4, 16, 12), 0, 1.34, 0, '#ffffff'); }
     if (who === 'worker') { put(k, new T.SphereGeometry(0.62, 28, 14, 0, PI * 2, 0, PI / 2), 0, 0.74, 0, '#f7c21e'); put(k, new T.CylinderGeometry(0.68, 0.7, 0.05, 32), 0, 0.74, 0.08, '#f7c21e'); blob(k, 0, 1.18, 0, 0.18, 0.36, 1.02, '#ffde6b', { sharp: 0.7 }); }
@@ -153,6 +155,7 @@ export function filmBody(look, feel, seed = 0, deed = '') {
 
   // act: what the body does; talks: the mouth goes; at a time in seconds. x of a joint is forwards when negative, z is outwards on both sides.
   const pose = (a, e, h, side, x, z, bend, twist = 0, wrist = 0) => { a.rotation.set(x, 0, side * z); e.rotation.set(-bend, -side * twist, 0, 'YXZ'); h.rotation.x = wrist; };
+  const tail = new T.Group(); if (['bob', 'long', 'wavy', 'ponytail', 'pigtails'].includes(cut)) { const hung = loose.done(); hung.position.set(0, -0.8, 0.1); tail.position.set(0, 0.8, -0.1); tail.add(hung); head.add(tail); } const swing = swinging();
   const does = busy(root, { body, head, armL, armR, legL, legR, elbowL, elbowR, kneeL, kneeR, handL, handR }, deed, { film: true });
   root.userData.move = (t, act, talks, walk = 0) => {
     const mood = root.userData.acts ? feelAt(feel, t) : feel; const spring = root.userData.acts ? springAt(feel, t) : null;
@@ -163,6 +166,7 @@ export function filmBody(look, feel, seed = 0, deed = '') {
     if (walk) { root.position.y = abs(cos(t * 7.6)) * 0.05; body.rotation.y = s * 0.16; L(s * 1.1, 0.12, 0.55); R(-s * 1.1, 0.12, 0.55); } else { L(sin(b) * 0.03, 0.14, 0.22); R(-sin(b) * 0.03, 0.14, 0.22); }
     if (act === 'cheer') { L(-0.2, 2.5 + quick * 0.12, 0.35 + quick * 0.2); R(-0.2, 2.5 - quick * 0.12, 0.35 - quick * 0.2); root.position.y = abs(sin(t * 6.4 + seed)) * 0.2; const k = max(0, -sin(t * 12.8 + seed * 2)) * 0.22; legL.rotation.x = -k; legR.rotation.x = -k; kneeL.rotation.x = kneeR.rotation.x = k * 2; } else if (act === 'surprised') { const shiver = sin(t * 23) * 0.02; L(-0.62 + shiver, 0.5, 2.25, 0.1); R(-0.62 - shiver, 0.5, 2.25, -0.1); head.rotation.x -= 0.07; body.rotation.x = -0.05; } else if (act === 'point') { R(-0.35, 1.25 + slow * 0.06, 0.12 + quick * 0.03); L(-0.3, 0.3, 1.5, 0.7); head.rotation.y += 0.24; } else if (act === 'think') { R(-0.98, 0.02, 2.0, 0.62); L(-0.5, 0.05, 1.3, 1.1); head.rotation.z += 0.1; head.rotation.x -= 0.06; } else if (act === 'hold') { L(-0.6, -0.02, 0.85, 0.25); R(-0.6, -0.02, 0.85, 0.25); head.rotation.x += 0.1; } else if (act === 'work') { L(-0.7 + sin(t * 8) * 0.16, 0, 0.9, 0.3); R(-0.7 + cos(t * 8) * 0.16, 0, 0.9, 0.3); head.rotation.x += 0.16; } else if (act === 'sad') { L(-0.1, 0.06, 0.3); R(-0.1, 0.06, 0.3); body.rotation.x = 0.08; head.rotation.x += 0.24; } else if (!walk && talks) { R(-0.45 + slow * 0.22, 0.24 + sin(t * 1.7) * 0.1, 1.35 + sin(t * 3.4) * 0.4, -0.25); L(-0.2 + sin(t * 1.9 + 1) * 0.16, 0.2, 0.8 + sin(t * 2.6 + 2) * 0.35, -0.2); head.rotation.x += sin(t * 5.2) * 0.035; }
     const p = does(act, t, seed, talks); if (act === 'cry' || act === 'sleep' || act === 'pray') talks = false; else if (act === 'laugh') talks = true;
+    const [aside, back] = swing(t, head.rotation.y + root.rotation.y * 0.5 + head.rotation.z, head.rotation.x + root.position.y * 1.6, ['walk', 'run', 'jump', 'dance'].includes(act) ? (act === 'walk' ? 0.05 : 0.13) * sin(t * (act === 'walk' ? 11.2 : 23)) : 0); tail.rotation.set(back - head.rotation.x * 0.35, aside * 0.7, aside * 0.6 - head.rotation.z * 0.5);
     // The face. The eyes jump from one point to the next, as real ones do.
     const glance = floor(t / 1.3 + seed * 0.37); const [gx, gy] = p?.down ? [0, 0.34 * p.down] : act === 'think' ? [0.3, -0.32] : act === 'sad' ? [0.05, 0.24] : ['hold', 'work'].includes(act) ? [0, 0.3] : act === 'point' ? [0.26, 0] : [(chance(glance * 3.1) - 0.5) * 0.36, (chance(glance * 7.7) - 0.5) * 0.16]; const since = (t + seed * 0.7) % 3.1; const shut = root.userData.asleep || p?.shut ? 1 : max(0, 1 - abs(since - 2.98) / 0.1);
     const over = { shock: -1.4, happy: -0.72, sad: -0.42, angry: -0.38, doubt: -0.45 }[mood] ?? (old ? -0.6 : -0.85); const under = mood === 'happy' ? (act === 'cheer' ? -0.12 : -0.5) : mood === 'angry' ? -0.7 : -1.15;

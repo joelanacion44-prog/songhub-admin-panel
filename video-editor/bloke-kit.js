@@ -182,7 +182,7 @@ export class Kit {
   }
 
   box(x, y, z, w, h, d, color, skin = '', { turn, ink, round = 0, grain = 0.42 } = {}) {
-    if (this.nature && ink === false && h < 0.5 && w * d > 24 && !turn && whatIs(color).blue) { this.more.push(water({ x, y: y + h, z, w, d })); return this; }
+    if (this.nature && !skin && ink === false && h < 0.5 && w * d > 24 && !turn && whatIs(color).blue) { this.more.push(water({ x, y: y + h, z, w, d })); return this; }
     if (this.nature && !round && !skin && Math.max(w, h, d) < 6 && Math.min(w, h, d) > 0.12) round = Math.min(0.05, Math.min(w, h, d) * 0.2);
     if (this.pixel) { round = 0; grain = 0.5; if (w >= 12 && d >= 12) { skin = `wide-${skin === 'tile' ? 'stone' : skin || 'plaster'}`; if (!COARSE[skin]) skin = 'wide-plaster'; if (skin === 'wide-grass' || skin === 'wide-soil') color = '#ffffff'; grain = 0.125; } }
     if (isFilm() && !round && !skin && Math.max(w, h, d) < 6 && Math.min(w, h, d) > 0.09) round = Math.min(0.07, Math.min(w, h, d) * 0.24); // edges that catch the light
