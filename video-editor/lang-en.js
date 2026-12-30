@@ -7974,4 +7974,6 @@ Uunahin: {0}|First: {0}
 Ipagawa kay Claude|Let Claude make it
 Gawin ng site|Let the site make it
 Nakopya na ang utos. I-paste mo ito kay Claude.|The order is copied. Paste it to Claude.
-May bagong bersyon na ang lahat ng bagsak. Hintayin muna ang resulta.|Every flop has a new version already. Wait for the results first.`);
+May bagong bersyon na ang lahat ng bagsak. Hintayin muna ang resulta.|Every flop has a new version already. Wait for the results first.
+Binabasa ulit at pinalalakas ang script…|Reading the script again and making it stronger…
+Mula nang gumawa ng bagong bersyon ({0} video): hindi agad nag-swipe {1}% naging {2}%, napanood {3}% naging {4}%.|Since the first new version ({0} videos): did not swipe away {1}%, now {2}%; watched {3}%, now {4}%.`);

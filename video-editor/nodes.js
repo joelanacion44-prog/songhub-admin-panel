@@ -1253,9 +1253,14 @@ async function writeScript(node, signal) {
   if (isLong(node)) return writeLong(node, order, signal);
   const seconds = Number(node.values.seconds); const count = Math.round(seconds / 6);
   const { scenes: first, people, hook } = await patient(node, signal, () => askStory({ ...order, seconds, words: ((seconds - count * 0.5) * rateOf(node)) / count }, signal));
-  const scenes = await fillUp(node, first, seconds, signal);
+  const firm = await mended(node, first, { ...order, seconds }, signal); const scenes = firm ? firm.scenes : await fillUp(node, first, seconds, signal);
   const top = await strongLine(node, scenes, hook, signal); const tidy = withoutSlop(top.scenes);
-  return keep(node.id, { sign: scriptSign(node), scenes: tidy.scenes, ...(top.hook && { hook: top.hook }), ...(people && { people }), note: `${scenes.length} eksena, ${countWords(scenes)} salita, mga ${guessSeconds(node, scenes)} segundo${top.note}${tidy.fixed ? `. Inayos ang ${tidy.fixed} gasgas o ulit` : ''}` });
+  return keep(node.id, { sign: scriptSign(node), scenes: tidy.scenes, ...(top.hook && { hook: top.hook }), ...(people && { people }), note: `${scenes.length} eksena, ${countWords(scenes)} salita, mga ${guessSeconds(node, scenes)} segundo${top.note}${tidy.fixed ? `. Inayos ang ${tidy.fixed} gasgas o ulit` : ''}${firm ? `. Binasa ulit at inayos${firm.was > firm.now ? `: ${firm.was} mahinang bahagi, ngayon ${firm.now || 'wala na'}` : ''}` : ''}` });
+}
+// A short story is read once more, against the seconds at which viewers of the channel leave. Null: it stays as it is.
+async function mended(node, first, { topic, to, seconds, content, way, talk, real, faces }, signal) {
+  if (talk || real || faces || seconds > 90) return null;
+  try { showWork(node.id, 'Binabasa ulit at pinalalakas ang script…'); const got = await patient(node, signal, () => askStory({ mend: first.map(({ say, draw }) => ({ say, draw })), topic, to, seconds, content, way }, signal), undefined, 3); return got.scenes ? { ...got, scenes: got.scenes.map(({ of, ...s }) => ({ ...first[of], ...s })) } : null; } catch (error) { if (signal.aborted) throw error; console.warn(error); return null; }
 }
 // The first sentence decides whether anybody stays, so five others are tried against it. The old one stays when none is clearly better.
 async function strongLine(node, scenes, hook, signal) {

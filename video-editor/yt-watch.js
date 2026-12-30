@@ -2,7 +2,7 @@
 import { key, make } from './pins.js';
 import { askBox } from './publish.js';
 import { whole } from './yt-charts.js';
-import { rulesFrom } from './flop.js';
+import { progressOf, rulesFrom } from './flop.js';
 
 const TONGUES = { en: 'English', fil: 'Filipino', es: 'Spanish', pt: 'Portuguese', hi: 'Hindi', id: 'Indonesian', ar: 'Arabic', ja: 'Japanese', ko: 'Korean', fr: 'French', de: 'German', vi: 'Vietnamese', th: 'Thai' };
 
@@ -28,10 +28,11 @@ export function guardPart(card, open, traffic = []) {
   }
   // The flops in one place: why, and two ways to a stronger version.
   function flops() {
+    const got = progressOf(state.videos); const better = got && make('p', '', 'yt-about'); if (better) better.textContent = `Mula nang gumawa ng bagong bersyon (${got.count} video): hindi agad nag-swipe ${got.before.kept}% naging ${got.after.kept}%${got.before.watched !== null && got.after.watched !== null ? `, napanood ${got.before.watched}% naging ${got.after.watched}%` : ''}.`;
     const down = state.videos.filter((v) => ['bagsak', 'freeze', 'mahina'].includes(v.level)); if (!down.length || state.mode === 'off') return []; const next = down.find((v) => !v.remade) || null; const r = rulesFrom(state.videos); const box = make('div', '', 'yt-still yt-flop'); const why = make('ul', '', 'yt-lessons');
     if (r.kept !== null) why.append(make('li', `${100 - r.kept} sa bawat 100 ang nag-swipe agad.`)); if (r.measured) why.append(make('li', `Umaalis ang karamihan mula ika-${r.cliff[0]} hanggang ika-${r.cliff[1]} segundo.`)); if (r.watched !== null) why.append(make('li', `${r.watched}% lang ng video ang napapanood.`));
     box.append(make('h4', 'Ayusin ang bagsak ko'), ...(why.children.length ? [why] : []), make('p', `Ang bagong bersyon: ${r.seconds[0]} hanggang ${r.seconds[1]} segundo, nasa pinakamatinding sandali ang unang linya, at may bagong pasabog bago ang ika-${r.cliff[0] + 1} segundo.`)); const row2 = make('div', '', 'actions');
-    if (next) { box.append(make('p', `Uunahin: ${next.title}`, 'yt-about')); row2.append(key('Ipagawa kay Claude', async () => { const ask = `Gamitin ang Eksena. Ayusin mo ang bagsak kong video na “${next.title}”. Tingnan muna ang my_flops, sabihin kung bakit bumagsak, tapos gumawa ng mas malakas na bagong bersyon. Huwag munang i-post.`; try { await navigator.clipboard.writeText(ask); tell('Nakopya na ang utos. I-paste mo ito kay Claude.'); } catch { prompt('Kopyahin ang utos at i-paste kay Claude:', ask); } }, 'primary'), key('Gawin ng site', () => { if (confirm('Ipagawa sa 24/7 ang bagong bersyon? Hindi ito ipo-post hangga’t hindi mo tinitingnan.')) act('remake', next.id, 'Inilalagay sa 24/7…', 'Nasa pila na ng 24/7. Tingnan doon kapag tapos na.'); })); } else box.append(make('p', 'May bagong bersyon na ang lahat ng bagsak. Hintayin muna ang resulta.')); box.append(row2); return [box];
+    if (next) { box.append(make('p', `Uunahin: ${next.title}`, 'yt-about')); row2.append(key('Ipagawa kay Claude', async () => { const ask = `Gamitin ang Eksena. Ayusin mo ang bagsak kong video na “${next.title}”. Tingnan muna ang my_flops, sabihin kung bakit bumagsak, tapos gumawa ng mas malakas na bagong bersyon. Huwag munang i-post.`; try { await navigator.clipboard.writeText(ask); tell('Nakopya na ang utos. I-paste mo ito kay Claude.'); } catch { prompt('Kopyahin ang utos at i-paste kay Claude:', ask); } }, 'primary'), key('Gawin ng site', () => { if (confirm('Ipagawa sa 24/7 ang bagong bersyon? Hindi ito ipo-post hangga’t hindi mo tinitingnan.')) act('remake', next.id, 'Inilalagay sa 24/7…', 'Nasa pila na ng 24/7. Tingnan doon kapag tapos na.'); })); } else box.append(make('p', 'May bagong bersyon na ang lahat ng bagsak. Hintayin muna ang resulta.')); if (better) box.append(better); box.append(row2); return [box];
   }
   // The whole channel: do views and subscribers still move, and what is done about it.
   function still(f) {

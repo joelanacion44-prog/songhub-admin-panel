@@ -37,10 +37,12 @@ export function lookFrom(who, seed) {
   const some = MORE[who] || {}; const of = (list, by) => list?.[(seed >>> by) % list.length]; const fixed = ['student', 'cook', 'doctor'].includes(who);
   return cleanLook({ skin: ['tan', 'brown', 'tan', 'fair', 'dark'][(seed >>> 2) % 5], hair: of(some.hair, 4), clothes: of(some.clothes, 7), ...(!fixed && { colour: of(BRIGHT, 10) }), ...(!who.startsWith('grand') && { hair_colour: of(some.hair, 4) === 'wavy' ? 'brown' : ['black', 'black', 'brown'][(seed >>> 13) % 3] }), ...(some.wear && { wear: of(some.wear, 15) }) }, who);
 }
+// One word of a list. The AI now and then gives two ("walk, think"): the first that is known counts, the more special one when both are.
+const known = (list, v) => { if (Object.hasOwn(list, v ?? '')) return v; const all = String(v ?? '').toLowerCase().split(/[^a-z_]+/).filter((w) => w && Object.hasOwn(list, w)); return (list === ACTS && all.find((w) => Object.hasOwn(DOINGS, w))) || all[0] || ''; };
 // Only what is in the lists; own: chosen by the owner, so nothing is changed to suit the story.
 export function cleanDraw(draw, own = false) {
   const show = (Array.isArray(draw?.show) ? draw.show : []).map((e) => String(e).trim()).filter((e) => e && e.length <= 16).slice(0, MOST_THINGS);
-  const base = { show, ...Object.fromEntries(Object.entries(LISTS).map(([key, list]) => [key, Object.hasOwn(list, draw?.[key]) ? draw[key] : ''])), ...(own && { own }) };
+  const base = { show, ...Object.fromEntries(Object.entries(LISTS).map(([key, list]) => [key, known(list, draw?.[key])])), ...(own && { own }) };
   if (!own) return base; const look = cleanLook(draw?.look, base.who || 'man'); const mate = Object.hasOwn(PEOPLE, draw?.mate?.who) ? { who: draw.mate.who, look: cleanLook(draw.mate.look, draw.mate.who) } : null; const of = (list, v) => (list.includes(v) ? v : '');
   return { ...base, ...(look && { look }), ...(mate && { mate }), ...(of(AIR_NAMES, draw?.air) && { air: draw.air }), ...(of(FRONT_NAMES, draw?.front) && { front: draw.front }), ...(of(HEARD, draw?.hear) && { hear: draw.hear }), ...(draw?.quiet === true && { quiet: true }), ...(draw?.simple === true && { simple: true }), ...(of(FEELINGS, draw?.feeling) && { feeling: draw.feeling }) };
 }
