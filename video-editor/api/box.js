@@ -198,7 +198,7 @@ async function queue(topic, graph, results = {}) {
 async function strongerVideo(topic, { english = false, post = false } = {}) {
   if ((await jobs()).filter(waiting).length >= MAX_WAITING) throw new Problem('Puno pa ang pila ng 24/7. Subukan mamaya.');
   const pilot = await loadPilot(); // in English the cloud has a narrator; its Tagalog voices need the key on the device of the owner
-  return queue(topic, graphOf({ ...pilot, ...(english && { to: 'en', voice: pilot.voice || 'troy' }), seconds: '30', style: pilot.style || 'komiks', posts: post ? { youtube: true } : {}, privacy: 'public' }, topic, { toon: { thrill: 'thrill' }, end: [['opening'], ['cta', { what: 'subscribe' }], ['loop']] }));
+  return queue(topic, graphOf({ ...pilot, ...(english && { to: 'en', voice: pilot.voice || 'troy' }), seconds: '30', style: pilot.style || 'komiks', posts: post ? { youtube: true } : {}, privacy: 'public' }, topic, { toon: { thrill: 'thrill' }, end: [['opening'], ['cta', { what: 'subscribe' }]] }));
 }
 const MOST_TOPICS = 5;
 // Where a finished video is: sent from a page, or made by the worker.

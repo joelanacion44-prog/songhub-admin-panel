@@ -41,7 +41,7 @@ import { COLOURS } from './writers.js';
 import { editScenes, measure, recordScenes } from './lines.js';
 import { addPost, loadPosts, savePosts } from './schedule.js';
 import { dueOf, sayTime } from './post-time.js';
-import { endWell, isStory, TAIL, withTail, wordFor } from './ending.js';
+import { endWell, TAIL, withTail } from './ending.js';
 import { workOn } from './team.js';
 import { joinLines, sound, toWav } from './voiceover.js';
 import { groupWords, splitScript } from './captions.js';
@@ -1758,8 +1758,8 @@ const lengthOf = (blob) => new Promise((resolve) => {
   video.addEventListener('loadeddata', () => end(video.videoWidth ? (Number.isFinite(video.duration) ? video.duration : 1) : 0), { once: true });
   video.addEventListener('error', () => end(0), { once: true });
 });
-// What stands at the end of this video: the word for it when it is a story, unless the owner does not want it or a series goes on.
-function endOf(node, made) { const line = [node, ...ancestors(graph, node.id)]; const of = (type) => line.find((n) => n.type === type); const script = of('script'); const scenes = results[of('toon')?.id]?.clips || results[script?.id]?.scenes || []; const wants = (of('finish') || graph.nodes.find((n) => n.type === 'finish' && ancestors(graph, n.id).includes(node)))?.values.wakas !== ''; const story = made && wants && isStory({ content: script?.values.content, way: script?.values.way, topic: of('idea')?.values.topic || '', scenes }); return { made, series: Boolean(of('series')?.values.next?.trim()), word: story ? wordFor(scenes.map((s) => s.say).join(' ')) : '' }; }
+// How this video ends: made here, or a recording; and whether a series goes on.
+const endOf = (node, made) => ({ made, series: Boolean([node, ...ancestors(graph, node.id)].find((n) => n.type === 'series')?.values.next?.trim()) });
 // The project behind each exported film, for the Live editor that goes over it once more.
 const projects = new Map();
 async function finishFilm(node, signal) {

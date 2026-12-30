@@ -101,7 +101,7 @@ Go through this list before you call the tool. Each point is a mistake that was 
 4. **The person stays the same** in every scene, also in `people` and `picture`.
 5. **Sharp.** Leave `detail` out: the scenes are drawn in Full HD, and a slow device goes back by itself.
 6. **Room for the words.** Opening words are at the top and captions at the bottom, so the important thing belongs in the middle.
-7. **The last scene is the end.** It says how it turned out and for whom, in a finished sentence. No question, no dots, no "abangan": the site refuses those. The video then stays for two seconds without sound effects, with the word WAKAS or THE END.
+7. **The last scene is the end.** It says how it turned out and for whom, in a finished sentence. No question, no dots, no "abangan": the site refuses those. The video then stays for two seconds without sound effects. No word such as WAKAS or THE END is put on it, and none belongs in the script.
 
 Read your scenes once more as a list of pictures without the words. If somebody could still tell what happens, the design is good.
 

@@ -802,7 +802,7 @@ Pumili ng ayos|Choose a setup
 Ikabit lahat ng bot|Connect all bots
 Ihanay|Tidy up
 Liitan lahat|Collapse all
-Resulta|Results
+Resulta|Result
 Gawin sa 24/7|Run in 24/7
 I-minimize|Minimize
 Simulan|Start
@@ -825,7 +825,7 @@ I-on ang automation|Turn on the automation
 Gawing bagong automation|Make a new automation
 Tingnan sa Bot office|See in the Bot office
 Gagawin ito sa cloud, kaya puwede mong patayin ang phone. Nagsisimula ito isang beses bawat oras.|This is done in the cloud, so you can turn off your phone. It starts once every hour.
-Tingnan sa 24/7|See it in 24/7
+Tingnan sa 24/7|See in 24/7
 Anong video ang gusto mo?|What video do you want?
 Isulat sa isang pangungusap. Gagawin nito ang lahat ng node|Write it in one sentence. All the nodes are made for you
 60 segundong 3D piksel tungkol sa magsasakang nag-alaga ng pato, may twist, nakakatawang tunog|60 second 3D pixel story about a farmer who raised a duck, with a twist, funny sounds
@@ -1237,7 +1237,7 @@ at i-connect ang|and connect
 Sa chat, sabihin: “I-connect mo ang Facebook at Instagram ko sa Windsor.” Mag-login sa link na ibibigay niya.|In the chat, say: “Connect my Facebook and Instagram in Windsor.” Log in at the link it gives you.
 Sa tapos na video, pindutin ang|On the finished video, press
 I-post|Post
-, tapos|, then
+, tapos|, done
 Walang API key. Hiwalay na kompanya ang Windsor.ai at may sarili itong limit.|No API key. Windsor.ai is a separate company with its own limits.
 TikTok at iba pa|TikTok and others
 Buksan ang site na ito sa phone.|Open this site on your phone.
@@ -5748,7 +5748,7 @@ Paghahambing ng panonood|Comparison of watching
 Kulang pa ang nanood para sa graph. Ito muna ang mga bilang.|There are too few viewers for a graph. These are the numbers for now.
 : bumabagsak mula ika-{0} hanggang ika-{1} segundo. {2} sa bawat 100 ang nawala roon, at {3}% ang umabot sa dulo.|: falls from second {0} to second {1}. {2} of every 100 were lost there, and {3}% reached the end.
 Ang graph ay para lang sa mga nanatili. Ang mga nag-swipe agad ay nasa talaan sa ibaba.|The graph is only for those who stayed. Those who swiped at once are in the table below.
-Hindi agad nag-swipe|Did not swipe at once
+Hindi agad nag-swipe|Did not swipe away
 Napanood sa video|Watched of the video
 Ihambing ang mga video|Compare the videos
 Alamin kung bakit mas pinanood ang isa.|Find out why one was watched more.
@@ -8036,4 +8036,69 @@ Itinuloy kahit may mali: {0}|Went on although something is wrong: {0}
 Wakas ng kuwento|End of the story
 Kusa: may WAKAS kapag kuwento|Automatic: says THE END when it is a story
 nilagyan ng {0}|added {0}
-{0} tunog sa dulo ang inalis|removed {0} sounds at the end`);
+{0} tunog sa dulo ang inalis|removed {0} sounds at the end
+Lahat ng mahinang video sa isang lugar: bakit bumagsak, at ang button para ayusin.|All weak videos in one place: why they flopped, and the button to fix them.
+Nag-swipe agad ang karamihan|Most people swiped away at once
+Umalis sila sa gitna|They left in the middle
+Masyadong mahaba|Too long
+Kaunti ang pinakitaan ng YouTube|YouTube showed it to few people
+Tumigil na itong ipakita|It is not shown any more
+Palitan ang unang segundo: ipakita agad ang pinakamatinding sandali, walang pasakalye.|Change the first second: show the strongest moment right away, no introduction.
+Maglagay ng bagong pasabog bago ang segundong iniwan nila.|Add a new surprise just before the second they left.
+Paikliin. Bawat eksena ay dapat may bagong nangyayari.|Make it shorter. Something new has to happen in every scene.
+Palitan ang title para mas nakakahinto, at gumawa ng mas malakas na bersyon.|Use a title that stops people, and make a stronger version.
+Subukan ang bagong title. Kapag hindi gumalaw, bagong bersyon na.|Try a new title. If nothing moves, make a new version.
+Binabasa ang report…|Reading the report…
+Hindi mabasa ang YouTube|YouTube cannot be read
+Naka-off ang bantay|The guard is off
+Hindi sinusuri ang mga video habang naka-off ito. I-on para makita ang report. Magtatanong muna ito bago may palitan.|Videos are not checked while it is off. Turn it on to see the report. It asks before it changes anything.
+Hindi pa nasusuri ang channel|The channel has not been checked yet
+Pindutin ang Suriin ngayon para mabasa ang mga video mo.|Press Check now to read your videos.
+Walang public na video sa channel|No public video on the channel
+Ito ang sinasabi ng YouTube ngayon tungkol sa “{0}”. Kaya walang mahusgahan ang report. Nasa ibaba ang mga dating video.|This is what YouTube says now about “{0}”. So the report has nothing to judge. The earlier videos are below.
+Ito ang sinasabi ng YouTube ngayon tungkol sa “{0}”. Kaya walang mahusgahan ang report. Kung may video ka sa ibang channel, iyon ang i-connect sa Settings.|This is what YouTube says now about “{0}”. So the report has nothing to judge. If your videos are on another channel, connect that one in Settings.
+Walang bagsak ngayon|No flops now
+May bagong video na hinihintay pa ang numbers. Huhusgahan ito pagkalipas ng 24 oras.|A new video is still waiting for numbers. It is judged after 24 hours.
+Maayos ang lahat ng video na nasuri.|All checked videos do well.
+I-on ang bantay|Turn on the guard
+Naka-on na.|It is on.
+Tingnan sa YouTube Studio|See in YouTube Studio
+Gumawa ng bagong bersyon|Make a new version
+Unahin ito|Do this first
+Dapat 60% pataas|Should be 60% or more
+Dapat 65% pataas|Should be 65% or more
+Bakit: {0}|Why: {0}
+Ang gagawin|What to do
+Napalitan na ang title|Title changed
+Malakas na ang title|The title is strong
+May handang title|A title is ready
+Ipinagawa na ang bagong bersyon|New version ordered
+Bagong bersyon|New version
+Walang nadagdag|No gain
+Ayusin ang title|Fix the title
+Gumagawa ang AI ng 6 na title at pinipili ang pinakamalakas…|The AI writes 6 titles and picks the strongest…
+Tapos na. Tingnan ang resulta sa video.|Done. See the result at the video.
+Tingnan ang numbers|See the numbers
+Kailangang ayusin|To be fixed
+na video|videos
+Pinakamadalas na dahilan|Most common reason
+sa {0} na video|in {0} videos
+Umaalis sila|They leave
+ika-{0} hanggang {1}|{0} to {1}
+segundo ng video|second of the video
+Haba ng bagong bersyon|Length of the new version
+{0} hanggang {1}|{0} to {1}
+segundo|seconds
+Hindi public|Not public
+Nasa channel pa ang mga ito, pero hindi makikita ng mga tao. Ikaw ang magpapalit nito sa YouTube Studio.|These are still on the channel, but people cannot see them. You change that in YouTube Studio.
+Wala na sa YouTube|No longer on YouTube
+Dating nasa channel. Hindi ito tinanggal ng site. Puwede pang gawan ng bago at mas malakas na bersyon ang may title.|They used to be on the channel. The site did not remove them. Those with a title can still get a new, stronger version.
+Video na hindi na alam ang title|Video with an unknown title
+Huling suri: {0}|Last check: {0}
+{0} video ang kailangang ayusin|{0} videos need fixing
+Buksan ang Flop report|Open the flop report
+Hindi sumagot ang AI ngayon. Subukan ulit pagkalipas ng ilang minuto.|The AI does not answer now. Try again in a few minutes.
+Bagong lagay lang ang title nito. Hintayin muna ang resulta.|This title is new. Wait for the result first.
+Hindi na alam ang title ng video na ito. Isulat ang kuwento sa Nodes.|The title of this video is unknown. Write the story in the Nodes.
+Hindi ibinigay ng YouTube ang listahan ng mga video mo. Subukan ulit mamaya.|YouTube did not give the list of your videos. Try again later.
+Buo ang wakas, at mag-iiwan ito ng isang kakaibang detalye tungkol sa bida.|The story really ends, and leaves one strange detail about the hero.`);

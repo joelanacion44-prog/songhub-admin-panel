@@ -358,7 +358,7 @@ async function call(name, given, origin, box) {
     const jobs = await box.videos();
     return text(jobs.length ? JSON.stringify(jobs.map((j) => ({ name: j.name, sent: new Date(j.sent).toISOString(), status: j.status, ...(j.status === 'working' && j.step && { now_at: TYPES[j.step]?.name || j.step }), ...(j.posted?.length && { posted_to: j.posted }), ...(j.missed?.length && { not_posted: j.missed }), files: Object.fromEntries(Object.entries(j.files).map(([file, { url }]) => [file, url])) }))) : 'Walang video sa 24/7 ngayon.');
   }
-  if (name === 'my_flops') { const list = await box.flops().catch(() => null); return text(list ? list.flops.length ? JSON.stringify(list) : `Walang bagsak ngayon. ${JSON.stringify(list)}` : 'Wala pang numbers ng YouTube dito. Buksan ng may-ari ang page na YouTube sa Eksena at pindutin ang Suriin ngayon, tapos subukan ulit.'); }
+  if (name === 'my_flops') { const list = await box.flops().catch(() => null); return text(list ? list.flops.length || list.note ? JSON.stringify(list) : `Walang bagsak ngayon. ${JSON.stringify(list)}` : 'Wala pang numbers ng YouTube dito. Buksan ng may-ari ang page na YouTube sa Eksena at pindutin ang Suriin ngayon, tapos subukan ulit.'); }
   if (name === 'take_videos_to_post') {
     const { posts, held } = await box.posts();
     return text(posts.length ? JSON.stringify(posts) : held ? `Walang ipo-post ngayon. May ${held} na naghihintay pa ng oras o ng ayos ng may-ari sa 24/7 page.` : 'Walang video na naghihintay na i-post.');

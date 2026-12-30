@@ -14,8 +14,14 @@ const MODES = ['auto', 'ask', 'off'];
 const AGAIN = ['off', 'review', 'post']; // a stronger version by itself: never, for the owner to look at, or posted
 const ROUNDS = 3; // how often one video gets other words
 const english = (t) => !/\b(ang|ng|mga|sa|siya|niya|hindi|ako|mo|ko|na|bakit|paano)\b/i.test(t);
-const shape = (d) => ({ mode: 'auto', again: 'review', reach: true, playlist: '', weekly: null, freeze: null, made: [], since: 0, last: 0, channel: '', lessons: [], ...d, videos: { ...d?.videos } });
+const shape = (d) => ({ mode: 'auto', again: 'review', reach: true, playlist: '', weekly: null, freeze: null, made: [], since: 0, last: 0, channel: '', lessons: [], gone: [], hidden: [], live: null, trouble: '', ...d, videos: { ...d?.videos } });
 const one = (id, work) => change(FILE, (data) => { const s = shape(data); if (!s.videos[id]) return {}; const next = { ...s, videos: { ...s.videos, [id]: { ...s.videos[id], ...work(s.videos[id]) } } }; return { data: next, result: next }; });
+// What was in the report and is no longer public on the channel: it stays in the report with its last numbers. now: { id: video } of everything the channel still has; points: what was counted in the last days.
+export function goneOf(before, fresh, now, points, at) {
+  const list = new Map((before.gone || []).map((x) => [x.id, x])); for (const [id, x] of Object.entries(before.videos)) if (!fresh[id] && at - Date.parse(x.at) < 60 * DAY) list.set(id, { id, title: x.title, at: x.at, views: x.views, kept: x.kept ?? null, watched: x.watched ?? null, usual: x.usual ?? null, problems: x.problems || [], drop: x.drop || null, remade: x.remade || 0, since: at });
+  for (const p of points) for (const [id, views] of Object.entries(p.v)) if (!now[id] && !list.has(id)) list.set(id, { id, title: '', views, problems: [], since: at }); else if (!now[id] && !list.get(id).title && views > list.get(id).views) list.get(id).views = views;
+  return [...list.values()].filter((x) => !now[x.id]).sort((a, b) => b.since - a.since || b.views - a.views).slice(0, 12);
+}
 const line = (t, most) => String(t ?? '').replace(/[<>*_`]/g, '').replace(/\s+/g, ' ').trim().slice(0, most);
 
 /* ---------- better words ---------- */
@@ -50,6 +56,12 @@ async function planFor(request, now, problems, past = []) {
   if (!titles.length) return undefined; const marks = await marksFor(request, now.about, [now.title, ...titles]); const best = marks ? winner(now.title, titles, marks) : undefined; if (!best) return best;
   return { title: best.title, first, tags, now: best.now, was: best.was, strict: true };
 }
+// The owner asks for a better title now and does not wait for the round. It is only prepared; the page sends it when the owner says so.
+async function planNow(request, id) {
+  const x = shape((await load(FILE)).data).videos[id]; if (!x) throw new Problem('Wala sa listahan ang video na ito.'); if (x.state === 'plan' || x.state === 'sending') return; if (x.state === 'fixed') throw new Problem('Bagong lagay lang ang title nito. Hintayin muna ang resulta.');
+  const { token } = await youtubeDoor(); const plan = await planFor(request, x.past?.length && x.before ? x.before : await textsOf(token, id), x.problems || [], x.past); if (plan === undefined) throw new Problem('Hindi sumagot ang AI ngayon. Subukan ulit pagkalipas ng ilang minuto.');
+  await one(id, () => (plan ? { plan, state: 'plan', why: '' } : { plan: null, state: 'kept' }));
+}
 const FOLLOW = { true: 'Subscribe so you don’t miss the next part.', false: 'Mag-subscribe para hindi mahuli sa susunod na bahagi.' };
 const wordsAfter = (now, plan) => ({ title: plan.title, about: `${plan.first ? `${plan.first}\n\n` : ''}${now.about}${/subscribe/i.test(now.about) ? '' : `\n\n${FOLLOW[english(plan.title)]}`}`.slice(0, 5000), tags: [...new Set([...plan.tags, ...now.tags])].reduce((list, t) => ([...list, t].join().length <= 450 ? [...list, t] : list), []) });
 // Written down before it is sent, so that nothing is sent twice; what was there before is kept for the way back.
@@ -70,7 +82,14 @@ async function undo(id, state = 'undone') {
 
 // The same story, told so that the known mistakes are gone. It waits in 24/7 for the owner and is never posted by itself.
 export const againTopic = (x, about, lessons) => `Gawing mas malakas ang kuwentong ito, pareho ang misteryo at tauhan pero bagong pagkakasabi. Title: ${line(x.title, 90).replace(/\s*\|.*$/, '')}.${about ? ` Tungkol sa: ${line(about.replace(/https?:\S+|#\S+/g, ''), 260)}` : ''}${lessons.length ? ` Mahalaga: ${lessons.map((l) => l.text).join(' ')}` : ''}`.slice(0, 850);
+const markLost = (id, remade) => change(FILE, (data) => { const d = shape(data); const x = d.gone.find((g) => g.id === id); if (!x || (remade && x.remade)) return {}; return { data: { ...d, gone: d.gone.map((g) => (g.id === id ? { ...g, remade } : g)), made: remade ? [...d.made, remade].slice(-20) : d.made }, result: d }; });
+// The film is not on YouTube any more, but its title is known: the story is told again.
+async function remakeLost(x, makeVideo) {
+  if (!x.title) throw new Problem('Hindi na alam ang title ng video na ito. Isulat ang kuwento sa Nodes.'); const s = await markLost(x.id, Date.now()); if (!s) throw new Problem('Napagawa na ito sa 24/7.');
+  try { await makeVideo(againTopic(x, '', s.lessons), { english: english(x.title), post: false }); } catch (error) { await markLost(x.id, 0); throw error; }
+}
 async function remake(id, makeVideo, post = false) {
+  const lost = shape((await load(FILE)).data).gone.find((x) => x.id === id); if (lost) return remakeLost(lost, makeVideo);
   const s = await change(FILE, (data) => { const d = shape(data); if (!d.videos[id] || d.videos[id].remade) return {}; return { data: { ...d, videos: { ...d.videos, [id]: { ...d.videos[id], remade: Date.now(), posts: post } }, made: [...d.made, Date.now()].slice(-20) }, result: d }; }); if (!s) throw new Problem('Napagawa na ito sa 24/7.');
   try { const { token } = await youtubeDoor(); const now = await textsOf(token, id); await makeVideo(againTopic({ title: now.title }, now.about, s.lessons), { english: english(now.title), post }); } catch (error) { await one(id, () => ({ remade: 0 })); throw error; }
 }
@@ -96,7 +115,9 @@ const wantsReach = (x) => x.level !== undefined && (!x.reach || ((x.reach.title 
 // Reads everything, judges every video of the last month, and repairs at most one video, so that it stays short. force: the owner asked for it.
 export async function bantayRound(request, makeVideo, force = false) {
   const before = shape((await load(FILE)).data); const now = Date.now(); if (!force && (before.mode === 'off' || now - before.last < 50 * 60e3)) return before;
-  const door = await youtubeDoor().catch(() => null); if (!door) return before; const base = await channelOf(door.token);
+  const wrong = (error) => change(FILE, (data) => { const why = error instanceof Problem ? error.message : 'Hindi sumagot ang YouTube. Subukan ulit mamaya.'; const next = { ...shape(data), trouble: why }; return data?.trouble === why ? { result: next } : { data: next, result: next }; });
+  let door; let base; try { door = await youtubeDoor(); base = await channelOf(door.token); } catch (error) { console.warn('Bantay door', error.message?.slice(0, 160)); return wrong(error); }
+  if (!base.videos.length && base.channel.videos > 0) return wrong(new Problem('Hindi ibinigay ng YouTube ang listahan ng mga video mo. Subukan ulit mamaya.')); // an empty answer is no empty channel
   const old = before.channel === base.channel.id ? before : { ...before, videos: {}, lessons: [], since: 0 }; const from = dayOf(now - 60 * DAY); const to = dayOf(now);
   const rows = await report(door.token, from, to, 'video', ['views', 'engagedViews', 'averageViewPercentage', 'subscribersGained'], { sort: '-views', maxResults: 200 }).catch((error) => { console.warn('Bantay', error.message?.slice(0, 160)); return []; });
   const lastDays = await report(door.token, dayOf(now - 5 * DAY), to, 'video', ['views'], { sort: '-views', maxResults: 200 }).catch(() => null); const recentOf = (id) => (lastDays && rows.length ? lastDays.find((r) => r.video === id)?.views || 0 : null);
@@ -113,7 +134,7 @@ export async function bantayRound(request, makeVideo, force = false) {
     return [v.id, { ...got, title: v.title, at: v.at, views: v.views, ...(stays[v.id] && { read: now }), ...after }];
   }));
   const freeze = { ...standing({ points, recent: lastDays && rows.length ? lastDays.reduce((n, r) => n + r.views, 0) : null, now, live: base.videos.reduce((n, v) => n + v.views, 0), subs: base.channel.subs }), at: now };
-  const saved = await change(FILE, (data) => { const s = shape(data); const same = s.channel === base.channel.id; const videos = Object.fromEntries(Object.entries(fresh).map(([id, x]) => [id, { ...(same && s.videos[id]), ...x }])); for (const x of Object.values(videos)) if (x.state === 'sending' && now - (s.last || 0) > 10 * 60e3) x.state = 'plan'; const next = { ...s, since: (same && s.since) || now, last: now, channel: base.channel.id, name: base.channel.name, videos, freeze: { ...(same && s.freeze), ...freeze }, lessons: lessonsOf(Object.values(videos)) }; return { data: next, result: next }; });
+  const saved = await change(FILE, (data) => { const s = shape(data); const same = s.channel === base.channel.id; const videos = Object.fromEntries(Object.entries(fresh).map(([id, x]) => [id, { ...(same && s.videos[id]), ...x }])); for (const x of Object.values(videos)) if (x.state === 'sending' && now - (s.last || 0) > 10 * 60e3) x.state = 'plan'; const still = Object.fromEntries(base.videos.map((v) => [v.id, v])); const next = { ...s, trouble: '', live: base.videos.filter((v) => v.privacy === 'public').length, hidden: base.videos.filter((v) => v.privacy !== 'public' && now - Date.parse(v.at) < 60 * DAY).slice(0, 10).map(({ id, title, at, views, privacy }) => ({ id, title, at, views, privacy })), gone: same || !s.channel ? goneOf(s, fresh, still, points, now) : [], since: (same && s.since) || now, last: now, channel: base.channel.id, name: base.channel.name, videos, freeze: { ...(same && s.freeze), ...freeze }, lessons: lessonsOf(Object.values(videos)) }; return { data: next, result: next }; });
   const down = Object.entries(saved.videos).filter(([, x]) => ['bagsak', 'freeze'].includes(x.level)).sort(([, a], [, b]) => (b.level === 'bagsak') - (a.level === 'bagsak')); const news = down.find(([id, x]) => x.level === 'bagsak' && old.videos[id] && old.videos[id].level !== 'bagsak'); if (news) await event('bantay', `Bagsak ang “${news[1].title.slice(0, 50)}”: ${news[1].views} views lang`, 'warn');
   const manila = new Date(now + 8 * HOUR); const week = points.findLast((p) => p.t <= now - 7 * DAY + 3 * HOUR); // on Monday morning, once: what the week brought
   if (week && manila.getUTCDay() === 1 && manila.getUTCHours() >= 8 && now - (saved.weekly?.at || 0) > 5 * DAY) {
@@ -151,10 +172,10 @@ export async function lessonOrder() {
   if (Date.now() - known.at < 5 * 60e3) return known.order;
   const s = await load(FILE).then((r) => shape(r.data)).catch(() => null); known = { at: Date.now(), order: s && s.mode !== 'off' ? s.lessons.map((l) => l.order).join(' ') : '' }; return known.order;
 }
-const shown = (s) => ({ mode: s.mode, again: s.again, reach: s.reach, playlist: s.playlist, freeze: s.freeze, weekly: s.weekly, since: s.since, last: s.last, lessons: s.lessons.map(({ id, text: t }) => ({ id, text: t })), videos: Object.entries(s.videos).map(([id, { before, ...x }]) => ({ id, ...x, ...(before && { old: before.title }) })).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) });
+const shown = (s) => ({ mode: s.mode, again: s.again, reach: s.reach, playlist: s.playlist, freeze: s.freeze, weekly: s.weekly, since: s.since, last: s.last, name: s.name || '', live: s.live, hidden: s.hidden, gone: s.gone, trouble: s.trouble, lessons: s.lessons.map(({ id, text: t }) => ({ id, text: t })), videos: Object.entries(s.videos).map(([id, { before, ...x }]) => ({ id, ...x, ...(before && { old: before.title }) })).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) });
 // For Claude: the flops with their numbers and descriptions. Null when no channel is connected or nothing was looked at yet.
 export async function flopsForChat() {
-  const s = shown(shape((await load(FILE)).data)); if (!s.videos.length) return null; const list = flopList(s); const texts = {}; const door = await youtubeDoor().catch(() => null);
+  const s = shown(shape((await load(FILE)).data)); if (!s.videos.length) return s.last || s.trouble ? { flops: [], public_videos: s.live ?? 0, ...(s.trouble && { problem: s.trouble }), ...(s.hidden.length && { not_public: s.hidden.map(({ title, privacy }) => ({ title, privacy })) }), ...(s.gone.length && { no_longer_on_youtube: s.gone.map(({ title, views, problems }) => ({ title: title || 'unknown', views, problems: (problems || []).map((p) => p.text) })) }), note: 'There is no public video on the connected channel to judge. Tell the user so. For one that is gone and has a title, offer a stronger new version of the same story.' } : null; const list = flopList(s); const texts = {}; const door = await youtubeDoor().catch(() => null);
   if (door) for (const r of await Promise.allSettled([...new Set([...list.flops.slice(0, 3), list.best_video].filter(Boolean).map((v) => v.id))].map(async (id) => [id, (await textsOf(door.token, id)).about]))) if (r.status === 'fulfilled') texts[r.value[0]] = r.value[1]; return flopList(s, texts);
 }
 export const flopRules = async () => rulesFrom(shown(shape((await load(FILE)).data)).videos);
@@ -167,7 +188,7 @@ export const bantayActions = (makeVideo) => ({
   bantayDo: forOwner(async ({ what, video = '', mode, again, reach }, request) => {
     if (what === 'mode') { if (!MODES.includes(mode) || !AGAIN.includes(again) || (reach !== undefined && typeof reach !== 'boolean')) throw new Problem('Hindi tama ang hiling.'); return shown(await change(FILE, (data) => { const next = { ...shape(data), mode, again, ...(reach !== undefined && { reach }) }; return { data: next, result: next }; })); }
     if (!/^[\w-]{11}$/.test(video)) throw new Problem('Hindi tama ang hiling.');
-    if (what === 'fix') await repair(video); else if (what === 'undo') await undo(video); else if (what === 'reach') await reachFor(request, video); else if (what === 'remake') await remake(video, makeVideo); else throw new Problem('Hindi tama ang hiling.');
+    if (what === 'fix') await repair(video); else if (what === 'plan') await planNow(request, video); else if (what === 'undo') await undo(video); else if (what === 'reach') await reachFor(request, video); else if (what === 'remake') await remake(video, makeVideo); else throw new Problem('Hindi tama ang hiling.');
     return shown(shape((await load(FILE)).data));
   }),
 });

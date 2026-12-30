@@ -22,7 +22,7 @@ export function judge({ v, r, stay, usual, now }) {
   if (drop && drop.lost >= 15) problems.push({ id: 'bitin', text: `Pinakamaraming umalis mula ika-${drop.from} hanggang ika-${drop.to} segundo: nawala ang ${drop.lost} sa bawat 100 nanonood.` });
   if (enough && r.averageViewPercentage < 45) problems.push({ id: 'haba', text: `${Math.round(r.averageViewPercentage)}% lang ng video ang karaniwang napapanood. Mas maikli dapat.` });
   const subs = r && r.views >= 30 && r.subscribersGained !== undefined ? r.subscribersGained : null;
-  return { level: few ? 'bagsak' : problems.length ? 'mahina' : r || age > 96 ? 'ayos' : 'hintay', problems, drop, kept: kept === null ? null : pct(kept), watched: enough ? Math.round(r.averageViewPercentage) : null, subs };
+  return { level: few ? 'bagsak' : problems.length ? 'mahina' : r || age > 96 ? 'ayos' : 'hintay', problems, drop, usual, kept: kept === null ? null : pct(kept), watched: enough ? Math.round(r.averageViewPercentage) : null, subs };
 }
 // Has a video stopped? recent: its views in the reports of the last five days, null when unknown; moved: what the live counter gained in two days, null when unknown.
 export const stopped = ({ v, recent, moved, now }) => now - Date.parse(v.at) >= 6 * 24 * HOUR && recent !== null && recent <= Math.max(5, v.views * 0.01) && (moved === null || moved <= Math.max(5, v.views * 0.01));
@@ -43,7 +43,7 @@ export function lessonsOf(list) {
   const drops = seen.map((x) => x.drop).filter((d) => d && d.lost >= 15); if (drops.length) { const from = middle(drops.map((d) => d.from)); const to = Math.max(from + 3, middle(drops.map((d) => d.to))); out.push({ id: 'bitin', text: `Umaalis sila mula ika-${from} hanggang ika-${to} segundo. Lalagyan ng bagong pasabog ang bahaging iyon.`, order: `Most viewers of this channel leave between second ${from} and second ${to}. Just before that, at about second ${Math.max(2, from - 1)}, something new and worse has to happen, and at second ${to} again; no explanation, background or calm description there.` }); }
   const watched = middle(seen.map((x) => x.watched).filter((n) => n !== null)); if (watched !== null && watched < 50) out.push({ id: 'haba', text: `${watched}% lang ng video ang napapanood. Walang uulitin, at bawat eksena ay may bago.`, order: `Viewers see only ${watched} percent of a video: no scene repeats what is known, and each one changes the situation.` });
   const asked = list.filter((x) => Number.isFinite(x.subs)); const views = asked.reduce((n, x) => n + x.views, 0); const subs = asked.reduce((n, x) => n + x.subs, 0);
-  if (views >= 200 && subs / views < 0.005) out.push({ id: 'subs', text: `${subs} lang ang nag-subscribe sa ${views.toLocaleString('en-US')} views. Magbubukas ng bagong tanong ang huling linya, para abangan nila ang susunod.`, order: 'Hardly anybody of this channel subscribes: after the answer, the very last sentence opens one new, bigger mystery with the same main character, so that people want the next part. No request to subscribe in the words.' });
+  if (views >= 200 && subs / views < 0.005) out.push({ id: 'subs', text: `${subs} lang ang nag-subscribe sa ${views.toLocaleString('en-US')} views. Buo ang wakas, at mag-iiwan ito ng isang kakaibang detalye tungkol sa bida.`, order: 'Hardly anybody of this channel subscribes: the story really ends, and its last sentence, a finished statement and no question, leaves one strange detail about the main character. No request to subscribe in the words.' });
   return out;
 }
 // Did new words help? gained: views since then, two days later.
