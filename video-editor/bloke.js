@@ -75,7 +75,7 @@ const SUNS = { day: ['#fff2d0', 4.5, '#a4c4ff', '#6a62b0', 2], sunset: ['#ffbe78
 function build(plan) {
   if (plan.spot && plan.spot !== plan.at) plan = { ...plan, at: plan.spot }; // here every place is built
   const pixel = plan.style === 'piksel';
-  const film = plan.style === 'block'; const paper = DRAWN.includes(plan.style); const cine = plan.style === 'cine'; const real = !pixel && !plan.host; const eng = plan.engine || (film || (paper && plan.style !== 'komiks') ? lookFor({ look: 'auto' }, plan) : null);
+  const film = plan.style === 'block'; const paper = DRAWN.includes(plan.style); const cine = plan.style === 'cine'; const real = !plan.host; const eng = plan.engine || (film || (paper && plan.style !== 'komiks') ? lookFor({ look: 'auto' }, plan) : null);
   setLook(pixel ? 'pixel' : film ? 'film' : { cine: 'cine', craft: 'craft', stick: 'sketch' }[plan.style] || 'ink', Boolean(eng));
   const scene = new T.Scene();
   const say = plan.say || '';
@@ -218,11 +218,13 @@ function filming(shot, world, side) {
   return { from: [side * 1.15, 2.5, 3.9], to: [side * 0.55, 2.62, 3.05], see: [0, 2.42, 0] };
 }
 
+// A world of cubes with a herd, a giant or an animal is filmed from far and high, not as a talk between people.
+const roams = (world) => world.pixel && Boolean(world.herd.length || world.giant || world.animal);
 export function drawBloke(ctx, w, h, t, part, plan) {
   if (!T || broken) { drawKomiks(ctx, w, h, t, part, plan); return; }
   const seconds = part > 0.001 ? t / part : 5;
   plan.shots ??= {};
-  const shots = (plan.shots[Math.round(seconds * 20)] ??= plan.style === 'piksel' || plan.host ? shotsOf(plan, seconds) : directed({ say: plan.say, n: plan.n, act: plan.act, angle: plan.angle, pair: Boolean(plan.pair), things: worldOf(plan).beside !== null || Boolean(amountIn(plan.say || '')) }, seconds));
+  const shots = (plan.shots[Math.round(seconds * 20)] ??= plan.host || roams(worldOf(plan)) ? shotsOf(plan, seconds) : directed({ say: plan.say, n: plan.n, act: plan.act, angle: plan.angle, pair: Boolean(plan.pair), things: worldOf(plan).beside !== null || Boolean(amountIn(plan.say || '')) }, seconds));
   const at = max(0, shots.findLastIndex((s) => t >= s.from - 1e-6));
   const shot = shots[at];
   const world = worldOf(plan);
@@ -231,7 +233,7 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   const run = (t - shot.from) / max(0.3, shot.to - shot.from);
   const side = shot.n % 2 ? -1 : 1;
   const chosen = !shot.view && plan.angle && shot.kind !== 'insert' && !(plan.angle === 'likod' && giant); const placed = chosen ? placeFor(plan.angle, min(1, max(0, run)), side, world.inside) : null;
-  const thing = shot.kind === 'insert' && beside?.userData.real ? beside : null; const film = thing ? besideView(thing, side) : shot.view && shot.kind !== 'insert' ? standFor(shot.view, side, world.inside) : placed ? { from: placed.eye, to: placed.eye, see: placed.see, back: placed.back } : filming(shot.kind === 'insert' && !close ? { ...shot, kind: 'mid' } : shot, world, side);
+  const thing = shot.kind === 'insert' && beside?.userData.real ? beside : null; const film = thing ? besideView(thing, side) : shot.view && shot.kind !== 'insert' ? pixel && world.open && ['wide', 'high'].includes(shot.view) ? filming({ kind: 'wide', n: 0 }, world, side) : standFor(shot.view, side, world.inside) : placed ? { from: placed.eye, to: placed.eye, see: placed.see, back: placed.back } : filming(shot.kind === 'insert' && !close ? { ...shot, kind: 'mid' } : shot, world, side);
   const act = world.deed;
 
   hero.userData.slow = pace.slow; if (other) other.userData.slow = pace.slow;
@@ -273,14 +275,14 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   // The camera: camera-path.js says how it goes through the shot.
   const wide = w > h;
   const p = ease(run * 0.86 + 0.07);
-  const view_ = shot.view; const path = view_ && !lies && (thing || view_ !== 'insert') ? (shot.path ??= pathFor({ view: view_, n: plan.n + at + (plan.seed || 0) % 5, feel: view_ === 'them' ? 'plain' : feel, goes: Boolean(goes), last: at === shots.length - 1 && at > 0 })) : ''; const moved = path ? along(path, { eye: film.to, see: film.see }, { view: view_, run, since: t - shot.from, side, fov: wide ? 36 : 46 }) : null; if (moved) film.see = moved.see;
+  const view_ = shot.view; const path = view_ && !shot.still && !lies && (thing || view_ !== 'insert') ? (shot.path ??= pathFor({ view: view_, n: plan.n + at + (plan.seed || 0) % 5, feel: view_ === 'them' ? 'plain' : feel, goes: Boolean(goes), last: at === shots.length - 1 && at > 0 })) : ''; const moved = path ? along(path, { eye: film.to, see: film.see }, { view: view_, run, since: t - shot.from, side, fov: wide ? 36 : 46 }) : null; if (moved) film.see = moved.see;
   const eye = moved ? moved.eye : mix(film.from, film.to, p);
   const e = hero.userData.eye || [0, 0, 0]; const size = hero.scale.x; const near = { face: 1, mid: 0.72, wide: 0.3 }[shot.kind] ?? 0; const lead = does ? [(sin(hero.rotation.y) * e[2] + cos(hero.rotation.y) * e[0]) * size, 0, cos(hero.rotation.y) * e[2] * size] : [0, 0, 0]; const to = other && (them || shot.view === 'two') ? (them ? 1 : 0.5) : 0; const small_ = them ? ({ boy: 0.66, girl: 0.66, student: 0.36 }[plan.other.who] || 0) : 0; const with_ = goes ? { wide: 0.62, full: 0.9, high: 0.95 }[shot.view] ?? { face: 1, mid: 0.93, wide: 0.55 }[shot.kind] ?? 0.9 : 0;
   const down = thing ? 0 : them ? small_ - (other.userData.eye?.[1] || 0) * other.scale.x : (placed && plan.angle !== 'drone' || ['mid', 'face'].includes(shot.kind) ? world.tall : 0) - (does ? e[1] * size * (lies ? 0 : near) : 0); // to the height of a child, and of who sits
   const film_ = lies ? { face: [[side * 0.3 - 0.9, 1.9, 4.2], [-0.95, 1.7, 3.5], [-0.95, act === 'sleep' ? 0.95 : 0.42, 0]], mid: [[1.4 * side, 2.7, 7], [0.5 * side, 2.3, 5.9], [-0.35, 0.75, 0]] }[shot.kind] || [[2 * side, 4, 9.4], [1 * side, 3.1, 7.8], [0, 0.9, 0]] : null; if (film_) [film.from, film.to, film.see] = film_;
   const cam = (world.cam ??= new T.PerspectiveCamera(40, 1, 0.1, 200));
   cam.fov = moved ? moved.fov : wide ? 36 : 46; cam.aspect = w / h; cam.updateProjectionMatrix();
-  const low = thing ? 0.12 : shot.view ? { face: 0.3, wide: 0.55, full: 0.35, high: 0.3 }[shot.view] ?? 0.28 : wide || placed && plan.angle !== 'mukha' ? 0 : shot.kind === 'face' ? 0.24 : shot.kind === 'wide' ? 0.3 : 0.32; // room for the words below the middle
+  const low = thing ? 0.12 : shot.still && !world.paper ? 0 : shot.view ? { face: 0.3, wide: 0.55, full: 0.35, high: 0.3 }[shot.view] ?? 0.28 : wide || placed && plan.angle !== 'mukha' ? 0 : shot.kind === 'face' ? 0.24 : shot.kind === 'wide' ? 0.3 : 0.32; // room for the words below the middle
   const eye_ = film_ ? mix(film_[0], film_[1], p) : eye; const [ax, az] = [lead[0] * near * (lies ? 0 : 1) + hero.position.x * with_ + (other ? other.position.x - hero.position.x : 0) * to, lead[2] * near * (lies ? 0 : 1) + hero.position.z * with_ + (other ? other.position.z - hero.position.z : 0) * to];
   const wall = { hallway: 2.75, train: 2.9 }[plan.spot || plan.at] || (world.inside ? 5.7 : 0); // the camera stays between the walls
   const across = eye_[0] + ax; cam.position.set((wall ? max(-wall, min(wall, across)) : across), max(0.4, eye_[1] - (lies ? 0 : down)), eye_[2] + az);
