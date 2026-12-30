@@ -15,6 +15,7 @@ export const robotOn = (type) => robotFace(robotOf(type));
 const ASKS_AI = new Set('viral finish smart prompt cast trend research script tts dub myvoice director captions translate effects broll short revise thumb post seo tags describe hooks chapters firstcomment repurpose ads comment dm'.split(' '));
 
 // The voices of the scenes, as one row each. One player for all: twenty players of the browser make the board slow and are hard to see from afar.
+const KIND = { idea: '#f5c451', scenes: '#86b8f0', clips: '#ff7a3c', edit: '#77dca0', video: '#c9b6ff', end: '#f3eeea' }; // as on the cards
 let player = null; let playing = null;
 export function voiceList(scenes) {
   const list = make('ol', 'voices');
@@ -47,19 +48,19 @@ export function createHud({ graph, eye, cardOf, states, running, go, repair, sta
     if (on) { began ||= Date.now(); const s = Math.round((Date.now() - began) / 1000); words.textContent = `Gumagawa: ${done} ng ${all.length} node, ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; bar.style.setProperty('--part', all.length ? done / all.length : 0); bar.hidden = false; return; }
     began = 0; bar.hidden = true; const ai = all.filter((n) => ASKS_AI.has(n.type)).length; const loose = looseOf(g).length; const wrong = problems(g);
     const base = `${g.nodes.length} node, ${ai ? `${ai} ang gagamit ng AI` : 'walang gagamit ng AI'}`;
-    if (loose) { strip.dataset.kind = 'bad'; words.textContent = `${base}. ${loose} ang hindi nakakabit.`; act.textContent = 'Ikabit'; act.hidden = false; next = repair; } else if (wrong.length) { strip.dataset.kind = 'bad'; words.textContent = `${base}. ${wrong[0].text}`; if (wrong[0].id) { act.textContent = 'Puntahan'; act.hidden = false; next = () => { go(wrong[0].id); cardOf(wrong[0].id)?.querySelector('textarea,select,input,button')?.focus({ preventScroll: true }); }; } } else words.textContent = kinds.includes('done') ? `${base}. Tapos na.` : `${base}. Handa na.`;
+    if (loose) { strip.dataset.kind = 'bad'; words.textContent = `${base}. ${loose} ang hindi nakakabit.`; act.textContent = 'Ikabit'; act.hidden = false; next = repair; } else if (wrong.length) { strip.dataset.kind = 'bad'; words.textContent = `${base}. ${wrong[0].text}`; if (wrong[0].id) { act.textContent = 'Puntahan'; act.hidden = false; next = () => go(wrong[0].id); } } else words.textContent = kinds.includes('done') ? `${base}. Tapos na.` : `${base}. Handa na.`;
   }
 
   // The map: where the nodes are and which part is in sight.
   let view = null;
   function chartNow() {
-    frame = 0; if (!chart.clientWidth) return; const g = graph(); const boxes = g.nodes.map((n) => { const c = cardOf(n.id); return c && { x: n.x, y: n.y, w: c.offsetWidth, h: c.offsetHeight, bot: robotOf(n.type), kind: states.get(n.id)?.kind }; }).filter(Boolean); if (!boxes.length) return;
+    frame = 0; if (!chart.clientWidth) return; const g = graph(); const boxes = g.nodes.map((n) => { const c = cardOf(n.id); return c && { x: n.x, y: n.y, w: c.offsetWidth, h: c.offsetHeight, tone: KIND[TYPES[n.type].out || 'end'], kind: states.get(n.id)?.kind }; }).filter(Boolean); if (!boxes.length) return;
     const seen = { x: -eye.x / eye.scale, y: -eye.y / eye.scale, w: space.clientWidth / eye.scale, h: space.clientHeight / eye.scale };
     const left = Math.min(...boxes.map((b) => b.x)) - 60; const top = Math.min(...boxes.map((b) => b.y)) - 60; const w = Math.max(...boxes.map((b) => b.x + b.w)) + 60 - left; const h = Math.max(...boxes.map((b) => b.y + b.h)) + 60 - top;
     const k = Math.min(360 / w, 216 / h); const dx = (360 - w * k) / 2 - left * k; const dy = (216 - h * k) / 2 - top * k; view = { k, dx, dy };
     const c = chart.getContext('2d'); c.clearRect(0, 0, 360, 216); c.strokeStyle = '#3fd0ff55'; c.lineWidth = 2;
-    for (const wire of g.wires) { const [a, b] = [nodeOf(g, wire.from), nodeOf(g, wire.to)]; if (!a || !b) continue; c.beginPath(); c.moveTo((a.x + 148) * k + dx, (a.y + 60) * k + dy); c.lineTo((b.x + 148) * k + dx, (b.y + 60) * k + dy); c.stroke(); }
-    for (const b of boxes) { c.fillStyle = b.kind === 'bad' ? '#ff8f94' : ACCENT[b.bot]; c.globalAlpha = b.kind === 'now' || !running() ? 1 : 0.55; c.beginPath(); c.roundRect(b.x * k + dx, b.y * k + dy, Math.max(4, b.w * k), Math.max(4, b.h * k), 3); c.fill(); }
+    for (const wire of g.wires) { const [a, b] = [nodeOf(g, wire.from), nodeOf(g, wire.to)]; if (!a || !b) continue; c.beginPath(); c.moveTo((a.x + 136) * k + dx, (a.y + 42) * k + dy); c.lineTo((b.x + 136) * k + dx, (b.y + 42) * k + dy); c.stroke(); }
+    for (const b of boxes) { c.fillStyle = b.kind === 'bad' ? '#ff8f94' : b.tone; c.globalAlpha = b.kind === 'now' || !running() ? 1 : 0.55; c.beginPath(); c.roundRect(b.x * k + dx, b.y * k + dy, Math.max(4, b.w * k), Math.max(4, b.h * k), 3); c.fill(); }
     c.globalAlpha = 1; c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(Math.max(1.5, seen.x * k + dx), Math.max(1.5, seen.y * k + dy), Math.min(357, seen.w * k), Math.min(213, seen.h * k));
   }
   const move = (e) => { if (!view) return; const box = chart.getBoundingClientRect(); moveTo(((e.clientX - box.left) / box.width * 360 - view.dx) / view.k, ((e.clientY - box.top) / box.height * 216 - view.dy) / view.k); };
@@ -74,7 +75,7 @@ export function createHud({ graph, eye, cardOf, states, running, go, repair, sta
     const robot = robots.get(bot); const jump = target !== now;
     if (shown !== robot) { if (shown) robot.style.transform = shown.style.transform; shown?.remove(); space.append(robot); shown = robot; void robot.offsetWidth; }
     robot.classList.toggle('going', jump); target = now;
-    robot.style.transform = `translate(${eye.x + (node.x + card.offsetWidth * 0.78) * eye.scale}px,${eye.y + (node.y + 96) * eye.scale}px)`;
+    robot.style.transform = `translate(${eye.x + (node.x + card.offsetWidth * 0.78) * eye.scale}px,${eye.y + (node.y + 78) * eye.scale}px)`;
   }
 
   /* ---------- the order in words ---------- */

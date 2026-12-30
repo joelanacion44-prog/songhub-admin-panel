@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="nodes.css">
   <link rel="stylesheet" href="nodes-hud.css">
+  <link rel="stylesheet" href="nodes-board.css">
   <link rel="stylesheet" href="smart.css">
 </head>
 <body class="nodes">
@@ -43,32 +44,39 @@
     </nav>
   </header>
   <main>
-    <div class="nodebar">
+    <div class="nodebar" role="toolbar" aria-label="Mga gamit ng Nodes">
       <button id="wish" type="button">Utusan ang AI</button>
       <button id="add" type="button">Magdagdag</button>
-      <button id="hookCheck" type="button">Hook checker</button>
-      <a id="flopLink" class="button" href="youtube.html#flop">Flop report</a>
-      <button id="auto" type="button">Automation</button>
-      <label><span>Mga ayos</span> <select id="example"><option value="">Pumili ng ayos</option></select></label>
-      <button id="whole" type="button">Ikabit lahat ng bot</button>
-      <button id="tidy" type="button">Ihanay</button>
-      <button id="fold" type="button">Liitan lahat</button>
       <button id="undo" type="button" disabled>I-undo</button>
+      <button id="tidy" type="button">Ihanay</button>
       <button id="showOutcome" type="button" hidden>Resulta</button>
-      <button id="cloud" type="button">Gawin sa 24/7</button>
-      <a id="goOffice" class="button" href="office.html#run">Run bot office</a>
       <button id="mini" type="button" hidden>I-minimize</button>
+      <button id="more" type="button" popovertarget="moreTools">Higit pa</button>
       <button id="run" class="primary" type="button">Simulan</button>
     </div>
-    <div id="space" tabindex="-1">
-      <div id="world"><svg id="wires" aria-hidden="true"></svg></div>
-      <p id="hint" role="status" hidden></p>
-      <div class="zoom">
-        <button id="zoomOut" type="button" aria-label="Paliitin">−</button>
-        <button id="zoomIn" type="button" aria-label="Palakihin">+</button>
-        <button id="fit" type="button">Makita lahat</button>
+    <div id="moreTools" popover aria-label="Higit pa">
+      <label>Mga handang ayos <select id="example"><option value="">Pumili ng ayos</option></select></label>
+      <div class="more-list">
+        <button id="whole" type="button"><strong>Ikabit lahat ng bot</strong><small>Buong opisina sa isang pindot</small></button>
+        <button id="auto" type="button"><strong>Automation</strong><small>Kusang gawa sa araw at oras na pipiliin mo</small></button>
+        <button id="cloud" type="button"><strong>Gawin sa 24/7</strong><small>Tuloy kahit patay ang phone</small></button>
+        <a id="goOffice" class="button" href="office.html#run"><strong>Run bot office</strong><small>Panoorin ang mga bot sa opisina</small></a>
+        <button id="hookCheck" type="button"><strong>Hook checker</strong><small>Malakas ba ang unang linya?</small></button>
+        <a id="flopLink" class="button" href="youtube.html#flop"><strong>Flop report</strong><small>Bakit bumagsak ang video</small></a>
       </div>
-      <button id="autoChip" type="button" hidden></button>
+    </div>
+    <div class="board-area">
+      <div id="space" tabindex="-1">
+        <div id="world"><svg id="wires" aria-hidden="true"></svg></div>
+        <p id="hint" role="status" hidden></p>
+        <div class="zoom">
+          <button id="zoomIn" type="button" aria-label="Palakihin">+</button>
+          <button id="zoomOut" type="button" aria-label="Paliitin">−</button>
+          <button id="fit" type="button" aria-label="Makita lahat"></button>
+        </div>
+        <button id="autoChip" type="button" hidden></button>
+      </div>
+      <aside id="inspector" aria-label="Settings ng node" hidden></aside>
     </div>
     <section id="liveRun" aria-label="Live editor" hidden>
       <div class="live-bar"><ol id="liveChain" aria-label="Dadaanan ng video"></ol><button id="liveBack" type="button">Nodes</button></div>

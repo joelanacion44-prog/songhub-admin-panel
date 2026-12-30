@@ -198,7 +198,7 @@ Gumawa ng captions|Make captions
 Maglagay ng effects, galaw at tunog (AI)|Add effects, movement and sounds (AI)
 Gumawa ng thumbnail (AI)|Make a thumbnail (AI)
 Isalin ang captions|Translate the captions
-Huwag|No
+Huwag|Do not
 Istilo ng edit|Editing style
 Kusang piliin (AI)|Choose for me (AI)
 Masigla: maraming galaw at tunog|Lively: lots of movement and sound
@@ -985,8 +985,8 @@ Panahon|Weather
 Style (lahat)|Style (all)
 Gamitin ang tauhang ito sa lahat ng eksena|Use this character in all scenes
 Gawin ulit ang clip na ito|Make this clip again
-Itaas|Move up
-Ibaba|Move down
+Itaas|Top
+Ibaba|Bottom
 Mga gamit ng opisina|Office tools
 Opisina|Office
 Bot chat at bot log|Bot chat and bot log
@@ -1105,7 +1105,7 @@ Kaliwa sa baba|Bottom left
 720p, mas maliit na file|720p, smaller file
 Bilang bago magsimula|Countdown
 10 segundo|10 seconds
-Agad|None
+Agad|At once
 Mga kuha|Takes
 I-check ang gagamitin. Ang pagkakasunod dito ang pagkakasunod sa video.|Check the ones to use. Their order here is their order in the video.
 I-edit ng 9 na bot|Edit with the 9 bots
@@ -1399,7 +1399,7 @@ Sa device mo iginuguhit ang mga eksena, kaya walang key, pila at bayad. Puwede m
 Matipid: AI larawan at AI video|Low cost: AI pictures and AI video
 Settings, AI key at gastos|Settings, AI keys and costs
 , ilagay ang API key ng fal.ai.|, enter the API key of fal.ai.
-AI larawan|AI pictures
+AI larawan|AI picture
 . Nakasulat sa button ang tinatayang gastos.|. The estimated cost is written on the button.
 Mga $0.009 ang 30 segundo sa AI larawan at mga $0.063 sa AI video. May limit bawat araw na ikaw ang pipili.|30 seconds cost about $0.009 with AI pictures and about $0.063 with AI video. There is a daily limit that you choose.
 Diretso: Agnes AI|Directly: Agnes AI
@@ -6822,7 +6822,7 @@ Tatlong tinta|Three inks
 Bulalakaw|Meteor
 Paruparo|Butterflies
 Komiks|Comic
-Baligtad|Upside down
+Baligtad|Reversed
 Gumagalaw agad|Moves at once
 Nilaktawan|Skipped
 Unang clip|First clip
@@ -8108,4 +8108,53 @@ Malaking ikot sa tao|Wide orbit around the person
 Lipad pababa papunta sa tao|Swoop down to the person
 Pahilis na lapit|Gliding closer from the side
 Obby: talunan sa ibabaw ng lava|Obby: jumping course over lava
-Lobby: plaza ng laro|Lobby: square of the game`);
+Lobby: plaza ng laro|Lobby: square of the game
+Higit pa|More
+Mga gamit ng Nodes|Tools of the Nodes
+Mga handang ayos|Ready layouts
+Buong opisina sa isang pindot|The whole office in one press
+Kusang gawa sa araw at oras na pipiliin mo|Works by itself on the days and hour you choose
+Tuloy kahit patay ang phone|Goes on with the phone off
+Panoorin ang mga bot sa opisina|Watch the bots in the office
+Malakas ba ang unang linya?|Is the first line strong?
+Bakit bumagsak ang video|Why a video flopped
+Settings ng node|Settings of the node
+Isara ang settings|Close the settings
+Naunang node|Node before
+Kasunod na node|Next node
+Wala pang video|No video yet
+Ang problema|The problem
+Alisin ang node|Remove the node
+Hakbang {0} ng {1}. {2}|Step {0} of {1}. {2}
+Inalis ang {0}. Puwede itong i-undo.|Removed {0}. You can undo it.
+{0} file: {1}|{0} files: {1}
+Lahat ng bansa|All countries
+Huling kinopya|Last copied
+May twist|With a twist
+Oo|Yes
+AI na babae|AI, female
+AI na lalaki|AI, male
+Kahawig|Similar
+Kopya|Copy
+AI na mukhang tunay na tao|AI that looks like real people
+AI video na gumagalaw|AI video that moves
+May thrill|With thrill
+Nakatabingi|Tilted
+Gabing may buwan|Moonlit night
+Maulan|Rainy
+Lumang bahay|Old house
+Bulkang Mayon|Mayon Volcano
+Simbahan ng Paoay|Paoay Church
+Isang salita|One word
+Itim na guhit|Black lines
+Umiikot sa paksa|Circles the subject
+Bumababa mula sa itaas|Comes down from above
+Bumibilis na palapit|Speeds up closer
+Mabilis na hampas|Quick whip
+Hanggang 35 segundo|Up to 35 seconds
+Kalahati sa itaas|Upper half
+Kalahati sa ibaba|Lower half
+Buong disenyo|Full design
+Halo|Mix
+Mahaba|Long
+Buong edit|Full edit`);

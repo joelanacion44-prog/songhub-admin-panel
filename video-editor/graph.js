@@ -195,7 +195,7 @@ export const signOf = (graph, node) => JSON.stringify([node, ...ancestors(graph,
 
 // Places the nodes by how far they are from the start. size(id): { w, h }; wide: from left to right, otherwise from top to bottom.
 export function arrange(graph, size, wide) {
-  const gap = { along: wide ? 92 : 64, across: 28 };
+  const gap = { along: wide ? 88 : 62, across: wide ? 26 : 22 };
   const ranks = [];
   const visit = (n) => {
     (ranks[ancestors(graph, n.id).length] ??= []).push(n);

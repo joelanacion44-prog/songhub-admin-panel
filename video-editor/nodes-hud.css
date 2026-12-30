@@ -2,14 +2,7 @@
 .nodes { --bg:#050d20; --deep:#040b1b; --panel:#0c1a3a; --lift:#16294f; --raise:#1d3667; --hover:#26447f; --line:#2a4a86; --muted:#a9bbdb; --glow:#3fd0ff; --ink:#071126;
   --bot-plan:#58b0ff; --bot-cut:#ff7566; --bot-caption:#a094ff; --bot-motion:#ffab4d; --bot-camera:#f2d94a; --bot-back:#4fe09c; --bot-colour:#ff80c0; --bot-sfx:#4fdcee; --bot-music:#d88cff; }
 .nodes .quick [aria-current=page] { background:var(--glow); color:#04101f; }
-#space { background-color:#050d20; background-image:radial-gradient(#2b4a86 1px,transparent 1.4px); box-shadow:inset 0 90px 120px -70px #1a4a9466; }
-.nodes .nodebar { border-bottom-color:#20386a; background:#0a1734; } .nodes .nodebar #wish { color:var(--glow); }
-.node { border-color:color-mix(in srgb,var(--kind) 40%,#24427c); background:linear-gradient(180deg,color-mix(in srgb,var(--kind) 14%,#12264f),#0b1938 132px); box-shadow:0 14px 34px #0007; }
-.node header { border-bottom:1px solid #ffffff12; } .node.now { border-color:var(--glow); box-shadow:0 0 0 2px var(--glow),0 0 40px #3fd0ff55; }
 .node select,.node textarea,.node input:not([type=radio]):not([type=checkbox]) { background-color:#050f25; border-color:#294a86; }
-.face { background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--tone,#3fd0ff) 38%,#0a1938),#071126 82%); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone,#3fd0ff) 50%,transparent); } .face .glyph { box-shadow:0 0 0 2px #0b1938; }
-.node .face > img,.face > img { width:46px; height:46px; margin:1px; } .node .tick { box-shadow:0 0 0 2px #0b1938; }
-.port::before { background:#071126; box-shadow:0 0 0 2.500px var(--dot,#7f95bd) inset,0 0 0 4px #050d20; } .port.out::before { box-shadow:0 0 0 4px #050d20; }
 #kinds button { background:linear-gradient(120deg,color-mix(in srgb,var(--kind) 12%,#12264f),#0b1938); border-color:color-mix(in srgb,var(--kind) 32%,#24427c); }
 .nodes dialog { background:#0a1734; } .flow-steps { background:#050f25; }
 
@@ -34,7 +27,6 @@
 #wishDialog { width:min(720px,calc(100% - 20px)); max-height:92dvh; overflow-y:auto; } #wishDialog h2 { margin:0 0 10px; } #wishText { width:100%; font-size:18px; } #wishIdeas { display:grid; gap:6px; margin:10px 0; } #wishIdeas button { min-height:44px; padding:8px 14px; border-radius:12px; text-align:left; justify-content:flex-start; font-size:14.500px; font-weight:500; line-height:1.35; white-space:normal; }
 #wishSay { min-height:24px; margin:12px 0 8px; color:var(--muted); } #wishParts { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; padding:0; list-style:none; } #wishParts:empty { display:none; } #wishParts li { display:flex; align-items:center; gap:6px; padding:3px 12px 3px 4px; border-radius:12px; background:color-mix(in srgb,var(--tone) 15%,#0f2148); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 40%,transparent); font-size:14px; font-weight:650; } #wishParts img { width:34px; height:34px; }
 #wish { --n:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l1.900 5.100L19 10l-5.100 1.900L12 17l-1.900-5.100L5 10l5.100-1.900zM19 15l.8 2.200L22 18l-2.200.8L19 21l-.8-2.200L16 18l2.200-.8z'/%3E%3C/svg%3E"); }
-@media (min-width:860px) and (max-width:1480px) { .nodes .nodebar { gap:1px; padding:7px 8px; } .nodes .nodebar > :is(button,a):not(#run) { min-width:0; padding:4px 6px; font-size:12px; } .nodes .nodebar select { width:150px; } }
 
 /* The list of a choice is drawn by the page, in its own colours: the one of Windows can come up as a white box over the board. */
 @supports (appearance:base-select) { @media (pointer:fine) {
