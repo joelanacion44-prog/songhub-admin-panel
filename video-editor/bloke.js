@@ -268,7 +268,8 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   cam.fov = wide ? 36 : 46; cam.aspect = w / h; cam.updateProjectionMatrix();
   const low = thing ? 0.12 : shot.view ? { face: 0.3, wide: 0.55, full: 0.35, high: 0.3 }[shot.view] ?? 0.28 : wide || placed && plan.angle !== 'mukha' ? 0 : shot.kind === 'face' ? 0.24 : shot.kind === 'wide' ? 0.3 : 0.32; // room for the words below the middle
   const eye_ = film_ ? mix(film_[0], film_[1], p) : eye; const [ax, az] = [lead[0] * near * (lies ? 0 : 1) + hero.position.x * with_, lead[2] * near * (lies ? 0 : 1) + hero.position.z * with_];
-  cam.position.set(eye_[0] + ax + sin(t * 57) * jolt, max(0.4, eye_[1] - (lies ? 0 : down) + cos(t * 49) * jolt), eye_[2] + az);
+  const wall = { hallway: 2.75, train: 2.9 }[plan.spot || plan.at] || (world.inside ? 5.7 : 0); // the camera stays between the walls
+  const across = eye_[0] + ax; cam.position.set((wall ? max(-wall, min(wall, across)) : across) + sin(t * 57) * jolt, max(0.4, eye_[1] - (lies ? 0 : down) + cos(t * 49) * jolt), eye_[2] + az);
   cam.lookAt(film.see[0] + ax, film.see[1] - (lies ? 0 : down) - low, film.see[2] + az);
   cam.rotateZ(placed ? placed.roll || 0 : shot.view ? 0 : side * 0.02 * (1 - run)); if (placed?.shaky) { cam.rotateX((sin(t * 5.3) + sin(t * 8.9 + 1)) * 0.007); cam.rotateY((cos(t * 4.7) + sin(t * 9.7)) * 0.008); cam.rotateZ(sin(t * 3.9) * 0.02); }
   if (hero.userData.paper) { hero.userData.face(cam); other?.userData.face?.(cam); for (const p of crowd) p.userData.face?.(cam); mirrored(world, beside, cam); }
