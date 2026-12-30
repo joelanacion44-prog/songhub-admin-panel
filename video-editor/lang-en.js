@@ -8178,4 +8178,8 @@ Bukas na ulit ang {0}.|{0} is on again.
 Isiningit ang {0} pagkatapos ng {1}. Puwede itong i-undo.|Put {0} after {1}. You can undo it.
 Ano ang isisingit pagkatapos ng {0}?|What goes after {0}?
 Magsingit sa pagitan ng {0} at {1}|Insert between {0} and {1}
-Tapos na ang {0}. Hindi ginalaw ang ibang node.|{0} is done. The other nodes were left alone.`);
+Tapos na ang {0}. Hindi ginalaw ang ibang node.|{0} is done. The other nodes were left alone.
+Ginagawa ang preview…|Making the preview…
+Ito ang itsura hanggang sa node na ito|This is how it looks up to this node
+Palakihin ang settings|Make the settings larger
+Liitan ang settings|Make the settings smaller`);

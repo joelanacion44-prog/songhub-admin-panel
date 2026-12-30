@@ -260,6 +260,13 @@ function postButton(node) {
   });
   return go;
 }
+// The preview of a node, and the one of the time before beside it, at the same moment.
+function previewPart(r) {
+  const film = Object.assign(make('video'), { src: linkOf(r.preview), controls: true, playsInline: true, preload: 'metadata' }); if (!r.before) return [film];
+  const row = make('div', '', 'versus'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Ihambing');
+  row.append(...[['Bago', r.preview], ['Dati', r.before]].map(([name, blob], i) => { const b = Object.assign(make('button', name), { type: 'button' }); b.setAttribute('aria-pressed', String(!i)); b.addEventListener('click', () => { const at = film.currentTime; const plays = !film.paused; for (const x of row.children) x.setAttribute('aria-pressed', String(x === b)); film.src = linkOf(blob); film.addEventListener('loadedmetadata', () => { film.currentTime = Math.min(at, film.duration || at); if (plays) film.play().catch(() => {}); }, { once: true }); }); return b; }));
+  return [row, film];
+}
 function outcome(node) {
   const r = results[node.id];
   if (!r) return [];
@@ -288,6 +295,7 @@ function outcome(node) {
   if (r.scenes && node.type === 'script') { const ol = make('ol'); ol.append(...(r.whole || r).scenes.map((s) => make('li', s.say))); out.push(ol); }
   if (node.type === 'live' && !stop) out.push(Object.assign(make('a', 'Buksan sa Live editor', 'button'), { href: 'live.html#huling' }));
   if (r.clips) out.push(Object.assign(make('video'), { src: linkOf(r.clips[0].video), muted: true, loop: true, autoplay: true, playsInline: true }));
+  if (r.preview) out.push(...previewPart(r));
   if (r.video) out.push(Object.assign(make('video'), { src: linkOf(r.video), controls: true, playsInline: true, preload: 'metadata' }), download(r.video, r.name, 'I-download ang video'), phoneButton(r.video));
   if (r.picture) out.push(Object.assign(make('img'), { src: linkOf(r.picture), alt: 'Thumbnail' }), download(r.picture, 'thumbnail.jpg', 'I-download'));
   if (r.choices?.length > 1) { // the one that is chosen here goes to YouTube
@@ -538,7 +546,7 @@ function lookOverAll() { const all = wired(graph); order = [...graph.nodes].sort
 const workOf = (node) => states.get(node.id)?.say || results[node.id]?.note || '';
 // The result as a small picture on the card; the whole of it is in the panel.
 function glimpse(node) {
-  const r = results[node.id]; if (!r || states.get(node.id)?.kind === 'now') return []; const film = r.video || r.clips?.[0]?.video;
+  const r = results[node.id]; if (!r || states.get(node.id)?.kind === 'now') return []; const film = r.video || r.preview || r.clips?.[0]?.video;
   if (r.picture) return [Object.assign(make('img', '', 'glimpse'), { src: linkOf(r.picture), alt: '', draggable: false })];
   return film ? [Object.assign(make('video', '', 'glimpse'), { src: `${linkOf(film)}#t=0.6`, muted: true, playsInline: true, preload: 'metadata' })] : [];
 }
@@ -593,7 +601,7 @@ function cardFor(node) {
 
 let picked = ''; // the node in the panel
 function openNode(id, focus = false) { const other = picked !== id; picked = id; render(); if (other) $('inspector').querySelector('.inside').scrollTop = 0; if (focus) $('inspector').querySelector('.inside :is(select,textarea,input:not([hidden]),button)')?.focus({ preventScroll: true }); showBeside(id); }
-function closeNode(back = false) { const was = picked; if (!was) return; picked = ''; render(); if (back) cardOf(was)?.querySelector('.open').focus({ preventScroll: true }); }
+function closeNode(back = false) { const was = picked; if (!was) return; $('inspector').classList.remove('high'); picked = ''; render(); if (back) cardOf(was)?.querySelector('.open').focus({ preventScroll: true }); }
 // The card stays in sight beside or above the panel.
 function showBeside(id) {
   const card = cardOf(id); if (!card) return; const [c, b, p] = [card.getBoundingClientRect(), $('space').getBoundingClientRect(), $('inspector').getBoundingClientRect()]; const low = p.top > b.top + 40 && p.width >= b.width - 40 ? p.top - 46 : b.bottom;
@@ -670,16 +678,20 @@ function panelFor(node) {
   const shown = outcome(node); if (!say.hidden || shown.length) { const box = make('div', '', 'found'); box.append(make('h3', states.get(node.id)?.kind === 'bad' ? 'Ang problema' : 'Resulta'), say, ...shown); inside.prepend(box); } else inside.append(say);
   const remove = Object.assign(make('button', 'Alisin ang node', 'remove'), { type: 'button', disabled: Boolean(stop) }); remove.setAttribute('aria-label', `Alisin ang ${type.name}`);
   remove.addEventListener('click', () => { if (!free()) return; remember(); const near = order[at - 1] || order[at + 1]; removeNode(graph, node.id); files.delete(node.id); keepFiles(); picked = isWide() ? near?.id || '' : ''; changed(); status(`Inalis ang ${type.name}. Puwede itong i-undo.`); }); inside.append(remove);
-  sheet.append(header, io, ...actsFor(node), inside, steps); return [sheet];
+  const grow = Object.assign(make('button', '', 'grow'), { type: 'button' }); const says = () => { const big = $('inspector').classList.contains('high'); grow.setAttribute('aria-label', big ? 'Liitan ang settings' : 'Palakihin ang settings'); grow.setAttribute('aria-expanded', String(big)); }; says();
+  grow.addEventListener('pointerdown', (e) => { const y = e.clientY; let moved = false; follow(e, (now) => { const d = now.clientY - y; if (Math.abs(d) < 24 || moved) return; moved = true; if (d > 0 && !$('inspector').classList.contains('high')) closeNode(); else { $('inspector').classList.toggle('high', d < 0); says(); } }, () => { if (moved) { grow.dataset.dragged = '1'; setTimeout(() => { delete grow.dataset.dragged; }, 50); } }); }); // pulled up or down by a finger
+  grow.addEventListener('click', () => { if (grow.dataset.dragged) return; $('inspector').classList.toggle('high'); says(); });
+  sheet.append(grow, header, io, ...actsFor(node), inside, steps); return [sheet];
 }
 /* ---------- what can be done with one node ---------- */
 
 // Only this node and what it needs: to see it before the whole video is made. What was made before it is used again.
 const TRIED = new Set(['export', 'thumb', 'post', 'seo', 'tags', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads']);
-const canTry = (node) => isReady(graph, node) && !['idea', 'files', 'calendar'].includes(node.type) && (['idea', 'scenes', 'clips'].includes(TYPES[node.type].out) || TRIED.has(node.type));
+const shows = (node) => TYPES[node.type].out === 'edit' && node.type !== 'live'; let shownBefore = null; // the preview of the time before, to compare
+const canTry = (node) => isReady(graph, node) && !['idea', 'files', 'calendar'].includes(node.type) && (['idea', 'scenes', 'clips'].includes(TYPES[node.type].out) || shows(node) || TRIED.has(node.type));
 async function tryNode(node) {
-  if (!free()) return; delete results[node.id]; graph.only = [node.id, ...ancestors(graph, node.id).map((n) => n.id)];
-  try { await start(true); } finally { delete graph.only; saveGraph(); render(); }
+  if (!free()) return; const was = results[node.id]; shownBefore = was?.preview || null; delete results[node.id]; graph.only = [node.id, ...ancestors(graph, node.id).map((n) => n.id)];
+  try { await start(true); } finally { delete graph.only; if (was?.preview && !results[node.id]?.preview) results[node.id] = was; shownBefore = null; saveGraph(); saveResults(); render(); } // stopped halfway: the last one stays
 }
 // It stays on the board with its settings, but the work goes past it.
 function switchNode(node) {
@@ -2322,6 +2334,13 @@ async function coverOf(node, { ed }, signal) {
     layout: node.values.layout, more: Boolean(viralPicks()) || !sessionStorage.getItem('editor-cloud'), spare: ed.plan?.thumbnail?.text || ed.plan?.hook, askAi: (values) => askApi('post', values, signal), onSay: (say) => showWork(node.id, say),
   });
 }
+// A trial of a node that edits ends with a small, quick video of how it looks so far.
+async function previewOf(node, bench, signal) {
+  if (states.get(node.id)?.kind === 'bad') return; const skipped = states.get(node.id)?.kind === 'skip' && states.get(node.id).say; const told = states.get(node.id)?.say;
+  mark(node.id, 'now', 'Ginagawa ang preview…'); const names = ['exportSize', 'exportFps', 'quality']; const usual = Object.fromEntries(names.map((n) => [n, bench.ed.value(n)]));
+  bench.ed.set({ exportSize: '720', exportFps: '24', quality: '2' });
+  try { const { video } = await bench.export({}); signal.throwIfAborted(); if (video) { results[node.id] = { ...results[node.id], preview: video, ...(shownBefore && { before: shownBefore }), note: skipped || (told && told !== 'Ginagawa…' && told !== 'Tapos na' ? told : 'Ito ang itsura hanggang sa node na ito') }; mark(node.id, 'done', results[node.id].note); await saveResults(); } } finally { bench.ed.set(usual); }
+}
 async function editFrom(source, signal, live = null) { // live: { silent }, when the nine bots have worked on it already
   const password = sessionStorage.getItem(PASSWORD);
   const made = results[source.id]?.clips;
@@ -2389,6 +2408,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         [node] = lines;
         await work(node);
       }
+      if (graph.only?.[0] === node.id && shows(node)) await previewOf(node, bench, signal);
       await bench.saved();
     });
     // A second version that fails does not cost the first one its posts.
@@ -2777,7 +2797,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   render();
   saveGraph();
   if (graph.only) { // a trial of one node
-    const one = nodeOf(graph, graph.only[0]); const bad = states.get(one.id)?.kind === 'bad'; openNode(one.id);
+    const one = nodeOf(graph, graph.only[0]); const bad = states.get(one.id)?.kind === 'bad'; $('inspector').classList.toggle('high', !isWide() && !bad && !problem); openNode(one.id); // on a phone there has to be room to watch it
     return status(problem || (bad ? `Hindi natuloy ang ${TYPES[one.type].name}. Nasa node ang dahilan.` : `Tapos na ang ${TYPES[one.type].name}. Hindi ginalaw ang ibang node.`), Boolean(problem || bad));
   }
   const film = graph.nodes.find((n) => results[n.id]?.video);
