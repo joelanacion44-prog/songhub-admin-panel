@@ -1,6 +1,10 @@
 // The people of a story who have a look of their own: skin, hair, clothes and what they wear, the same in every scene. They stand in the ink cartoon where the round white heads would stand.
 // komiks.js gives its brushes: { INK, line, shape, oval, inked, pictureOf }. The head is about 200 wide around 0,0; a person is about 470 high.
-const { sin, cos, abs, max, PI } = Math;
+import { flat } from './doings.js';
+import { createThings } from './doings-2d.js';
+const { sin, cos, abs, max, PI, floor } = Math;
+// Puts somebody on their side: k 0 stands, 1 lies, on a bed or on the ground.
+export const lying = (ctx, act, k) => { ctx.translate(130 * k, (act === 'sleep' ? -160 : -66) * k); ctx.rotate((-PI / 2) * k); };
 export const SKINS = { fair: ['#f7d3b5', '#e2ab88'], tan: ['#e3ad7f', '#c58a5c'], brown: ['#bd7f51', '#99603a'], dark: ['#8a5838', '#693f27'] };
 export const HAIRS = { black: ['#201b28', '#4a4160'], brown: ['#4b2d20', '#7d4f38'], red: ['#8f3420', '#c65c3a'], blond: ['#d9a441', '#f6d27a'], grey: ['#a9a5b3', '#d6d3de'], white: ['#dedbe6', '#ffffff'], blue: ['#27408f', '#5b7bd6'], pink: ['#c14b86', '#f08cb8'] };
 export const CLOTH = { red: '#d43a3a', orange: '#ee7f2d', yellow: '#f0b429', green: '#2f9e6b', teal: '#1f9aa3', blue: '#2f6fd6', navy: '#27365f', purple: '#7a4fc0', pink: '#e46a98', brown: '#8d5b3c', white: '#f1eef5', grey: '#8b8fa3', black: '#33303d' };
@@ -8,6 +12,7 @@ const dark = (hex, k = 0.72) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex
 const FEMALE = new Set(['woman', 'girl', 'grandmother', 'teacher']);
 
 export function createCast({ INK, line, shape, oval, inked, pictureOf }) {
+  const things = createThings({ line, shape, oval });
   const face = (ctx) => { ctx.moveTo(-90, -14); ctx.bezierCurveTo(-94, -108, 94, -108, 90, -14); ctx.bezierCurveTo(90, 44, 48, 92, 4, 92); ctx.bezierCurveTo(-46, 92, -88, 48, -90, -14); };
   // A limb with a line around it: first the dark one, then the colour.
   const tube = (ctx, points, wide, colour) => { line(ctx, points, wide + 13, INK); line(ctx, points, wide, colour); };
@@ -89,17 +94,19 @@ export function createCast({ INK, line, shape, oval, inked, pictureOf }) {
   }
   function person(ctx, p, { x, y, s = 1, flip = false, act = 'talk', feel = 'plain', talks = true, seed = 0, hold = '' }, t) {
     const l = p.look; const child = ['boy', 'girl', 'student'].includes(p.who); const k = s * (child ? 0.78 : 1); const [skin, tone] = SKINS[l.skin] || SKINS.tan; const main = CLOTH[l.colour] || CLOTH.teal; const legs = l.clothes === 'uniform' ? '#27365f' : p.legs || '#34405f'; const skirt = DRESSES.has(l.clothes) || (l.clothes === 'uniform' && FEMALE.has(p.who));
-    const hop = act === 'cheer' ? abs(sin(t * 7)) * 26 : 0; const walk = act === 'walk'; const sway = sin(t * 2.1 + seed) * 2.5; const bare = ['shirt', 'striped', 'dress', 'duster', 'uniform', 'polo', undefined, ''].includes(l.clothes); const long = !bare;
-    ctx.save(); ctx.translate(x, y); ctx.fillStyle = 'rgba(12,12,34,.34)'; ctx.beginPath(); ctx.ellipse(-14 * k, 4 * k, (112 - hop) * k, 18 * k, 0, 0, 7); ctx.fill(); ctx.scale(flip ? -k : k, k); ctx.translate(0, -hop - (walk ? abs(sin(t * 9)) * 7 : 0));
-    for (const side of [-1, 1]) { const step = walk ? sin(t * 9 + (side > 0 ? 0 : PI)) : 0; const foot = [side * 27 + step * 44, -14 - (walk ? max(0, cos(t * 9 + (side > 0 ? 0 : PI))) * 16 : 0)]; const pts = [[side * 25, -118], [side * 27 + step * 24 + (walk ? 6 : 0), -66], foot]; tube(ctx, pts, 29, skirt ? skin : legs); if (skirt) line(ctx, [[foot[0], foot[1] - 14], foot], 29, '#f4f2f8'); shape(ctx, () => ctx.roundRect(foot[0] - 21, foot[1] - 7, 60, 23, [13, 17, 6, 6]), p.who === 'farmer' ? '#7a5636' : '#2b2733', 7); }
-    const arms = { cheer: [[-108, -250], [-128, -366 + sin(t * 9) * 14], [108, -250], [130, -366 + cos(t * 9) * 14]], think: [[-86, -178], [6, -158], [100, -180], [52, -262]], surprised: [[-108, -190], [-86, -286], [108, -190], [92, -286]], sad: [[-82, -176], [-44, -124], [84, -176], [48, -124]], point: [[-86, -176], [-54, -132], [98, -232], [158, -272 + sin(t * 5) * 6]], hold: [[-84, -172], [18, -186], [94, -184], [92, -236 + sway]], work: [[-82, -176], [22 + sin(t * 8) * 12, -172], [96, -182], [84 + sin(t * 8) * 14, -172]], walk: [[-84 , -182], [-62 - sin(t * 9) * 44, -134], [84, -182], [62 + sin(t * 9) * 44, -134]] }[act] || [[-88, -178], [-70, -130], [98, -196], [112 + sin(t * 4.3) * 12, -240 + cos(t * 4.3) * 14]];
+    const does = flat(act, t, seed, talks); if (does) { talks &&= !['cry', 'sleep', 'pray'].includes(act) && (act === 'laugh' || floor(t / 1.6) % 2 === 0); } const hop = does ? does.hop : act === 'cheer' ? abs(sin(t * 7)) * 26 : 0; const walk = !does && act === 'walk'; const sway = sin(t * 2.1 + seed) * 2.5; const bare = ['shirt', 'striped', 'dress', 'duster', 'uniform', 'polo', undefined, ''].includes(l.clothes); const long = !bare;
+    ctx.save(); ctx.translate(x, y); ctx.fillStyle = 'rgba(12,12,34,.34)'; ctx.beginPath(); ctx.ellipse(-14 * k, 4 * k, max(40, 112 - hop + (does?.lie || 0) * 150) * k, 18 * k, 0, 0, 7); ctx.fill(); ctx.scale(flip ? -k : k, k); if (does) things.behind(ctx, act, does); ctx.save(); if (does?.lie) lying(ctx, act, does.lie); ctx.translate(0, -hop - (walk ? abs(sin(t * 9)) * 7 : 0));
+    for (const side of [-1, 1]) { const step = walk ? sin(t * 9 + (side > 0 ? 0 : PI)) : 0; const foot = [side * 27 + step * 44, -14 - (walk ? max(0, cos(t * 9 + (side > 0 ? 0 : PI))) * 16 : 0)]; const pts = [[side * 25, -118], [side * 27 + step * 24 + (walk ? 6 : 0), -66], foot]; if (does) { const [knee, end] = does.legs[side < 0 ? 0 : 1]; pts[0][1] += does.low; pts[1] = knee; foot[0] = end[0]; foot[1] = end[1]; } tube(ctx, pts, 29, skirt ? skin : legs); if (skirt) line(ctx, [[foot[0], foot[1] - 14], foot], 29, '#f4f2f8'); shape(ctx, () => ctx.roundRect(foot[0] - 21, foot[1] - 7, 60, 23, [13, 17, 6, 6]), p.who === 'farmer' ? '#7a5636' : '#2b2733', 7); }
+    ctx.save(); if (does) { ctx.translate(0, does.low - 118); ctx.rotate(does.lean); ctx.translate(0, 118); }
+    const arms = does ? does.arms : { cheer: [[-108, -250], [-128, -366 + sin(t * 9) * 14], [108, -250], [130, -366 + cos(t * 9) * 14]], think: [[-86, -178], [6, -158], [100, -180], [52, -262]], surprised: [[-108, -190], [-86, -286], [108, -190], [92, -286]], sad: [[-82, -176], [-44, -124], [84, -176], [48, -124]], point: [[-86, -176], [-54, -132], [98, -232], [158, -272 + sin(t * 5) * 6]], hold: [[-84, -172], [18, -186], [94, -184], [92, -236 + sway]], work: [[-82, -176], [22 + sin(t * 8) * 12, -172], [96, -182], [84 + sin(t * 8) * 14, -172]], walk: [[-84 , -182], [-62 - sin(t * 9) * 44, -134], [84, -182], [62 + sin(t * 9) * 44, -134]] }[act] || [[-88, -178], [-70, -130], [98, -196], [112 + sin(t * 4.3) * 12, -240 + cos(t * 4.3) * 14]];
     const arm = (from, elbow, hand) => { const mid = [from[0] + (elbow[0] - from[0]) * 0.62, from[1] + (elbow[1] - from[1]) * 0.62]; if (long) { tube(ctx, [from, elbow, hand], 27, main); } else { tube(ctx, [from, elbow, hand], 22, skin); line(ctx, [from, mid], 43, INK); line(ctx, [from, mid], 31, main); } oval(ctx, ...hand, 17, 17, skin, 7); line(ctx, [[hand[0] - 5, hand[1] - 13], [hand[0] - 12, hand[1] - 21]], 9, skin); };
     const [e1, h1, e2, h2] = arms; arm([-54, -222], e1, h1);
-    const body = () => { ctx.moveTo(-60, -232); ctx.quadraticCurveTo(0, -262, 60, -232); if (skirt) { ctx.quadraticCurveTo(58, -180, 56, -160); ctx.quadraticCurveTo(94, -110, 98 + sway, -66); ctx.quadraticCurveTo(0, -48, -98 + sway, -66); ctx.quadraticCurveTo(-94, -110, -56, -160); } else { ctx.quadraticCurveTo(70, -170, 60, -100); ctx.quadraticCurveTo(0, -84, -60, -100); ctx.quadraticCurveTo(-70, -170, -60, -232); } ctx.closePath(); };
+    const body = () => { ctx.moveTo(-60, -232); ctx.quadraticCurveTo(0, -262, 60, -232); if (skirt && does && does.low > 30) { ctx.quadraticCurveTo(58, -180, 58, -156); ctx.quadraticCurveTo(106, -142, 104, -92); ctx.quadraticCurveTo(20, -66, -64, -84); ctx.quadraticCurveTo(-70, -130, -56, -160); } else if (skirt) { ctx.quadraticCurveTo(58, -180, 56, -160); ctx.quadraticCurveTo(94, -110, 98 + sway, -66); ctx.quadraticCurveTo(0, -48, -98 + sway, -66); ctx.quadraticCurveTo(-94, -110, -56, -160); } else { ctx.quadraticCurveTo(70, -170, 60, -100); ctx.quadraticCurveTo(0, -84, -60, -100); ctx.quadraticCurveTo(-70, -170, -60, -232); } ctx.closePath(); };
     shape(ctx, () => ctx.rect(-20, -272, 42, 44), tone, 8); clothes(ctx, l, body); shape(ctx, body, null, 9);
     if (!skirt && !['jacket', 'coat', 'hoodie', 'barong'].includes(l.clothes)) line(ctx, [[-58, -112], [0, -100], [58, -112]], 6);
-    ctx.save(); ctx.translate(4 + sway * 0.6, -334 + sin(t * 2.6) * 2); ctx.rotate((feel === 'sad' ? 0.08 : 0) + sin(t * 1.7 + seed) * 0.02); head(ctx, p, feel, t, talks); ctx.restore();
-    arm([54, -222], e2, h2); if (hold && pictureOf(hold)) { inked(ctx, hold, h2[0] + 10, h2[1] - 44, 124, sway * 0.02); oval(ctx, ...h2, 15, 15, skin, 7); }
+    ctx.save(); ctx.translate(4 + sway * 0.6, -334 + sin(t * 2.6) * 2); ctx.rotate((does ? does.nod : feel === 'sad' ? 0.08 : 0) + sin(t * 1.7 + seed) * 0.02); head(ctx, p, does?.shut ? 'plain' : feel, does?.shut ? 3.04 : t, talks); ctx.restore();
+    if (does && ['read', 'carry'].includes(act)) things.held(ctx, act, does, h2, h1); arm([54, -222], e2, h2); if (does && !['read', 'carry'].includes(act)) { things.held(ctx, act, does, h2, h1); if (act !== 'pray') oval(ctx, ...h2, 15, 15, skin, 7); } if (hold && pictureOf(hold)) { inked(ctx, hold, h2[0] + 10, h2[1] - 44, 124, sway * 0.02); oval(ctx, ...h2, 15, 15, skin, 7); }
+    ctx.restore(); ctx.restore(); if (does) things.before(ctx, act, does, t);
     ctx.restore();
   }
   // Head and shoulders from close by; the head is around 0,0.
@@ -107,5 +114,5 @@ export function createCast({ INK, line, shape, oval, inked, pictureOf }) {
     const l = p.look; const [, tone] = SKINS[l.skin] || SKINS.tan; const main = CLOTH[l.colour] || CLOTH.teal; shape(ctx, () => ctx.rect(-26, 70, 56, 60), tone, 9);
     ctx.save(); ctx.translate(0, 352); const w = wide * 1.35; const body = () => { ctx.moveTo(-50, -244); ctx.quadraticCurveTo(4, -222, 56, -244); ctx.quadraticCurveTo(w, -226, w + 12, -150); ctx.lineTo(w + 16, 40); ctx.lineTo(-w - 16, 40); ctx.lineTo(-w - 12, -150); ctx.quadraticCurveTo(-w, -226, -50, -244); ctx.closePath(); }; clothes(ctx, l, body); shape(ctx, body, null, 9); for (const s of [-1, 1]) line(ctx, [[s * (w - 16), -150], [s * (w - 24), 30]], 6, dark(main, 0.6)); ctx.restore(); head(ctx, p, feel, t, true);
   }
-  return { head, person, bust };
+  return { head, person, bust, things };
 }

@@ -25,6 +25,10 @@ const PAINT = {
   roof: (c) => { for (let r = 0; r < 6; r++) for (let k = 0; k < 7; k++) { const v = 205 + chance(r * 7 + k) * 50; c.fillStyle = `rgb(${v},${v},${v})`; c.beginPath(); c.roundRect(k * 43 - (r % 2) * 21 + 2, r * 43, 39, 41, [0, 0, 16, 16]); c.fill(); } },
   nipa: (c) => { c.fillStyle = '#eee'; c.fillRect(0, 0, TILE, TILE); strokes(c, 260, 46, 0.32, false); for (let r = 0; r < 4; r++) { c.fillStyle = 'rgba(25,21,49,.42)'; c.fillRect(0, r * 64, TILE, 5); } },
   grass: (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, TILE, TILE); for (let i = 0; i < 90; i++) { c.fillStyle = i % 2 ? (clean ? 'rgba(20,90,50,.035)' : 'rgba(20,70,60,.13)') : (clean ? 'rgba(255,255,170,.1)' : 'rgba(255,255,160,.2)'); c.beginPath(); c.ellipse(chance(i * 2) * TILE, chance(i * 3) * TILE, 8 + chance(i * 4) * 18, 5 + chance(i) * 9, 0, 0, 7); c.fill(); } strokes(c, 70, 10, 0.25, false); },
+  // cloth, for the people of the film look
+  stripes: (c) => { for (let r = 0; r < 4; r++) { c.fillStyle = r % 2 ? '#8f8f8f' : '#ffffff'; c.fillRect(0, r * 64, TILE, 64); } },
+  checks: (c) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, TILE, TILE); c.fillStyle = 'rgba(20,16,40,.32)'; for (const i of [0, 1]) { c.fillRect(i * 128, 0, 62, TILE); c.fillRect(0, i * 128, TILE, 62); } },
+  flowers: (c) => { c.fillStyle = '#a6a6a6'; c.fillRect(0, 0, TILE, TILE); c.fillStyle = '#ffffff'; for (const [x, y] of [[64, 64], [192, 192]]) { for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(x + Math.cos(i * 1.257) * 17, y + Math.sin(i * 1.257) * 17, 13, 0, 7); c.fill(); } } for (const [x, y] of [[192, 64], [64, 192]]) { c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); } },
   tile: (c) => { for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { const v = (r + k) % 2 ? 255 : 218; c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(k * 64 + 2, r * 64 + 2, 60, 60); } strokes(c, 20, 14, 0.12); },
 };
 // The same surfaces in coarse dots: 32 of them for two units; the ground has 128 for eight.

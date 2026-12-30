@@ -3,7 +3,8 @@
 // The people have round white heads with thick ink lines, black thin arms and legs, and clothes in one strong colour.
 import { viewFor } from './camera.js';
 import { bring, keyOf, pictureOf, shapeOf } from './art.js';
-import { createCast } from './komiks-cast.js';
+import { createCast, lying } from './komiks-cast.js';
+import { FACE_OF, flat, TRAVELS } from './doings.js';
 import { drawPlace } from './stage.js';
 
 const INK = '#15131c';
@@ -147,7 +148,8 @@ const shape = (ctx, draw, color, width = 9) => { ctx.beginPath(); draw(); if (co
 const oval = (ctx, x, y, rx, ry, color, width = 9, turn = 0) => shape(ctx, () => ctx.ellipse(x, y, rx, ry, turn, 0, 7), color, width);
 
 const FEEL = { cheer: 'happy', sad: 'sad', surprised: 'shock', think: 'doubt', together: 'happy' };
-export function feelingOf({ act, say = '', tense = '', kept: own = false }) {
+export function feelingOf({ act, say = '', tense = '', kept: own = false, feeling = '' }) {
+  if (feeling) return feeling; if (FACE_OF[act]) return FACE_OF[act];
   if (own && FEEL[act] && act !== 'together') return FEEL[act]; // what was chosen for the scene, not what a word suggests
   if (/\b(galit|nagalit|inis|bwisit|angry|mad)\b/i.test(say)) return 'angry';
   if (/\b(umiyak|iyak|natalo|naubos|nawala|hiya|malungkot|namatay|cry|lost)\b/i.test(say)) return 'sad';
@@ -200,17 +202,21 @@ function person(ctx, p, { x, y, s = 1, flip = false, act = 'talk', feel = 'plain
   if (p.look) { cast().person(ctx, p, { x, y, s, flip, act, feel, talks, seed, hold }, t); return; }
   const child = ['boy', 'girl', 'student'].includes(p.who);
   const k = s * (child ? 0.74 : 1);
-  const hop = act === 'cheer' ? abs(sin(t * 7)) * 26 : 0;
+  const does = flat(act, t, seed, talks); if (does) talks &&= !['cry', 'sleep', 'pray'].includes(act) && Math.floor(t / 1.6) % 2 === 0; const { things } = cast();
+  const hop = does ? does.hop : act === 'cheer' ? abs(sin(t * 7)) * 26 : 0;
   ctx.save();
   ctx.translate(x, y);
-  ctx.fillStyle = 'rgba(12,12,34,.34)'; ctx.beginPath(); ctx.ellipse(-22 * k, 4 * k, (104 - hop) * k, 17 * k, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(12,12,34,.34)'; ctx.beginPath(); ctx.ellipse(-22 * k, 4 * k, max(40, 104 - hop + (does?.lie || 0) * 150) * k, 17 * k, 0, 0, 7); ctx.fill();
   ctx.scale(flip ? -k : k, k);
+  if (does) things.behind(ctx, act, does);
+  ctx.save(); if (does?.lie) lying(ctx, act, does.lie);
   ctx.translate(0, -hop);
   const sway = sin(t * 2.1 + seed) * 2.5;
-  const step = act === 'walk' ? sin(t * 9) * 46 : 0;
-  for (const side of [-1, 1]) { const fx = side * 24 + side * step; line(ctx, [[side * 20, -120], [side * 26 + side * step * 0.4, -60], [fx, -8]], 13); oval(ctx, fx + 10, -6, 20, 10, INK, 0); }
+  const step = 0;
+  if (does) for (const [i, [knee, foot]] of does.legs.entries()) { line(ctx, [[i ? 20 : -20, -120 + does.low], knee, [foot[0], foot[1] + 6]], 13); oval(ctx, foot[0] + 10, foot[1] + 8, 20, 10, INK, 0); } else for (const side of [-1, 1]) { const fx = side * 24 + side * step; line(ctx, [[side * 20, -120], [side * 26 + side * step * 0.4, -60], [fx, -8]], 13); oval(ctx, fx + 10, -6, 20, 10, INK, 0); }
   const shirt = p.top === '#ffffff' ? '#e9e6ee' : p.top || '#1f9f7a';
-  const arms = { cheer: [[-120, -236], [-142, -366 + sin(t * 9) * 14], [120, -236], [142, -366 + cos(t * 9) * 14]], think: [[-60, -190], [-18, -150], [104, -190], [62, -250]], surprised: [[-112, -196], [-108, -286], [112, -196], [104, -280]], sad: [[-62, -176], [-46, -118], [60, -176], [44, -118]], point: [[-60, -180], [-34, -138], [84, -246], [138, -270 + sin(t * 5) * 6]], hold: [[-56, -176], [30, -196], [74, -186], [92, -224 + sway]], work: [[-50, -178], [34 + sin(t * 8) * 12, -170], [78, -188], [84 + sin(t * 8) * 14, -168]], walk: [[-54, -186], [-46 - step, -140], [54, -186], [46 + step, -140]] }[act] || [[-62, -186], [-60, -134], [78, -206], [96 + sin(t * 4.3) * 12, -238 + cos(t * 4.3) * 14]];
+  ctx.save(); if (does) { ctx.translate(0, does.low - 118); ctx.rotate(does.lean); ctx.translate(0, 118); }
+  const arms = does ? does.arms : { cheer: [[-120, -236], [-142, -366 + sin(t * 9) * 14], [120, -236], [142, -366 + cos(t * 9) * 14]], think: [[-60, -190], [-18, -150], [104, -190], [62, -250]], surprised: [[-112, -196], [-108, -286], [112, -196], [104, -280]], sad: [[-62, -176], [-46, -118], [60, -176], [44, -118]], point: [[-60, -180], [-34, -138], [84, -246], [138, -270 + sin(t * 5) * 6]], hold: [[-56, -176], [30, -196], [74, -186], [92, -224 + sway]], work: [[-50, -178], [34 + sin(t * 8) * 12, -170], [78, -188], [84 + sin(t * 8) * 14, -168]], walk: [[-54, -186], [-46 - step, -140], [54, -186], [46 + step, -140]] }[act] || [[-62, -186], [-60, -134], [78, -206], [96 + sin(t * 4.3) * 12, -238 + cos(t * 4.3) * 14]];
   const [e1, h1, e2, h2] = arms;
   line(ctx, [[-44, -226], e1, h1], 14); oval(ctx, ...h1, 17, 17, INK, 0);
   // the body: a barrel with a dark side, a belt and a fold
@@ -219,13 +225,15 @@ function person(ctx, p, { x, y, s = 1, flip = false, act = 'talk', feel = 'plain
   shape(ctx, () => { ctx.moveTo(-52, -238); ctx.quadraticCurveTo(0, -258, 52, -238); ctx.quadraticCurveTo(70, -170, 56, -106); ctx.quadraticCurveTo(0, -88, -56, -106); ctx.quadraticCurveTo(-70, -170, -52, -238); }, null, 9);
   ctx.save();
   ctx.translate(sway * 0.6, -326 + sin(t * 2.6) * 2);
-  ctx.rotate((feel === 'sad' ? 0.07 : 0) + sin(t * 1.7 + seed) * 0.02);
-  headOf(ctx, p, feel, t, talks, seed);
-  ctx.restore();
+  ctx.rotate((does ? does.nod : feel === 'sad' ? 0.07 : 0) + sin(t * 1.7 + seed) * 0.02);
+  headOf(ctx, p, does?.shut ? 'plain' : feel, does?.shut ? 2.65 : t, talks, seed);
+  ctx.restore(); if (does && ['read', 'carry'].includes(act)) things.held(ctx, act, does, h2, h1);
   // The near arm is in front of the head.
   line(ctx, [[44, -222], e2, h2], 14);
+  if (does && !['read', 'carry'].includes(act)) things.held(ctx, act, does, h2, h1);
   if (hold && pictureOf(hold)) inked(ctx, hold, h2[0] + 10, h2[1] - 44, 116, sway * 0.02);
   oval(ctx, ...h2, 17, 17, INK, 0);
+  ctx.restore(); ctx.restore(); if (does) things.before(ctx, act, does, t);
   ctx.restore();
 }
 // A picture of a thing with a thick line around it and a dark side.
@@ -308,23 +316,25 @@ export function drawKomiks(ctx, w, h, t, part, plan) {
   ctx.rotate(side * (kind === 'insert' ? 0.03 : 0.012) * (1 - run * 0.6));
   ctx.scale(push, push);
   ctx.translate(-w / 2 + side * run * w * 0.012, -h / 2);
-  ctx.drawImage(behind(plan, w, h, kind, side), -w * EDGE, -h * EDGE);
+  ctx.drawImage(behind(plan, w, h, kind, side), -w * EDGE - side * max(-1, min(1, TRAVELS[plan.act] ? (run - 0.5) * 2 : 0)) * w * EDGE * 0.85, -h * EDGE);
   const p = plan.person;
   const seed = plan.seed || 0;
   const alone = plan.act !== 'together';
   const item = plan.items?.find((k) => pictureOf(k)) || '';
-  const act = plan.act === 'view' ? 'point' : plan.act;
+  const act = plan.act === 'view' ? 'point' : plan.act; const does = flat(act, 9); const lies = Boolean(does?.lie); const goes = TRAVELS[act] ? (run - 0.5) * min(1.5, shot.to - shot.from) * TRAVELS[act] : 0; // who goes somewhere crosses the picture
   const lit = (draw) => (plan.engine ? litBy(ctx, w, h, plan.engine, u, draw) : draw(ctx));
-  if (kind === 'wide') {
+  if (lies && kind !== 'insert' && kind !== 'wide') { // somebody who lies fills the width, not the height
+    const s = u * (kind === 'face' ? 1.9 : 1.12); lit((c) => person(c, p, { x: w * (kind === 'face' ? 0.5 + side * 0.4 : 0.52), y: h * (upright ? (kind === 'face' ? 0.72 : 0.68) : 0.94), s, flip: side < 0, act, feel, seed }, t));
+  } else if (kind === 'wide') {
     const floor = h * (upright ? 0.74 : 0.86);
     const s = u * (upright ? 1.12 : 1);
     if (item) inked(ctx, item, w * (side > 0 ? 0.76 : 0.24), floor - 120 * s, 260 * s);
     for (const [i, k] of (plan.items || []).filter((x) => x !== item && pictureOf(x)).slice(0, 2).entries()) inked(ctx, k, w * (side > 0 ? [0.9, 0.58][i] : [0.1, 0.42][i]), floor + [30, 64][i] * s, 150 * s, [0.1, -0.08][i]);
     if (!alone) lit((c) => person(c, plan.other, { x: w * (side > 0 ? 0.7 : 0.3), y: floor + 6 * s, s, flip: side > 0, act: 'talk', feel, talks: Math.floor(t * 0.8) % 2 === 1, seed: seed + 1 }, t + 1));
-    lit((c) => person(c, p, { x: w * (side > 0 ? 0.33 : 0.67), y: floor, s, flip: side < 0, act, feel, seed }, t));
+    lit((c) => person(c, p, { x: w * (lies ? 0.5 : (side > 0 ? 0.33 : 0.67) + side * goes * 0.2), y: floor, s, flip: side < 0, act, feel, seed }, t));
   } else if (kind === 'mid') {
     const s = u * 1.62;
-    lit((c) => person(c, p, { x: w * (0.5 - side * 0.05), y: h * (upright ? 0.93 : 1.3), s, flip: side < 0, act: act === 'walk' ? 'talk' : act, feel, seed, hold: act === 'hold' ? item : '' }, t));
+    lit((c) => person(c, p, { x: w * (0.5 - side * (does?.table || act === 'knock' || act === 'sweep' || act === 'dig' ? 0.2 : 0.05) + side * goes * 0.09), y: h * (upright ? (does ? 0.86 : 0.93) : 1.3), s: does ? s * 0.88 : s, flip: side < 0, act, feel, seed, hold: act === 'hold' ? item : '' }, t));
     // Something dark and near at the edge gives depth.
     const near = kept(['near', w, h].join('|'), w * 0.6, h * 0.5, (c) => { c.filter = `blur(${7 * u}px)`; c.fillStyle = 'rgba(17,16,34,.82)'; c.beginPath(); c.ellipse(w * 0.3, h * 0.25, w * 0.2, h * 0.2, 0.3, 0, 7); c.fill(); });
     if (!plan.engine) ctx.drawImage(near, (side > 0 ? w * 1.03 : -w * 0.03) - w * 0.3, h * 0.75);

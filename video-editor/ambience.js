@@ -1,4 +1,5 @@
 // The sound of a drawn scene: its place, its weather and what happens in it. All of it is made on the device, so nothing is fetched and nothing has to be paid.
+import { heardAt } from './doings.js';
 const RATE = 48000;
 const INSIDE = new Set(['home', 'kitchen', 'school', 'office', 'hospital']);
 
@@ -15,7 +16,8 @@ export function soundsOf(plan, seconds) {
   if (['mountain', 'sky'].includes(at) || weather === 'snow') beds.push('wind');
   if (['farm', 'village', 'forest', 'mountain', 'beach'].includes(at) && !wet) beds.push(time === 'night' ? 'crickets' : at === 'beach' ? '' : 'birds');
   if (act === 'work' && (at === 'kitchen' || items.some((k) => /[🍳🍲🥘]/u.test(k)))) beds.push('sizzle');
-  if (act === 'work' && at === 'office') beds.push('keys');
+  if ((act === 'work' && at === 'office') || act === 'type') beds.push('keys');
+  if (act === 'cook') beds.push('sizzle');
   if (plan.hear) beds.splice(0, beds.length, ...(plan.hear === 'none' ? [] : [plan.hear, ...(wet && !plan.hear.startsWith('rain') ? [inside ? 'rainFar' : 'rain'] : [])])); // chosen for this scene
   const beat = (i) => 0.35 + i * Math.min(1.15, seconds * 0.19); // when stage.js shows the things
   items.forEach((key, i) => {
@@ -26,7 +28,7 @@ export function soundsOf(plan, seconds) {
   });
   if (weather === 'storm') for (let t = 0.1; t < seconds - 0.4; t += 2.7 * 2) events.push([t, 'thunder']);
   if (act === 'cheer' && !plan.quiet) events.push([0.15, 'tada'], [0.5, 'clap']);
-  if (act === 'walk' && at !== 'sky' && at !== 'space') for (let t = Math.PI / 7.2 / 2; t < seconds - 0.1; t += Math.PI / 7.2) events.push([t, 'step']);
+  if (at !== 'sky' && at !== 'space') events.push(...heardAt(act, seconds));
   return { beds: [...new Set(beds.filter(Boolean))], events: events.sort((a, b) => a[0] - b[0]) };
 }
 

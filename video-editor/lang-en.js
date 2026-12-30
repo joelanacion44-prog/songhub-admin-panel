@@ -7942,4 +7942,24 @@ Katatakutan: madilim ang paligid, kita ang mukha|Horror: dark surroundings, visi
 Malamig na multo: maputlang hamog|Cold ghost: pale mist
 Pulang panganib: pula ang langit at gilid|Red danger: red sky and edges
 Neon: gabi, rosas at asul na ilaw|Neon: night, pink and blue light
-Maulan: malambot na ulap, malamig|Rainy: soft clouds, cool`);
+Maulan: malambot na ulap, malamig|Rainy: soft clouds, cool
+Nakaupo|Sitting
+Umuupo|Sitting down
+Tumatayo|Standing up
+Natutulog|Sleeping
+Kumakain|Eating
+Umiinom|Drinking
+Nagse-cellphone|On the phone, scrolling
+May kausap sa telepono|Talking on the phone
+Nagbabasa|Reading
+Nagsusulat|Writing
+Nagko-computer|At the computer
+Nagwawalis|Sweeping
+Naglalaba|Doing laundry
+Nagbubungkal ng lupa|Hoeing the soil
+May buhat|Carrying a box
+Nagdarasal|Praying
+Kumakatok|Knocking
+Tumatawa|Laughing
+Umiiyak|Crying
+Natutumba|Falling over`);

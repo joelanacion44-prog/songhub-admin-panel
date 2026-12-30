@@ -8,6 +8,7 @@ import { originOf, validToken } from './_oauth.js';
 import { denied } from './_shared.js';
 import { DRAMAS } from '../content.js';
 import { SOUND_KINDS } from '../sfx.js';
+import { FEELINGS } from '../doings.js';
 import { ACTS, AIR_NAMES, cleanDraw, FRONT_NAMES, HEARD, LOOKS, PEOPLE, TIMES, WEATHERS, WORN } from '../scene-words.js';
 import { ICONS } from '../stage.js';
 
@@ -46,7 +47,8 @@ const richScenes = {
     ...scenesOf.items.properties,
     person: string(`Who is seen: the name of one of the characters, or ${Object.keys(PEOPLE).join(', ')}. nobody: only the place and the things.`, 40),
     with: string('A second character beside them, by name; only with doing: together', 40),
-    doing: choice(Object.keys(ACTS), 'What the person does or feels: surprised and sad for fear and tears, cheer only for a happy moment, together for two people who talk.'),
+    doing: choice(Object.keys(ACTS), 'What the person really does in this line. Prefer an action to talk: sit_down and stand_up move at the start of the scene, walk, run and carry cross the picture, and eat, cook, read, phone, sweep, wash, dig, sleep, knock and so on bring their own things (chair, table, bed, broom), so do not repeat those in show. surprised and sad are feelings without an action; cheer only for a happy moment; together: two people talk.'),
+    feeling: choice(FEELINGS, 'The face, when it differs from what the action suggests: sit with sad, walk with shock.'),
     show: { type: 'array', maxItems: 4, items: string('One emoji', 16), description: 'What is seen besides the person: 0 to 4 emoji of real things, animals, plants or food in this line, the most important first, such as 📻 or 🐔. No faces, hands or signs. Leave out when nothing fits.' },
     time: choice(Object.keys(TIMES), 'Time of day'),
     weather: choice(Object.keys(WEATHERS), 'Weather'),
@@ -196,14 +198,14 @@ const POSES = { side: 'point', arc: 'think', hero: 'view', finish: 'cheer' };
 function drawnBy(a) {
   const simple = ['craft', 'stick'].includes(a.style); const end = { suspense: 'surprised', malungkot: 'sad' }[a.music];
   const cast = new Map((a.characters || []).map((p) => [p.name.trim().toLowerCase(), p])); const of = (name) => { const p = cast.get(name.trim().toLowerCase()); return p ? { who: p.who, look: p } : { who: name, look: a.faces === 'simple' ? null : {} }; }; const heard = a.scenes.some((s) => s.sounds?.length); const only = cast.size === 1 ? [...cast.values()][0].name : '';
-  return a.scenes.map(({ say, place = '', layout = '', things = [], person: named = '', with: second = '', air, front, ambience, sounds = [], doing = '', show = [], time = '', weather = '', picture = '', other_angle: other = '', people = [], film = '' }, i) => {
+  return a.scenes.map(({ say, place = '', layout = '', things = [], person: named = '', with: second = '', air, front, ambience, feeling, sounds = [], doing = '', show = [], time = '', weather = '', picture = '', other_angle: other = '', people = [], film = '' }, i) => {
     const { who: person, look } = of(named || only); const mate = second ? of(second) : null;
     const act = doing || POSES[layout] || (i === a.scenes.length - 1 && end) || ''; const known = Object.keys(ICONS).filter((n) => show.some((e) => e.replace(/\ufe0f/g, '') === ICONS[n]));
     const pose = Object.keys(POSES).find((p) => POSES[p] === act) || (act ? 'side' : i === a.scenes.length - 1 && i ? 'finish' : '');
     return {
       say, picture: a.pictures === 'ai_photo' && picture ? picture : `${a.title}. ${say}`.slice(0, 800), motion: 'slow push in', ...(film && { find: film }), ...(other && { view2: other }), ...(people.length && { cast: people }), set: simple ? { place, layout: pose, things: [...new Set([...things, ...known])].slice(0, 3) } : { place: '', layout: '', things: [] },
       ...(sounds.length && { cues: sounds.map(({ sound, on, loud = 'normal' }) => ({ sound, on, loud })) }),
-      draw: { ...cleanDraw({ look: look || undefined, mate, air, front, hear: ambience, quiet: heard || Boolean(end), place: place === 'night' ? 'city' : place, time: time || (place === 'night' ? 'night' : ''), weather, who: person, act: act === 'view' ? '' : act, show: [...show, ...things.map((n) => ICONS[n])] }, true), ...(act === 'view' && { who: 'nobody' }) },
+      draw: { ...cleanDraw({ look: look || undefined, mate, feeling, air, front, hear: ambience, quiet: heard || Boolean(end), place: place === 'night' ? 'city' : place, time: time || (place === 'night' ? 'night' : ''), weather, who: person, act: act === 'view' ? '' : act, show: [...show, ...things.map((n) => ICONS[n])] }, true), ...(act === 'view' && { who: 'nobody' }) },
     };
   });
 }

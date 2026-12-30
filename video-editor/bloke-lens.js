@@ -14,6 +14,10 @@ void main(){
     vec2 u = v + way * here * soft * 9. * px; float w = max(out_(away(u)), step(d, away(u)) * .0) * step(.02, here); sum += texture2D(map, u).rgb * w; n += w;
     vec3 b = texture2D(map, v + way * 26. * px).rgb; shine += max(b - .82, 0.);
   }
+  // Where two surfaces meet it is a little darker. Pairs of points on both sides: on a flat surface they cancel each other out.
+  float w0 = 1. / d; float dim = 0.;
+  for (int i = 0; i < 8; i++) { float a = float(i) * .3927; float r = (.35 + .65 * fract(float(i) * .618)) * 40. * px * min(1.4, 6. / d); vec2 way = vec2(cos(a), sin(a)) * r / size; float e = ((1. / away(v + way) + 1. / away(v - way)) * .5 - w0) * d; dim += smoothstep(.004, .035, e) * (1. - smoothstep(.09, .2, e)); }
+  sum *= 1. - dim / 8. * .42 * (1. - here * .7);
   c = sum / n + shine / 18. * glow * 2.4; c *= light;
   c = c * (1. + c * .16) / (1. + c * .32); // bright colours keep their colour instead of burning out
   c = mix(c * 12.92, 1.055 * pow(max(c, vec3(.0001)), vec3(1. / 2.4)) - .055, step(.0031308, c));

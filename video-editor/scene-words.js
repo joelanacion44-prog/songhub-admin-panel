@@ -1,4 +1,5 @@
 // What a drawn scene is made of, with the names on the page. The script of the server, the chat and stage.js use the same lists.
+import { DOINGS, FEELINGS } from './doings.js';
 export const PLACES = { home: 'Bahay', kitchen: 'Kusina', school: 'Paaralan', office: 'Opisina', market: 'Palengke', hospital: 'Ospital', street: 'Kalye', city: 'Lungsod', village: 'Baryo', farm: 'Bukid', forest: 'Gubat', mountain: 'Bundok', beach: 'Tabing-dagat', sea: 'Ilalim ng dagat', sky: 'Langit', space: 'Kalawakan', store: 'Sari-sari store', eatery: 'Karinderya', bedroom: 'Kuwarto', mansion: 'Mansyon', church: 'Simbahan', police: 'Presinto', basketball: 'Basketball court', terminal: 'Terminal ng jeep', haunted: 'Lumang bahay, nakakatakot', cave: 'Kuweba', graveyard: 'Sementeryo', river: 'Ilog at tulay', rooftop: 'Bubungan sa lungsod', hallway: 'Mahabang pasilyo', train: 'Loob ng tren', lab: 'Laboratoryo', plain: 'Simpleng kulay' };
 // What the flat styles draw for a place that only the 3D styles have.
 export const NEAR = { store: 'market', eatery: 'kitchen', bedroom: 'home', mansion: 'home', church: 'plain', police: 'office', basketball: 'street', terminal: 'street', haunted: 'forest', cave: 'mountain', graveyard: 'forest', river: 'forest', rooftop: 'city', hallway: 'school', train: 'office', lab: 'hospital' };
@@ -7,7 +8,7 @@ export const IN_ENGLISH = { home: 'living room of a home', kitchen: 'kitchen', s
 export const TIMES = { day: 'Umaga', sunset: 'Dapithapon', night: 'Gabi' };
 export const WEATHERS = { clear: 'Maaliwalas', rain: 'Ulan', storm: 'Bagyo', snow: 'Niyebe', rainbow: 'Bahaghari' };
 export const PEOPLE = { man: 'Lalaki', woman: 'Babae', boy: 'Batang lalaki', girl: 'Batang babae', grandfather: 'Lolo', grandmother: 'Lola', farmer: 'Magsasaka', cook: 'Kusinero', teacher: 'Guro', student: 'Estudyante', doctor: 'Doktor', worker: 'Manggagawa', nobody: 'Walang tao' };
-export const ACTS = { talk: 'Nagsasalita', point: 'Nagtuturo', think: 'Nag-iisip', walk: 'Naglalakad', hold: 'May hawak', work: 'May ginagawa', cheer: 'Masaya', sad: 'Malungkot', surprised: 'Nagulat', together: 'Nag-uusap ang dalawa' };
+export const ACTS = { talk: 'Nagsasalita', point: 'Nagtuturo', think: 'Nag-iisip', walk: 'Naglalakad', hold: 'May hawak', work: 'May ginagawa', cheer: 'Masaya', sad: 'Malungkot', surprised: 'Nagulat', together: 'Nag-uusap ang dalawa', ...DOINGS };
 export const LISTS = { place: PLACES, time: TIMES, weather: WEATHERS, who: PEOPLE, act: ACTS };
 export const MOST_THINGS = 4;
 // The look of a character, and what a scene has besides its place. The names are those of komiks-cast.js, air.js and ambience.js.
@@ -30,5 +31,5 @@ export function cleanDraw(draw, own = false) {
   const show = (Array.isArray(draw?.show) ? draw.show : []).map((e) => String(e).trim()).filter((e) => e && e.length <= 16).slice(0, MOST_THINGS);
   const base = { show, ...Object.fromEntries(Object.entries(LISTS).map(([key, list]) => [key, Object.hasOwn(list, draw?.[key]) ? draw[key] : ''])), ...(own && { own }) };
   if (!own) return base; const look = cleanLook(draw?.look, base.who || 'man'); const mate = Object.hasOwn(PEOPLE, draw?.mate?.who) ? { who: draw.mate.who, look: cleanLook(draw.mate.look, draw.mate.who) } : null; const of = (list, v) => (list.includes(v) ? v : '');
-  return { ...base, ...(look && { look }), ...(mate && { mate }), ...(of(AIR_NAMES, draw?.air) && { air: draw.air }), ...(of(FRONT_NAMES, draw?.front) && { front: draw.front }), ...(of(HEARD, draw?.hear) && { hear: draw.hear }), ...(draw?.quiet === true && { quiet: true }) };
+  return { ...base, ...(look && { look }), ...(mate && { mate }), ...(of(AIR_NAMES, draw?.air) && { air: draw.air }), ...(of(FRONT_NAMES, draw?.front) && { front: draw.front }), ...(of(HEARD, draw?.hear) && { hear: draw.hear }), ...(draw?.quiet === true && { quiet: true }), ...(of(FEELINGS, draw?.feeling) && { feeling: draw.feeling }) };
 }

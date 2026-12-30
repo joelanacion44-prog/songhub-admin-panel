@@ -10,7 +10,7 @@ Put everybody who appears more than once into `characters`, and use the **name**
 2. **One sign that stays.** A bow, a cap, an eyepatch. The sign can matter in the story: the bow that lies on the floor in the last scene says more than a sentence.
 3. **Colour is character.** Red and orange act, yellow is innocent, blue and grey are calm or sad, purple and black hide something. The main person has a colour that no place has: no green in the forest.
 4. **At most three people** in a short video. `with` and `doing: together` show two of them in one scene.
-5. **The feeling changes.** `doing` from scene to scene is a curve, for example talk, think, surprised, sad. The same feeling four times is a poster, not a story.
+5. **The feeling changes.** `feeling` from scene to scene is a curve, for example plain, doubt, shock, sad. The same feeling four times is a poster, not a story.
 
 ```json
 "characters": [
@@ -20,6 +20,26 @@ Put everybody who appears more than once into `characters`, and use the **name**
 ```
 
 Characters are invented. Do not draw a real or famous person.
+
+## What people do
+
+A scene in which somebody only stands and talks is the weakest one. Let the line happen: `doing` is an action, `feeling` is the face with it.
+
+| Kind | `doing` |
+|---|---|
+| Going somewhere | `walk`, `run`, `carry` (with a box), `jump` |
+| Sitting | `sit_down` and `stand_up` move at the start of the scene, `sit` stays |
+| At home | `eat`, `drink`, `cook`, `sweep`, `wash`, `sleep` |
+| Work and school | `write`, `read`, `type`, `dig`, `work` |
+| Phone | `phone` (looks at it), `call` (talks into it) |
+| Strong moments | `hide`, `knock`, `fall`, `cry`, `pray`, `laugh`, `dance`, `wave` |
+| Without an action | `talk`, `point`, `think`, `hold`, `together`, `surprised`, `sad`, `cheer` |
+
+- The action brings its own things: chair, table with food, stove, bed, broom, tub, hoe, book, phone, door. Do not put those in `show` again.
+- Put it where it belongs: `cook` in the kitchen, `sleep` in the bedroom, `dig` on the farm, `knock` in a hallway.
+- `feeling` changes the meaning: `sit` with `sad`, `walk` with `shock`, `eat` with `doubt`.
+- Two scenes in a row have different actions. A chain tells a story without words: `sleep`, `sit_down`, `walk`, `knock`, `run`.
+- They work in `komiks`, `block`, `bloke` and `piksel`. The other styles show the nearest simple movement.
 
 ## Places
 

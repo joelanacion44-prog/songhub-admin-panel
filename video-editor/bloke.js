@@ -1,6 +1,7 @@
 // "3D bloke": a scene in a real 3D world of blocks, drawn in ink and three steps of light, filmed in several shots the way short story videos are:
 // a crane from above, a walk up to the person, somebody seen from the back, the thing from close by, the face. The camera never stands still.
 import { placeFor } from './camera.js';
+import { ALIKE, DOINGS, SPEED } from './doings.js';
 import { bring, keyOf } from './art.js';
 import { extra, lookOf, somebody } from './bloke-folk.js';
 import { beast, beastIn, spotOf } from './bloke-beasts.js';
@@ -13,6 +14,7 @@ import { amountIn, drawKomiks, feelingOf, lightOf, readyKomiks, shotsOf } from '
 
 const { sin, cos, min, max, PI } = Math;
 const ease = (p) => { const x = min(1, max(0, p)); return x * x * (3 - 2 * x); };
+const inside_ = (world) => world.inside;
 const mix = (a, b, p) => a.map((v, i) => v + (b[i] - v) * p);
 const DANGER = /\b(dudurog\w*|gigising|nagising ang higante|sunog|nasusunog|giyera|sumabog|delikado|kapahamakan|demonyo|halimaw|crush|fire|danger|monster|explode\w*)\b/i;
 const ASLEEP = /\b(tulog|natutulog|himbing|nakapikit|asleep|sleep\w*)\b/i;
@@ -71,7 +73,7 @@ function build(plan) {
   const [sun, power, over, under, soft] = eng ? [eng.sun[0], eng.sun[1] * (pixel ? 1.35 : film ? 1 : 0.8), eng.air[0], eng.air[1], eng.air[2] * (film || pixel ? 1 : 0.85)] : lights[inside && !danger ? 'room' : kind] || lights.day;
   const key = new T.DirectionalLight(sun, inside && night ? power * 0.8 : power);
   key.position.set(...(eng ? (inside ? [eng.sun[2][0] * 0.6, 12, 10] : eng.sun[2].map((v, i) => (i === 1 ? Math.max(6, v) : v))) : [-6, 12, 9])); key.target.position.set(0, 0, -3); key.castShadow = true;
-  Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -12, near: 1, far: 40 }); key.shadow.mapSize.set(pixel ? 1536 : 1024, pixel ? 1536 : 1024); key.shadow.bias = -0.002; key.shadow.normalBias = 0.05;
+  Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -12, near: 1, far: 40 }); key.shadow.mapSize.set(pixel ? 1536 : 1024, pixel ? 1536 : 1024); key.shadow.bias = -0.002; key.shadow.normalBias = film ? 0.1 : 0.05; if (film) key.shadow.radius = 2.5;
   scene.add(key, key.target, new T.HemisphereLight(over, under, soft));
   if (eng) { const rim = new T.DirectionalLight(...eng.rim); rim.position.set(key.position.x > 0 ? -6 : 6, 4.5, -7); rim.target.position.set(0, 1.6, 0); scene.add(rim, rim.target); const front = new T.DirectionalLight('#fff4ea', pixel ? 0.5 : 0.95); front.position.set(rim.position.x * 0.3, 3, 10); front.target.position.set(0, 2, 0); scene.add(front, front.target); if (inside) { const lamp = new T.PointLight(eng.sun[0], 16, 14, 1.7); lamp.position.set(-2.2, 4.4, 2.6); scene.add(lamp); } }
   scene.add(buildPlace(plan.at, night));
@@ -83,7 +85,7 @@ function build(plan) {
   const deed = plan.act === 'view' ? 'point' : danger && plan.act === 'cheer' ? 'surprised' : plan.act;
   const seed = plan.seed || 0;
   const army = SOLDIER.test(say) && ['man', 'worker', 'grandfather'].includes(plan.person.who);
-  const hero = somebody(lookOf(army ? { ...plan.person, who: pixel ? 'soldier' : 'worker' } : plan.person, seed), feel, seed % 7); scene.add(hero);
+  const hero = somebody(lookOf(army ? { ...plan.person, who: pixel ? 'soldier' : 'worker' } : plan.person, seed), feel, seed % 7, deed); scene.add(hero);
   const other = plan.act === 'together' ? somebody(lookOf(plan.other, seed + 3), feel === 'plain' ? 'happy' : feel, 5) : null;
   if (other) { other.position.set(1.9, 0, -0.35); other.rotation.y = -0.5; scene.add(other); }
   const crowd = [];
@@ -135,7 +137,7 @@ function build(plan) {
   if (NOTES.test(say)) bit(9, 0.55, 0.55, (c) => { c.font = '900 58px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 12; c.lineJoin = 'round'; c.strokeStyle = '#191531'; c.strokeText('♪', 32, 34); c.fillStyle = '#fff'; c.fillText('♪', 32, 34); }, (m, i, t) => { const p = (t * 0.45 + i / 9) % 1; m.position.set((i % 2 ? 1 : -1) * (0.9 + chance(i) * 1.1) + sin(t * 3 + i) * 0.15, 2.3 + p * 2.6, 0.4); m.scale.setScalar(0.4 + sin(p * PI) * 0.8); });
   if (wet && !inside) bit(130, 0.03, 0.8, (c) => { c.fillStyle = 'rgba(214,230,255,.75)'; c.fillRect(0, 0, 64, 64); }, (m, i, t) => m.position.set((chance(i * 3) - 0.5) * 13, 8 - ((t * 13 + chance(i) * 9) % 9), (chance(i * 7) - 0.5) * 11));
   if (plan.at === 'sea') bit(26, 0.24, 0.24, (c) => { c.strokeStyle = '#eaffff'; c.lineWidth = 7; c.beginPath(); c.arc(32, 32, 25, 0, 7); c.stroke(); }, (m, i, t) => m.position.set((chance(i * 3) - 0.5) * 10 + sin(t * 2 + i) * 0.2, (t * (0.6 + chance(i)) + chance(i * 5) * 8) % 8, -4 + chance(i * 7) * 5));
-  return { scene, hero, other, crowd, giant, beside, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball'].includes(plan.at), inside, danger, feel, deed, eng, lens: Boolean(eng) && !pixel && !pace.slow, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
+  return { scene, hero, other, crowd, giant, beside, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball'].includes(plan.at), inside, danger, feel, deed, eng, film, lens: Boolean(eng) && !pixel && !pace.slow, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
 }
 const worlds = new Map(); // the last few scenes, by their plan
 function worldOf(plan) {
@@ -169,6 +171,10 @@ function filming(shot, world, side) {
     if (shot.n % 2 && !inside) return { from: [side * 1.5, 1.5, 7.6], to: [side * 0.8, 2.6, 5.8], see: [0, 2.7, -6], back: true };
     return { from: [side * 5 * f, 6.4 * f, 11.6 * f], to: [side * 2.4 * f, 3 * f, 9 * f], see: [big ? 1 : 0.5, 1.7, -1] };
   }
+  if (world.film && !big) { // closer and slower than the other looks: waist, chest and face, with the eyes in the upper third
+    if (shot.kind === 'mid') return [{ from: [side * 1.5, 1.9, 5.7], to: [side * 0.9, 2.15, 4.9], see: [0.1, 1.95, 0] }, { from: [side * 2.9, 1.35, 4.9], to: [side * 2.2, 1.6, 4.4], see: [0, 2.05, 0] }, { from: [side * -0.6, 3, 5.4], to: [side * 0.4, 2.6, 4.7], see: [0, 1.95, 0] }][shot.n % 3];
+    if (shot.kind === 'face') return shot.n % 2 ? { from: [side * 1.7, 2.4, 3.5], to: [side * 1.25, 2.55, 2.9], see: [0, 2.5, 0] } : { from: [side * 0.5, 2.75, 3.7], to: [side * 0.2, 2.65, 2.9], see: [0, 2.5, 0] };
+  }
   if (shot.kind === 'mid') return shot.n % 2 ? { from: [side * 3.4, 1.2, 6.9], to: [side * 1.9, 1.5, 5.6], see: [0.15, 2.05, -0.4] } : { from: [side * 0.8, 2.9, inside ? 8.2 : 9.4], to: [side * 1.2, 2.5, inside ? 6.2 : 6.6], see: [0.25, 1.95, -0.6] };
   if (shot.kind === 'insert') return { from: [side * 1.7, 2.3, 7.1], to: [side * 0.7, 1.9, 6], see: [0, 1.62, 2.2], thing: true };
   return { from: [side * 1.15, 2.5, 3.9], to: [side * 0.55, 2.62, 3.05], see: [0, 2.42, 0] };
@@ -191,9 +197,13 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   const act = world.deed;
 
   // Everybody moves; who is seen from the back looks into the world.
-  const walks = act === 'walk' && shot.kind === 'wide' ? 1 : 0;
-  hero.rotation.y = film.back ? PI : film.thing ? 0.1 : 0; hero.position.set(film.thing ? side * -1.5 : 0, 0, walks ? 1.4 * (run - 0.5) * (film.back ? -1 : 1) : film.thing ? -0.6 : 0);
-  hero.userData.move(t, film.back ? (['cheer', 'point', 'walk'].includes(act) ? act : '') : act, !film.back, walks);
+  const goes = film.thing || film.back && act !== 'walk' && act !== 'run' ? 0 : SPEED[act] || 0; const does = !film.back && !film.thing && (goes || Object.hasOwn(DOINGS, act)); const lies = does && ['sleep', 'fall'].includes(act);
+  hero.rotation.y = film.back ? PI : film.thing ? 0.1 : 0; hero.position.set(film.thing ? side * -1.5 : 0, 0, film.thing ? -0.6 : 0);
+  // Who does something is turned a little aside, so that it can be seen; who goes somewhere crosses the picture, and the camera goes along.
+  const yaw = does ? lies ? 0 : { walk: 0.75, run: 0.9, carry: 0.7, sweep: 0.35, dig: 0.95, knock: 0.9, pray: 0.7, sit: 0.42, sit_down: 0.6, stand_up: 0.6, read: 0.35, eat: 0.3, write: 0.35, type: 0.75, cook: 0.35, wash: 0.5, hide: 0.3, phone: 0.2, drink: 0.25, call: -0.25 }[act] || 0 : 0; if (yaw) hero.rotation.y = side * yaw * (shot.kind === 'face' ? 0.45 : 1);
+  hero.userData.near = shot.kind === 'face'; // a door would hide the face from close by
+  hero.userData.move(t, film.thing ? (Object.hasOwn(DOINGS, act) ? ALIKE[act] : act) : film.back ? (['cheer', 'point', 'walk', 'run'].includes(act) ? act : '') : act, !film.back && (!does || Math.floor(t / 1.6) % 2 === 0), 0);
+  const far = goes ? min(goes * hero.scale.x, 6.4 / max(0.5, shot.to - shot.from)) * (t - (shot.from + shot.to) / 2) : 0; if (goes) { const way = film.back ? PI : hero.rotation.y; hero.position.x = sin(way) * far; hero.position.z = cos(way) * far; if (inside_(world)) { hero.position.x = max(-3, min(3, hero.position.x)); hero.position.z = max(-2.6, min(2.6, hero.position.z)); } }
   other?.userData.move(t + 1.3, 'talk', Math.floor(t * 0.8) % 2 === 1);
   crowd.forEach((p, i) => { p.visible = !(shot.kind === 'insert' && Math.abs(p.position.x) < 1); p.userData.move(t + i * 0.7, feel === 'happy' ? 'cheer' : feel === 'shock' ? (i % 2 ? 'surprised' : 'cheer') : i % 4 === 1 ? 'point' : 'talk', i % 2 === 0); });
   herd.forEach((b, i) => {
@@ -221,13 +231,16 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   const wide = w > h;
   const p = ease(run * 0.86 + 0.07);
   const eye = mix(film.from, film.to, p);
-  const down = placed && plan.angle !== 'drone' || ['mid', 'face'].includes(shot.kind) ? world.tall : 0; // to the height of a child
+  const e = hero.userData.eye || [0, 0, 0]; const size = hero.scale.x; const near = { face: 1, mid: 0.72, wide: 0.3 }[shot.kind] ?? 0; const lead = does ? [(sin(hero.rotation.y) * e[2] + cos(hero.rotation.y) * e[0]) * size, 0, cos(hero.rotation.y) * e[2] * size] : [0, 0, 0]; const with_ = goes ? { face: 1, mid: 0.93, wide: 0.55 }[shot.kind] ?? 0.9 : 0;
+  const down = (placed && plan.angle !== 'drone' || ['mid', 'face'].includes(shot.kind) ? world.tall : 0) - (does ? e[1] * size * (lies ? 0 : near) : 0); // to the height of a child, and of who sits
+  const film_ = lies ? { face: [[side * 0.3 - 0.9, 1.9, 4.2], [-0.95, 1.7, 3.5], [-0.95, act === 'sleep' ? 0.95 : 0.42, 0]], mid: [[1.4 * side, 2.7, 7], [0.5 * side, 2.3, 5.9], [-0.35, 0.75, 0]] }[shot.kind] || [[2 * side, 4, 9.4], [1 * side, 3.1, 7.8], [0, 0.9, 0]] : null; if (film_) [film.from, film.to, film.see] = film_;
   const jolt = (world.danger ? 0.05 : ['shock', 'angry'].includes(feel) && shot.kind === 'face' && t - shot.from < 0.4 ? 0.07 : 0);
   const cam = (world.cam ??= new T.PerspectiveCamera(40, 1, 0.1, 200));
   cam.fov = wide ? 36 : 46; cam.aspect = w / h; cam.updateProjectionMatrix();
   const low = wide || placed && plan.angle !== 'mukha' ? 0 : shot.kind === 'face' ? 0.24 : shot.kind === 'wide' ? 0.3 : 0.32; // room for the words below the middle
-  cam.position.set(eye[0] + sin(t * 57) * jolt, max(0.4, eye[1] - down + cos(t * 49) * jolt), eye[2]);
-  cam.lookAt(film.see[0], film.see[1] - down - low, film.see[2]);
+  const eye_ = film_ ? mix(film_[0], film_[1], p) : eye; const [ax, az] = [lead[0] * near * (lies ? 0 : 1) + hero.position.x * with_, lead[2] * near * (lies ? 0 : 1) + hero.position.z * with_];
+  cam.position.set(eye_[0] + ax + sin(t * 57) * jolt, max(0.4, eye_[1] - (lies ? 0 : down) + cos(t * 49) * jolt), eye_[2] + az);
+  cam.lookAt(film.see[0] + ax, film.see[1] - (lies ? 0 : down) - low, film.see[2] + az);
   cam.rotateZ(placed ? placed.roll || 0 : side * 0.02 * (1 - run)); if (placed?.shaky) { cam.rotateX((sin(t * 5.3) + sin(t * 8.9 + 1)) * 0.007); cam.rotateY((cos(t * 4.7) + sin(t * 9.7)) * 0.008); cam.rotateZ(sin(t * 3.9) * 0.02); }
   const began = performance.now();
   const fine = pace.slow ? 0.7 : 1;

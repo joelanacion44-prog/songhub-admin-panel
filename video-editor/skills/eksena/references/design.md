@@ -124,7 +124,7 @@ Keep the clothes and age of a person the same words every time. Do not ask for l
 The drawing shows only what you give it, so a scene without a person, an action or a thing is empty. For every scene set:
 
 - `person`: a name from `characters` (see `world.md`), the same one in the whole story, unless it changes to somebody else.
-- `doing`: the feeling of this line. `surprised` or `sad` in fear and tears; `think` looks content. `cheer` belongs only to a happy moment, also in the last scene.
+- `doing`: what the person really does in this line, see `world.md`; `feeling`: the face with it. `surprised` or `sad` in fear and tears; `think` looks content. `cheer` belongs only to a happy moment, also in the last scene.
 - `show`: the emoji of the thing that the line is about (📻 for a radio, 🐔 for a chicken). Another thing in every scene. Emoji are drawn as they look: 👻 and 💀 smile, so in horror show the thing that frightens instead (🚪 🕯️ 🪞 📻).
 - `place`, and `time` or `weather` when they carry the mood. Change the place at least once in 30 seconds.
 

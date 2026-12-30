@@ -7,6 +7,7 @@ import { drawStick } from './stick.js';
 import { drawAir, drawFront } from './air.js';
 import { ambienceOf } from './ambience.js';
 import { LIT, lookFor } from './style-engine.js';
+import { ALIKE } from './doings.js';
 import { keyOf } from './art.js';
 import { drawStage, PLACES as STAGES, planStage, prepare, toOld } from './stage.js';
 import { clamp } from './things.js';
@@ -43,7 +44,7 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
   const seed = [...story].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
   const stage = planStage(scene, i, count, story, who, seed);
   return {
-    ...stage, engine: LIT.includes(style) ? lookFor(engine, { ...stage, say, seed }) : null, say, style, seed, chosen: set.things || [],
+    ...stage, act: LIT.includes(style) ? stage.act : ALIKE[stage.act] || stage.act, engine: LIT.includes(style) ? lookFor(engine, { ...stage, say, seed }) : null, say, style, seed, chosen: set.things || [],
     things: set.things?.length ? set.things : things, place: set.place || scene.draw?.place ? toOld(stage.at, stage.time) : place, paper: COLORS[(seed + i) % COLORS.length],
     layout: set.layout || (i === count - 1 && count > 1 ? 'finish' : ['side', 'arc', 'hero'][i % 3]),
     camera: /pull|out|away/i.test(motion) ? 'out' : /side|left|right|pan|orbit/i.test(motion) ? 'pan' : 'in',

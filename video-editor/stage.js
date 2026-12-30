@@ -1,5 +1,6 @@
 // The flat drawn scenes: a place with its hour and weather, people who do what the line says, and the things it is about.
 // The script names them (scene.draw); without that they are read from the words.
+import { doingIn, DOINGS } from './doings.js';
 import { bring, guess, keyOf, kindOf, loadArt, stamp } from './art.js';
 import { dress, folk } from './folk.js';
 import { CLOTH, HAIRS, SKINS } from './komiks-cast.js';
@@ -41,12 +42,12 @@ export function planStage({ say = '', picture = '', draw = null, set = {} }, i, 
   const role = d.who || '';
   const one = chosen || (role && role !== 'nobody' ? role : lead);
   const layout = { side: 'point', arc: 'think', hero: 'view', finish: 'cheer' }[set.layout];
-  let act = layout || d.act || first(DOES, text) || ['talk', 'point', 'hold'][i % 3];
+  let act = layout || (d.own && d.act) || (['', 'talk', 'work', 'hold', 'walk', 'point', 'think', 'sad'].includes(d.act || '') && doingIn(say.toLowerCase())) || d.act || doingIn(text) || first(DOES, text) || ['talk', 'point', 'hold'][i % 3];
   if (!layout && !chosen && (role === 'nobody' || (!draw && /\b(close-?up|overhead view|wide view)\b/.test(text) && i % 2 === 1))) act = 'view';
-  if (!layout && !(d.own && d.act) && i === count - 1 && count > 1 && !['sad', 'together'].includes(act)) act = 'cheer';
+  if (!layout && !(d.own && d.act) && i === count - 1 && count > 1 && !['sad', 'together', 'sleep', 'cry', 'fall', 'pray', 'hide'].includes(act)) act = Object.hasOwn(DOINGS, act) ? act : 'cheer';
   if (act === 'work' && at === 'sky' && !d.own) act = 'point';
   const female = /\b(woman|mother|she|her|girl|babae|nanay|lola|ate)\b/i.test(story);
-  return { at: NEAR[at] || at, spot: at, time, weather, act, n: i, seed, ...(d.look && { view: (seed + i * 3) % 7 }), text: `${picture} ${say}`, show: d.show || [], kept: Boolean(d.own), person: looked(dress(one, seed, female), d.look), ...(d.air && { air: d.air }), ...(d.front && { front: d.front }), ...(d.hear && { hear: d.hear }), ...(d.quiet && { quiet: true }), other: d.mate ? looked(dress(d.mate.who, seed + 13, !female), d.mate.look) : dress({ man: 'woman', woman: 'man', boy: 'grandmother', girl: 'grandmother', grandmother: 'girl', grandfather: 'boy' }[one] || 'woman', seed + 13, !female), colors: ROOMS[(seed + (INSIDE.has(at) ? 0 : i)) % ROOMS.length] };
+  return { at: NEAR[at] || at, spot: at, time, weather, act, n: i, seed, ...(d.look && { view: (seed + i * 3) % 7 }), text: `${picture} ${say}`, show: d.show || [], kept: Boolean(d.own), person: looked(dress(one, seed, female), d.look), ...(d.air && { air: d.air }), ...(d.front && { front: d.front }), ...(d.hear && { hear: d.hear }), ...(d.quiet && { quiet: true }), ...(d.feeling && { feeling: d.feeling }), other: d.mate ? looked(dress(d.mate.who, seed + 13, !female), d.mate.look) : dress({ man: 'woman', woman: 'man', boy: 'grandmother', girl: 'grandmother', grandmother: 'girl', grandfather: 'boy' }[one] || 'woman', seed + 13, !female), colors: ROOMS[(seed + (INSIDE.has(at) ? 0 : i)) % ROOMS.length] };
 }
 // The look of a character for the flat people; the ink cartoon reads the look itself.
 function looked(p, look) {
