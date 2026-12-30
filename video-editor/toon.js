@@ -7,9 +7,10 @@ import { drawStick } from './stick.js';
 import { drawAir, drawFront } from './air.js';
 import { ambienceOf } from './ambience.js';
 import { LIT, lookFor } from './style-engine.js';
-import { ALIKE } from './doings.js';
+import { ALIKE, DOINGS } from './doings.js';
 import { keyOf } from './art.js';
-import { drawStage, PLACES as STAGES, planStage, prepare, toOld } from './stage.js';
+import { drawStage, PLACES as STAGES, looked, planStage, prepare, toOld } from './stage.js';
+import { lookFrom } from './scene-words.js';
 import { clamp } from './things.js';
 
 const FPS = 30;
@@ -43,6 +44,10 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
   const place = PLACES.find(([re]) => re.test(picture))?.[1] || PLACES.find(([re]) => re.test(say))?.[1] || ['plain', 'city', 'room', 'field'][i % 4];
   const seed = [...story].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
   const stage = planStage(scene, i, count, story, who, seed);
+  if (LIT.includes(style) && !scene.draw?.simple) { // everybody has a face, hair and clothes, and every scene a real place seen from a side of its own
+    for (const [key, more] of [['person', 0], ['other', 77]]) { const p = stage[key]; if (p && !p.look) stage[key] = looked(p, lookFrom(p.who, (Math.imul((seed + more) ^ [...p.who].reduce((n, c) => n * 31 + c.charCodeAt(0), 7), 2654435761) >>> 0))); }
+    stage.view ??= (seed + i * 3) % 7; if (stage.spot === 'plain' && !scene.set?.place && !scene.draw?.own) stage.spot = stage.at = ['village', 'home', 'street', 'school'][seed % 4];
+  }
   return {
     ...stage, act: LIT.includes(style) ? stage.act : ALIKE[stage.act] || stage.act, engine: LIT.includes(style) ? lookFor(engine, { ...stage, say, seed }) : null, say, style, seed, chosen: set.things || [],
     things: set.things?.length ? set.things : things, place: set.place || scene.draw?.place ? toOld(stage.at, stage.time) : place, paper: COLORS[(seed + i) % COLORS.length],
@@ -60,7 +65,7 @@ const STYLES = { block: drawBloke, craft: drawCraft, stick: drawStick, cine: dra
 
 // Gets the pictures of a scene; before that a scene is drawn without its things.
 export async function readyScene(plan) {
-  await prepare(plan);
+  await prepare(plan); if (LIT.includes(plan.style) && Object.hasOwn(DOINGS, plan.act) && !plan.show?.length && !plan.chosen.length) plan.items = []; // a doing brings its own things; guessed ones would only be in the way
   if (plan.style === 'komiks') await readyKomiks(plan);
   if (['bloke', 'piksel', 'block'].includes(plan.style)) await readyBloke(plan);
   if (plan.style && plan.items?.length && !plan.chosen.length) plan.things = plan.items.slice(0, 3).filter(keyOf);

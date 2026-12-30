@@ -7962,4 +7962,6 @@ Nagdarasal|Praying
 Kumakatok|Knocking
 Tumatawa|Laughing
 Umiiyak|Crying
-Natutumba|Falling over`);
+Natutumba|Falling over
+Cinematic block (parang animated film)|Cinematic block (like an animated film)
+Mga eksena ng script mo sa style na ito|Scenes of your script in this style`);

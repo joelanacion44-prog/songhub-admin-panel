@@ -109,7 +109,7 @@ function build(plan) {
   const amount = amountIn(say);
   const items = plan.items?.filter((k) => plan.show.length || !/[⭐❤💡🌟]/u.test(k)) || []; // these are guesses for a line without a thing
   let name = animal ? `beast:${animal.kind}` : propFor(say, items);
-  if (plan.host) name = '';
+  if (plan.host || (Object.hasOwn(DOINGS, plan.act) && !plan.show.length && !animal)) name = '';
   if (amount && !plan.host && !herd.length && (!name || !['phone', 'jeep', 'trike', 'fridge', 'store', 'hut', 'house', 'car', 'truck'].includes(name) || /\b(gcash|cellphone|phone|app|online|balanse|panalo|nanalo|jackpot)\b/i.test(say))) name = /\b(gcash|cellphone|phone|app|online|bangko|bank|load|balanse|panalo|nanalo|jackpot|milyon)\b/i.test(say) ? 'phone' : 'paper';
   const make = () => makeProp(name, { amount, gold: feel === 'happy' || /milyon|jackpot|panalo|nanalo/i.test(say), key: items[0] });
   let beside = null; let close = null;

@@ -626,24 +626,28 @@ function cardFor(node) {
   return card;
 }
 // What the chosen style looks like. Every picture is drawn once.
-const samples = new Map();
+// Three moments as they will really look: from the script when there is one, otherwise three everyday ones. Made when the node is seen, one after another, so that nothing stands still.
+const samples = new Map(); let drawing = Promise.resolve();
+const EVERYDAY = [{ say: 'Naglalakad siya.', draw: { place: 'village', time: 'day', who: 'woman', act: 'walk' } }, { say: 'Kumakain siya.', draw: { place: 'kitchen', time: 'day', who: 'man', act: 'eat' } }, { say: 'Kumakatok siya.', draw: { place: 'hallway', time: 'night', who: 'girl', act: 'knock' } }];
 function sample(node) {
-  const { style, who, place, time, weather, props, light } = node.values; const angle = angleOf(node.values.angle, 1, 5);
-  const engine = LIT.includes(style) && !node.values.show ? choiceOf(node.values) : null; const key = `${node.values.engine} ${angle} ${light} ${style} ${who} ${place} ${time} ${weather} ${props}`;
-  const canvas = Object.assign(make('canvas', '', 'sample'), { width: 480, height: 300 });
-  canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', 'Halimbawa ng style');
+  const { style, who, place, time, weather, props, light, shape } = node.values; const lit = LIT.includes(style) && !node.values.show; const [fw, fh, many] = { '16:9': [480, 270, 1], '1:1': [300, 300, 2] }[shape] || [240, 427, 3];
+  const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const told = (results[parentOf(graph, node.id)?.id]?.scenes || results[script?.id]?.scenes || []).filter((s) => s.say); const own = told.length > 0; const all = own ? told : EVERYDAY; const chosen = [...new Set([0, Math.floor(all.length / 2), all.length - 1])].slice(0, many);
+  const canvas = Object.assign(make('canvas', '', 'sample'), { width: fw * many + 8 * (many - 1), height: fh }); canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', own ? 'Mga eksena ng script mo sa style na ito' : 'Halimbawa ng style');
   if (style === 'larawan' || Object.hasOwn(DRAMAS, style)) { canvas.hidden = true; return canvas; } // unknown until the AI has made it
-  if (!samples.has(key)) {
-    const big = Object.assign(make('canvas'), { width: 960, height: 600 });
-    const plan = planScene(place || time || weather || props ? { say: '', picture: props, draw: { place: place || 'city', time, weather: weather || 'clear', act: 'point', who: '', show: props.split(/[,\n]+/).filter((t) => t.trim()).map(thingOf).filter(Boolean), fixed: true } } : { set: { place: 'city', layout: 'side', things: ['car', 'heart'] } }, 1, 5, 'halimbawa', who, style);
-    plan.angle = angle; plan.engine = lookFor(engine, plan); const over = [!['bloke', 'piksel', 'block'].includes(style) && bendOf(angle === 'mukha' && style === 'komiks' ? '' : angle), !engine && lightOver(light)].filter(Boolean); const paint = () => { drawToon(big.getContext('2d'), 960, 600, 2.3, 5, plan); for (const one of over) one(big.getContext('2d'), 960, 600, 2.3); };
-    try { paint(); } catch (error) { console.warn(error); canvas.hidden = true; return canvas; }
-    samples.set(key, big);
-    readyScene(plan).then(() => { paint(); for (const seen of document.querySelectorAll(`.sample[data-key="${CSS.escape(key)}"]`)) seen.getContext('2d').drawImage(big, 0, 0, 480, 300); }).catch(console.warn); // its pictures come a little later
-  }
-  canvas.dataset.key = key;
-  canvas.getContext('2d').drawImage(samples.get(key), 0, 0, 480, 300);
+  const key = JSON.stringify([node.values.engine, node.values.angle, light, style, who, place, time, weather, props, shape, own ? chosen.map((i) => [all[i].say, all[i].draw]) : '']); canvas.dataset.key = key; const show = (one) => one.getContext('2d').drawImage(samples.get(key), 0, 0);
+  if (samples.has(key)) { show(canvas); return canvas; }
+  const paint = async () => {
+    if (samples.has(key)) { if (canvas.isConnected) show(canvas); return; } if (stop || !canvas.isConnected) { if (canvas.isConnected) wait(); return; } const big = Object.assign(make('canvas'), { width: canvas.width, height: canvas.height }); const c = big.getContext('2d'); const things = props.split(/[,\n]+/).filter((t) => t.trim()).map(thingOf).filter(Boolean); const story = own ? told.map((s) => s.picture).join(' ') : `halimbawa ${style}`; const dark = own && darkStory(told, script);
+    for (const [n, i] of chosen.entries()) {
+      const scene = { ...all[i], draw: { ...all[i].draw, ...(place && { place }), ...(time && { time }), ...(weather && { weather }), ...(things.length && { show: things }), ...((place || time) && { fixed: true }) } }; const plan = planScene(scene, i, all.length + (own ? 0 : 1), story, who, style); const angle = angleOf(node.values.angle, i, all.length); plan.angle = angle; plan.engine = lit ? lookFor(choiceOf(node.values, dark), plan) : null;
+      if (own && i === 0 || angle !== 'mukha') plan.shots = new Proxy({}, { get: () => [{ kind: 'mid', n: n * 2, from: 0, to: 4 }], set: () => true });
+      await readyScene(plan); const f = Object.assign(make('canvas'), { width: fw, height: fh }); const x = f.getContext('2d'); drawToon(x, fw, fh, 1.75, 4, plan);
+      for (const one of [!['bloke', 'piksel', 'block'].includes(style) && bendOf(angle === 'mukha' && style === 'komiks' ? '' : angle), !lit && lightOver(light)]) if (one) one(x, fw, fh, 1.75);
+      c.save(); c.beginPath(); c.roundRect(n * (fw + 8), 0, fw, fh, 14); c.clip(); c.drawImage(f, n * (fw + 8), 0); c.restore(); if (canvas.isConnected) canvas.getContext('2d').drawImage(big, 0, 0); await new Promise((ok) => { setTimeout(ok, 60); });
+    }
+    if (samples.size > 12) samples.delete(samples.keys().next().value); samples.set(key, big); for (const seen of document.querySelectorAll('.sample')) if (seen.dataset.key === key) show(seen);
+  };
+  const wait = () => { const eye = new IntersectionObserver((seen) => { if (!seen.some((e) => e.isIntersecting)) return; eye.disconnect(); drawing = drawing.then(paint).catch((error) => { console.warn(error); canvas.hidden = true; }); }); eye.observe(canvas); }; wait();
   return canvas;
 }
 function render() {
@@ -1560,6 +1564,7 @@ async function drawScenes(node, signal) {
   setClear(node.values.clear === '1');
   try { return await makeScenes(node, signal); } finally { setLens(null); setClear(false); }
 }
+const DRAWN_AS = 'mga tauhan 2 '; // another one when the drawings have changed, so that films of the old look are made anew
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;
@@ -1568,7 +1573,7 @@ async function makeScenes(node, signal) {
   // The words too: a new script from the same settings needs new pictures.
   const { list, mix } = mediaOf(node);
   const { show } = node.values;
-  const sign = signOf(graph, node) + JSON.stringify(scenes) + (list.length ? `${mix} ${keyOf(list)}` : ''); // a sound is told apart by its take
+  const sign = DRAWN_AS + signOf(graph, node) + JSON.stringify(scenes) + (list.length ? `${mix} ${keyOf(list)}` : ''); // a sound is told apart by its take
   if (results[node.id]?.clips && results[node.id].sign === sign) return mark(node.id, 'done', 'Ginamit ulit ang naunang animation');
   const power = powerOf(node); const real3d = !show && ['bloke', 'piksel', 'block'].includes(node.values.style); const lit = !show && LIT.includes(node.values.style) && choiceOf(node.values, darkStory(scenes, script)); setEngine(lit || null); const angleAt = (i) => angleOf(node.values.angle, (piece?.from || 0) + i, piece?.all || scenes.length);
   // Over every finished frame: the angle (in a 3D world the camera itself stands there), the light, and the thrill.
@@ -1611,7 +1616,7 @@ async function makeScenes(node, signal) {
   if (made && show && !made.out.some(Boolean)) throw new Error(`${made.why || 'Walang nagawang AI larawan.'} Piliin muna ang "Tunay na tao (totoong video)" sa Animation.`); // drawings are not what was chosen
   if (made) made.out.forEach((video, i) => { if (video) mine[i] = video; });
   if (made && show) scenes.forEach((_, i) => { mine[i] ||= mine[i - 1] || mine.find(Boolean); }); // the picture before it, never a drawing among people
-  const story = scenes.map((s) => s.picture).join(' '); const afraid = darkStory(scenes, script);
+  const story = piece?.story || scenes.map((s) => s.picture).join(' '); const afraid = darkStory(scenes, script);
   const clips = [];
   for (const [i, scene] of scenes.entries()) {
     lens(i);
@@ -2569,7 +2574,7 @@ async function makeLong(script, list, work, signal) {
   try {
     for (let n = 0, from = 0; n < cuts.length; from += cuts[n], n++) {
       if (!await partOf(`${name}:${n}`)) {
-        piece = { n, of: cuts.length, from, all: all.length }; status(`Bahagi ${n + 1} ng ${cuts.length}`);
+        piece = { n, of: cuts.length, from, all: all.length, story: all.map((s) => s.picture).join(' ') }; status(`Bahagi ${n + 1} ng ${cuts.length}`);
         results[script.id] = { ...whole, scenes: all.slice(from, from + cuts[n]), whole };
         for (const x of films) delete results[x.id];
         await work(list);

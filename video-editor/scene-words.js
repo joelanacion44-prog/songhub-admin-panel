@@ -26,10 +26,21 @@ export function cleanLook(look, who = 'man') {
   if (!look || typeof look !== 'object') return null; const of = (key, usual) => (LOOKS[key].includes(look[key]) ? look[key] : usual); const [hair, clothes, colour] = USUAL[who] || USUAL.man; const old = who.startsWith('grand');
   return { skin: of('skin', 'tan'), hair: of('hair', hair), hair_colour: of('hair_colour', old ? 'grey' : 'black'), clothes: of('clothes', clothes), colour: of('colour', colour), wear: (Array.isArray(look.wear) ? look.wear : { grandfather: ['glasses'], farmer: ['straw_hat'], teacher: ['glasses'] }[who] || []).filter((x) => WORN.includes(x)).slice(0, 4) };
 }
+// A look for somebody whom the script does not describe: by who it is, and by the story, so that it is the same person in every scene and another one in the next video.
+const MORE = {
+  man: { hair: ['short', 'side', 'spiky', 'curly'], clothes: ['shirt', 'hoodie', 'polo', 'jacket', 'checkered'], wear: [[], [], ['cap'], ['beard'], ['moustache']] }, woman: { hair: ['bob', 'wavy', 'ponytail', 'bun'], clothes: ['shirt', 'jacket', 'dress', 'polo', 'hoodie'], wear: [['earrings'], [], ['earrings'], ['glasses']] },
+  boy: { hair: ['spiky', 'curly', 'short', 'side'], clothes: ['striped', 'hoodie', 'shirt'], wear: [[], [], ['cap'], ['headphones']] }, girl: { hair: ['bob', 'pigtails', 'ponytail'], clothes: ['dress', 'striped', 'shirt'], wear: [['bow'], [], ['bow']] },
+  grandfather: { hair: ['bald', 'short'], clothes: ['checkered', 'polo', 'barong'], wear: [['glasses'], ['glasses', 'moustache'], ['moustache']] }, grandmother: { hair: ['bun'], clothes: ['duster', 'dress'], wear: [[], ['glasses'], ['headscarf']] }, student: { hair: ['side', 'ponytail', 'short'] }, teacher: { hair: ['bun', 'bob'] }, worker: { hair: ['short'], wear: [['cap'], ['moustache']] },
+};
+const BRIGHT = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];
+export function lookFrom(who, seed) {
+  const some = MORE[who] || {}; const of = (list, by) => list?.[(seed >>> by) % list.length]; const fixed = ['student', 'cook', 'doctor'].includes(who);
+  return cleanLook({ skin: ['tan', 'brown', 'tan', 'fair', 'dark'][(seed >>> 2) % 5], hair: of(some.hair, 4), clothes: of(some.clothes, 7), ...(!fixed && { colour: of(BRIGHT, 10) }), ...(!who.startsWith('grand') && { hair_colour: of(some.hair, 4) === 'wavy' ? 'brown' : ['black', 'black', 'brown'][(seed >>> 13) % 3] }), ...(some.wear && { wear: of(some.wear, 15) }) }, who);
+}
 // Only what is in the lists; own: chosen by the owner, so nothing is changed to suit the story.
 export function cleanDraw(draw, own = false) {
   const show = (Array.isArray(draw?.show) ? draw.show : []).map((e) => String(e).trim()).filter((e) => e && e.length <= 16).slice(0, MOST_THINGS);
   const base = { show, ...Object.fromEntries(Object.entries(LISTS).map(([key, list]) => [key, Object.hasOwn(list, draw?.[key]) ? draw[key] : ''])), ...(own && { own }) };
   if (!own) return base; const look = cleanLook(draw?.look, base.who || 'man'); const mate = Object.hasOwn(PEOPLE, draw?.mate?.who) ? { who: draw.mate.who, look: cleanLook(draw.mate.look, draw.mate.who) } : null; const of = (list, v) => (list.includes(v) ? v : '');
-  return { ...base, ...(look && { look }), ...(mate && { mate }), ...(of(AIR_NAMES, draw?.air) && { air: draw.air }), ...(of(FRONT_NAMES, draw?.front) && { front: draw.front }), ...(of(HEARD, draw?.hear) && { hear: draw.hear }), ...(draw?.quiet === true && { quiet: true }), ...(of(FEELINGS, draw?.feeling) && { feeling: draw.feeling }) };
+  return { ...base, ...(look && { look }), ...(mate && { mate }), ...(of(AIR_NAMES, draw?.air) && { air: draw.air }), ...(of(FRONT_NAMES, draw?.front) && { front: draw.front }), ...(of(HEARD, draw?.hear) && { hear: draw.hear }), ...(draw?.quiet === true && { quiet: true }), ...(draw?.simple === true && { simple: true }), ...(of(FEELINGS, draw?.feeling) && { feeling: draw.feeling }) };
 }

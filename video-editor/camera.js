@@ -37,9 +37,9 @@ export function bendOf(angle, { i = 0, seconds = 5 } = {}) {
     // Lines that run together: upwards when the camera looks up, downwards when it looks down, to a side when it stands there.
     const rows = (top, bottom) => { const s = h / STRIPS; for (let r = 0; r < STRIPS; r++) { const z = top + (bottom - top) * ((r + 0.5) / STRIPS); const wide = w / z; ctx.drawImage(copy, (w - wide) / 2, r * s, wide, s + 1, 0, r * s, w, s + 1); } };
     const columns = (left, right) => { const s = w / STRIPS; for (let r = 0; r < STRIPS; r++) { const z = left + (right - left) * ((r + 0.5) / STRIPS); const tall = h / z; ctx.drawImage(copy, r * s, (h - tall) / 2, s + 1, tall, r * s, 0, s + 1, h); } };
-    if (angle === 'mababa') rows(1, 1.36 + 0.1 * k); else if (angle === 'mataas') rows(1.36 + 0.1 * k, 1); else if (angle === 'tagilid') columns(side > 0 ? 1.4 : 1, side > 0 ? 1 : 1.4);
+    if (angle === 'mababa') rows(1, 1.22 + 0.08 * k); else if (angle === 'mataas') rows(1.22 + 0.08 * k, 1); else if (angle === 'tagilid') columns(side > 0 ? 1.25 : 1, side > 0 ? 1 : 1.25);
     else if (angle === 'ikot') { const a = sin((p - 0.5) * PI) * side; columns(1 + 0.36 * max(0, a), 1 + 0.36 * max(0, -a)); }
-    else if (angle === 'tabingi') whole(1.36, 0, 0, side * (0.12 + 0.05 * k)); else if (angle === 'mukha') whole(1.3 + 0.28 * k, 0, 0.1 + 0.05 * k); else if (angle === 'drone') whole(1.55 - 0.5 * k, 0, 0, side * 0.09 * (1 - k)); else if (angle === 'likod') whole(1.22 + 0.06 * k, side * 0.07, 0);
+    else if (angle === 'tabingi') whole(1.23, 0, 0, side * (0.08 + 0.045 * k)); else if (angle === 'mukha') whole(1.3 + 0.28 * k, 0, 0.1 + 0.05 * k); else if (angle === 'drone') whole(1.55 - 0.5 * k, 0, 0, side * 0.09 * (1 - k)); else if (angle === 'likod') whole(1.22 + 0.06 * k, side * 0.07, 0);
     else if (angle === 'kamay') whole(1.1, (sin(t * 5.3) + sin(t * 8.9 + 1)) * 0.006, (cos(t * 4.7) + sin(t * 9.7)) * 0.005, sin(t * 3.9) * 0.011);
     ctx.restore();
   };

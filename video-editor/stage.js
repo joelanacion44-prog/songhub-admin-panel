@@ -34,7 +34,7 @@ export function planStage({ say = '', picture = '', draw = null, set = {} }, i, 
   const text = `${picture} ${say}`.toLowerCase();
   const d = draw || {};
   const wet = /\b(rain\w*|umuulan|ulan)\b/.test(text) || d.show?.some((e) => /🌧|☔|⛈/u.test(e));
-  const at = set.place ? OLD[set.place] || has(Object.keys(PLACES), set.place) || 'plain' : has(Object.keys(PLACES), d.place) || first(WHERE, text) || ['plain', 'village', 'home', 'city'][(seed + i) % 4];
+  const at = set.place ? OLD[set.place] || has(Object.keys(PLACES), set.place) || 'plain' : has(Object.keys(PLACES), d.place) || first(WHERE, text) || ['street', 'village', 'home', 'city'][(seed + i) % 4];
   const time = set.place === 'night' || (at === 'haunted' && !d.fixed) ? 'night' : has(['day', 'sunset', 'night'], d.time) || (/\b(night|moonlit|gabi|hatinggabi)\b/.test(text) ? 'night' : /\b(sunset|dusk|dapithapon)\b/.test(text) ? 'sunset' : 'day');
   const weather = d.weather && d.weather !== 'clear' ? d.weather : /\b(rainbow|bahaghari)\b/.test(text) ? 'rainbow' : /\b(storm|bagyo|kidlat)\b/.test(text) ? 'storm' : wet ? 'rain' : 'clear';
   const chosen = { lalaki: 'man', babae: 'woman', bata: 'boy' }[who] || has(Object.keys(PEOPLE), who);
@@ -50,7 +50,7 @@ export function planStage({ say = '', picture = '', draw = null, set = {} }, i, 
   return { at: NEAR[at] || at, spot: at, time, weather, act, n: i, seed, ...(d.look && { view: (seed + i * 3) % 7 }), text: `${picture} ${say}`, show: d.show || [], kept: Boolean(d.own), person: looked(dress(one, seed, female), d.look), ...(d.air && { air: d.air }), ...(d.front && { front: d.front }), ...(d.hear && { hear: d.hear }), ...(d.quiet && { quiet: true }), ...(d.feeling && { feeling: d.feeling }), other: d.mate ? looked(dress(d.mate.who, seed + 13, !female), d.mate.look) : dress({ man: 'woman', woman: 'man', boy: 'grandmother', girl: 'grandmother', grandmother: 'girl', grandfather: 'boy' }[one] || 'woman', seed + 13, !female), colors: ROOMS[(seed + (INSIDE.has(at) ? 0 : i)) % ROOMS.length] };
 }
 // The look of a character for the flat people; the ink cartoon reads the look itself.
-function looked(p, look) {
+export function looked(p, look) {
   if (!look) return p; const [skin, shade] = SKINS[look.skin]; const wears = (x) => look.wear.includes(x); const hair = { wavy: 'long', bob: 'long', long: 'long', ponytail: 'tails', pigtails: 'tails', bun: 'bun', bald: 'bald' }[look.hair] || 'short';
   return { ...p, look, skin, shade, hair, ink: HAIRS[look.hair_colour][0], top: CLOTH[look.colour], grey: false, glasses: wears('glasses'), cap: wears('cap'), hat: wears('straw_hat') ? 'straw' : ['cook', 'hard'].includes(p.hat) ? p.hat : '', check: look.clothes === 'checkered', skirt: ['dress', 'duster'].includes(look.clothes), coat: look.clothes === 'coat', straps: false };
 }

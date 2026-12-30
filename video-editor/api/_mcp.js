@@ -205,7 +205,7 @@ function drawnBy(a) {
     return {
       say, picture: a.pictures === 'ai_photo' && picture ? picture : `${a.title}. ${say}`.slice(0, 800), motion: 'slow push in', ...(film && { find: film }), ...(other && { view2: other }), ...(people.length && { cast: people }), set: simple ? { place, layout: pose, things: [...new Set([...things, ...known])].slice(0, 3) } : { place: '', layout: '', things: [] },
       ...(sounds.length && { cues: sounds.map(({ sound, on, loud = 'normal' }) => ({ sound, on, loud })) }),
-      draw: { ...cleanDraw({ look: look || undefined, mate, feeling, air, front, hear: ambience, quiet: heard || Boolean(end), place: place === 'night' ? 'city' : place, time: time || (place === 'night' ? 'night' : ''), weather, who: person, act: act === 'view' ? '' : act, show: [...show, ...things.map((n) => ICONS[n])] }, true), ...(act === 'view' && { who: 'nobody' }) },
+      draw: { ...cleanDraw({ look: look || undefined, simple: a.faces === 'simple', mate, feeling, air, front, hear: ambience, quiet: heard || Boolean(end), place: place === 'night' ? 'city' : place, time: time || (place === 'night' ? 'night' : ''), weather, who: person, act: act === 'view' ? '' : act, show: [...show, ...things.map((n) => ICONS[n])] }, true), ...(act === 'view' && { who: 'nobody' }) },
     };
   });
 }
@@ -259,7 +259,7 @@ export function planOf(name, a) {
   if (name === 'make_animated_video') {
     const script = add('script', add('idea', 0, { topic: a.title }));
     const spoken = { own: 'ako', english_woman: 'hannah', english_man: 'troy' }[a.voice];
-    let at = add('toon', spoken ? add('voice', script, { who: spoken }) : script, { shape: a.shape || '9:16', style: a.style || '', who: a.character || '' });
+    let at = add('toon', spoken ? add('voice', script, { who: spoken }) : script, { shape: a.shape || '9:16', style: a.style || 'komiks', who: a.character || '' });
     at = add('effects', at, { look: a.look || '' });
     if (track !== 'none') at = add('music', at, { track });
     ends(at, true);
