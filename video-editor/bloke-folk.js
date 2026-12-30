@@ -38,7 +38,7 @@ function faceSheet(feel, old) {
       if (!o) { if (feel === 'happy') path(-w, y - 8, 0, y + 20, w, y - 8); else if (feel === 'sad') path(-w, y + 12, 0, y - 10, w, y + 12); else path(-w * 0.7, y, w * 0.7, y); } else {
         c.fillStyle = '#7c1f3a'; c.beginPath();
         if (feel === 'happy') { c.moveTo(-w, y - 10); c.lineTo(w, y - 10); c.quadraticCurveTo(w * 0.8, y + o * 1.5, 0, y + o * 1.5); c.quadraticCurveTo(-w * 0.8, y + o * 1.5, -w, y - 10); } else c.ellipse(0, y + o * 0.3, w * 0.82, o, 0, 0, 7);
-        c.closePath(); c.fill(); c.save(); c.clip(); c.fillStyle = '#fff'; c.fillRect(-w, y - 40, w * 2, feel === 'happy' ? 38 : 30 - o * 0.4); c.fillStyle = '#ee6b82'; c.beginPath(); c.ellipse(0, y + o * 1.25, w * 0.6, o * 0.55, 0, 0, 7); c.fill(); c.restore(); c.stroke();
+        c.closePath(); c.fill(); c.stroke(); c.save(); c.clip(); c.fillStyle = '#fff'; c.fillRect(-w, y - 40, w * 2, feel === 'happy' ? 38 : 30 - o * 0.4); c.fillStyle = '#ee6b82'; c.beginPath(); c.ellipse(0, y + o * 1.25, w * 0.6, o * 0.55, 0, 0, 7); c.fill(); c.restore();
       }
       if (feel === 'sad') { c.fillStyle = '#6cc4ff'; c.lineWidth = 5; c.beginPath(); c.ellipse(58, 26 + col * 9, 8, 12, 0, 0, 7); c.fill(); c.stroke(); }
       c.restore();

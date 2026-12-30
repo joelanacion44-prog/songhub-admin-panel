@@ -69,7 +69,7 @@ export function shotsOf({ say = '', n = 0, items = [], act = 'talk' }, seconds) 
 const backs = new Map();
 function backdrop(plan, w, h) {
   const deep = plan.back3d ? (w > h ? plan.back3dWide : plan.back3d) : null;
-  const key = [plan.spot || plan.at, plan.view || 0, Boolean(deep), plan.time, plan.weather, w, h, plan.crop].join('|');
+  const key = [plan.spot || plan.at, plan.view || 0, plan.engine?.key, Boolean(deep), plan.time, plan.weather, w, h, plan.crop].join('|');
   if (backs.has(key)) return backs.get(key);
   if (backs.size > 3) backs.delete(backs.keys().next().value);
   const [bw, bh] = [Math.round(w * 1.2), Math.round(h * 1.2)];
@@ -115,7 +115,7 @@ function kept(key, w, h, paint) {
 }
 function behind(plan, w, h, kind, side) {
   const [cw, ch] = [w * (1 + EDGE * 2), h * (1 + EDGE * 2)];
-  return kept(['place', plan.spot || plan.at, plan.view || 0, Boolean(plan.back3d), plan.time, plan.weather, plan.crop, plan.colors?.[0], w, h, kind, side].join('|'), cw, ch, (ctx) => {
+  return kept(['place', plan.spot || plan.at, plan.view || 0, plan.engine?.key, Boolean(plan.back3d), plan.time, plan.weather, plan.crop, plan.colors?.[0], w, h, kind, side].join('|'), cw, ch, (ctx) => {
     const zoom = { wide: 1.02, mid: 1.45, face: 2.1, insert: 1.9 }[kind];
     const [bx, by] = { wide: [0.5, 0.5], mid: [0.5 + side * 0.12, 0.6], face: [0.5 - side * 0.16, 0.44], insert: [0.5 + side * 0.18, 0.74] }[kind];
     const [bw, bh] = [cw * zoom, ch * zoom];
@@ -273,8 +273,20 @@ function note(ctx, amount, t, age) { // a paper with a red ring around the numbe
 
 // A place that only the 3D world has is taken from there, so that the cartoon plays where the story plays.
 export async function readyKomiks(plan) {
-  if (plan.spot && (plan.spot !== plan.at || (plan.person?.look && !['plain', 'sky', 'space'].includes(plan.spot))) && plan.back3d === undefined) { const { spotPicture } = await import('./bloke.js'); plan.back3d = null; try { plan.back3d = await spotPicture(plan, 864, 1536); plan.back3dWide = await spotPicture(plan, 1536, 864); } catch (error) { console.warn('No place in 3D', error); } }
+  if (plan.spot && (plan.spot !== plan.at || ((plan.person?.look || plan.engine) && !['plain', 'sky', 'space'].includes(plan.spot))) && plan.back3d === undefined) { const { spotPicture } = await import('./bloke.js'); plan.back3d = null; try { plan.back3d = await spotPicture(plan, 864, 1536); plan.back3dWide = await spotPicture(plan, 1536, 864); } catch (error) { console.warn('No place in 3D', error); } }
   await bring([keyOf('📱'), keyOf('💵')].filter(Boolean)); return plan;
+}
+// A person under the light of the style engine: the shadow side takes the colour of the air, and light from behind runs along the edge. Only the person, never the place.
+let sheet = null; let mask = null;
+const page = (c, w, h) => { const one = c || document.createElement('canvas').getContext('2d'); if (one.canvas.width !== w || one.canvas.height !== h) Object.assign(one.canvas, { width: w, height: h }); else { one.setTransform(1, 0, 0, 1, 0, 0); one.clearRect(0, 0, w, h); } return one; };
+function litBy(ctx, w, h, { body, rim, sun }, unit, draw) {
+  sheet = page(sheet, w, h); sheet.setTransform(ctx.getTransform()); sheet.save(); draw(sheet); sheet.restore(); sheet.setTransform(1, 0, 0, 1, 0, 0);
+  const from = sun[2][0] > 0 ? 1 : -1; const g = sheet.createLinearGradient(from > 0 ? w : 0, 0, from > 0 ? 0 : w, h * 0.7); g.addColorStop(0.15, body[0]); g.addColorStop(1, body[1]);
+  const shape_ = (fill) => { mask = page(mask, w, h); mask.globalCompositeOperation = 'source-over'; mask.drawImage(sheet.canvas, 0, 0); if (fill) { mask.globalCompositeOperation = 'source-in'; mask.fillStyle = fill; mask.fillRect(0, 0, w, h); } };
+  shape_(''); mask.globalCompositeOperation = 'destination-out'; mask.drawImage(sheet.canvas, from * 5 * unit, 3 * unit); mask.globalCompositeOperation = 'source-in'; mask.fillStyle = rim[0]; mask.fillRect(0, 0, w, h);
+  sheet.globalAlpha = min(1, 0.3 + rim[1] * 0.2); sheet.drawImage(mask.canvas, 0, 0);
+  shape_(g); sheet.globalCompositeOperation = 'multiply'; sheet.globalAlpha = body[2]; sheet.drawImage(mask.canvas, 0, 0); sheet.globalAlpha = 1; sheet.globalCompositeOperation = 'source-over'; mask.globalCompositeOperation = 'source-over'; // its own shape, so nothing beside it is touched
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(sheet.canvas, 0, 0); ctx.restore();
 }
 export function drawKomiks(ctx, w, h, t, part, plan) {
   const seconds = part > 0.001 ? t / part : 5;
@@ -302,25 +314,26 @@ export function drawKomiks(ctx, w, h, t, part, plan) {
   const alone = plan.act !== 'together';
   const item = plan.items?.find((k) => pictureOf(k)) || '';
   const act = plan.act === 'view' ? 'point' : plan.act;
+  const lit = (draw) => (plan.engine ? litBy(ctx, w, h, plan.engine, u, draw) : draw(ctx));
   if (kind === 'wide') {
     const floor = h * (upright ? 0.74 : 0.86);
     const s = u * (upright ? 1.12 : 1);
     if (item) inked(ctx, item, w * (side > 0 ? 0.76 : 0.24), floor - 120 * s, 260 * s);
     for (const [i, k] of (plan.items || []).filter((x) => x !== item && pictureOf(x)).slice(0, 2).entries()) inked(ctx, k, w * (side > 0 ? [0.9, 0.58][i] : [0.1, 0.42][i]), floor + [30, 64][i] * s, 150 * s, [0.1, -0.08][i]);
-    if (!alone) person(ctx, plan.other, { x: w * (side > 0 ? 0.7 : 0.3), y: floor + 6 * s, s, flip: side > 0, act: 'talk', feel, talks: Math.floor(t * 0.8) % 2 === 1, seed: seed + 1 }, t + 1);
-    person(ctx, p, { x: w * (side > 0 ? 0.33 : 0.67), y: floor, s, flip: side < 0, act, feel, seed }, t);
+    if (!alone) lit((c) => person(c, plan.other, { x: w * (side > 0 ? 0.7 : 0.3), y: floor + 6 * s, s, flip: side > 0, act: 'talk', feel, talks: Math.floor(t * 0.8) % 2 === 1, seed: seed + 1 }, t + 1));
+    lit((c) => person(c, p, { x: w * (side > 0 ? 0.33 : 0.67), y: floor, s, flip: side < 0, act, feel, seed }, t));
   } else if (kind === 'mid') {
     const s = u * 1.62;
-    person(ctx, p, { x: w * (0.5 - side * 0.05), y: h * (upright ? 0.93 : 1.3), s, flip: side < 0, act: act === 'walk' ? 'talk' : act, feel, seed, hold: act === 'hold' ? item : '' }, t);
+    lit((c) => person(c, p, { x: w * (0.5 - side * 0.05), y: h * (upright ? 0.93 : 1.3), s, flip: side < 0, act: act === 'walk' ? 'talk' : act, feel, seed, hold: act === 'hold' ? item : '' }, t));
     // Something dark and near at the edge gives depth.
     const near = kept(['near', w, h].join('|'), w * 0.6, h * 0.5, (c) => { c.filter = `blur(${7 * u}px)`; c.fillStyle = 'rgba(17,16,34,.82)'; c.beginPath(); c.ellipse(w * 0.3, h * 0.25, w * 0.2, h * 0.2, 0.3, 0, 7); c.fill(); });
-    ctx.drawImage(near, (side > 0 ? w * 1.03 : -w * 0.03) - w * 0.3, h * 0.75);
+    if (!plan.engine) ctx.drawImage(near, (side > 0 ? w * 1.03 : -w * 0.03) - w * 0.3, h * 0.75);
   } else if (kind === 'face') {
     ctx.save();
     ctx.translate(w * (0.5 - side * 0.02), h * (upright ? 0.4 : 0.48) + sin(t * 2.4) * 3 * u);
     const s = u * (feel === 'shock' ? 3.25 : 2.75);
     ctx.scale(side < 0 ? -s : s, s);
-    if (p.look) cast().bust(ctx, p, feel, t); else {
+    if (p.look) lit((c) => cast().bust(c, p, feel, t)); else {
     shape(ctx, () => { ctx.moveTo(-54, 84); ctx.quadraticCurveTo(0, 66, 54, 84); ctx.quadraticCurveTo(78, 170, 74, 330); ctx.lineTo(-74, 330); ctx.quadraticCurveTo(-78, 170, -54, 84); }, p.top === '#ffffff' ? '#e9e6ee' : p.top || '#1f9f7a', 9);
     ctx.fillStyle = 'rgba(14,18,60,.28)'; ctx.beginPath(); ctx.moveTo(-50, 90); ctx.lineTo(-22, 84); ctx.quadraticCurveTo(-40, 180, -30, 330); ctx.lineTo(-70, 330); ctx.quadraticCurveTo(-74, 170, -50, 90); ctx.fill();
     for (const k of [-1, 1]) line(ctx, [[k * 58, 108], [k * 112, 180], [k * 96, 330]], 15);
@@ -347,7 +360,7 @@ export function drawKomiks(ctx, w, h, t, part, plan) {
     ctx.restore();
   }
   ctx.restore();
-  ctx.drawImage(lightOf(w, h, side, plan.time === 'night'), 0, 0);
+  if (!plan.engine) ctx.drawImage(lightOf(w, h, side, plan.time === 'night'), 0, 0);
 }
 
 // The head and shoulders of the person of this cartoon on an empty sheet, for a thumbnail. Returns { canvas, head: [x, y], wide }.

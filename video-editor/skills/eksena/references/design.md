@@ -21,6 +21,14 @@ When the user names a look ("gusto ko madilim", "parang sine", "makulay"), that 
 - **Light once.** `light` and `colour` both change the picture. Together they burn out a bright scene, so give both only when the scene is dark. `bloom` makes the export very slow on a phone or an old computer: leave it out unless the user asks for it.
 - **Three different sentences.** Title, opening words and thumbnail words each say something else about the same moment. Repeating one of them wastes it.
 
+## The style engine
+
+`engine` lights the world itself: sky, sun, haze, shadows and the light on the edge of a person. Nothing is laid over the picture, so scenes stay clean and sharp. It works for `komiks`, `bloke`, `piksel` and `block` (a smooth 3D film with a lens).
+
+- **Leave it out** in most videos. It then follows the story, the hour and the weather scene by scene, so the light changes with the plot.
+- **Name one** (`araw`, `umaga`, `sine`, `ginto`, `dapithapon`, `gabi`, `dilim`, `multo`, `pula`, `neon`, `ulan`) only when the whole video plays in one light.
+- **Keep the picture clean.** No old film, paper, grain, scan lines, dirt or faded colours: do not use `kodak`, `vignette` or `mono` unless the user asks for them. A look that comes from a filter is what cheap videos have in common.
+
 ## Recipes
 
 `style` and `music` stand beside `design` in the call, not inside it.
@@ -64,7 +72,7 @@ When the user names a look ("gusto ko madilim", "parang sine", "makulay"), that 
 ### 7. Alamat at kasaysayan (wonder)
 
 ```json
-{ "style": "bloke", "music": "epic", "design": { "light": "sine", "first_second": "silip", "captions": "retro", "caption_colour": "Ginto", "caption_words": "3", "frame": "vignette", "sounds": "kuwento", "sound_amount": "some", "jolts": 0, "thumbnail": "scene" } }
+{ "style": "bloke", "music": "epic", "design": { "light": "sine", "first_second": "silip", "captions": "retro", "caption_colour": "Ginto", "caption_words": "3", "sounds": "kuwento", "sound_amount": "some", "jolts": 0, "thumbnail": "scene" } }
 ```
 
 ### 8. Hinaharap at teknolohiya (excitement)

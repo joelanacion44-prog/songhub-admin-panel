@@ -6,6 +6,7 @@ import { folk } from './folk.js';
 import { drawPlace, planStage, prepare } from './stage.js';
 import { arrow, badge, canvasOf, figure, finish, frame, LOOKS, photo, ring, shadowOne, stage, title } from './cover-pro.js';
 import { FONTS, loadFont } from './styles.js';
+import { lookFor } from './style-engine.js';
 
 const { abs, min } = Math;
 export const COVER_SIZES = { '9:16': [1080, 1920], '16:9': [1920, 1080], '1:1': [1080, 1080], '4:5': [1080, 1350] };
@@ -110,10 +111,10 @@ export async function makeCover({ topic = '', said = '', wish = '', how = 'desig
   }
   // The thumbnail plays where the video plays, with the things of the owner before those of the AI.
   idea.draw = { ...idea.draw, ...(setting.place && { place: setting.place, fixed: true }), ...(setting.time && { time: setting.time }), ...(setting.weather && { weather: setting.weather }), ...(setting.who && { who: setting.who }), ...(setting.show?.length && { show: [...new Set([...setting.show, ...(idea.draw?.show || [])])].slice(0, 3) }) };
-  const cast = scenes.some((s) => s.picture) ? scenes.map((s) => s.picture).join(' ') : scenes.map((s) => s.say).join(' '); let picture = shot; let face = null; const own3d = ['piksel', 'bloke', 'komiks'].includes(setting.style); let things = setting.chosen && !['piksel', 'bloke', 'komiks'].includes(setting.style) && shot ? setting.show : [];
-  if ((setting.chosen || setting.place) && ['piksel', 'bloke', 'komiks'].includes(setting.style)) try { // a picture of its own in the style of the video, so that the place, the person and the things are all to be seen
+  const cast = scenes.some((s) => s.picture) ? scenes.map((s) => s.picture).join(' ') : scenes.map((s) => s.say).join(' '); let picture = shot; let face = null; const own3d = ['piksel', 'bloke', 'block', 'komiks'].includes(setting.style); let things = setting.chosen && !['piksel', 'bloke', 'block', 'komiks'].includes(setting.style) && shot ? setting.show : [];
+  if ((setting.chosen || setting.place) && ['piksel', 'bloke', 'block', 'komiks'].includes(setting.style)) try { // a picture of its own in the style of the video, so that the place, the person and the things are all to be seen
     const { drawToon, planScene, readyScene } = await import('./toon.js'); const [w, h] = { '16:9': [1280, 720], '1:1': [960, 960], '4:5': [864, 1080] }[shape] || [720, 1280];
-    const plan = planScene({ say: '', picture: '', draw: { ...idea.draw, act: 'surprised', weather: idea.draw.weather || 'clear' } }, 1, 9, cast || topic, setting.actor || '', setting.style); await readyScene(plan); plan.shots = { 100: [{ kind: 'mid', n: 0, from: 0, to: 5 }] };
+    const plan = planScene({ say: '', picture: '', draw: { ...idea.draw, act: 'surprised', weather: idea.draw.weather || 'clear' } }, 1, 9, cast || topic, setting.actor || '', setting.style); if (setting.engine) plan.engine = lookFor(setting.engine, plan); await readyScene(plan); plan.shots = { 100: [{ kind: 'mid', n: 0, from: 0, to: 5 }] };
     const c = canvasOf(w, h); for (const t of [0, 0.6, 1.2, 1.8]) drawToon(c.getContext('2d'), w, h, t, 5, plan);
     picture = await new Promise((ok) => { c.toBlob(ok, 'image/jpeg', 0.94); });
     if (setting.style === 'komiks') things = idea.draw.show || []; // that style shows them in shots of their own

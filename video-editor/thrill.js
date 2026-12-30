@@ -1,4 +1,4 @@
-// The thrill in a scene: a camera that hits, pushes and shakes, light, sparks and a dark edge that beats, laid over any scene while it is made. Drawings, AI pictures and films all go through it.
+// The thrill in a scene: a camera that hits, pushes and shakes, and a red edge that beats at the peak, over any scene while it is made. Drawings, AI pictures and films all go through it.
 const { sin, cos, PI, min, max, abs, floor } = Math;
 const TAU = PI * 2;
 const rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); };
@@ -11,7 +11,6 @@ export const roleOf = (i, n) => (i === 0 ? 'hook' : i === n - 1 && n > 2 ? 'end'
 export function lensOf({ i, n, seconds, power = 1 }) {
   const role = roleOf(i, n); const hot = role === 'peak' || role === 'hook'; const copy = document.createElement('canvas'); const c = copy.getContext('2d');
   const step = role === 'peak' ? 1.1 : role === 'hook' ? 1.35 : 2; const side = i % 2 ? 1 : -1;
-  const sparks = Array.from({ length: hot ? 34 : 18 }, (_, k) => ({ x: rnd(k + i * 7), y: rnd(k * 3 + i), s: 0.5 + rnd(k * 5) * 1.6, v: 0.05 + rnd(k * 9) * 0.13, w: rnd(k * 11) * TAU }));
   return (ctx, w, h, t) => {
     if (copy.width !== w || copy.height !== h) { copy.width = w; copy.height = h; }
     c.drawImage(ctx.canvas, 0, 0);
@@ -24,20 +23,11 @@ export function lensOf({ i, n, seconds, power = 1 }) {
     ctx.save(); ctx.fillStyle = '#05070f'; ctx.fillRect(0, 0, w, h); ctx.translate(w / 2 + x, h / 2 + y); ctx.rotate(turn); const z = zoom + abs(turn) * 1.2; ctx.scale(z, z); ctx.drawImage(copy, -w / 2, -h / 2);
     if (hit > 0.25 && hot) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (hit - 0.25) * 0.3 * power; const d = w * 0.02 * hit; ctx.drawImage(copy, -w / 2 - d, -h / 2); ctx.drawImage(copy, -w / 2 + d, -h / 2); }
     ctx.restore(); ctx.save();
-    // Deeper colours: warm where the light is, blue in the shadows.
-    ctx.globalCompositeOperation = 'soft-light'; let g = ctx.createLinearGradient(0, 0, w * 0.4, h); g.addColorStop(0, 'rgba(255,176,82,.55)'); g.addColorStop(0.5, 'rgba(128,128,128,0)'); g.addColorStop(1, 'rgba(10,40,120,.75)'); ctx.globalAlpha = 0.75 * power; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    // A band of light that crosses once.
-    const at = ((t + i * 0.7) % 4.5) / 4.5; ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.2 * power; ctx.translate(w * (at * 2.4 - 0.7), 0); ctx.rotate(0.35); g = ctx.createLinearGradient(0, 0, w * 0.3, 0); g.addColorStop(0, 'rgba(255,190,110,0)'); g.addColorStop(0.5, 'rgba(255,190,110,1)'); g.addColorStop(1, 'rgba(255,190,110,0)'); ctx.fillStyle = g; ctx.fillRect(0, -h * 0.5, w * 0.3, h * 2.2); ctx.restore();
-    // Sparks in front of the lens.
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (const p of sparks) { const up = (((p.y - t * p.v) % 1) + 1) % 1; const px = (p.x + sin(t * 1.1 + p.w) * 0.03) * w; const r = p.s * w * 0.0042; ctx.globalAlpha = sin(up * PI) * (0.45 + 0.4 * sin(t * 6 + p.w)) * power; if (ctx.globalAlpha <= 0) continue; ctx.fillStyle = role === 'peak' ? '#ff7a3d' : '#ffd38a'; ctx.beginPath(); ctx.arc(px, up * h, r, 0, TAU); ctx.fill(); ctx.globalAlpha *= 0.25; ctx.beginPath(); ctx.arc(px, up * h, r * 3.2, 0, TAU); ctx.fill(); }
     // Lines that rush to the middle with a hit.
     if (hit > 0.12 && (hot || beat === 0)) { ctx.globalCompositeOperation = 'source-over'; ctx.translate(w / 2, h * 0.46); ctx.fillStyle = '#fff'; const far = Math.hypot(w, h) / 2; for (let k = 0; k < 46; k++) { const a = (k / 46) * TAU + rnd(k + beat * 13) * 0.12; const from = far * (0.62 + rnd(k * 7 + beat) * 0.3); ctx.globalAlpha = min(0.75, hit * 0.8) * power; const wide = far * 0.011 * (0.4 + rnd(k * 3)); ctx.beginPath(); ctx.moveTo(cos(a) * from, sin(a) * from); ctx.lineTo(cos(a) * far * 1.1 - sin(a) * wide, sin(a) * far * 1.1 + cos(a) * wide); ctx.lineTo(cos(a) * far * 1.1 + sin(a) * wide, sin(a) * far * 1.1 - cos(a) * wide); ctx.fill(); } }
     ctx.restore(); ctx.save();
-    // The dark edge; at the peak it beats like a heart, in red.
-    const pulse = role === 'peak' ? 0.5 + 0.5 * max(0, sin(t * 7.2)) ** 6 : 0; g = ctx.createRadialGradient(w / 2, h * 0.47, min(w, h) * 0.42, w / 2, h * 0.47, Math.hypot(w, h) * 0.56); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, role === 'peak' ? `rgba(${90 + 90 * pulse},0,8,${0.62 + 0.2 * pulse})` : 'rgba(2,5,18,.5)'); ctx.globalAlpha = power; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    // One short flash as the scene begins, not a flicker.
-    if (t < 0.12 && i) { ctx.globalAlpha = (1 - t / 0.12) * 0.45 * power; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }
+    // At the peak the edge beats like a heart, in red. Elsewhere nothing lies over the picture: no sparks, no tint, no dark corners.
+    if (role === 'peak') { const pulse = max(0, sin(t * 7.2)) ** 6; const g = ctx.createRadialGradient(w / 2, h * 0.47, min(w, h) * 0.62, w / 2, h * 0.47, Math.hypot(w, h) * 0.58); g.addColorStop(0, 'rgba(190,0,16,0)'); g.addColorStop(1, `rgba(190,0,16,${0.12 + 0.4 * pulse})`); ctx.globalAlpha = power; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); }
     ctx.restore();
   };
 }

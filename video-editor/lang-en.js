@@ -7929,4 +7929,17 @@ Kulog|Thunder
 Kampana|Church bell
 Kiskisan ng gulong|Tyre screech
 Kubyertos|Cutlery
-Si Claude ang gagawa ng mga tauhan, lugar at sound effects, at pipili ng ilaw, kulay, captions, unang segundo at thumbnail ayon sa kuwento. Full HD ang guhit. Tinatanggihan nito ang repost, gasgas na linya at paulit-ulit na eksena, at bago ang tugtog ng bawat video. Puwede mo ring sabihin: “Katatakutan ang design” o “Parang sine, tunay na tao.”|Claude makes the characters, places and sound effects, and chooses the light, colours, captions, first second and thumbnail to fit the story. Scenes are drawn in Full HD. It refuses reposts, worn-out lines and repeated scenes, and every video gets new music. You can also say: “Use the horror design” or “Like a film, real people.”`);
+Si Claude ang gagawa ng mga tauhan, lugar at sound effects, at pipili ng ilaw, kulay, captions, unang segundo at thumbnail ayon sa kuwento. Full HD ang guhit. Tinatanggihan nito ang repost, gasgas na linya at paulit-ulit na eksena, at bago ang tugtog ng bawat video. Puwede mo ring sabihin: “Katatakutan ang design” o “Parang sine, tunay na tao.”|Claude makes the characters, places and sound effects, and chooses the light, colours, captions, first second and thumbnail to fit the story. Scenes are drawn in Full HD. It refuses reposts, worn-out lines and repeated scenes, and every video gets new music. You can also say: “Use the horror design” or “Like a film, real people.”
+Style engine|Style engine
+Patay (dating itsura)|Off (the look from before)
+Maaraw: maliwanag at malinis|Sunny: bright and clean
+Umaga: sariwa, mababa ang araw|Morning: fresh, low sun
+Sine: mainit na ilaw, asul-berdeng anino|Cinema: warm light, teal shadows
+Ginintuang hapon: araw na papalubog, mahaba ang anino|Golden hour: setting sun, long shadows
+Dapithapon: rosas at lila ang langit|Dusk: pink and purple sky
+Gabing may buwan: asul pero malinaw|Moonlit night: blue but clear
+Katatakutan: madilim ang paligid, kita ang mukha|Horror: dark surroundings, visible face
+Malamig na multo: maputlang hamog|Cold ghost: pale mist
+Pulang panganib: pula ang langit at gilid|Red danger: red sky and edges
+Neon: gabi, rosas at asul na ilaw|Neon: night, pink and blue light
+Maulan: malambot na ulap, malamig|Rainy: soft clouds, cool`);

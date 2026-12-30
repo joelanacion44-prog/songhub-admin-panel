@@ -68,6 +68,7 @@ const design = {
   ...object({
     detail: choice(['full_hd', 'fast'], 'full_hd: sharp scenes in 1080p (default; a slow device goes back by itself). fast: 720p.'),
     light: choice(options('toon', 'light'), 'Light of the scenes. sine: teal and orange; dilim: dark, tense; pula: red danger; ginto: golden afternoon; neon: neon at night; multo: cold and ghostly.'),
+    engine: choice(options('toon', 'engine'), 'Style engine: how the drawn world itself is lit, for komiks, bloke, piksel and block. auto (default): by the story, the hour and the weather, a little different in every video. araw: clear day; umaga: fresh morning; sine: warm light, teal shadows; ginto: golden hour; dapithapon: pink and purple dusk; gabi: moonlight; dilim: horror; multo: pale mist; pula: red danger; neon; ulan: rain. One name counts for every scene, so leave it out when the hour changes in the story.'),
     angle: choice(options('toon', 'angle'), 'Camera angle in the scenes. sinematik: mixed like a film; mababa: from below; mataas: from above; likod: over the shoulder; tagilid: side; tabingi: tilted; ikot: around the person; drone; mukha: very close on the face; kamay: shaky hand.'),
     time: choice(options('toon', 'time'), 'Time of day in every scene. Leave out when it changes in the story.'),
     weather: choice(options('toon', 'weather'), 'Weather in every scene. Leave out when it changes in the story.'),
@@ -103,7 +104,7 @@ const TOOLS = [
       title: string('Topic of the video in a few words', 200),
       scenes: richScenes,
       shape: choice(options('toon', 'shape'), 'Default 9:16 (Shorts, Reels).'),
-      style: choice(DRAWN, 'How it is drawn. komiks: ink cartoon in several shots (default); bloke: 3D story film with blocky people; piksel: 3D world of small cubes; cine: layered cinematic drawing; block, craft, stick: simpler looks.'),
+      style: choice(DRAWN, 'How it is drawn. komiks: ink cartoon in several shots (default); bloke: 3D story film with blocky people; piksel: 3D world of small cubes; block: smooth 3D film with soft light and a lens; cine: layered cinematic drawing; craft, stick: simpler looks.'),
       character: choice(options('toon', 'who'), 'The person in every scene: lalaki is a man, babae a woman, bata a child. Leave out to choose from the words.'),
       voice: choice(['none', 'tagalog_woman', 'tagalog_man', 'characters', 'english_woman', 'english_man'], 'none: only captions (default). tagalog_*: a firm narrator. characters: a narrator and a voice for each character. english_*: only when every line is English and at most 200 characters.'),
       characters: { type: 'array', maxItems: 4, description: 'How the drawn people look, the same in every scene. Give every person of the story a name and their own hair, clothes and colour.', items: object({
@@ -193,7 +194,7 @@ const writtenBy = (a) => a.scenes.map(({ say, place = '', layout = '', things = 
 // The scenes for a drawing that shows exactly what Claude chose. The three simple styles know only the older words, layout and things.
 const POSES = { side: 'point', arc: 'think', hero: 'view', finish: 'cheer' };
 function drawnBy(a) {
-  const simple = ['block', 'craft', 'stick'].includes(a.style); const end = { suspense: 'surprised', malungkot: 'sad' }[a.music];
+  const simple = ['craft', 'stick'].includes(a.style); const end = { suspense: 'surprised', malungkot: 'sad' }[a.music];
   const cast = new Map((a.characters || []).map((p) => [p.name.trim().toLowerCase(), p])); const of = (name) => { const p = cast.get(name.trim().toLowerCase()); return p ? { who: p.who, look: p } : { who: name, look: a.faces === 'simple' ? null : {} }; }; const heard = a.scenes.some((s) => s.sounds?.length); const only = cast.size === 1 ? [...cast.values()][0].name : '';
   return a.scenes.map(({ say, place = '', layout = '', things = [], person: named = '', with: second = '', air, front, ambience, sounds = [], doing = '', show = [], time = '', weather = '', picture = '', other_angle: other = '', people = [], film = '' }, i) => {
     const { who: person, look } = of(named || only); const mate = second ? of(second) : null;
@@ -237,7 +238,7 @@ export function planOf(name, a) {
     else if (a.voice && a.voice !== 'none') at = add('tts', at, { voice: a.voice === 'tagalog_man' ? 'alnilam' : 'kore', language: to });
     if (a.voice && a.voice !== 'none') at = add('speech', at);
     const first = options('toon', 'first').includes(d.first_second) ? d.first_second : d.first_second ? '' : undefined;
-    at = add('toon', at, { shape: a.shape || '9:16', style: a.pictures === 'ai_photo' ? a.film_look || 'hyper' : a.style || 'komiks', show: { ai_photo: 'ai', real_people: 'tao' }[a.pictures] || '', clear: d.detail === 'fast' ? '' : '1', who: a.character || '', ...given({ light: d.light, angle: d.angle, time: d.time, weather: d.weather, first, thrill: d.energy === 'calm' ? '' : d.energy, jolt: d.jolts === undefined ? undefined : '' }) });
+    at = add('toon', at, { shape: a.shape || '9:16', style: a.pictures === 'ai_photo' ? a.film_look || 'hyper' : a.style || 'komiks', show: { ai_photo: 'ai', real_people: 'tao' }[a.pictures] || '', clear: d.detail === 'fast' ? '' : '1', who: a.character || '', ...given({ light: d.light, engine: d.engine, angle: d.angle, time: d.time, weather: d.weather, first, thrill: d.energy === 'calm' ? '' : d.energy, jolt: d.jolts === undefined ? undefined : '' }) });
     at = sounded(byHand ? lettered(at) : add('effects', at, { look: a.look || '' }));
     if (track !== 'none') at = add('music', at, { track });
     at = graded(at);

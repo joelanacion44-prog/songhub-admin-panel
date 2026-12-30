@@ -38,3 +38,27 @@ export function sameAsBefore(given, marks = []) {
   const last = marks.slice(-2); if (last.length === 2 && last.every((m) => m.look === now.look)) out.push('the last two videos had the same style, music, light, first second, first place and first feeling; change at least two of them');
   return out;
 }
+/* ---------- mending the script of the AI, where nobody is there to write it anew ---------- */
+
+const BEGGING = /\b(i-?like at i-?share|like and subscribe|(?:huwag|wag) (?:mong )?kalimutang (?:mag|i)|don'?t forget to (?:like|subscribe|follow)|(?:manood|panoorin|tapusin)\b.{0,24}\b(?:dulo|video)|watch (?:un)?till? the end|maraming salamat sa panonood|thanks? (?:you )?for watching)/i;
+const OPENERS = [/^alam (?:mo|n['’]?yo|ninyo) ba (?:na|kung)\s+/i, /^alam (?:mo|n['’]?yo|ninyo) ba\?\s*/i, /^did you know (?:that\s+)?/i, /^isang araw,?\s+(?:ay\s+)?/i, /^noong unang panahon,?\s+(?:ay\s+)?/i, /^once upon a time,?\s+/i, /^sa mundong ito,?\s+/i, /^(?:hindi mo aakalain|hindi ka maniniwala|you won['’]?t believe(?: it)?)(?:,| na| pero|\.\.\.|…)\s*/i, /^(?:lingid sa kanyang kaalaman|little did (?:he|she|they) know),?\s+/i];
+const upper = (t) => t.replace(/^(["“']?)(\p{L})/u, (_, q, c) => q + c.toUpperCase());
+const ACTS = ['talk', 'point', 'think', 'walk'];
+// Takes worn-out openings and begging out of the lines, a sentence that was said before, and a scene that looks like an earlier one. What a character says between quotation marks stays. Returns { scenes, fixed }.
+export function withoutSlop(scenes) {
+  let fixed = 0; const said = []; const looks = new Set();
+  const next = scenes.map((s) => {
+    const parts = String(s.say || '').match(/[^.!?…]+[.!?…]*["”']?\s*/g) || []; const kept = [];
+    for (const part of parts) {
+      let t = part.trim(); if (!t) continue; if (/["“”]/.test(s.say)) { kept.push(t); continue; }
+      if (BEGGING.test(t)) { fixed++; continue; }
+      for (const re of OPENERS) { const m = t.match(re); const rest = m && t.slice(m[0].length).trim(); if (m && wordsIn(rest).length > 2) { t = upper(rest); if (/^(alam|did)/i.test(m[0])) t = t.replace(/\?$/, '.'); fixed++; break; } if (m && !rest && /\?/.test(m[0])) { t = ''; fixed++; break; } }
+      const mine = wordsIn(t); if (!t) continue; if (mine.length > 4 && said.some((b) => b.length > 4 && share(setOf(mine), setOf(b)) > 0.85 && Math.abs(b.length - mine.length) < 4)) { fixed++; continue; }
+      said.push(mine); kept.push(t);
+    }
+    const out = { ...s, say: kept.length ? kept.join(' ') : s.say }; const d = s.draw;
+    if (d) { const key = (act) => [d.place, d.time, d.who, act, [...(d.show || [])].sort().join()].join('|'); if (looks.has(key(d.act))) { const act = ACTS.find((a) => !looks.has(key(a))); if (act) { out.draw = { ...d, act }; fixed++; } } looks.add(key(out.draw?.act ?? d.act)); }
+    return out;
+  });
+  return { scenes: next, fixed };
+}

@@ -58,7 +58,9 @@ import { phoneButton } from './phone.js';
 import * as store from './store.js';
 import { onBench, upload } from './studio.js';
 import { makeCover } from './coverart.js';
-import { drawToon, makeToon, planScene, readyScene, setClear, setLens } from './toon.js';
+import { drawToon, makeToon, planScene, readyScene, setClear, setEngine, setLens } from './toon.js';
+import { choiceOf, LIT, lookFor } from './style-engine.js';
+import { withoutSlop } from './original.js';
 
 // The live editor works in its own page, so it is no step of the hidden editor.
 const nextOf = (graph, id) => { const { ends, lines } = allNext(graph, id); return { ends, lines: lines.filter((n) => n.type !== 'live') }; };
@@ -627,7 +629,7 @@ function cardFor(node) {
 const samples = new Map();
 function sample(node) {
   const { style, who, place, time, weather, props, light } = node.values; const angle = angleOf(node.values.angle, 1, 5);
-  const key = `${angle} ${light} ${style} ${who} ${place} ${time} ${weather} ${props}`;
+  const engine = LIT.includes(style) && !node.values.show ? choiceOf(node.values) : null; const key = `${node.values.engine} ${angle} ${light} ${style} ${who} ${place} ${time} ${weather} ${props}`;
   const canvas = Object.assign(make('canvas', '', 'sample'), { width: 480, height: 300 });
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Halimbawa ng style');
@@ -635,7 +637,7 @@ function sample(node) {
   if (!samples.has(key)) {
     const big = Object.assign(make('canvas'), { width: 960, height: 600 });
     const plan = planScene(place || time || weather || props ? { say: '', picture: props, draw: { place: place || 'city', time, weather: weather || 'clear', act: 'point', who: '', show: props.split(/[,\n]+/).filter((t) => t.trim()).map(thingOf).filter(Boolean), fixed: true } } : { set: { place: 'city', layout: 'side', things: ['car', 'heart'] } }, 1, 5, 'halimbawa', who, style);
-    plan.angle = angle; const over = [!['bloke', 'piksel'].includes(style) && bendOf(angle === 'mukha' && style === 'komiks' ? '' : angle), lightOver(light)].filter(Boolean); const paint = () => { drawToon(big.getContext('2d'), 960, 600, 2.3, 5, plan); for (const one of over) one(big.getContext('2d'), 960, 600, 2.3); };
+    plan.angle = angle; plan.engine = lookFor(engine, plan); const over = [!['bloke', 'piksel', 'block'].includes(style) && bendOf(angle === 'mukha' && style === 'komiks' ? '' : angle), !engine && lightOver(light)].filter(Boolean); const paint = () => { drawToon(big.getContext('2d'), 960, 600, 2.3, 5, plan); for (const one of over) one(big.getContext('2d'), 960, 600, 2.3); };
     try { paint(); } catch (error) { console.warn(error); canvas.hidden = true; return canvas; }
     samples.set(key, big);
     readyScene(plan).then(() => { paint(); for (const seen of document.querySelectorAll(`.sample[data-key="${CSS.escape(key)}"]`)) seen.getContext('2d').drawImage(big, 0, 0, 480, 300); }).catch(console.warn); // its pictures come a little later
@@ -1248,8 +1250,8 @@ async function writeScript(node, signal) {
   const seconds = Number(node.values.seconds); const count = Math.round(seconds / 6);
   const { scenes: first, people, hook } = await patient(node, signal, () => askStory({ ...order, seconds, words: ((seconds - count * 0.5) * rateOf(node)) / count }, signal));
   const scenes = await fillUp(node, first, seconds, signal);
-  const top = await strongLine(node, scenes, hook, signal);
-  return keep(node.id, { sign: scriptSign(node), scenes: top.scenes, ...(top.hook && { hook: top.hook }), ...(people && { people }), note: `${scenes.length} eksena, ${countWords(scenes)} salita, mga ${guessSeconds(node, scenes)} segundo${top.note}` });
+  const top = await strongLine(node, scenes, hook, signal); const tidy = withoutSlop(top.scenes);
+  return keep(node.id, { sign: scriptSign(node), scenes: tidy.scenes, ...(top.hook && { hook: top.hook }), ...(people && { people }), note: `${scenes.length} eksena, ${countWords(scenes)} salita, mga ${guessSeconds(node, scenes)} segundo${top.note}${tidy.fixed ? `. Inayos ang ${tidy.fixed} gasgas o ulit` : ''}` });
 }
 // The first sentence decides whether anybody stays, so five others are tried against it. The old one stays when none is clearly better.
 async function strongLine(node, scenes, hook, signal) {
@@ -1270,7 +1272,7 @@ async function writeLong(node, order, signal) {
     draft.people = [...(draft.people || []), ...(people || []).filter((p) => !(draft.people || []).some((q) => q.name === p.name))];
     if (!n) draft.hook = hook; draft.scenes.push(await fillUp(node, scenes.slice(0, PART), 180, signal)); await save();
   }
-  const scenes = draft.scenes.flat();
+  const { scenes } = withoutSlop(draft.scenes.flat());
   return keep(node.id, { sign, scenes, ...(draft.hook && { hook: draft.hook }), ...(draft.people?.length && { people: draft.people }), cuts: draft.scenes.map((l) => l.length), ...(draft.plan?.titles && { titles: draft.plan.titles }), note: `${scenes.length} eksena sa ${of} bahagi` });
 }
 const isTagalog = (node) => ancestors(graph, node.id).some((n) => n.type === 'script' && n.values.to === 'tl');
@@ -1568,9 +1570,9 @@ async function makeScenes(node, signal) {
   const { show } = node.values;
   const sign = signOf(graph, node) + JSON.stringify(scenes) + (list.length ? `${mix} ${keyOf(list)}` : ''); // a sound is told apart by its take
   if (results[node.id]?.clips && results[node.id].sign === sign) return mark(node.id, 'done', 'Ginamit ulit ang naunang animation');
-  const power = powerOf(node); const real3d = !show && ['bloke', 'piksel'].includes(node.values.style); const angleAt = (i) => angleOf(node.values.angle, (piece?.from || 0) + i, piece?.all || scenes.length);
+  const power = powerOf(node); const real3d = !show && ['bloke', 'piksel', 'block'].includes(node.values.style); const lit = !show && LIT.includes(node.values.style) && choiceOf(node.values, darkStory(scenes, script)); setEngine(lit || null); const angleAt = (i) => angleOf(node.values.angle, (piece?.from || 0) + i, piece?.all || scenes.length);
   // Over every finished frame: the angle (in a 3D world the camera itself stands there), the light, and the thrill.
-  const lens = (i) => { const seconds = secondsFor(scenes[i], 26); const over = [(!real3d || mine[i] !== undefined || shares[i]?.length) && bendOf(angleAt(i) === 'mukha' && !show && node.values.style === 'komiks' && !shares[i]?.length ? '' : angleAt(i), { i, seconds }), lightOver(node.values.light), power && lensOf({ i: (piece?.from || 0) + i, n: piece?.all || scenes.length, seconds, power })].filter(Boolean); setLens(over.length ? (...frame) => { for (const one of over) one(...frame); } : null); };
+  const lens = (i) => { const seconds = secondsFor(scenes[i], 26); const over = [(!real3d || mine[i] !== undefined || shares[i]?.length) && bendOf(angleAt(i) === 'mukha' && !show && node.values.style === 'komiks' && !shares[i]?.length ? '' : angleAt(i), { i, seconds }), (!lit || mine[i] !== undefined || shares[i]?.length) && lightOver(node.values.light), power && lensOf({ i: (piece?.from || 0) + i, n: piece?.all || scenes.length, seconds, power })].filter(Boolean); setLens(over.length ? (...frame) => { for (const one of over) one(...frame); } : null); };
   const mine = [];
   const all = shareMedia(piece ? piece.all : scenes.length, list.length, mix); const shares = piece ? all.slice(piece.from, piece.from + scenes.length) : all;
   const times = {}; // how often each was shown
@@ -1903,7 +1905,7 @@ async function styleWork(node, bench, signal) {
     const did = [];
     const { applyEdit, EDIT_PARTS, putCta, putNames, putTitle } = await import('./style-edit.js');
     if (node.type === 'styleedit') did.push(values.style === 'custom' ? 'Custom' : EDITS[values.style].name, ...await applyEdit(ed, values.style === 'custom' ? customStyle(values) : values.style, { ...(ancestors(graph, node.id).some((n) => n.type === 'toon') && { parts: new Set(EDIT_PARTS.map(([id]) => id).filter((id) => id !== 'gaps')) }), strength: // a drawn scene without a voice is quiet, not empty
-       values.strength, drawn: !ancestors(graph, node.id).some((n) => n.type === 'toon' && n.values.show) && !(mediaOf(node).list.length && !mediaOf(node).mix) && ancestors(graph, node.id).some((n) => n.type === 'toon' && ['komiks', 'bloke', 'piksel'].includes(n.values.style)), tell, signal }));
+       values.strength, drawn: !ancestors(graph, node.id).some((n) => n.type === 'toon' && n.values.show) && !(mediaOf(node).list.length && !mediaOf(node).mix) && ancestors(graph, node.id).some((n) => n.type === 'toon' && ['komiks', 'bloke', 'piksel', 'block'].includes(n.values.style)), tell, signal }));
     if (node.type === 'smart') {
       const drawn = ancestors(graph, node.id).some((n) => n.type === 'toon');
       if (!ed.captions.length && !drawn) { tell('Pinapakinggan muna ang sinasabi'); try { await bench.captions({}); } catch (error) { if (signal.aborted) throw error; console.warn(error); } bench.fresh(); } // the words tell as much as the pictures
@@ -2213,8 +2215,8 @@ async function coverOf(node, { ed }, signal) {
   if (!topic && !said && !wish && !exact) throw new Error('Walang nagsasalita sa video. Isulat sa node kung ano ang nasa thumbnail.');
   const toon = before.find((n) => n.type === 'toon'); let frame = null; // flat drawings get a drawing of their own; the others show what is in the video
   const lead = scenes.find((s) => s.draw?.place) || {}; const own = { place: node.values.place, props: node.values.props.split(/[,\n]+/).map((t) => t.trim()).filter(Boolean).slice(0, 3) }; await loadArt().catch(() => {});
-  const setting = { place: own.place || lead.draw?.place || '', show: own.props.length ? own.props.map(thingOf).filter(Boolean) : [], chosen: Boolean(own.place || own.props.length), time: lead.draw?.time || '', weather: lead.draw?.weather || '', who: lead.draw?.who || '', style: toon?.values.show ? '' : toon?.values.style || '', actor: toon?.values.who || '' };
-  if (toon && results[toon.id]?.clips && (toon.values.show || ['piksel', 'bloke', 'komiks'].includes(toon.values.style) || Object.hasOwn(DRAMAS, toon.values.style))) try { const still = toon.values.show !== 'tao' && Object.values(results[toon.id].stills || {}).flat().find((b) => b instanceof Blob); frame = still || await bestFrame(results[toon.id].clips); } catch (error) { console.warn(error); }
+  const setting = { place: own.place || lead.draw?.place || '', show: own.props.length ? own.props.map(thingOf).filter(Boolean) : [], chosen: Boolean(own.place || own.props.length), time: lead.draw?.time || '', weather: lead.draw?.weather || '', who: lead.draw?.who || '', engine: toon && !toon.values.show ? choiceOf(toon.values, darkStory(scenes)) : null, style: toon?.values.show ? '' : toon?.values.style || '', actor: toon?.values.who || '' };
+  if (toon && results[toon.id]?.clips && (toon.values.show || ['piksel', 'bloke', 'block', 'komiks'].includes(toon.values.style) || Object.hasOwn(DRAMAS, toon.values.style))) try { const still = toon.values.show !== 'tao' && Object.values(results[toon.id].stills || {}).flat().find((b) => b instanceof Blob); frame = still || await bestFrame(results[toon.id].clips); } catch (error) { console.warn(error); }
   return makeCover({
     frame, setting, exact, tag: node.values.tag.trim().slice(0, 24), people: Boolean(toon?.values.show), topic, said, wish, scenes, signal, how: node.values.how, to: before.find((n) => n.type === 'script')?.values.to || 'tl', size: [ed.canvas.width, ed.canvas.height],
     layout: node.values.layout, more: Boolean(viralPicks()) || !sessionStorage.getItem('editor-cloud'), spare: ed.plan?.thumbnail?.text || ed.plan?.hook, askAi: (values) => askApi('post', values, signal), onSay: (say) => showWork(node.id, say),

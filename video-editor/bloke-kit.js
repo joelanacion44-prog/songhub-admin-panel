@@ -4,9 +4,11 @@ export let T = null;
 let loading = null;
 export const loadThree = () => (loading ??= import('./vendor/three.js').then((m) => { T = m; }).catch((error) => { loading = null; throw error; }));
 
-// Two looks from one kit: 'ink' draws smooth blocks with lines, 'pixel' builds everything from small cubes with coarse dots.
-let look = 'ink';
-export const setLook = (name) => { look = name; };
+// Three looks from one kit: 'ink' draws smooth blocks with lines, 'pixel' builds everything from small cubes with coarse dots, 'film' has round edges, soft light and no lines.
+// clean: surfaces without scratches and stains, for the style engine.
+let look = 'ink'; let clean = false;
+export const setLook = (name, tidy = false) => { look = name; clean = tidy; };
+export const isFilm = () => look === 'film';
 export const isPixel = () => look === 'pixel';
 const INK = '#191531';
 export const chance = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -14,15 +16,15 @@ export const chance = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.545
 /* ---------- surfaces: light grey drawings that take the colour of the shape ---------- */
 
 const TILE = 256;
-const strokes = (c, n, long, dark, across = true) => { c.strokeStyle = `rgba(25,21,49,${dark})`; for (let i = 0; i < n; i++) { const [x, y] = [chance(i * 3.1) * TILE, chance(i * 7.7) * TILE]; const l = long * (0.4 + chance(i * 1.9)); c.lineWidth = 1 + chance(i) * 2; c.beginPath(); c.moveTo(x, y); c.lineTo(across ? x + l : x + chance(i * 5) * 6, across ? y + chance(i * 5) * 3 : y + l); c.stroke(); } };
+const strokes = (c, n, long, dark, across = true) => { if (clean && n < 200) return; c.strokeStyle = `rgba(25,21,49,${dark})`; for (let i = 0; i < n; i++) { const [x, y] = [chance(i * 3.1) * TILE, chance(i * 7.7) * TILE]; const l = long * (0.4 + chance(i * 1.9)); c.lineWidth = 1 + chance(i) * 2; c.beginPath(); c.moveTo(x, y); c.lineTo(across ? x + l : x + chance(i * 5) * 6, across ? y + chance(i * 5) * 3 : y + l); c.stroke(); } };
 const PAINT = {
   brick: (c) => { for (let r = 0; r < 8; r++) for (let k = -1; k < 5; k++) { const v = 214 + chance(r * 9 + k + 3) * 41; c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(k * 64 + (r % 2) * 32 + 3, r * 32 + 3, 58, 26); } strokes(c, 60, 18, 0.16); },
   stone: (c) => { for (let r = 0; r < 4; r++) for (let k = -1; k < 3; k++) { const v = 200 + chance(r * 5 + k + 9) * 55; c.fillStyle = `rgb(${v},${v},${v})`; c.beginPath(); c.roundRect(k * 128 + (r % 2) * 64 + 3, r * 64 + 3, 122, 58, 5); c.fill(); } strokes(c, 130, 34, 0.24); },
   plank: (c) => { for (let k = 0; k < 4; k++) { const v = 208 + chance(k + 2) * 47; c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(k * 64 + 2, 0, 60, TILE); } strokes(c, 90, 70, 0.2, false); },
-  plaster: (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, TILE, TILE); for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(60,60,120,${0.02 + chance(i) * 0.05})`; c.beginPath(); c.arc(chance(i * 2) * TILE, chance(i * 3) * TILE, 14 + chance(i * 4) * 40, 0, 7); c.fill(); } strokes(c, 26, 16, 0.14); },
+  plaster: (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, TILE, TILE); for (let i = 0; i < (clean ? 0 : 26); i++) { c.fillStyle = `rgba(60,60,120,${0.02 + chance(i) * 0.05})`; c.beginPath(); c.arc(chance(i * 2) * TILE, chance(i * 3) * TILE, 14 + chance(i * 4) * 40, 0, 7); c.fill(); } strokes(c, 26, 16, 0.14); },
   roof: (c) => { for (let r = 0; r < 6; r++) for (let k = 0; k < 7; k++) { const v = 205 + chance(r * 7 + k) * 50; c.fillStyle = `rgb(${v},${v},${v})`; c.beginPath(); c.roundRect(k * 43 - (r % 2) * 21 + 2, r * 43, 39, 41, [0, 0, 16, 16]); c.fill(); } },
   nipa: (c) => { c.fillStyle = '#eee'; c.fillRect(0, 0, TILE, TILE); strokes(c, 260, 46, 0.32, false); for (let r = 0; r < 4; r++) { c.fillStyle = 'rgba(25,21,49,.42)'; c.fillRect(0, r * 64, TILE, 5); } },
-  grass: (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, TILE, TILE); for (let i = 0; i < 90; i++) { c.fillStyle = i % 2 ? 'rgba(20,70,60,.13)' : 'rgba(255,255,160,.2)'; c.beginPath(); c.ellipse(chance(i * 2) * TILE, chance(i * 3) * TILE, 8 + chance(i * 4) * 18, 5 + chance(i) * 9, 0, 0, 7); c.fill(); } strokes(c, 70, 10, 0.25, false); },
+  grass: (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, TILE, TILE); for (let i = 0; i < 90; i++) { c.fillStyle = i % 2 ? (clean ? 'rgba(20,90,50,.035)' : 'rgba(20,70,60,.13)') : (clean ? 'rgba(255,255,170,.1)' : 'rgba(255,255,160,.2)'); c.beginPath(); c.ellipse(chance(i * 2) * TILE, chance(i * 3) * TILE, 8 + chance(i * 4) * 18, 5 + chance(i) * 9, 0, 0, 7); c.fill(); } strokes(c, 70, 10, 0.25, false); },
   tile: (c) => { for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { const v = (r + k) % 2 ? 255 : 218; c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(k * 64 + 2, r * 64 + 2, 60, 60); } strokes(c, 20, 14, 0.12); },
 };
 // The same surfaces in coarse dots: 32 of them for two units; the ground has 128 for eight.
@@ -59,16 +61,17 @@ function coarse(name) {
   return made.get(key);
 }
 function surface(name) {
-  if (!made.has(name)) {
+  const key = clean ? `clean ${name}` : name;
+  if (!made.has(key)) {
     const canvas = Object.assign(document.createElement('canvas'), { width: TILE, height: TILE });
     const c = canvas.getContext('2d');
-    c.fillStyle = '#4d4a78'; c.fillRect(0, 0, TILE, TILE); // the joints
+    c.fillStyle = clean ? '#9a97ae' : '#4d4a78'; c.fillRect(0, 0, TILE, TILE); // the joints
     PAINT[name](c);
     const map = new T.CanvasTexture(canvas);
     Object.assign(map, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, colorSpace: T.SRGBColorSpace, anisotropy: 4 });
-    made.set(name, map);
+    made.set(key, map);
   }
-  return made.get(name);
+  return made.get(key);
 }
 // Three steps of light instead of a soft fall: that is what makes it look drawn.
 let steps = null;
@@ -83,8 +86,9 @@ export function matOf(name, pixel = false) {
     if (!mats.has(key)) mats.set(key, new T.MeshLambertMaterial({ vertexColors: true, map: coarse(COARSE[name] ? name : '') }));
     return mats.get(key);
   }
-  if (!mats.has(name)) mats.set(name, new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), map: name ? surface(name) : null }));
-  return mats.get(name);
+  const key = `${look} ${clean} ${name}`;
+  if (!mats.has(key)) mats.set(key, isFilm() ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, map: name ? surface(name) : null }) : new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), map: name ? surface(name) : null }));
+  return mats.get(key);
 }
 // The line around everything: the same shape a little larger, seen from inside. As wide close by as far away, within limits.
 let line = null;
@@ -121,7 +125,7 @@ function bevelled(w, h, d, r) {
 // Collects shapes and joins those with the same surface. y is always the bottom of a shape.
 export class Kit {
   // lines: whether the pixel look draws a line around it, as it does for people
-  constructor({ lines = false } = {}) { this.parts = new Map(); this.pixel = isPixel(); this.lines = !this.pixel || lines; }
+  constructor({ lines = false } = {}) { this.parts = new Map(); this.pixel = isPixel(); this.lines = look === 'ink' || (this.pixel && lines); }
 
   // Cubes that fill a shape: only the sides that can be seen. inside(i, j, k) tells which cubes are there.
   cubes(x, y, z, side, count, inside, color, skin = '') {
@@ -162,6 +166,7 @@ export class Kit {
 
   box(x, y, z, w, h, d, color, skin = '', { turn, ink, round = 0, grain = 0.42 } = {}) {
     if (this.pixel) { round = 0; grain = 0.5; if (w >= 12 && d >= 12) { skin = `wide-${skin === 'tile' ? 'stone' : skin || 'plaster'}`; if (!COARSE[skin]) skin = 'wide-plaster'; if (skin === 'wide-grass' || skin === 'wide-soil') color = '#ffffff'; grain = 0.125; } }
+    if (isFilm() && !round && !skin && Math.max(w, h, d) < 6 && Math.min(w, h, d) > 0.09) round = Math.min(0.07, Math.min(w, h, d) * 0.24); // edges that catch the light
     const g = round ? bevelled(w, h, d, round) : new T.BoxGeometry(w, h, d);
     if (skin || this.pixel) { // the drawing keeps its size on every side
       const uv = g.attributes.uv; const size = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
@@ -171,6 +176,7 @@ export class Kit {
   }
 
   drum(x, y, z, top, bottom, h, color, { skin = '', sides = 14, turn, ink } = {}) {
+    if (isFilm() && sides > 9) sides = 26;
     if (this.pixel && !turn?.[0] && !turn?.[2]) {
       if (Math.abs(top - bottom) < Math.max(top, bottom) * 0.45) return this.box(x, y, z, (top + bottom) * 0.88, h, (top + bottom) * 0.88, color, skin, { turn, ink });
       const n = Math.max(2, Math.min(9, Math.round(h / 0.4))); // steps instead of a slope
@@ -182,6 +188,7 @@ export class Kit {
   }
 
   ball(x, y, z, r, color, { scale, ink, fine = 1 } = {}) {
+    if (isFilm()) return this.add(new T.SphereGeometry(r, 18, 12), { at: [x, y, z], color, scale, ink });
     if (this.pixel) {
       if (r < 0.3) return this.box(x, y - r * 0.8, z, r * 1.6, r * 1.6, r * 1.6, color, '', { ink });
       const side = r > 4 ? 1 : r > 0.75 ? 0.32 : r / 2.2;
@@ -229,8 +236,8 @@ export function board(w, h, width, height, paint, { lit = false, clear = false, 
   paint(c, width, height);
   const map = new T.CanvasTexture(canvas); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
   if (few < 1) map.magFilter = T.NearestFilter;
-  const kind = lit ? T.MeshBasicMaterial : T.MeshToonMaterial;
-  const mat = new kind({ map, transparent: clear, alphaTest: clear ? 0.03 : 0, ...(lit ? {} : { gradientMap: ramp() }) });
+  const kind = lit ? T.MeshBasicMaterial : isFilm() ? T.MeshLambertMaterial : T.MeshToonMaterial;
+  const mat = new kind({ map, transparent: clear, alphaTest: clear ? 0.03 : 0, ...(lit || isFilm() ? {} : { gradientMap: ramp() }) });
   const mesh = new T.Mesh(new T.PlaneGeometry(w, h), mat);
   mesh.receiveShadow = !lit;
   return mesh;

@@ -7,6 +7,8 @@ import { beast, beastIn, spotOf } from './bloke-beasts.js';
 import { cloudsOf } from './bloke-pixel.js';
 import { board, chance, forget, inkMat, Kit, loadThree, setLook, T } from './bloke-kit.js';
 import { buildPlace, CROWDED, isIndoors, makeProp, propFor } from './bloke-world.js';
+import { lookFor } from './style-engine.js';
+import { through } from './bloke-lens.js';
 import { amountIn, drawKomiks, feelingOf, lightOf, readyKomiks, shotsOf } from './komiks.js';
 
 const { sin, cos, min, max, PI } = Math;
@@ -45,7 +47,8 @@ const SUNS = { day: ['#fff2d0', 4.5, '#a4c4ff', '#6a62b0', 2], sunset: ['#ffbe78
 function build(plan) {
   if (plan.spot && plan.spot !== plan.at) plan = { ...plan, at: plan.spot }; // here every place is built
   const pixel = plan.style === 'piksel';
-  setLook(pixel ? 'pixel' : 'ink');
+  const film = plan.style === 'block'; const eng = plan.engine || (film ? lookFor({ look: 'auto' }, plan) : null);
+  setLook(pixel ? 'pixel' : film ? 'film' : 'ink', Boolean(eng));
   const scene = new T.Scene();
   const say = plan.say || '';
   const night = plan.time === 'night';
@@ -54,20 +57,23 @@ function build(plan) {
   const wet = ['rain', 'storm'].includes(plan.weather);
   const kind = danger ? 'danger' : wet && !night ? 'wet' : plan.time;
   const [skies, lights] = pixel ? [CLEAR, SUNS] : [SKIES, LIGHTS];
-  const [top, low] = skies[plan.at === 'sea' ? 'day' : plan.at === 'space' ? 'night' : kind] || skies.day;
+  const [top, low] = eng && !['sea', 'space'].includes(plan.at) ? eng.sky : skies[plan.at === 'sea' ? 'day' : plan.at === 'space' ? 'night' : kind] || skies.day;
   // The sky is a drum of colour around everything, with painted clouds.
-  const sky = board(1, 1, 512, 256, (c, w, h) => {
+  const fine = eng && !pixel ? 4 : 1;
+  const sky = board(1, 1, 512 * fine, 256 * fine, (c, w, h) => {
+    c.scale(fine, fine); w /= fine; h /= fine;
     const g = c.createLinearGradient(0, 0, 0, h * (pixel ? 0.5 : 0.62)); g.addColorStop(pixel ? 0.66 : 0, top); g.addColorStop(1, low); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    if (!pixel && !inside && plan.at !== 'space') for (let i = 0; i < 16; i++) { c.fillStyle = `rgba(255,255,255,${night || danger ? 0.1 : 0.5})`; const [x, y] = [chance(i * 3) * w, 40 + chance(i * 5) * 70]; for (let j = 0; j < 4; j++) { c.beginPath(); c.ellipse(x + j * 11, y - (j % 2) * 4, 13, 6, 0, 0, 7); c.fill(); } }
-    if (night) for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(255,255,255,${0.3 + chance(i) * 0.6})`; c.fillRect(chance(i * 2) * w, chance(i * 7) * h * 0.5, 1.3, 1.3); }
+    if (!pixel && !inside && plan.at !== 'space') for (let i = 0; i < 16; i++) { c.fillStyle = `rgba(255,255,255,${night || danger ? 0.1 : eng ? 0.32 : 0.5})`; const [x, y] = [chance(i * 3) * w, 40 + chance(i * 5) * 70]; for (let j = 0; j < 4; j++) { c.beginPath(); c.ellipse(x + j * 11, y - (j % 2) * 4, 13, 6, 0, 0, 7); c.fill(); } }
+    if (night) for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(255,255,255,${0.3 + chance(i) * 0.6})`; if (eng) { c.beginPath(); c.arc(chance(i * 2) * w, chance(i * 7) * h * 0.5, 0.3 + chance(i * 3) * 0.35, 0, 7); c.fill(); } else c.fillRect(chance(i * 2) * w, chance(i * 7) * h * 0.5, 1.3, 1.3); }
   }, { lit: true });
   sky.geometry.dispose(); sky.geometry = new T.SphereGeometry(80, 24, 12); sky.material.side = T.BackSide; sky.material.depthWrite = false; scene.add(sky);
-  scene.fog = inside ? null : new T.Fog(low, 26, 88); sky.material.fog = false;
-  const [sun, power, over, under, soft] = lights[inside && !danger ? 'room' : kind] || lights.day;
+  scene.fog = inside ? null : new T.Fog(low, ...(eng ? eng.haze : [26, 88])); sky.material.fog = false;
+  const [sun, power, over, under, soft] = eng ? [eng.sun[0], eng.sun[1] * (pixel ? 1.35 : film ? 1 : 0.8), eng.air[0], eng.air[1], eng.air[2] * (film || pixel ? 1 : 0.85)] : lights[inside && !danger ? 'room' : kind] || lights.day;
   const key = new T.DirectionalLight(sun, inside && night ? power * 0.8 : power);
-  key.position.set(-6, 12, 9); key.target.position.set(0, 0, -3); key.castShadow = true;
+  key.position.set(...(eng ? (inside ? [eng.sun[2][0] * 0.6, 12, 10] : eng.sun[2].map((v, i) => (i === 1 ? Math.max(6, v) : v))) : [-6, 12, 9])); key.target.position.set(0, 0, -3); key.castShadow = true;
   Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -12, near: 1, far: 40 }); key.shadow.mapSize.set(pixel ? 1536 : 1024, pixel ? 1536 : 1024); key.shadow.bias = -0.002; key.shadow.normalBias = 0.05;
   scene.add(key, key.target, new T.HemisphereLight(over, under, soft));
+  if (eng) { const rim = new T.DirectionalLight(...eng.rim); rim.position.set(key.position.x > 0 ? -6 : 6, 4.5, -7); rim.target.position.set(0, 1.6, 0); scene.add(rim, rim.target); const front = new T.DirectionalLight('#fff4ea', pixel ? 0.5 : 0.95); front.position.set(rim.position.x * 0.3, 3, 10); front.target.position.set(0, 2, 0); scene.add(front, front.target); if (inside) { const lamp = new T.PointLight(eng.sun[0], 16, 14, 1.7); lamp.position.set(-2.2, 4.4, 2.6); scene.add(lamp); } }
   scene.add(buildPlace(plan.at, night));
   const clouds = pixel && !inside && !['space', 'sea'].includes(plan.at) ? cloudsOf(plan.seed % 9) : null;
   if (clouds) { if (night || danger) clouds.material.color.set(night ? '#5a6cb0' : '#ffb0a0'); scene.add(clouds); }
@@ -129,7 +135,7 @@ function build(plan) {
   if (NOTES.test(say)) bit(9, 0.55, 0.55, (c) => { c.font = '900 58px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 12; c.lineJoin = 'round'; c.strokeStyle = '#191531'; c.strokeText('♪', 32, 34); c.fillStyle = '#fff'; c.fillText('♪', 32, 34); }, (m, i, t) => { const p = (t * 0.45 + i / 9) % 1; m.position.set((i % 2 ? 1 : -1) * (0.9 + chance(i) * 1.1) + sin(t * 3 + i) * 0.15, 2.3 + p * 2.6, 0.4); m.scale.setScalar(0.4 + sin(p * PI) * 0.8); });
   if (wet && !inside) bit(130, 0.03, 0.8, (c) => { c.fillStyle = 'rgba(214,230,255,.75)'; c.fillRect(0, 0, 64, 64); }, (m, i, t) => m.position.set((chance(i * 3) - 0.5) * 13, 8 - ((t * 13 + chance(i) * 9) % 9), (chance(i * 7) - 0.5) * 11));
   if (plan.at === 'sea') bit(26, 0.24, 0.24, (c) => { c.strokeStyle = '#eaffff'; c.lineWidth = 7; c.beginPath(); c.arc(32, 32, 25, 0, 7); c.stroke(); }, (m, i, t) => m.position.set((chance(i * 3) - 0.5) * 10 + sin(t * 2 + i) * 0.2, (t * (0.6 + chance(i)) + chance(i * 5) * 8) % 8, -4 + chance(i * 7) * 5));
-  return { scene, hero, other, crowd, giant, beside, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball'].includes(plan.at), inside, danger, feel, deed, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
+  return { scene, hero, other, crowd, giant, beside, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball'].includes(plan.at), inside, danger, feel, deed, eng, lens: Boolean(eng) && !pixel && !pace.slow, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
 }
 const worlds = new Map(); // the last few scenes, by their plan
 function worldOf(plan) {
@@ -229,27 +235,27 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   inkMat().uniforms.wide.value = (wide ? 0.8 : 1.15) * (pixel ? 0.6 : 1);
   const cut = world.last !== shot; world.last = shot;
   gl.shadowMap.needsUpdate = !pace.slow || cut || pace.turn++ % 4 === 0;
-  gl.render(scene, cam);
+  if (world.lens) through(gl, scene, cam, { focus: Math.max(1.6, cam.position.distanceTo(new T.Vector3(film.thing ? 0 : hero.position.x, 1.8, film.thing ? 2.3 : hero.position.z))), soft: { face: 1, insert: 1, mid: 0.75, wide: 0.35 }[shot.kind] ?? 0.5, glow: world.eng.glow }); else gl.render(scene, cam);
   ctx.imageSmoothingQuality = 'low'; // the better one takes as long as the drawing itself
   ctx.drawImage(gl.domElement, 0, 0, w, h);
   if (!pace.slow && !cut && pace.seen < 8 && ++pace.seen > 2) {
     const raw = gl.getContext(); raw.readPixels(0, 0, 1, 1, raw.RGBA, raw.UNSIGNED_BYTE, new Uint8Array(4)); // waits until it is really drawn
     pace.spent += performance.now() - began; if (pace.seen === 8) pace.slow = pace.spent / 6 > 55;
   }
-  if (!pixel) ctx.drawImage(lightOf(w, h, side, plan.time === 'night'), 0, 0);
+  if (!pixel && !world.eng) ctx.drawImage(lightOf(w, h, side, plan.time === 'night'), 0, 0);
 }
 
 // Only the place, for the ink cartoon and for thumbnails; null without 3D. Kept for a while, because every scene there asks again.
 const spots = new Map();
 export async function spotPicture(plan, w, h) {
-  const key = [plan.spot, plan.time, plan.weather, plan.view || 0, w, h].join('|'); if (spots.has(key)) return spots.get(key);
+  const key = [plan.spot, plan.time, plan.weather, plan.view || 0, plan.engine?.key, w, h].join('|'); if (spots.has(key)) return spots.get(key);
   await readyBloke(plan); if (!T || broken) return null;
   const bare = { ...plan, style: 'bloke', say: '', items: [], show: [], act: 'talk', shots: undefined, host: null }; const world = build(bare);
   world.hero.visible = false; for (const p of world.crowd) p.visible = false; for (const one of [world.beside, world.close]) if (one) { one.visible = false; if (one.userData.crate) one.userData.crate.visible = false; }
   if (world.inside) world.scene.traverse((o) => { if (o.geometry?.parameters?.radius === 80) o.visible = false; });
   if (world.inside) world.scene.background = new T.Color('#6d6690'); // above the wall is the ceiling, not the sky
   const cam = new T.PerspectiveCamera(w > h ? 40 : 58, w / h, 0.1, 200); const v = plan.view || 0; const [vx, vy, vz, lx] = [[0.6, 2.7, 0, 0], [-1.1, 2.5, 0.2, 0.5], [1.7, 2.9, -0.4, -0.7], [-0.3, 3.3, 0.5, 0.2], [1.1, 2.2, -0.9, -0.2], [-1.8, 2.8, -0.3, 0.9], [0.2, 2.4, -1.3, 0.1]][v % 7]; cam.position.set(vx * (world.inside ? 0.8 : 1), vy, (world.inside ? 6.4 : 8.4) + vz); cam.lookAt(lx, 2.5, -4); // another side of the place in every video and every scene
-  const gl = renderer(Math.round(w), Math.round(h)); inkMat().uniforms.wide.value = 0.9; gl.shadowMap.needsUpdate = true; gl.render(world.scene, cam);
+  const gl = renderer(Math.round(w), Math.round(h)); inkMat().uniforms.wide.value = 0.9; gl.shadowMap.needsUpdate = true; if (world.lens) through(gl, world.scene, cam, { focus: 8, soft: 0.15, glow: world.eng.glow }); else gl.render(world.scene, cam);
   const c = Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) }); c.getContext('2d').drawImage(gl.domElement, 0, 0, c.width, c.height); forget(world.scene);
   if (spots.size > 6) spots.delete(spots.keys().next().value); spots.set(key, c); return c;
 }
