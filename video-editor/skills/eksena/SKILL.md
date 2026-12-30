@@ -1,6 +1,6 @@
 ---
 name: eksena
-description: Designs, makes, edits and posts short videos by itself with the Nodes, Live editor and bot office of Eksena, the user's own video site, and writes hooks, titles, thumbnail words, tags and first comments. Use it whenever the user wants a video, Reel, Short, TikTok, animated story or explainer, wants their own recording edited, captioned, cut, translated or reshaped, wants a video uploaded or posted, asks for characters, places, sound effects, a design, look, colours, caption style, thumbnail, hook, title, SEO or tags, or asks why a video gets few views or how to get millions, even if they do not say "Eksena". Typical requests are "gawa ka ng video", "i-edit mo video ko", "gawa ka tapos i-post mo sa YouTube", "palakasin mo ang simula", "gandahan mo ang design", "ano magandang title" and "i-post mo na ang video ko".
+description: Designs, makes, edits and posts short videos by itself with the Nodes, Live editor and bot office of Eksena, the user's own video site, and writes hooks, titles, thumbnail words, tags and first comments. Use it whenever the user wants a video, Reel, Short, TikTok, animated story or explainer, wants their own recording edited, captioned, cut, translated or reshaped, wants a video uploaded or posted, asks for characters, places, sound effects, a design, look, colours, caption style, thumbnail, hook, title, SEO or tags, wants a flop fixed, or asks why a video gets few views, even if they do not say "Eksena". Typical requests are "gawa ka ng video", "i-edit mo video ko", "gawa ka tapos i-post mo sa YouTube", "palakasin mo ang simula", "gandahan mo ang design", "ano magandang title" and "i-post mo na ang video ko".
 ---
 
 # Eksena: make, edit and upload videos
@@ -15,6 +15,7 @@ The guides:
 - `references/original.md`: no AI slop, no reposts, nothing twice. Read it first, before you think of a story.
 - `references/world.md`: characters, places, air and sound effects on the right word. Read it before every new drawn video.
 - `references/viral.md`: the first line, title, thumbnail, SEO, tags, why a video gets few views, or how to reach very many. Read it also before you write the first scene of a story.
+- `references/flop.md`: a video that got few views, "ayusin mo ang bagsak ko", or a stronger new version. Read it before you answer such a question.
 - `references/post.md`: posting a video that already exists and was handed to Claude, or posting to TikTok.
 
 Answer in the language the user writes in, briefly. Many users write Tagalog on a phone.
@@ -38,6 +39,7 @@ The reasons and the examples are in `references/original.md`.
 | An idea or a script, and wants it made (the usual case) | `make_and_upload_video` |
 | An idea, but wants to look at it and change it before it is made | `make_animated_video`, which returns a link |
 | A video on their device | `edit_my_video` with `do_everything: true` |
+| A video that flopped, or a question about few views | `my_flops`, then `make_and_upload_video` with `fix_of`; read `references/flop.md` |
 | A finished video that was handed to Claude for posting | read `references/post.md` |
 | A question about a video in 24/7 | `list_auto_edit_videos` |
 

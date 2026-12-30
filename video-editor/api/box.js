@@ -32,7 +32,7 @@ import { trends } from './_trend.js';
 import { makePrompt } from './_prompt.js';
 import { placeActions, placeOutside, seen } from './_where.js';
 import { blockActions, gate, ours, stateFor } from './_block.js';
-import { bantayActions, bantayRound } from './_bantay.js';
+import { bantayActions, bantayRound, flopRules, flopsForChat, flopTaken } from './_bantay.js';
 import { pulse, studioActions } from './_studio.js';
 import { askAboutPhishing, event, later, newcomer, watchActions, whoIs } from './_watch.js';
 
@@ -194,7 +194,7 @@ async function queue(topic, graph, results = {}) {
 async function strongerVideo(topic, { english = false, post = false } = {}) {
   if ((await jobs()).filter(waiting).length >= MAX_WAITING) throw new Problem('Puno pa ang pila ng 24/7. Subukan mamaya.');
   const pilot = await loadPilot(); // in English the cloud has a narrator; its Tagalog voices need the key on the device of the owner
-  return queue(topic, graphOf({ ...pilot, ...(english && { to: 'en', voice: pilot.voice || 'troy' }), seconds: '30', style: pilot.style || 'komiks', posts: post ? { youtube: true } : {}, privacy: 'public' }, topic, { toon: { angle: 'sinematik', light: 'dilim', thrill: 'thrill' }, end: [['opening'], ['jolt'], ['cta', { what: 'subscribe' }], ['loop']] }));
+  return queue(topic, graphOf({ ...pilot, ...(english && { to: 'en', voice: pilot.voice || 'troy' }), seconds: '30', style: pilot.style || 'komiks', posts: post ? { youtube: true } : {}, privacy: 'public' }, topic, { toon: { thrill: 'thrill' }, end: [['opening'], ['cta', { what: 'subscribe' }], ['loop']] }));
 }
 const MOST_TOPICS = 5;
 // Where a finished video is: sent from a page, or made by the worker.
@@ -539,7 +539,7 @@ const forChat = {
     return { held, posts: await Promise.all(mine.map(async ({ id, app, title, text, privacy, channel, tags, place }) => ({ id, app, ...(channel && { only_to_channel: channel }), title, caption: text, ...(tags && { tags }), privacy, video_url: await sign('get', pathOf(place)) }))) };
   },
   report,
-  tooClose, remember,
+  tooClose, remember, flops: flopsForChat, flopRules, flopTaken,
   // A video that Claude wrote, for the Nodes and the office on the device of the owner.
   async order(id, title, apps) {
     const { problem, where } = await postable(apps); if (problem) return { problem };

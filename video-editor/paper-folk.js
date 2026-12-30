@@ -5,7 +5,7 @@ import { drawPerson } from './komiks.js';
 
 const { atan2 } = Math; const UNIT = 0.0073; // one step of the drawing in the 3D world
 // Which part of a person is drawn for a view: [left, top, right, bottom], and how many dots.
-const PARTS = { all: [-330, -590, 330, 24, 900], air: [-330, -760, 330, 24, 900], face: [-270, -530, 270, 10, 1150], lie: [-480, -460, 480, 24, 1100], far: [-230, -560, 230, 24, 300] };
+const PARTS = { all: [-330, -590, 330, 24, 900], air: [-330, -760, 330, 24, 900], face: [-270, -530, 270, 10, 1150], lie: [-480, -460, 480, 40, 1100], far: [-230, -560, 230, 24, 300] };
 export function paperFolk(p, { feel = 'plain', seed = 0, engine = null, small = false, night = false } = {}) {
   const canvas = document.createElement('canvas'); const c = canvas.getContext('2d'); const map = new T.CanvasTexture(canvas); map.colorSpace = T.SRGBColorSpace; map.generateMipmaps = false; map.minFilter = T.LinearFilter;
   const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.35, side: T.DoubleSide, fog: true, toneMapped: false })); mesh.castShadow = !small; const root = new T.Group(); root.add(mesh); const twin = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.35, side: T.DoubleSide, color: '#d6e6ee' })); twin.visible = false;

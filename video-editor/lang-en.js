@@ -7964,4 +7964,14 @@ Tumatawa|Laughing
 Umiiyak|Crying
 Natutumba|Falling over
 Cinematic block (parang animated film)|Cinematic block (like an animated film)
-Mga eksena ng script mo sa style na ito|Scenes of your script in this style`);
+Mga eksena ng script mo sa style na ito|Scenes of your script in this style
+Ayusin ang bagsak ko|Fix my flop
+{0} sa bawat 100 ang nag-swipe agad.|{0} of every 100 swiped away at once.
+Umaalis ang karamihan mula ika-{0} hanggang ika-{1} segundo.|Most leave from second {0} to {1}.
+{0}% lang ng video ang napapanood.|Only {0}% of the video is watched.
+Ang bagong bersyon: {0} hanggang {1} segundo, nasa pinakamatinding sandali ang unang linya, at may bagong pasabog bago ang ika-{2} segundo.|The new version: {0} to {1} seconds, the first line in the strongest moment, and a new turn before second {2}.
+Uunahin: {0}|First: {0}
+Ipagawa kay Claude|Let Claude make it
+Gawin ng site|Let the site make it
+Nakopya na ang utos. I-paste mo ito kay Claude.|The order is copied. Paste it to Claude.
+May bagong bersyon na ang lahat ng bagsak. Hintayin muna ang resulta.|Every flop has a new version already. Wait for the results first.`);

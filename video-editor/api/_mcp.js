@@ -3,6 +3,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chain, planAll, readPlan, signOf, TYPES } from '../graph.js';
 import { LAYOUT_NAMES, PLACE_NAMES, THING_NAMES } from '../toon.js';
+import { weakSpots } from '../flop.js';
 import { sameInside } from '../original.js';
 import { originOf, validToken } from './_oauth.js';
 import { denied } from './_shared.js';
@@ -122,10 +123,18 @@ const TOOLS = [
       post_to: { type: 'array', maxItems: 3, items: choice(APPS), description: 'Where it is uploaded by itself. Only what the user asked for.' },
       privacy,
       my_words: flag('The user wrote the lines of say themselves and wants them unchanged. Then the wording is not judged.'),
+      fix_of: string('When this is the new version of a video that flopped: its id from my_flops. The script is then checked against the seconds at which viewers of this channel leave, and refused with reasons when it would lose them there again.', 20),
       again: flag('The same video once more, only when the user asks for that, for example because the first one failed or was deleted.'),
       where: choice(['office', 'cloud'], 'office: in the Nodes and the bot office on the device of the user (default). cloud: in the unattended 24/7 editor, only when the user asks for 24/7 or says that the device will be off; see how it goes with list_auto_edit_videos.'),
     }, ['title', 'scenes']),
     openWorldHint: true,
+  },
+  {
+    name: 'my_flops',
+    title: 'Mga bagsak kong video',
+    description: 'Shows the videos on the YouTube channel of the user that got few views or stopped, with what the reports say: how many swiped away, how much was watched, at which second most viewers leave, and the description of the story. Also the best video of the channel, and what the next version has to do better. Use it when the user asks to fix a flop, why a video gets few views, or for a stronger new version. Then write that version and call make_and_upload_video with fix_of.',
+    inputSchema: object({}),
+    annotations: { readOnlyHint: true, openWorldHint: false },
   },
   {
     name: 'make_animated_video',
@@ -345,6 +354,7 @@ async function call(name, given, origin, box) {
     const jobs = await box.videos();
     return text(jobs.length ? JSON.stringify(jobs.map((j) => ({ name: j.name, sent: new Date(j.sent).toISOString(), status: j.status, ...(j.status === 'working' && j.step && { now_at: TYPES[j.step]?.name || j.step }), ...(j.posted?.length && { posted_to: j.posted }), ...(j.missed?.length && { not_posted: j.missed }), files: Object.fromEntries(Object.entries(j.files).map(([file, { url }]) => [file, url])) }))) : 'Walang video sa 24/7 ngayon.');
   }
+  if (name === 'my_flops') { const list = await box.flops().catch(() => null); return text(list ? list.flops.length ? JSON.stringify(list) : `Walang bagsak ngayon. ${JSON.stringify(list)}` : 'Wala pang numbers ng YouTube dito. Buksan ng may-ari ang page na YouTube sa Eksena at pindutin ang Suriin ngayon, tapos subukan ulit.'); }
   if (name === 'take_videos_to_post') {
     const { posts, held } = await box.posts();
     return text(posts.length ? JSON.stringify(posts) : held ? `Walang ipo-post ngayon. May ${held} na naghihintay pa ng oras o ng ayos ng may-ari sa 24/7 page.` : 'Walang video na naghihintay na i-post.');
@@ -359,6 +369,7 @@ async function call(name, given, origin, box) {
   if (foreign >= 0) return text(`Scene ${foreign + 1} is in Tagalog, but the AI voices speak only English. Call the tool again with voice "none", or "own" if the user wants to record the lines, and tell the user why.`, true);
   if (name === 'make_and_upload_video') {
     const why = [...sameInside(given, { said: given.my_words === true }), ...(given.again ? [] : await box.tooClose(given))];
+    if (given.fix_of && given.my_words !== true) { const weak = weakSpots(given.scenes, await box.flopRules()); if (weak.length) return text(`Not started, because it would flop at the same places: ${weak.join('; ')}. Rewrite these parts and call again.`, true); }
     if (why.length) return text(`Not started, because it would look mass produced: ${why.slice(0, 8).join('; ')}. Rewrite these parts with something that only this story has, and call again.`, true);
   }
   if (name === 'make_and_upload_video' && given.where === 'cloud' && ['ai_photo', 'real_people'].includes(given.pictures)) return text('The keys for ai_photo and real_people are only on the device of the user. Leave where out, or use pictures drawn.', true);
@@ -367,14 +378,14 @@ async function call(name, given, origin, box) {
     const id = randomBytes(9).toString('hex'); const title = given.title.trim();
     const { problem, where } = await box.order(id, title, [...new Set(given.post_to || [])]);
     if (problem) return text(problem, true);
-    await box.savePlan(id, { ...planOf(name, given), go: 'now' }); await box.remember(given);
+    await box.savePlan(id, { ...planOf(name, given), go: 'now' }); await box.remember(given); if (given.fix_of) await box.flopTaken(given.fix_of).catch(() => {});
     return text(`Naibigay na sa mga bot. Kusa itong magsisimula kapag bukas ang Mga bot o Nodes sa device mo (hanggang 3 minuto), o buksan ang link: ${origin}/nodes.html#plan=${id}\nGagawin ito ng Nodes, ie-edit ng Live editor at titingnan ng Manager${where.length ? `, tapos kusang ipo-post sa ${where.join(', ')}` : ''}. Iwanang bukas ang page hanggang matapos.`);
   }
   if (name === 'make_and_upload_video') {
     const plan = planOf(name, given);
     const { problem, where } = await box.make(given.title.trim(), cloudJob(plan), { apps: [...new Set(given.post_to || [])], speaks: ['tagalog_woman', 'tagalog_man', 'characters'].includes(given.voice) });
     if (problem) return text(problem, true);
-    await box.remember(given);
+    await box.remember(given); if (given.fix_of) await box.flopTaken(given.fix_of).catch(() => {});
     return text(`Nasa pila na ng 24/7. Kusa itong gagawin, ie-edit sa Live editor at titingnan ng Manager${where.length ? `, tapos ia-upload sa ${where.join(', ')}` : ''}. Puwedeng patayin ang phone. Karaniwang 20 hanggang 90 minuto. Makikita ang lagay sa ${origin}/box.html${where.length ? '' : ', at doon din mapapanood ang tapos na video'}.`);
   }
   const id = randomBytes(9).toString('hex');

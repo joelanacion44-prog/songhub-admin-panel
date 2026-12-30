@@ -4,7 +4,7 @@ import { flat } from './doings.js';
 import { createThings } from './doings-2d.js';
 const { sin, cos, abs, max, PI, floor } = Math;
 // Puts somebody on their side: k 0 stands, 1 lies, on a bed or on the ground.
-export const lying = (ctx, act, k) => { ctx.translate(130 * k, (act === 'sleep' ? -160 : -66) * k); ctx.rotate((-PI / 2) * k); };
+export const lying = (ctx, act, k) => { ctx.translate(130 * k, (act === 'sleep' ? -160 : -104) * k); ctx.rotate((-PI / 2) * k); };
 export const SKINS = { fair: ['#f7d3b5', '#e2ab88'], tan: ['#e3ad7f', '#c58a5c'], brown: ['#bd7f51', '#99603a'], dark: ['#8a5838', '#693f27'] };
 export const HAIRS = { black: ['#201b28', '#4a4160'], brown: ['#4b2d20', '#7d4f38'], red: ['#8f3420', '#c65c3a'], blond: ['#d9a441', '#f6d27a'], grey: ['#a9a5b3', '#d6d3de'], white: ['#dedbe6', '#ffffff'], blue: ['#27408f', '#5b7bd6'], pink: ['#c14b86', '#f08cb8'] };
 export const CLOTH = { red: '#d43a3a', orange: '#ee7f2d', yellow: '#f0b429', green: '#2f9e6b', teal: '#1f9aa3', blue: '#2f6fd6', navy: '#27365f', purple: '#7a4fc0', pink: '#e46a98', brown: '#8d5b3c', white: '#f1eef5', grey: '#8b8fa3', black: '#33303d' };

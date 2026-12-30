@@ -30,11 +30,11 @@ let pool = null;
 function reflect(world, beside) {
   if (!view) return; const { glass } = beside.userData; pool ??= { to: new T.WebGLRenderTarget(256, 480, { type: T.HalfFloatType }), cam: new T.PerspectiveCamera(38, 256 / 480, 0.1, 60) }; const { hero } = world; const { x, z } = hero.position; pool.cam.position.set(x + 0.5, 2.1, z + 6); pool.cam.lookAt(x, 1.7 - world.tall * 0.4, z);
   if (glass.pane.material.map !== pool.to.texture) { pool.to.texture.wrapS = T.RepeatWrapping; pool.to.texture.repeat.x = -1; pool.to.texture.offset.x = 1; glass.pane.material.map = pool.to.texture; glass.pane.material.color.set('#cfe2ea'); glass.pane.material.needsUpdate = true; }
-  beside.visible = false; view.setRenderTarget(pool.to); view.render(world.scene, pool.cam); view.setRenderTarget(null); beside.visible = true;
+  beside.visible = false; hero.visible = !world.unseen; view.setRenderTarget(pool.to); view.render(world.scene, pool.cam); view.setRenderTarget(null); beside.visible = true; hero.visible = true;
 }
 // Who stands before a mirror is seen in it: the same drawing, the other way round, cut at the frame.
 function mirrored(world, beside, cam) {
-  const { hero } = world; const { twin } = hero.userData; const glass = beside?.userData.glass; twin.visible = Boolean(glass); if (!glass) return;
+  const { hero } = world; const { twin } = hero.userData; const glass = beside?.userData.glass; twin.visible = Boolean(glass) && !world.unseen; if (!twin.visible) return;
   const k = 0.7; const main = hero.children[0]; const v = beside.worldToLocal(cam.position.clone()); const lean = max(-0.34, min(0.34, v.x * -0.05)); twin.scale.set(-main.scale.x * k, main.scale.y * k, 1); twin.position.set(lean, 0.5 + main.position.y * k + (hero.userData.low || 0), glass.z); twin.rotation.set(0, 0, 0); twin.renderOrder = 2;
   const cut = (nx, d) => { const p = new T.Plane(new T.Vector3(nx, 0, 0), d); return p.applyMatrix4(beside.matrixWorld); }; beside.updateMatrixWorld(); const top = new T.Plane(new T.Vector3(0, -1, 0), glass.y + glass.h / 2).applyMatrix4(beside.matrixWorld); const floor = new T.Plane(new T.Vector3(0, 1, 0), -(glass.y - glass.h / 2)).applyMatrix4(beside.matrixWorld); twin.material.clippingPlanes = [cut(1, glass.w / 2), cut(-1, glass.w / 2), top, floor];
 }
@@ -44,6 +44,7 @@ const ASLEEP = /\b(tulog|natutulog|himbing|nakapikit|asleep|sleep\w*)\b/i;
 const GIANT = /\b(higante|kapre|giant)\w*/i;
 const SOLDIER = /\b(sundalo|hukbo|heneral|kapitan|army|soldiers?|major|general|militar)\b/i;
 const MANY = /\b(lahat|mga tao|taumbayan|kapitbahay|sumigaw sila|everyone|people|crowd|neighbou?rs?)\b/i;
+const UNSEEN = /\b(wala|walang|nawala|nawawala|naglaho|hindi (?:niya )?(?:makita|nakita)|no|without|vanished|missing)\b[^.!?]{0,30}\b(?:repleksi\w*|reflection)|\b(?:repleksi\w*|reflection)\b[^.!?]{0,20}\b(?:nawala|naglaho|vanished|disappeared|is gone)\b/i; // the mirror stays empty when the line says so
 const NOTES = /\b(kumanta|umawit|kanta|awit|sing|sang|singing|song)\w*/i;
 
 let view = null; // one renderer for everything on the page
@@ -164,7 +165,7 @@ function build(plan) {
   if (NOTES.test(say)) bit(9, 0.55, 0.55, (c) => { c.font = '900 58px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 12; c.lineJoin = 'round'; c.strokeStyle = '#191531'; c.strokeText('♪', 32, 34); c.fillStyle = '#fff'; c.fillText('♪', 32, 34); }, (m, i, t) => { const p = (t * 0.45 + i / 9) % 1; m.position.set((i % 2 ? 1 : -1) * (0.9 + chance(i) * 1.1) + sin(t * 3 + i) * 0.15, 2.3 + p * 2.6, 0.4); m.scale.setScalar(0.4 + sin(p * PI) * 0.8); });
   if (wet && !inside) bit(130, 0.03, 0.8, (c) => { c.fillStyle = 'rgba(214,230,255,.75)'; c.fillRect(0, 0, 64, 64); }, (m, i, t) => m.position.set((chance(i * 3) - 0.5) * 13, 8 - ((t * 13 + chance(i) * 9) % 9), (chance(i * 7) - 0.5) * 11));
   if (plan.at === 'sea') bit(26, 0.24, 0.24, (c) => { c.strokeStyle = '#eaffff'; c.lineWidth = 7; c.beginPath(); c.arc(32, 32, 25, 0, 7); c.stroke(); }, (m, i, t) => m.position.set((chance(i * 3) - 0.5) * 10 + sin(t * 2 + i) * 0.2, (t * (0.6 + chance(i)) + chance(i * 5) * 8) % 8, -4 + chance(i * 7) * 5));
-  return { scene, hero, other, crowd, giant, beside, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball'].includes(plan.at), inside, danger, feel, deed, eng, film, paper, real, lens: Boolean(eng) && !pixel && !pace.slow, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
+  return { scene, hero, other, crowd, giant, beside, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball'].includes(plan.at), inside, danger, feel, deed, eng, film, paper, real, unseen: UNSEEN.test(say), lens: Boolean(eng) && !pixel && !pace.slow, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
 }
 const worlds = new Map(); // the last few scenes, by their plan
 function worldOf(plan) {

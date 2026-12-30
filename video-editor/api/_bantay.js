@@ -6,6 +6,7 @@ import { bySubscriber, channelOf, dayOf, edit, forOwner, pulse, report, textsOf 
 import { youtubeDoor } from './_social.js';
 import { widen } from './_reach.js';
 import { event } from './_watch.js';
+import { flopList, rulesFrom } from '../flop.js';
 import { cutTitle, helped, judge, lessonsOf, standing, stopped, titleScore, usualOf, winner } from '../yt-judge.js';
 
 const FILE = 'settings/bantay.json'; const HOUR = 3600e3; const DAY = 24 * HOUR; const MOST = 30;
@@ -151,6 +152,14 @@ export async function lessonOrder() {
   const s = await load(FILE).then((r) => shape(r.data)).catch(() => null); known = { at: Date.now(), order: s && s.mode !== 'off' ? s.lessons.map((l) => l.order).join(' ') : '' }; return known.order;
 }
 const shown = (s) => ({ mode: s.mode, again: s.again, reach: s.reach, playlist: s.playlist, freeze: s.freeze, weekly: s.weekly, since: s.since, last: s.last, lessons: s.lessons.map(({ id, text: t }) => ({ id, text: t })), videos: Object.entries(s.videos).map(([id, { before, ...x }]) => ({ id, ...x, ...(before && { old: before.title }) })).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) });
+// For Claude: the flops with their numbers and descriptions. Null when no channel is connected or nothing was looked at yet.
+export async function flopsForChat() {
+  const s = shown(shape((await load(FILE)).data)); if (!s.videos.length) return null; const list = flopList(s); const texts = {}; const door = await youtubeDoor().catch(() => null);
+  if (door) for (const r of await Promise.allSettled([...new Set([...list.flops.slice(0, 3), list.best_video].filter(Boolean).map((v) => v.id))].map(async (id) => [id, (await textsOf(door.token, id)).about]))) if (r.status === 'fulfilled') texts[r.value[0]] = r.value[1]; return flopList(s, texts);
+}
+export const flopRules = async () => rulesFrom(shown(shape((await load(FILE)).data)).videos);
+// A new version was ordered through Claude: the guard makes no second one.
+export const flopTaken = (id) => change(FILE, (data) => { const d = shape(data); if (!d.videos[id]) return {}; return { data: { ...d, videos: { ...d.videos, [id]: { ...d.videos[id], remade: Date.now(), byClaude: true } }, made: [...d.made, Date.now()].slice(-20) }, result: true }; });
 // makeVideo(topic) puts a video in the line of 24/7.
 export const bantayActions = (makeVideo) => ({
   bantayState: forOwner(async () => shown(shape((await load(FILE)).data))),
