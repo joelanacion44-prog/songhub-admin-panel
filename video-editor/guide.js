@@ -1,5 +1,5 @@
 // Knows where a node belongs in the graph. No page, so it can be tested on its own.
-import { ancestors, childrenOf, connect, isReady, nodeOf, ORDER, parentOf, refusal, TYPES } from './graph.js';
+import { wired, ancestors, childrenOf, connect, isReady, nodeOf, ORDER, parentOf, refusal, TYPES } from './graph.js';
 
 const rank = (node) => ORDER.indexOf(node.type);
 const depth = (graph, n) => ancestors(graph, n.id).length;
@@ -14,10 +14,10 @@ export const looseOf = (graph) => graph.nodes.filter((n) => TYPES[n.type].takes 
 
 // Connects one node where it belongs. What came after that place and belongs later follows the new node.
 export function wireIn(graph, id) {
-  const before = placeFor(graph, id);
+  const before = placeFor(wired(graph), id);
   if (!before) return null;
   const node = nodeOf(graph, id);
-  const later = childrenOf(graph, before.id).filter((n) => rank(n) > rank(node));
+  const later = childrenOf(wired(graph), before.id).filter((n) => rank(n) > rank(node));
   connect(graph, before.id, id);
   // The end of what hangs on this node already.
   let tail = node;

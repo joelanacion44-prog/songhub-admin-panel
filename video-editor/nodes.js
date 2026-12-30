@@ -1,6 +1,6 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
 import { toSrt } from './captions.js';
-import { addPack, ancestors, arrange, CHANNELS, CHECK, childrenOf, connect, DAILY, EXAMPLES, filmNode, gatesOf, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, tieEnd, wholeOffice } from './graph.js';
+import { addPack, ancestors, arrange, CHANNELS, CHECK, childrenOf, connect, DAILY, EXAMPLES, filmNode, gatesOf, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, between, canRest, insert, isOff, wired, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, tieEnd, wholeOffice } from './graph.js';
 import { flowProblem, loadFlows, parseFlow } from './flow.js';
 import { nameOfStep, runFlow } from './flow-run.js';
 import { wireAll, wireIn } from './guide.js';
@@ -207,7 +207,7 @@ function settle() {
   if (!graph.wide) { // from top to bottom, everything that follows moves along
     for (const n of graph.nodes) {
       const more = sizeOf(n.id).h - (heights.get(n.id) ?? sizeOf(n.id).h);
-      if (more) for (const next of graph.nodes) if (ancestors(graph, next.id).includes(n)) next.y += more;
+      if (more) for (const next of graph.nodes) if (ancestors(wired(graph), next.id).includes(n)) next.y += more;
     }
   }
   heights = new Map(graph.nodes.map((n) => [n.id, sizeOf(n.id).h]));
@@ -454,7 +454,7 @@ function schedulePart(node) {
   return out;
 }
 // An app behind the Scheduler: one that lies loose on the board, or a new one.
-function attachApp(gate, type) { let made = graph.nodes.find((n) => n.type === type && !parentOf(graph, n.id)); if (!made) { let i = 1; while (nodeOf(graph, `n${i}`)) i++; made = newNode(`n${i}`, type, gate.x, gate.y + 420); applyMine(made); graph.nodes.push(made); } connect(graph, gate.id, made.id); return made; }
+function attachApp(gate, type) { const asleep = childrenOf(wired(graph), gate.id).find((n) => n.type === type && n.off); if (asleep) { delete asleep.off; return asleep; } let made = graph.nodes.find((n) => n.type === type && !parentOf(graph, n.id)); if (!made) { let i = 1; while (nodeOf(graph, `n${i}`)) i++; made = newNode(`n${i}`, type, gate.x, gate.y + 420); applyMine(made); graph.nodes.push(made); } connect(graph, gate.id, made.id); return made; }
 // Real people: where the films come from, and who made them.
 function peoplePart(node) {
   const out = [make('p', 'Libreng video ng totoong tao mula sa Pexels, hinanap ayon sa bawat eksena. Mga artista at modelo sila, hindi ang mismong tauhan, kaya puwedeng mag-iba ang mukha sa bawat eksena.')];
@@ -521,7 +521,7 @@ const finished = new Set(); // nodes that got ready just now
 const GOODS = { idea: 'Ideya', scenes: 'Mga eksena', clips: 'Mga clip', edit: 'Video', video: 'Tapos na video', end: 'Resulta' };
 const tileOf = (type) => { const face = make('span', '', 'face'); face.append(sceneOf(newNode('n0', type, 0, 0), false)); return face; }; // in the list to choose from
 const STATE = { now: 'Gumagawa', done: 'Tapos', bad: 'May problema', skip: 'Nilaktawan' };
-const stateName = (node) => STATE[states.get(node.id)?.kind] || (!isReady(graph, node) ? 'Hindi pa nakakabit' : results[node.id] ? 'May resulta' : 'Handa');
+const stateName = (node) => isOff(graph, node) ? 'Nakapatay' : STATE[states.get(node.id)?.kind] || (!isReady(graph, node) ? 'Hindi pa nakakabit' : results[node.id] ? 'May resulta' : 'Handa');
 // What was chosen in a node, in a few words: first what the owner wrote, then what differs from the usual, then the first choices.
 function summaryOf(node) {
   if (node.type === 'files') { const chosen = files.get(node.id) || []; return chosen.length ? `${chosen.length} file: ${chosen.map((f) => f.name).join(', ')}` : ''; }
@@ -534,7 +534,7 @@ function summaryOf(node) {
   const files_ = (files.get(node.id) || []).length; return [...words.slice(0, 1), ...(files_ ? [`${files_} upload`] : []), ...[...other, ...usual].slice(0, words.length ? 2 : 3)].join(', ') || TYPES[node.type].about;
 }
 let order = []; let lacks = new Map(); // the nodes in the order of the work, and what is still missing in one of them
-function lookOverAll() { order = [...graph.nodes].sort((a, b) => ancestors(graph, a.id).length - ancestors(graph, b.id).length || (graph.wide ? a.y - b.y : a.x - b.x)); lacks = new Map(problems(graph).filter((p) => p.id).map((p) => [p.id, p.text])); }
+function lookOverAll() { const all = wired(graph); order = [...graph.nodes].sort((a, b) => ancestors(all, a.id).length - ancestors(all, b.id).length || (graph.wide ? a.y - b.y : a.x - b.x)); lacks = new Map(problems(graph).filter((p) => p.id).map((p) => [p.id, p.text])); }
 const workOf = (node) => states.get(node.id)?.say || results[node.id]?.note || '';
 // The result as a small picture on the card; the whole of it is in the panel.
 function glimpse(node) {
@@ -551,7 +551,7 @@ function pickFiles(node, main = false) {
 // A node on the board: small, so that the whole video can be seen at a glance. Its settings are in the panel.
 function cardFor(node) {
   const type = TYPES[node.type]; const state = states.get(node.id)?.kind || '';
-  const card = make('section', '', `node card ${kindOf(node)} ${state}${isReady(graph, node) ? '' : ' loose'}${picked === node.id ? ' picked' : ''}`);
+  const card = make('section', '', `node card ${kindOf(node)} ${state}${isOff(graph, node) ? ' resting' : isReady(graph, node) || graph.only ? '' : ' loose'}${picked === node.id ? ' picked' : ''}`);
   card.dataset.id = node.id;
   Object.assign(card.style, { left: `${node.x}px`, top: `${node.y}px` });
   if (arrived.delete(node.id)) card.classList.add('new');
@@ -670,7 +670,34 @@ function panelFor(node) {
   const shown = outcome(node); if (!say.hidden || shown.length) { const box = make('div', '', 'found'); box.append(make('h3', states.get(node.id)?.kind === 'bad' ? 'Ang problema' : 'Resulta'), say, ...shown); inside.prepend(box); } else inside.append(say);
   const remove = Object.assign(make('button', 'Alisin ang node', 'remove'), { type: 'button', disabled: Boolean(stop) }); remove.setAttribute('aria-label', `Alisin ang ${type.name}`);
   remove.addEventListener('click', () => { if (!free()) return; remember(); const near = order[at - 1] || order[at + 1]; removeNode(graph, node.id); files.delete(node.id); keepFiles(); picked = isWide() ? near?.id || '' : ''; changed(); status(`Inalis ang ${type.name}. Puwede itong i-undo.`); }); inside.append(remove);
-  sheet.append(header, io, inside, steps); return [sheet];
+  sheet.append(header, io, ...actsFor(node), inside, steps); return [sheet];
+}
+/* ---------- what can be done with one node ---------- */
+
+// Only this node and what it needs: to see it before the whole video is made. What was made before it is used again.
+const TRIED = new Set(['export', 'thumb', 'post', 'seo', 'tags', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads']);
+const canTry = (node) => isReady(graph, node) && !['idea', 'files', 'calendar'].includes(node.type) && (['idea', 'scenes', 'clips'].includes(TYPES[node.type].out) || TRIED.has(node.type));
+async function tryNode(node) {
+  if (!free()) return; delete results[node.id]; graph.only = [node.id, ...ancestors(graph, node.id).map((n) => n.id)];
+  try { await start(true); } finally { delete graph.only; saveGraph(); render(); }
+}
+// It stays on the board with its settings, but the work goes past it.
+function switchNode(node) {
+  if (!free()) return; remember(); const name = TYPES[node.type].name;
+  if (node.off) delete node.off; else node.off = true;
+  if (node.off && !isOff(graph, node)) { delete node.off; past.pop(); render(); return status(`Hindi puwedeng patayin ang ${name}: kailangan ito ng kasunod na node.`, true); }
+  states.clear(); changed(); return status(node.off ? `Nakapatay muna ang ${name}. Lalaktawan ito sa Simulan.` : `Bukas na ulit ang ${name}.`);
+}
+function putBetween(type, from, to) {
+  remember(); const id = newId(); insert(graph, applyMine(newNode(id, type, from.x, from.y)), from, to); arrived.add(id); states.clear(); changed(); tidy(); goTo(id); openNode(id); status(`Isiningit ang ${TYPES[type].name} pagkatapos ng ${TYPES[from.type].name}. Puwede itong i-undo.`);
+}
+function addAfter(node) { if (!free()) return; const to = childrenOf(wired(graph), node.id); if (to.length) openAdd(null, { from: node, to }); else { held = node.id; openAdd(); } }
+function actsFor(node) {
+  const acts = make('div', '', 'acts'); const add = (name, sign, act, about) => { const b = Object.assign(make('button', name, `act-${sign}`), { type: 'button', disabled: Boolean(stop), title: about }); b.addEventListener('click', act); acts.append(b); };
+  if (canTry(node)) add(results[node.id] ? 'Ulitin ito' : 'Subukan ito', 'try', () => tryNode(node), 'Ito lang at ang mga nauna rito ang tatakbo');
+  const to = childrenOf(wired(graph), node.id); if (TYPES[node.type].out && (!to.length || between(graph, node, to).length)) add('Magsingit', 'add', () => addAfter(node), 'Maglagay ng node pagkatapos nito');
+  if (canRest(node.type)) add(node.off ? 'Buksan ulit' : 'Patayin muna', 'rest', () => switchNode(node), 'Lalaktawan ito, pero hindi mawawala');
+  return acts.children.length ? [acts] : [];
 }
 const panelButton = (name) => { const b = $('inspector').querySelector(`.${name}`); return b?.disabled ? $('inspector').querySelector('.panel-shut') : b; };
 // A press on a card: let go at once, it opens; with a mouse it is moved; with a finger the board moves, unless the finger waits a moment first.
@@ -722,6 +749,11 @@ function render() {
   $('world').classList.toggle('running', Boolean(stop));
   $('showOutcome').hidden = Boolean(stop) || !graph.nodes.some((n) => results[n.id]?.video);
   lookOverAll(); drawPanel(); const cards = graph.nodes.map(cardFor);
+  const pluses = graph.wires.flatMap((w) => {
+    const [from, to] = [nodeOf(graph, w.from), nodeOf(graph, w.to)]; if (!between(graph, from, [to]).length) return [];
+    const b = Object.assign(make('button', '+', `snip plus${picked && [w.from, w.to].includes(picked) ? ' near' : ''}`), { type: 'button', disabled: Boolean(stop) }); Object.assign(b.dataset, w);
+    b.setAttribute('aria-label', `Magsingit sa pagitan ng ${TYPES[from.type].name} at ${TYPES[to.type].name}`); b.addEventListener('click', () => { if (free()) openAdd(null, { from, to: [to] }); }); return [b];
+  });
   const snips = graph.wires.map((w) => {
     const b = Object.assign(make('button', '×', `snip${picked && [w.from, w.to].includes(picked) ? ' near' : ''}`), { type: 'button', disabled: Boolean(stop) });
     Object.assign(b.dataset, w);
@@ -729,7 +761,7 @@ function render() {
     b.addEventListener('click', () => { if (!free()) return; remember(); graph.wires = graph.wires.filter((x) => x.to !== w.to); changed(); });
     return b;
   });
-  $('world').replaceChildren(wires, ...cards, ...snips);
+  $('world').replaceChildren(wires, ...cards, ...snips, ...pluses);
   cards.forEach((c) => resized.observe(c));
   settle();
   drawWires();
@@ -887,24 +919,24 @@ function tidy() {
   fit(graph.wide ? 0.85 : 0.72);
 }
 let place = null; // where the new node goes
-function openAdd(at = null) {
+function openAdd(at = null, gap = null) { // gap: { from, to }, the place between nodes that are tied already
   place = at;
-  const from = held && nodeOf(graph, held);
-  $('addTitle').textContent = from ? `Ano ang kasunod ng ${TYPES[from.type].name}?` : 'Magdagdag ng node';
+  const from = gap?.from || (held && nodeOf(graph, held)); const may = gap && between(graph, gap.from, gap.to);
+  $('addTitle').textContent = gap ? `Ano ang isisingit pagkatapos ng ${TYPES[from.type].name}?` : from ? `Ano ang kasunod ng ${TYPES[from.type].name}?` : 'Magdagdag ng node';
   $('kinds').replaceChildren();
   let group = '';
   const groups = [...new Set(Object.values(TYPES).map((t) => t.group))];
   for (const [type, t] of Object.entries(TYPES).filter(([id]) => id !== 'posting').sort((a, b) => groups.indexOf(a[1].group) - groups.indexOf(b[1].group))) {
-    if (from && !t.takes?.includes(TYPES[from.type].out)) continue;
+    if (may ? !may.includes(type) : from && !t.takes?.includes(TYPES[from.type].out)) continue;
     if (t.group !== group) $('kinds').append(make('h3', group = t.group));
     const b = Object.assign(make('button', '', t.out || 'end'), { type: 'button' });
     b.dataset.find = `${t.name} ${t.about} ${t.group}`.toLowerCase();
     b.append(tileOf(type), make('strong', t.name), make('small', t.about));
-    b.addEventListener('click', () => { $('addDialog').close('added'); addNode(type, from); });
+    b.addEventListener('click', () => { $('addDialog').close('added'); if (gap) putBetween(type, gap.from, gap.to); else addNode(type, from); });
     $('kinds').append(b);
   }
   for (const [id, pack] of Object.entries(PACKS)) {
-    if (from && TYPES[from.type].out !== pack.needs) continue;
+    if (gap || (from && TYPES[from.type].out !== pack.needs)) continue;
     $('kinds').prepend(make('h3', 'Handang automation'));
     const b = Object.assign(make('button', '', 'end'), { type: 'button' });
     b.dataset.find = `${pack.name} ${pack.about}`.toLowerCase();
@@ -2693,8 +2725,8 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   status('');
   held = '';
   $('hint').hidden = true;
-  for (const n of graph.nodes) if (TYPES[n.type].ends && n.type !== 'night') delete results[n.id]; // old videos would look like new ones
-  for (const n of graph.nodes) if (!isReady(graph, n)) states.set(n.id, { kind: 'skip', say: 'Hindi kasama: hindi nakakabit sa simula' });
+  for (const n of graph.nodes) if (TYPES[n.type].ends && n.type !== 'night' && (!graph.only || graph.only.includes(n.id))) delete results[n.id]; // old videos would look like new ones
+  for (const n of graph.nodes) if (!graph.only && !isReady(graph, n)) states.set(n.id, { kind: 'skip', say: isOff(graph, n) ? 'Nakapatay, kaya nilaktawan' : 'Hindi kasama: hindi nakakabit sa simula' });
   render();
   const lock = await navigator.wakeLock?.request('screen').catch(() => null);
   const kept = await store.read('story').catch(() => null); // the story the user was writing in the editor
@@ -2735,7 +2767,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
     problem = control.signal.aborted ? 'Itinigil.' : error.message;
     for (const [id, state] of states) if (state.kind === 'now') states.set(id, { kind: control.signal.aborted ? '' : 'bad', say: problem });
   }
-  if (!problem) for (const n of ready) if (n.type === 'prompt' && results[n.id]) results[n.id].used = true; // the next run may have a new one
+  if (!problem && !graph.only) for (const n of ready) if (n.type === 'prompt' && results[n.id]) results[n.id].used = true; // the next run may have a new one
   if (!problem && ready.some((n) => n.type === 'prompt')) await saveResults();
   await returnStory(kept);
   lock?.release().catch(() => {});
@@ -2744,6 +2776,10 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   closeTray();
   render();
   saveGraph();
+  if (graph.only) { // a trial of one node
+    const one = nodeOf(graph, graph.only[0]); const bad = states.get(one.id)?.kind === 'bad'; openNode(one.id);
+    return status(problem || (bad ? `Hindi natuloy ang ${TYPES[one.type].name}. Nasa node ang dahilan.` : `Tapos na ang ${TYPES[one.type].name}. Hindi ginalaw ang ibang node.`), Boolean(problem || bad));
+  }
   const film = graph.nodes.find((n) => results[n.id]?.video);
   const sent = graph.nodes.filter((n) => results[n.id]?.url).map((n) => TYPES[n.type].name);
   if (!problem && film) { goTo(film.id); showOutcome(); }

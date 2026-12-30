@@ -111,8 +111,23 @@ export const newNode = (id, type, x = 0, y = 0, values = {}) => ({
   id, type, x, y, values: { ...Object.fromEntries(TYPES[type].fields.map(([name, , , first]) => [name, first])), ...values },
 });
 export const nodeOf = (graph, id) => graph.nodes.find((n) => n.id === id);
-export const parentOf = (graph, id) => nodeOf(graph, graph.wires.find((w) => w.to === id)?.from);
-export const childrenOf = (graph, id) => graph.wires.filter((w) => w.from === id).map((w) => nodeOf(graph, w.to));
+const before = (graph, id) => nodeOf(graph, graph.wires.find((w) => w.to === id)?.from);
+const after = (graph, id) => graph.wires.filter((w) => w.from === id).map((w) => nodeOf(graph, w.to));
+// The graph as it is drawn, with the nodes that are switched off in it. Everything else looks past them, as if they were not there.
+export const wired = (graph) => ({ ...graph, asWired: true });
+// Who decides whether something is posted cannot be switched off: the apps behind it would no longer wait for the owner.
+export const canRest = (type) => Boolean(TYPES[type].takes) && !['check', 'posting', 'schedule'].includes(type);
+export function isOff(graph, n) {
+  if (!n?.off || graph.asWired || !canRest(n.type)) return false;
+  let from = before(graph, n.id); while (from && isOff(graph, from)) from = before(graph, from.id);
+  return after(graph, n.id).every((k) => from && TYPES[k.type].takes?.includes(TYPES[from.type].out)); // what follows has to fit without it
+}
+export const parentOf = (graph, id) => { let n = before(graph, id); while (n && isOff(graph, n)) n = before(graph, n.id); return n; };
+// only: the ids of a trial of one node; the rest of the board is left alone.
+export const childrenOf = (graph, id) => {
+  const list = after(graph, id).flatMap((k) => (isOff(graph, k) ? childrenOf(graph, k.id) : [k]));
+  return graph.only && !graph.asWired && TYPES[nodeOf(graph, id)?.type]?.out !== 'idea' ? list.filter((k) => graph.only.includes(k.id)) : list;
+};
 export const ancestors = (graph, id) => {
   const list = [];
   for (let n = parentOf(graph, id); n && !list.includes(n); n = parentOf(graph, n.id)) list.push(n);
@@ -131,6 +146,7 @@ export function goesAlone(graph, node) {
 
 // Why a wire is not possible; empty when it is.
 export function refusal(graph, from, to) {
+  graph = wired(graph);
   const [a, b] = [nodeOf(graph, from), nodeOf(graph, to)];
   if (!a || !b || a === b) return 'Pumili ng ibang node.';
   if (!TYPES[b.type].takes) return `Simula ang ${TYPES[b.type].name}, kaya walang papasok dito.`;
@@ -148,8 +164,8 @@ export function connect(graph, from, to) {
   graph.wires = [...graph.wires.filter((w) => w.to !== to), { from, to }];
 }
 export function removeNode(graph, id) {
-  const before = parentOf(graph, id);
-  const after = childrenOf(graph, id);
+  const before = parentOf(wired(graph), id);
+  const after = childrenOf(wired(graph), id);
   graph.nodes = graph.nodes.filter((n) => n.id !== id);
   graph.wires = graph.wires.filter((w) => w.from !== id && w.to !== id);
   if (before) for (const next of after) if (!refusal(graph, before.id, next.id)) connect(graph, before.id, next.id); // close the gap
@@ -160,13 +176,13 @@ export function removeNode(graph, id) {
 export const speaksGoogle = (graph) => graph.nodes.some((n) => isReady(graph, n) && (['tts', 'dub', 'cast'].includes(n.type) || (n.type === 'voice' && !['ako', 'hannah', 'troy'].includes(n.values.who))));
 // Can a node of this type stand at the beginning? may: with something before it or without.
 export const starts = (type) => !TYPES[type].takes || Boolean(TYPES[type].may);
-export const isReady = (graph, node) => starts([node, ...ancestors(graph, node.id)].at(-1).type);
+export const isReady = (graph, node) => !isOff(graph, node) && (!graph.only || graph.only.includes(node.id)) && starts([node, ...ancestors(graph, node.id)].at(-1).type);
 
 const hasWords = (types) => ['captions', 'toon', 'live', 'smart'].some((t) => types.includes(t));
 // What has to be repaired before a run: [{ id, text }]. Loose nodes are no problem, they are left out.
 export function problems(graph) {
   const ready = graph.nodes.filter((n) => isReady(graph, n));
-  if (!ready.some((n) => TYPES[n.type].ends)) return [{ id: '', text: 'Wala pang matatapos. Ikabit ang Export, Thumbnail o Title sa dulo.' }];
+  if (!graph.only && !ready.some((n) => TYPES[n.type].ends)) return [{ id: '', text: 'Wala pang matatapos. Ikabit ang Export, Thumbnail o Title sa dulo.' }];
   return ready.flatMap((n) => {
     const line = ancestors(graph, n.id);
     const before = line.map((a) => a.type);
@@ -195,6 +211,7 @@ export const signOf = (graph, node) => JSON.stringify([node, ...ancestors(graph,
 
 // Places the nodes by how far they are from the start. size(id): { w, h }; wide: from left to right, otherwise from top to bottom.
 export function arrange(graph, size, wide) {
+  graph = wired(graph);
   const gap = { along: wide ? 88 : 62, across: wide ? 26 : 22 };
   const ranks = [];
   const visit = (n) => {
@@ -328,6 +345,9 @@ export function tieEnd(graph, always = false) {
 const WRITERS = ['post', 'seo', 'tags', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads'];
 const folded = (list, wires) => { const graph = chain(list, wires); for (const n of graph.nodes) if (WRITERS.includes(n.type)) n.small = true; return graph; }; // many ends stay easy to see
 const office = (list) => { const graph = chain(list, list.slice(1).map((_, i) => [i + 1, i + 2])); wholeOffice(graph); return graph; };
+// What can stand between a node and those that follow it.
+export const between = (graph, from, to) => Object.keys(TYPES).filter((type) => TYPES[type].out && TYPES[type].takes?.includes(TYPES[from.type].out) && to.every((k) => TYPES[k.type].takes?.includes(TYPES[type].out)) && !['live', 'finish', 'check', 'posting', 'schedule', 'export'].includes(type) && (type !== 'trend' || from.type === 'calendar') && !to.some((k) => ['trend', 'live'].includes(k.type)));
+export function insert(graph, node, from, to) { graph.nodes.push(node); connect(graph, from.id, node.id); for (const k of to) connect(graph, node.id, k.id); }
 // Several nodes that are added together, behind one name. from: the node they are tied to when it gives a video.
 export const PACKS = {
   fb: { name: 'Facebook automation', about: 'Tinitingnan ng Manager, ipo-post sa Page mo, at sinasagot ang mga comment at chat', group: 'Auto post', needs: 'video', list: [['check'], ['schedule', { when: 'ask', hour: 'now' }], ['facebook'], ['comment'], ['dm']], wires: [[0, 1], [1, 2], [2, 3], [2, 4], [2, 5]] },
@@ -444,6 +464,7 @@ export function readGraph(saved) {
       if (kind === 'days') { node.values[name] = value.length <= 40000 ? writeDays(readJson(value)) : ''; continue; }
       if (kind === 'flow') { const flow = value.length <= 12000 && parseFlow(value); node.values[name] = flow ? JSON.stringify(flow) : ''; } else if (kind === 'image') { if (LOGO.test(value) && value.length <= 200000) node.values[name] = value; } else if (kind === 'cast') { const chosen = value.length <= 2000 ? readChosen(value) : {}; node.values[name] = Object.keys(chosen).length ? JSON.stringify(chosen) : ''; } else if (kind === 'text' || kind.some(([v]) => v === value)) node.values[name] = value;
     }
+    if (n.off === true && canRest(n.type)) node.off = true; // switched off for now
     if (n.small) node.small = true; // folded on the page; no part of the result
     graph.nodes.push(node);
   }

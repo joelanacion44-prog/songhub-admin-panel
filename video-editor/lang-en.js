@@ -4157,7 +4157,7 @@ Handa na para sa {0}. Panoorin muna, tapos pindutin ang OK.|Ready for {0}. Watch
 I-post na ang video sa {0}?|Post the video to {0} now?
 {0} (kay Claude)|{0} (to Claude)
 Naipadala na sa lahat|Sent to all
-Hindi natuloy ang {0}. Nasa node ang dahilan.|{0} failed. The reason is in the node.
+Hindi natuloy ang {0}. Nasa node ang dahilan.|{0} did not go through. The node says why.
 Naipadala na sa lahat ng app.|Sent to all apps.
 Ginawa sa Nodes|Made in Nodes
 Naglagay ng {0} tunog: {1}|{0} sounds were added: {1}
@@ -7621,7 +7621,7 @@ Isulat ang unang linya|Write the first line
 Mabilis na check, libre|Quick check, free
 Marka ng AI|AI score
 Sinusukat ng AI ang hook…|The AI is testing the hook…
-Subukan ito|Try this
+Subukan ito|Try this one
 Subukan ang isa sa mga ito|Try one of these
 Ilagay sa script|Put into the script
 Gumagamit ng 1 tanong ang AI. Hula ang marka: ang totoong sagot ay ang bilang ng hindi nag-swipe sa YouTube page.|The AI uses 1 request. The score is a guess: the real answer is how many did not swipe, on the YouTube page.
@@ -8162,4 +8162,20 @@ Pumili sa larawan, tapos Simulan na|Choose from the pictures, then Start
 Anong klase?|Which kind?
 Kusa araw-araw|Every day by itself
 I-save o burahin|Save or delete
-Wala ka pang na-save na ayos. Pindutin ang I-save o burahin sa ibaba.|You have not saved a layout yet. Press Save or delete below.`);
+Wala ka pang na-save na ayos. Pindutin ang I-save o burahin sa ibaba.|You have not saved a layout yet. Press Save or delete below.
+Ulitin ito|Do it again
+Magsingit|Insert
+Patayin muna|Switch off
+Buksan ulit|Switch on
+Nakapatay|Switched off
+Ito lang at ang mga nauna rito ang tatakbo|Only this one and those before it run
+Maglagay ng node pagkatapos nito|Put a node after this one
+Lalaktawan ito, pero hindi mawawala|It is skipped, but it stays
+Nakapatay, kaya nilaktawan|Switched off, so it was skipped
+Hindi puwedeng patayin ang {0}: kailangan ito ng kasunod na node.|{0} cannot be switched off: the next node needs it.
+Nakapatay muna ang {0}. Lalaktawan ito sa Simulan.|{0} is switched off. Start skips it.
+Bukas na ulit ang {0}.|{0} is on again.
+Isiningit ang {0} pagkatapos ng {1}. Puwede itong i-undo.|Put {0} after {1}. You can undo it.
+Ano ang isisingit pagkatapos ng {0}?|What goes after {0}?
+Magsingit sa pagitan ng {0} at {1}|Insert between {0} and {1}
+Tapos na ang {0}. Hindi ginalaw ang ibang node.|{0} is done. The other nodes were left alone.`);
