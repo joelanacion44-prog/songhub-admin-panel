@@ -11,7 +11,7 @@ import { heaven, lighten, paintSky, wind } from './nature.js';
 import { buildPlace, CROWDED, isIndoors, makeProp, propFor } from './bloke-world.js';
 import { DRAWN, lookFor } from './style-engine.js';
 import { through } from './bloke-lens.js';
-import { cardFor, directed, isGrand, standFor } from './shots.js';
+import { cardFor, closing, directed, isGrand, standFor } from './shots.js';
 import { along, pathFor } from './camera-path.js';
 import { secondSpeaks, speechOf } from './acting.js';
 import { paperFolk } from './paper-folk.js';
@@ -227,7 +227,7 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   if (!T || broken) { drawKomiks(ctx, w, h, t, part, plan); return; }
   const seconds = part > 0.001 ? t / part : 5;
   plan.shots ??= {};
-  const shots = (plan.shots[Math.round(seconds * 20)] ??= plan.host || roams(worldOf(plan)) ? shotsOf(plan, seconds) : directed({ say: plan.say, n: plan.n, act: plan.act, angle: plan.angle, pair: Boolean(plan.pair), grand: isGrand(plan.spot), things: worldOf(plan).beside !== null || Boolean(amountIn(plan.say || '')) }, seconds));
+  const shots = (plan.shots[Math.round(seconds * 20)] ??= plan.host || roams(worldOf(plan)) ? shotsOf(plan, seconds) : (plan.tail && seconds > plan.tail + 1.5 ? (list) => closing(list, seconds) : (list) => list)(directed({ say: plan.say, n: plan.n, act: plan.act, angle: plan.angle, pair: Boolean(plan.pair), grand: isGrand(plan.spot), things: worldOf(plan).beside !== null || Boolean(amountIn(plan.say || '')) }, plan.tail && seconds > plan.tail + 1.5 ? seconds - plan.tail : seconds)));
   const at = max(0, shots.findLastIndex((s) => t >= s.from - 1e-6));
   const shot = shots[at];
   const world = worldOf(plan);
@@ -289,7 +289,7 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   const low = thing ? 0.12 : film.card ? 0 : shot.still && !world.paper ? 0 : shot.view ? { face: 0.3, wide: 0.55, full: 0.35, high: 0.3 }[shot.view] ?? 0.28 : wide || placed && plan.angle !== 'mukha' ? 0 : shot.kind === 'face' ? 0.24 : shot.kind === 'wide' ? 0.3 : 0.32; // room for the words below the middle
   const eye_ = film_ ? mix(film_[0], film_[1], p) : eye; const [ax, az] = [lead[0] * near * (lies ? 0 : 1) + hero.position.x * with_ + (other ? other.position.x - hero.position.x : 0) * to, lead[2] * near * (lies ? 0 : 1) + hero.position.z * with_ + (other ? other.position.z - hero.position.z : 0) * to];
   const wall = { hallway: 2.75, train: 2.9 }[plan.spot || plan.at] || (world.inside ? 5.7 : 0); // the camera stays between the walls
-  const across = eye_[0] + ax; cam.position.set((wall ? max(-wall, min(wall, across)) : across), max(0.4, eye_[1] - (lies ? 0 : down)), eye_[2] + az);
+  const across = eye_[0] + ax; cam.position.set((wall ? max(-wall, min(wall, across)) : across), min(world.inside ? 5.15 : 99, max(0.4, eye_[1] - (lies ? 0 : down))), eye_[2] + az);
   cam.lookAt(film.see[0] + ax, film.see[1] - (lies ? 0 : down) - low, film.see[2] + az);
   cam.rotateZ(placed ? placed.roll || 0 : shot.view ? 0 : side * 0.02 * (1 - run));
   if (hero.userData.paper) { hero.userData.face(cam); other?.userData.face?.(cam); for (const p of crowd) p.userData.face?.(cam); for (const p of world.life.passers || []) p.userData.face?.(cam); mirrored(world, beside, cam); }

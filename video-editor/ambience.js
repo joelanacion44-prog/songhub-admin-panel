@@ -29,7 +29,7 @@ export function soundsOf(plan, seconds) {
   if (weather === 'storm') for (let t = 0.1; t < seconds - 0.4; t += 2.7 * 2) events.push([t, 'thunder']);
   if (act === 'cheer' && !plan.quiet) events.push([0.15, 'tada'], [0.5, 'clap']);
   if (at !== 'sky' && at !== 'space') events.push(...heardAt(act, seconds));
-  return { beds: [...new Set(beds.filter(Boolean))], events: events.sort((a, b) => a[0] - b[0]) };
+  return { beds: [...new Set(beds.filter(Boolean))], events: plan.tail ? [] : events.sort((a, b) => a[0] - b[0]) }; // the last scene ends without steps, bangs and pops
 }
 
 let noise = null; // two seconds of it, used by everything

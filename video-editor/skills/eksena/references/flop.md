@@ -22,7 +22,7 @@ The times come from `next_version_must`. With the usual cliff between second 5 a
 | 6 to 11 | **Second turn**: the thing comes closer to the hero. Something new to see, a strong sound |
 | 11 to 18 | The hero tries something, and it fails |
 | 18 to 25 | The answer, which is worse than the question |
-| last line | At most 14 words. It opens a new question or leads back to the first picture |
+| last line | At most 18 words, a finished sentence that says how it ended |
 
 Five or six scenes of 8 to 13 words, 18 to 34 seconds in all.
 

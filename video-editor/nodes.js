@@ -41,6 +41,7 @@ import { COLOURS } from './writers.js';
 import { editScenes, measure, recordScenes } from './lines.js';
 import { addPost, loadPosts, savePosts } from './schedule.js';
 import { dueOf, sayTime } from './post-time.js';
+import { endWell, isStory, TAIL, withTail, wordFor } from './ending.js';
 import { workOn } from './team.js';
 import { joinLines, sound, toWav } from './voiceover.js';
 import { groupWords, splitScript } from './captions.js';
@@ -1592,11 +1593,11 @@ async function drawScenes(node, signal) {
   setClear(node.values.clear === '1');
   try { return await makeScenes(node, signal); } finally { setLens(null); setClear(false); }
 }
-const DRAWN_AS = 'mga tauhan 13 '; // another one when the drawings have changed, so that films of the old look are made anew
+const DRAWN_AS = 'mga tauhan 14 '; // another one when the drawings have changed, so that films of the old look are made anew
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;
-  const { scenes: timed, total } = await toLength(node, given, want, signal); const scenes = await withSet(node, timed);
+  const closes = !piece || piece.from + given.length >= piece.all; const { scenes: timed, total: spoken } = await toLength(node, given, closes && want > 14 ? want - TAIL : want, signal); const total = spoken + (closes ? TAIL : 0); const set = await withSet(node, timed); const scenes = closes ? withTail(set) : set; // the last word is not cut off
   const short = want && Math.abs(total - want) > want * 0.05 ? `. Mga ${Math.round(total)} segundo lang, dahil ${total < want ? 'maikli' : 'mahaba'} ang script. Pindutin ang Gumawa ng bago sa Script` : `, ${Math.round(total)} segundo`;
   // The words too: a new script from the same settings needs new pictures.
   const { list, mix } = mediaOf(node);
@@ -1605,7 +1606,7 @@ async function makeScenes(node, signal) {
   if (results[node.id]?.clips && results[node.id].sign === sign) return mark(node.id, 'done', 'Ginamit ulit ang naunang animation');
   const power = powerOf(node); const real3d = !show && LIT.includes(node.values.style); const lit = !show && LIT.includes(node.values.style) && choiceOf(node.values, darkStory(scenes, script)); setEngine(lit || null); const angleAt = (i) => angleOf(node.values.angle, (piece?.from || 0) + i, piece?.all || scenes.length);
   // Over every finished frame: the angle (in a 3D world the camera itself stands there), the light, and the thrill.
-  const lens = (i) => { const seconds = secondsFor(scenes[i], 26); const over = [(!real3d || mine[i] !== undefined || shares[i]?.length) && bendOf(angleAt(i) === 'mukha' && !show && node.values.style === 'komiks' && !shares[i]?.length ? '' : angleAt(i), { i, seconds }), (!lit || mine[i] !== undefined || shares[i]?.length) && lightOver(node.values.light), power && lensOf({ i: (piece?.from || 0) + i, n: piece?.all || scenes.length, seconds, power, calm: real3d && node.values.style !== 'piksel' && mine[i] === undefined && !shares[i]?.length })].filter(Boolean); setLens(over.length ? (...frame) => { for (const one of over) one(...frame); } : null); };
+  const lens = (i) => { const seconds = secondsFor(scenes[i], 26); const over = [(!real3d || mine[i] !== undefined || shares[i]?.length) && bendOf(angleAt(i) === 'mukha' && !show && node.values.style === 'komiks' && !shares[i]?.length ? '' : angleAt(i), { i, seconds }), (!lit || mine[i] !== undefined || shares[i]?.length) && lightOver(node.values.light), power && lensOf({ i: (piece?.from || 0) + i, n: piece?.all || scenes.length, seconds, power, calm: real3d && node.values.style !== 'piksel' && mine[i] === undefined && !shares[i]?.length }), scenes[i].last && ((ctx, w, h, t) => { const dark = Math.min(1, Math.max(0, (t - seconds + 0.6) / 0.5)); if (dark) { ctx.fillStyle = `rgba(4,5,10,${dark * 0.92})`; ctx.fillRect(0, 0, w, h); } })].filter(Boolean); setLens(over.length ? (...frame) => { for (const one of over) one(...frame); } : null); };
   const mine = [];
   const all = shareMedia(piece ? piece.all : scenes.length, list.length, mix); const shares = piece ? all.slice(piece.from, piece.from + scenes.length) : all;
   const times = {}; // how often each was shown
@@ -1648,7 +1649,7 @@ async function makeScenes(node, signal) {
   const clips = [];
   for (const [i, scene] of scenes.entries()) {
     lens(i);
-    const plan = mine[i] ? null : planScene(scene, i, scenes.length, story, node.values.who, drama ? drama.draw : node.values.style === 'larawan' ? '' : node.values.style); if (plan) plan.angle = angleAt(i); if (plan && scene.audio) try { const heard = await sound(scene.audio); plan.levels = levelsOf(heard.getChannelData(0), heard.sampleRate); plan.spoken = scene.voiceSeconds || heard.duration; } catch (error) { console.warn('No lips', error); } if (plan && power === 1 && afraid) { if (plan.act === 'cheer') plan.act = 'surprised'; plan.tense = 'shock'; }
+    const plan = mine[i] ? null : planScene(scene, i, scenes.length, story, node.values.who, drama ? drama.draw : node.values.style === 'larawan' ? '' : node.values.style); if (plan) { plan.angle = angleAt(i); if (scene.last) plan.tail = TAIL; } if (plan && scene.audio) try { const heard = await sound(scene.audio); plan.levels = levelsOf(heard.getChannelData(0), heard.sampleRate); plan.spoken = scene.voiceSeconds || heard.duration; } catch (error) { console.warn('No lips', error); } if (plan && power === 1 && afraid) { if (plan.act === 'cheer') plan.act = 'surprised'; plan.tense = 'shock'; }
     const video = mine[i] || await makeToon(plan, node.values.shape, secondsFor(scene, 26), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
     if (!video) throw new Error('Itinigil.');
     clips.push({ ...scene, video });
@@ -1757,6 +1758,8 @@ const lengthOf = (blob) => new Promise((resolve) => {
   video.addEventListener('loadeddata', () => end(video.videoWidth ? (Number.isFinite(video.duration) ? video.duration : 1) : 0), { once: true });
   video.addEventListener('error', () => end(0), { once: true });
 });
+// What stands at the end of this video: the word for it when it is a story, unless the owner does not want it or a series goes on.
+function endOf(node, made) { const line = [node, ...ancestors(graph, node.id)]; const of = (type) => line.find((n) => n.type === type); const script = of('script'); const scenes = results[of('toon')?.id]?.clips || results[script?.id]?.scenes || []; const wants = (of('finish') || graph.nodes.find((n) => n.type === 'finish' && ancestors(graph, n.id).includes(node)))?.values.wakas !== ''; const story = made && wants && isStory({ content: script?.values.content, way: script?.values.way, topic: of('idea')?.values.topic || '', scenes }); return { made, series: Boolean(of('series')?.values.next?.trim()), word: story ? wordFor(scenes.map((s) => s.say).join(' ')) : '' }; }
 // The project behind each exported film, for the Live editor that goes over it once more.
 const projects = new Map();
 async function finishFilm(node, signal) {
@@ -1769,7 +1772,7 @@ async function finishFilm(node, signal) {
     await store.erase(); await store.restore(project.saved); let made; let did = ''; let looked = null;
     await onBench({ saved: true }, password, ({ view, say, part }) => showWork(node.id, part ? `Ini-export ulit, ${Math.round(part * 100)}%` : say, view, part), signal, async (bench) => {
       const { ed } = bench; const { finishLive } = await import('./live-finish.js');
-      did = await finishLive(ed, bench, { ask: (v, s) => patient(node, signal, () => askApi('pick', v, s)), bare: (media, time, clip, short) => bareOf(ed, media, time, clip, short), full: node.values.how === 'full', styled: line.some((n) => ['styleedit', 'smart', 'podcast', 'vlog', 'effects', 'live', 'custom'].includes(n.type)), drawn: Boolean(toon), cta: node.values.cta, hook: (script && results[script.id]?.hook) || '', tell: (say) => showWork(node.id, say, null, 0.4), signal });
+      did = await finishLive(ed, bench, { ask: (v, s) => patient(node, signal, () => askApi('pick', v, s)), bare: (media, time, clip, short) => bareOf(ed, media, time, clip, short), full: node.values.how === 'full', styled: line.some((n) => ['styleedit', 'smart', 'podcast', 'vlog', 'effects', 'live', 'custom'].includes(n.type)), drawn: Boolean(toon), cta: node.values.cta, ending: endOf(node, Boolean(toon)), hook: (script && results[script.id]?.hook) || '', tell: (say) => showWork(node.id, say, null, 0.4), signal });
       if (graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node)) looked = await lookOver(bench, project.silent, (say) => showWork(node.id, say));
       showWork(node.id, 'Ini-export ulit…'); made = await bench.export(); await bench.saved();
     });
@@ -2281,6 +2284,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         if (TECH.includes(node.type)) return techWork(node, bench, signal);
         if (node.type === 'dub') { await dubVideo(node, bench, signal); if (bench.ed.voice && bench.ed.captions.length) silent = false; return undefined; } // now somebody speaks
         if (node.type === 'custom') return ownSteps(node, bench, signal);
+        if (node.type === 'export' && !piece) { endWell(bench.ed, endOf(node, Boolean(made))); await bench.saved(); }
         const looked = node.type === 'export' && graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node) && await lookOver(bench, silent, (say) => showWork(node.id, say));
         let out;
         try { out = await (node.type === 'revise' ? patient(node, signal, () => { bench.fresh(); return bench.revise(node.values); }, (ms) => { bench.fresh(); const end = Date.now() + ms; return bench.until(() => Date.now() > end); }) : node.type === 'thumb' && node.values.how !== 'frame' ? coverOf(node, bench, signal).then((made) => chooseCover(node, bench, made, signal)) : bench[node.type](node.values)); } catch (error) {

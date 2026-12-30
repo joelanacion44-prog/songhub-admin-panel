@@ -1847,7 +1847,7 @@ async function placeStory(scenes, shape) {
     else if (scene.move !== 'still') clip.keys = moveKeys(clip, MOVES[scene.move || MOTIONS[i % MOTIONS.length]]);
     added.push(clip);
     if (scene.audio) spoken.push({ start, buffer: await decode(scene.audio) });
-    if (scene.say) words.push(...timeWords(scene.say, start, scene.voiceSeconds || seconds - 0.2));
+    if (scene.say) words.push(...timeWords(scene.say, start, scene.voiceSeconds || seconds - 0.2 - (scene.last ? scene.rest || 0 : 0)));
     start += seconds;
   }
   if (clips.length === 0) history = [];

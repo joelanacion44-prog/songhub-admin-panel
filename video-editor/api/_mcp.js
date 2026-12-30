@@ -3,6 +3,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chain, planAll, readPlan, signOf, TYPES } from '../graph.js';
 import { LAYOUT_NAMES, PLACE_NAMES, THING_NAMES } from '../toon.js';
+import { noEnd } from '../ending.js';
 import { weakSpots } from '../flop.js';
 import { sameInside } from '../original.js';
 import { originOf, validToken } from './_oauth.js';
@@ -90,7 +91,7 @@ const design = {
     sounds: choice(options('sfx', 'mood').filter((v) => v !== 'auto'), 'Mood of the sound effects. Leave out to choose by the story.'),
     sound_amount: choice(['few', 'some', 'many'], 'Default some.'),
     jolts: { type: 'integer', enum: [0, 1, 2, 3], description: 'Sudden scares in the middle, only for horror and mystery. Leave out for the rest.' },
-    loop: flag('The end goes back to the beginning, so that a Short plays on.'),
+    loop: flag('The end goes back to the beginning. Only when the user asks for it, and only with ending none: a story should have an end.'),
     thumbnail: choice(options('thumb', 'layout'), 'close: a large face; shadow: a face with something behind it; split: a person and a thing; scene: a scene of the video.'),
     thumbnail_words: string('The exact words on the thumbnail: 2 to 4 words that add to the title. Always give them, otherwise an AI makes them up.', 60),
     thumbnail_label: string('A small label above them, one word such as MISTERYO', 24),
@@ -260,7 +261,7 @@ export function planOf(name, a) {
     at = graded(at);
     at = add('opening', at, given({ words: d.opening_words, teaser: d.first_second === 'words' ? '' : d.first_second }));
     if (d.jolts) at = add('jolt', at, { count: String(d.jolts) });
-    if (d.loop) at = add('loop', at);
+    if (d.loop && a.ending === 'none') at = add('loop', at); // a story has an end
     const words = a.post_language === 'none' ? 'tl' : a.post_language || 'tl'; // a post needs a title
     add('thumb', at, cover); add('post', at, { to: words });
     const apps = [...new Set(a.post_to || [])];
@@ -373,6 +374,7 @@ async function call(name, given, origin, box) {
   if (name === 'make_and_upload_video') {
     const why = [...sameInside(given, { said: given.my_words === true }), ...(given.again ? [] : await box.tooClose(given))];
     if (given.fix_of && given.my_words !== true) { const weak = weakSpots(given.scenes, await box.flopRules()); if (weak.length) return text(`Not started, because it would flop at the same places: ${weak.join('; ')}. Rewrite these parts and call again.`, true); }
+    const open = given.my_words !== true && noEnd(given.scenes); if (open) return text(`Not started: ${open}. Rewrite the last scene and call again.`, true);
     if (why.length) return text(`Not started, because it would look mass produced: ${why.slice(0, 8).join('; ')}. Rewrite these parts with something that only this story has, and call again.`, true);
   }
   if (name === 'make_and_upload_video' && given.where === 'cloud' && ['ai_photo', 'real_people'].includes(given.pictures)) return text('The keys for ai_photo and real_people are only on the device of the user. Leave where out, or use pictures drawn.', true);

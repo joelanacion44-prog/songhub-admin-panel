@@ -46,7 +46,7 @@ In `komiks`, `block` and `bloke` the people stand inside a real 3D place, and th
 ### 1. Katatakutan (fear)
 
 ```json
-{ "style": "komiks", "music": "suspense", "design": { "light": "dilim", "time": "night", "first_second": "eyes", "captions": "komiks", "caption_colour": "Puti", "caption_words": "2", "caption_size": "large", "sounds": "suspense", "sound_amount": "some", "jolts": 0, "loop": true, "thumbnail": "shadow" } }
+{ "style": "komiks", "music": "suspense", "design": { "light": "dilim", "time": "night", "first_second": "eyes", "captions": "komiks", "caption_colour": "Puti", "caption_words": "2", "caption_size": "large", "sounds": "suspense", "sound_amount": "some", "jolts": 0, "thumbnail": "shadow" } }
 ```
 
 ### 2. Misteryo (curiosity)
@@ -64,7 +64,7 @@ In `komiks`, `block` and `bloke` the people stand inside a real 3D place, and th
 ### 4. Katatawanan (laughter)
 
 ```json
-{ "style": "komiks", "music": "nakakatawa", "design": { "energy": "thrill", "first_second": "rush", "captions": "komiks", "caption_colour": "Puti", "caption_words": "2", "caption_size": "large", "sounds": "nakakatawa", "sound_amount": "some", "jolts": 0, "loop": true, "thumbnail": "close" } }
+{ "style": "komiks", "music": "nakakatawa", "design": { "energy": "thrill", "first_second": "rush", "captions": "komiks", "caption_colour": "Puti", "caption_words": "2", "caption_size": "large", "sounds": "nakakatawa", "sound_amount": "some", "jolts": 0, "thumbnail": "close" } }
 ```
 
 ### 5. Tips at paliwanag (trust)
@@ -88,7 +88,7 @@ In `komiks`, `block` and `bloke` the people stand inside a real 3D place, and th
 ### 8. Hinaharap at teknolohiya (excitement)
 
 ```json
-{ "style": "piksel", "music": "hiphop", "design": { "light": "neon", "time": "night", "first_second": "crack", "captions": "neon", "caption_colour": "Kuryente", "caption_words": "2", "caption_size": "large", "sounds": "laro", "sound_amount": "some", "jolts": 0, "loop": true, "thumbnail": "scene" } }
+{ "style": "piksel", "music": "hiphop", "design": { "light": "neon", "time": "night", "first_second": "crack", "captions": "neon", "caption_colour": "Kuryente", "caption_words": "2", "caption_size": "large", "sounds": "laro", "sound_amount": "some", "jolts": 0, "thumbnail": "scene" } }
 ```
 
 ## Quality: what separates good from cheap
@@ -101,7 +101,7 @@ Go through this list before you call the tool. Each point is a mistake that was 
 4. **The person stays the same** in every scene, also in `people` and `picture`.
 5. **Sharp.** Leave `detail` out: the scenes are drawn in Full HD, and a slow device goes back by itself.
 6. **Room for the words.** Opening words are at the top and captions at the bottom, so the important thing belongs in the middle.
-7. **The last scene is planned.** It answers the first one: the same place, seen differently.
+7. **The last scene is the end.** It says how it turned out and for whom, in a finished sentence. No question, no dots, no "abangan": the site refuses those. The video then stays for two seconds without sound effects, with the word WAKAS or THE END.
 
 Read your scenes once more as a list of pictures without the words. If somebody could still tell what happens, the design is good.
 

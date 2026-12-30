@@ -17,7 +17,7 @@ export async function openStrong(ed, { hook = '', kind = '', at, film, tell = ()
   return [...(made ? [`unang segundo: ${made}`] : []), ...strongStart(ed, { text: hook })].join('; ');
 }
 // styled: an earlier node gave the video its style. drawn: scenes with a camera of their own. Returns what was done, in words.
-export async function finishLive(ed, bench, { ask, bare, full = false, styled = false, drawn = false, cta = '', hook = '', tell = () => {}, signal }) {
+export async function finishLive(ed, bench, { ask, bare, full = false, styled = false, drawn = false, cta = '', ending = null, hook = '', tell = () => {}, signal }) {
   const did = [];
   if (!ed.captions.length && !ed.voice) { tell('Nakikinig ang bot ng Captions'); try { await bench.captions({}); if (ed.captions.length) did.push('captions'); } catch (error) { if (signal.aborted) throw error; console.warn(error); } bench.fresh(); }
   if (full || !styled) { const { say } = await lookAndEdit(ed, { ask, bare, drawn, tell, signal }); did.push(say.replace(/^.*?Ginawa: /, '')); } else {
@@ -34,7 +34,8 @@ export async function finishLive(ed, bench, { ask, bare, full = false, styled = 
   tell('Tinatapos ang mga detalye');
   const total = totalOf(ed.clips);
   if (total > 6 && !ed.texts.some((t) => t.start < 2.5 && t.by !== 'hook') && await openStrong(ed, { hook, tell, signal })) did.push('malakas na simula'); if (total > 6 && total < 200) { const { mended } = wakeAll(ed); if (mended) did.push(`${mended} matamlay na bahagi ang ginising`); }
-  if (cta && total > 8 && !ed.texts.some((t) => t.end > total - 2.8)) { putCta(ed, cta, 'dulo'); did.push('tawag sa manonood'); }
+  if (cta && total > 8 && !ed.texts.some((t) => t.end > total - 2.8 && t.by !== 'end')) { putCta(ed, cta, 'dulo'); did.push('tawag sa manonood'); }
+  if (ending) { const { endWell } = await import('./ending.js'); const end = endWell(ed, ending); if (end) did.push(end); }
   if (ed.value('bar') === 'none') { ed.set({ bar: 'bottom' }); did.push('progress bar'); }
   // Short clips of one shot follow one another without a join: a soft one, unless a join was chosen.
   if (ed.clips.length > 1 && ed.value('transition') === 'none' && !drawn && ed.clips.every((c) => lengthOf(c) > 1.2)) { ed.set({ transition: 'dissolve', transitionSeconds: 0.25 }); did.push('transition'); }

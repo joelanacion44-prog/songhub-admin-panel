@@ -65,7 +65,7 @@ When the user names a goal such as one or three million views, take it seriously
 3. **Every 2 to 3 seconds something new:** another place, face, thing or sound.
 4. **At one third a new question,** so that those who guessed the end stay: "Pero hindi iyon si Lola."
 5. **The turn at about 80 percent,** and nothing after it but one line.
-6. **The last line leads back to the first** (`loop: true`).
+6. **The story ends.** The last line answers the question of the first one: what happened and to whom. A story that is cut off feels like a mistake. No sound effects in the last scene. `loop` only when the user asks for it, with `ending: "none"`.
 7. **Understood without sound,** and in one viewing.
 8. **One idea that travels.** Something everybody knows (a grandmother, a school, a phone, a jeepney) with one thing wrong in it.
 

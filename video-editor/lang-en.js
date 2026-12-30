@@ -8032,4 +8032,8 @@ Itinuloy kahit may mali: {0}|Went on although something is wrong: {0}
 6 ng gabi|6 in the evening
 8 ng gabi|8 in the evening
 10 ng gabi|10 in the evening
-11 ng gabi|11 in the evening`);
+11 ng gabi|11 in the evening
+Wakas ng kuwento|End of the story
+Kusa: may WAKAS kapag kuwento|Automatic: says THE END when it is a story
+nilagyan ng {0}|added {0}
+{0} tunog sa dulo ang inalis|removed {0} sounds at the end`);

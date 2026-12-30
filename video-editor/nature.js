@@ -27,8 +27,13 @@ const MADE_OF = {
   roof: (u, v) => { const row = floor(v * 6); const x = u * 8; const k = floor(x); const [a, b] = [x - k, v * 6 - row]; const round = sqrt(max(0, 1 - (a * 2 - 1) ** 2)); const tone = dice(k, row, 91); const g = cloudy(u, v, 10, 4, 92); const lip = soft(0, 0.16, b); const l = (0.5 + round * 0.42) * (0.76 + tone * 0.3) * (0.76 + g * 0.42) * (0.62 + lip * 0.38); return grey(l, round * 0.8 * (0.5 + lip * 0.5)); },
   nipa: (u, v) => { const row = floor(v * 5); const b = v * 5 - row; const s = noise(u * 120, v * 7, 120, 101) * 0.6 + noise(u * 64, v * 12, 64, 102) * 0.4; const end = soft(0, 0.2, b + (s - 0.5) * 0.3); return grey((0.5 + s * 0.56) * (0.5 + end * 0.5), s * 0.7 * end + 0.1, 0.03); },
 };
-const SPAN = { '': 3, grass: 5, sand: 4, asphalt: 4, plaster: 4, brick: 2.4, stone: 3, tile: 3.2, plank: 2.2, roof: 2.4, nipa: 1.9 }; // how many units one tile covers
-const ROUGH = { tile: 0.42, asphalt: 0.86, plank: 0.7, '': 0.66, stone: 0.78 }; const DEEP = { '': 0.12, plaster: 0.35, grass: 0.8, sand: 0.4, tile: 0.35 };
+Object.assign(MADE_OF, {
+  wood: (u, v) => { const ring = noise(u * 26 + sin(v * 6.28) * 0.7, v * 3, 26, 111); const fine = noise(u * 128, v * 6, 128, 112); const wave = sin((u * 13 + cloudy(u, v, 4, 3, 113) * 2.2) * PI * 2) * 0.5 + 0.5; const l = 0.68 + ring * 0.2 + fine * 0.1 + wave * 0.1; return [l * 1.02, l * 0.98, l * 0.94, 0.5 + fine * 0.2]; },
+  cloth: (u, v) => { const long = noise(u * 90, v * 14, 90, 122); const across = noise(u * 14, v * 90, 14, 123); const g = cloudy(u, v, 6, 4, 121); return grey(0.84 + (long - 0.5) * 0.09 + (across - 0.5) * 0.09 + (g - 0.5) * 0.12, long * 0.3 + across * 0.3 + g * 0.3); }, // no even weave: small in the picture it would flicker
+  wicker: (u, v) => { const [i, j] = [floor(u * 16), floor(v * 16)]; const [a, b] = [u * 16 - i, v * 16 - j]; const over = (i + j) % 2; const round = sin((over ? a : b) * PI); const l = 0.52 + round * 0.42 + dice(i, j, 131) * 0.1; return grey(l, round * 0.8, 0.02); },
+});
+const SPAN = { wood: 2.4, cloth: 1.3, wicker: 1.2, '': 3, grass: 5, sand: 4, asphalt: 4, plaster: 4, brick: 2.4, stone: 3, tile: 3.2, plank: 2.2, roof: 2.4, nipa: 1.9 }; // how many units one tile covers
+const ROUGH = { wood: 0.42, cloth: 0.98, tile: 0.36, asphalt: 0.86, plank: 0.7, '': 0.66, stone: 0.78 }; const DEEP = { wood: 0.16, cloth: 0.22, '': 0.12, plaster: 0.35, grass: 0.8, sand: 0.4, tile: 0.35 };
 export const paints = Object.keys(MADE_OF);
 export function pixelsOf(name, side = SIDE) { const f = MADE_OF[name] || MADE_OF['']; const out = new Uint8Array(side * side * 4); for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) { const c = f((x + 0.5) / side, (y + 0.5) / side); for (let i = 0; i < 4; i++) out[(y * side + x) * 4 + i] = max(0, min(255, c[i] * 255)); } return out; }
 const maps = new Map(); const mats = new Map();

@@ -30,6 +30,8 @@ export function directed({ say = '', n = 0, act = 'talk', angle = '', things = f
   if (things && cuts.length > 1 && !order.slice(0, cuts.length).includes('insert')) order[1] = 'insert'; if (STRONG.includes(act) && cuts.length > 1 && !order.slice(0, cuts.length).includes('face')) order[order[cuts.length - 1] === 'insert' ? max(0, cuts.length - 2) : cuts.length - 1] = 'face';
   let last = ''; return cuts.map((from, i) => { let view = order[i % order.length]; for (let k = 1; view === last && k < order.length; k++) view = order[(i + k) % order.length]; last = view; return { from, to: min(seconds, cuts[i + 1] ?? seconds), view, kind: { full: 'wide', side: 'mid', low: 'mid', high: 'wide', back: 'mid', two: 'wide', them: 'face' }[view] || view, n: n * 7 + i }; });
 }
+// The last scene: the cuts are over with the last word, and then the camera slowly goes away from the person until the end.
+export function closing(shots, seconds) { const last = shots.at(-1); const view = ['insert', 'back', 'face'].includes(last.view) ? 'mid' : last.view; return [...shots.slice(0, -1), { ...last, view, kind: { wide: 'wide', full: 'wide', high: 'wide', two: 'wide', them: 'face' }[view] || 'mid', to: seconds, path: 'pull' }]; }
 // Where the camera stands: { from, to, see, back }. The person stands at 0,0,0 and looks to +z, the eyes at 2.45. s: the side, 1 or -1. It only glides; it is never tilted.
 export function standFor(view, s, inside) {
   const k = inside ? 0.86 : 1; const at = (from, to, see, more) => ({ from, to, see, ...more });

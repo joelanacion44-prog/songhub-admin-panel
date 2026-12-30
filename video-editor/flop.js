@@ -1,3 +1,4 @@
+import { noEnd } from './ending.js';
 // Mending videos that flopped: what the numbers of the channel ask of the next version, and whether a script really does it. Pure, for the server and the tests.
 const words = (t) => String(t || '').trim().split(/\s+/).filter(Boolean).length;
 const middle = (list) => { const s = [...list].sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
@@ -19,7 +20,7 @@ export function weakSpots(scenes, rules = rulesFrom()) {
   const turns = scenes.map((s, i) => { const b = scenes[i - 1]; if (!b) return false; return ['place', 'doing', 'person', 'time'].filter((k) => s[k] && s[k] !== b[k]).length + ((s.show || []).some((x) => !(b.show || []).includes(x)) ? 1 : 0) + ((s.sounds || []).some((x) => x.loud === 'strong') ? 1 : 0) >= 2; });
   if (total > from + 2 && !turns.some((yes, i) => yes && pace[i].from >= Math.max(1.5, from - 3) && pace[i].from <= from + 1.5)) out.push(`most viewers leave from second ${from} to ${to}; a scene has to begin between second ${Math.max(2, from - 3)} and ${from + 1} that changes at least two of place, doing, person, show or brings a strong sound, with something worse in its line`);
   if (total > to + 2 && !turns.some((yes, i) => yes && pace[i].from > from + 1.5 && pace[i].from <= to + 3)) out.push(`between second ${from + 2} and ${to + 3} another turn is missing: new place or action, and the danger comes closer`);
-  const end = words(scenes.at(-1)?.say); if (end > 14) out.push(`the last line has ${end} words; at most 14, and it should open a new question instead of explaining`);
+  const end = words(scenes.at(-1)?.say); if (end > 18) out.push(`the last line has ${end} words; at most 18, and it says how it ended`); const open = noEnd(scenes); if (open) out.push(open);
   return out;
 }
 // The list for Claude: only what helps to write the next version.

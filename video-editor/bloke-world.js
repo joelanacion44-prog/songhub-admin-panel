@@ -2,6 +2,7 @@
 import { makeReal, realOf } from './real-things.js';
 import { Kit, T, board, chance, inNature, isPixel, natural, words } from './bloke-kit.js';
 import { meadow, palmCrown } from './nature.js';
+import { REAL_ROOMS } from './real-home.js';
 import { realFacade, realStreet, realTowers } from './real-town.js';
 import { beast } from './bloke-beasts.js';
 import { dotted, PIXEL_SETS } from './bloke-pixel.js';
@@ -185,5 +186,5 @@ Object.assign(SETS, {
 });
 Object.assign(SETS, morePlaces({ room, pane, tree, lamp, facade, blades, WALLS }));
 const GREEN = { forest: [], farm: [], village: [(x) => Math.abs(x) < 1.9], mountain: [], river: [], mayon: [], banaue: [(x, z) => z < -8], chocolate: [], paoay: [(x) => Math.abs(x) < 2.8], luneta: [(x) => Math.abs(x) < 6], graveyard: [], haunted: [] };
-export const buildPlace = (at, night) => inNature(() => { makeProp.night = night; const [k, g, live] = [new Kit(), new T.Group(), []]; ((isPixel() && PIXEL_SETS[at]) || SETS[at] || REAL_PLACES[at] || SETS.plain)(k, g, night, REAL_PLACES[at] ? live : makeProp); g.add(k.done()); livelier(at, g, live); if (natural() && GREEN[at]) { const [free] = GREEN[at]; g.add(meadow({ free, n: at === 'luneta' ? 900 : 2300, high: at === 'forest' ? 0.42 : 0.32 })); } g.userData.live = (t) => { for (const go of live) go(t); }; g.userData.live(1.2); return g; });
+export const buildPlace = (at, night) => inNature(() => { makeProp.night = night; const [k, g, live] = [new Kit(), new T.Group(), []]; const room = natural() && REAL_ROOMS[at]; ((isPixel() && PIXEL_SETS[at]) || room || SETS[at] || REAL_PLACES[at] || SETS.plain)(k, g, night, room || REAL_PLACES[at] ? live : makeProp); g.add(k.done()); livelier(at, g, live); if (natural() && GREEN[at]) { const [free] = GREEN[at]; g.add(meadow({ free, n: at === 'luneta' ? 900 : 2300, high: at === 'forest' ? 0.42 : 0.32 })); } g.userData.live = (t) => { for (const go of live) go(t); }; g.userData.live(1.2); return g; });
 export const CROWDED = new Set(['street', 'city', 'market', 'village', 'school', 'plain', 'eatery', 'terminal', 'basketball', 'church']);
