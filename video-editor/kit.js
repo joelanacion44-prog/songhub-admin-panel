@@ -173,7 +173,7 @@ export const KIT = [
     ...RAMP_NAMES.map(([id, name]) => ramp(id, name)),
   ] },
   { name: 'Galaw', bot: 'camera', lane: 'camera', tools: [
-    move('zoomIn', 'Zoom in'), move('zoomOut', 'Zoom out'), move('shake', 'Yugyog'), move('pulse', 'Pintig'), move('spinIn', 'Ikot papasok'),
+    move('zoomIn', 'Zoom in'), move('zoomOut', 'Zoom out'), move('pulse', 'Pintig'), move('spinIn', 'Ikot papasok'),
     setting('flip', 'Baligtarin', (c) => Boolean(c.flip), { flip: true }, { flip: false }),
     press('follow', 'Sundan ang tao', 'followPerson'),
     ...Object.entries(MOVES_MORE).map(([id, [name]]) => move(id, name)),

@@ -77,7 +77,7 @@ export const GAGS = [
   { id: 'boom', name: 'Boom zoom', about: 'Biglang lapit at malakas na boom', sound: 'Boom', part: 1, tool: 'punch2' },
   { id: 'fail', name: 'Fail', about: 'Dahan-dahang lumalayo habang womp womp', sound: 'Womp womp', part: 1.8, tool: 'slowOut' },
   { id: 'scratch', name: 'Teka lang', about: 'Scratch ng plaka at tigil ang larawan', sound: 'Scratch ng plaka', part: 0, tool: 'freeze' },
-  { id: 'shakehorn', name: 'Air horn', about: 'Yanig at busina ng meme', sound: 'Air horn', part: 1.4, tool: 'quake' },
+  { id: 'shakehorn', name: 'Air horn', about: 'Biglang lapit at busina ng meme', sound: 'Air horn', part: 1.4, tool: 'punch2' },
   { id: 'drama', name: 'Drama', about: 'Dahan-dahang lapit at dun dun dun', sound: 'Dun dun dun', part: 2.4, tool: 'slowIn' },
   { id: 'crickets', name: 'Walang tumawa', about: 'Kuliglig habang dahan-dahang lumalapit', sound: 'Kuliglig', part: 1.8, tool: 'slowIn' },
   { id: 'rimshot', name: 'Joke lang', about: 'Ba dum tss at tawanan', sound: 'Ba dum tss', then: 'Tawa', part: 0 },

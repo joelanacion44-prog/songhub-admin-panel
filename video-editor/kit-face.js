@@ -38,7 +38,7 @@ const COLOURS = { keyGreen: '#2fbf5b', keyBlue: '#2f80ed', keyRed: '#e5484d', ke
 const STEADY = { slow: 0.5, quick: 2, slowest: 0.25, lazy: 0.75, brisk: 1.5, triple: 3, rush: 4 };
 const FIRST = { // the moves that are not in moves.js
   zoomIn: () => [[0, {}], [1, { zoom: 1.35 }]], zoomOut: () => [[0, { zoom: 1.35 }], [1, {}]], spinIn: () => [[0, { zoom: 0.3, angle: -180, opacity: 0 }], [0.3, {}], [1, {}]],
-  pulse: () => Array.from({ length: 5 }, (_, i) => [i / 4, { zoom: i % 2 ? 1.15 : 1 }]), shake: () => Array.from({ length: 24 }, (_, i) => [i / 23, { zoom: 1.12, x: ((i * 47) % 100) * 2 - 100, y: ((i * 71) % 100) * 2 - 100 }]),
+  pulse: () => Array.from({ length: 5 }, (_, i) => [i / 4, { zoom: i % 2 ? 1.15 : 1 }]),
 };
 const SVG = 'http://www.w3.org/2000/svg';
 function draw(d, box = '0 0 24 24') {

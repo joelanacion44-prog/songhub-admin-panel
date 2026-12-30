@@ -141,7 +141,7 @@ async function moveIn(at, first, last, from, to) {
     const way = list.slice(1).map((p, i) => shiftOf(list[i], p)).map((m) => (m.sure > 0.15 ? m : { x: 0, y: 0 }));
     const size = mean(way.map((m) => Math.hypot(m.x, m.y)));
     const turns = way.slice(1).filter((m, i) => m.x * way[i].x + m.y * way[i].y < 0).length;
-    if (size > 0.007 && turns >= 3) return { move: 'shake', amount: clamp(size * 6, 0.05, 0.3) };
+    if (size > 0.007 && turns >= 3) return { move: 'punch', amount: clamp(size * 6, 0.05, 0.3) }; // a shaking picture is not copied
   }
   if (long > 0.7) { // a quick zoom at the start, and then rest
     const early = growth(first, greyOf(await at(from + 0.35)));
@@ -213,14 +213,13 @@ export function keysFor(clip, shot, { room = { x: 0, y: 0 }, talking = false } =
   const amount = talking ? Math.min(shot.amount, 0.12) : shot.amount; // someone who talks stays in the picture
   const by = 1 + clamp(amount * 1.1, 0.06, 0.45);
   const wide = clamp(1 + amount * 1.7, 1.12, 1.5);
-  const beats = clamp(Math.round(long / clip.speed / 0.07), 4, 60);
   const [rx, ry] = [amount / 2, (amount / 2) * (room.shape || 1)];
   const points = {
     in: [[0, {}], [1, { zoom: by }]], out: [[0, { zoom: by }], [1, {}]],
     left: [[0, { zoom: wide, x: -rx }], [1, { zoom: wide, x: rx }]], right: [[0, { zoom: wide, x: rx }], [1, { zoom: wide, x: -rx }]],
     up: [[0, { zoom: wide, y: -ry }], [1, { zoom: wide, y: ry }]], down: [[0, { zoom: wide, y: ry }], [1, { zoom: wide, y: -ry }]],
     punch: [[0, {}], [Math.min(0.5, (0.18 * clip.speed) / long), { zoom: by + 0.04 }], [1, { zoom: by + 0.06 }]],
-    shake: Array.from({ length: beats }, (_, i) => [i / (beats - 1), { zoom: 1.12, x: (((i * 47) % 100) - 50) / 1000, y: (((i * 71) % 100) - 50) / 1000 }]),
+    shake: [[0, {}], [Math.min(0.5, (0.18 * clip.speed) / long), { zoom: by + 0.04 }], [1, { zoom: by + 0.06 }]], // from styles that were saved before
   }[shot.move];
   if (!points) return [];
   // Where the picture was put before, for example with the person in the middle, stays the middle of the movement.

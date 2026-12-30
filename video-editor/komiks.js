@@ -311,10 +311,9 @@ export function drawKomiks(ctx, w, h, t, part, plan) {
   const u = min(w, h * 0.7) / 720;
   const upright = h > w;
   ctx.save();
-  // The camera: a slow push with a little roll; a strong moment begins with a jolt.
-  const jolt = kind === 'face' && ['shock', 'angry'].includes(feel) && age < 0.35 ? (1 - age / 0.35) * 9 * u : 0;
+  // The camera: a slow push with a little roll.
   const push = 1 + (kind === 'wide' ? 0.05 : 0.085) * ease(run * 0.5 + 0.02 + run * 0.4);
-  ctx.translate(w / 2 + sin(t * 61) * jolt, h / 2 + cos(t * 53) * jolt);
+  ctx.translate(w / 2, h / 2);
   ctx.rotate(side * (kind === 'insert' ? 0.03 : 0.012) * (1 - run * 0.6));
   ctx.scale(push, push);
   ctx.translate(-w / 2 + side * run * w * 0.012, -h / 2);

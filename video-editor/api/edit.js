@@ -30,7 +30,7 @@ async function answer(request) {
     temperature: 0.6,
     system: 'You are a skilled editor of short social videos. The user sends the transcript as numbered lines with their time in seconds. Plan the edit.\n'
       + `moments: the ${Math.max(2, Math.min(40, Math.round(seconds / 6)))} or so lines with the strongest words, spread over the whole video, at least 3 seconds apart. `
-      + 'move: punch = quick zoom on a strong word, zoomIn = slow build-up, shake = shock or danger, pulse = excitement. '
+      + 'move: punch = quick zoom on a strong word, zoomIn = slow build-up or danger, pulse = excitement. '
       + 'sound: the effect that fits the meaning of that line, or none when sound would distract; vary them. '
       + `Write the sound exactly as in this list: none, ${SOUND_KINDS.join(', ')}. `
       + 'Tibok ng puso is a heartbeat, Kilabot an eerie riser, Orasan a clock, Suntok a punch, Hampas a slam, Kalabog a thud, Pagsabog an explosion, Tambol a drum, Tama correct, Mali wrong, Barya a coin, Boing a comic spring.\n'

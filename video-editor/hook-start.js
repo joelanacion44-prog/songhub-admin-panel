@@ -37,7 +37,7 @@ export function strongStart(ed, { text = '', teaser = true, shot = ed.overlays.s
   if (words) { texts = [...texts.filter((t) => t.start > 2.4 || t.kind === 'vfx'), { text: words, kind: 'kinetic', start: 0, end: Math.min(shot ? 1.45 : 2.6, total), x: 50, y: shot ? 16 : 24, size: words.length < 16 ? 14 : 12, color: '#ffe04a', by: 'hook' }]; did.push(`malaking salita mula sa unang saglit: ${words}`); }
   ed.put({ texts, overlays, sounds: sounds.sort((a, b) => a.start - b.start) });
   // The camera hits right after the flash, and again before anybody looks away.
-  for (const [at, move] of [[1.25, 'pulse'], [2.7, 'shake'], [4, 'pulse']]) { const to = Math.min(at + 0.9, totalOf(ed.clips) - 0.2); if (to - at < 0.5) continue; const n = loosen(ed, at, to); ed.setClips(ed.clips.map((c, k) => (k === n ? { ...c, keys: ed.moveKeys(c, move) } : c))); }
+  for (const [at, move] of [[1.25, 'pulse'], [2.7, 'zoomIn'], [4, 'pulse']]) { const to = Math.min(at + 0.9, totalOf(ed.clips) - 0.2); if (to - at < 0.5) continue; const n = loosen(ed, at, to); ed.setClips(ed.clips.map((c, k) => (k === n ? { ...c, keys: ed.moveKeys(c, move) } : c))); }
   did.push('tatlong galaw sa unang 5 segundo'); return did;
 }
 
@@ -47,7 +47,7 @@ const POPS = ['Pop', 'Swoosh', 'Ding', 'Whoosh'];
 // The camera comes closer on a word, with a small sound now and then. Returns how many.
 export function wakeUp(ed, w) {
   const spots = spotsIn(w, ed.captions.flat()); const sounds = [];
-  spots.forEach((at, i) => { const total = totalOf(ed.clips); const from = Math.min(at, total - 0.5); const long = Math.min(1.3, total - from); if (long > 0.45) { const n = loosen(ed, from, from + long); ed.setClips(ed.clips.map((c, k) => (k === n ? { ...c, keys: ed.moveKeys(c, i % 3 === 2 ? 'shake' : i % 2 ? 'zoomOut' : 'pulse') } : c))); } const kind = POPS[(Math.round(at) + i) % POPS.length]; const s = !ed.sounds.some((x) => Math.abs(x.start - from) < 0.8) && soundOf(kind, i, from, loudOf(kind) * 0.7, ed.newId); if (s) sounds.push(s); });
+  spots.forEach((at, i) => { const total = totalOf(ed.clips); const from = Math.min(at, total - 0.5); const long = Math.min(1.3, total - from); if (long > 0.45) { const n = loosen(ed, from, from + long); ed.setClips(ed.clips.map((c, k) => (k === n ? { ...c, keys: ed.moveKeys(c, i % 3 === 2 ? 'zoomIn' : i % 2 ? 'zoomOut' : 'pulse') } : c))); } const kind = POPS[(Math.round(at) + i) % POPS.length]; const s = !ed.sounds.some((x) => Math.abs(x.start - from) < 0.8) && soundOf(kind, i, from, loudOf(kind) * 0.7, ed.newId); if (s) sounds.push(s); });
   if (sounds.length) ed.put({ sounds: [...ed.sounds, ...sounds].sort((a, b) => a.start - b.start) }); return spots.length;
 }
 export const factsFor = (ed) => ({ clips: ed.clips, captions: ed.captions, texts: ed.texts, sounds: ed.sounds, overlays: ed.overlays, music: ed.music, upright: ed.canvas.height >= ed.canvas.width });

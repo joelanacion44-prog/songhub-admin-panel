@@ -275,15 +275,14 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   const e = hero.userData.eye || [0, 0, 0]; const size = hero.scale.x; const near = { face: 1, mid: 0.72, wide: 0.3 }[shot.kind] ?? 0; const lead = does ? [(sin(hero.rotation.y) * e[2] + cos(hero.rotation.y) * e[0]) * size, 0, cos(hero.rotation.y) * e[2] * size] : [0, 0, 0]; const to = other && (them || shot.view === 'two') ? (them ? 1 : 0.5) : 0; const small_ = them ? ({ boy: 0.66, girl: 0.66, student: 0.36 }[plan.other.who] || 0) : 0; const with_ = goes ? { wide: 0.62, full: 0.9, high: 0.95 }[shot.view] ?? { face: 1, mid: 0.93, wide: 0.55 }[shot.kind] ?? 0.9 : 0;
   const down = thing ? 0 : them ? small_ - (other.userData.eye?.[1] || 0) * other.scale.x : (placed && plan.angle !== 'drone' || ['mid', 'face'].includes(shot.kind) ? world.tall : 0) - (does ? e[1] * size * (lies ? 0 : near) : 0); // to the height of a child, and of who sits
   const film_ = lies ? { face: [[side * 0.3 - 0.9, 1.9, 4.2], [-0.95, 1.7, 3.5], [-0.95, act === 'sleep' ? 0.95 : 0.42, 0]], mid: [[1.4 * side, 2.7, 7], [0.5 * side, 2.3, 5.9], [-0.35, 0.75, 0]] }[shot.kind] || [[2 * side, 4, 9.4], [1 * side, 3.1, 7.8], [0, 0.9, 0]] : null; if (film_) [film.from, film.to, film.see] = film_;
-  const jolt = (world.danger ? 0.05 : ['shock', 'angry'].includes(feel) && shot.kind === 'face' && t - shot.from < 0.4 ? 0.07 : 0);
   const cam = (world.cam ??= new T.PerspectiveCamera(40, 1, 0.1, 200));
   cam.fov = wide ? 36 : 46; cam.aspect = w / h; cam.updateProjectionMatrix();
   const low = thing ? 0.12 : shot.view ? { face: 0.3, wide: 0.55, full: 0.35, high: 0.3 }[shot.view] ?? 0.28 : wide || placed && plan.angle !== 'mukha' ? 0 : shot.kind === 'face' ? 0.24 : shot.kind === 'wide' ? 0.3 : 0.32; // room for the words below the middle
   const eye_ = film_ ? mix(film_[0], film_[1], p) : eye; const [ax, az] = [lead[0] * near * (lies ? 0 : 1) + hero.position.x * with_ + (other ? other.position.x - hero.position.x : 0) * to, lead[2] * near * (lies ? 0 : 1) + hero.position.z * with_ + (other ? other.position.z - hero.position.z : 0) * to];
   const wall = { hallway: 2.75, train: 2.9 }[plan.spot || plan.at] || (world.inside ? 5.7 : 0); // the camera stays between the walls
-  const across = eye_[0] + ax; cam.position.set((wall ? max(-wall, min(wall, across)) : across) + sin(t * 57) * jolt, max(0.4, eye_[1] - (lies ? 0 : down) + cos(t * 49) * jolt), eye_[2] + az);
+  const across = eye_[0] + ax; cam.position.set((wall ? max(-wall, min(wall, across)) : across), max(0.4, eye_[1] - (lies ? 0 : down)), eye_[2] + az);
   cam.lookAt(film.see[0] + ax, film.see[1] - (lies ? 0 : down) - low, film.see[2] + az);
-  cam.rotateZ(placed ? placed.roll || 0 : shot.view ? 0 : side * 0.02 * (1 - run)); if (placed?.shaky) { cam.rotateX((sin(t * 5.3) + sin(t * 8.9 + 1)) * 0.007); cam.rotateY((cos(t * 4.7) + sin(t * 9.7)) * 0.008); cam.rotateZ(sin(t * 3.9) * 0.02); }
+  cam.rotateZ(placed ? placed.roll || 0 : shot.view ? 0 : side * 0.02 * (1 - run));
   if (hero.userData.paper) { hero.userData.face(cam); other?.userData.face?.(cam); for (const p of crowd) p.userData.face?.(cam); for (const p of world.life.passers || []) p.userData.face?.(cam); mirrored(world, beside, cam); }
   const began = performance.now(); if (world.real && !world.paper && beside?.userData.glass) reflect(world, beside);
   const fine = pace.slow ? 0.7 : 1;

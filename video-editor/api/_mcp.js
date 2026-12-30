@@ -74,7 +74,7 @@ const design = {
     detail: choice(['full_hd', 'fast'], 'full_hd: sharp scenes in 1080p (default; a slow device goes back by itself). fast: 720p.'),
     light: choice(options('toon', 'light'), 'Light of the scenes. sine: teal and orange; dilim: dark, tense; pula: red danger; ginto: golden afternoon; neon: neon at night; multo: cold and ghostly.'),
     engine: choice(options('toon', 'engine'), 'Style engine: how the drawn world itself is lit, for all drawn styles. auto (default): by the story, the hour and the weather, a little different in every video. araw: clear day; umaga: fresh morning; sine: warm light, teal shadows; ginto: golden hour; dapithapon: pink and purple dusk; gabi: moonlight; dilim: horror; multo: pale mist; pula: red danger; neon; ulan: rain. One name counts for every scene, so leave it out when the hour changes in the story.'),
-    angle: choice(options('toon', 'angle'), 'Camera angle in the scenes. sinematik: mixed like a film; mababa: from below; mataas: from above; likod: over the shoulder; tagilid: side; tabingi: tilted; ikot: around the person; drone; mukha: very close on the face; kamay: shaky hand.'),
+    angle: choice(options('toon', 'angle'), 'Camera angle in the scenes. sinematik: mixed like a film; mababa: from below; mataas: from above; likod: over the shoulder; tagilid: side; tabingi: tilted; ikot: around the person; drone; mukha: very close on the face.'),
     time: choice(options('toon', 'time'), 'Time of day in every scene. Leave out when it changes in the story.'),
     weather: choice(options('toon', 'weather'), 'Weather in every scene. Leave out when it changes in the story.'),
     energy: choice(['thrill', 'soft', 'calm'], 'How much the pictures move. Default thrill.'),

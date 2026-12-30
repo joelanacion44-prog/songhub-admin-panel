@@ -766,10 +766,7 @@ const MOVES = {
     const count = Math.max(3, Math.round(seconds) * 2 + 1);
     return Array.from({ length: count }, (_, i) => [i / (count - 1), { zoom: i % 2 ? 1.15 : 1 }]);
   },
-  shake: (seconds) => {
-    const count = Math.min(120, Math.max(4, Math.round(seconds * 12)));
-    return Array.from({ length: count }, (_, i) => [i / (count - 1), { zoom: 1.12, x: ((i * 47) % 100) * 2 - 100, y: ((i * 71) % 100) * 2 - 100 }]);
-  },
+  shake: (seconds) => [[0, {}], [Math.min(0.4, 0.18 / seconds), { zoom: 1.16 }], [1, { zoom: 1.2 }]], // the picture never shakes: plans that ask for it get a firm step nearer
   ...Object.fromEntries(Object.entries(MOVES_MORE).map(([id, [, points]]) => [id, points])),
 };
 $('move').append(...Object.entries(MOVES_MORE).map(([id, [name]]) => new Option(name, id)));
@@ -3698,7 +3695,7 @@ window.studio = {
   goBackwards,
   chooseStyle, monoOf, makeCaptions, translateUnder, makePlan, makeThumbnail, captionColours, loadPerson, setupAudio, withPictures, setBackdrop,
   findPerson, followPerson, sceneAt, removeMusic, placeShot, watch, hear,
-  moveKeys: (clip, name) => moveKeys(clip, MOVES[name]),
+  moveKeys: (clip, name) => moveKeys(clip, MOVES[name] || MOVES.zoomIn),
   makeMusic: async (id) => { await setupAudio(); await paintedOnce(); await makeMusic(id); },
   beat: beatNow,
   beatOfFile: async () => {

@@ -7980,4 +7980,7 @@ Mula nang gumawa ng bagong bersyon ({0} video): hindi agad nag-swipe {1}% naging
 Pumili ng style|Choose a style
 Cine: guhit na parang pelikula|Cine: drawn like a film
 Craft: ginupit na papel|Craft: cut paper
-Stickman: guhit sa puting papel|Stickman: drawn on white paper`);
+Stickman: guhit sa puting papel|Stickman: drawn on white paper
+Palapit na palit|Zoom swap
+Biglang lapit at busina ng meme|Sudden zoom and meme horn
+Zoom at pagsunod sa tao|Zoom and following people`);

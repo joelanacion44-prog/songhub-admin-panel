@@ -4,7 +4,7 @@ import { SOUNDS } from './sfx.js';
 import { CATALOG, palettes } from './styles.js';
 import { LATEST, NEWEST, TRANSITIONS } from './transitions.js';
 
-export const MOVES = ['punch', 'zoomIn', 'shake', 'pulse'];
+export const MOVES = ['punch', 'zoomIn', 'pulse'];
 // Only designs with an outline or a box, because nobody checks whether the others are readable on this footage.
 export const DESIGN_IDS = ['classic', 'pop', 'pill', 'box', 'comic', 'news', 'karaoke', 'single', 'jump', 'sticker', 'soft'];
 export const PALETTE_NAMES = palettes.map(([, name]) => name);
@@ -19,10 +19,6 @@ function pointsOf(move, seconds) {
   const last = seconds - 0.01;
   if (move === 'zoomIn') return [[0, {}], [seconds * 0.85, { zoom: 1.22 }], [last, {}]];
   if (move === 'pulse') return [[0, {}], [0.15, { zoom: 1.12 }], [0.35, {}], [0.5, { zoom: 1.12 }], [0.7, {}]];
-  if (move === 'shake') {
-    const wobble = Array.from({ length: 8 }, (_, i) => [0.06 + i * 0.06, { zoom: 1.14, x: ((i * 47) % 100) * 1.6 - 80, y: ((i * 71) % 100) * 1.6 - 80 }]);
-    return [[0, {}], ...wobble, [0.6, {}]];
-  }
   return [[0, {}], [0.12, { zoom: 1.2 }], [seconds - 0.2, { zoom: 1.24 }], [last, {}]];
 }
 
@@ -144,8 +140,8 @@ export function simplePlan(lines) {
 export const LOOKS = { '': 'Kusang piliin', masigla: 'Masigla', malinis: 'Malinis', kuwento: 'Pangkuwento' };
 export function dress(plan, look) {
   if (look === 'masigla') {
-    const moves = ['punch', 'shake', 'zoomIn', 'pulse'];
-    return { ...plan, design: 'comic', moments: plan.moments.map((m, i) => ({ ...m, move: moves[i % 4], sound: m.sound === 'none' ? 'Whoosh' : m.sound })) };
+    const moves = ['punch', 'zoomIn', 'pulse'];
+    return { ...plan, design: 'comic', moments: plan.moments.map((m, i) => ({ ...m, move: moves[i % 3], sound: m.sound === 'none' ? 'Whoosh' : m.sound })) };
   }
   if (look === 'malinis') {
     return { ...plan, design: 'soft', moments: plan.moments.filter((_, i) => i % 2 === 0).map((m) => ({ ...m, move: 'zoomIn', sound: 'none' })), sections: plan.sections.map((s) => ({ ...s, transition: 'fade' })) };

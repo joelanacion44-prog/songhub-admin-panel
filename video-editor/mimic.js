@@ -80,7 +80,7 @@ export function recipeFrom(seen, name = 'video') {
     ...base, person: null, id: 'copy', name: `Gaya ng ${name}`, about: `Cut kada ${shot.toFixed(1)} segundo`, filter, tones: null, match: look, aspect,
     effect: look.bars ? 'cinema' : 'none', every: Math.max(1.5, Math.min(8, shot)), jump: shot < 4 ? 1.12 : shot < 7 ? 1.06 : 0,
     pause: talk > 0.93 ? [0.3, 0.06] : talk > 0.8 ? [0.5, 0.12] : [0.9, 0.3],
-    moves: motion > 0.05 ? ['punch', 'shake', 'zoomIn'] : shot < 4 ? ['punch', 'zoomIn'] : ['zoomIn'],
+    moves: motion > 0.05 ? ['punch', 'zoomIn', 'pulse'] : shot < 4 ? ['punch', 'zoomIn'] : ['zoomIn'],
     music: !bpm ? '' : bpm > 125 ? 'sayaw' : bpm > 105 ? 'masaya' : bpm > 84 ? 'hiphop' : 'chill', slices: [beats, base.slices[1]], pulse: Boolean(bpm && shot < 2),
   };
   const found = [

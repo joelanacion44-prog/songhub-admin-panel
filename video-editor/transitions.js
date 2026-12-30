@@ -198,13 +198,8 @@ export const TRANSITIONS = {
     ctx.drawImage(a, 0, 0);
     ctx.drawImage(b, 0, (fall - 1) * h);
   }],
-  shake: ['Yugyog', (ctx, a, b, p, w, h) => {
-    const strong = Math.sin(Math.PI * p);
-    const step = Math.floor(p * 14);
-    ctx.save();
-    ctx.translate((noise(step) - 0.5) * w * 0.12 * strong, (noise(step + 40) - 0.5) * h * 0.08 * strong);
-    around(ctx, w, h, 1 + 0.16 * strong, (noise(step + 80) - 0.5) * 0.12 * strong, () => { ctx.drawImage(a, 0, 0); alpha(ctx, p * 3 - 1, () => ctx.drawImage(b, 0, 0)); });
-    ctx.restore();
+  shake: ['Palapit na palit', (ctx, a, b, p, w, h) => { // was a shake; keeps its name for saved videos
+    around(ctx, w, h, 1 + 0.16 * Math.sin(Math.PI * p), 0, () => { ctx.drawImage(a, 0, 0); alpha(ctx, p * 3 - 1, () => ctx.drawImage(b, 0, 0)); });
   }],
   burn: ['Sunog na film', (ctx, a, b, p, w, h) => {
     const strong = Math.sin(Math.PI * p);

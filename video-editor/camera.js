@@ -1,6 +1,6 @@
 // The angles of the camera, for the scenes that are made and for any video. No page, so that the server can read the names.
 export const ANGLES = {
-  sinematik: 'Sari-sari, parang sine', mababa: 'Mababa, nakatingala', mataas: 'Mataas, nakayuko', likod: 'Sa likod ng balikat', tagilid: 'Tagiliran', tabingi: 'Nakatabingi, may kaba', ikot: 'Umiikot sa tauhan', drone: 'Drone mula sa itaas', mukha: 'Sobrang lapit sa mukha', kamay: 'Hawak-kamay, nanginginig',
+  sinematik: 'Sari-sari, parang sine', mababa: 'Mababa, nakatingala', mataas: 'Mataas, nakayuko', likod: 'Sa likod ng balikat', tagilid: 'Tagiliran', tabingi: 'Nakatabingi, may kaba', ikot: 'Umiikot sa tauhan', drone: 'Drone mula sa itaas', mukha: 'Sobrang lapit sa mukha',
 };
 export const LIGHTS = { sine: 'Sine, teal at orange', dilim: 'Madilim, may kaba', pula: 'Pulang panganib', ginto: 'Ginintuang hapon', neon: 'Neon sa gabi', multo: 'Malamig na multo' };
 const { abs, cos, floor, max, min, PI, sin } = Math;
@@ -9,7 +9,7 @@ const ease = (t) => { const k = min(1, max(0, t)); return k * k * (3 - 2 * k); }
 export function angleOf(choice, i, n) {
   if (choice !== 'sinematik') return Object.hasOwn(ANGLES, choice) ? choice : '';
   if (i === 0) return 'mukha'; if (i === n - 1 && n > 2) return 'drone'; if (n > 3 && i === floor(n * 0.65)) return 'tabingi';
-  return ['mababa', 'tagilid', 'ikot', 'mataas', 'likod', 'kamay'][(i - 1) % 6];
+  return ['mababa', 'tagilid', 'ikot', 'mataas', 'likod'][(i - 1) % 5];
 }
 // Where a real camera stands in the 3D world, p: 0 to 1 through the shot. The person stands at 0,0,0 and looks to +z, the eyes at 2.4. roll in radians; back: the person looks away.
 export function placeFor(angle, p, side, inside) {
@@ -22,11 +22,10 @@ export function placeFor(angle, p, side, inside) {
   if (angle === 'ikot') { const a = s * (-1.05 + 2.1 * p); const far = 4.7 * near; return { eye: [sin(a) * far, 2.2 + 0.4 * sin(p * PI), cos(a) * far], see: [0, 2.05, 0] }; }
   if (angle === 'drone') return { eye: inside ? go([s * 2.6, 5.2, 6.2], [s * 1.2, 3.6, 5.4]) : go([s * 6, 13, 12.5], [s * 2.2, 6.6, 8.6]), see: [0, 1.1, -0.8] };
   if (angle === 'mukha') return { eye: go([s * 0.8, 2.5, 3.4], [s * 0.3, 2.5, 2.75]), see: [0, 2.42, 0] };
-  if (angle === 'kamay') return { eye: go([s * 1.8, 2.1, 5.4], [s * 1.2, 2.2, 4.5]), see: [0, 2, 0], shaky: 1 };
   return null;
 }
 // The kind of view of the ink cartoon that belongs to an angle.
-export const viewFor = (angle, kind) => ({ mukha: 'face', drone: 'wide', mababa: 'mid', tabingi: 'mid', kamay: 'mid', likod: 'mid', tagilid: 'mid', mataas: 'wide' }[angle] || kind);
+export const viewFor = (angle, kind) => ({ mukha: 'face', drone: 'wide', mababa: 'mid', tabingi: 'mid', likod: 'mid', tagilid: 'mid', mataas: 'wide' }[angle] || kind);
 
 // For drawings, AI pictures and films, where the camera cannot walk: the finished frame is bent, turned and moved as that angle would look. (ctx, w, h, t)
 export function bendOf(angle, { i = 0, seconds = 5 } = {}) {
@@ -40,7 +39,6 @@ export function bendOf(angle, { i = 0, seconds = 5 } = {}) {
     if (angle === 'mababa') rows(1, 1.22 + 0.08 * k); else if (angle === 'mataas') rows(1.22 + 0.08 * k, 1); else if (angle === 'tagilid') columns(side > 0 ? 1.25 : 1, side > 0 ? 1 : 1.25);
     else if (angle === 'ikot') { const a = sin((p - 0.5) * PI) * side; columns(1 + 0.36 * max(0, a), 1 + 0.36 * max(0, -a)); }
     else if (angle === 'tabingi') whole(1.23, 0, 0, side * (0.08 + 0.045 * k)); else if (angle === 'mukha') whole(1.3 + 0.28 * k, 0, 0.1 + 0.05 * k); else if (angle === 'drone') whole(1.55 - 0.5 * k, 0, 0, side * 0.09 * (1 - k)); else if (angle === 'likod') whole(1.22 + 0.06 * k, side * 0.07, 0);
-    else if (angle === 'kamay') whole(1.1, (sin(t * 5.3) + sin(t * 8.9 + 1)) * 0.006, (cos(t * 4.7) + sin(t * 9.7)) * 0.005, sin(t * 3.9) * 0.011);
     ctx.restore();
   };
 }
@@ -61,18 +59,17 @@ export function lightOver(kind) {
 
 /* ---------- any video: moves on the clips ---------- */
 
-export const MOVES = { sinematik: 'Sari-sari, parang sine', lapit: 'Dahan-dahang lapit', layo: 'Dahan-dahang layo', pan: 'Pan sa gilid', tabingi: 'Nakatabingi, may kaba', kamay: 'Hawak-kamay', orbit: 'Umiikot sa paksa (orbit)', drone: 'Bumababa mula sa itaas (crane)', dolly: 'Bumibilis na palapit (dolly)', latigo: 'Mabilis na hampas (whip)', suntok: 'Suntok sa bawat hiwa' };
+export const MOVES = { sinematik: 'Sari-sari, parang sine', lapit: 'Dahan-dahang lapit', layo: 'Dahan-dahang layo', pan: 'Pan sa gilid', tabingi: 'Nakatabingi, may kaba', orbit: 'Umiikot sa paksa (orbit)', drone: 'Bumababa mula sa itaas (crane)', dolly: 'Bumibilis na palapit (dolly)', latigo: 'Mabilis na hampas (whip)', suntok: 'Suntok sa bawat hiwa' };
 // Keys for one clip. from: where it starts on the timeline; f: how strong, 0 to 1; each shot lasts about `every` seconds.
 export function movesFor(kind, clip, long, f, n = 0, every = 3) {
   if (long < 0.5 || !Object.hasOwn(MOVES, kind)) return []; const base = clip.kind === 'image' ? 0 : clip.in; const key = (at, { zoom = 1, x = 0, y = 0, angle = 0 } = {}) => ({ t: base + min(long, max(0, at)) * clip.speed, zoom: Math.round(zoom * 1000) / 1000, x: Math.round(x), y: Math.round(y), angle: Math.round(angle * 10) / 10, opacity: 1 });
-  const shots = max(1, Math.round(long / every)); const keys = []; const order = ['lapit', 'orbit', 'pan', 'drone', 'layo', 'dolly', 'tabingi', 'kamay'];
+  const shots = max(1, Math.round(long / every)); const keys = []; const order = ['lapit', 'orbit', 'pan', 'drone', 'layo', 'dolly', 'tabingi'];
   for (let s = 0; s < shots; s++) {
     const [a, b] = [(long * s) / shots, (long * (s + 1)) / shots - (s < shots - 1 ? 0.04 : 0)]; const what = kind === 'sinematik' ? order[(n + s) % order.length] : kind; const side = (n + s) % 2 ? -1 : 1; const d = b - a;
     if (what === 'lapit') keys.push(key(a, { zoom: 1.04 }), key(b, { zoom: 1.1 + 0.34 * f, y: -14 * f }));
     else if (what === 'layo') keys.push(key(a, { zoom: 1.12 + 0.36 * f, y: -14 * f }), key(b, { zoom: 1.03 }));
     else if (what === 'pan') keys.push(key(a, { zoom: 1.2 + 0.14 * f, x: side * 90 * f }), key(b, { zoom: 1.2 + 0.14 * f, x: -side * 90 * f }));
     else if (what === 'tabingi') keys.push(key(a, { zoom: 1.18 + 0.22 * f, angle: side * 3 * f }), key(b, { zoom: 1.24 + 0.26 * f, angle: side * 9 * f }));
-    else if (what === 'kamay') for (let i = 0, count = max(3, Math.round(d * 3)); i <= count; i++) keys.push(key(a + (d * i) / count, { zoom: 1.12, x: sin(i * 2.1 + n) * 16 * f, y: cos(i * 1.7 + s) * 13 * f, angle: sin(i * 1.3) * 1.3 * f }));
     else if (what === 'orbit') keys.push(key(a, { zoom: 1.24 + 0.16 * f, x: side * 80 * f, angle: side * 2.4 * f }), key(a + d / 2, { zoom: 1.3 + 0.24 * f }), key(b, { zoom: 1.24 + 0.16 * f, x: -side * 80 * f, angle: -side * 2.4 * f }));
     else if (what === 'drone') keys.push(key(a, { zoom: 1.3 + 0.26 * f, y: -100 * f }), key(b, { zoom: 1.12 + 0.06 * f, y: 26 * f }));
     else if (what === 'dolly') keys.push(key(a, { zoom: 1.04 }), key(a + d * 0.6, { zoom: 1.1 + 0.06 * f }), key(b, { zoom: 1.22 + 0.36 * f, y: -12 * f }));

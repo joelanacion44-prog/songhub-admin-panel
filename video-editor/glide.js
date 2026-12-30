@@ -62,7 +62,7 @@ export const LOOKS = [
   ['Balita', { font: 'Archivo', color: '#ffffff', back: true, backColor: '#d6202b', enter: 'left' }],
   ['Dilaw', { font: 'Anton', color: '#ffd93d', back: false, enter: 'pop' }],
   ['Tag', { font: 'Rubik', color: '#14121a', back: true, backColor: '#ffd93d', enter: 'pop' }],
-  ['Komiks', { font: 'Bangers', color: '#ffef5a', back: false, enter: 'shake' }],
+  ['Komiks', { font: 'Bangers', color: '#ffef5a', back: false, enter: 'pop' }],
   ['Pang-sine', { font: 'Oswald', color: '#f4ead5', back: false, enter: 'zoom' }],
   ['Neon', { font: 'Fredoka', color: '#5dffe0', back: false, enter: 'pulse' }],
   ['Kendi', { font: 'Baloo 2', color: '#ff8fc8', back: false, enter: 'swing' }],

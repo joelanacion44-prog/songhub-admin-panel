@@ -14,7 +14,7 @@ export const CREW = [
   { id: 'cut', face: 'edit', name: 'Cutter', lane: 'clips', about: 'Nag-aalis ng patlang at uhm, at nagka-cut sa beat' },
   { id: 'caption', face: 'caption', name: 'Captions', lane: 'captions', about: 'Ginagawang captions ang boses' },
   { id: 'motion', face: 'gen', name: 'Graphics', lane: 'graphics', about: 'Gumagalaw na title, bilang, listahan at tsart' },
-  { id: 'camera', face: 'broll', name: 'Camera', lane: 'camera', about: 'Zoom, alog at pagsunod sa tao' },
+  { id: 'camera', face: 'broll', name: 'Camera', lane: 'camera', about: 'Zoom at pagsunod sa tao' },
   { id: 'back', face: 'editor', name: 'Background', lane: 'clips', about: 'Pinapalitan ang likod ng tao' },
   { id: 'colour', face: 'ads', name: 'Kulay', lane: 'effects', about: 'Liwanag, filter, effect at transition' },
   { id: 'sfx', face: 'sfx', name: 'Sounds', lane: 'sounds', about: 'Whoosh, boom at pop sa tamang oras' },
@@ -294,7 +294,7 @@ export async function runCrew(ed, options, stage, signal) {
       }
       return void done('camera', `${facts.moves} zoom na sabay sa beat`);
     }
-    const names = { punch: 'Mabilis na zoom', zoomIn: 'Dahan-dahang zoom', shake: 'Alog', pulse: 'Pintig' };
+    const names = { punch: 'Mabilis na zoom', zoomIn: 'Dahan-dahang zoom', pulse: 'Pintig' };
     for (const [i, m] of plan.moments.entries()) {
       await act('camera', names[m.move], () => ({ time: startOfLine(m.line), lane: 'camera' }), () => {
         ed.setClips(applyPlan({ sections: [], moments: [m] }, ed.clips, ed.captions, ed.newId).clips);

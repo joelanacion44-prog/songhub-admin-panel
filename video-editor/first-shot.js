@@ -16,7 +16,7 @@ export function kindFor(text) {
 // Works over a finished picture `base`. eye: where the eyes are, as parts of the frame.
 export function paintFirst(ctx, w, h, t, base, kind, eye = { x: 0.5, y: 0.5 }) {
   const [ex, ey] = [eye.x * w, eye.y * h]; const far = hypot(w, h); const hitAt = { rush: 0.34, hands: 0.5, crack: 0.26, eyes: 0.42, flip: 0.46 }[kind] ?? 0.34; const since = t - hitAt; const hit = since < 0 ? 0 : exp(-since * 7); const slow = max(0, since) * 0.09;
-  const lay = (zoom, turn = 0, alpha = 1) => { const x = sin(t * 63) * hit * w * 0.028; const y = cos(t * 57) * hit * w * 0.022; ctx.save(); ctx.globalAlpha = alpha; ctx.translate(ex + x, ey + y); ctx.rotate(turn + sin(t * 49) * hit * 0.02); ctx.scale(zoom, zoom); ctx.drawImage(base, -ex, -ey, w, h); ctx.restore(); };
+  const lay = (zoom, turn = 0, alpha = 1) => { ctx.save(); ctx.globalAlpha = alpha; ctx.translate(ex, ey); ctx.rotate(turn); ctx.scale(zoom, zoom); ctx.drawImage(base, -ex, -ey, w, h); ctx.restore(); };
   ctx.save(); ctx.fillStyle = '#04060e'; ctx.fillRect(0, 0, w, h);
   if (kind === 'flip') { const p = min(1, t / hitAt); const turn = PI * (1 - out3(p)); lay(1.42 + 0.35 * sin(p * PI) + slow, turn); }
   else if (kind === 'eyes') lay(1.5 - 0.22 * out3(t / hitAt) + hit * 0.16 + slow);
