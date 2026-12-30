@@ -11,6 +11,7 @@ import { buildPlace, CROWDED, isIndoors, makeProp, propFor } from './bloke-world
 import { lookFor } from './style-engine.js';
 import { through } from './bloke-lens.js';
 import { directed, standFor } from './shots.js';
+import { secondSpeaks, speechOf } from './acting.js';
 import { paperFolk } from './paper-folk.js';
 import { sideTable } from './real-things.js';
 import { looked } from './stage.js';
@@ -35,7 +36,7 @@ function reflect(world, beside) {
 // Who stands before a mirror is seen in it: the same drawing, the other way round, cut at the frame.
 function mirrored(world, beside, cam) {
   const { hero } = world; const { twin } = hero.userData; const glass = beside?.userData.glass; twin.visible = Boolean(glass) && !world.unseen; if (!twin.visible) return;
-  const k = 0.7; const main = hero.children[0]; const v = beside.worldToLocal(cam.position.clone()); const lean = max(-0.34, min(0.34, v.x * -0.05)); twin.scale.set(-main.scale.x * k, main.scale.y * k, 1); twin.position.set(lean, 0.5 + main.position.y * k + (hero.userData.low || 0), glass.z); twin.rotation.set(0, 0, 0); twin.renderOrder = 2;
+  const k = 0.7; const main = hero.userData.sheet; const v = beside.worldToLocal(cam.position.clone()); const lean = max(-0.34, min(0.34, v.x * -0.05)); twin.scale.set(-main.scale.x * k, main.scale.y * k, 1); twin.position.set(lean, 0.5 + main.position.y * k + (hero.userData.low || 0), glass.z); twin.rotation.set(0, 0, 0); twin.renderOrder = 2;
   const cut = (nx, d) => { const p = new T.Plane(new T.Vector3(nx, 0, 0), d); return p.applyMatrix4(beside.matrixWorld); }; beside.updateMatrixWorld(); const top = new T.Plane(new T.Vector3(0, -1, 0), glass.y + glass.h / 2).applyMatrix4(beside.matrixWorld); const floor = new T.Plane(new T.Vector3(0, 1, 0), -(glass.y - glass.h / 2)).applyMatrix4(beside.matrixWorld); twin.material.clippingPlanes = [cut(1, glass.w / 2), cut(-1, glass.w / 2), top, floor];
 }
 const mix = (a, b, p) => a.map((v, i) => v + (b[i] - v) * p);
@@ -111,7 +112,8 @@ function build(plan) {
   const seed = plan.seed || 0;
   const army = SOLDIER.test(say) && ['man', 'worker', 'grandfather'].includes(plan.person.who);
   const draws = (p, f, n, small) => paperFolk(p, { feel: f, seed: n, engine: eng, small, night: dim }); const hero = paper ? draws(plan.person, feel, seed % 7) : somebody(lookOf(army ? { ...plan.person, who: pixel ? 'soldier' : 'worker' } : plan.person, seed), feel, seed % 7, deed); scene.add(hero);
-  const other = plan.act === 'together' ? paper ? draws(plan.other, feel === 'plain' ? 'happy' : feel, 5) : somebody(lookOf(plan.other, seed + 3), feel === 'plain' ? 'happy' : feel, 5) : null;
+  const pair = Boolean(plan.pair) && plan.act !== 'together'; const theirs = pair ? (['run', 'hide', 'fall'].includes(plan.mate) ? 'shock' : plan.mate === 'cry' ? 'sad' : ['laugh', 'cheer', 'dance', 'wave'].includes(plan.mate) ? 'happy' : plan.mate === 'surprised' ? 'shock' : 'plain') : ''; const other = pair ? paper ? draws(plan.other, theirs, 5) : somebody(lookOf(plan.other, seed + 3), theirs, 5, plan.mate) : plan.act === 'together' ? paper ? draws(plan.other, feel === 'plain' ? 'happy' : feel, 5) : somebody(lookOf(plan.other, seed + 3), feel === 'plain' ? 'happy' : feel, 5) : null;
+  hero.userData.acts = true; if (other) other.userData.acts = true;
   if (other) { other.position.set(1.9, 0, -0.35); other.rotation.y = -0.5; scene.add(other); }
   const crowd = [];
   // Animals: one beside the person, or a herd all over the place. They run when the line says so.
@@ -165,7 +167,13 @@ function build(plan) {
   if (NOTES.test(say)) bit(9, 0.55, 0.55, (c) => { c.font = '900 58px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 12; c.lineJoin = 'round'; c.strokeStyle = '#191531'; c.strokeText('♪', 32, 34); c.fillStyle = '#fff'; c.fillText('♪', 32, 34); }, (m, i, t) => { const p = (t * 0.45 + i / 9) % 1; m.position.set((i % 2 ? 1 : -1) * (0.9 + chance(i) * 1.1) + sin(t * 3 + i) * 0.15, 2.3 + p * 2.6, 0.4); m.scale.setScalar(0.4 + sin(p * PI) * 0.8); });
   if (wet && !inside) bit(130, 0.03, 0.8, (c) => { c.fillStyle = 'rgba(214,230,255,.75)'; c.fillRect(0, 0, 64, 64); }, (m, i, t) => m.position.set((chance(i * 3) - 0.5) * 13, 8 - ((t * 13 + chance(i) * 9) % 9), (chance(i * 7) - 0.5) * 11));
   if (plan.at === 'sea') bit(26, 0.24, 0.24, (c) => { c.strokeStyle = '#eaffff'; c.lineWidth = 7; c.beginPath(); c.arc(32, 32, 25, 0, 7); c.stroke(); }, (m, i, t) => m.position.set((chance(i * 3) - 0.5) * 10 + sin(t * 2 + i) * 0.2, (t * (0.6 + chance(i)) + chance(i * 5) * 8) % 8, -4 + chance(i * 7) * 5));
-  return { scene, hero, other, crowd, giant, beside, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball'].includes(plan.at), inside, danger, feel, deed, eng, film, paper, real, unseen: UNSEEN.test(say), lens: Boolean(eng) && !pixel && !pace.slow, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
+  // What goes on behind them: somebody passes, a jeepney drives by, clouds move, flames are never still.
+  const life = []; if (real) {
+    for (const one of [beside, ...around]) if (one?.userData.live) life.push(one.userData.live); if (!inside) life.push((t) => { sky.rotation.y = t * 0.006; });
+    if (['street', 'city', 'terminal'].includes(plan.at) || ['street', 'city', 'terminal'].includes(plan.spot)) { const car = makeProp(['jeep', 'trike', 'car'][seed % 3]); const way = seed % 2 ? 1 : -1; car.rotation.y = way > 0 ? 0 : PI; scene.add(car); life.push((t) => { const p = ((t * 0.2 + (seed % 7) / 7) % 1.5); car.visible = p < 1; car.position.set(way * (-17 + 34 * p), Math.abs(sin(t * 13)) * 0.03, -6.4); }); }
+    if (['street', 'city', 'terminal', 'market', 'village', 'school'].includes(plan.spot) && !herd.length) for (const n of [0, 1]) { const who = ['woman', 'student', 'man', 'grandmother'][(seed + n) % 4]; const p = paper ? draws(looked(dress(who, seed + n * 57, n), lookFrom(who, Math.imul(seed + n * 177 + 9, 2654435761) >>> 0)), 'plain', n, true) : extra(seed + n * 3, 'plain', 'walk'); scene.add(p); const way = (seed + n) % 2 ? 1 : -1; let drawn = -1; life.push((t) => { const x = ((t * 1.3 + n * 6 + (seed % 5)) % 15) - 7.5; p.position.set(way * x, 0, inside ? -4.4 : -4.6 - n * 0.9); if (p.userData.paper) p.userData.flip = way < 0; else p.rotation.y = way * 1.35; const now = Math.floor(t * 12); if (now !== drawn) { drawn = now; p.userData.move(t + n, 'walk', false); } }); life.passers = [...(life.passers || []), p]; }
+  }
+  return { scene, hero, other, pair, life, crowd, giant, beside, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball'].includes(plan.at), inside, danger, feel, deed, eng, film, paper, real, unseen: UNSEEN.test(say), lens: Boolean(eng) && !pixel && !pace.slow, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
 }
 const worlds = new Map(); // the last few scenes, by their plan
 function worldOf(plan) {
@@ -212,7 +220,7 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   if (!T || broken) { drawKomiks(ctx, w, h, t, part, plan); return; }
   const seconds = part > 0.001 ? t / part : 5;
   plan.shots ??= {};
-  const shots = (plan.shots[Math.round(seconds * 20)] ??= plan.style === 'piksel' || plan.host ? shotsOf(plan, seconds) : directed({ say: plan.say, n: plan.n, act: plan.act, angle: plan.angle, things: worldOf(plan).beside !== null || Boolean(amountIn(plan.say || '')) }, seconds));
+  const shots = (plan.shots[Math.round(seconds * 20)] ??= plan.style === 'piksel' || plan.host ? shotsOf(plan, seconds) : directed({ say: plan.say, n: plan.n, act: plan.act, angle: plan.angle, pair: Boolean(plan.pair), things: worldOf(plan).beside !== null || Boolean(amountIn(plan.say || '')) }, seconds));
   const at = max(0, shots.findLastIndex((s) => t >= s.from - 1e-6));
   const shot = shots[at];
   const world = worldOf(plan);
@@ -227,14 +235,17 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   if (hero.userData.paper) { hero.userData.away = Boolean(film.back); hero.userData.flip = side < 0; hero.userData.size = ({ wide: 0.6, high: 0.75, full: 0.8 }[shot.view] || 1) * min(1.4, max(0.55, h / 1280)); for (const [i, p] of crowd.entries()) p.userData.flip = i % 2 === 1; if (other) other.userData.flip = true; }
   // Everybody moves; who is seen from the back looks into the world.
   const goes = film.thing || film.back && act !== 'walk' && act !== 'run' ? 0 : SPEED[act] || 0; const does = !film.back && !film.thing && (goes || Object.hasOwn(DOINGS, act)); const lies = does && ['sleep', 'fall'].includes(act);
-  hero.rotation.y = film.back ? PI : film.thing ? 0.1 : 0; hero.position.set(film.thing ? side * -1.5 : 0, 0, film.thing ? -0.6 : 0);
+  hero.rotation.y = film.back ? PI : film.thing ? 0.1 : 0; const clear = Boolean(thing) && act !== 'hold' && !hero.userData.paper && beside?.userData.real !== '🪞'; hero.visible = !clear; hero.position.set(film.thing ? side * -1.5 : 0, 0, film.thing ? -0.6 : 0);
   // Who does something is turned a little aside, so that it can be seen; who goes somewhere crosses the picture, and the camera goes along.
   const yaw = does ? lies ? 0 : { walk: 0.75, run: 0.9, carry: 0.7, sweep: 0.35, dig: 0.95, knock: 0.9, pray: 0.7, sit: 0.42, sit_down: 0.6, stand_up: 0.6, read: 0.35, eat: 0.3, write: 0.35, type: 0.75, cook: 0.35, wash: 0.5, hide: 0.3, phone: 0.2, drink: 0.25, call: -0.25 }[act] || 0 : 0; if (yaw) hero.rotation.y = side * yaw * (shot.kind === 'face' ? 0.45 : 1);
-  hero.userData.near = shot.kind === 'face'; // a door would hide the face from close by
-  hero.userData.move(t, film.thing ? (Object.hasOwn(DOINGS, act) ? ALIKE[act] : act) : film.back ? (['cheer', 'point', 'walk', 'run'].includes(act) ? act : '') : act, !film.back && (!does || Math.floor(t / 1.6) % 2 === 0), 0);
+  for (const go of world.life) go(t); const them = shot.view === 'them' && other; const speech = (plan.speech ??= speechOf({ say: plan.say, levels: plan.levels || null, long: plan.spoken || 0, seconds, both: act === 'together' }))(t); const theirs = world.pair && secondSpeaks(plan.say); hero.userData.near = shot.kind === 'face' && !them; // a door would hide the face from close by
+  if (!plan.host) hero.userData.mouth = speech.on && !theirs ? speech.open : 0;
+  hero.userData.move(t, film.thing ? (Object.hasOwn(DOINGS, act) ? ALIKE[act] : act) : film.back ? (['cheer', 'point', 'walk', 'run'].includes(act) ? act : '') : act, !film.back && (plan.host ? !does || Math.floor(t / 1.6) % 2 === 0 : speech.on && !theirs && !(act === 'together' && Math.floor(t / 1.7) % 2)), 0);
   const far = goes ? min(goes * hero.scale.x, 6.4 / max(0.5, shot.to - shot.from)) * (t - (shot.from + shot.to) / 2) : 0; if (goes) { const way = film.back ? PI : hero.rotation.y; hero.position.x = sin(way) * far; hero.position.z = cos(way) * far; if (inside_(world)) { hero.position.x = max(-3, min(3, hero.position.x)); hero.position.z = max(-2.6, min(2.6, hero.position.z)); } }
-  other?.userData.move(t + 1.3, 'talk', Math.floor(t * 0.8) % 2 === 1);
-  if (world.paper) { const turn = Math.floor(t * 30); crowd.forEach((p, i) => { p.visible = !thing && !(shot.kind === 'face') && Math.abs(p.position.x) > 0.7; if (p.userData.drawn === undefined || (turn + i * 2) % (crowd.length * 3) === 0) { p.userData.drawn = turn; p.userData.move(t + i * 0.7, feel === 'happy' ? 'cheer' : feel === 'shock' ? 'surprised' : 'talk', i % 2 === 0); } }); } else crowd.forEach((p, i) => { p.visible = !(shot.kind === 'insert' && Math.abs(p.position.x) < 1); p.userData.move(t + i * 0.7, feel === 'happy' ? 'cheer' : feel === 'shock' ? (i % 2 ? 'surprised' : 'cheer') : i % 4 === 1 ? 'point' : 'talk', i % 2 === 0); });
+  if (other && world.pair) { // the second one does something too: behind the first when both go somewhere, otherwise beside, turned to them
+    const chases = goes && SPEED[plan.mate]; other.userData.near = Boolean(them); other.userData.mouth = 0; if (chases) { const way = hero.rotation.y; other.position.set(hero.position.x - sin(way) * 2, 0, hero.position.z - cos(way) * 2 - 0.25); other.rotation.y = way; if (other.userData.paper) other.userData.flip = hero.userData.flip; } else { const x = beside && beside.position.x > 0 ? -1.75 : 1.85; other.position.set(x + (goes ? 0 : hero.position.x), 0, -0.3); other.rotation.y = x > 0 ? -0.7 : 0.7; if (other.userData.paper) other.userData.flip = x > 0; } other.visible = !(shot.kind === 'face' && !them) && !film.thing; other.userData.mouth = theirs && speech.on ? speech.open : 0; other.userData.move(t + 0.23, plan.mate || 'think', theirs && speech.on); hero.visible = !them && !clear;
+  } else if (other) { other.userData.mouth = speech.on ? speech.open : 0; other.userData.move(t + 1.3, 'talk', speech.on && Math.floor(t / 1.7) % 2 === 1); hero.visible = !them && !clear; }
+  if (world.paper) { const turn = Math.floor(t * 30); crowd.forEach((p, i) => { p.visible = !thing && !(shot.kind === 'face') && Math.abs(p.position.x) > 0.7; if (p.userData.drawn === undefined || (turn + i * 2) % (crowd.length * 3) === 0) { p.userData.drawn = turn; p.userData.move(t + i * 0.7, feel === 'happy' ? 'cheer' : feel === 'shock' ? 'surprised' : i % 3 === 1 ? 'phone' : i % 3 === 2 ? 'think' : 'talk', i % 2 === 0); } }); } else crowd.forEach((p, i) => { p.visible = !(shot.kind === 'insert' && Math.abs(p.position.x) < 1); p.userData.move(t + i * 0.7, feel === 'happy' ? 'cheer' : feel === 'shock' ? (i % 2 ? 'surprised' : 'cheer') : i % 4 === 1 ? 'point' : 'talk', i % 2 === 0); });
   herd.forEach((b, i) => {
     const [x, z, turn] = b.userData.home;
     const pace2 = runs ? 1 : i % 3 === 0 ? 0.35 : 0;
@@ -260,19 +271,19 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   const wide = w > h;
   const p = ease(run * 0.86 + 0.07);
   const eye = mix(film.from, film.to, p);
-  const e = hero.userData.eye || [0, 0, 0]; const size = hero.scale.x; const near = { face: 1, mid: 0.72, wide: 0.3 }[shot.kind] ?? 0; const lead = does ? [(sin(hero.rotation.y) * e[2] + cos(hero.rotation.y) * e[0]) * size, 0, cos(hero.rotation.y) * e[2] * size] : [0, 0, 0]; const with_ = goes ? { wide: 0.62, full: 0.9, high: 0.95 }[shot.view] ?? { face: 1, mid: 0.93, wide: 0.55 }[shot.kind] ?? 0.9 : 0;
-  const down = thing ? 0 : (placed && plan.angle !== 'drone' || ['mid', 'face'].includes(shot.kind) ? world.tall : 0) - (does ? e[1] * size * (lies ? 0 : near) : 0); // to the height of a child, and of who sits
+  const e = hero.userData.eye || [0, 0, 0]; const size = hero.scale.x; const near = { face: 1, mid: 0.72, wide: 0.3 }[shot.kind] ?? 0; const lead = does ? [(sin(hero.rotation.y) * e[2] + cos(hero.rotation.y) * e[0]) * size, 0, cos(hero.rotation.y) * e[2] * size] : [0, 0, 0]; const to = other && (them || shot.view === 'two') ? (them ? 1 : 0.5) : 0; const small_ = them ? ({ boy: 0.66, girl: 0.66, student: 0.36 }[plan.other.who] || 0) : 0; const with_ = goes ? { wide: 0.62, full: 0.9, high: 0.95 }[shot.view] ?? { face: 1, mid: 0.93, wide: 0.55 }[shot.kind] ?? 0.9 : 0;
+  const down = thing ? 0 : them ? small_ - (other.userData.eye?.[1] || 0) * other.scale.x : (placed && plan.angle !== 'drone' || ['mid', 'face'].includes(shot.kind) ? world.tall : 0) - (does ? e[1] * size * (lies ? 0 : near) : 0); // to the height of a child, and of who sits
   const film_ = lies ? { face: [[side * 0.3 - 0.9, 1.9, 4.2], [-0.95, 1.7, 3.5], [-0.95, act === 'sleep' ? 0.95 : 0.42, 0]], mid: [[1.4 * side, 2.7, 7], [0.5 * side, 2.3, 5.9], [-0.35, 0.75, 0]] }[shot.kind] || [[2 * side, 4, 9.4], [1 * side, 3.1, 7.8], [0, 0.9, 0]] : null; if (film_) [film.from, film.to, film.see] = film_;
   const jolt = (world.danger ? 0.05 : ['shock', 'angry'].includes(feel) && shot.kind === 'face' && t - shot.from < 0.4 ? 0.07 : 0);
   const cam = (world.cam ??= new T.PerspectiveCamera(40, 1, 0.1, 200));
   cam.fov = wide ? 36 : 46; cam.aspect = w / h; cam.updateProjectionMatrix();
   const low = thing ? 0.12 : shot.view ? { face: 0.3, wide: 0.55, full: 0.35, high: 0.3 }[shot.view] ?? 0.28 : wide || placed && plan.angle !== 'mukha' ? 0 : shot.kind === 'face' ? 0.24 : shot.kind === 'wide' ? 0.3 : 0.32; // room for the words below the middle
-  const eye_ = film_ ? mix(film_[0], film_[1], p) : eye; const [ax, az] = [lead[0] * near * (lies ? 0 : 1) + hero.position.x * with_, lead[2] * near * (lies ? 0 : 1) + hero.position.z * with_];
+  const eye_ = film_ ? mix(film_[0], film_[1], p) : eye; const [ax, az] = [lead[0] * near * (lies ? 0 : 1) + hero.position.x * with_ + (other ? other.position.x - hero.position.x : 0) * to, lead[2] * near * (lies ? 0 : 1) + hero.position.z * with_ + (other ? other.position.z - hero.position.z : 0) * to];
   const wall = { hallway: 2.75, train: 2.9 }[plan.spot || plan.at] || (world.inside ? 5.7 : 0); // the camera stays between the walls
   const across = eye_[0] + ax; cam.position.set((wall ? max(-wall, min(wall, across)) : across) + sin(t * 57) * jolt, max(0.4, eye_[1] - (lies ? 0 : down) + cos(t * 49) * jolt), eye_[2] + az);
   cam.lookAt(film.see[0] + ax, film.see[1] - (lies ? 0 : down) - low, film.see[2] + az);
   cam.rotateZ(placed ? placed.roll || 0 : shot.view ? 0 : side * 0.02 * (1 - run)); if (placed?.shaky) { cam.rotateX((sin(t * 5.3) + sin(t * 8.9 + 1)) * 0.007); cam.rotateY((cos(t * 4.7) + sin(t * 9.7)) * 0.008); cam.rotateZ(sin(t * 3.9) * 0.02); }
-  if (hero.userData.paper) { hero.userData.face(cam); other?.userData.face?.(cam); for (const p of crowd) p.userData.face?.(cam); mirrored(world, beside, cam); }
+  if (hero.userData.paper) { hero.userData.face(cam); other?.userData.face?.(cam); for (const p of crowd) p.userData.face?.(cam); for (const p of world.life.passers || []) p.userData.face?.(cam); mirrored(world, beside, cam); }
   const began = performance.now(); if (world.real && !world.paper && beside?.userData.glass) reflect(world, beside);
   const fine = pace.slow ? 0.7 : 1;
   const gl = renderer(Math.round(w * fine), Math.round(h * fine));

@@ -194,7 +194,7 @@ function headOf(ctx, person, feel, t, talks, seed) { // around 0,0; the head is 
     line(ctx, [[x - 16, ey + high - lift / 2], [x + 16, ey + high + lift / 2]], 7);
   }
   const mx = 18;
-  const open = talks ? 4 + abs(sin(t * 10.5)) * 12 : 0;
+  const open = person.mouth !== undefined ? person.mouth * 16 : talks ? 4 + abs(sin(t * 10.5)) * 12 : 0;
   if (feel === 'shock') oval(ctx, mx, 48, 15, 20, '#c8232c', 6);
   else if (feel === 'sad') { line(ctx, [[mx - 18, 52], [mx, 38], [mx + 18, 52]], 7); const drop = (t * 0.8) % 1; ctx.globalAlpha = 1 - drop * 0.6; oval(ctx, rx + 10, ey + 20 + drop * 46, 7, 10, '#63b6f0', 4); ctx.globalAlpha = 1; } else if (feel === 'happy') { if (talks) shape(ctx, () => { ctx.moveTo(mx - 22, 34); ctx.quadraticCurveTo(mx, 40, mx + 22, 34); ctx.quadraticCurveTo(mx, 52 + open * 1.6, mx - 22, 34); }, '#c8232c', 6); else line(ctx, [[mx - 22, 36], [mx, 56], [mx + 22, 36]], 7); } else if (open > 6) oval(ctx, mx, 46, 12, open * 0.8, '#c8232c', 5); else line(ctx, [[mx - 13, 46], [mx + 13, 45]], 7);
 }
@@ -203,7 +203,7 @@ function person(ctx, p, { x, y, s = 1, flip = false, act = 'talk', feel = 'plain
   if (p.look) { cast().person(ctx, p, { x, y, s, flip, act, feel, talks, seed, hold }, t); return; }
   const child = ['boy', 'girl', 'student'].includes(p.who);
   const k = s * (child ? 0.74 : 1);
-  const does = flat(act, t, seed, talks); if (does) talks &&= !['cry', 'sleep', 'pray'].includes(act) && Math.floor(t / 1.6) % 2 === 0; const { things } = cast();
+  const does = flat(act, t, seed, talks); if (does) talks &&= !['cry', 'sleep', 'pray'].includes(act) && (p.mouth !== undefined || Math.floor(t / 1.6) % 2 === 0); const { things } = cast();
   const hop = does ? does.hop : act === 'cheer' ? abs(sin(t * 7)) * 26 : 0;
   ctx.save();
   ctx.translate(x, y);

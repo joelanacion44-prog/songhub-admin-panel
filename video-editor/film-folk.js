@@ -2,6 +2,7 @@
 // Feet at 0, hips at 1, neck at 2.16, eyes at 2.6: the same as the people of the block world, so that its cameras fit.
 import { Kit, T, board, chance } from './bloke-kit.js';
 import { busy } from './doings-3d.js';
+import { feelAt, springAt } from './acting.js';
 
 const { sin, cos, abs, min, max, PI, floor } = Math;
 const DARK = '#241c2e';
@@ -154,6 +155,7 @@ export function filmBody(look, feel, seed = 0, deed = '') {
   const pose = (a, e, h, side, x, z, bend, twist = 0, wrist = 0) => { a.rotation.set(x, 0, side * z); e.rotation.set(-bend, -side * twist, 0, 'YXZ'); h.rotation.x = wrist; };
   const does = busy(root, { body, head, armL, armR, legL, legR, elbowL, elbowR, kneeL, kneeR, handL, handR }, deed, { film: true });
   root.userData.move = (t, act, talks, walk = 0) => {
+    const mood = root.userData.acts ? feelAt(feel, t) : feel; const spring = root.userData.acts ? springAt(feel, t) : null;
     const b = t * 2.1 + seed; const L = (...p) => pose(armL, elbowL, handL, -1, ...p); const R = (...p) => pose(armR, elbowR, handR, 1, ...p); const slow = sin(t * 2.3 + seed); const quick = sin(t * 9);
     body.scale.set(1 + sin(b) * 0.006, 1 + sin(b) * 0.01, 1 + sin(b) * 0.014); body.rotation.set(0, sin(b * 0.4) * 0.04, sin(b * 0.45) * 0.012); root.position.y = 0;
     head.position.y = 2.16 + sin(b) * 0.012; head.rotation.set(sin(b * 0.7) * 0.035, sin(b * 0.42) * 0.12, sin(b * 0.55) * 0.03);
@@ -163,13 +165,14 @@ export function filmBody(look, feel, seed = 0, deed = '') {
     const p = does(act, t, seed, talks); if (act === 'cry' || act === 'sleep' || act === 'pray') talks = false; else if (act === 'laugh') talks = true;
     // The face. The eyes jump from one point to the next, as real ones do.
     const glance = floor(t / 1.3 + seed * 0.37); const [gx, gy] = p?.down ? [0, 0.34 * p.down] : act === 'think' ? [0.3, -0.32] : act === 'sad' ? [0.05, 0.24] : ['hold', 'work'].includes(act) ? [0, 0.3] : act === 'point' ? [0.26, 0] : [(chance(glance * 3.1) - 0.5) * 0.36, (chance(glance * 7.7) - 0.5) * 0.16]; const since = (t + seed * 0.7) % 3.1; const shut = root.userData.asleep || p?.shut ? 1 : max(0, 1 - abs(since - 2.98) / 0.1);
-    const over = { shock: -1.4, happy: -0.72, sad: -0.42, angry: -0.38, doubt: -0.45 }[feel] ?? (old ? -0.6 : -0.85); const under = feel === 'happy' ? (act === 'cheer' ? -0.12 : -0.5) : feel === 'angry' ? -0.7 : -1.15;
+    const over = { shock: -1.4, happy: -0.72, sad: -0.42, angry: -0.38, doubt: -0.45 }[mood] ?? (old ? -0.6 : -0.85); const under = mood === 'happy' ? (act === 'cheer' ? -0.12 : -0.5) : mood === 'angry' ? -0.7 : -1.15;
     for (const e of eyes) {
       e.lash.visible = shut > 0.8;
-      e.look_.rotation.set(gy, gx, 0); e.upper.rotation.set(over + (1.5 - over) * shut, 0, { sad: e.s * -0.24, angry: e.s * 0.3 }[feel] || 0); e.lower.rotation.x = PI - under;
-      const up = { shock: 0.055, sad: 0.015, angry: -0.05, happy: 0.03, doubt: e.s > 0 ? 0.05 : -0.03 }[feel] || 0; e.brow.position.y = 0.755 + up + (talks ? sin(t * 2.9) * 0.012 : 0) - shut * 0.02; e.brow.rotation.z = e.s * ({ sad: -0.34, angry: 0.42, shock: -0.14, happy: -0.08 }[feel] || 0.04); e.brow.rotation.y = e.s * 0.3;
+      e.look_.rotation.set(gy, gx, 0); e.upper.rotation.set(over + (1.5 - over) * shut, 0, { sad: e.s * -0.24, angry: e.s * 0.3 }[mood] || 0); e.lower.rotation.x = PI - under;
+      const up = { shock: 0.055, sad: 0.015, angry: -0.05, happy: 0.03, doubt: e.s > 0 ? 0.05 : -0.03 }[mood] || 0; e.brow.position.y = 0.755 + up + (talks ? sin(t * 2.9) * 0.012 : 0) - shut * 0.02; e.brow.rotation.z = e.s * ({ sad: -0.34, angry: 0.42, shock: -0.14, happy: -0.08 }[mood] || 0.04); e.brow.rotation.y = e.s * 0.3;
     }
-    const open = talks ? min(3, floor(abs(sin(t * 10.5) * 0.7 + sin(t * 6.1) * 0.4) * 3.6)) : act === 'surprised' ? 3 : feel === 'shock' ? 1 : 0; mouth.material.map.offset.x = open * 0.25;
+    const open = root.userData.mouth !== undefined && act !== 'laugh' ? (talks ? Math.min(3, Math.round(root.userData.mouth * 3.2)) : act === 'surprised' ? 2 : feel === 'shock' ? 1 : 0) : talks ? min(3, floor(abs(sin(t * 10.5) * 0.7 + sin(t * 6.1) * 0.4) * 3.6)) : act === 'surprised' ? 3 : feel === 'shock' ? 1 : 0; mouth.material.map.offset.x = open * 0.25;
+    if (spring) { body.scale.x *= spring.wide; body.scale.y *= spring.tall; root.position.y += spring.up; }
     if (tear) { const p = (t * 0.55) % 1; tear.position.y = 0.42 - p * 0.3; tear.scale.setScalar(min(1, p * 5) * (1 - max(0, p - 0.8) * 5) + 0.001); }
   };
   root.userData.move(0, '', false); return root;

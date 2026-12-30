@@ -47,7 +47,8 @@ const richScenes = {
   ...scenesOf, items: object({
     ...scenesOf.items.properties,
     person: string(`Who is seen: the name of one of the characters, or ${Object.keys(PEOPLE).join(', ')}. nobody: only the place and the things.`, 40),
-    with: string('A second character beside them, by name; only with doing: together', 40),
+    with: string('A second character in the scene, by name. With doing together they talk; with any other doing give with_doing too, and the camera goes from one face to the other.', 40),
+    with_doing: choice(Object.keys(ACTS), 'What the second character does at the same time: run while the first one runs is a chase; cry, laugh, hide, sit, phone, surprised and so on.'),
     doing: choice(Object.keys(ACTS), 'What the person really does in this line. Prefer an action to talk: sit_down and stand_up move at the start of the scene, walk, run and carry cross the picture, and eat, cook, read, phone, sweep, wash, dig, sleep, knock and so on bring their own things (chair, table, bed, broom), so do not repeat those in show. surprised and sad are feelings without an action; cheer only for a happy moment; together: two people talk.'),
     feeling: choice(FEELINGS, 'The face, when it differs from what the action suggests: sit with sad, walk with shock.'),
     show: { type: 'array', maxItems: 4, items: string('One emoji', 16), description: 'What is seen besides the person: 0 to 4 emoji of real things, animals, plants or food in this line, the most important first, such as 📻 or 🐔. No faces, hands or signs. Leave out when nothing fits.' },
@@ -207,8 +208,8 @@ const POSES = { side: 'point', arc: 'think', hero: 'view', finish: 'cheer' };
 function drawnBy(a) {
   const simple = ['craft', 'stick'].includes(a.style); const end = { suspense: 'surprised', malungkot: 'sad' }[a.music];
   const cast = new Map((a.characters || []).map((p) => [p.name.trim().toLowerCase(), p])); const of = (name) => { const p = cast.get(name.trim().toLowerCase()); return p ? { who: p.who, look: p } : { who: name, look: a.faces === 'simple' ? null : {} }; }; const heard = a.scenes.some((s) => s.sounds?.length); const only = cast.size === 1 ? [...cast.values()][0].name : '';
-  return a.scenes.map(({ say, place = '', layout = '', things = [], person: named = '', with: second = '', air, front, ambience, feeling, sounds = [], doing = '', show = [], time = '', weather = '', picture = '', other_angle: other = '', people = [], film = '' }, i) => {
-    const { who: person, look } = of(named || only); const mate = second ? of(second) : null;
+  return a.scenes.map(({ say, place = '', layout = '', things = [], person: named = '', with: second = '', with_doing: theirs, air, front, ambience, feeling, sounds = [], doing = '', show = [], time = '', weather = '', picture = '', other_angle: other = '', people = [], film = '' }, i) => {
+    const { who: person, look } = of(named || only); const mate = second ? { ...of(second), ...(theirs && { act: theirs }) } : null;
     const act = doing || POSES[layout] || (i === a.scenes.length - 1 && end) || ''; const known = Object.keys(ICONS).filter((n) => show.some((e) => e.replace(/\ufe0f/g, '') === ICONS[n]));
     const pose = Object.keys(POSES).find((p) => POSES[p] === act) || (act ? 'side' : i === a.scenes.length - 1 && i ? 'finish' : '');
     return {

@@ -61,6 +61,7 @@ import { makeCover } from './coverart.js';
 import { drawToon, makeToon, planScene, readyScene, setClear, setEngine, setLens } from './toon.js';
 import { choiceOf, LIT, lookFor } from './style-engine.js';
 import { withoutSlop } from './original.js';
+import { levelsOf } from './acting.js';
 
 // The live editor works in its own page, so it is no step of the hidden editor.
 const nextOf = (graph, id) => { const { ends, lines } = allNext(graph, id); return { ends, lines: lines.filter((n) => n.type !== 'live') }; };
@@ -1569,7 +1570,7 @@ async function drawScenes(node, signal) {
   setClear(node.values.clear === '1');
   try { return await makeScenes(node, signal); } finally { setLens(null); setClear(false); }
 }
-const DRAWN_AS = 'mga tauhan 4 '; // another one when the drawings have changed, so that films of the old look are made anew
+const DRAWN_AS = 'mga tauhan 5 '; // another one when the drawings have changed, so that films of the old look are made anew
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;
@@ -1625,7 +1626,7 @@ async function makeScenes(node, signal) {
   const clips = [];
   for (const [i, scene] of scenes.entries()) {
     lens(i);
-    const plan = mine[i] ? null : planScene(scene, i, scenes.length, story, node.values.who, drama ? drama.draw : node.values.style === 'larawan' ? '' : node.values.style); if (plan) plan.angle = angleAt(i); if (plan && power === 1 && afraid) { if (plan.act === 'cheer') plan.act = 'surprised'; plan.tense = 'shock'; }
+    const plan = mine[i] ? null : planScene(scene, i, scenes.length, story, node.values.who, drama ? drama.draw : node.values.style === 'larawan' ? '' : node.values.style); if (plan) plan.angle = angleAt(i); if (plan && scene.audio) try { const heard = await sound(scene.audio); plan.levels = levelsOf(heard.getChannelData(0), heard.sampleRate); plan.spoken = scene.voiceSeconds || heard.duration; } catch (error) { console.warn('No lips', error); } if (plan && power === 1 && afraid) { if (plan.act === 'cheer') plan.act = 'surprised'; plan.tense = 'shock'; }
     const video = mine[i] || await makeToon(plan, node.values.shape, secondsFor(scene, 26), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
     if (!video) throw new Error('Itinigil.');
     clips.push({ ...scene, video });

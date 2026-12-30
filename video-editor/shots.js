@@ -8,7 +8,9 @@ const ORDERS = [
   ['low', 'mid', 'back', 'insert', 'face', 'full'],
   ['high', 'full', 'insert', 'side', 'face', 'mid'],
 ];
-export const VIEWS = ['wide', 'full', 'mid', 'face', 'side', 'low', 'high', 'back', 'insert'];
+// Two people: both, then the one and the other in turn.
+const PAIRS = [['two', 'face', 'them', 'insert', 'wide', 'face'], ['them', 'two', 'face', 'insert', 'two', 'them'], ['wide', 'them', 'face', 'two', 'insert', 'face'], ['face', 'them', 'two', 'insert', 'low', 'them']];
+export const VIEWS = ['wide', 'full', 'mid', 'face', 'side', 'low', 'high', 'back', 'insert', 'two', 'them'];
 const FIRST = { mukha: 'face', drone: 'high', mababa: 'low', mataas: 'high', likod: 'back', tagilid: 'side' }; // an angle that was chosen begins the scene
 const STRONG = ['surprised', 'sad', 'cry', 'fall', 'hide', 'laugh'];
 const LYING = ['sleep', 'fall'];
@@ -20,18 +22,19 @@ export function cutsFor(say, seconds, every = 1.55) {
   return cuts;
 }
 // [{ from, to, view, kind, n }]. kind: the older name, for what only knows those. things: whether there is a thing to show from close by.
-export function directed({ say = '', n = 0, act = 'talk', angle = '', things = false }, seconds) {
-  const cuts = cutsFor(say, seconds); let order = ORDERS[n % ORDERS.length].filter((v) => (v !== 'insert' || things) && !(v === 'back' && TABLED.includes(act)));
-  if (LYING.includes(act)) order = ['wide', 'mid', 'face', ...(things ? ['insert'] : [])]; const lead = FIRST[angle]; if (lead && order.includes(lead)) order = [lead, ...order.filter((v) => v !== lead)];
+export function directed({ say = '', n = 0, act = 'talk', angle = '', things = false, pair = false }, seconds) {
+  const cuts = cutsFor(say, seconds); let order = (pair ? PAIRS[n % PAIRS.length] : ORDERS[n % ORDERS.length]).filter((v) => (v !== 'insert' || things) && !(v === 'back' && TABLED.includes(act)));
+  if (LYING.includes(act) && !pair) order = ['wide', 'mid', 'face', ...(things ? ['insert'] : [])]; const lead = FIRST[angle]; if (lead && order.includes(lead)) order = [lead, ...order.filter((v) => v !== lead)];
   if (['sit_down', 'stand_up', 'fall', 'walk', 'run', 'knock'].includes(act) && ['face', 'insert'].includes(order[0])) order = [order[1], order[0], ...order.slice(2)]; // first it has to be seen
   if (things && cuts.length > 1 && !order.slice(0, cuts.length).includes('insert')) order[1] = 'insert'; if (STRONG.includes(act) && cuts.length > 1 && !order.slice(0, cuts.length).includes('face')) order[order[cuts.length - 1] === 'insert' ? max(0, cuts.length - 2) : cuts.length - 1] = 'face';
-  let last = ''; return cuts.map((from, i) => { let view = order[i % order.length]; if (view === last) view = order[(i + 1) % order.length]; last = view; return { from, to: min(seconds, cuts[i + 1] ?? seconds), view, kind: { full: 'wide', side: 'mid', low: 'mid', high: 'wide', back: 'mid' }[view] || view, n: n * 7 + i }; });
+  let last = ''; return cuts.map((from, i) => { let view = order[i % order.length]; for (let k = 1; view === last && k < order.length; k++) view = order[(i + k) % order.length]; last = view; return { from, to: min(seconds, cuts[i + 1] ?? seconds), view, kind: { full: 'wide', side: 'mid', low: 'mid', high: 'wide', back: 'mid', two: 'wide', them: 'face' }[view] || view, n: n * 7 + i }; });
 }
 // Where the camera stands: { from, to, see, back }. The person stands at 0,0,0 and looks to +z, the eyes at 2.45. s: the side, 1 or -1. It only glides; it is never tilted.
 export function standFor(view, s, inside) {
   const k = inside ? 0.86 : 1; const at = (from, to, see, more) => ({ from, to, see, ...more });
   if (view === 'wide') return at([s * 3.9 * k, 3.7 * k, 10.4 * k], [s * 3 * k, 3.2 * k, 9.4 * k], [s * -0.2, 1.55, -0.8]);
   if (view === 'full') return at([s * -1.5, 1.8, 7.9 * k], [s * -0.9, 1.8, 7.3 * k], [s * 0.15, 1.6, 0]);
+  if (view === 'two') return at([s * 1.1, 2.1, 6.5], [s * 0.7, 2.1, 6], [0, 1.75, 0]);
   if (view === 'mid') return at([s * 1.5, 2.3, 5.5], [s * 1.1, 2.3, 5.05], [s * 0.1, 1.95, 0]);
   if (view === 'side') return at([s * 4.1 * k, 2.2, 3], [s * 3.8 * k, 2.25, 2.5], [0, 1.95, 0]);
   if (view === 'low') return at([s * 1.7, 0.55, 5.3], [s * 1.4, 0.5, 4.8], [0, 2.15, 0]);

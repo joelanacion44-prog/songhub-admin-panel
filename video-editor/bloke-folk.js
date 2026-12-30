@@ -70,7 +70,7 @@ export function comeAlive(root, joints, { feel, seed, neck, deed = '' }) {
     const shake = sin(t * 9);
     if (act === 'cheer') { tilt(armL, -2.75 + shake * 0.22, -0.28); tilt(armR, -2.75 - shake * 0.22, 0.28); root.position.y = abs(sin(t * 7 + seed)) * 0.26; } else if (act === 'surprised') { tilt(armL, -2.5 + sin(t * 24) * 0.04, -0.42); tilt(armR, -2.5 + cos(t * 24) * 0.04, 0.42); head.rotation.x -= 0.1; } else if (act === 'point') tilt(armR, -1.5 + shake * 0.05, -0.12); else if (act === 'think') { tilt(armR, -1.7, -0.5); head.rotation.z += 0.12; } else if (act === 'hold') { tilt(armL, -1.25, 0.24); tilt(armR, -1.25, -0.24); } else if (act === 'work') { tilt(armL, -1.1 + sin(t * 10) * 0.3, 0.2); tilt(armR, -1.1 + cos(t * 10) * 0.3, -0.2); } else if (act === 'sad') { tilt(armL, -0.25, 0.05); tilt(armR, -0.25, -0.05); } else if (!walk && talks) { tilt(armR, -0.85 + sin(t * 3.1) * 0.35, 0.22 + sin(t * 2.3) * 0.12); tilt(armL, -0.3 + sin(t * 2.4 + 1) * 0.25, -0.16); }
     const p = does(act, t, seed, talks); if (['cry', 'sleep', 'pray'].includes(act)) talks = false; else if (act === 'laugh') talks = true;
-    const open = talks ? Math.min(3, Math.floor(abs(sin(t * 10.5) * 0.7 + sin(t * 6.1) * 0.4) * 3.6)) : act === 'surprised' ? 3 : feel === 'shock' ? 1 : 0;
+    const open = root.userData.mouth !== undefined && act !== 'laugh' ? (talks ? Math.min(3, Math.round(root.userData.mouth * 3.2)) : act === 'surprised' ? 2 : feel === 'shock' ? 1 : 0) : talks ? Math.min(3, Math.floor(abs(sin(t * 10.5) * 0.7 + sin(t * 6.1) * 0.4) * 3.6)) : act === 'surprised' ? 3 : feel === 'shock' ? 1 : 0;
     face.material.map.offset.set(open * 0.25, (t + seed * 0.7) % 2.9 > 2.76 && feel !== 'shock' || root.userData.asleep || p?.shut ? 0 : 0.5);
   };
 }
@@ -194,4 +194,4 @@ function pixelBody(look, feel, seed, deed) {
   return root;
 }
 // People in the background, all different.
-export const extra = (n, feel) => somebody({ who: ['man', 'woman', 'boy', 'woman', 'student', 'girl', 'man'][n % 7], top: TOPS[(n * 3 + 1) % TOPS.length], legs: ['#3b4a78', '#5a3c4a', '#2f6d68'][n % 3], skin: ['#f0c49c', '#c98a5e', '#dca47a'][n % 3], hair: HAIR[(n * 5) % HAIR.length] }, feel, n * 2 + 1);
+export const extra = (n, feel, deed = '') => somebody({ who: ['man', 'woman', 'boy', 'woman', 'student', 'girl', 'man'][n % 7], top: TOPS[(n * 3 + 1) % TOPS.length], legs: ['#3b4a78', '#5a3c4a', '#2f6d68'][n % 3], skin: ['#f0c49c', '#c98a5e', '#dca47a'][n % 3], hair: HAIR[(n * 5) % HAIR.length] }, feel, n * 2 + 1, deed);

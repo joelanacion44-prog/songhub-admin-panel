@@ -9,7 +9,12 @@ Put everybody who appears more than once into `characters`, and use the **name**
 1. **Know them by their outline.** Give each one another hair and another colour, so that they are told apart in a small picture: Mika with a yellow striped shirt and a bow, Lola Ising in a purple duster with glasses.
 2. **One sign that stays.** A bow, a cap, an eyepatch. The sign can matter in the story: the bow that lies on the floor in the last scene says more than a sentence.
 3. **Colour is character.** Red and orange act, yellow is innocent, blue and grey are calm or sad, purple and black hide something. The main person has a colour that no place has: no green in the forest.
-4. **At most three people** in a short video. `with` and `doing: together` show two of them in one scene.
+4. **At most three people** in a short video. `with` names the second one in a scene, and `with_doing` says what they do at the same time; the camera then goes from one face to the other. Use it in at least one scene of every story with two people, because a story is what happens between them:
+   - chase: `doing: run`, `with_doing: run` (the second one runs behind)
+   - confrontation: `doing: surprised`, `with_doing: cry` or `laugh`
+   - hiding: `doing: knock`, `with_doing: hide`
+   - talk: `doing: together`
+   Write who speaks after the quote: "Bakit mo ako iniwan?" iyak niya. moves the mouth of the second one; Sabi ko, "…" moves the mouth of the first. Without quotes, only lines with ako, ko or akin move a mouth; the rest is the narrator.
 5. **The feeling changes.** `feeling` from scene to scene is a curve, for example plain, doubt, shock, sad. The same feeling four times is a poster, not a story.
 
 ```json

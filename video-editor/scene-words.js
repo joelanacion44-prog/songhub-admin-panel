@@ -43,6 +43,6 @@ const known = (list, v) => { if (Object.hasOwn(list, v ?? '')) return v; const a
 export function cleanDraw(draw, own = false) {
   const show = (Array.isArray(draw?.show) ? draw.show : []).map((e) => String(e).trim()).filter((e) => e && e.length <= 16).slice(0, MOST_THINGS);
   const base = { show, ...Object.fromEntries(Object.entries(LISTS).map(([key, list]) => [key, known(list, draw?.[key])])), ...(own && { own }) };
-  if (!own) return base; const look = cleanLook(draw?.look, base.who || 'man'); const mate = Object.hasOwn(PEOPLE, draw?.mate?.who) ? { who: draw.mate.who, look: cleanLook(draw.mate.look, draw.mate.who) } : null; const of = (list, v) => (list.includes(v) ? v : '');
+  if (!own) return base; const look = cleanLook(draw?.look, base.who || 'man'); const mate = Object.hasOwn(PEOPLE, draw?.mate?.who) ? { who: draw.mate.who, look: cleanLook(draw.mate.look, draw.mate.who), ...(Object.hasOwn(ACTS, draw.mate.act ?? '') && { act: draw.mate.act }) } : null; const of = (list, v) => (list.includes(v) ? v : '');
   return { ...base, ...(look && { look }), ...(mate && { mate }), ...(of(AIR_NAMES, draw?.air) && { air: draw.air }), ...(of(FRONT_NAMES, draw?.front) && { front: draw.front }), ...(of(HEARD, draw?.hear) && { hear: draw.hear }), ...(draw?.quiet === true && { quiet: true }), ...(draw?.simple === true && { simple: true }), ...(of(FEELINGS, draw?.feeling) && { feeling: draw.feeling }) };
 }
