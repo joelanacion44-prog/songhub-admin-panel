@@ -10,7 +10,7 @@ import { board, chance, forget, inkMat, Kit, loadThree, setLook, T } from './blo
 import { buildPlace, CROWDED, isIndoors, makeProp, propFor } from './bloke-world.js';
 import { DRAWN, lookFor } from './style-engine.js';
 import { through } from './bloke-lens.js';
-import { directed, standFor } from './shots.js';
+import { cardFor, directed, isGrand, standFor } from './shots.js';
 import { along, pathFor } from './camera-path.js';
 import { secondSpeaks, speechOf } from './acting.js';
 import { paperFolk } from './paper-folk.js';
@@ -91,7 +91,7 @@ function build(plan) {
   const sky = board(1, 1, 512 * fine, 256 * fine, (c, w, h) => {
     c.scale(fine, fine); w /= fine; h /= fine;
     const g = c.createLinearGradient(0, 0, 0, h * (pixel ? 0.5 : 0.62)); g.addColorStop(pixel ? 0.66 : 0, top); g.addColorStop(1, low); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    if (!pixel && !inside && plan.at !== 'space') for (let i = 0; i < 16; i++) { c.fillStyle = `rgba(255,255,255,${night || danger ? 0.1 : eng ? 0.32 : 0.5})`; const [x, y] = [chance(i * 3) * w, 40 + chance(i * 5) * 70]; for (let j = 0; j < 4; j++) { c.beginPath(); c.ellipse(x + j * 11, y - (j % 2) * 4, 13, 6, 0, 0, 7); c.fill(); } }
+    if (!pixel && !inside && plan.at !== 'space') for (let i = 0; i < 16; i++) { c.fillStyle = `rgba(255,255,255,${night || danger ? 0.1 : eng ? 0.32 : 0.5})`; const [x, y, k] = [chance(i * 3) * w, 40 + chance(i * 5) * 70, 0.6 + chance(i * 7) * 0.6]; c.beginPath(); for (const [a, b, r] of [[0, 0, 3.4], [6, -2.6, 4.6], [13, -4, 5.6], [20, -2.2, 4.6], [26, 0, 3.4], [9, 0.6, 3.6], [17, 0.6, 3.6]]) { c.moveTo(x + (a + r) * k, y + b * k); c.ellipse(x + a * k, y + b * k, r * k, r * k * 0.8, 0, 0, 6.3); } c.fill('nonzero'); }
     if (night) for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(255,255,255,${0.3 + chance(i) * 0.6})`; if (eng) { c.beginPath(); c.arc(chance(i * 2) * w, chance(i * 7) * h * 0.5, 0.3 + chance(i * 3) * 0.35, 0, 7); c.fill(); } else c.fillRect(chance(i * 2) * w, chance(i * 7) * h * 0.5, 1.3, 1.3); }
   }, { lit: true });
   sky.geometry.dispose(); sky.geometry = new T.SphereGeometry(80, 24, 12); sky.material.side = T.BackSide; sky.material.depthWrite = false; scene.add(sky);
@@ -104,7 +104,7 @@ function build(plan) {
   Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -12, near: 1, far: 40 }); key.shadow.mapSize.set(pixel ? 1536 : 1024, pixel ? 1536 : 1024); key.shadow.bias = -0.002; key.shadow.normalBias = film ? 0.1 : 0.05; if (film || cine) key.shadow.radius = 2.5;
   scene.add(key, key.target, new T.HemisphereLight(paler(over), paler(under), soft * (eng && inside && !pixel ? (dim ? 0.62 : 0.85) : 1)));
   if (eng) { const rim = new T.DirectionalLight(paler(eng.rim[0]), eng.rim[1] * (plan.style === 'stick' ? 0.4 : 1)); rim.position.set(key.position.x > 0 ? -6 : 6, 4.5, -7); rim.target.position.set(0, 1.6, 0); scene.add(rim, rim.target); const front = new T.DirectionalLight('#fff4ea', pixel ? 0.5 : dim ? 0.4 : 0.8); front.position.set(rim.position.x * 0.3, 3, 10); front.target.position.set(0, 2, 0); scene.add(front, front.target); if (inside) { const lamp = new T.PointLight(dim ? '#ffc890' : eng.sun[0], dim ? 13 : 9, 15, 1.7); lamp.position.set(-2.4, 4.3, 1.4); scene.add(lamp); } }
-  scene.add(buildPlace(plan.at, night));
+  const ground = buildPlace(plan.at, night); scene.add(ground);
   const clouds = pixel && !inside && !['space', 'sea'].includes(plan.at) ? cloudsOf(plan.seed % 9) : null;
   if (clouds) { if (night || danger) clouds.material.color.set(night ? '#5a6cb0' : '#ffb0a0'); scene.add(clouds); }
 
@@ -170,10 +170,10 @@ function build(plan) {
   if (wet && !inside) bit(130, 0.03, 0.8, (c) => { c.fillStyle = 'rgba(214,230,255,.75)'; c.fillRect(0, 0, 64, 64); }, (m, i, t) => m.position.set((chance(i * 3) - 0.5) * 13, 8 - ((t * 13 + chance(i) * 9) % 9), (chance(i * 7) - 0.5) * 11));
   if (plan.at === 'sea') bit(26, 0.24, 0.24, (c) => { c.strokeStyle = '#eaffff'; c.lineWidth = 7; c.beginPath(); c.arc(32, 32, 25, 0, 7); c.stroke(); }, (m, i, t) => m.position.set((chance(i * 3) - 0.5) * 10 + sin(t * 2 + i) * 0.2, (t * (0.6 + chance(i)) + chance(i * 5) * 8) % 8, -4 + chance(i * 7) * 5));
   // What goes on behind them: somebody passes, a jeepney drives by, clouds move, flames are never still.
-  const life = []; if (real) {
+  const life = [ground.userData.live]; if (real) {
     for (const one of [beside, ...around]) if (one?.userData.live) life.push(one.userData.live); if (!inside) life.push((t) => { sky.rotation.y = t * 0.006; });
     if (['street', 'city', 'terminal'].includes(plan.at) || ['street', 'city', 'terminal'].includes(plan.spot)) { const car = makeProp(['jeep', 'trike', 'car'][seed % 3]); const way = seed % 2 ? 1 : -1; car.rotation.y = way > 0 ? 0 : PI; scene.add(car); life.push((t) => { const p = ((t * 0.2 + (seed % 7) / 7) % 1.5); car.visible = p < 1; car.position.set(way * (-17 + 34 * p), Math.abs(sin(t * 13)) * 0.03, -6.4); }); }
-    if (['street', 'city', 'terminal', 'market', 'village', 'school'].includes(plan.spot) && !herd.length) for (const n of [0, 1]) { const who = ['woman', 'student', 'man', 'grandmother'][(seed + n) % 4]; const p = paper ? draws(looked(dress(who, seed + n * 57, n), lookFrom(who, Math.imul(seed + n * 177 + 9, 2654435761) >>> 0)), 'plain', n, true) : extra(seed + n * 3, 'plain', 'walk'); scene.add(p); const way = (seed + n) % 2 ? 1 : -1; let drawn = -1; life.push((t) => { const x = ((t * 1.3 + n * 6 + (seed % 5)) % 15) - 7.5; p.position.set(way * x, 0, inside ? -4.4 : -4.6 - n * 0.9); if (p.userData.paper) p.userData.flip = way < 0; else p.rotation.y = way * 1.35; const now = Math.floor(t * 12); if (now !== drawn) { drawn = now; p.userData.move(t + n, 'walk', false); } }); life.passers = [...(life.passers || []), p]; }
+    if (['street', 'city', 'terminal', 'market', 'village', 'school', 'vigan', 'luneta', 'intramuros', 'paoay', 'edsa'].includes(plan.spot) && !herd.length) for (const n of [0, 1]) { const who = ['woman', 'student', 'man', 'grandmother'][(seed + n) % 4]; const p = paper ? draws(looked(dress(who, seed + n * 57, n), lookFrom(who, Math.imul(seed + n * 177 + 9, 2654435761) >>> 0)), 'plain', n, true) : extra(seed + n * 3, 'plain', 'walk'); scene.add(p); const way = (seed + n) % 2 ? 1 : -1; let drawn = -1; life.push((t) => { const x = ((t * 1.3 + n * 6 + (seed % 5)) % 15) - 7.5; p.position.set(way * x, 0, inside ? -4.4 : -4.6 - n * 0.9); if (p.userData.paper) p.userData.flip = way < 0; else p.rotation.y = way * 1.35; const now = Math.floor(t * 12); if (now !== drawn) { drawn = now; p.userData.move(t + n, 'walk', false); } }); life.passers = [...(life.passers || []), p]; }
   }
   return { scene, hero, other, pair, life, crowd, giant, beside, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball'].includes(plan.at), inside, danger, feel, deed, eng, film, line: { craft: '#fff4e2', stick: '#1d1b26' }[plan.style] || '#191531', paper, real, unseen: UNSEEN.test(say), lens: Boolean(eng) && !pixel && plan.style !== 'stick' && !pace.slow, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
 }
@@ -224,7 +224,7 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   if (!T || broken) { drawKomiks(ctx, w, h, t, part, plan); return; }
   const seconds = part > 0.001 ? t / part : 5;
   plan.shots ??= {};
-  const shots = (plan.shots[Math.round(seconds * 20)] ??= plan.host || roams(worldOf(plan)) ? shotsOf(plan, seconds) : directed({ say: plan.say, n: plan.n, act: plan.act, angle: plan.angle, pair: Boolean(plan.pair), things: worldOf(plan).beside !== null || Boolean(amountIn(plan.say || '')) }, seconds));
+  const shots = (plan.shots[Math.round(seconds * 20)] ??= plan.host || roams(worldOf(plan)) ? shotsOf(plan, seconds) : directed({ say: plan.say, n: plan.n, act: plan.act, angle: plan.angle, pair: Boolean(plan.pair), grand: isGrand(plan.spot), things: worldOf(plan).beside !== null || Boolean(amountIn(plan.say || '')) }, seconds));
   const at = max(0, shots.findLastIndex((s) => t >= s.from - 1e-6));
   const shot = shots[at];
   const world = worldOf(plan);
@@ -233,7 +233,7 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   const run = (t - shot.from) / max(0.3, shot.to - shot.from);
   const side = shot.n % 2 ? -1 : 1;
   const chosen = !shot.view && plan.angle && shot.kind !== 'insert' && !(plan.angle === 'likod' && giant); const placed = chosen ? placeFor(plan.angle, min(1, max(0, run)), side, world.inside) : null;
-  const thing = shot.kind === 'insert' && beside?.userData.real ? beside : null; const film = thing ? besideView(thing, side) : shot.view && shot.kind !== 'insert' ? pixel && world.open && ['wide', 'high'].includes(shot.view) ? filming({ kind: 'wide', n: 0 }, world, side) : standFor(shot.view, side, world.inside) : placed ? { from: placed.eye, to: placed.eye, see: placed.see, back: placed.back } : filming(shot.kind === 'insert' && !close ? { ...shot, kind: 'mid' } : shot, world, side);
+  const thing = shot.kind === 'insert' && beside?.userData.real ? beside : null; const film = thing ? besideView(thing, side) : shot.view && !shot.still && isGrand(plan.spot) && ['wide', 'full', 'high'].includes(shot.view) ? cardFor(plan.spot, side) : shot.view && shot.kind !== 'insert' ? pixel && world.open && ['wide', 'high'].includes(shot.view) ? filming({ kind: 'wide', n: 0 }, world, side) : standFor(shot.view, side, world.inside) : placed ? { from: placed.eye, to: placed.eye, see: placed.see, back: placed.back } : filming(shot.kind === 'insert' && !close ? { ...shot, kind: 'mid' } : shot, world, side);
   const act = world.deed;
 
   hero.userData.slow = pace.slow; if (other) other.userData.slow = pace.slow;
@@ -275,14 +275,14 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   // The camera: camera-path.js says how it goes through the shot.
   const wide = w > h;
   const p = ease(run * 0.86 + 0.07);
-  const view_ = shot.view; const path = view_ && !shot.still && !lies && (thing || view_ !== 'insert') ? (shot.path ??= pathFor({ view: view_, n: plan.n + at + (plan.seed || 0) % 5, feel: view_ === 'them' ? 'plain' : feel, goes: Boolean(goes), last: at === shots.length - 1 && at > 0 })) : ''; const moved = path ? along(path, { eye: film.to, see: film.see }, { view: view_, run, since: t - shot.from, side, fov: wide ? 36 : 46 }) : null; if (moved) film.see = moved.see;
+  const view_ = shot.view; const path = view_ && !shot.still && !lies && (thing || view_ !== 'insert') ? (shot.path ??= pathFor({ view: view_, n: plan.n + at + (plan.seed || 0) % 5, feel: view_ === 'them' ? 'plain' : feel, goes: Boolean(goes), last: at === shots.length - 1 && at > 0 })) : ''; const moved = path ? along(film.card ? ['arc', 'rise', 'push', 'slide'][shot.n % 4] : path, { eye: film.to, see: film.see }, { view: film.card ? 'low' : view_, run, since: t - shot.from, side, fov: wide ? 36 : 46 }) : null; if (moved) film.see = moved.see;
   const eye = moved ? moved.eye : mix(film.from, film.to, p);
   const e = hero.userData.eye || [0, 0, 0]; const size = hero.scale.x; const near = { face: 1, mid: 0.72, wide: 0.3 }[shot.kind] ?? 0; const lead = does ? [(sin(hero.rotation.y) * e[2] + cos(hero.rotation.y) * e[0]) * size, 0, cos(hero.rotation.y) * e[2] * size] : [0, 0, 0]; const to = other && (them || shot.view === 'two') ? (them ? 1 : 0.5) : 0; const small_ = them ? ({ boy: 0.66, girl: 0.66, student: 0.36 }[plan.other.who] || 0) : 0; const with_ = goes ? { wide: 0.62, full: 0.9, high: 0.95 }[shot.view] ?? { face: 1, mid: 0.93, wide: 0.55 }[shot.kind] ?? 0.9 : 0;
   const down = thing ? 0 : them ? small_ - (other.userData.eye?.[1] || 0) * other.scale.x : (placed && plan.angle !== 'drone' || ['mid', 'face'].includes(shot.kind) ? world.tall : 0) - (does ? e[1] * size * (lies ? 0 : near) : 0); // to the height of a child, and of who sits
   const film_ = lies ? { face: [[side * 0.3 - 0.9, 1.9, 4.2], [-0.95, 1.7, 3.5], [-0.95, act === 'sleep' ? 0.95 : 0.42, 0]], mid: [[1.4 * side, 2.7, 7], [0.5 * side, 2.3, 5.9], [-0.35, 0.75, 0]] }[shot.kind] || [[2 * side, 4, 9.4], [1 * side, 3.1, 7.8], [0, 0.9, 0]] : null; if (film_) [film.from, film.to, film.see] = film_;
   const cam = (world.cam ??= new T.PerspectiveCamera(40, 1, 0.1, 200));
   cam.fov = moved ? moved.fov : wide ? 36 : 46; cam.aspect = w / h; cam.updateProjectionMatrix();
-  const low = thing ? 0.12 : shot.still && !world.paper ? 0 : shot.view ? { face: 0.3, wide: 0.55, full: 0.35, high: 0.3 }[shot.view] ?? 0.28 : wide || placed && plan.angle !== 'mukha' ? 0 : shot.kind === 'face' ? 0.24 : shot.kind === 'wide' ? 0.3 : 0.32; // room for the words below the middle
+  const low = thing ? 0.12 : film.card ? 0 : shot.still && !world.paper ? 0 : shot.view ? { face: 0.3, wide: 0.55, full: 0.35, high: 0.3 }[shot.view] ?? 0.28 : wide || placed && plan.angle !== 'mukha' ? 0 : shot.kind === 'face' ? 0.24 : shot.kind === 'wide' ? 0.3 : 0.32; // room for the words below the middle
   const eye_ = film_ ? mix(film_[0], film_[1], p) : eye; const [ax, az] = [lead[0] * near * (lies ? 0 : 1) + hero.position.x * with_ + (other ? other.position.x - hero.position.x : 0) * to, lead[2] * near * (lies ? 0 : 1) + hero.position.z * with_ + (other ? other.position.z - hero.position.z : 0) * to];
   const wall = { hallway: 2.75, train: 2.9 }[plan.spot || plan.at] || (world.inside ? 5.7 : 0); // the camera stays between the walls
   const across = eye_[0] + ax; cam.position.set((wall ? max(-wall, min(wall, across)) : across), max(0.4, eye_[1] - (lies ? 0 : down)), eye_[2] + az);

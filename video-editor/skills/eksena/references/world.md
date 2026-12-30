@@ -58,6 +58,8 @@ Two or three places are enough for 30 seconds, and the last one answers the firs
 | Wonder | river, forest, mountain, beach, sea, space |
 | Power and secrets | mansion, rooftop, lab, police, office |
 
+**Real places of the Philippines** are drawn as they are known, with things that move: `mayon` (smoke, bell tower of Cagsawa), `banaue` (rice terraces), `chocolate` (Bohol), `vigan` (Calle Crisologo, a horse cart), `luneta` (Rizal monument, flag), `intramuros` (Fort Santiago), `boracay` (boats with blue sails), `palawan` (lagoon of El Nido), `edsa` (MRT, buses), `paoay` (the church). Prefer one of them over `mountain`, `beach` or `city` when the story is Filipino: viewers stop at a place they know. Name it in the line as well. Never tell of a crime or a disaster at a real place as if it had happened; for horror say that it is a made-up story, or use a general place.
+
 Then make the place alive with two things, never all at once:
 
 - **`air`**, what floats in it. fog for a graveyard, dust for an old room, fireflies for a village at night, flicker for a hallway, rays for hope, embers for anger, petals for love, bokeh for a city.

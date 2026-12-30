@@ -22,10 +22,11 @@ export function cutsFor(say, seconds, every = 1.55) {
   return cuts;
 }
 // [{ from, to, view, kind, n }]. kind: the older name, for what only knows those. things: whether there is a thing to show from close by.
-export function directed({ say = '', n = 0, act = 'talk', angle = '', things = false, pair = false }, seconds) {
+export function directed({ say = '', n = 0, act = 'talk', angle = '', things = false, pair = false, grand = false }, seconds) {
   const cuts = cutsFor(say, seconds); let order = (pair ? PAIRS[n % PAIRS.length] : ORDERS[n % ORDERS.length]).filter((v) => (v !== 'insert' || things) && !(v === 'back' && TABLED.includes(act)));
   if (LYING.includes(act) && !pair) order = ['wide', 'mid', 'face', ...(things ? ['insert'] : [])]; const lead = FIRST[angle]; if (lead && order.includes(lead)) order = [lead, ...order.filter((v) => v !== lead)];
   if (['sit_down', 'stand_up', 'fall', 'walk', 'run', 'knock'].includes(act) && ['face', 'insert'].includes(order[0])) order = [order[1], order[0], ...order.slice(2)]; // first it has to be seen
+  if (grand && cuts.length > 1 && n % 2 === 0 && !lead) order = ['wide', ...order.filter((v) => v !== 'wide')]; // a famous place is shown first
   if (things && cuts.length > 1 && !order.slice(0, cuts.length).includes('insert')) order[1] = 'insert'; if (STRONG.includes(act) && cuts.length > 1 && !order.slice(0, cuts.length).includes('face')) order[order[cuts.length - 1] === 'insert' ? max(0, cuts.length - 2) : cuts.length - 1] = 'face';
   let last = ''; return cuts.map((from, i) => { let view = order[i % order.length]; for (let k = 1; view === last && k < order.length; k++) view = order[(i + k) % order.length]; last = view; return { from, to: min(seconds, cuts[i + 1] ?? seconds), view, kind: { full: 'wide', side: 'mid', low: 'mid', high: 'wide', back: 'mid', two: 'wide', them: 'face' }[view] || view, n: n * 7 + i }; });
 }
@@ -42,3 +43,7 @@ export function standFor(view, s, inside) {
   if (view === 'back') return at([s * 1.7, 3, 4.6], [s * 1.5, 2.95, 4.2], [s * -0.7, 1.95, -4], { back: true });
   return at([s * 0.7, 2.55, 3.75], [s * 0.45, 2.55, 3.35], [0, 2.38, 0]);
 }
+// A real place as on a postcard: the person small below, what the place is known for whole behind. at: [x, y] to look at, how far back.
+const CARDS = { mayon: [2.2, 5.6, 11.4], banaue: [0, 5, 11], chocolate: [0, 1.6, 11.4, 5], vigan: [0, 4, 10.6], luneta: [0.2, 6.2, 11.6], intramuros: [0, 4.6, 11], boracay: [1.4, 3.9, 11], palawan: [0.4, 5.2, 11], edsa: [2.6, 4.4, 11.2], paoay: [1.2, 5.3, 11.4] };
+export const isGrand = (place) => Object.hasOwn(CARDS, place);
+export function cardFor(place, s) { const [x, y, far, high = 1.75] = CARDS[place]; const eye = [s * 1.7 + x * 0.3, high, far]; return { from: eye, to: eye, see: [x * 0.8, y, -10], card: true }; }

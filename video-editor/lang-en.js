@@ -7983,4 +7983,10 @@ Craft: ginupit na papel|Craft: cut paper
 Stickman: guhit sa puting papel|Stickman: drawn on white paper
 Palapit na palit|Zoom swap
 Biglang lapit at busina ng meme|Sudden zoom and meme horn
-Zoom at pagsunod sa tao|Zoom and following people`);
+Zoom at pagsunod sa tao|Zoom and following people
+Bulkang Mayon, Albay|Mayon Volcano, Albay
+Chocolate Hills, Bohol|Chocolate Hills, Bohol
+Luneta, Maynila|Luneta, Manila
+Intramuros at Fort Santiago|Intramuros and Fort Santiago
+EDSA at MRT|EDSA and MRT
+Simbahan ng Paoay, Ilocos|Paoay Church, Ilocos`);

@@ -4,7 +4,7 @@ import { doingIn, DOINGS } from './doings.js';
 import { bring, guess, keyOf, kindOf, loadArt, stamp } from './art.js';
 import { dress, folk } from './folk.js';
 import { CLOTH, HAIRS, SKINS } from './komiks-cast.js';
-import { NEAR, PEOPLE, PLACES } from './scene-words.js';
+import { NEAR, PEOPLE, PLACES, REAL } from './scene-words.js';
 import { box, clamp, ease, oval, pop } from './things.js';
 
 export { PLACES };
@@ -29,12 +29,14 @@ const WHOM = [['grandmother', /\b(grandmother|old woman|elderly woman|lola)\b/],
 const DOES = [['cheer', /\b(celebrat\w*|cheer\w*|win\w*|happy|joy\w*|masaya|tagumpay|panalo|yehey)\b/], ['sad', /\b(sad\w*|cry\w*|worried|lonely|malungkot|umiyak|umiiyak|problema|hirap)\b/], ['surprised', /\b(surprised?|shocked|amazed|wow|gulat|nagulat|grabe)\b/], ['think', /\b(think\w*|wonder\w*|ponder\w*|bakit|nagtataka|naisip|iniisip|isipin)\b/], ['walk', /\b(walk\w*|run\w*|travel\w*|journey|naglakad|naglalakad|pumunta|lumakad|tumakbo|biyahe)\b/],
   ['work', /\b(cook\w*|stir\w*|chop\w*|mak(e|ing)|build\w*|writ\w*|typing|gumawa|luto|ihalo|igisa|hiwain|isulat|gawin)\b/], ['hold', /\b(hold\w*|show\w*|hawak|ipakita|kunin)\b/], ['together', /\b(together|family|friends|couple|pamilya|magkaibigan|kaibigan|magkasama)\b/]];
 
+// A real place that the line names wins over the general one it belongs to: "sa paanan ng Mayon" is not just any mountain.
+const known = (place, text, own) => { const named = Object.keys(REAL).find((id) => REAL[id].test(text)); const given = has(Object.keys(PLACES), place); return named && !own && (!given || given === NEAR[named] || ['mountain', 'city', 'street', 'beach', 'church', 'village', 'farm', 'river', 'sea'].includes(given)) ? named : given; };
 // Everything about the scene that does not need the pictures. text: say and picture.
 export function planStage({ say = '', picture = '', draw = null, set = {} }, i, count, story, who, seed) {
   const text = `${picture} ${say}`.toLowerCase();
   const d = draw || {};
   const wet = /\b(rain\w*|umuulan|ulan)\b/.test(text) || d.show?.some((e) => /🌧|☔|⛈/u.test(e));
-  const at = set.place ? OLD[set.place] || has(Object.keys(PLACES), set.place) || 'plain' : has(Object.keys(PLACES), d.place) || first(WHERE, text) || ['street', 'village', 'home', 'city'][(seed + i) % 4];
+  const at = set.place ? OLD[set.place] || has(Object.keys(PLACES), set.place) || 'plain' : known(d.place, text, d.own) || first(WHERE, text) || ['street', 'village', 'home', 'city'][(seed + i) % 4];
   const time = set.place === 'night' || (at === 'haunted' && !d.fixed) ? 'night' : has(['day', 'sunset', 'night'], d.time) || (/\b(night|moonlit|gabi|hatinggabi)\b/.test(text) ? 'night' : /\b(sunset|dusk|dapithapon)\b/.test(text) ? 'sunset' : 'day');
   const weather = d.weather && d.weather !== 'clear' ? d.weather : /\b(rainbow|bahaghari)\b/.test(text) ? 'rainbow' : /\b(storm|bagyo|kidlat)\b/.test(text) ? 'storm' : wet ? 'rain' : 'clear';
   const chosen = { lalaki: 'man', babae: 'woman', bata: 'boy' }[who] || has(Object.keys(PEOPLE), who);
