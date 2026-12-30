@@ -2,7 +2,7 @@
 import { makeReal, realOf } from './real-things.js';
 import { Kit, T, board, chance, inNature, isPixel, natural, words } from './bloke-kit.js';
 import { meadow, palmCrown } from './nature.js';
-import { realFacade, realStreet, realTowers } from './town.js';
+import { realFacade, realStreet, realTowers } from './real-town.js';
 import { beast } from './bloke-beasts.js';
 import { dotted, PIXEL_SETS } from './bloke-pixel.js';
 import { pictureOf, shapeOf } from './art.js';
