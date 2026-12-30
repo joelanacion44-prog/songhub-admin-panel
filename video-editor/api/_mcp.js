@@ -123,6 +123,7 @@ const TOOLS = [
       live_edit: choice(['add', 'full'], 'What the Live editor does after the first export. add: only what is missing (default); full: a complete new edit.'),
       ending: choice(['follow', 'subscribe', 'like', 'comment', 'share', 'none'], 'What the viewer is asked at the end. Default follow.'),
       post_to: { type: 'array', maxItems: 3, items: choice(APPS), description: 'Where it is uploaded by itself. Only what the user asked for.' },
+      post_day: choice(options('schedule', 'day'), 'Only with post_to and only when the user wants it to come out later: how many days from now. 0 is today.'), post_hour: choice(options('schedule', 'hour').filter((h) => h !== 'now'), 'The hour of that day at which it comes out, 6 to 23, on the clock of the user. Left out: at once.'),
       privacy,
       my_words: flag('The user wrote the lines of say themselves and wants them unchanged. Then the wording is not judged.'),
       fix_of: string('When this is the new version of a video that flopped: its id from my_flops. The script is then checked against the seconds at which viewers of this channel leave, and refused with reasons when it would lose them there again.', 20),
@@ -265,7 +266,7 @@ export function planOf(name, a) {
     const apps = [...new Set(a.post_to || [])];
     if (apps.includes('youtube')) { add('tags', at, { to: words === 'en' ? 'en' : 'mix' }); add('describe', at, { to: words }); add('firstcomment', at, { to: words }); }
     const film = add('finish', add('export', at), { how: a.live_edit || 'add', cta: a.ending === 'none' ? '' : a.ending || 'follow' });
-    const poster = apps.length ? add('posting', add('check', film), { when: 'now' }) : 0;
+    const poster = apps.length ? add('schedule', add('check', film), { when: 'now', day: a.post_day ?? '0', hour: a.post_hour ?? 'now' }) : 0;
     for (const app of apps) add(app, poster, { when: 'now', ...(app === 'youtube' && { privacy: a.privacy || 'public' }) });
     return readPlan({ ...chain(list, wires), scenes: drawnBy(a), people: a.pictures === 'ai_photo' ? a.people : [] });
   }

@@ -11,7 +11,8 @@ export const savePosts = (posts) => localStorage.setItem(KEY, JSON.stringify(pos
 export function addPost(post) {
   savePosts([...loadPosts(), { id: `${Date.now()}-${Math.floor(performance.now())}`, posted: [], ...post }]);
 }
-export const isDone = (post) => post.platforms.every((p) => post.posted.includes(p));
+// alone: the app or the site shows it at that hour by itself.
+export const isDone = (post) => (post.alone && post.at <= Date.now()) || post.platforms.every((p) => post.posted.includes(p));
 
 // The value of a datetime-local field, in the time zone of the phone.
 export const fieldTime = (time) => new Date(time - new Date(time).getTimezoneOffset() * 60000).toISOString().slice(0, 16);

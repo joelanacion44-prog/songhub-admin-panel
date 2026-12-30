@@ -1,6 +1,6 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
 import { toSrt } from './captions.js';
-import { addPack, ancestors, arrange, CHANNELS, CHECK, childrenOf, connect, DAILY, EXAMPLES, filmNode, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, tieEnd, wholeOffice } from './graph.js';
+import { addPack, ancestors, arrange, CHANNELS, CHECK, childrenOf, connect, DAILY, EXAMPLES, filmNode, gatesOf, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, tieEnd, wholeOffice } from './graph.js';
 import { flowProblem, loadFlows, parseFlow } from './flow.js';
 import { nameOfStep, runFlow } from './flow-run.js';
 import { wireAll, wireIn } from './guide.js';
@@ -39,8 +39,8 @@ import { BOT_OF, createTeller } from './live.js';
 import { postFor } from './seo.js';
 import { COLOURS } from './writers.js';
 import { editScenes, measure, recordScenes } from './lines.js';
-import { PLATFORMS } from './seo.js';
-import { addPost, soon } from './schedule.js';
+import { addPost, loadPosts, savePosts } from './schedule.js';
+import { dueOf, sayTime } from './post-time.js';
 import { workOn } from './team.js';
 import { joinLines, sound, toWav } from './voiceover.js';
 import { groupWords, splitScript } from './captions.js';
@@ -299,7 +299,7 @@ function outcome(node) {
     out.push(all, copy);
   }
   if (r.file) out.push(download(r.file, r.fileName, 'I-download ang SRT'));
-  if (node.type === 'schedule' && r.parts && !stop) out.push(Object.assign(make('a', 'Tingnan ang kalendaryo', 'button'), { href: 'office.html#posts' }));
+  if (node.type === 'schedule' && r.note && !stop) out.push(Object.assign(make('a', 'Tingnan ang kalendaryo', 'button'), { href: 'office.html#posts' }));
   if (['comment', 'dm'].includes(node.type) && !stop) out.push(Object.assign(make('a', 'Buksan ang Inbox', 'button'), { href: 'inbox.html' }));
   if (r.post) {
     const copy = Object.assign(make('button', 'Kopyahin'), { type: 'button' });
@@ -431,14 +431,26 @@ function photoPart(node) {
 let linked = null; // the accounts as the site knows them
 const askLinked = () => { if (linked || !sessionStorage.getItem(PASSWORD)) return; linked = {}; askBox({ action: 'accounts' }).then((a) => { linked = a || {}; render(); }, () => {}); };
 function autoPart(node) {
-  const bot = ancestors(graph, node.id).find((n) => n.type === 'posting'); const alone = bot.values.when === 'now'; askLinked();
-  const say = make('p', alone ? 'Naka-auto post: kusang ipo-post pagkatapos ng Export at ng Manager check.' : 'Hihintayin ang OK mo bago i-post.', alone ? 'auto-on' : '');
+  const alone = goesAlone(graph, node); const due = dueFor(node); askLinked();
+  const say = make('p', due ? `Lalabas: ${sayTime(due)}${alone ? '' : ', pag-OK mo'}` : alone ? 'Naka-auto post: kusang ipo-post pagkatapos ng Export at ng Manager check.' : 'Hihintayin ang OK mo bago i-post.', alone ? 'auto-on' : '');
   const b = Object.assign(make('button', alone ? 'Hintayin muna ang OK ko' : 'Gawing auto post', alone ? '' : 'primary'), { type: 'button', disabled: Boolean(stop) });
-  b.addEventListener('click', () => { remember(); bot.values.when = alone ? 'ask' : 'now'; saveGraph(); render(); status(alone ? 'Hihintayin na ang OK mo bago mag-post.' : `Naka-auto post na ang ${TYPES[node.type].name}. Kusang ipo-post ang bawat matatapos na video.`); });
+  b.addEventListener('click', () => { remember(); for (const g of gatesOf(graph, node.id)) g.values.when = alone ? 'ask' : 'now'; saveGraph(); render(); status(alone ? 'Hihintayin na ang OK mo bago mag-post.' : `Naka-auto post na ang ${TYPES[node.type].name}. Kusang ipo-post ang bawat matatapos na video.`); });
   const out = [say]; const mine = linked && linked[node.type]; // only the site itself posts to these
   if (['youtube', 'facebook', 'instagram'].includes(node.type) && linked && Object.keys(linked).length) out.push(mine ? make('p', `Nakakonekta: ${mine.name || TYPES[node.type].name}`) : Object.assign(make('a', `Hindi pa nakakonekta. I-connect ang ${TYPES[node.type].name}`, 'button'), { href: 'settings.html#accounts' }));
   out.push(b); return out;
 }
+// The Scheduler: when, where to, and buttons for the apps that are not there yet.
+const dueFor = (node) => { const gate = node.type === 'schedule' ? node : gatesOf(graph, node.id).find((n) => n.type === 'schedule'); return gate ? dueOf(gate.values) : 0; };
+const BY_ITSELF = ['youtube', 'facebook', 'instagram'];
+function schedulePart(node) {
+  askLinked(); const due = dueOf(node.values); const apps = appsOf(node); const out = [make('p', due ? `Lalabas: ${sayTime(due)}` : 'Lalabas agad, pagkatapos ng Manager check', 'when-out')];
+  if (apps.length) { const list = make('ul', '', 'sched-apps'); list.append(...apps.map((n) => { const li = make('li'); const r = results[n.id]; const off = BY_ITSELF.includes(n.type) && linked && Object.keys(linked).length && !linked[n.type]; const state = r?.url || r?.queued ? (r.due ? 'naka-schedule' : 'na-post na') : off ? 'hindi pa nakakonekta' : n.type === 'tiktok' ? 'paalala lang' : 'handa'; li.className = off ? 'off' : r?.url || r?.queued ? 'set' : ''; li.append(icon(n.type), make('span', TYPES[n.type].name), make('small', state)); return li; })); out.push(list); } else out.push(make('p', 'Wala pang nakakabit na app. Pumili sa ibaba.'));
+  if (waitingApps(node).length && !stop) { const go = Object.assign(make('button', due ? 'OK, i-schedule na' : 'OK, i-post na', 'primary'), { type: 'button' }); go.addEventListener('click', () => approve(node)); out.push(go); }
+  const left = ['youtube', 'facebook', 'instagram', 'tiktok'].filter((id) => !apps.some((n) => n.type === id)); if (left.length) { const row = make('div', '', 'sched-add'); row.append(...left.map((id) => { const b = Object.assign(make('button', `+ ${TYPES[id].name}`), { type: 'button', disabled: Boolean(stop) }); b.addEventListener('click', () => { if (!free()) return; remember(); const made = attachApp(node, id); changed(); tidy(); status(`Nakakabit na ang ${TYPES[id].name} sa Scheduler.`); arrived.add(made.id); }); return b; })); out.push(row); }
+  return out;
+}
+// An app behind the Scheduler: one that lies loose on the board, or a new one.
+function attachApp(gate, type) { let made = graph.nodes.find((n) => n.type === type && !parentOf(graph, n.id)); if (!made) { let i = 1; while (nodeOf(graph, `n${i}`)) i++; made = newNode(`n${i}`, type, gate.x, gate.y + 420); applyMine(made); graph.nodes.push(made); } connect(graph, gate.id, made.id); return made; }
 // Real people: where the films come from, and who made them.
 function peoplePart(node) {
   const out = [make('p', 'Libreng video ng totoong tao mula sa Pexels, hinanap ayon sa bawat eksena. Mga artista at modelo sila, hindi ang mismong tauhan, kaya puwedeng mag-iba ang mukha sa bawat eksena.')];
@@ -566,7 +578,7 @@ function cardFor(node) {
     inside.append(watch);
   }
   if (node.type === 'toon' && !node.values.show) inside.append(sample(node));
-  const poster = type.posts && ancestors(graph, node.id).some((n) => n.type === 'posting');
+  const poster = type.posts && gatesOf(graph, node.id).length > 0; if (node.type === 'schedule') late.push(...schedulePart(node));
   if (poster) inside.append(...autoPart(node));
   for (const [name, label, kind] of type.fields) {
     if (poster && name === 'when') continue;
@@ -584,7 +596,7 @@ function cardFor(node) {
     field.dataset.field = name;
     field.addEventListener('focus', () => { field.before_ = JSON.stringify(graph); });
     field.addEventListener('input', () => { node.values[name] = field.value; if (node.type === 'styleedit') ownStyle(node, name); saveGraph(); });
-    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } if (node.type === 'toon') inside.querySelector('.sample')?.replaceWith(sample(node)); if (node.type === 'toon' && name === 'props' && field.value.trim()) loadArt().then(() => { const odd = field.value.split(/[,\n]+/).map((t) => t.trim()).filter((t) => t && !thingOf(t)); if (odd.length) status(`Wala pang larawan para sa ${odd.join(', ')}. Isasama pa rin ito sa AI larawan, pero hindi sa iginuhit at 3D.`); }, () => {}); if (node.type === 'myvoice' || (['styleedit', 'toon'].includes(node.type) && ['style', 'show'].includes(name))) { samePair(node); render(); } if (node.type === 'script' && name === 'seconds') render(); });
+    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } if (node.type === 'toon') inside.querySelector('.sample')?.replaceWith(sample(node)); if (node.type === 'toon' && name === 'props' && field.value.trim()) loadArt().then(() => { const odd = field.value.split(/[,\n]+/).map((t) => t.trim()).filter((t) => t && !thingOf(t)); if (odd.length) status(`Wala pang larawan para sa ${odd.join(', ')}. Isasama pa rin ito sa AI larawan, pero hindi sa iginuhit at 3D.`); }, () => {}); if (node.type === 'myvoice' || (['styleedit', 'toon'].includes(node.type) && ['style', 'show'].includes(name))) { samePair(node); render(); } if ((node.type === 'script' && name === 'seconds') || node.type === 'schedule') render(); });
     const box = make('label', label);
     if (kind.max) {
       const now = make('output', `${field.value}${kind.unit}`);
@@ -841,7 +853,7 @@ function openAdd(at = null) {
   $('kinds').replaceChildren();
   let group = '';
   const groups = [...new Set(Object.values(TYPES).map((t) => t.group))];
-  for (const [type, t] of Object.entries(TYPES).sort((a, b) => groups.indexOf(a[1].group) - groups.indexOf(b[1].group))) {
+  for (const [type, t] of Object.entries(TYPES).filter(([id]) => id !== 'posting').sort((a, b) => groups.indexOf(a[1].group) - groups.indexOf(b[1].group))) {
     if (from && !t.takes?.includes(TYPES[from.type].out)) continue;
     if (t.group !== group) $('kinds').append(make('h3', group = t.group));
     const b = Object.assign(make('button', '', t.out || 'end'), { type: 'button' });
@@ -895,7 +907,7 @@ function addNode(type, from) {
   let before = !from && TYPES[type].takes && wireIn(graph, id); let follows = '';
   if (!from && type === 'calendar') { const next = graph.nodes.find((n) => n.type === 'trend' && !parentOf(graph, n.id)) || graph.nodes.find((n) => n.type === 'script' && !parentOf(graph, n.id)); if (next) { connect(graph, id, next.id); follows = TYPES[next.type].name; } } // it comes first
   if (type === 'viral' && before && !graph.nodes.some((n) => n.type === 'thumb')) { const pic = newId(); graph.nodes.push(applyMine(newNode(pic, 'thumb', spot.x + 330, spot.y))); wireIn(graph, pic); arrived.add(pic); } // it needs thumbnails to choose from
-  if (['finish', 'check', 'posting'].includes(type) && tieNodes(true)) tidy();
+  if (['finish', 'check', 'posting', 'schedule'].includes(type) && tieNodes(true)) tidy();
   changed();
   if (before) { tidy(); status(`Ikinabit ko ang ${TYPES[type].name} pagkatapos ng ${TYPES[before.type].name}. Puwede itong i-undo.`); }
   if (follows) { tidy(); status(`Nauna ang Kalendaryo, tapos ang ${follows}. Puwede itong i-undo.`); }
@@ -1580,7 +1592,7 @@ async function drawScenes(node, signal) {
   setClear(node.values.clear === '1');
   try { return await makeScenes(node, signal); } finally { setLens(null); setClear(false); }
 }
-const DRAWN_AS = 'mga tauhan 12 '; // another one when the drawings have changed, so that films of the old look are made anew
+const DRAWN_AS = 'mga tauhan 13 '; // another one when the drawings have changed, so that films of the old look are made anew
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;
@@ -1699,13 +1711,16 @@ async function sendOff(node, signal, sure = false) { // sure: the owner has just
     try { await handOver(node, wordsFor(node), (say, part) => showWork(node.id, say, null, part), signal); return mark(node.id, 'done', results[node.id].note); } catch (error) { if (signal.aborted) throw error; return mark(node.id, 'bad', error.message); }
   }
   const film = filmOf(node);
+  const due = (node.values.privacy || 'public') === 'public' ? dueFor(node) : 0; // YouTube makes a scheduled video public, so another choice is not scheduled
+  if (due && node.type === 'tiktok') { remindOf(node, due); return keep(node.id, { note: `Nasa kalendaryo: ${sayTime(due)}. Paalala ito: hindi pinapayagan ng TikTok ang kusang post, kaya ikaw ang magpo-post.` }); }
   if (!sure && !goesAlone(graph, node)) return keep(node.id, { note: `Handa na. Panoorin muna, tapos pindutin ang ${node.type === 'claude' ? 'Ipadala kay Claude' : 'I-post'}.` });
-  mark(node.id, 'now', 'Ipino-post…');
+  mark(node.id, 'now', due ? 'Inilalagay sa schedule…' : 'Ipino-post…');
   try {
     const words = wordsFor(node);
     if (!words.title) throw new Error('Walang title, kaya hindi kusang na-post. Pindutin ang I-post para ilagay ito.');
     const picture = node.type === 'youtube' ? coverFor(node) : null;
-    const { url, locked, at } = await postNow({ platform: node.type, video: film.video, cover: picture, ...words, privacy: node.values.privacy, signal, onSay: (say, part) => showWork(node.id, say, null, part) });
+    const { url, locked, at, due: set, queued } = await postNow({ platform: node.type, video: film.video, cover: picture, ...words, privacy: node.values.privacy, due, signal, onSay: (say, part) => showWork(node.id, say, null, part) });
+    if (set) { remindOf(node, set, true); const note = `Naka-schedule sa ${TYPES[node.type].name}: ${sayTime(set)}. ${queued ? 'Ang 24/7 ng site ang magpo-post, kaya puwedeng mahuli nang hanggang isang oras' : 'Kusa itong lalabas kahit patay ang device mo'}`; if (picture && url) uncovered.push([node, at, note, picture, '']); return keep(node.id, { url, due: set, queued, note }); }
     const note = locked ? 'Na-post, pero ginawang private ng YouTube dahil hindi pa nasusuri ng Google ang app mo. Buksan ang YouTube Studio para gawing public' : 'Na-post na';
     const comment = !locked && node.values.privacy !== 'private' && words.comment; if ((picture || comment) && url) uncovered.push([node, at, note, picture, comment]);
     return keep(node.id, { url, note });
@@ -1788,24 +1803,26 @@ async function managerCheck(node) {
 const heldBy = (node) => (ancestors(graph, node.id).some((n) => results[n.id]?.held) ? 'Hinihintay ka: may nakitang mali ang Manager check. Panoorin muna, tapos ikaw ang mag-post.' : '');
 const appsOf = (node) => graph.nodes.filter((n) => TYPES[n.type].posts && ancestors(graph, n.id).includes(node));
 // Those that can be posted from here with one press; the others open their own app.
-const waitingApps = (node) => (filmOf(node)?.video ? appsOf(node).filter((n) => n.values.when && !results[n.id]?.url && !results[n.id]?.given) : []);
+const waitingApps = (node) => (filmOf(node)?.video ? appsOf(node).filter((n) => n.values.when && !results[n.id]?.url && !results[n.id]?.queued && !results[n.id]?.given) : []);
+// The calendar of the office shows it too. alone: it comes out by itself, so nobody has to be reminded.
+function remindOf(node, at, alone = false) { const { title, text } = wordsFor(node); const name = title || filmOf(node).name; const same = (p) => p.title === name && p.platforms.length === 1 && p.platforms[0] === node.type && !p.posted.length; savePosts(loadPosts().filter((p) => !same(p))); addPost({ title: name, text: [name, text].filter(Boolean).join('\n\n'), platforms: [node.type], at, ...(alone && { alone: true }) }); }
 async function postingBot(node) {
   const names = appsOf(node).map((n) => TYPES[n.type].name).join(', ');
   const why = heldBy(node);
-  return keep(node.id, { note: why || (!names ? 'Walang nakakabit na app. Ikabit ang YouTube, Facebook o iba pa.' : node.values.when === 'now' ? `Ipo-post sa ${names}` : `Handa na para sa ${names}. Panoorin muna, tapos pindutin ang OK.`) });
+  return keep(node.id, { note: why || (!names ? 'Walang nakakabit na app. Ikabit ang YouTube, Facebook o iba pa.' : dueFor(node) ? `${names}: ${sayTime(dueFor(node))}${node.values.when === 'now' ? '' : '. Panoorin muna, tapos pindutin ang OK'}` : node.values.when === 'now' ? `Ipo-post sa ${names}` : `Handa na para sa ${names}. Panoorin muna, tapos pindutin ang OK.`) });
 }
 async function approve(node) {
   const list = waitingApps(node);
-  if (!free() || !confirm(`I-post na ang video sa ${list.map((n) => (n.type === 'claude' ? `${n.values.where} (kay Claude)` : TYPES[n.type].name)).join(', ')}?`) || !await passwordReady()) return;
+  if (!free() || !confirm(`${dueFor(node) ? `I-schedule ang video (${sayTime(dueFor(node))}) sa` : 'I-post na ang video sa'} ${list.map((n) => (n.type === 'claude' ? `${n.values.where} (kay Claude)` : TYPES[n.type].name)).join(', ')}?`) || !await passwordReady()) return;
   const control = new AbortController();
   stop = () => control.abort();
   render();
-  try { for (const n of list) await sendOff(n, control.signal, true); await putCovers(control.signal); } catch (error) { if (!control.signal.aborted) console.warn(error); }
+  try { for (const n of list) await sendOff(n, control.signal, true); for (const n of appsOf(node)) if (n.type === 'tiktok' && dueFor(n)) await sendOff(n, control.signal, true); await putCovers(control.signal); } catch (error) { if (!control.signal.aborted) console.warn(error); }
   stop = null;
   teller.end('');
   for (const [id, state] of states) if (state.kind === 'now') states.set(id, { kind: '', say: '' });
   const left = waitingApps(node);
-  if (!left.length) await keep(node.id, { note: 'Naipadala na sa lahat' });
+  if (!left.length) await keep(node.id, { note: dueFor(node) ? 'Naka-schedule na sa lahat' : 'Naipadala na sa lahat' });
   render();
   status(left.length ? `Hindi natuloy ang ${left.map((n) => TYPES[n.type].name).join(', ')}. Nasa node ang dahilan.` : 'Naipadala na sa lahat ng app.', left.length > 0);
 }
@@ -2078,17 +2095,6 @@ async function ownSteps(node, bench, signal) {
 }
 // What a bot can do after the video is there. What is not set up yet is only left out: the video is finished anyway.
 const AFTER = {
-  schedule(node) {
-    const { day, hour, app } = node.values;
-    const { title, text } = wordsFor(node);
-    let at = soon(Number(day), Number(hour));
-    if (at <= Date.now()) at = soon(Number(day) + 1, Number(hour));
-    const platforms = app === 'all' ? ['tiktok', 'facebook'] : [app];
-    const name = title || filmOf(node).name;
-    addPost({ title: name, text: [name, text].filter(Boolean).join('\n\n'), platforms, at });
-    const when = new Date(at).toLocaleString('fil-PH', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    return { parts: [{ title: when, text: `${name}\n${platforms.map((id) => PLATFORMS.find((p) => p.id === id).name).join(', ')}` }], note: `Nasa kalendaryo na: ${when}. Paalala ito, ikaw ang magpo-post` };
-  },
   async comment(node, signal, run) {
     run.inbox ??= (async () => { const made = await askBox({ action: 'answerNow' }, signal); return { ...made, ...await askBox({ action: 'replyCount' }, signal) }; })();
     const { on, sent, fresh, problems: wrong = [], [node.type]: waiting } = await run.inbox;
@@ -2677,7 +2683,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
     for (const n of ready) if (n.type === 'finish' && filmOf(n)?.video) await finishFilm(n, control.signal);
     projects.clear();
     for (const n of ready) if (n.type === 'check' && filmOf(n)?.video) await managerCheck(n);
-    for (const n of ready) if (n.type === 'posting' && filmOf(n)?.video) await postingBot(n);
+    for (const n of ready) if (['posting', 'schedule'].includes(n.type) && filmOf(n)?.video) await postingBot(n);
     for (const n of ready) if (TYPES[n.type].posts && filmOf(n)?.video) await sendOff(n, control.signal);
     await putCovers(control.signal);
     const run = {}; // comments and chats are looked at once
@@ -2737,12 +2743,13 @@ $('run').addEventListener('click', () => {
 const interrupted = await store.read('storyKeep').catch(() => null);
 if (interrupted) await returnStory(interrupted); // the page was closed in the middle of a run
 let saved = null;
-try { saved = readGraph(JSON.parse(localStorage.getItem(KEY))); } catch { /* nothing usable saved */ }
+let toTie = ''; // where the Schedule of an older board wrote its reminder for
+try { const raw = JSON.parse(localStorage.getItem(KEY)); toTie = raw?.nodes?.find((n) => n.type === 'schedule')?.values?.app || ''; saved = readGraph(raw); } catch { /* nothing usable saved */ }
 results = await store.read('nodes').catch(() => null) || {};
 for (const [id, r] of Object.entries(results)) if (r.whole) results[id] = r.whole; // the page was closed in the middle of a long video
 graph = saved || mine(EXAMPLES.auto[1]());
 let tied = false; // boards from before the Live editor stood after the Export get it once
-if (!sessionStorage.getItem('editor-cloud') && !localStorage.getItem('nodes-tied')) { if (saved) past.push(JSON.stringify(graph)); tied = tieNodes() && Boolean(saved); if (!tied) past = []; localStorage.setItem('nodes-tied', '1'); if (tied) saveGraph(); }
+if (!sessionStorage.getItem('editor-cloud') && !localStorage.getItem('nodes-tied-2')) { if (saved) past.push(JSON.stringify(graph)); tied = tieNodes() && Boolean(saved); const gate = toTie && graph.nodes.find((n) => n.type === 'schedule' && parentOf(graph, n.id)); if (gate) for (const id of toTie === 'all' ? ['facebook', 'tiktok'] : [toTie]) if (TYPES[id]?.posts && !appsOf(gate).some((n) => n.type === id)) { attachApp(gate, id); tied = true; } if (!tied) past = []; localStorage.setItem('nodes-tied-2', '1'); if (tied) saveGraph(); }
 else if (!saved) tieNodes();
 if (saved) for (const [id, list] of await store.read('nodeMedia').catch(() => null) || []) if (['idea', 'files', 'prompt'].includes(nodeOf(graph, id)?.type)) files.set(id, list);
 hud = createHud({
@@ -2761,7 +2768,7 @@ $('wishClose').addEventListener('click', () => $('wishDialog').close());
 await document.fonts.ready;
 if (!saved || tied || saved.wide !== isWide()) tidy();
 else { render(); fit(graph.wide ? 0.6 : 0.8); }
-if (tied) status('Ikinabit ko na ang Export sa Live editor, at ang Live editor sa Manager check. Puwede itong i-undo.');
+if (tied) status('Inayos ko ang pila: Manager check, tapos Scheduler, tapos ang YouTube at iba pang app. Puwede itong i-undo.');
 
 /* ---------- a plan from a chat app ---------- */
 

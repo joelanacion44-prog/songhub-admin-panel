@@ -50,6 +50,7 @@ Choose sensible values yourself and name them in one line. Ask only when the top
 ## Uploading
 
 - `post_to` publishes on the user's real accounts. Fill it only when the user asked for uploading or posting. "I-upload mo sa YouTube" is enough: do not ask again.
+- For a later hour ("i-post mo bukas ng 7 ng gabi") add `post_day` (0 is today, 1 tomorrow) and `post_hour` (6 to 23) to `post_to`. The Manager checks the video first, then the Scheduler hands it to the apps: YouTube and Facebook show it at that hour by themselves, Instagram up to an hour later. The page has to stay open only until it is scheduled.
 - When the user did not say where, make the video without `post_to` and offer the upload in one line. It then waits in the Nodes.
 - YouTube is public unless the user says otherwise (`privacy`).
 - The Manager stops the upload when something is wrong with the video. The reason stands in the Nodes.

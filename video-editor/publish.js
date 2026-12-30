@@ -59,10 +59,10 @@ export async function askBox(values, signal) {
 }
 // from: { job, file } for a video of the cloud. Another one is sent up first and then has an id of its own.
 // cover: the thumbnail, a JPEG; without it the video still goes up.
-export async function place(video, from, onSay = () => {}, cover = null) {
+export async function place(video, from, onSay = () => {}, cover = null, days = 2) {
   if (from) return from;
   const picture = cover?.size && await smallCover(cover).catch(() => null);
-  const { id, url, coverUrl } = await askBox({ action: 'sendPost', size: video.size, ...(picture && { cover: picture.size }) });
+  const { id, url, coverUrl } = await askBox({ action: 'sendPost', size: video.size, ...(days > 2 && { days }), ...(picture && { cover: picture.size }) });
   if (coverUrl) await upload(coverUrl, picture, () => {}).catch((error) => console.warn('Thumbnail', error));
   await upload(url, new Blob([video], { type: 'video/mp4' }), (part) => onSay(`Ipinapadala ang video, ${Math.round(part * 100)}%`, part));
   return { post: id };
@@ -106,11 +106,12 @@ export async function commentNow({ url, comment, signal, onSay = () => {}, pause
   }
   return 'Hindi na nahintay ang unang comment. Ilagay ito sa YouTube.';
 }
-export async function postNow({ platform, video, from, cover = null, title = '', text = '', tags = '', privacy = 'public', again = false, signal, onSay = () => {} }) {
-  const at = await place(video, from, onSay, platform === 'youtube' ? cover : null);
+export async function postNow({ platform, video, from, cover = null, title = '', text = '', tags = '', privacy = 'public', again = false, due = 0, comment = '', signal, onSay = () => {} }) { // due: when the app shows it, in milliseconds; the app itself waits for that hour
+  const at = await place(video, from, onSay, platform === 'youtube' ? cover : null, due ? Math.ceil((due - Date.now()) / 864e5) + 2 : 2);
   signal?.throwIfAborted();
-  onSay(`Ipino-post sa ${APPS[platform].name}…`, 0);
-  let made = await askBox({ action: 'post', ...at, platform, title, text, ...(tags && { tags }), privacy, again });
+  onSay(due ? `Inilalagay sa schedule ng ${APPS[platform].name}…` : `Ipino-post sa ${APPS[platform].name}…`, 0);
+  let made = await askBox({ action: 'post', ...at, platform, title, text, ...(tags && { tags }), privacy, again, ...(due && { due, ...(comment && { comment }) }) });
+  if (made.queued) return { ...made, at };
   for (let i = 0; made.draft && i < 12; i++) {
     onSay('Inihahanda pa ng Instagram ang video…', 0);
     made = await askBox({ action: 'post', ...at, platform, title, text, ...(tags && { tags }), privacy, again, draft: made.draft });

@@ -2,6 +2,7 @@
 import { LOOK_NAMES } from './style-engine.js';
 import { writePlan as writeDays } from './idea-plan.js';
 import { ANGLES, LIGHTS, MOVES } from './camera.js';
+import { DAYS, HOURS } from './post-time.js';
 import { HOW_MANY, SOUND_MOODS } from './funny.js';
 import { EXAMPLE, HARD, SPEED } from './delivery.js';
 import { COLOUR_NAMES, DEPTH_MOVES, names, SCENE_STYLES, SOUND_LOOKS, STRENGTH, TIME_EFFECTS, TITLE_LOOKS, TITLE_MOVES, WAYS } from './tech-names.js';
@@ -91,20 +92,20 @@ export const TYPES = {
   finish: { name: 'Live editor: auto edit', about: 'Pagkatapos ng Export, binubuksan ulit ang project, dinadagdagan ang kulang, at ine-export ang mas maayos na video', group: 'Auto post', takes: ['video'], out: 'video', ends: true, fields: [['how', 'Paano mag-e-edit?', [['add', 'Dagdagan lang ang kulang'], ['full', 'Buong edit, palitan ang estilo']], 'add'], ['cta', 'Tawag sa manonood', [['', 'Huwag'], ['follow', 'Follow'], ['subscribe', 'Subscribe'], ['like', 'Like'], ['comment', 'Comment'], ['share', 'Share']], 'follow']] },
   check: { name: 'Manager check', about: 'Tinitingnan ng Manager ang captions, tunog, larawan at title bago i-post. Inaayos niya ang kaya', group: 'Auto post', takes: ['video'], out: 'video', ends: true, fields: [['how', 'Kapag may mali pa', [['hold', 'Huwag i-post'], ['go', 'Ituloy pa rin']], 'hold']] },
   posting: { name: 'Posting bot', about: 'Siya ang magpo-post sa lahat ng app na nakakabit sa kanya', group: 'Auto post', takes: ['video'], out: 'video', ends: true, fields: [['when', 'Kailan ipo-post?', [['ask', 'Hintayin ang OK ko'], ['now', 'Kusa, kapag pasado']], 'ask']] },
+  schedule: { name: 'Scheduler', about: 'Pagkatapos ng Manager check, siya ang nagsasabi kung kailan lalabas ang video sa bawat app na nakakabit sa kanya', group: 'Auto post', takes: ['video'], out: 'video', ends: true, fields: [['day', 'Kailan?', DAYS, '0'], ['hour', 'Oras', HOURS, '19'], ['when', 'Kailangan ba ng OK mo?', [['ask', 'Oo, papanoorin ko muna'], ['now', 'Hindi, kusa na kapag pasado']], 'ask']] },
   youtube: { name: 'YouTube', about: 'Ipo-post ang video sa channel mo', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [['privacy', 'Sino ang makakakita?', [['public', 'Lahat'], ['unlisted', 'May link lang'], ['private', 'Ako lang']], 'public'], WHEN] },
   facebook: { name: 'Facebook', about: 'Ipo-post ang video sa Page mo', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [WHEN] },
   instagram: { name: 'Instagram', about: 'Ipo-post ang video bilang Reel', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [WHEN] },
   tiktok: { name: 'TikTok', about: 'Ibinibigay ang video at caption sa TikTok app', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [] },
   claude: { name: 'Ipasa kay Claude', about: 'Si Claude ang magpo-post, gamit ang Windsor.ai connector mo', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [['where', 'Saan niya ipo-post?', 'text', 'TikTok'], WHEN] },
   share: { name: 'Ibang app', about: 'Threads, X, Messenger, LinkedIn at iba pa', group: 'Upload', takes: ['video'], ends: true, posts: true, fields: [] },
-  schedule: { name: 'Schedule', about: 'Inilalagay ang post sa kalendaryo ng opisina', group: 'Opisina', takes: ['video'], ends: true, office: true, fields: [['day', 'Kailan?', [['0', 'Ngayon'], ['1', 'Bukas'], ['2', 'Sa makalawa'], ['7', 'Sa isang linggo']], '1'], ['hour', 'Oras', [['8', '8 ng umaga'], ['12', '12 ng tanghali'], ['17', '5 ng hapon'], ['19', '7 ng gabi'], ['21', '9 ng gabi']], '19'], ['app', 'Saan?', [['all', 'TikTok at Facebook'], ['youtube', 'YouTube'], ['tiktok', 'TikTok'], ['facebook', 'Facebook'], ['instagram', 'Instagram']], 'all']] },
   comment: { name: 'Mga comment', about: 'Sinasagot ang mga bagong comment, ayon sa pinili mo sa Inbox', group: 'Opisina', takes: ['video'], ends: true, office: true, fields: [] },
   dm: { name: 'Mga DM', about: 'Sinasagot ang mga bagong chat, ayon sa pinili mo sa Inbox', group: 'Opisina', takes: ['video'], ends: true, office: true, fields: [] },
   analysis: { name: 'Analysis', about: 'Binabasa ang numbers ng YouTube at Facebook mo', group: 'Opisina', takes: ['video'], ends: true, office: true, fields: [] },
   night: { name: 'Dagdag sa 24/7', about: 'Nagpapagawa ng iba pang video sa cloud', group: 'Opisina', takes: ['video'], ends: true, office: true, fields: [['topics', 'Mga paksa, isa bawat linya (hanggang 5)', 'text', '']] },
 };
 const LOGO = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
-const ENDS = ['thumb', 'post', 'seo', 'tags', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads', 'export', 'finish', 'check', 'posting', 'youtube', 'facebook', 'instagram', 'tiktok', 'claude', 'share', 'schedule', 'comment', 'dm', 'analysis', 'night']; // the order in which they are made
+const ENDS = ['thumb', 'post', 'seo', 'tags', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads', 'export', 'finish', 'check', 'posting', 'schedule', 'youtube', 'facebook', 'instagram', 'tiktok', 'claude', 'share', 'comment', 'dm', 'analysis', 'night']; // the order in which they are made
 
 export const newNode = (id, type, x = 0, y = 0, values = {}) => ({
   id, type, x, y, values: { ...Object.fromEntries(TYPES[type].fields.map(([name, , , first]) => [name, first])), ...values },
@@ -120,10 +121,12 @@ export const ancestors = (graph, id) => {
 
 // The Export whose video comes to this node, whatever stands between them.
 export const filmNode = (graph, id) => ancestors(graph, id).find((n) => ['finish', 'export'].includes(n.type));
-// Whether this app gets the video without the OK of the owner. A Posting bot before it decides for all of its apps.
+// The Scheduler (and the Posting bot of older boards) before an app: they decide for all of the apps behind them.
+export const gatesOf = (graph, id) => ancestors(graph, id).filter((n) => ['posting', 'schedule'].includes(n.type));
+// Whether this app gets the video without the OK of the owner.
 export function goesAlone(graph, node) {
   if (!TYPES[node.type].posts || !node.values.when) return false;
-  return (ancestors(graph, node.id).find((n) => n.type === 'posting') || node).values.when === 'now';
+  const gates = gatesOf(graph, node.id); return (gates.length ? gates : [node]).every((n) => n.values.when === 'now');
 }
 
 // Why a wire is not possible; empty when it is.
@@ -227,7 +230,7 @@ export function planAll({ style = 'auto', shape = 'original', wish = '', caption
   const film = add('export', at);
   if (apps.length || claude) { // the Manager looks at it, the Posting bot sends it
     const when = look ? 'ask' : 'now';
-    const poster = add('posting', add('check', film), { when });
+    const poster = add('schedule', add('check', film), { when, hour: 'now' });
     for (const app of apps) add(app, poster, { when });
     if (claude) add('claude', poster, { where: claude, when });
   }
@@ -283,12 +286,12 @@ export function wholeOffice(graph, skip = []) {
   const apps = childrenOf(graph, film.id).filter((n) => TYPES[n.type].posts);
   const alone = apps.filter((n) => goesAlone(graph, n)).length;
   let poster = film;
-  if (missing('check') && missing('posting') && (!alone || alone === apps.filter((n) => n.values.when).length)) {
-    poster = add('posting', add('check', film), { when: alone ? 'now' : 'ask' });
+  if (missing('check') && missing('posting') && missing('schedule') && (!alone || alone === apps.filter((n) => n.values.when).length)) {
+    poster = add('schedule', add('check', film), { when: alone ? 'now' : 'ask', ...(alone && { hour: 'now' }) });
     for (const n of apps) connect(graph, poster.id, n.id);
-  } else poster = graph.nodes.find((n) => n.type === 'posting' && filmNode(graph, n.id) === film && n.values.when === 'ask') || film;
+  } else poster = graph.nodes.find((n) => ['schedule', 'posting'].includes(n.type) && filmNode(graph, n.id) === film && n.values.when === 'ask') || film;
   if (missing('claude')) add('claude', poster.values.when === 'now' ? film : poster, { where: 'YouTube' }); // nothing that was added here posts by itself
-  for (const [type, values] of [ ['schedule'], ['comment'], ['dm'], ['analysis'], ['night']]) {
+  for (const [type, values] of [['comment'], ['dm'], ['analysis'], ['night']]) {
     const made = missing(type) && add(type, film, values);
     if (made && TYPES[type].office) made.small = true; // folded, so that the rest stays easy to see
   }
@@ -302,7 +305,7 @@ export function tieEnd(graph, always = false) {
   if (!film) return [];
   const loose = (n) => !starts(n.type) && !parentOf(graph, n.id);
   const mine = (n) => loose(n) || filmNode(graph, n.id) === film || ancestors(graph, n.id).includes(film);
-  const sends = (n) => n.type === 'posting' || (TYPES[n.type].posts && !ancestors(graph, n.id).some((a) => a.type === 'posting'));
+  const sends = (n) => ['posting', 'schedule'].includes(n.type) || (TYPES[n.type].posts && !gatesOf(graph, n.id).length);
   if (!always && !graph.nodes.some((n) => mine(n) && (sends(n) || ['finish', 'check'].includes(n.type)))) return [];
   const made = [];
   const put = (type, after, follows) => {
@@ -316,7 +319,10 @@ export function tieEnd(graph, always = false) {
   };
   const finish = put('finish', film, () => true);
   const check = put('check', finish, sends);
-  if (!childrenOf(graph, check.id).some(sends)) for (const n of graph.nodes) if (loose(n) && n.type === 'posting') connect(graph, check.id, n.id);
+  // One Scheduler stands between the Manager and the apps; the Posting bot of older boards becomes one.
+  const apps = graph.nodes.filter((n) => TYPES[n.type].posts && mine(n)); const alone = apps.some((n) => goesAlone(graph, n)); const bot = graph.nodes.find((n) => n.type === 'posting' && mine(n)); let gate = graph.nodes.find((n) => n.type === 'schedule' && mine(n)); const empty = !gate || !childrenOf(graph, gate.id).length;
+  if (bot && !gate) { gate = Object.assign(bot, { type: 'schedule', values: { ...newNode('', 'schedule').values, when: bot.values.when, hour: 'now' } }); } else if (bot) { gate.values.when = bot.values.when; graph.wires = graph.wires.filter((w) => w.to !== gate.id); for (const n of childrenOf(graph, bot.id)) connect(graph, gate.id, n.id); graph.nodes = graph.nodes.filter((n) => n !== bot); graph.wires = graph.wires.filter((w) => w.from !== bot.id && w.to !== bot.id); }
+  if (gate || apps.length || always) { const had = Boolean(gate); const now = put('schedule', check, (n) => TYPES[n.type].posts); for (const n of apps) if (loose(n)) connect(graph, now.id, n.id); if (empty && !bot && alone) Object.assign(now.values, { when: 'now' }, !had && { hour: 'now' }); }
   return made;
 }
 const WRITERS = ['post', 'seo', 'tags', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads'];
@@ -324,7 +330,7 @@ const folded = (list, wires) => { const graph = chain(list, wires); for (const n
 const office = (list) => { const graph = chain(list, list.slice(1).map((_, i) => [i + 1, i + 2])); wholeOffice(graph); return graph; };
 // Several nodes that are added together, behind one name. from: the node they are tied to when it gives a video.
 export const PACKS = {
-  fb: { name: 'Facebook automation', about: 'Tinitingnan ng Manager, ipo-post sa Page mo, at sinasagot ang mga comment at chat', group: 'Auto post', needs: 'video', list: [['check'], ['posting', { when: 'ask' }], ['facebook'], ['comment'], ['dm']], wires: [[0, 1], [1, 2], [2, 3], [2, 4], [2, 5]] },
+  fb: { name: 'Facebook automation', about: 'Tinitingnan ng Manager, ipo-post sa Page mo, at sinasagot ang mga comment at chat', group: 'Auto post', needs: 'video', list: [['check'], ['schedule', { when: 'ask', hour: 'now' }], ['facebook'], ['comment'], ['dm']], wires: [[0, 1], [1, 2], [2, 3], [2, 4], [2, 5]] },
 };
 // Adds a pack after a node (or loose). Returns the ids of the new nodes.
 export function addPack(graph, id, from = '') {
@@ -338,7 +344,7 @@ const STORY = [['idea'], ['script', { seconds: '45', way: 'twist' }], ['voice', 
 const LINE = [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [7, 9], [7, 10]];
 // From nothing to the post, on one line, with what hangs under it. last: the nodes of the posting.
 function channel(line, ends, apps) { // after the Export the Live editor goes over it once more, and then it is posted by itself, as the owner asked
-  const n = line.length; const list = [...line, ...ends, ['export'], ['finish', { cta: apps === YT ? 'subscribe' : 'follow' }], ['check'], ['posting', { when: 'now' }], ...apps]; const film = n + ends.length + 1; const at = film + 3;
+  const n = line.length; const list = [...line, ...ends, ['export'], ['finish', { cta: apps === YT ? 'subscribe' : 'follow' }], ['check'], ['schedule', { when: 'now', hour: 'now' }], ...apps]; const film = n + ends.length + 1; const at = film + 3;
   return folded(list, [...line.slice(1).map((_, i) => [i + 1, i + 2]), ...ends.map((_, i) => [n, n + 1 + i]), [n, film], [film, film + 1], [film + 1, film + 2], [film + 2, at], ...apps.map((_, i) => [at, at + 1 + i])]);
 }
 const YT = [['youtube']]; const FB = [['facebook'], ['comment'], ['dm']];

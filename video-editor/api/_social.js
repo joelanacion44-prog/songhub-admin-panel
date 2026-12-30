@@ -189,7 +189,7 @@ export async function numbers() {
 export async function youtubeDoor() { const { youtube } = await load(); if (!youtube?.refresh) throw new Problem('Hindi pa nakakonekta ang YouTube. I-connect ito sa Settings.'); return { token: await googleToken(youtube), id: youtube.channel || 'mine' }; }
 const googleToken = async ({ id, key, refresh }) => (await ask(GOOGLE, form({ client_id: id, client_secret: key, refresh_token: refresh, grant_type: 'refresh_token' }), 'YouTube')).body.access_token;
 const POST = {
-  async youtube(account, { path, title, text, privacy, tags }) {
+  async youtube(account, { path, title, text, privacy, tags, due }) {
     const token = await googleToken(account);
     const file = await get(path, { access: 'private' });
     if (!file?.stream) throw new Problem('Wala na ang video na ito.');
@@ -198,16 +198,16 @@ const POST = {
     const { response } = await ask('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json; charset=UTF-8', 'x-upload-content-type': type, 'x-upload-content-length': String(file.blob.size) },
-      body: JSON.stringify({ snippet: { title: (title || 'Video').replace(/[<>]/g, '').slice(0, 100), description: text.replace(/[<>]/g, '').slice(0, 4900), ...(tags.length && { tags }), categoryId: '22' }, status: { privacyStatus: privacy, selfDeclaredMadeForKids: false } }),
+      body: JSON.stringify({ snippet: { title: (title || 'Video').replace(/[<>]/g, '').slice(0, 100), description: text.replace(/[<>]/g, '').slice(0, 4900), ...(tags.length && { tags }), categoryId: '22' }, status: { privacyStatus: due ? 'private' : privacy, ...(due && { publishAt: new Date(due).toISOString() }), selfDeclaredMadeForKids: false } }),
     }, 'YouTube');
     const place = response.headers.get('location');
     if (!place) throw new Problem('Hindi tinanggap ng YouTube ang video. Subukan ulit.');
     const { body } = await ask(place, { method: 'PUT', headers: { 'content-type': type, 'content-length': String(file.blob.size) }, body: file.stream, duplex: 'half' }, 'YouTube');
-    return { url: `https://youtu.be/${body.id}`, locked: privacy !== 'private' && body.status?.privacyStatus === 'private' };
+    return { url: `https://youtu.be/${body.id}`, ...(due && body.status?.publishAt ? { due } : { locked: privacy !== 'private' && body.status?.privacyStatus === 'private' }) };
   },
-  async facebook({ id, ...account }, { link, title, text }) {
-    const { body } = await ask(`${META}/${id}/videos`, form({ file_url: await link(), title: title.slice(0, 250), description: text, ...asPage(account) }), 'Facebook');
-    return { url: `https://www.facebook.com/${body.id}` };
+  async facebook({ id, ...account }, { link, title, text, due }) {
+    const { body } = await ask(`${META}/${id}/videos`, form({ file_url: await link(), title: title.slice(0, 250), description: text, ...(due && { published: 'false', scheduled_publish_time: String(Math.floor(due / 1000)) }), ...asPage(account) }), 'Facebook');
+    return { url: `https://www.facebook.com/${body.id}`, ...(due && { due }) };
   },
   async instagram(account, { link, title, text }) {
     const caption = [title, text].filter(Boolean).join('\n\n').slice(0, 2200);
@@ -230,15 +230,17 @@ async function finishInstagram({ id, ...account }, draft) {
   return { draft };
 }
 // Returns { url, locked } or { draft } when Instagram is not ready yet.
-export async function publish(platform, { path, link, title = '', text = '', privacy = 'public', draft = '', tags = '' }) {
+export async function publish(platform, { path, link, title = '', text = '', privacy = 'public', draft = '', tags = '', due = 0 }) {
   if (!DIRECT.includes(platform) || !PRIVACY.includes(privacy) || typeof title !== 'string' || typeof text !== 'string' || text.length > 5000) throw new Problem('Hindi tama ang ipo-post.');
+  if (due && (!Number.isFinite(due) || due < Date.now() + 10 * 60e3 || due > Date.now() + 9 * 24 * 3600e3)) throw new Problem('Hindi tama ang oras ng schedule. Mula 10 minuto hanggang isang linggo lang.');
+  if (due && platform === 'youtube' && privacy !== 'public') throw new Problem('Public lang ang puwedeng i-schedule sa YouTube, dahil ginagawa nitong public ang video sa oras na iyon.');
   const account = (await load())[platform];
   if (!account || (platform === 'youtube' && !account.refresh)) throw new Problem(`Hindi pa nakakonekta ang ${NAMES[platform]}. Gawin ito sa Settings.`);
   if (draft) {
     if (platform !== 'instagram' || !/^\d{5,30}$/.test(draft)) throw new Problem('Hindi tama ang ipo-post.');
     return finishInstagram(account, draft);
   }
-  return POST[platform](account, { path, link, title: title.trim(), text: text.trim(), privacy, tags: cleanTags(tags) });
+  return POST[platform](account, { path, link, title: title.trim(), text: text.trim(), privacy, due, tags: cleanTags(tags) });
 }
 // The thumbnail of a video that is on YouTube already. YouTube itself asks to wait until the video is processed, or a Short may not take it.
 // last: do not wait any longer. Returns { state: 'ok' | 'wait' | 'bad', why }.

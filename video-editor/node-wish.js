@@ -73,6 +73,6 @@ export function graphFrom(wish) {
   if (worded && asks(/\bseo\b|keywords?/)) hang('seo'); if (worded && asks(/\btags?\b/)) hang('tags'); if (worded && asks(/unang comment|first comment/)) hang('firstcomment'); if (worded && asks(/\bhooks?\b/)) hang('hooks'); if (worded && asks(/\bsrt\b|subtitle file/)) hang('subtitle');
   const film = hang('export');
   const apps = asks(/i-?post|ipost|upload|publish/) ? APPS.filter(([re]) => asks(re)).map(([, id]) => id) : [];
-  if (apps.length) { const post = hang('posting', { when: 'ask' }, hang('check', {}, film)); apps.forEach((a) => hang(a, {}, post)); }
+  if (apps.length) { const post = hang('schedule', { when: 'ask' }, hang('check', {}, film)); apps.forEach((a) => hang(a, {}, post)); }
   return { graph: chain(line, wires), topic, own, parts: line.map(([type]) => TYPES[type].name) };
 }

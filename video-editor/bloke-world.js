@@ -2,6 +2,7 @@
 import { makeReal, realOf } from './real-things.js';
 import { Kit, T, board, chance, inNature, isPixel, natural, words } from './bloke-kit.js';
 import { meadow, palmCrown } from './nature.js';
+import { realFacade, realStreet, realTowers } from './town.js';
 import { beast } from './bloke-beasts.js';
 import { dotted, PIXEL_SETS } from './bloke-pixel.js';
 import { pictureOf, shapeOf } from './art.js';
@@ -114,6 +115,7 @@ const bushes = (k, n, near, far, color = ['#4fbf3f', '#6bd04a', '#37a548']) => {
 const blades = (k, n, spread) => { for (let i = 0; i < n; i++) { const [x, z] = [(chance(i * 2.3) - 0.5) * spread, -chance(i * 5.1) * spread * 0.6 + 3]; if (Math.abs(x) < 1.4 && z > -1.4) continue; k.drum(x, 0, z, 0.01, 0.07, 0.3 + chance(i) * 0.4, i % 2 ? '#4fbf3f' : '#7ddb4e', { sides: 3, ink: false, turn: [0, i, (chance(i * 9) - 0.5) * 0.6] }); } };
 const lamp = (k, x, z) => k.drum(x, 0, z, 0.09, 0.14, 4.4, '#3a3558', { sides: 8 }).box(x, 4.3, z, 0.9, 0.12, 0.2, '#3a3558').ball(x + 0.4, 4.2, z, 0.24, '#fff2a8');
 const facade = (k, x, z, w, h, color, n, turn = 0) => { // a town house that looks to the street
+  if (natural()) { realFacade(k, x, z, w, h, n, turn, makeProp.night); return; }
   const at = (dx, dz) => [x + dx * cos(turn) + dz * sin(turn), z - dx * sin(turn) + dz * cos(turn)];
   const o = { turn: [0, turn, 0] };
   k.box(x, 0, z, w, h, 3, color, 'plaster', o).box(x, h, z, w + 0.3, 0.3, 3.3, '#eef0ff', '', o).gable(x, h + 0.3, z, w + 0.2, 1.4, 3.4, ['#a3303f', '#4d3b8f', '#1f7f8f'][n % 3], 'roof', [0, turn, 0]);
@@ -123,7 +125,8 @@ const facade = (k, x, z, w, h, color, n, turn = 0) => { // a town house that loo
 const WALLS = ['#8fb2ee', '#ef9d86', '#b79be6', '#f5d98c', '#9fd6bf'];
 
 const SETS = {
-  street: (k, g) => {
+  street: (k, g, night) => {
+    if (natural()) { realStreet(k, g, night, facade); if (g) { const j = makeProp('jeep'); j.position.set(1.7, 0, -11.5); j.rotation.y = 0.5; g.add(j); } return; }
     k.box(0, -0.2, -8, 60, 0.2, 60, '#7d7899', 'stone', { ink: false, grain: 0.22 });
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) facade(k, s * 6.4, 2.5 - i * 4.3, 4, 4.4 + chance(i + s) * 2.4, WALLS[(i * 2 + (s > 0 ? 1 : 0)) % 5], i * 2 + (s > 0 ? 1 : 0), -s * PI / 2);
     for (let i = 0; i < 4; i++) facade(k, -6.6 + i * 4.4, -16, 4, 5 + chance(i + 7) * 3, WALLS[(i + 2) % 5], i + 5);
@@ -132,9 +135,9 @@ const SETS = {
     for (const x of [-3.6, 3.7]) k.drum(x, 0, 0.4, 0.42, 0.3, 0.6, '#c46a4a', { sides: 10 }).ball(x, 0.9, 0.4, 0.5, '#4fbf3f');
     if (!g) return; const j = makeProp('jeep'); j.position.set(1.5, 0, -11); j.rotation.y = 0.35; g.add(j);
   },
-  city: (k, g) => { SETS.street(k, g); for (let i = 0; i < 9; i++) { const h = 13 + chance(i * 3) * 12; const x = -20 + i * 5; k.box(x, 0, -26 - chance(i) * 5, 4.2, h, 4, ['#6f7fc4', '#8a78c4', '#5f93bd'][i % 3], 'plaster'); for (let r = 0; r < 7; r++) for (let c = 0; c < 3; c++) k.box(x - 1.2 + c * 1.2, h - 1.8 - r * 1.7, -23.9, 0.7, 0.9, 0.3, chance(i * 9 + r * 3 + c) > 0.45 ? '#ffe07a' : '#4d5aa8', '', { ink: false }); } },
+  city: (k, g, night) => { SETS.street(k, g, night); if (natural()) { realTowers(k, night); return; } for (let i = 0; i < 9; i++) { const h = 13 + chance(i * 3) * 12; const x = -20 + i * 5; k.box(x, 0, -26 - chance(i) * 5, 4.2, h, 4, ['#6f7fc4', '#8a78c4', '#5f93bd'][i % 3], 'plaster'); for (let r = 0; r < 7; r++) for (let c = 0; c < 3; c++) k.box(x - 1.2 + c * 1.2, h - 1.8 - r * 1.7, -23.9, 0.7, 0.9, 0.3, chance(i * 9 + r * 3 + c) > 0.45 ? '#ffe07a' : '#4d5aa8', '', { ink: false }); } },
   market: (k, g) => {
-    k.box(0, -0.2, -8, 60, 0.2, 60, '#8f86a8', 'stone', { ink: false, grain: 0.22 });
+    k.box(0, -0.2, -8, 60, 0.2, 60, natural() ? '#a39d90' : '#8f86a8', 'stone', { ink: false, grain: 0.22 });
     for (const [x, z, r, n] of [[-4.6, -3.4, 0.5, 0], [4.6, -3.4, -0.5, 1], [0, -8, 0, 2], [-7.4, -9, 0.3, 3], [7.4, -9, -0.3, 4]]) {
       const o = (dx, dz) => [x + dx * cos(r) + dz * sin(r), z - dx * sin(r) + dz * cos(r)];
       const t = { turn: [0, r, 0] };
@@ -182,5 +185,5 @@ Object.assign(SETS, {
 });
 Object.assign(SETS, morePlaces({ room, pane, tree, lamp, facade, blades, WALLS }));
 const GREEN = { forest: [], farm: [], village: [(x) => Math.abs(x) < 1.9], mountain: [], river: [], mayon: [], banaue: [(x, z) => z < -8], chocolate: [], paoay: [(x) => Math.abs(x) < 2.8], luneta: [(x) => Math.abs(x) < 6], graveyard: [], haunted: [] };
-export const buildPlace = (at, night) => inNature(() => { const [k, g, live] = [new Kit(), new T.Group(), []]; ((isPixel() && PIXEL_SETS[at]) || SETS[at] || REAL_PLACES[at] || SETS.plain)(k, g, night, REAL_PLACES[at] ? live : makeProp); g.add(k.done()); livelier(at, g, live); if (natural() && GREEN[at]) { const [free] = GREEN[at]; g.add(meadow({ free, n: at === 'luneta' ? 900 : 2300, high: at === 'forest' ? 0.42 : 0.32 })); } g.userData.live = (t) => { for (const go of live) go(t); }; g.userData.live(1.2); return g; });
+export const buildPlace = (at, night) => inNature(() => { makeProp.night = night; const [k, g, live] = [new Kit(), new T.Group(), []]; ((isPixel() && PIXEL_SETS[at]) || SETS[at] || REAL_PLACES[at] || SETS.plain)(k, g, night, REAL_PLACES[at] ? live : makeProp); g.add(k.done()); livelier(at, g, live); if (natural() && GREEN[at]) { const [free] = GREEN[at]; g.add(meadow({ free, n: at === 'luneta' ? 900 : 2300, high: at === 'forest' ? 0.42 : 0.32 })); } g.userData.live = (t) => { for (const go of live) go(t); }; g.userData.live(1.2); return g; });
 export const CROWDED = new Set(['street', 'city', 'market', 'village', 'school', 'plain', 'eatery', 'terminal', 'basketball', 'church']);

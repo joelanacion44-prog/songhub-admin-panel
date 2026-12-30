@@ -3,12 +3,14 @@
 import { del, get, issueSignedToken, list, presignUrl, put } from '@vercel/blob';
 import { randomBytes } from 'node:crypto';
 import { MOOD_NAMES } from '../music.js';
-import { ancestors, filmNode, goesAlone, readGraph, speaksGoogle, splitPost, TYPES } from '../graph.js';
+import { ancestors, filmNode, gatesOf, goesAlone, readGraph, speaksGoogle, splitPost, TYPES } from '../graph.js';
 import { LOOKS } from '../plan.js';
 import { SHORT_LENGTHS } from '../shorts.js';
 import { again, drop, give, given, report, rewrite, rules, take } from './_claude.js';
 import { linkInfo } from './_link.js';
 import { addOrder, orders, takeOrder } from './_orders.js';
+import { addDue, dueRound } from './_due.js';
+import { dueOf } from '../post-time.js';
 import { remember, tooClose } from './_original.js';
 import { connectorKey, mcp } from './_mcp.js';
 import { oauth, oauthPart } from './_oauth.js';
@@ -115,10 +117,12 @@ async function postAll(job, exports, held) {
     const path = `job/${job.id}/out/${file}`;
     try {
       if (!words.title) throw new Error('no title'); // the owner gives it one on the page
-      const { url } = await publish(node.type, { path, link: () => sign('get', path), ...words, privacy: node.values.privacy });
+      const gate = gatesOf(plan, node.id).find((n) => n.type === 'schedule'); const due = gate && (node.values.privacy || 'public') === 'public' ? dueOf(gate.values, Date.now(), 8) : 0; // the owner lives in the Philippines
+      if (due && node.type === 'instagram') { await addDue({ kind: 'post', platform: 'instagram', path, title: words.title, text: words.text, at: due }); await mark(job.id, `posted-${name}`); return; }
+      const { url, due: set } = await publish(node.type, { path, link: () => sign('get', path), ...words, privacy: node.values.privacy, due });
       await mark(job.id, `${url ? 'posted' : 'missed'}-${name}`);
       const up = node.type === 'youtube' && url?.match(/youtu\.be\/([\w-]{11})$/)?.[1];
-      if (up && words.comment && node.values.privacy !== 'private') await mark(job.id, `says-${up}`); // the first comment also waits until the video is ready
+      if (up && words.comment && set) await addDue({ kind: 'comment', video: up, text: words.comment, at: set + 10 * 60e3 }); else if (up && words.comment && node.values.privacy !== 'private') await mark(job.id, `says-${up}`); // the first comment also waits until the video is ready
       const video = file === 'video.mp4' && job.out.some((o) => o.name === 'thumbnail.jpg') && up;
       if (video) await mark(job.id, `cover-${video}`); // YouTube has to finish the video first, so the thumbnail follows in a later round
     } catch (error) {
@@ -289,6 +293,7 @@ const actions = {
     later(bantayRound(request, strongerVideo).catch((error) => console.error('Bantay', error.message))); // beside the work, so that no video waits for it
     await coverRound().catch((error) => console.error('Thumbnail round', error));
     await commentRound().catch((error) => console.error('Comment round', error));
+    later(dueRound(sign).catch((error) => console.error('Due round', error.message)));
     await pilotJob(request).catch((error) => console.error('Auto pilot', error));
     await autoJobs(request).catch((error) => console.error('Automation', error));
     await officeRound(request).catch((error) => console.error('Office round', error));
@@ -439,10 +444,11 @@ Object.assign(actions, {
   },
   // A video of a page that has to be posted; it stays for two days.
   // cover: how big its thumbnail is, when it has one.
-  async sendPost({ size, cover }) {
+  async sendPost({ size, cover, days }) {
+    const ttlDays = Number.isInteger(days) ? Math.min(10, Math.max(2, days)) : 2; // a scheduled one has to wait here
     if (!Number.isFinite(size) || size <= 0 || size > MAX_BYTES) return fail(413, 'Hanggang 300 MB lang ang puwedeng i-post.');
     const id = randomBytes(9).toString('hex');
-    const url = await sign('put', `post/${id}.mp4`, { maximumSizeInBytes: MAX_BYTES, allowedContentTypes: ['video/*'], ttlDays: 2 });
+    const url = await sign('put', `post/${id}.mp4`, { maximumSizeInBytes: MAX_BYTES, allowedContentTypes: ['video/*'], ttlDays });
     return Response.json({ id, url, ...(Number.isFinite(cover) && cover > 0 && cover <= 2 * 1024 * 1024 && { coverUrl: await sign('put', photoPath(id, 0), { maximumSizeInBytes: 2 * 1024 * 1024, allowedContentTypes: ['image/jpeg'], ttlDays: 2 }) }) });
   },
   // The thumbnail of a video that was just posted on YouTube.
@@ -480,11 +486,12 @@ Object.assign(actions, {
   claudeDrop: async ({ id }) => Response.json({ ok: await drop(id) }),
   claudeAgain: async ({ id }) => Response.json({ ok: await again(id) }),
   link: async (from) => Response.json({ url: await sign('get', pathOf(from)) }),
-  async post({ platform, title, text, privacy, draft, again, tags, ...from }) {
-    const path = pathOf(from);
+  async post({ platform, title, text, privacy, draft, again, tags, due, comment, ...from }) {
+    const path = pathOf(from); if (due && platform === 'instagram') { if (typeof title !== 'string' || typeof text !== 'string' || text.length > 5000) return fail(400, 'Hindi tama ang ipo-post.'); if (!(await accounts()).instagram) return fail(400, 'Hindi pa nakakonekta ang Instagram. Gawin ito sa Settings.'); await addDue({ kind: 'post', platform, path, title, text, at: due }); return Response.json({ queued: true, due }); }
     const name = from.job && postName(String(platform), from.file || 'video.mp4');
     if (name && !again && (await list({ prefix: `job/${from.job}/state/posted-${name}`, limit: 5 })).blobs.some((b) => b.pathname.endsWith(`posted-${name}`))) return fail(409, 'Na-post na ang video na ito.');
-    const made = await publish(platform, { path, link: () => sign('get', path), title, text, privacy, draft, tags });
+    const made = await publish(platform, { path, link: () => sign('get', path), title, text, privacy, draft, tags, due });
+    const video = made.due && platform === 'youtube' && typeof comment === 'string' && comment.trim() && made.url.match(/youtu\.be\/([\w-]{11})$/)?.[1]; if (video) await addDue({ kind: 'comment', video, text: comment.slice(0, 900), at: made.due + 10 * 60e3 }).catch((error) => console.error('Comment later', error.message));
     if (name && made.url) await mark(from.job, `posted-${name}`);
     return Response.json(made);
   },

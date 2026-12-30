@@ -4148,7 +4148,7 @@ Walang title ang post. Isulat ang caption sa Video ko, o ikabit ang Title at has
 Inayos ng Manager|Fixed by the Manager
 Payo lang|Only advice
 Bumubukas ang video, {0} segundo|The video opens, {0} seconds
-Hindi muna ipo-post: {0}|Not posted for now: {0}
+Hindi muna ipo-post: {0}|Not posted yet: {0}
 , {0} ang inayos|, {0} fixed
 Hinihintay ka: may nakitang mali ang Manager check. Panoorin muna, tapos ikaw ang mag-post.|Waiting for you: the Manager check found something wrong. Watch it first, then post it yourself.
 Walang nakakabit na app. Ikabit ang YouTube, Facebook o iba pa.|No apps are connected. Connect YouTube, Facebook or others.
@@ -7989,4 +7989,47 @@ Chocolate Hills, Bohol|Chocolate Hills, Bohol
 Luneta, Maynila|Luneta, Manila
 Intramuros at Fort Santiago|Intramuros and Fort Santiago
 EDSA at MRT|EDSA and MRT
-Simbahan ng Paoay, Ilocos|Paoay Church, Ilocos`);
+Simbahan ng Paoay, Ilocos|Paoay Church, Ilocos
+Scheduler|Scheduler
+Pagkatapos ng Manager check, siya ang nagsasabi kung kailan lalabas ang video sa bawat app na nakakabit sa kanya|After the Manager check, it decides when the video comes out in every app connected to it
+Pagkatapos ng 3 araw|In 3 days
+Agad, kapag pasado|At once, when it passes
+Kailangan ba ng OK mo?|Does it need your OK?
+Oo, papanoorin ko muna|Yes, I will watch it first
+Hindi, kusa na kapag pasado|No, by itself when it passes
+Lalabas: {0}|Comes out: {0}
+Lalabas: {0}, pag-OK mo|Comes out: {0}, after your OK
+Lalabas agad, pagkatapos ng Manager check|Comes out at once, after the Manager check
+Wala pang nakakabit na app. Pumili sa ibaba.|No app is connected yet. Choose one below.
+naka-schedule|scheduled
+na-post na|posted
+hindi pa nakakonekta|not connected yet
+paalala lang|only a reminder
+handa|ready
+OK, i-schedule na|OK, schedule it
+Nakakabit na ang {0} sa Scheduler.|{0} is connected to the Scheduler.
+Inayos ko ang pila: Manager check, tapos Scheduler, tapos ang YouTube at iba pang app. Puwede itong i-undo.|I put them in order: Manager check, then Scheduler, then YouTube and the other apps. You can undo this.
+Inilalagay sa schedule…|Scheduling…
+Inilalagay sa schedule ng {0}…|Scheduling on {0}…
+Naka-schedule sa {0}: {1}. Kusa itong lalabas kahit patay ang device mo|Scheduled on {0}: {1}. It comes out by itself, even when your device is off
+Naka-schedule sa {0}: {1}. Ang 24/7 ng site ang magpo-post, kaya puwedeng mahuli nang hanggang isang oras|Scheduled on {0}: {1}. The 24/7 editor of the site posts it, so it can be up to an hour late
+Nasa kalendaryo: {0}. Paalala ito: hindi pinapayagan ng TikTok ang kusang post, kaya ikaw ang magpo-post.|In the calendar: {0}. This is a reminder: TikTok does not allow posting by itself, so you post it.
+I-schedule ang video ({0}) sa {1}?|Schedule the video ({0}) on {1}?
+Naka-schedule na sa lahat|Scheduled everywhere
+Pasado|Passed
+Pasado, {0} ang inayos|Passed, {0} fixed
+Itinuloy kahit may mali: {0}|Went on although something is wrong: {0}
+{0}: {1}. Panoorin muna, tapos pindutin ang OK|{0}: {1}. Watch it first, then press OK
+6 ng umaga|6 in the morning
+7 ng umaga|7 in the morning
+9 ng umaga|9 in the morning
+10 ng umaga|10 in the morning
+11 ng umaga|11 in the morning
+1 ng hapon|1 in the afternoon
+2 ng hapon|2 in the afternoon
+3 ng hapon|3 in the afternoon
+4 ng hapon|4 in the afternoon
+6 ng gabi|6 in the evening
+8 ng gabi|8 in the evening
+10 ng gabi|10 in the evening
+11 ng gabi|11 in the evening`);

@@ -70,3 +70,13 @@
 .node .styles i { display:block; width:100%; aspect-ratio:3/4; border-radius:8px; background:url(styles.webp) 0 0 / 800% 100% no-repeat; }
 .node .styles span { white-space:nowrap; }
 .node .styles button[aria-pressed=true] { border-color:#ff7a3c; color:#fff; }
+.node .when-out { margin:0; padding:10px 12px; border-radius:12px; background:#ff7a3c1f; border:1px solid #ff7a3c66; color:#ffd9c4; font-weight:700; }
+.node .sched-apps { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.node .sched-apps li { display:flex; align-items:center; gap:8px; min-height:36px; padding:6px 10px; border-radius:10px; background:#0e0a1c; }
+.node .sched-apps svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; }
+.node .sched-apps span { white-space:nowrap; }
+.node .sched-apps small { margin-left:auto; text-align:right; color:#a9b6d8; }
+.node .sched-apps .set small { color:#6fe3a4; }
+.node .sched-apps .off small { color:#ffb09a; }
+.node .sched-add { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.node .sched-add button { min-width:0; padding-inline:6px; }
