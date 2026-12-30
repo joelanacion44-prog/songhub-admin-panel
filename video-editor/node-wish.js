@@ -7,13 +7,13 @@ const near = (n, list) => list.reduce((best, x) => (Math.abs(x - n) < Math.abs(b
 const first = (text, list) => list.find(([words]) => words.test(text))?.[1] || '';
 
 const NO = /\b(?:walang|wala ng|huwag(?: mo)? (?:ng )?(?:lagyan|maglagay|mag)?(?: ng| ang)?|wag (?:ng )?(?:lagyan|maglagay)?(?: ng)?|alisin ang|no)\s*(musika|music|captions?|subtitles?|sound ?effects?|tunog|sfx|thumbnail|title|boses|narrator)\b/g;
-const SCENES = [[/pinoy drama|parang sine|family drama/, 'pinoy'], [/korean|k-?drama/, 'kdrama'], [/chinese|c-?drama/, 'cdrama'], [/animal drama|drama ng (?:mga )?hayop/, 'animal'], [/hyper-?realistic|makatotohanan/, 'hyper'], [/pi[kx]se?l|minecraft|kubiko/, 'piksel'], [/bloke|lego|roblox/, 'bloke'], [/komiks|comic/, 'komiks'], [/stick ?man/, 'stick'], [/2\.5d|cine(?:matic)?/, 'cine'], [/ai (?:na )?(?:larawan|picture|image)|realistic/, 'larawan'], [/craft|papel/, 'craft'], [/3d|animation|cartoon/, 'piksel']];
+const SCENES = [[/pinoy drama|parang sine|family drama/, 'pinoy'], [/korean|k-?drama/, 'kdrama'], [/chinese|c-?drama/, 'cdrama'], [/animal drama|drama ng (?:mga )?hayop/, 'animal'], [/hyper-?realistic|makatotohanan/, 'hyper'], [/pi[kx]se?l|minecraft|kubiko/, 'piksel'], [/roblox|robloks/, 'roblox'], [/bloke|lego/, 'bloke'], [/komiks|comic/, 'komiks'], [/stick ?man/, 'stick'], [/2\.5d|cine(?:matic)?/, 'cine'], [/ai (?:na )?(?:larawan|picture|image)|realistic/, 'larawan'], [/craft|papel/, 'craft'], [/3d|animation|cartoon/, 'piksel']];
 const KIND_WORDS = [[/drama/, 'aidrama'], [/pelikula|movie/, 'movie'], [/nakakatawa|comedy|funny|katatawanan/, 'comedy'], [/love story|romance|pag-ibig/, 'romance'], [/horror|nakakatakot|katatakutan/, 'horror'], [/misteryo|mystery/, 'mystery'], [/aksiyon|action/, 'action'], [/pantasya|fantasy/, 'fantasy'], [/pambata|para sa bata/, 'kids'], [/alamat/, 'legend'], [/kasaysayan|history/, 'history'], [/dokumentaryo|documentary/, 'docu'], [/motivation/, 'motivation']];
 const TUNES = [[/masaya(?:ng)? (?:na )?(?:musika|tugtog)|happy/, 'masaya'], [/suspense|nakakatakot|horror/, 'suspense'], [/malungkot|sad/, 'malungkot'], [/epic/, 'epic'], [/hip ?-?hop/, 'hiphop'], [/chill|lofi/, 'chill'], [/sayaw|dance/, 'sayaw'], [/relax/, 'relax'], [/nakakatawa|funny|katatawanan/, 'nakakatawa']];
 const JOKES = [[/meme/, 'meme'], [/nakakatawa|funny|katatawanan|comedy|patawa/, 'nakakatawa'], [/suspense|nakakatakot|horror/, 'suspense'], [/pang-?laro|gaming/, 'laro']];
 const APPS = [[/facebook|\bfb\b/, 'facebook'], [/youtube|\byt\b/, 'youtube'], [/tik ?tok/, 'tiktok'], [/instagram|\big\b|reels?\b/, 'instagram']];
 const ASKS = [[/subscribe/, 'subscribe'], [/\bfollow/, 'follow'], [/\blike\b/, 'like'], [/mag-?comment|\bcta comment/, 'comment'], [/\bshare\b/, 'share']];
-const END = '(?=$|[,.;\\n]| (?:na (?:may|naka|in|3d|\\d)|may |tapos|\\d+ ?(?:segundo|sec|s\\b|minuto|min)|gamit|sa (?:tagalog|english|ingles)|i-?post|lagyan|with|boses|na boses|estilo|style|(?:at|saka) (?:may|lagyan|i-?post|3d)|3d|piksel|bloke|komiks))';
+const END = '(?=$|[,.;\\n]| (?:na (?:may|naka|in|3d|\\d)|may |tapos|\\d+ ?(?:segundo|sec|s\\b|minuto|min)|gamit|sa (?:tagalog|english|ingles)|i-?post|lagyan|with|boses|na boses|estilo|style|(?:at|saka) (?:may|lagyan|i-?post|3d)|3d|piksel|bloke|roblox|komiks))';
 
 // Returns { graph, parts: names in order, topic } or { why }.
 export function graphFrom(wish) {
@@ -38,7 +38,7 @@ export function graphFrom(wish) {
     if (!off(/caption|subtitle/) && !asks(/\bmga (?:litrato|larawan) ko\b/)) add('captions');
     if (asks(/linis|ingay|noise/)) add('clean', { what: 'voice' });
     if (seconds) add(seconds <= 60 ? 'best' : 'fit', { seconds: String(near(seconds, [15, 30, 60])) });
-    if (asks(/3d (?:b-?roll|eksena)|b-?roll/)) add('broll3d', { style: first(text, SCENES.filter(([, id]) => ['piksel', 'bloke', 'komiks', 'cine', 'stick'].includes(id))) || 'piksel' });
+    if (asks(/3d (?:b-?roll|eksena)|b-?roll/)) add('broll3d', { style: first(text, SCENES.filter(([, id]) => ['piksel', 'bloke', 'roblox', 'komiks', 'cine', 'stick'].includes(id))) || 'piksel' });
     if (asks(/tagapagsalita|host/)) add('host3d'); if (asks(/lalim|depth|gumagalaw na litrato|(?:litrato|larawan)/)) add('depth3d');
   } else {
     const about = whole.match(new RegExp(`(?:tungkol (?=kay|kina)|tungkol sa|ukol sa|hinggil sa|about|paksa(?: ay)?:?|kuwento (?:ni|ng)|kwento (?:ni|ng)) ?(.+?)${END}`)) || whole.match(new RegExp(`\\b(paano .+?)${END}`));
@@ -54,7 +54,7 @@ export function graphFrom(wish) {
       }
     }
     const real = asks(/tunay na tao|totoong tao|real people|real person|totoong video|stock/); const style = first(text, SCENES); add('toon', { ...(real ? { show: 'tao' } : style === 'pinoy' && { show: 'ai' }), style, shape: asks(/16:9|pahalang|pahaba/) ? '16:9' : asks(/1:1|parisukat/) ? '1:1' : '9:16' });
-    if (['piksel', 'bloke', 'komiks', 'pinoy', 'kdrama', 'cdrama', 'animal', 'hyper'].includes(style)) add('styleedit', { style });
+    if (['piksel', 'bloke', 'roblox', 'komiks', 'pinoy', 'kdrama', 'cdrama', 'animal', 'hyper'].includes(style)) add('styleedit', { style: style === 'roblox' ? 'bloke' : style });
   }
   if (asks(/slow ?-?mo(?:tion)?|mabagal na galaw/)) add('slowmo'); if (asks(/linaw|\bhd\b|malinaw/)) add('hdclear'); if (asks(/bakas|light ?trail|effect ng oras/)) add('timefx');
   if (asks(/pelikula|hollywood|cinematic na kulay|pagandahin ang kulay/)) add('colour'); if (asks(/transition|\beffects?\b/) && !joke) add('effects');

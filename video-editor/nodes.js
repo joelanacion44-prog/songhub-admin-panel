@@ -641,7 +641,7 @@ function cardFor(node) {
   return card;
 }
 // The drawn styles as pictures to press; all of them side by side in styles.webp. The list below keeps the AI pictures too.
-const PICTURED = [['komiks', 'Komiks'], ['cine', 'Cine'], ['craft', 'Craft'], ['stick', 'Stickman'], ['block', 'Cinematic'], ['bloke', '3D bloke'], ['piksel', '3D piksel'], ['', 'Flat 2D']];
+const PICTURED = [['komiks', 'Komiks'], ['cine', 'Cine'], ['craft', 'Craft'], ['stick', 'Stickman'], ['block', 'Cinematic'], ['roblox', 'Roblox'], ['bloke', '3D bloke'], ['piksel', '3D piksel'], ['', 'Flat 2D']];
 function stylePictures(field) {
   const group = make('div', '', 'styles'); group.setAttribute('role', 'group'); group.setAttribute('aria-label', 'Pumili ng style');
   group.append(...PICTURED.map(([id, name], i) => {
@@ -1593,7 +1593,7 @@ async function drawScenes(node, signal) {
   setClear(node.values.clear === '1');
   try { return await makeScenes(node, signal); } finally { setLens(null); setClear(false); }
 }
-const DRAWN_AS = 'mga tauhan 15 '; // another one when the drawings have changed, so that films of the old look are made anew
+const DRAWN_AS = 'mga tauhan 16 '; // another one when the drawings have changed, so that films of the old look are made anew
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;

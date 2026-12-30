@@ -8101,4 +8101,9 @@ Hindi sumagot ang AI ngayon. Subukan ulit pagkalipas ng ilang minuto.|The AI doe
 Bagong lagay lang ang title nito. Hintayin muna ang resulta.|This title is new. Wait for the result first.
 Hindi na alam ang title ng video na ito. Isulat ang kuwento sa Nodes.|The title of this video is unknown. Write the story in the Nodes.
 Hindi ibinigay ng YouTube ang listahan ng mga video mo. Subukan ulit mamaya.|YouTube did not give the list of your videos. Try again later.
-Buo ang wakas, at mag-iiwan ito ng isang kakaibang detalye tungkol sa bida.|The story really ends, and leaves one strange detail about the hero.`);
+Buo ang wakas, at mag-iiwan ito ng isang kakaibang detalye tungkol sa bida.|The story really ends, and leaves one strange detail about the hero.
+Roblox na istilo: bloke na laruan|Roblox style: toy blocks
+Roblox na istilo|Roblox style
+Malaking ikot sa tao|Wide orbit around the person
+Lipad pababa papunta sa tao|Swoop down to the person
+Pahilis na lapit|Gliding closer from the side`);

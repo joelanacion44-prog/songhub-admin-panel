@@ -17,7 +17,7 @@ export const LOOKS = {
 };
 export const LOOK_NAMES = Object.entries(LOOKS).map(([id, { name, about }]) => [id, `${name}: ${about}`]);
 // The styles of scenes whose world the engine can light. The others are flat drawings, photos and films.
-export const LIT = ['komiks', 'bloke', 'piksel', 'block', 'cine', 'craft', 'stick'];
+export const LIT = ['komiks', 'bloke', 'piksel', 'block', 'roblox', 'cine', 'craft', 'stick'];
 // Those with drawn people inside the 3D world.
 export const DRAWN = ['komiks', 'cine', 'craft', 'stick'];
 

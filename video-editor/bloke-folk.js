@@ -1,7 +1,8 @@
 // The people of the 3D block world: a square head with a drawn face, a body, arms and legs that turn at the joints.
 import { feelAt, springAt, TURN } from './acting.js';
 import { HAIRS } from './komiks-cast.js';
-import { Kit, T, board, isFilm, isPixel } from './bloke-kit.js';
+import { Kit, T, board, isFilm, isPixel, isToy } from './bloke-kit.js';
+import { toyBody } from './toy-folk.js';
 import { filmBody } from './film-folk.js';
 import { busy } from './doings-3d.js';
 
@@ -81,7 +82,7 @@ export function comeAlive(root, joints, { feel, seed, neck, deed = '' }) {
 const earlier = (feel, face, make) => { if (!Object.hasOwn(TURN, feel)) return null; const f = make(feelAt(feel, 0)); f.material.map.repeat.copy(face.material.map.repeat); f.position.copy(face.position); f.receiveShadow = false; f.visible = false; face.parent.add(f); return f; };
 const palm = (arm, y) => { const g = new T.Group(); g.position.set(0, y, 0.06); arm.add(g); return g; }; // where a thing is held
 export function somebody(look, feel, seed = 0, deed = '') {
-  if (isPixel()) return pixelBody(look, feel, seed, deed); if (isFilm()) return filmBody(look, feel, seed, deed);
+  if (isPixel()) return pixelBody(look, feel, seed, deed); if (isToy()) return toyBody(look, feel, seed, deed); if (isFilm()) return filmBody(look, feel, seed, deed);
   const { who, top, legs, skin, hair, old, wear, cut } = look;
   const female = ['woman', 'girl', 'teacher', 'grandmother'].includes(who);
   const long = female && !old;

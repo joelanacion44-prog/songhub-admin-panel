@@ -72,11 +72,30 @@ function hairOn(k, cut, hair, girl, loose = k) {
   if (cut === 'bun') { put(k, new T.SphereGeometry(0.27, 18, 14), 0, 1.2, -0.2, hair); put(k, new T.TorusGeometry(0.2, 0.045, 8, 20), 0, 1.03, -0.16, light, { turn: [PI / 2 - 0.2, 0, 0] }); }
 }
 
+// The hair with what is worn on the head and in the face; for heads about as large as these.
+export function wearOn(k, { who, look, has, cut, hair, girl, shade }, loose) {
+    const straw = has('straw_hat') || (who === 'farmer' && !look.wear);
+    if (straw || who === 'cook' || who === 'worker' || has('cap') || has('hood')) { if (cut === 'bald') hairOn(k, cut, hair, girl, loose); else { for (const s of [-1, 1]) blob(k, s * 0.5, 0.56, -0.1, 0.13, 0.42, 0.5, hair, { sharp: 0.7 }); blob(k, 0, 0.5, -0.42, 1, 0.6, 0.24, hair, { sharp: 0.65 }); if (girl) hairOn(k, cut === 'bun' ? 'long' : cut, hair, girl); } } else hairOn(k, cut, hair, girl, loose);
+    if (straw) { put(k, new T.CylinderGeometry(0.98, 1.06, 0.06, 40), 0, 0.86, 0, '#e8c46a', { turn: [-0.08, 0, 0] }); put(k, new T.SphereGeometry(0.6, 28, 14, 0, PI * 2, 0, PI / 2), 0, 0.86, 0, '#f0d080', { scale: [1, 0.86, 1] }); put(k, new T.CylinderGeometry(0.605, 0.61, 0.12, 32), 0, 0.94, 0, '#a5432f'); }
+    if (who === 'cook') { put(k, new T.CylinderGeometry(0.54, 0.54, 0.26, 28), 0, 0.98, -0.02, '#ffffff'); for (let i = 0; i < 7; i++) put(k, new T.SphereGeometry(0.29, 14, 10), cos(i * 0.9) * 0.34, 1.26, sin(i * 0.9) * 0.34, '#ffffff'); put(k, new T.SphereGeometry(0.4, 16, 12), 0, 1.34, 0, '#ffffff'); }
+    if (who === 'worker') { put(k, new T.SphereGeometry(0.62, 28, 14, 0, PI * 2, 0, PI / 2), 0, 0.74, 0, '#f7c21e'); put(k, new T.CylinderGeometry(0.68, 0.7, 0.05, 32), 0, 0.74, 0.08, '#f7c21e'); blob(k, 0, 1.18, 0, 0.18, 0.36, 1.02, '#ffde6b', { sharp: 0.7 }); }
+    if (has('cap') && who !== 'worker') { put(k, new T.SphereGeometry(0.6, 28, 14, 0, PI * 2, 0, PI / 2), 0, 0.7, -0.02, '#d1342f', { scale: [1, 0.84, 1] }); blob(k, 0, 0.73, 0.6, 0.8, 0.07, 0.56, '#b52a26', { sharp: 0.75, turn: [0.12, 0, 0] }); put(k, new T.SphereGeometry(0.05, 10, 8), 0, 1.2, -0.02, '#ffffff'); }
+    if (has('hood')) { put(k, shell(1.36, 1.36, 1.3, 0.62, 0.42), 0, 0.5, -0.06, shade); }
+    if (has('headscarf')) { put(k, shell(1.23, 1.2, 1.18, 0.47, 0.42), 0, 0.53, -0.03, '#c23b5e'); blob(k, 0, 0.2, -0.56, 0.3, 0.2, 0.18, '#c23b5e'); }
+    if (has('crown')) for (let i = 0; i < 9; i++) { const a = (i / 9) * PI * 2; put(k, new T.ConeGeometry(0.1, 0.3, 8), cos(a) * 0.42, 1.2, sin(a) * 0.42, '#f4c542'); if (!i) put(k, new T.CylinderGeometry(0.45, 0.45, 0.14, 28), 0, 1.06, 0, '#f4c542'); }
+    if (has('headphones')) { put(k, new T.TorusGeometry(0.62, 0.05, 10, 32, PI), 0, 0.52, -0.04, '#2a2f45'); for (const s of [-1, 1]) blob(k, s * 0.63, 0.46, -0.04, 0.2, 0.36, 0.34, '#18b39a', { sharp: 0.8 }); }
+    if (has('bow')) { const [x, y, z] = [0.36, 1.04, 0.3]; for (const s of [-1, 1]) put(k, new T.ConeGeometry(0.17, 0.3, 12), x + s * 0.15, y, z, '#ee4a78', { turn: [0, 0, s * PI / 2], scale: [1, 1, 0.55] }); put(k, new T.SphereGeometry(0.075, 12, 10), x, y, z + 0.03, '#ff86a8'); }
+    if (has('earrings')) for (const s of [-1, 1]) put(k, new T.SphereGeometry(0.052, 12, 10), s * 0.56, 0.25, 0.02, '#ffd257');
+    if (has('beard')) { blob(k, 0, 0.09, 0.12, 0.92, 0.36, 0.84, hair, { sharp: 0.74 }); for (const s of [-1, 1]) blob(k, s * 0.47, 0.32, 0.1, 0.12, 0.46, 0.3, hair, { sharp: 0.7 }); }
+    if (has('moustache') || has('beard')) for (const s of [-1, 1]) blob(k, s * 0.11, 0.285, 0.51, 0.27, 0.1, 0.1, hair, { turn: [0, s * 0.25, s * -0.24], sharp: 0.85 });
+    if (has('glasses')) { for (const s of [-1, 1]) { put(k, new T.TorusGeometry(0.19, 0.02, 8, 30), s * 0.22, 0.52, 0.56, '#2a2438', { turn: [0, s * 0.12, 0] }); put(k, new T.CapsuleGeometry(0.016, 0.44, 4, 6), s * 0.49, 0.54, 0.29, '#2a2438', { turn: [PI / 2, 0, s * 0.16] }); } put(k, new T.CapsuleGeometry(0.018, 0.06, 4, 6), 0, 0.54, 0.58, '#2a2438', { turn: [0, 0, PI / 2] }); }
+}
+
 /* ---------- somebody ---------- */
 
-const CUTS = { woman: 'long', girl: 'pigtails', teacher: 'bun', grandmother: 'bun', grandfather: 'bald', boy: 'spiky', student: 'side', doctor: 'side' };
-const CLOTHES = { woman: 'shirt', girl: 'dress', grandmother: 'duster', grandfather: 'checkered', farmer: 'checkered', student: 'uniform', doctor: 'coat', worker: 'jacket', boy: 'striped', teacher: 'polo', cook: 'polo' };
-const SKIRTS = new Set(['dress', 'duster']);
+export const CUTS = { woman: 'long', girl: 'pigtails', teacher: 'bun', grandmother: 'bun', grandfather: 'bald', boy: 'spiky', student: 'side', doctor: 'side' };
+export const CLOTHES = { woman: 'shirt', girl: 'dress', grandmother: 'duster', grandfather: 'checkered', farmer: 'checkered', student: 'uniform', doctor: 'coat', worker: 'jacket', boy: 'striped', teacher: 'polo', cook: 'polo' };
+export const SKIRTS = new Set(['dress', 'duster']);
 export function filmBody(look, feel, seed = 0, deed = '') {
   const { who, legs, skin, hair, old } = look; const girl = ['woman', 'girl', 'teacher', 'grandmother'].includes(who); const child = ['boy', 'girl'].includes(who);
   const wear = look.wear || { grandfather: ['glasses', 'moustache'], grandmother: ['glasses'], teacher: ['glasses'] }[who] || []; const has = (x) => wear.includes(x);
@@ -120,21 +139,7 @@ export function filmBody(look, feel, seed = 0, deed = '') {
     blob(k, 0, 0.5, 0, 1.06, 1.0, 0.98, skin, { sharp: 0.76, taper: -0.05, fine: 2 });
     for (const s of [-1, 1]) { blob(k, s * 0.53, 0.44, -0.04, 0.13, 0.24, 0.19, skin, { sharp: 0.9 }); blob(k, s * 0.565, 0.44, -0.02, 0.06, 0.13, 0.1, tone, { sharp: 0.9 }); }
     blob(k, 0, 0.38, 0.5, 0.15, 0.13, 0.14, mixed(skin, '#e0705a', 0.16), { sharp: 0.95 });
-    const straw = has('straw_hat') || (who === 'farmer' && !look.wear);
-    if (straw || who === 'cook' || who === 'worker' || has('cap') || has('hood')) { if (cut === 'bald') hairOn(k, cut, hair, girl, loose); else { for (const s of [-1, 1]) blob(k, s * 0.5, 0.56, -0.1, 0.13, 0.42, 0.5, hair, { sharp: 0.7 }); blob(k, 0, 0.5, -0.42, 1, 0.6, 0.24, hair, { sharp: 0.65 }); if (girl) hairOn(k, cut === 'bun' ? 'long' : cut, hair, girl); } } else hairOn(k, cut, hair, girl, loose);
-    if (straw) { put(k, new T.CylinderGeometry(0.98, 1.06, 0.06, 40), 0, 0.86, 0, '#e8c46a', { turn: [-0.08, 0, 0] }); put(k, new T.SphereGeometry(0.6, 28, 14, 0, PI * 2, 0, PI / 2), 0, 0.86, 0, '#f0d080', { scale: [1, 0.86, 1] }); put(k, new T.CylinderGeometry(0.605, 0.61, 0.12, 32), 0, 0.94, 0, '#a5432f'); }
-    if (who === 'cook') { put(k, new T.CylinderGeometry(0.54, 0.54, 0.26, 28), 0, 0.98, -0.02, '#ffffff'); for (let i = 0; i < 7; i++) put(k, new T.SphereGeometry(0.29, 14, 10), cos(i * 0.9) * 0.34, 1.26, sin(i * 0.9) * 0.34, '#ffffff'); put(k, new T.SphereGeometry(0.4, 16, 12), 0, 1.34, 0, '#ffffff'); }
-    if (who === 'worker') { put(k, new T.SphereGeometry(0.62, 28, 14, 0, PI * 2, 0, PI / 2), 0, 0.74, 0, '#f7c21e'); put(k, new T.CylinderGeometry(0.68, 0.7, 0.05, 32), 0, 0.74, 0.08, '#f7c21e'); blob(k, 0, 1.18, 0, 0.18, 0.36, 1.02, '#ffde6b', { sharp: 0.7 }); }
-    if (has('cap') && who !== 'worker') { put(k, new T.SphereGeometry(0.6, 28, 14, 0, PI * 2, 0, PI / 2), 0, 0.7, -0.02, '#d1342f', { scale: [1, 0.84, 1] }); blob(k, 0, 0.73, 0.6, 0.8, 0.07, 0.56, '#b52a26', { sharp: 0.75, turn: [0.12, 0, 0] }); put(k, new T.SphereGeometry(0.05, 10, 8), 0, 1.2, -0.02, '#ffffff'); }
-    if (has('hood')) { put(k, shell(1.36, 1.36, 1.3, 0.62, 0.42), 0, 0.5, -0.06, shade); }
-    if (has('headscarf')) { put(k, shell(1.23, 1.2, 1.18, 0.47, 0.42), 0, 0.53, -0.03, '#c23b5e'); blob(k, 0, 0.2, -0.56, 0.3, 0.2, 0.18, '#c23b5e'); }
-    if (has('crown')) for (let i = 0; i < 9; i++) { const a = (i / 9) * PI * 2; put(k, new T.ConeGeometry(0.1, 0.3, 8), cos(a) * 0.42, 1.2, sin(a) * 0.42, '#f4c542'); if (!i) put(k, new T.CylinderGeometry(0.45, 0.45, 0.14, 28), 0, 1.06, 0, '#f4c542'); }
-    if (has('headphones')) { put(k, new T.TorusGeometry(0.62, 0.05, 10, 32, PI), 0, 0.52, -0.04, '#2a2f45'); for (const s of [-1, 1]) blob(k, s * 0.63, 0.46, -0.04, 0.2, 0.36, 0.34, '#18b39a', { sharp: 0.8 }); }
-    if (has('bow')) { const [x, y, z] = [0.36, 1.04, 0.3]; for (const s of [-1, 1]) put(k, new T.ConeGeometry(0.17, 0.3, 12), x + s * 0.15, y, z, '#ee4a78', { turn: [0, 0, s * PI / 2], scale: [1, 1, 0.55] }); put(k, new T.SphereGeometry(0.075, 12, 10), x, y, z + 0.03, '#ff86a8'); }
-    if (has('earrings')) for (const s of [-1, 1]) put(k, new T.SphereGeometry(0.052, 12, 10), s * 0.56, 0.25, 0.02, '#ffd257');
-    if (has('beard')) { blob(k, 0, 0.09, 0.12, 0.92, 0.36, 0.84, hair, { sharp: 0.74 }); for (const s of [-1, 1]) blob(k, s * 0.47, 0.32, 0.1, 0.12, 0.46, 0.3, hair, { sharp: 0.7 }); }
-    if (has('moustache') || has('beard')) for (const s of [-1, 1]) blob(k, s * 0.11, 0.285, 0.51, 0.27, 0.1, 0.1, hair, { turn: [0, s * 0.25, s * -0.24], sharp: 0.85 });
-    if (has('glasses')) { for (const s of [-1, 1]) { put(k, new T.TorusGeometry(0.19, 0.02, 8, 30), s * 0.22, 0.52, 0.56, '#2a2438', { turn: [0, s * 0.12, 0] }); put(k, new T.CapsuleGeometry(0.016, 0.44, 4, 6), s * 0.49, 0.54, 0.29, '#2a2438', { turn: [PI / 2, 0, s * 0.16] }); } put(k, new T.CapsuleGeometry(0.018, 0.06, 4, 6), 0, 0.54, 0.58, '#2a2438', { turn: [0, 0, PI / 2] }); }
+    wearOn(k, { who, look, has, cut, hair, girl, shade }, loose);
     if (old) for (const s of [-1, 1]) blob(k, s * 0.22, 0.37, 0.475, 0.2, 0.025, 0.03, tone, { turn: [0, s * 0.3, s * 0.15] });
   });
   for (const m of head.children[0].children) m.receiveShadow = !hatted; // a hat would leave the face in the dark

@@ -44,7 +44,7 @@ A scene in which somebody only stands and talks is the weakest one. Let the line
 - Put it where it belongs: `cook` in the kitchen, `sleep` in the bedroom, `dig` on the farm, `knock` in a hallway.
 - `feeling` changes the meaning: `sit` with `sad`, `walk` with `shock`, `eat` with `doubt`.
 - Two scenes in a row have different actions. A chain tells a story without words: `sleep`, `sit_down`, `walk`, `knock`, `run`.
-- They work in `komiks`, `block`, `bloke` and `piksel`. The other styles show the nearest simple movement.
+- They work in `komiks`, `block`, `roblox`, `bloke` and `piksel`. The other styles show the nearest simple movement.
 
 ## Places
 

@@ -67,7 +67,7 @@ const richScenes = {
   }, ['say']),
 };
 const APPS = ['youtube', 'facebook', 'instagram'];
-const DRAWN = ['block', 'craft', 'piksel', 'bloke', 'komiks', 'cine', 'stick']; // what the cloud draws for nothing
+const DRAWN = ['block', 'roblox', 'craft', 'piksel', 'bloke', 'komiks', 'cine', 'stick']; // what the cloud draws for nothing
 const privacy = choice(['public', 'unlisted', 'private'], 'Who can see it on YouTube. Default public. Facebook and Instagram are always public.');
 // The art direction: what Claude chooses for the look of the whole video. Every part may be left out.
 const design = {
@@ -110,7 +110,7 @@ const TOOLS = [
       title: string('Topic of the video in a few words', 200),
       scenes: richScenes,
       shape: choice(options('toon', 'shape'), 'Default 9:16 (Shorts, Reels).'),
-      style: choice(DRAWN, 'How it is drawn. komiks: ink cartoon in several shots (default); bloke: 3D story film with blocky people; piksel: 3D world of small cubes; block: smooth 3D film with soft light and a lens; cine: drawn people with coloured lines in a softly lit film world; craft: everything cut from paper with white edges; stick: stick people in a white pencil world where only one colour is strong. All of them do the same doings, in the same places, with the same shots.'),
+      style: choice(DRAWN, 'How it is drawn. komiks: ink cartoon in several shots (default); roblox: toy world like the game Roblox, plastic people with block bodies and round heads on studded ground, good for funny, school, dare and game stories; bloke: 3D story film with blocky people; piksel: 3D world of small cubes; block: smooth 3D film with soft light and a lens; cine: drawn people with coloured lines in a softly lit film world; craft: everything cut from paper with white edges; stick: stick people in a white pencil world where only one colour is strong. All of them do the same doings, in the same places, with the same shots.'),
       character: choice(options('toon', 'who'), 'The person in every scene: lalaki is a man, babae a woman, bata a child. Leave out to choose from the words.'),
       voice: choice(['none', 'tagalog_woman', 'tagalog_man', 'characters', 'english_woman', 'english_man'], 'none: only captions (default). tagalog_*: a firm narrator. characters: a narrator and a voice for each character. english_*: only when every line is English and at most 200 characters.'),
       characters: { type: 'array', maxItems: 4, description: 'How the drawn people look, the same in every scene. Give every person of the story a name and their own hair, clothes and colour.', items: object({
@@ -148,7 +148,7 @@ const TOOLS = [
     inputSchema: object({
       title: string('Topic of the video, shown to the user', 200),
       shape: choice(options('toon', 'shape'), 'Default 9:16 (TikTok, Reels).'),
-      style: choice(options('toon', 'style'), 'How it is drawn. piksel: real 3D world of small cubes with fields and herds of animals; bloke: real 3D story film with blocky people, several shots a line; komiks: ink cartoon in several shots; block: 3D world of cubes with sunlight; cine: drawn people in a softly lit film world; craft: cut paper; stick: stick people in a white pencil world. Leave out for flat 2D.'),
+      style: choice(options('toon', 'style'), 'How it is drawn. piksel: real 3D world of small cubes with fields and herds of animals; roblox: toy world like the game Roblox, block bodies and round heads on studded ground; bloke: real 3D story film with blocky people, several shots a line; komiks: ink cartoon in several shots; block: 3D world of cubes with sunlight; cine: drawn people in a softly lit film world; craft: cut paper; stick: stick people in a white pencil world. Leave out for flat 2D.'),
       character: choice(options('toon', 'who'), 'The person in every scene: lalaki is a man, babae a woman, bata a child. Leave out to choose from the words.'),
       voice: choice(['none', 'own', 'english_woman', 'english_man'], 'none: only captions (default). own: the user reads each line aloud and records it. The two AI voices speak only English, so use them only when every line is English and at most 200 characters.'),
       look, music, post_language: post,

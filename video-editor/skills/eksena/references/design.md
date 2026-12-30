@@ -23,7 +23,7 @@ When the user names a look ("gusto ko madilim", "parang sine", "makulay"), that 
 
 ## The style engine
 
-`engine` lights the world itself: sky, sun, haze, shadows and the light on the edge of a person. Nothing is laid over the picture, so scenes stay clean and sharp. It works for `komiks`, `bloke`, `piksel` and `block` (a smooth 3D film with a lens).
+`engine` lights the world itself: sky, sun, haze, shadows and the light on the edge of a person. Nothing is laid over the picture, so scenes stay clean and sharp. It works for `komiks`, `bloke`, `piksel`, `block` (a smooth 3D film with a lens) and `roblox` (a toy world in the manner of the game: plastic people with block bodies and round heads on studded ground; good for funny, school, dare and chase stories. Bright daylight and places such as school, street, basketball, village suit it).
 
 - **Leave it out** in most videos. It then follows the story, the hour and the weather scene by scene, so the light changes with the plot.
 - **Name one** (`araw`, `umaga`, `sine`, `ginto`, `dapithapon`, `gabi`, `dilim`, `multo`, `pula`, `neon`, `ulan`) only when the whole video plays in one light.
@@ -31,7 +31,7 @@ When the user names a look ("gusto ko madilim", "parang sine", "makulay"), that 
 
 ## How it is cut
 
-In `komiks`, `block` and `bloke` the people stand inside a real 3D place, and the site films them like a short film: about every one and a half seconds a clean cut to another view (the whole place, from behind, from the side, from below, the thing, the face). You do not choose these shots, but you decide whether there is something to film:
+In `komiks`, `block`, `roblox` and `bloke` the people stand inside a real 3D place, and the site films them like a short film: about every one and a half seconds a clean cut to another view (the whole place, from behind, from the side, from below, the thing, the face). You do not choose these shots, but you decide whether there is something to film:
 
 - **One thing that matters in each scene**, in `show`. It stands there as large as it is and gets a shot of its own: 🪞 a mirror as tall as a person that shows them (and stays empty when the line says "walang repleksiyon"), 🪟 window, 🚪 door, 🕯️ candle with its light, 📻 radio, 🖼️ portrait, 🛏️ bed, 🪑 chair, 🛋️ sofa, 🕰️ tall clock, ⏰ alarm clock, 📦 box, 🎁 gift, ⚰️ coffin, 🪦 grave, 💡 bulb, 📖 book, 🔑 key, ☎️ telephone, 🧸 bear, 🗄️ cabinet, 📱 phone, 📺 TV, 🧊 fridge, vehicles and houses. Prefer these to other emoji, which are only flat pictures.
 - **Lines of 6 to 14 words.** They give two to four shots. A long line keeps one place on the screen too long.

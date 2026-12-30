@@ -65,9 +65,9 @@
 /* ---------- the calendar of ideas ---------- */
 .idea-days { display:grid; gap:8px; } .idea-day { display:grid; gap:5px; padding:8px; border:1px solid #24406f; border-radius:10px; background:#081430; } .idea-day.now { border-color:#ffce5c; } .idea-day.done { opacity:.6; } .idea-day > div { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:6px; align-items:center; } .idea-day b { font-size:12.5px; line-height:1.25; } .idea-day input[type=date] { width:34px; min-height:30px; padding:4px; font-size:12px; color:transparent; } .idea-day input[type=date]::-webkit-calendar-picker-indicator { margin:0; opacity:.9; } .idea-day button { min-height:30px; padding:0 9px; } .idea-day textarea { min-height:62px; } .idea-days small { color:var(--muted); }
 @media (max-width:859px) { .nodes .nodebar { contain:paint; } } /* what is scrolled out of the bar must not make the page wider */
-.node .styles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.node .styles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
 .node .styles button { display:grid; justify-items:stretch; align-content:start; gap:5px; width:100%; min-width:0; min-height:0; margin:0; padding:3px 3px 7px; border:2px solid transparent; border-radius:12px; background:#0e0a1c; color:inherit; font-size:10.5px; font-weight:600; letter-spacing:-.02em; line-height:1.2; text-align:center; }
-.node .styles i { display:block; width:100%; aspect-ratio:3/4; border-radius:8px; background:url(styles.webp) 0 0 / 800% 100% no-repeat; }
+.node .styles i { display:block; width:100%; aspect-ratio:1;  border-radius:8px; background:url(styles.webp?v=2) 0 14% / 900% auto no-repeat; }
 .node .styles span { white-space:nowrap; }
 .node .styles button[aria-pressed=true] { border-color:#ff7a3c; color:#fff; }
 .node .when-out { margin:0; padding:10px 12px; border-radius:12px; background:#ff7a3c1f; border:1px solid #ff7a3c66; color:#ffd9c4; font-weight:700; }

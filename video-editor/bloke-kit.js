@@ -9,7 +9,8 @@ export const loadThree = () => (loading ??= import('./vendor/three.js').then((m)
 // clean: surfaces without scratches and stains, for the style engine.
 let look = 'ink'; let clean = false;
 export const setLook = (name, tidy = false) => { look = name; clean = tidy; };
-export const isFilm = () => look === 'film' || look === 'cine';
+export const isFilm = () => look === 'film' || look === 'cine' || look === 'toy';
+export const isToy = () => look === 'toy'; // shining plastic, and a floor of building plates
 export const isPixel = () => look === 'pixel';
 // Places and their things may look natural (nature.js) while the people stay drawn: allowed says whether this world does, inNature is wrapped around what builds a place.
 let allowed = false; let within = false; export const allowNature = (on) => { allowed = on && ['ink', 'film', 'cine'].includes(look); }; export const natural = () => allowed && within; export const nature = () => allowed;
@@ -35,6 +36,8 @@ const PAINT = {
   stripes: (c) => { for (let r = 0; r < 4; r++) { c.fillStyle = r % 2 ? '#8f8f8f' : '#ffffff'; c.fillRect(0, r * 64, TILE, 64); } },
   checks: (c) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, TILE, TILE); c.fillStyle = 'rgba(20,16,40,.32)'; for (const i of [0, 1]) { c.fillRect(i * 128, 0, 62, TILE); c.fillRect(0, i * 128, TILE, 62); } },
   flowers: (c) => { c.fillStyle = '#a6a6a6'; c.fillRect(0, 0, TILE, TILE); c.fillStyle = '#ffffff'; for (const [x, y] of [[64, 64], [192, 192]]) { for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(x + Math.cos(i * 1.257) * 17, y + Math.sin(i * 1.257) * 17, 13, 0, 7); c.fill(); } } for (const [x, y] of [[192, 64], [64, 192]]) { c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); } },
+  // a building plate: four by four round studs with light on one side
+  studs: (c) => { c.fillStyle = '#e9e9e9'; c.fillRect(0, 0, TILE, TILE); for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { const [x, y] = [k * 64 + 32, r * 64 + 32]; c.fillStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.arc(x + 3, y + 4, 21, 0, 7); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x, y, 20, 0, 7); c.fill(); c.fillStyle = '#ededed'; c.beginPath(); c.arc(x + 1, y + 1, 16, 0, 7); c.fill(); } c.strokeStyle = 'rgba(0,0,0,.1)'; c.lineWidth = 2; c.strokeRect(0, 0, TILE, TILE); },
   sand: (c) => PAINT.plaster(c), asphalt: (c) => PAINT.plaster(c),
   tile: (c) => { for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { const v = (r + k) % 2 ? 255 : 218; c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(k * 64 + 2, r * 64 + 2, 60, 60); } strokes(c, 20, 14, 0.12); },
 };
@@ -104,7 +107,7 @@ export function matOf(name, pixel = false) {
   }
   if (natural()) return groundOf(name);
   const key = `${look} ${clean} ${name}`;
-  if (!mats.has(key)) mats.set(key, isFilm() ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, map: name ? surface(name) : null }) : look === 'craft' ? new T.MeshLambertMaterial({ vertexColors: true, map: surface(name || '') }) : look === 'sketch' ? pale(new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), map: name ? surface(name) : null })) : new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), map: name ? surface(name) : null }));
+  if (!mats.has(key)) mats.set(key, isFilm() ? new T.MeshStandardMaterial({ vertexColors: true, roughness: isToy() ? (name ? 0.92 : 0.42) : 0.72, metalness: 0, map: name ? surface(name) : null }) : look === 'craft' ? new T.MeshLambertMaterial({ vertexColors: true, map: surface(name || '') }) : look === 'sketch' ? pale(new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), map: name ? surface(name) : null })) : new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), map: name ? surface(name) : null }));
   return mats.get(key);
 }
 // The line around everything: the same shape a little larger, seen from inside. As wide close by as far away, within limits.
@@ -173,7 +176,7 @@ export class Kit {
     geo.applyMatrix4(m);
     const n = geo.attributes.position.count;
     if (hull) { geo.setAttribute('hull', new T.BufferAttribute(hull, 3)); geo.attributes.hull.applyMatrix4(new T.Matrix4().extractRotation(m)); }
-    const c = this.nature ? tamed(color) : new T.Color(color);
+    const c = this.nature ? tamed(color) : new T.Color(color); if (look === 'toy') { const o = {}; c.getHSL(o); if (o.s > 0.12) c.setHSL(o.h, Math.min(1, o.s * 1.12), o.l); }
     const list = this.parts.get(skin) || [];
     list.push({ position: geo.attributes.position.array, normal: geo.attributes.normal.array, uv: geo.attributes.uv.array, hull: geo.attributes.hull?.array, color: c, n });
     this.parts.set(skin, list);
@@ -185,6 +188,7 @@ export class Kit {
     if (this.nature && !skin && ink === false && h < 0.5 && w * d > 24 && !turn && whatIs(color).blue) { this.more.push(water({ x, y: y + h, z, w, d })); return this; }
     if (this.nature && !round && !skin && Math.max(w, h, d) < 6 && Math.min(w, h, d) > 0.12) round = Math.min(0.05, Math.min(w, h, d) * 0.2);
     if (this.pixel) { round = 0; grain = 0.5; if (w >= 12 && d >= 12) { skin = `wide-${skin === 'tile' ? 'stone' : skin || 'plaster'}`; if (!COARSE[skin]) skin = 'wide-plaster'; if (skin === 'wide-grass' || skin === 'wide-soil') color = '#ffffff'; grain = 0.125; } }
+    if (look === 'toy' && h < 0.5 && w * d > 24 && !turn && !whatIs(color).blue && skin !== 'asphalt') { skin = 'studs'; grain = 0.5; }
     if (isFilm() && !round && !skin && Math.max(w, h, d) < 6 && Math.min(w, h, d) > 0.09) round = Math.min(0.07, Math.min(w, h, d) * 0.24); // edges that catch the light
     const g = round ? bevelled(w, h, d, round) : new T.BoxGeometry(w, h, d);
     if (skin || this.pixel) { // the drawing keeps its size on every side
