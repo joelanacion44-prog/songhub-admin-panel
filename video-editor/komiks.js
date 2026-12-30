@@ -203,7 +203,7 @@ function person(ctx, p, { x, y, s = 1, flip = false, act = 'talk', feel = 'plain
   if (p.look) { cast().person(ctx, p, { x, y, s, flip, act, feel, talks, seed, hold }, t); return; }
   const child = ['boy', 'girl', 'student'].includes(p.who);
   const k = s * (child ? 0.74 : 1);
-  const does = flat(act, t, seed, talks); if (does) talks &&= !['cry', 'sleep', 'pray'].includes(act) && (p.mouth !== undefined || Math.floor(t / 1.6) % 2 === 0); const { things } = cast();
+  const does = p.does || flat(act, t, seed, talks); if (does) talks &&= !['cry', 'sleep', 'pray'].includes(act) && (p.mouth !== undefined || Math.floor(t / 1.6) % 2 === 0); const { things } = cast();
   const hop = does ? does.hop : act === 'cheer' ? abs(sin(t * 7)) * 26 : 0;
   ctx.save();
   ctx.translate(x, y);

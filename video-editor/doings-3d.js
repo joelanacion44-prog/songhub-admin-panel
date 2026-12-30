@@ -1,5 +1,6 @@
 // The joints of the 3D people for what doings.js says, and the things that belong to it: a chair, a bed, a table with food, a broom.
 import { deep } from './doings.js';
+import { flowing } from './gestures.js';
 import { Kit, T } from './bloke-kit.js';
 
 const { sin, cos, PI } = Math;
@@ -32,9 +33,9 @@ export function busy(root, joints, act, { film = false } = {}) {
   const own = []; const bring = (what) => { for (const [where, build, at = [0, 0, 0], turn = [0, 0, 0], name = ''] of THINGS[what] || []) { const g = new T.Group(); g.add(build()); g.position.set(...at); g.rotation.set(...turn); g.userData = { act: what, name, off: at, lean: turn[0], spin: turn[1] }; (where === 'floor' ? root : where === 'body' ? upper : handR || armR).add(g); own.push(g); } }; if (act) bring(act);
   const arm = (a, e, h, side, [x, z, bend, twist = 0]) => { a.rotation.set(x, 0, side * z); if (e) e.rotation.set(-bend, -side * twist, 0, 'YXZ'); if (h) h.rotation.x = 0; };
   const calm = { y: 0, x: 0, tilt: 0, lean: 0, turn: 0 };
-  root.userData.eye = [0, 0, 0]; // how far the face is from where it is on somebody who stands
+  const flow = flowing(); const bends = Boolean(elbowL); root.userData.eye = [0, 0, 0]; // how far the face is from where it is on somebody who stands
   return (what, t, seed, talks) => {
-    const p = deep(what, t, seed, talks); for (const g of own) g.visible = Boolean(p) && g.userData.act === what;
+    const p = flow(!bends && ['surprised', 'think', 'sad', 'point'].includes(what) ? null : deep(what, t, seed, talks), `${what}${talks}`, t); for (const g of own) g.visible = Boolean(p) && g.userData.act === what;
     const { y, x, tilt, lean, turn } = p || calm; rig.position.set(x, y, 0); rig.rotation.z = tilt; hips.rotation.set(lean, turn, 0);
     const [up, fore] = [1 + 1.45 * cos(lean), 1.45 * sin(lean)]; root.userData.eye = [x - up * sin(tilt), y + up * cos(tilt) - 2.45, fore]; root.userData.asleep_ = Boolean(p?.shut);
     if (!p) return null;

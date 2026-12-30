@@ -11,6 +11,7 @@ import { buildPlace, CROWDED, isIndoors, makeProp, propFor } from './bloke-world
 import { DRAWN, lookFor } from './style-engine.js';
 import { through } from './bloke-lens.js';
 import { directed, standFor } from './shots.js';
+import { along, pathFor } from './camera-path.js';
 import { secondSpeaks, speechOf } from './acting.js';
 import { paperFolk } from './paper-folk.js';
 import { sideTable } from './real-things.js';
@@ -233,6 +234,7 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   const thing = shot.kind === 'insert' && beside?.userData.real ? beside : null; const film = thing ? besideView(thing, side) : shot.view && shot.kind !== 'insert' ? standFor(shot.view, side, world.inside) : placed ? { from: placed.eye, to: placed.eye, see: placed.see, back: placed.back } : filming(shot.kind === 'insert' && !close ? { ...shot, kind: 'mid' } : shot, world, side);
   const act = world.deed;
 
+  hero.userData.slow = pace.slow; if (other) other.userData.slow = pace.slow;
   if (hero.userData.paper) { hero.userData.away = Boolean(film.back); hero.userData.flip = side < 0; hero.userData.size = ({ wide: 0.6, high: 0.75, full: 0.8 }[shot.view] || 1) * min(1.4, max(0.55, h / 1280)); for (const [i, p] of crowd.entries()) p.userData.flip = i % 2 === 1; if (other) other.userData.flip = true; }
   // Everybody moves; who is seen from the back looks into the world.
   const goes = film.thing || film.back && act !== 'walk' && act !== 'run' ? 0 : SPEED[act] || 0; const does = !film.back && !film.thing && (goes || Object.hasOwn(DOINGS, act)); const lies = does && ['sleep', 'fall'].includes(act);
@@ -268,15 +270,16 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   if (close && !beside.userData.real) { close.visible = Boolean(film.thing); const land = 1 + 0.22 * (1 - ease(run / 0.16)); close.scale.setScalar((2.15 / close.userData.size) * land); close.position.set(0, animal && animal.kind !== 'fish' ? 0 : 0.62 + sin(t * 2.2) * 0.04, film.pack ? 1.2 : 2.3); close.rotation.set(0, animal ? -PI / 2 + side * (animal.kind === 'fish' ? 0.9 : -0.32 + 0.3 * run) : side * (0.42 - 0.3 * run), animal ? 0 : side * -0.04); if (animal && animal.kind !== 'fish') close.position.z -= 0.9; }
   for (const [m, i, move] of bits) move(m, i, t);
 
-  // The camera: it glides, and shakes a little when something strong happens.
+  // The camera: camera-path.js says how it goes through the shot.
   const wide = w > h;
   const p = ease(run * 0.86 + 0.07);
-  const eye = mix(film.from, film.to, p);
+  const view_ = shot.view; const path = view_ && !lies && (thing || view_ !== 'insert') ? (shot.path ??= pathFor({ view: view_, n: plan.n + at + (plan.seed || 0) % 5, feel: view_ === 'them' ? 'plain' : feel, goes: Boolean(goes), last: at === shots.length - 1 && at > 0 })) : ''; const moved = path ? along(path, { eye: film.to, see: film.see }, { view: view_, run, since: t - shot.from, side, fov: wide ? 36 : 46 }) : null; if (moved) film.see = moved.see;
+  const eye = moved ? moved.eye : mix(film.from, film.to, p);
   const e = hero.userData.eye || [0, 0, 0]; const size = hero.scale.x; const near = { face: 1, mid: 0.72, wide: 0.3 }[shot.kind] ?? 0; const lead = does ? [(sin(hero.rotation.y) * e[2] + cos(hero.rotation.y) * e[0]) * size, 0, cos(hero.rotation.y) * e[2] * size] : [0, 0, 0]; const to = other && (them || shot.view === 'two') ? (them ? 1 : 0.5) : 0; const small_ = them ? ({ boy: 0.66, girl: 0.66, student: 0.36 }[plan.other.who] || 0) : 0; const with_ = goes ? { wide: 0.62, full: 0.9, high: 0.95 }[shot.view] ?? { face: 1, mid: 0.93, wide: 0.55 }[shot.kind] ?? 0.9 : 0;
   const down = thing ? 0 : them ? small_ - (other.userData.eye?.[1] || 0) * other.scale.x : (placed && plan.angle !== 'drone' || ['mid', 'face'].includes(shot.kind) ? world.tall : 0) - (does ? e[1] * size * (lies ? 0 : near) : 0); // to the height of a child, and of who sits
   const film_ = lies ? { face: [[side * 0.3 - 0.9, 1.9, 4.2], [-0.95, 1.7, 3.5], [-0.95, act === 'sleep' ? 0.95 : 0.42, 0]], mid: [[1.4 * side, 2.7, 7], [0.5 * side, 2.3, 5.9], [-0.35, 0.75, 0]] }[shot.kind] || [[2 * side, 4, 9.4], [1 * side, 3.1, 7.8], [0, 0.9, 0]] : null; if (film_) [film.from, film.to, film.see] = film_;
   const cam = (world.cam ??= new T.PerspectiveCamera(40, 1, 0.1, 200));
-  cam.fov = wide ? 36 : 46; cam.aspect = w / h; cam.updateProjectionMatrix();
+  cam.fov = moved ? moved.fov : wide ? 36 : 46; cam.aspect = w / h; cam.updateProjectionMatrix();
   const low = thing ? 0.12 : shot.view ? { face: 0.3, wide: 0.55, full: 0.35, high: 0.3 }[shot.view] ?? 0.28 : wide || placed && plan.angle !== 'mukha' ? 0 : shot.kind === 'face' ? 0.24 : shot.kind === 'wide' ? 0.3 : 0.32; // room for the words below the middle
   const eye_ = film_ ? mix(film_[0], film_[1], p) : eye; const [ax, az] = [lead[0] * near * (lies ? 0 : 1) + hero.position.x * with_ + (other ? other.position.x - hero.position.x : 0) * to, lead[2] * near * (lies ? 0 : 1) + hero.position.z * with_ + (other ? other.position.z - hero.position.z : 0) * to];
   const wall = { hallway: 2.75, train: 2.9 }[plan.spot || plan.at] || (world.inside ? 5.7 : 0); // the camera stays between the walls

@@ -36,7 +36,7 @@ function face(c, p, feel, t, talks, tint) {
   if (w.includes('bow')) { for (const s of [-1, 1]) shape(c, () => { c.moveTo(46, -86); c.lineTo(46 + s * 42, -112); c.lineTo(46 + s * 42, -62); c.closePath(); }, tint, 7); oval(c, 46, -86, 10, 10, tint, 6); }
 }
 export function drawStickman(c, p, { flip = false, act = 'talk', feel = 'plain', talks = false, seed = 0 }, t) {
-  const child = ['boy', 'girl', 'student'].includes(p.who); const k = child ? 0.77 : 1; const l = p.look || {}; const tint = TINT[l.colour] || TINT.red; const skirt = LONG.has(p.who); const does = flat(act, t, seed, talks); if (does && ['cry', 'sleep', 'pray'].includes(act)) talks = false;
+  const child = ['boy', 'girl', 'student'].includes(p.who); const k = child ? 0.77 : 1; const l = p.look || {}; const tint = TINT[l.colour] || TINT.red; const skirt = LONG.has(p.who); const does = p.does || flat(act, t, seed, talks); if (does && ['cry', 'sleep', 'pray'].includes(act)) talks = false;
   const sway = sin(t * 2.1 + seed) * 3; const hop = does ? does.hop : act === 'cheer' ? abs(sin(t * 7)) * 26 : 0; const low = does?.low || 0;
   c.save(); c.fillStyle = 'rgba(20,20,50,.28)'; c.beginPath(); c.ellipse(0, 4, max(36, 84 - hop * 0.5 + (does?.lie || 0) * 170) * k, 14 * k, 0, 0, 7); c.fill(); c.scale(flip ? -k : k, k); if (does) things.behind(c, act, does);
   c.save(); if (does?.lie) { c.translate(130 * does.lie, (act === 'sleep' ? -160 : -104) * does.lie); c.rotate(-Math.PI / 2 * does.lie); } c.translate(0, -hop);

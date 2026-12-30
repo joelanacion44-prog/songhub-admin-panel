@@ -1,4 +1,6 @@
 // What people do in a scene: sitting down, walking, eating, sleeping and so on, as numbers for the 3D people (deep) and for the drawn ones (flat). No page and no 3D here, so the server and the tests can read it.
+import { deepGesture, flatGesture } from './gestures.js';
+
 const { sin, cos, abs, min, max, PI, floor } = Math;
 export const DOINGS = {
   sit: 'Nakaupo', sit_down: 'Umuupo', stand_up: 'Tumatayo', run: 'Tumatakbo', jump: 'Tumatalon', dance: 'Sumasayaw', wave: 'Kumakaway', sleep: 'Natutulog', eat: 'Kumakain', drink: 'Umiinom', phone: 'Nagse-cellphone', call: 'May kausap sa telepono', read: 'Nagbabasa', write: 'Nagsusulat', type: 'Nagko-computer', cook: 'Nagluluto', sweep: 'Nagwawalis', wash: 'Naglalaba', dig: 'Nagbubungkal ng lupa', carry: 'May buhat', pray: 'Nagdarasal', hide: 'Nagtatago', knock: 'Kumakatok', laugh: 'Tumatawa', cry: 'Umiiyak', fall: 'Natutumba',
@@ -60,7 +62,7 @@ export function deep(act, t, seed = 0, talks = false) {
     case 'knock': { const p = t % 1.7; const hit = p < 1.05 ? max(0, sin((p / 0.35) * PI * 2)) * (p % 0.35 < 0.175 ? 1 : 0) : 0; return { ...REST, yaw: 1.05, lean: 0.06, armR: [-1.05 - hit * 0.22, 0.04, 1.15 - hit * 0.35, 0.1], armL: [0, 0.12, 0.3, 0], legL: [0.12, 0.02, 0.1], legR: [-0.1, 0.02, 0.05] }; }
     case 'laugh': { const b = abs(sin(t * 8)); return { ...REST, y: -b * 0.03, lean: -0.1 + b * 0.05, armL: [-0.5, 0.05, 1.5, 0.75], armR: [-0.35, 0.35 + b * 0.1, 1.2, 0.2], head: [-0.16 + b * 0.09, 0, 0.06] }; }
     case 'cry': { const s = sin(t * 11) * 0.02; return { ...REST, lean: 0.14 + s, armL: [-0.85, 0.26, 2.15, 0.3], armR: [-0.85 + s, 0.26, 2.15, 0.3], head: [0.2 + s, 0, 0] }; }
-    default: return null;
+    default: return deepGesture(act, t, seed, talks);
   }
 }
 
@@ -100,7 +102,7 @@ export function flat(act, t, seed = 0, talks = false) {
     case 'knock': { const p = t % 1.7; const hit = p < 1.05 && p % 0.35 < 0.13 ? 1 : 0; return { ...STAND, lean: 0.03, arms: arms([-88, -178], [-70, -130], [104, -214], [140 + hit * 16, -262]), knocks: hit }; }
     case 'laugh': { const b = abs(sin(t * 8)); return { ...STAND, low: b * 5, lean: -0.07, arms: arms([-88, -174], [4, -156], [102, -186], [34, -166]), nod: -0.1 + b * 0.05 }; }
     case 'cry': return { ...STAND, lean: 0.05, arms: arms([-104, -214], [-34, -304 + quick], [112, -214], [66, -304 - quick]), nod: 0.1 };
-    default: return null;
+    default: return flatGesture(act, t, seed, talks);
   }
 }
 // Whole seconds at which something is heard while it is done: [seconds between, name of the sound in ambience.js].
