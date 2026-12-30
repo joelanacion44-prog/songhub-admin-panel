@@ -44,6 +44,6 @@ export function standFor(view, s, inside) {
   return at([s * 0.7, 2.55, 3.75], [s * 0.45, 2.55, 3.35], [0, 2.38, 0]);
 }
 // A real place as on a postcard: the person small below, what the place is known for whole behind. at: [x, y] to look at, how far back.
-const CARDS = { mayon: [2.2, 5.6, 11.4], banaue: [0, 5, 11], chocolate: [0, 1.6, 11.4, 5], vigan: [0, 4, 10.6], luneta: [0.2, 6.2, 11.6], intramuros: [0, 4.6, 11], boracay: [1.4, 3.9, 11], palawan: [0.4, 5.2, 11], edsa: [2.6, 4.4, 11.2], paoay: [1.2, 5.3, 11.4] };
+const CARDS = { mayon: [2.2, 5.6, 11.4], banaue: [0, 3.4, 12.5, 9.5], chocolate: [0, 1.6, 11.4, 5], vigan: [0, 4, 10.6], luneta: [0.2, 6.2, 11.6], intramuros: [0, 4.6, 11], boracay: [1.4, 3.9, 11], palawan: [0.4, 5.2, 11], edsa: [2.6, 4.4, 11.2], paoay: [1.2, 5.3, 11.4] };
 export const isGrand = (place) => Object.hasOwn(CARDS, place);
 export function cardFor(place, s) { const [x, y, far, high = 1.75] = CARDS[place]; const eye = [s * 1.7 + x * 0.3, high, far]; return { from: eye, to: eye, see: [x * 0.8, y, -10], card: true }; }

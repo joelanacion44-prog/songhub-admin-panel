@@ -1,8 +1,9 @@
 // The building kit of the 3D block world: boxes, drums, cones and balls in ink and flat light, joined into a few big shapes so that an old computer can draw them.
 // THREE is fetched only when somebody uses this style.
+import { foliage, giveThree, groundOf, roughen, tufts, water, whatIs } from './nature.js';
 export let T = null;
 let loading = null;
-export const loadThree = () => (loading ??= import('./vendor/three.js').then((m) => { T = m; }).catch((error) => { loading = null; throw error; }));
+export const loadThree = () => (loading ??= import('./vendor/three.js').then((m) => { T = m; giveThree(m); }).catch((error) => { loading = null; throw error; }));
 
 // Three looks from one kit: 'ink' draws smooth blocks with lines, 'pixel' builds everything from small cubes with coarse dots, 'film' has round edges, soft light and no lines.
 // clean: surfaces without scratches and stains, for the style engine.
@@ -10,6 +11,11 @@ let look = 'ink'; let clean = false;
 export const setLook = (name, tidy = false) => { look = name; clean = tidy; };
 export const isFilm = () => look === 'film' || look === 'cine';
 export const isPixel = () => look === 'pixel';
+// Places and their things may look natural (nature.js) while the people stay drawn: allowed says whether this world does, inNature is wrapped around what builds a place.
+let allowed = false; let within = false; export const allowNature = (on) => { allowed = on && ['ink', 'film', 'cine'].includes(look); }; export const natural = () => allowed && within; export const nature = () => allowed;
+export const inNature = (build) => { const before = within; within = true; try { return build(); } finally { within = before; } };
+// Colours of paint become colours of earth, leaves and stone.
+const tamed = (colour) => { const c = new T.Color(colour); const o = {}; c.getHSL(o); const h = o.h * 360; if (h > 72 && h < 172 && o.s > 0.2) c.setHSL((h * 0.55 + 41) / 360, o.s * 0.78, o.l * 0.84); else if (h > 222 && h < 315) c.setHSL(o.s < 0.32 ? 0.09 : o.h, o.s * (o.s < 0.32 ? 0.3 : 0.5), o.l * 0.98); else c.setHSL(o.h, o.s * 0.9, o.l * 0.97); return c; };
 const INK = '#191531';
 export const chance = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
@@ -29,6 +35,7 @@ const PAINT = {
   stripes: (c) => { for (let r = 0; r < 4; r++) { c.fillStyle = r % 2 ? '#8f8f8f' : '#ffffff'; c.fillRect(0, r * 64, TILE, 64); } },
   checks: (c) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, TILE, TILE); c.fillStyle = 'rgba(20,16,40,.32)'; for (const i of [0, 1]) { c.fillRect(i * 128, 0, 62, TILE); c.fillRect(0, i * 128, TILE, 62); } },
   flowers: (c) => { c.fillStyle = '#a6a6a6'; c.fillRect(0, 0, TILE, TILE); c.fillStyle = '#ffffff'; for (const [x, y] of [[64, 64], [192, 192]]) { for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(x + Math.cos(i * 1.257) * 17, y + Math.sin(i * 1.257) * 17, 13, 0, 7); c.fill(); } } for (const [x, y] of [[192, 64], [64, 192]]) { c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); } },
+  sand: (c) => PAINT.plaster(c), asphalt: (c) => PAINT.plaster(c),
   tile: (c) => { for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { const v = (r + k) % 2 ? 255 : 218; c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(k * 64 + 2, r * 64 + 2, 60, 60); } strokes(c, 20, 14, 0.12); },
 };
 // The same surfaces in coarse dots: 32 of them for two units; the ground has 128 for eight.
@@ -95,6 +102,7 @@ export function matOf(name, pixel = false) {
     if (!mats.has(key)) mats.set(key, new T.MeshLambertMaterial({ vertexColors: true, map: coarse(COARSE[name] ? name : '') }));
     return mats.get(key);
   }
+  if (natural()) return groundOf(name);
   const key = `${look} ${clean} ${name}`;
   if (!mats.has(key)) mats.set(key, isFilm() ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, map: name ? surface(name) : null }) : look === 'craft' ? new T.MeshLambertMaterial({ vertexColors: true, map: surface(name || '') }) : look === 'sketch' ? pale(new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), map: name ? surface(name) : null })) : new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), map: name ? surface(name) : null }));
   return mats.get(key);
@@ -134,7 +142,7 @@ function bevelled(w, h, d, r) {
 // Collects shapes and joins those with the same surface. y is always the bottom of a shape.
 export class Kit {
   // lines: whether the pixel look draws a line around it, as it does for people
-  constructor({ lines = false } = {}) { this.parts = new Map(); this.pixel = isPixel(); this.lines = ['ink', 'craft', 'sketch'].includes(look) || (this.pixel && lines); }
+  constructor({ lines = false } = {}) { this.parts = new Map(); this.pixel = isPixel(); this.nature = natural(); this.leaves = []; this.stalks = []; this.more = []; this.lines = (!this.nature && ['ink', 'craft', 'sketch'].includes(look)) || (this.pixel && lines); }
 
   // Cubes that fill a shape: only the sides that can be seen. inside(i, j, k) tells which cubes are there.
   cubes(x, y, z, side, count, inside, color, skin = '') {
@@ -165,7 +173,7 @@ export class Kit {
     geo.applyMatrix4(m);
     const n = geo.attributes.position.count;
     if (hull) { geo.setAttribute('hull', new T.BufferAttribute(hull, 3)); geo.attributes.hull.applyMatrix4(new T.Matrix4().extractRotation(m)); }
-    const c = new T.Color(color);
+    const c = this.nature ? tamed(color) : new T.Color(color);
     const list = this.parts.get(skin) || [];
     list.push({ position: geo.attributes.position.array, normal: geo.attributes.normal.array, uv: geo.attributes.uv.array, hull: geo.attributes.hull?.array, color: c, n });
     this.parts.set(skin, list);
@@ -174,6 +182,8 @@ export class Kit {
   }
 
   box(x, y, z, w, h, d, color, skin = '', { turn, ink, round = 0, grain = 0.42 } = {}) {
+    if (this.nature && ink === false && h < 0.5 && w * d > 24 && !turn && whatIs(color).blue) { this.more.push(water({ x, y: y + h, z, w, d })); return this; }
+    if (this.nature && !round && !skin && Math.max(w, h, d) < 6 && Math.min(w, h, d) > 0.12) round = Math.min(0.05, Math.min(w, h, d) * 0.2);
     if (this.pixel) { round = 0; grain = 0.5; if (w >= 12 && d >= 12) { skin = `wide-${skin === 'tile' ? 'stone' : skin || 'plaster'}`; if (!COARSE[skin]) skin = 'wide-plaster'; if (skin === 'wide-grass' || skin === 'wide-soil') color = '#ffffff'; grain = 0.125; } }
     if (isFilm() && !round && !skin && Math.max(w, h, d) < 6 && Math.min(w, h, d) > 0.09) round = Math.min(0.07, Math.min(w, h, d) * 0.24); // edges that catch the light
     const g = round ? bevelled(w, h, d, round) : new T.BoxGeometry(w, h, d);
@@ -185,6 +195,13 @@ export class Kit {
   }
 
   drum(x, y, z, top, bottom, h, color, { skin = '', sides = 14, turn, ink } = {}) {
+    if (this.nature) {
+      const kind = whatIs(color); if (sides === 3 && ink === false) { this.stalks.push({ x, y, z, high: h * 1.25, color: tamed(color) }); return this; }
+      if (kind.green && top < 0.12 && bottom > 0.5) { for (const [p, r] of [[0.1, 0.92], [0.42, 0.62], [0.74, 0.34]]) this.leaves.push({ x, y: y + h * p + bottom * 0.1, z, r: bottom * r, scale: [1, 0.5, 1], color: tamed(color) }); return this; } // a pine
+      if (sides === 5 && h > 0.8 && top < 0.1) { for (let i = 0; i < 4; i++) this.stalks.push({ x: x + (chance(x + i) - 0.5) * 0.7, y, z: z + (chance(z + i * 3) - 0.5) * 0.7, high: h * (0.8 + chance(i + x * z) * 0.4), wide: 0.9, color: tamed(color) }); return this; }
+      if (sides < 10 && sides > 5 && h > 5) return this.add(roughen(new T.CylinderGeometry(top, bottom, h, 30, 26), Math.max(top, bottom) * 0.2, 0.05, Math.round(chance(x + z) * 40), 1), { at: [x, y + h / 2, z], color, skin: 'plaster', ink: false }); // cliffs
+      if (sides > 9) sides = 28;
+    }
     if (isFilm() && sides > 9) sides = 26;
     if (this.pixel && !turn?.[0] && !turn?.[2]) {
       if (Math.abs(top - bottom) < Math.max(top, bottom) * 0.45) return this.box(x, y, z, (top + bottom) * 0.88, h, (top + bottom) * 0.88, color, skin, { turn, ink });
@@ -197,6 +214,11 @@ export class Kit {
   }
 
   ball(x, y, z, r, color, { scale, ink, fine = 1 } = {}) {
+    if (this.nature) {
+      const kind = whatIs(color); if (kind.green && r >= 0.26 && r < 2.6) { this.leaves.push({ x, y, z, r, scale, color: tamed(color) }); return this; }
+      if (r >= 2 || (r >= 0.5 && (kind.dull || kind.brown) && ink !== false)) return this.add(roughen(new T.SphereGeometry(r, r > 2 ? 48 : 30, r > 2 ? 32 : 20), r * (kind.dull && r < 2.6 ? 0.3 : 0.1), r > 4 ? 0.03 : 0.16, Math.round(chance(x * 3 + z) * 40)), { at: [x, y, z], color, scale, skin: kind.green || kind.brown ? 'grass' : 'plaster', ink: false });
+      return this.add(new T.SphereGeometry(r, 20, 14), { at: [x, y, z], color, scale, ink });
+    }
     if (isFilm()) return this.add(new T.SphereGeometry(r, 18, 12), { at: [x, y, z], color, scale, ink });
     if (this.pixel) {
       if (r < 0.3) return this.box(x, y - r * 0.8, z, r * 1.6, r * 1.6, r * 1.6, color, '', { ink });
@@ -232,6 +254,7 @@ export class Kit {
       group.add(mesh);
       lined.push(...list.filter((p) => p.hull));
     }
+    if (this.leaves.length) group.add(foliage(this.leaves)); if (this.stalks.length) group.add(tufts(this.stalks)); for (const m of this.more) group.add(m);
     if (lined.length) { const g = new T.BufferGeometry(); g.setAttribute('position', join(lined, 'position', 3)); g.setAttribute('hull', join(lined, 'hull', 3)); group.add(new T.Mesh(g, inkMat())); }
     return group;
   }

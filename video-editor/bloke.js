@@ -6,7 +6,8 @@ import { bring, keyOf } from './art.js';
 import { extra, lookOf, somebody } from './bloke-folk.js';
 import { beast, beastIn, spotOf } from './bloke-beasts.js';
 import { cloudsOf } from './bloke-pixel.js';
-import { board, chance, forget, inkMat, Kit, loadThree, setLook, T } from './bloke-kit.js';
+import { allowNature, board, chance, forget, inkMat, Kit, loadThree, nature, setLook, T } from './bloke-kit.js';
+import { heaven, lighten, paintSky, wind } from './nature.js';
 import { buildPlace, CROWDED, isIndoors, makeProp, propFor } from './bloke-world.js';
 import { DRAWN, lookFor } from './style-engine.js';
 import { through } from './bloke-lens.js';
@@ -77,6 +78,7 @@ function build(plan) {
   const pixel = plan.style === 'piksel';
   const film = plan.style === 'block'; const paper = DRAWN.includes(plan.style); const cine = plan.style === 'cine'; const real = !plan.host; const eng = plan.engine || (film || (paper && plan.style !== 'komiks') ? lookFor({ look: 'auto' }, plan) : null);
   setLook(pixel ? 'pixel' : film ? 'film' : { cine: 'cine', craft: 'craft', stick: 'sketch' }[plan.style] || 'ink', Boolean(eng));
+  allowNature(Boolean(eng) && !plan.host);
   const scene = new T.Scene();
   const say = plan.say || '';
   const night = plan.time === 'night';
@@ -87,11 +89,12 @@ function build(plan) {
   const [skies, lights] = pixel ? [CLEAR, SUNS] : [SKIES, LIGHTS];
   const [top, low] = eng && !['sea', 'space'].includes(plan.at) ? eng.sky : skies[plan.at === 'sea' ? 'day' : plan.at === 'space' ? 'night' : kind] || skies.day;
   // The sky is a drum of colour around everything, with painted clouds.
+  heaven.low = low; heaven.top = top; const wild = nature() && !inside && !['space', 'sea', 'sky'].includes(plan.at);
   const fine = eng && !pixel ? 4 : 1;
   const sky = board(1, 1, 512 * fine, 256 * fine, (c, w, h) => {
-    c.scale(fine, fine); w /= fine; h /= fine;
-    const g = c.createLinearGradient(0, 0, 0, h * (pixel ? 0.5 : 0.62)); g.addColorStop(pixel ? 0.66 : 0, top); g.addColorStop(1, low); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    if (!pixel && !inside && plan.at !== 'space') for (let i = 0; i < 16; i++) { c.fillStyle = `rgba(255,255,255,${night || danger ? 0.1 : eng ? 0.32 : 0.5})`; const [x, y, k] = [chance(i * 3) * w, 40 + chance(i * 5) * 70, 0.6 + chance(i * 7) * 0.6]; c.beginPath(); for (const [a, b, r] of [[0, 0, 3.4], [6, -2.6, 4.6], [13, -4, 5.6], [20, -2.2, 4.6], [26, 0, 3.4], [9, 0.6, 3.6], [17, 0.6, 3.6]]) { c.moveTo(x + (a + r) * k, y + b * k); c.ellipse(x + a * k, y + b * k, r * k, r * k * 0.8, 0, 0, 6.3); } c.fill('nonzero'); }
+    if (wild) paintSky(c, w, h, { top, low, sun: night ? '' : '#fffdf2', night, thick: wet ? 0.75 : 0.57, seed: plan.seed || 0 }); c.scale(fine, fine); w /= fine; h /= fine;
+    if (!wild) { const g = c.createLinearGradient(0, 0, 0, h * (pixel ? 0.5 : 0.62)); g.addColorStop(pixel ? 0.66 : 0, top); g.addColorStop(1, low); c.fillStyle = g; c.fillRect(0, 0, w, h); }
+    if (!wild && !pixel && !inside && plan.at !== 'space') for (let i = 0; i < 16; i++) { c.fillStyle = `rgba(255,255,255,${night || danger ? 0.1 : eng ? 0.32 : 0.5})`; const [x, y, k] = [chance(i * 3) * w, 40 + chance(i * 5) * 70, 0.6 + chance(i * 7) * 0.6]; c.beginPath(); for (const [a, b, r] of [[0, 0, 3.4], [6, -2.6, 4.6], [13, -4, 5.6], [20, -2.2, 4.6], [26, 0, 3.4], [9, 0.6, 3.6], [17, 0.6, 3.6]]) { c.moveTo(x + (a + r) * k, y + b * k); c.ellipse(x + a * k, y + b * k, r * k, r * k * 0.8, 0, 0, 6.3); } c.fill('nonzero'); }
     if (night) for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(255,255,255,${0.3 + chance(i) * 0.6})`; if (eng) { c.beginPath(); c.arc(chance(i * 2) * w, chance(i * 7) * h * 0.5, 0.3 + chance(i * 3) * 0.35, 0, 7); c.fill(); } else c.fillRect(chance(i * 2) * w, chance(i * 7) * h * 0.5, 1.3, 1.3); }
   }, { lit: true });
   sky.geometry.dispose(); sky.geometry = new T.SphereGeometry(80, 24, 12); sky.material.side = T.BackSide; sky.material.depthWrite = false; scene.add(sky);
@@ -101,7 +104,7 @@ function build(plan) {
   const paler = (c) => (plan.style === 'stick' ? `#${new T.Color(c).lerp(new T.Color('#ffffff'), dim ? 0.3 : 0.62).getHexString()}` : c); // white paper keeps its white
   const key = new T.DirectionalLight(paler(sun), inside && night ? power * (eng && !pixel ? 0.42 : 0.8) : (inside && eng && !pixel ? power * 0.8 : power) * (plan.style === 'stick' ? 0.8 : 1));
   key.position.set(...(eng ? (inside ? [eng.sun[2][0] * 0.6, 12, 10] : eng.sun[2].map((v, i) => (i === 1 ? Math.max(6, v) : v))) : [-6, 12, 9])); key.target.position.set(0, 0, -3); key.castShadow = true;
-  Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -12, near: 1, far: 40 }); key.shadow.mapSize.set(pixel ? 1536 : 1024, pixel ? 1536 : 1024); key.shadow.bias = -0.002; key.shadow.normalBias = film ? 0.1 : 0.05; if (film || cine) key.shadow.radius = 2.5;
+  Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -12, near: 1, far: 40 }); key.shadow.mapSize.setScalar(nature() ? 2048 : pixel ? 1536 : 1024); key.shadow.bias = -0.002; key.shadow.normalBias = film ? 0.1 : 0.05; if (film || cine) key.shadow.radius = 2.5;
   scene.add(key, key.target, new T.HemisphereLight(paler(over), paler(under), soft * (eng && inside && !pixel ? (dim ? 0.62 : 0.85) : 1)));
   if (eng) { const rim = new T.DirectionalLight(paler(eng.rim[0]), eng.rim[1] * (plan.style === 'stick' ? 0.4 : 1)); rim.position.set(key.position.x > 0 ? -6 : 6, 4.5, -7); rim.target.position.set(0, 1.6, 0); scene.add(rim, rim.target); const front = new T.DirectionalLight('#fff4ea', pixel ? 0.5 : dim ? 0.4 : 0.8); front.position.set(rim.position.x * 0.3, 3, 10); front.target.position.set(0, 2, 0); scene.add(front, front.target); if (inside) { const lamp = new T.PointLight(dim ? '#ffc890' : eng.sun[0], dim ? 13 : 9, 15, 1.7); lamp.position.set(-2.4, 4.3, 1.4); scene.add(lamp); } }
   const ground = buildPlace(plan.at, night); scene.add(ground);
@@ -243,6 +246,7 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   hero.rotation.y = film.back ? PI : film.thing ? 0.1 : 0; const clear = Boolean(thing) && act !== 'hold' && !hero.userData.paper && beside?.userData.real !== '🪞'; hero.visible = !clear; hero.position.set(film.thing ? side * -1.5 : 0, 0, film.thing ? -0.6 : 0);
   // Who does something is turned a little aside, so that it can be seen; who goes somewhere crosses the picture, and the camera goes along.
   const yaw = does ? lies ? 0 : { walk: 0.75, run: 0.9, carry: 0.7, sweep: 0.35, dig: 0.95, knock: 0.9, pray: 0.7, sit: 0.42, sit_down: 0.6, stand_up: 0.6, read: 0.35, eat: 0.3, write: 0.35, type: 0.75, cook: 0.35, wash: 0.5, hide: 0.3, phone: 0.2, drink: 0.25, call: -0.25 }[act] || 0 : 0; if (yaw) hero.rotation.y = side * yaw * (shot.kind === 'face' ? 0.45 : 1);
+  wind.value = t; if ((pace.slow || pace.lite) && !world.thin) { world.thin = true; lighten(world.scene); }
   for (const go of world.life) go(t); const them = shot.view === 'them' && other; const speech = (plan.speech ??= speechOf({ say: plan.say, levels: plan.levels || null, long: plan.spoken || 0, seconds, both: act === 'together' }))(t); const theirs = world.pair && secondSpeaks(plan.say); hero.userData.near = shot.kind === 'face' && !them; // a door would hide the face from close by
   if (!plan.host) hero.userData.mouth = speech.on && !theirs ? speech.open : 0;
   hero.userData.move(t, film.thing ? (Object.hasOwn(DOINGS, act) ? ALIKE[act] : act) : film.back ? (['cheer', 'point', 'walk', 'run'].includes(act) ? act : '') : act, !film.back && (plan.host ? !does || Math.floor(t / 1.6) % 2 === 0 : speech.on && !theirs && !(act === 'together' && Math.floor(t / 1.7) % 2)), 0);
@@ -300,7 +304,7 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   ctx.drawImage(gl.domElement, 0, 0, w, h);
   if (!pace.slow && !cut && pace.seen < 8 && ++pace.seen > 2) {
     const raw = gl.getContext(); raw.readPixels(0, 0, 1, 1, raw.RGBA, raw.UNSIGNED_BYTE, new Uint8Array(4)); // waits until it is really drawn
-    pace.spent += performance.now() - began; if (pace.seen === 8) pace.slow = pace.spent / 6 > 55;
+    pace.spent += performance.now() - began; if (pace.seen === 8 && pace.spent / 6 > 55) { if (nature() && !pace.lite) { pace.lite = true; pace.seen = 0; pace.spent = 0; } else pace.slow = true; } // first the land gets lighter, and only then the picture smaller
   }
   if (!pixel && !world.eng) ctx.drawImage(lightOf(w, h, side, plan.time === 'night'), 0, 0);
 }
