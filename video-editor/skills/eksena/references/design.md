@@ -23,7 +23,7 @@ When the user names a look ("gusto ko madilim", "parang sine", "makulay"), that 
 
 ## The style engine
 
-`engine` lights the world itself: sky, sun, haze, shadows and the light on the edge of a person. Nothing is laid over the picture, so scenes stay clean and sharp. It works for `komiks`, `bloke`, `piksel`, `block` (a smooth 3D film with a lens) and `roblox` (a toy world in the manner of the game: plastic people with block bodies and round heads on studded ground; good for funny, school, dare and chase stories. Bright daylight and places such as school, street, basketball, village suit it).
+`engine` lights the world itself: sky, sun, haze, shadows and the light on the edge of a person. Nothing is laid over the picture, so scenes stay clean and sharp. It works for `komiks`, `bloke`, `piksel`, `block` (a smooth 3D film with a lens) and `roblox` (a toy world in the manner of the game: plastic people with block bodies and round heads on studded ground; good for funny, school, dare and chase stories. Bright daylight and places such as obby, lobby, school, store, street, village suit it).
 
 - **Leave it out** in most videos. It then follows the story, the hour and the weather scene by scene, so the light changes with the plot.
 - **Name one** (`araw`, `umaga`, `sine`, `ginto`, `dapithapon`, `gabi`, `dilim`, `multo`, `pula`, `neon`, `ulan`) only when the whole video plays in one light.

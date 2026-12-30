@@ -56,6 +56,7 @@ Two or three places are enough for 30 seconds, and the last one answers the firs
 | Home and tears | home, kitchen, bedroom, village, hospital, church |
 | Daily life | store, market, eatery, terminal, street, school |
 | Wonder | river, forest, mountain, beach, sea, space |
+| Games, dares and chases, best in `roblox` | obby (jumping course over lava), lobby (square with gates to the games), basketball, street |
 | Power and secrets | mansion, rooftop, lab, police, office |
 
 **Real places of the Philippines** are drawn as they are known, with things that move: `mayon` (smoke, bell tower of Cagsawa), `banaue` (rice terraces), `chocolate` (Bohol), `vigan` (Calle Crisologo, a horse cart), `luneta` (Rizal monument, flag), `intramuros` (Fort Santiago), `boracay` (boats with blue sails), `palawan` (lagoon of El Nido), `edsa` (MRT, buses), `paoay` (the church). Prefer one of them over `mountain`, `beach` or `city` when the story is Filipino: viewers stop at a place they know. Name it in the line as well. Never tell of a crime or a disaster at a real place as if it had happened; for horror say that it is a made-up story, or use a general place.

@@ -1,6 +1,6 @@
 // The people of "Cinematic block": figures as in an animated film. Round heads with real eyes, lids and brows, elbows, knees and hands, and the hair, clothes and things that were chosen for the character.
 // Feet at 0, hips at 1, neck at 2.16, eyes at 2.6: the same as the people of the block world, so that its cameras fit.
-import { Kit, T, board, chance } from './bloke-kit.js';
+import { Kit, T, board, chance, isToy } from './bloke-kit.js';
 import { busy } from './doings-3d.js';
 import { feelAt, springAt } from './acting.js';
 import { swinging } from './gestures.js';
@@ -56,7 +56,7 @@ function shell(w, h, d, low, tilt) {
 }
 // loose: where the hair goes that hangs down and swings.
 function hairOn(k, cut, hair, girl, loose = k) {
-  const Y = 0.5; const light = mixed(hair, '#ffffff', 0.07);
+  const Y = 0.5; const light = mixed(hair, '#ffffff', isToy() ? 0.025 : 0.05);
   if (cut === 'bald') { for (const s of [-1, 1]) blob(k, s * 0.5, 0.42, -0.16, 0.16, 0.34, 0.42, hair); blob(k, 0, 0.38, -0.44, 0.86, 0.32, 0.2, hair); return; }
   put(k, shell(1.17, 1.14, 1.13, 0.485, 0.36), 0, Y + 0.03, -0.02, hair); blob(k, 0, 0.44, -0.4, 1, 0.6, 0.34, hair, { sharp: 0.66 });
   // Locks over the forehead, each lying a little on the next one.

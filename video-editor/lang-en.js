@@ -8106,4 +8106,6 @@ Roblox na istilo: bloke na laruan|Roblox style: toy blocks
 Roblox na istilo|Roblox style
 Malaking ikot sa tao|Wide orbit around the person
 Lipad pababa papunta sa tao|Swoop down to the person
-Pahilis na lapit|Gliding closer from the side`);
+Pahilis na lapit|Gliding closer from the side
+Obby: talunan sa ibabaw ng lava|Obby: jumping course over lava
+Lobby: plaza ng laro|Lobby: square of the game`);

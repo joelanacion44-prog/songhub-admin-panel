@@ -80,7 +80,7 @@ function surface(name) {
     const canvas = Object.assign(document.createElement('canvas'), { width: TILE, height: TILE });
     const c = canvas.getContext('2d');
     c.fillStyle = clean ? '#9a97ae' : '#4d4a78'; c.fillRect(0, 0, TILE, TILE); // the joints
-    if (name) PAINT[name](c); else { c.fillStyle = '#fff'; c.fillRect(0, 0, TILE, TILE); }
+    if (PAINT[name]) PAINT[name](c); else { c.fillStyle = '#fff'; c.fillRect(0, 0, TILE, TILE); }
     if (look === 'craft') fibres(c);
     const map = new T.CanvasTexture(canvas);
     Object.assign(map, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, colorSpace: T.SRGBColorSpace, anisotropy: 4 });
@@ -176,7 +176,7 @@ export class Kit {
     geo.applyMatrix4(m);
     const n = geo.attributes.position.count;
     if (hull) { geo.setAttribute('hull', new T.BufferAttribute(hull, 3)); geo.attributes.hull.applyMatrix4(new T.Matrix4().extractRotation(m)); }
-    const c = this.nature ? tamed(color) : new T.Color(color); if (look === 'toy') { const o = {}; c.getHSL(o); if (o.s > 0.12) c.setHSL(o.h, Math.min(1, o.s * 1.12), o.l); }
+    const c = this.nature ? tamed(color) : new T.Color(color); if (look === 'toy') { const o = {}; c.getHSL(o); if (o.s > 0.06) c.setHSL(o.h, Math.min(1, o.s * (o.s < 0.45 ? 1.5 : 1.12)), o.l); }
     const list = this.parts.get(skin) || [];
     list.push({ position: geo.attributes.position.array, normal: geo.attributes.normal.array, uv: geo.attributes.uv.array, hull: geo.attributes.hull?.array, color: c, n });
     this.parts.set(skin, list);
