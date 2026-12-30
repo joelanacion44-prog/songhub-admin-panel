@@ -833,7 +833,7 @@ I-edit ang video ko: alisin ang patlang, captions, meme na sound effects, 3D na 
 30 segundo tungkol sa murang ulam, boses babae, i-post sa Facebook at TikTok|30 seconds about cheap meals, woman's voice, post on Facebook and TikTok
 Gawin ang mga node|Make the nodes
 Magdagdag ng node|Add a node
-Mga ayos ko|My setups
+Mga ayos ko|My layouts
 Pangalan ng ayos ngayon|Name of this setup
 Ayusin ang script|Fix the script
 Paliitin|Zoom out
@@ -8157,4 +8157,9 @@ Kalahati sa ibaba|Lower half
 Buong disenyo|Full design
 Halo|Mix
 Mahaba|Long
-Buong edit|Full edit`);
+Buong edit|Full edit
+Pumili sa larawan, tapos Simulan na|Choose from the pictures, then Start
+Anong klase?|Which kind?
+Kusa araw-araw|Every day by itself
+I-save o burahin|Save or delete
+Wala ka pang na-save na ayos. Pindutin ang I-save o burahin sa ibaba.|You have not saved a layout yet. Press Save or delete below.`);

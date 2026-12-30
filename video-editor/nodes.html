@@ -55,8 +55,9 @@
       <button id="run" class="primary" type="button">Simulan</button>
     </div>
     <div id="moreTools" popover aria-label="Higit pa">
-      <label>Mga handang ayos <select id="example"><option value="">Pumili ng ayos</option></select></label>
+      <select id="example" aria-label="Mga handang ayos" hidden></select>
       <div class="more-list">
+        <button id="ready" type="button"><span class="fan" aria-hidden="true"><i></i><i></i><i></i></span><strong>Mga handang ayos</strong><small>Pumili sa larawan, tapos Simulan na</small></button>
         <button id="whole" type="button"><strong>Ikabit lahat ng bot</strong><small>Buong opisina sa isang pindot</small></button>
         <button id="auto" type="button"><strong>Automation</strong><small>Kusang gawa sa araw at oras na pipiliin mo</small></button>
         <button id="cloud" type="button"><strong>Gawin sa 24/7</strong><small>Tuloy kahit patay ang phone</small></button>
@@ -123,6 +124,12 @@
         <ol id="wishParts" aria-label="Mga node na gagawin"></ol>
         <div class="actions"><button id="wishGo" class="primary" type="submit" disabled>Gawin ang mga node</button><button id="wishClose" type="button">Isara</button></div>
       </form>
+    </dialog>
+    <dialog id="readyDialog" aria-labelledby="readyTitle">
+      <h2 id="readyTitle">Mga handang ayos</h2>
+      <div class="ready-tabs" role="group" aria-label="Anong klase?"></div>
+      <div class="gallery"></div>
+      <form method="dialog" class="actions"><button class="manage" type="button">I-save o burahin</button><button>Isara</button></form>
     </dialog>
     <dialog id="addDialog" aria-labelledby="addTitle">
       <h2 id="addTitle" tabindex="-1" autofocus>Magdagdag ng node</h2>

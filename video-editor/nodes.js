@@ -5,9 +5,11 @@ import { flowProblem, loadFlows, parseFlow } from './flow.js';
 import { nameOfStep, runFlow } from './flow-run.js';
 import { wireAll, wireIn } from './guide.js';
 import { putSounds } from './funny.js';
-import { createHud, robotOf, robotOn, voiceList } from './nodes-hud.js';
+import { createHud, voiceList } from './nodes-hud.js';
 import './crew.js';
 import { icon } from './icons.js';
+import { sceneOf } from './node-scene.js';
+import { createGallery } from './node-gallery.js';
 import { secondsFor } from './generator.js';
 import { secondsOf } from './story.js';
 import { bareOf } from './kit-panel.js';
@@ -127,7 +129,7 @@ function fit(smallest = 0.25) {
   const scale = Math.min(1, Math.max(smallest, Math.min((bw - 64) / w, (bh - 100) / h)));
   eye.scale = scale;
   eye.x = w * scale <= bw - 64 ? (bw - w * scale) / 2 - left * scale : 32 - left * scale;
-  eye.y = h * scale <= bh - 100 ? (bh - 40 - h * scale) / 2 - top * scale : 76 - top * scale; // under the line about the board
+  eye.y = h * scale <= bh - 100 ? (bh - 40 - h * scale) / 2 - top * scale : Math.max(76, ($('hudLine')?.offsetHeight || 0) + 30) - top * scale; // under the line about the board
   look();
 }
 function goTo(id) {
@@ -517,15 +519,7 @@ const arrived = new Set(); // nodes that were added just now
 const finished = new Set(); // nodes that got ready just now
 // What goes along the wires, in words.
 const GOODS = { idea: 'Ideya', scenes: 'Mga eksena', clips: 'Mga clip', edit: 'Video', video: 'Tapos na video', end: 'Resulta' };
-// The bot of a node, with the sign of the work on it.
-function faceOf(type) {
-  const face = make('span', '', 'face');
-  face.append(robotOn(type)); face.style.setProperty('--tone', `var(--bot-${robotOf(type)})`);
-  const badge = make('i', '', 'glyph');
-  badge.append(icon(type));
-  face.append(badge);
-  return face;
-}
+const tileOf = (type) => { const face = make('span', '', 'face'); face.append(sceneOf(newNode('n0', type, 0, 0), false)); return face; }; // in the list to choose from
 const STATE = { now: 'Gumagawa', done: 'Tapos', bad: 'May problema', skip: 'Nilaktawan' };
 const stateName = (node) => STATE[states.get(node.id)?.kind] || (!isReady(graph, node) ? 'Hindi pa nakakabit' : results[node.id] ? 'May resulta' : 'Handa');
 // What was chosen in a node, in a few words: first what the owner wrote, then what differs from the usual, then the first choices.
@@ -562,7 +556,7 @@ function cardFor(node) {
   Object.assign(card.style, { left: `${node.x}px`, top: `${node.y}px` });
   if (arrived.delete(node.id)) card.classList.add('new');
   if (finished.delete(node.id)) card.classList.add('fresh');
-  const header = make('header'); const face = faceOf(node.type); face.append(make('b', String(order.indexOf(node) + 1), 'turn'), make('span', '', 'tick'));
+  const header = make('header'); const face = make('span', '', 'face'); face.append(sceneOf(node), make('b', String(order.indexOf(node) + 1), 'turn'), make('span', '', 'tick'));
   const title = make('div', '', 'title'); const name = Object.assign(make('button', type.name, 'open'), { type: 'button' }); name.setAttribute('aria-label', `Buksan ang ${type.name}`); name.setAttribute('aria-expanded', String(picked === node.id));
   name.addEventListener('click', (e) => { if (!e.detail) openNode(node.id, true); }); // by keyboard; a finger is followed below
   const h = make('h2'); h.append(name); const lack = !state && (lacks.get(node.id) || (node.type === 'files' && !files.get(node.id)?.length ? 'Wala pang video' : ''));
@@ -614,7 +608,7 @@ function panelFor(node) {
   const type = TYPES[node.type]; const sheet = make('section', '', `node sheet ${kindOf(node)} ${states.get(node.id)?.kind || ''}`); const at = order.indexOf(node);
   const header = make('header'); const title = make('div', '', 'title'); title.append(make('h2', type.name), make('small', `Hakbang ${at + 1} ng ${order.length}. ${stateName(node)}`));
   const step = (text, name, to) => { const b = Object.assign(make('button', to ? TYPES[to.type].name : '', `go-${text}`), { type: 'button', disabled: !to }); b.setAttribute('aria-label', name); b.addEventListener('click', () => { openNode(to.id); panelButton(`go-${text}`)?.focus({ preventScroll: true }); }); return b; }; const close = Object.assign(make('button', '×', 'panel-shut'), { type: 'button' }); close.setAttribute('aria-label', 'Isara ang settings'); close.addEventListener('click', () => closeNode(true));
-  header.append(faceOf(node.type), title, close); const steps = make('div', '', 'steps'); steps.append(step('back', 'Naunang node', order[at - 1]), step('next', 'Kasunod na node', order[at + 1]));
+  const face = make('span', '', 'face'); face.append(sceneOf(node, false)); header.append(face, title, close); const steps = make('div', '', 'steps'); steps.append(step('back', 'Naunang node', order[at - 1]), step('next', 'Kasunod na node', order[at + 1]));
   const inside = make('div', '', 'inside');
   const io = make('div', '', 'io');
   const side = (way, kind, text) => { const el = make('span', '', `${way} ${kind}`); el.append(make('b', way === 'in' ? 'IN' : 'OUT'), ` ${text}`); return el; };
@@ -729,7 +723,7 @@ function render() {
   $('showOutcome').hidden = Boolean(stop) || !graph.nodes.some((n) => results[n.id]?.video);
   lookOverAll(); drawPanel(); const cards = graph.nodes.map(cardFor);
   const snips = graph.wires.map((w) => {
-    const b = Object.assign(make('button', '×', 'snip'), { type: 'button', disabled: Boolean(stop) });
+    const b = Object.assign(make('button', '×', `snip${picked && [w.from, w.to].includes(picked) ? ' near' : ''}`), { type: 'button', disabled: Boolean(stop) });
     Object.assign(b.dataset, w);
     b.setAttribute('aria-label', `Putulin ang linya ng ${TYPES[nodeOf(graph, w.from).type].name} at ${TYPES[nodeOf(graph, w.to).type].name}`);
     b.addEventListener('click', () => { if (!free()) return; remember(); graph.wires = graph.wires.filter((x) => x.to !== w.to); changed(); });
@@ -905,7 +899,7 @@ function openAdd(at = null) {
     if (t.group !== group) $('kinds').append(make('h3', group = t.group));
     const b = Object.assign(make('button', '', t.out || 'end'), { type: 'button' });
     b.dataset.find = `${t.name} ${t.about} ${t.group}`.toLowerCase();
-    b.append(faceOf(type), make('strong', t.name), make('small', t.about));
+    b.append(tileOf(type), make('strong', t.name), make('small', t.about));
     b.addEventListener('click', () => { $('addDialog').close('added'); addNode(type, from); });
     $('kinds').append(b);
   }
@@ -914,7 +908,7 @@ function openAdd(at = null) {
     $('kinds').prepend(make('h3', 'Handang automation'));
     const b = Object.assign(make('button', '', 'end'), { type: 'button' });
     b.dataset.find = `${pack.name} ${pack.about}`.toLowerCase();
-    b.append(faceOf('facebook'), make('strong', pack.name), make('small', pack.about));
+    b.append(tileOf('facebook'), make('strong', pack.name), make('small', pack.about));
     b.addEventListener('click', () => { $('addDialog').close('added'); putPack(id, from); });
     $('kinds').firstElementChild.after(b);
   }
@@ -1110,6 +1104,11 @@ $('outcomeDialog').addEventListener('close', () => {
   setTimeout(() => old.forEach((url) => URL.revokeObjectURL(url)), 60000); // a download may just have started
 });
 
+// The arrangements as pictures. The list itself stays, unseen: it is what makes the choice.
+const openGallery = createGallery({ dialog: $('readyDialog'),
+  lists: () => [...sets.map((x, i) => ({ id: `set-${i}`, name: x.name, make: () => readGraph(x.graph), mine: true })), ...Object.entries(EXAMPLES).map(([id, [name, build]]) => ({ id, name, make: build, daily: DAILY.includes(id) }))],
+  choose: (id) => { $('example').value = id; $('example').dispatchEvent(new Event('change')); }, manage: () => { $('setNote').textContent = ''; $('setsDialog').showModal(); } });
+$('ready').addEventListener('click', () => { $('moreTools').hidePopover?.(); openGallery(); });
 $('example').addEventListener('change', () => {
   const id = $('example').value;
   $('example').value = '';
