@@ -65,6 +65,7 @@ import { onBench, upload } from './studio.js';
 import { flopCard } from './flop-card.js';
 import { setRepair } from './oops.js';
 import { verdictCard } from './node-verdict.js';
+import { oddness, soundest } from './title-sense.js';
 import { createQueue } from './node-queue.js';
 import { createRadar, createScanner, placed } from './node-radar.js';
 import { clockOf, dataPart, filesOf, metaOf, rowsOf } from './node-data.js';
@@ -1126,6 +1127,14 @@ function actsOf(writer, written) {
   return { Title: written ? ['Palitan', (box) => box.closest('.up-kit').dispatchEvent(new Event('rename'))] : writer ? ['Isulat', () => again(writer)] : null, ...(writer && !written && { Caption: ['Isulat', () => again(writer)] }), ...(cover && { Thumbnail: ['Gumawa', () => again(cover)] }),
     ...(!graph.nodes.some((n) => n.type === 'flop') && { Larawan: ['Ikabit ang Fix my flop', () => { $('outcomeDialog').close(); if (!free()) return; remember(); tieNodes(true); changed(); tidy(); status('Nakakabit na ang Fix my flop. Pindutin ang Simulan para maayos ang video.'); }] }) };
 }
+// Everything that is yellow, with one press: first what needs no AI (a better title that is written already), then only the nodes that are needed.
+const mendsFor = (writer, titles) => async (box, weak) => {
+  const kit = box.closest('.up-kit'); const jobs = []; const best = soundest(titles)[0]; const cover = graph.nodes.find((n) => n.type === 'thumb' && !isOff(graph, n) && canTry(n));
+  if (weak.includes('Title') && best && oddness(best) < 2) kit.dispatchEvent(new CustomEvent('retitle', { detail: best })); else if ((weak.includes('Title') || weak.includes('Caption')) && writer) jobs.push(writer); if (weak.includes('Thumbnail') && cover) jobs.push(cover);
+  if (weak.includes('Larawan') && !graph.nodes.some((n) => n.type === 'flop')) { actsOf(writer, titles.length).Larawan[1](); return; }
+  if (!jobs.length) { if (weak.includes('Title') && !(best && oddness(best) < 2)) kit.dispatchEvent(new Event('rename')); return; } // nothing can write it here: the owner does
+  if (!free() || !await passwordReady()) return; $('outcomeDialog').close(); mending = true; let bad = ''; try { for (const n of jobs) { await tryNode(n); if (states.get(n.id)?.kind !== 'done') { bad = states.get(n.id)?.say || 'Itinigil.'; break; } } } finally { mending = false; } closeNode(true); showOutcome(); if (bad) status(bad, true);
+};
 function showOutcome() {
   const ready = graph.nodes.filter((n) => results[n.id]);
   const posts = ready.filter((n) => results[n.id].post);
@@ -1141,7 +1150,7 @@ function showOutcome() {
     const { title: name1, text } = splitPost(post); const apps = graph.nodes.filter((n) => TYPES[n.type].posts && filmNode(graph, n.id) === node); const { flop } = results[node.id];
     const more = apps.flatMap((n) => { const { url } = results[n.id] || {}; if (url) return [Object.assign(make('a', `Tingnan sa ${TYPES[n.type].name}`, 'button'), { href: url, target: '_blank', rel: 'noopener' })]; if (site?.shut && n.type !== 'claude' && n.type !== 'share') return []; const go = postButton(n); go.classList.remove('primary'); return [go]; });
     const words_ = { title: name1, text }; const made = graph.nodes.find((n) => n.type === 'script' && path.includes(n));
-    cards.push(uploadKit({ verdict: verdictCard(video, { kit: words_, picture: Boolean(has('picture').picture), score: flop?.to || results[node.id].looked?.score || 0, bad: results[node.id].looked?.bad || [], tagalog: (made?.values.to || 'tl') === 'tl', acts: actsOf(writer, posts.length) }), titles: posts.length ? titlesOf(post) : [], retitle: posts.length ? (t) => { const n = near(posts).id; results[n] = { ...results[n], post: withTitle(results[n].post, t), note: 'Ikaw ang pumili ng title' }; saveResults(); render(); } : null, video, name, picture: has('picture').picture, srt: has('file').file, link: keptLink, note, first: apps.map((n) => n.type).find((t) => t !== 'claude') || '', score: flop?.to || 0, heading: films.length > 1 ? title || 'Video' : '',
+    cards.push(uploadKit({ verdict: verdictCard(video, { kit: words_, picture: Boolean(has('picture').picture), score: flop?.to || results[node.id].looked?.score || 0, bad: results[node.id].looked?.bad || [], tagalog: (made?.values.to || 'tl') === 'tl', acts: actsOf(writer, posts.length), mend: mendsFor(writer, posts.length ? titlesOf(post) : []) }), titles: posts.length ? titlesOf(post) : [], retitle: posts.length ? (t) => { const n = near(posts).id; results[n] = { ...results[n], post: withTitle(results[n].post, t), note: 'Ikaw ang pumili ng title' }; saveResults(); render(); } : null, video, name, picture: has('picture').picture, srt: has('file').file, link: keptLink, note, first: apps.map((n) => n.type).find((t) => t !== 'claude') || '', score: flop?.to || 0, heading: films.length > 1 ? title || 'Video' : '',
       kit: { title: name1, text, about: near(ready.filter((x) => x.type === 'describe' && results[x.id].words)) ? results[near(ready.filter((x) => x.type === 'describe' && results[x.id].words)).id].words.text : '', tags: has('tags').tags || '', comment: has('comment').comment || '' }, again: writer && !posts.length ? () => { if (states.get(writer.id)?.kind === 'bad') { mendFailed(); return; } $('outcomeDialog').close(); Promise.resolve(passwordReady()).then((yes) => { if (yes) tryNode(writer); }); } : null, more: [phoneButton(video, () => splitPost(post)), ...more] }));
   }
   const inKit = films.length === 1; const pictures = ready.filter((n) => results[n.id].picture); const others = [];

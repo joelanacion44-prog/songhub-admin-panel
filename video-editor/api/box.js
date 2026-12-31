@@ -635,7 +635,7 @@ async function answer(request) {
   if (new URL(request.url).searchParams.has('mcp') || new URL(request.url).pathname === '/mcp') return mcp(request, forChat);
   const body = await request.json().catch(() => null) ?? {};
   try {
-    if (body.action === 'siteHere') return Response.json({ here: ours() }, PRIVATE);
+    if (body.action === 'siteHere') return Response.json({ here: ours(), v: (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 10) }, PRIVATE);
     if (body.action === 'siteOpen') { const shut = await stateFor(request); const told = placeOutside.siteOpen(body, request); return shut ? Response.json({ blocked: shut }, PRIVATE) : told; }
     if (Object.hasOwn(placeOutside, body.action) || Object.hasOwn(outside, body.action)) { const kept = await gate(request, { action: body.action }); if (kept) return kept; }
     if (Object.hasOwn(placeOutside, body.action)) return await placeOutside[body.action](body, request);

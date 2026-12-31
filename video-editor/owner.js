@@ -133,12 +133,22 @@ if (!['video-caption-editor-fawn.vercel.app', 'localhost', '127.0.0.1'].includes
 // The site was renewed while this page was open: an old page cannot load the new parts. Just opened, it loads again by itself; otherwise the user chooses when.
 const began = Date.now();
 const STALE = /dynamically imported module|does not provide an export|importing a module script failed|error loading dynamically/i;
-function stale(text) {
-  if (!STALE.test(text) || document.getElementById('newSite')) return;
-  if (Date.now() - began < 6000 && Date.now() - Number(sessionStorage.getItem('fresh-at') || 0) > 60e3) { sessionStorage.setItem('fresh-at', Date.now()); location.reload(); return; }
+function newer() {
+  if (document.getElementById('newSite')) return;
   const bar = Object.assign(document.createElement('div'), { id: 'newSite' }); bar.setAttribute('role', 'status');
   const go = Object.assign(document.createElement('button'), { type: 'button', textContent: 'I-refresh' }); go.addEventListener('click', () => location.reload());
   bar.append(Object.assign(document.createElement('span'), { textContent: 'May bagong bersyon ang site. Tapusin ang ginagawa, tapos i-refresh.' }), go); document.body.append(bar);
+}
+function stale(text) {
+  if (!STALE.test(text) || document.getElementById('newSite')) return;
+  if (Date.now() - began < 6000 && Date.now() - Number(sessionStorage.getItem('fresh-at') || 0) > 60e3) { sessionStorage.setItem('fresh-at', Date.now()); location.reload(); return; }
+  newer();
+}
+// A phone keeps a page open for days. When it is looked at again, the site is asked whether it was renewed since; the owner decides when to open the new one.
+if (window.top === window && !sessionStorage.getItem('editor-cloud')) {
+  let mine = ''; let last = 0; const ask = async () => { last = Date.now(); const r = await plain('/api/box', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'siteHere' }) }); return r.ok ? (await r.json()).v || '' : ''; };
+  const look = () => ask().then((v) => { if (!v) return; if (!mine) { mine = v; return; } if (v !== mine) newer(); }).catch(() => {});
+  setTimeout(look, 5000); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 2 * 60e3) look(); }); setInterval(() => { if (!document.hidden && Date.now() - last > 15 * 60e3) look(); }, 60e3);
 }
 addEventListener('unhandledrejection', (e) => stale(String(e.reason?.message || e.reason)));
 addEventListener('error', (e) => stale(String(e.message || '')));

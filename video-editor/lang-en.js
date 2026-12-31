@@ -8972,4 +8972,8 @@ Nakakabit na ang Fix my flop. Pindutin ang Simulan para maayos ang video.|Fix my
 {0} eksena|{0} scenes
 {0} ideya|{0} ideas
 {0} title|{0} titles
-{0} bahagi|{0} parts`);
+{0} bahagi|{0} parts
+Ayusin lahat ng ito|Fix all of these
+Inaayos…|Fixing…
+Puwede nang i-upload. Mas maganda kung aayusin muna ang may dilaw.|It can be uploaded. Better fix the yellow ones first.
+Parang hindi natural ang Tagalog. Palitan muna bago i-post|The Tagalog does not sound natural. Change it before you post`);
