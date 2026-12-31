@@ -149,7 +149,7 @@ const oval = (ctx, x, y, rx, ry, color, width = 9, turn = 0) => shape(ctx, () =>
 
 const FEEL = { cheer: 'happy', sad: 'sad', surprised: 'shock', think: 'doubt', together: 'happy' };
 export function feelingOf({ act, say = '', tense = '', kept: own = false, feeling = '' }) {
-  if (feeling) return feeling; if (FACE_OF[act]) return FACE_OF[act];
+  if (feeling) return feeling; if (FACE_OF[act] && !(tense && ['happy', 'plain'].includes(FACE_OF[act]))) return FACE_OF[act];
   if (own && FEEL[act] && act !== 'together') return FEEL[act]; // what was chosen for the scene, not what a word suggests
   if (/\b(galit|nagalit|inis|bwisit|angry|mad)\b/i.test(say)) return 'angry';
   if (/\b(umiyak|iyak|natalo|naubos|nawala|hiya|malungkot|namatay|cry|lost)\b/i.test(say)) return 'sad';

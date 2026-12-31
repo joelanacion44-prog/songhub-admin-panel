@@ -184,7 +184,7 @@ Dahan-dahang lumapit dito|Slowly move closer here
 Lagyan ng niyebe|Add snow
 Ikasya sa 30 segundo|Fit into 30 seconds
 Baguhin|Change
-Ibalik ang dati|Undo the change
+Ibalik ang dati|Put it back
 Short clip mula sa mahabang video|Short clip from a long video
 Haba|Length
 15 segundo|15 seconds
@@ -9058,4 +9058,11 @@ Sarado ang storage, kaya walang makakapag-post|The storage is closed, so nothing
 Hindi pa nasusuri. I-type ang scan|Not checked yet. Type scan
 Kusang pag-post|Posting by itself
 Kusang ipo-post sa {0}|Posts by itself to {0}
-Walang ipo-post nang hindi mo pinipindot|Nothing is posted without your press`);
+Walang ipo-post nang hindi mo pinipindot|Nothing is posted without your press
+Storyboard: tingnan lahat ng eksena|Storyboard: see every scene
+Iginuguhit: {0} sa {1}|Drawing: {0} of {1}
+{0} eksena ang binago mo. Naka-save na.|You changed {0} scenes. Saved.
+{0} eksena, {1}. Pindutin ang larawan para baguhin.|{0} scenes, {1}. Press a picture to change it.
+Baguhin ang eksena {0}|Change scene {0}
+Wala pang script. Patakbuhin muna ang Script|No script yet. Run the Script first
+makita ang lahat ng eksena bago gawin|see every scene before it is made`);

@@ -146,6 +146,8 @@ Website para i-edit ang maiikling video:
 - **1,560 sound effects** (`sfx.js`, 156 uri na may tig-10), pagpili sa node (`node-sfx.js`), at tunog ng bawat kilos (`deedsHeard` sa `ambience.js`)
 - **Mata sa bawat password** (`show-pass.js`): ipinapakita ang nasa kahon, kusang nagtatago pagkalipas ng 20 segundo
 - **Sanhi at bunga sa dalawang tao** (`MATES` sa `stage.js`): nasasaktan ang sinuntok, napapaurong ang itinulak, tumatanggap ang binigyan
+- **Storyboard** (`node-board.js`): bawat eksena bago gawin ang video, puwedeng baguhin ang kilos, lugar, oras at tauhan
+- **Basa sa kuwento** (`story-sense.js`): takot, mag-isa, kung sino ang dumating; ang hawak ay laging nasa ilalim ng mukha
 - **Pasado na ba** (`node-verdict.js`, `title-sense.js`): pinapanood ang tapos na video sa device at sinasabi kung pasado; buo na rin ang malaking salita sa unang larawan (`kinetic` sa `graphics.js`)
 - **Ayusin ang pumalya** (`mendFailed` sa `nodes.js`): inuulit lang ang node na hindi natuloy; hindi nagpo-post. Dalawang beses munang sumusubok nang kusa kapag abala ang server (`patient`)
 - **Node Scanner** (`node-radar.js`): radar ng mga node, at totoong pagsusuri ng AI server, account, espasyo at tagal

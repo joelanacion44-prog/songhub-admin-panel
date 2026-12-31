@@ -1,4 +1,5 @@
 // Animated 2D scenes made on this device: no key, no queue, no cost. The words of a scene choose the place, the person and the things.
+import { comerOf, commutes, isAlone, isEerie, isWarm } from './story-sense.js';
 import { aheadBloke, drawBloke, drawHost, readyBloke } from './bloke.js';
 import { pacer } from './breath.js';
 import { drawAir, drawFront } from './air.js';
@@ -8,6 +9,7 @@ import { ALIKE, DOINGS } from './doings.js';
 import { keyOf } from './art.js';
 import { drawStage, PLACES as STAGES, looked, planStage, prepare, toOld } from './stage.js';
 import { lookFrom } from './scene-words.js';
+import { dress } from './folk.js';
 import { clamp } from './things.js';
 
 const FPS = 30;
@@ -34,8 +36,8 @@ export const PLACE_NAMES = { ...STAGES, night: 'Gabi sa lungsod' };
 export const LAYOUT_NAMES = { side: 'Nagtuturo', arc: 'Nag-iisip', hero: 'Malaking bagay', finish: 'Masaya, may confetti' };
 export const THING_NAMES = { coin: 'Barya', bill: 'Pera', bank: 'Alkansya', chart: 'Paglago', house: 'Bahay', book: 'Libro', phone: 'Cellphone', laptop: 'Laptop', food: 'Pagkain', heart: 'Puso', clock: 'Orasan', car: 'Kotse', fish: 'Isda', boat: 'Bangka', tree: 'Puno', star: 'Bituin', trophy: 'Tropeo', bulb: 'Ideya', gift: 'Regalo', plane: 'Eroplano', note: 'Musika', weight: 'Ehersisyo', camera: 'Camera', bag: 'Pamimili', drop: 'Tubig', shield: 'Ligtas' };
 export function planScene(scene, i, count, story = scene.picture || '', who = '', style = '') {
-  const { say = '', picture = '', motion = '', set = {} } = scene;
-  const text = `${say} ${picture}`;
+  const { say = '', picture = '', motion = '', set = {} } = scene; const way = commutes(say) && !set.things?.length && !scene.draw?.own;
+  const text = way ? picture.replace(/laptop|computer|work|office|desk/gi, '') : `${say} ${picture}`;
   const things = [...new Set(WORDS.filter(([re]) => re.test(text)).map(([, thing]) => thing))].slice(0, i ? 3 : 2); // the title is above the first scene
   if (!scene.draw?.own) for (const thing of ['star', 'bulb', 'heart']) if (things.length < 2 && !things.includes(thing)) things.push(thing);
   const place = PLACES.find(([re]) => re.test(picture))?.[1] || PLACES.find(([re]) => re.test(say))?.[1] || ['plain', 'city', 'room', 'field'][i % 4];
@@ -45,6 +47,10 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
     for (const [key, more] of [['person', 0], ['other', 77]]) { const p = stage[key]; if (p && !p.look) stage[key] = looked(p, lookFrom(p.who, (Math.imul((seed + more) ^ [...p.who].reduce((n, c) => n * 31 + c.charCodeAt(0), 7), 2654435761) >>> 0))); }
     stage.view ??= (seed + i * 3) % 7; if (stage.spot === 'plain' && !scene.set?.place && !scene.draw?.own) stage.spot = stage.at = ['village', 'home', 'street', 'school'][seed % 4];
   }
+  if (way) stage.show = [...new Set([...stage.show.filter((e) => !/💻|🖥|⌨/u.test(e)), '💼'])]; // on the way home nobody types, there is only the bag
+  // What the story says about the scene without a word in this line: fear, being alone, or somebody who comes.
+  const told = `${story} ${say}`; const eerie = isEerie(told); const warm = isWarm(say); const outside = !['home', 'kitchen', 'school', 'office', 'hospital'].includes(stage.at); stage.alone = isAlone(say, eerie && !warm, outside && stage.time === 'night'); if (eerie && !warm) { stage.tense = 'doubt'; if (stage.act === 'cheer' && !scene.draw?.own) stage.act = 'surprised'; }
+  const comes = !stage.pair && !scene.draw?.own && !set.layout && !['together', 'view', 'sleep', 'run'].includes(stage.act) && comerOf(say); if (comes) { stage.pair = stage.meet = true; stage.mate = comes.found && warm ? 'wave' : ''; const same = comes.who === stage.person.who; stage.other = looked(dress(comes.who, seed + (same ? 41 : 13), ['woman', 'girl', 'grandmother'].includes(comes.who)), LIT.includes(style) ? lookFrom(comes.who, Math.imul(seed + 131, 2654435761) >>> 0) : undefined); if (comes.found && ['cheer', 'talk', 'point', 'hold', 'think', 'walk'].includes(stage.act)) stage.act = 'surprised'; }
   return {
     ...stage, act: LIT.includes(style) ? stage.act : ALIKE[stage.act] || stage.act, engine: LIT.includes(style) ? lookFor(engine, { ...stage, say, seed }) : null, say, style, seed, chosen: set.things || [],
     things: set.things?.length ? set.things : things, place: set.place || scene.draw?.place ? toOld(stage.at, stage.time) : place, paper: COLORS[(seed + i) % COLORS.length],

@@ -37,17 +37,19 @@ const CALM = new Set(['', 'talk', 'think', 'sad', 'walk', 'sit', 'sit_down', 'st
 const ease = (p) => { const x = min(1, max(0, p)); return x * x * (3 - 2 * x); };
 // How far it is out of the hand at a time: 0 in the hand, 1 where it was or comes. when: the second of the word.
 export function outOf(move, t, when) { if (!move) return 0; const p = (t - when) / (move.kind === 'drop' ? 0.62 : 0.55); return move.kind === 'pick' ? 1 - ease(p) : move.kind === 'drop' ? min(1, max(0, p)) : ease(p); }
+const chinOf = (hero) => { const { joints: j, paper } = hero.userData; return paper ? 1.66 : j?.head ? hero.worldToLocal(j.head.getWorldPosition(new T.Vector3())).y + 0.04 : 9; };
 export function intoHand(hero, item, t, act, steady = false, trip = null) {
   const { grip = [0, 0, 0], size = 0.66, hang, both, tilt = 0 } = item.userData.how; const u = hero.userData; const j = u.joints; const top = item.userData.how.top || item.userData.size; const y = hang ? top : grip[1]; const wide = item.userData.span * size;
   if (item.parent !== hero) hero.add(item); item.scale.setScalar(size); item.rotation.set(0, steady ? 0.25 : -0.12 + sin(t * 1.1) * 0.05, tilt);
   let at; let deep = 0.16;
-  if (u.paper) { at = u.grip ? [u.grip[0], u.grip[1]] : [0.75, 1.55]; if (both) at[0] *= 0.45; at.push(0.1 + wide * 0.18); deep = 0; } else {
+  if (u.paper) { at = u.grip ? [u.grip[0], u.grip[1]] : [0.75, 1.55]; if (both) at[0] = 0; at.push(0.1 + wide * 0.18); deep = 0; } else {
     if (steady || CALM.has(act) || hang || both) { const go = ['walk', 'run'].includes(act) && !steady ? sin(t * 7.6) * 0.1 : sin(t * 1.7) * 0.03; const [x, out, bend] = hang ? [-0.12 + go, 0.2, 0.12] : [(j.film ? -0.34 : -0.56) + go, both ? 0 : j.film ? 0.1 : -0.2, j.film ? 0.98 : 1.12]; const set = (a, e, side) => { a.rotation.set(j.elbowR ? x : x - 0.75, 0, side * out); e?.rotation.set(-bend, both ? -side * 0.32 : 0, 0, 'YXZ'); }; set(j.armR, j.elbowR, 1); if (both) set(j.armL, j.elbowL, -1); if (j.handR) j.handR.rotation.x = 0; }
-    hero.updateMatrixWorld(true); const p = hero.worldToLocal((j.handR || j.armR).getWorldPosition(new T.Vector3())); at = both ? [0, p.y, p.z] : [p.x, p.y, p.z]; if (!hang) deep = both ? 0.12 : 0.2; else deep = 0.05;
+    hero.updateMatrixWorld(true); const p = hero.worldToLocal((j.handR || j.armR).getWorldPosition(new T.Vector3())); if (both && j.head && CALM.has(act) && !steady) { const over = p.y + size * item.userData.size - chinOf(hero); if (over > 0.04) { const less = min(0.85, over * 1.1); j.elbowR?.rotation.set(-1.12 + less, -0.32, 0, 'YXZ'); j.elbowL?.rotation.set(-1.12 + less, 0.32, 0, 'YXZ'); hero.updateMatrixWorld(true); hero.worldToLocal((j.handR || j.armR).getWorldPosition(p)); } }
+    at = both ? [0, p.y, p.z] : [p.x, p.y, p.z]; if (!hang) deep = both ? 0.12 : 0.2; else deep = 0.05;
   }
   const rest = trip ? 1 - (trip.kind === 'give' || trip.kind === 'drop' ? 0 : trip.out) : 1; // how much the arm carries
   const lift = hang || grip[1] ? 0 : u.paper ? 0.04 : 0.12; const c = Math.cos(tilt); const s = sin(tilt);
-  item.position.set(at[0] - (grip[0] * c - y * s) * size, at[1] + lift - (grip[0] * s + y * c) * size, at[2] + deep + (grip[2] || DEEP) * size); if (j?.head && !u.paper && CALM.has(act)) { const look = 0.55 + 0.45 * sin(t * 0.8 + 1); j.head.rotation.x += 0.14 * look * rest; j.head.rotation.y += (both ? 0 : 0.2) * look * rest; } // a look at it now and then
+  item.position.set(at[0] - (grip[0] * c - y * s) * size, at[1] + lift - (grip[0] * s + y * c) * size, at[2] + deep + (grip[2] || DEEP) * size); if (both || !hang && !grip[1] && abs(item.position.x) < 0.7) item.position.y -= max(0, item.position.y + size * item.userData.size * 1.04 - chinOf(hero)); /* the face is always seen */ if (j?.head && !u.paper && CALM.has(act)) { const look = 0.55 + 0.45 * sin(t * 0.8 + 1); j.head.rotation.x += 0.14 * look * rest; j.head.rotation.y += (both ? 0 : 0.2) * look * rest; } // a look at it now and then
   if (!trip || !trip.out) return;
   // On its way: from the table or the ground to the hand, back, to somebody else, or down with a bounce.
   const from = item.position.clone(); const p = trip.out; const to = hero.worldToLocal(new T.Vector3(...trip.spot)); const big = (0.85 / hero.scale.x);
