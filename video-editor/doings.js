@@ -1,25 +1,27 @@
 // What people do in a scene: sitting down, walking, eating, sleeping and so on, as numbers for the 3D people (deep) and for the drawn ones (flat). No page and no 3D here, so the server and the tests can read it.
+import { deepMove, flatMove, MOVE_WORDS, MOVES, MOVES_ALIKE, MOVES_FACE } from './feelings-move.js';
 import { deepGesture, flatGesture } from './gestures.js';
 
 const { sin, cos, abs, min, max, PI, floor } = Math;
 export const DOINGS = {
-  sit: 'Nakaupo', sit_down: 'Umuupo', stand_up: 'Tumatayo', run: 'Tumatakbo', jump: 'Tumatalon', dance: 'Sumasayaw', wave: 'Kumakaway', sleep: 'Natutulog', eat: 'Kumakain', drink: 'Umiinom', phone: 'Nagse-cellphone', call: 'May kausap sa telepono', read: 'Nagbabasa', write: 'Nagsusulat', type: 'Nagko-computer', cook: 'Nagluluto', sweep: 'Nagwawalis', wash: 'Naglalaba', dig: 'Nagbubungkal ng lupa', carry: 'May buhat', pray: 'Nagdarasal', hide: 'Nagtatago', knock: 'Kumakatok', laugh: 'Tumatawa', cry: 'Umiiyak', fall: 'Natutumba',
+  sit: 'Nakaupo', sit_down: 'Umuupo', stand_up: 'Tumatayo', run: 'Tumatakbo', jump: 'Tumatalon', dance: 'Sumasayaw', wave: 'Kumakaway', sleep: 'Natutulog', eat: 'Kumakain', drink: 'Umiinom', phone: 'Nagse-cellphone', call: 'May kausap sa telepono', read: 'Nagbabasa', write: 'Nagsusulat', type: 'Nagko-computer', cook: 'Nagluluto', sweep: 'Nagwawalis', wash: 'Naglalaba', dig: 'Nagbubungkal ng lupa', carry: 'May buhat', pray: 'Nagdarasal', hide: 'Nagtatago', knock: 'Kumakatok', laugh: 'Tumatawa', cry: 'Umiiyak', fall: 'Natutumba', ...MOVES,
 };
 // The nearest old movement, for the styles that cannot do them.
-export const ALIKE = { sit: 'talk', sit_down: 'talk', stand_up: 'talk', run: 'walk', jump: 'cheer', dance: 'cheer', wave: 'cheer', sleep: 'think', eat: 'hold', drink: 'hold', phone: 'hold', call: 'talk', read: 'hold', write: 'work', type: 'work', cook: 'work', sweep: 'work', wash: 'work', dig: 'work', carry: 'hold', pray: 'think', hide: 'surprised', knock: 'point', laugh: 'cheer', cry: 'sad', fall: 'surprised' };
+export const ALIKE = { sit: 'talk', sit_down: 'talk', stand_up: 'talk', run: 'walk', jump: 'cheer', dance: 'cheer', wave: 'cheer', sleep: 'think', eat: 'hold', drink: 'hold', phone: 'hold', call: 'talk', read: 'hold', write: 'work', type: 'work', cook: 'work', sweep: 'work', wash: 'work', dig: 'work', carry: 'hold', pray: 'think', hide: 'surprised', knock: 'point', laugh: 'cheer', cry: 'sad', fall: 'surprised', ...MOVES_ALIKE };
 // The face that belongs to a doing, when nothing else is known.
-export const FACE_OF = { dance: 'happy', jump: 'happy', wave: 'happy', laugh: 'happy', cry: 'sad', hide: 'shock', fall: 'shock' };
+export const FACE_OF = { dance: 'happy', jump: 'happy', wave: 'happy', laugh: 'happy', cry: 'sad', hide: 'shock', fall: 'shock', ...MOVES_FACE };
 export const FEELINGS = ['happy', 'sad', 'shock', 'angry', 'doubt', 'plain'];
 // Words of a line or a picture that say what somebody does; the first that fits.
 export const DOING_WORDS = [
+  ...MOVE_WORDS,
   ['sit_down', /\b(umupo|naupo|uupo|sat down|sits down)\b/], ['stand_up', /\b(tumayo|tatayo|bumangon|stood up|stands up|gets up)\b/], ['sleep', /\b(natutulog|natulog|nakatulog|himbing|nakahiga|humiga|asleep|sleeping|sleeps|lying in bed)\b/], ['run', /\b(tumakbo|tumatakbo|tatakbo|kumaripas|sprint\w*|running|runs|ran)\b/], ['cry', /\b(umiyak|umiiyak|humagulgol|humahagulgol|crying|cries|sobbing|weeping)\b/], ['laugh', /\b(tumawa|tumatawa|humalakhak|humahalakhak|laugh\w*)\b/], ['knock', /\b(kumatok|kumakatok|knock\w*)\b/], ['hide', /\b(nagtago|nagtatago|hiding|hides|hid)\b/], ['pray', /\b(nagdasal|nagdarasal|lumuhod|nakaluhod|pray\w*|kneel\w*)\b/], ['fall', /\b(natumba|nadapa|nadulas|bumagsak siya|fell down|collapsed|trips over)\b/],
   ['call', /\b(tumawag|tumatawag|kausap sa telepono|on the phone with|calling)\b/], ['phone', /\b(nag-?(?:text|scroll|cellphone|chat)|nagti-?text|texting|scrolling|looking at (?:his|her|the) phone)\b/], ['type', /\b(nagta-?type|nagko-?computer|typing|at (?:his|her|the) (?:laptop|computer))\b/], ['read', /\b(nagbasa|nagbabasa|binasa|binabasa|reading|reads)\b/], ['write', /\b(nagsulat|nagsusulat|sinulat|isinulat|writing|writes)\b/], ['cook', /\b(nagluto|nagluluto|niluto|nilaga|nagprito|cooking|cooks|frying|stirring)\b/], ['eat', /\b(kumain|kumakain|sumubo|eating|eats|ate)\b/], ['drink', /\b(uminom|umiinom|humigop|drinking|drinks)\b/], ['sweep', /\b(nagwalis|nagwawalis|sweeping|sweeps)\b/], ['wash', /\b(naglaba|naglalaba|naghugas|naghuhugas|washing|laundry)\b/], ['dig', /\b(naghukay|naghuhukay|nagbungkal|nagtanim|nagtatanim|digging|digs|planting|hoeing)\b/], ['carry', /\b(nagbuhat|nagbubuhat|binuhat|pasan|carrying|carries)\b/], ['dance', /\b(sumayaw|sumasayaw|danc(?:e|es|ing))\b/], ['jump', /\b(tumalon|tumatalon|lumundag|jump\w*)\b/], ['wave', /\b(kumaway|kumakaway|waving|waves (?:goodbye|hello))\b/], ['sit', /\b(nakaupo|sitting|seated|sits)\b/],
 ];
 export const doingIn = (text) => DOING_WORDS.find(([, words]) => words.test(text))?.[0] || '';
 // Those who move from one spot to another.
-export const TRAVELS = { walk: 1, run: 2.1, carry: 0.7 };
+export const TRAVELS = { walk: 1, run: 2.1, carry: 0.7, sneak: 0.46 };
 // The same in units of the 3D world for a second, as far as the steps really reach, so that no foot slides.
-export const SPEED = { walk: 1.65, run: 4.4, carry: 1.3 };
+export const SPEED = { walk: 1.65, run: 4.4, carry: 1.3, sneak: 0.85 };
 
 const ease = (p) => { const x = min(1, max(0, p)); return x * x * (3 - 2 * x); };
 const mixed = (a, b, k) => (Array.isArray(a) ? a.map((v, i) => mixed(v, b[i], k)) : a + (b - a) * k);
@@ -69,7 +71,7 @@ export function deep(act, t, seed = 0, talks = false) {
     case 'knock': { const p = t % 1.7; const hit = p < 1.05 ? max(0, sin((p / 0.35) * PI * 2)) * (p % 0.35 < 0.175 ? 1 : 0) : 0; return { ...REST, yaw: 1.05, lean: 0.06, armR: [-1.05 - hit * 0.22, 0.04, 1.15 - hit * 0.35, 0.1], armL: [0, 0.12, 0.3, 0], legL: [0.12, 0.02, 0.1], legR: [-0.1, 0.02, 0.05] }; }
     case 'laugh': { const b = abs(sin(t * 8)); return { ...REST, y: -b * 0.03, lean: -0.1 + b * 0.05, armL: [-0.5, 0.05, 1.5, 0.75], armR: [-0.35, 0.35 + b * 0.1, 1.2, 0.2], head: [-0.16 + b * 0.09, 0, 0.06] }; }
     case 'cry': { const s = sin(t * 11) * 0.02; return { ...REST, lean: 0.14 + s, armL: [-0.85, 0.26, 2.15, 0.3], armR: [-0.85 + s, 0.26, 2.15, 0.3], head: [0.2 + s, 0, 0] }; }
-    default: return deepGesture(act, t, seed, talks);
+    default: { const m = deepMove(act, t, seed, talks, planted); return m ? { ...REST, ...m } : deepGesture(act, t, seed, talks); }
   }
 }
 
@@ -109,7 +111,7 @@ export function flat(act, t, seed = 0, talks = false) {
     case 'knock': { const p = t % 1.7; const hit = p < 1.05 && p % 0.35 < 0.13 ? 1 : 0; return { ...STAND, lean: 0.03, arms: arms([-88, -178], [-70, -130], [104, -214], [140 + hit * 16, -262]), knocks: hit }; }
     case 'laugh': { const b = abs(sin(t * 8)); return { ...STAND, low: b * 5, lean: -0.07, arms: arms([-88, -174], [4, -156], [102, -186], [34, -166]), nod: -0.1 + b * 0.05 }; }
     case 'cry': return { ...STAND, lean: 0.05, arms: arms([-104, -214], [-34, -304 + quick], [112, -214], [66, -304 - quick]), nod: 0.1 };
-    default: return flatGesture(act, t, seed, talks);
+    default: return flatMove(act, t, seed, talks, flatSteps) || flatGesture(act, t, seed, talks);
   }
 }
 // Whole seconds at which something is heard while it is done: [seconds between, name of the sound in ambience.js].

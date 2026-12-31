@@ -8788,4 +8788,38 @@ Buo na. Tapos na ang lahat ng node.|Complete. All nodes are finished.
 Binubuksan ang Nodes|Opening Nodes
 Mga file|Files
 Oras ng bawat hakbang|Time of each step
-{0} node|{0} nodes`);
+{0} node|{0} nodes
+Niyayakap|Hugging
+Pumapalakpak|Clapping
+Tumatango|Nodding
+Umiiling|Shaking the head
+Nagagalit|Angry
+Nagkikibit-balikat|Shrugging
+Dahan-dahang lumalakad|Sneaking
+Yumuyuko|Bowing
+Nag-iinat|Stretching
+Lumilingon|Looking around
+Kapag may malubha pa rin?|If something serious is left?
+Huwag i-post, ipakita muna sa akin|Do not post, show me first
+Walang tunog ang buong video|The whole video has no sound
+Mahina ang tunog ng buong video|The sound of the whole video is low
+Biglang napuputol ang tunog sa dulo|The sound is cut off at the end
+Hindi mabuksan ang tapos na video|The finished video cannot be opened
+Inaalis ang itim na bahagi|Removing the black part
+{0} itim na bahagi ang inalis|{0} black parts removed
+Pinapanood ulit para makasiguro|Watching it again to be sure
+Pinapanood ulit: {0}%|Watching it again: {0}%
+Ikot {0}: {1}|Round {0}: {1}
+Hindi muna ipo-post. {0}|Not posted yet. {0}
+Hinihintay ka: may nakitang mali sa video. Panoorin muna, tapos ikaw ang mag-post.|Waiting for you: something is wrong in the video. Watch it first, then post it yourself.
+Tapos na ang video, pero hindi muna ipinost: may nakitang mali. Nasa node ang dahilan.|The video is done, but not posted yet: something is wrong. The reason is in the node.
+May malubha pang natira. Panoorin mo muna.|Something serious is left. Watch it first.
+Pasado: pinanood ang mismong tapos na video, {0} larawan at ang tunog.|Passed: the finished video itself was watched, {0} pictures and the sound.
+Pasado: pinanood ang mismong tapos na video, {0} larawan at ang tunog, {1} ikot.|Passed: the finished video itself was watched, {0} pictures and the sound, {1} rounds.
+Hindi napanood ang tapos na video.|The finished video could not be watched.
+Takbo ng opisina|Office activity
+24 oras na ang nakalipas|24 hours ago
+ngayon|now
+Naghihintay ng utos|Waiting for an order
+Mas nauna|Earlier
+{0} gawain sa huling 24 na oras|{0} tasks in the last 24 hours`);

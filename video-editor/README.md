@@ -139,6 +139,9 @@ Website para i-edit ang maiikling video:
 - **Hanapin at Handa sa post sa Live editor** (`live-more.js`, `live-more.css`): isang hanapan sa lahat ng panel at 806 na gamit (Ctrl K), pangalan ng project sa itaas, at pitong tsek bago i-post (`lacksOf`)
 - **Galaw ng bagay** (`moveOf`, `outOf` sa `held.js`): kinukuha, inilalapag, iniaabot at nahuhulog sa oras ng salita; `small-things.js` ang mga gamit araw-araw
 - **Pagbukas at oras ng Nodes** (`boot.js`, `reckon` sa `node-hack.js`)
+- **Kilos ng damdamin** (`feelings-move.js`): yakap, palakpak, tango, iling, galit, kibit-balikat, patingkayad, yuko, inat, nginig, lingon
+- **Mahigpit na Fix my flop** (`flop-scan.js`, `flopFix`): inaayos, ine-export, at pinapanood ulit hanggang tatlong ikot; hindi ipino-post ang may malubha
+- **Ngayon ng opisina** (`hall-term.css`, `pulse` sa `hall-board.js`)
 - **Hawak o nakapatong** (`held.js`): `isHeld` mula sa pangungusap at galaw, `intoHand` sa kamay ng lahat ng istilo, `topsOf` para sa mga mesa, kama at istante ng lugar
 - **Mga bagay sa 3D** (`real-things.js`, `more-things.js`): totoong hugis at galaw para sa mga emoji ng eksena; ang wala rito ay pinakapal na emoji pa rin (`cutOut`)
 - **Hacker style ng Nodes** (`node-hack.js`, `node-hack.css`): console na may totoong log at tumatanggap ng utos (`ORDERS`, `readSetting`, `suggest`), monitor ng ginagawang larawan; naka-on sa simula, nasa Higit pa ang patay (`nodes-look`)

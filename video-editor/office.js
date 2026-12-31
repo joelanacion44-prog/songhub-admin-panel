@@ -858,7 +858,7 @@ let cloud = 'Nag-e-edit kahit patay ang phone. Dito ipinapadala ang video.';
 let crew = new Map();
 const EDITING = ['edit', 'caption', 'revise', 'broll', 'music', 'sfx', 'translate'];
 const OTHERS = { admin: 'Admin', security: 'Security', it: 'IT', manager: 'Manager', posting: 'Posting', night: '24/7', editor: 'Video Editor', export: 'Export', gen: 'AI Video' };
-const nameOf = (id) => OTHERS[id] || (BOTS[id]?.name || EDITOR_BOTS[id][0]).replace(/ bot$/, '');
+const nameOf = (id) => OTHERS[id] || (BOTS[id]?.name || EDITOR_BOTS[id]?.[0] || String(id)).replace(/ bot$/, '');
 const seatOf = (id) => [id, nameOf(id), JOBS[id]];
 const FRONT = ['gen', 'editor', 'export', 'edit', 'caption']; // where most of the work can be seen
 // The office in 3D, or the drawn one where the device cannot show it (or where the owner chose that).

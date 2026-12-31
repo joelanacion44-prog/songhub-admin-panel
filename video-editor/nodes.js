@@ -80,6 +80,7 @@ function status(message, bad = false) {
   $('status').hidden = !message;
   $('status').textContent = message;
   $('status').classList.toggle('bad', bad);
+  $('status').classList.toggle('waits', !bad && /…$/.test(message)); // something is going on: cells that move, in the hacker look
   clearTimeout(statusTimer);
   statusTimer = setTimeout(() => { $('status').hidden = true; }, bad ? 12000 : 6000);
 }
@@ -1697,7 +1698,7 @@ async function drawScenes(node, signal) {
   setClear(node.values.clear === '1');
   try { return await makeScenes(node, signal); } finally { setLens(null); setClear(false); }
 }
-const DRAWN_AS = 'mga tauhan 20 '; // another one when the drawings have changed, so that films of the old look are made anew
+const DRAWN_AS = 'mga tauhan 21 '; // another one when the drawings have changed, so that films of the old look are made anew
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;
@@ -1913,20 +1914,29 @@ const flopAfter = (node) => graph.nodes.some((n) => n.type === 'flop' && ancesto
 async function flopFix(node, signal) {
   const source = filmNode(graph, node.id); const film = results[source.id]; const behind = [source.id, ...ancestors(graph, source.id).map((n) => n.id)].find((id) => projects.has(id)); const project = projects.get(behind); const line = ancestors(graph, node.id); const script = line.find((n) => n.type === 'script'); const password = sessionStorage.getItem(PASSWORD); const { video, name } = film; let looked = film.looked; const { title } = wordsFor(node); const titled = title && title.trim().split(/\s+/).length <= 7 ? title.trim() : ''; // a short title is a good first sentence
   const checks = graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node);
-  const pass = (note, flop) => keep(node.id, { video, name, looked, note, ...(flop && { flop }) });
+  const strict = node.values.gate !== 'go'; const pass = (note, flop, grave = []) => keep(node.id, { video, name, looked, note: grave.length && strict ? `Hindi muna ipo-post. ${grave[0].text}` : note, ...(flop && { flop }), ...(grave.length && strict && { held: true }) });
   try {
-    mark(node.id, 'now', 'Sinisiyasat ang tapos na video…'); const { fixFlop, watchFilm, findingsOf } = await import('./flop-scan.js');
+    mark(node.id, 'now', 'Sinisiyasat ang tapos na video…'); const { fixFlop, watchFilm, findingsOf, graveIn } = await import('./flop-scan.js');
     const [seen, rules] = await Promise.all([watchFilm(video, { tell: (say, part) => showWork(node.id, say, null, part), signal }), Promise.race([askBox({ action: 'flopRules' }, signal).catch(() => null), new Promise((ok) => { setTimeout(ok, 8000, null); })])]);
-    if (!project) { const found = findingsOf({ marks: [], weak: [] }, seen, null); await pass(found.length ? `${found.length} ang nakita. Hiwa-hiwalay ang bahagi ng video na ito, kaya hindi maayos dito` : 'Walang nakatigil, itim o tahimik na bahagi'); if (found.length) results[node.id].parts = [{ title: 'Nakita', text: found.map((f) => f.text).join('\n') }]; } else {
+    const unseen = { id: 'unseen', text: 'Hindi mabuksan ang tapos na video' };
+    if (!project) { const found = seen ? findingsOf({ marks: [], weak: [] }, seen, null) : [unseen]; await pass(found.length ? `${found.length} ang nakita. Hiwa-hiwalay ang bahagi ng video na ito, kaya hindi maayos dito` : 'Walang nakatigil, itim o tahimik na bahagi', null, graveIn(found)); if (found.length) results[node.id].parts = [{ title: 'Nakita', text: found.map((f) => f.text).join('\n') }]; } else {
       let got; let made = null; await store.erase(); await store.restore(project.saved);
       await onBench({ saved: true }, password, ({ view, say, part }) => showWork(node.id, part ? `Ini-export ang inayos, ${Math.round(part * 100)}%` : say, view, part), signal, async (bench) => {
-        const { ed } = bench; got = await fixFlop(ed, bench, { film: seen, rules, fix: node.values.how === 'fix', cut: Number(node.values.cut), hook: (script && results[script.id]?.hook) || titled, ask: (path, v, s) => patient(node, signal, () => askApi(path, v, s)), bare: (media, time, clip, short) => bareOf(ed, media, time, clip, short), tell: (say) => showWork(node.id, say, null, 0.6), signal });
-        if (got.to < got.from) { got = { ...got, did: [], to: got.from, left: got.found, bins: got.before }; return; } // worse than it was: the film stays as it is
-        if (checks) looked = await lookOver(bench, project.silent, (say) => showWork(node.id, say)); if (!got.did.length && !looked?.fixed.length) return;
-        showWork(node.id, 'Ini-export ang inayos…'); made = await bench.export(); await bench.saved();
+        const { ed } = bench; let watched = seen; const most = node.values.how === 'fix' ? 3 : 1; const all = []; const usable = (f) => ({ found: f ? graveIn(findingsOf({ marks: [], weak: [] }, f, null)) : [unseen] });
+        for (let round = 1; round <= most; round++) { // mended, exported, and then the new film itself is watched: until nothing bad is left
+          const now = await fixFlop(ed, bench, { film: watched, rules, fix: node.values.how === 'fix', cut: round === 1 ? Number(node.values.cut) : 0, hook: (script && results[script.id]?.hook) || titled, ask: (path, v, s) => patient(node, signal, () => askApi(path, v, s)), bare: (media, time, clip, short) => bareOf(ed, media, time, clip, short), tell: (say) => showWork(node.id, `${round > 1 ? `Ikot ${round}: ` : ''}${say}`, null, 0.6), signal });
+          if (now.to < now.from) { if (!got) got = { ...now, did: [], to: now.from, left: now.found, bins: now.before }; break; } // worse than it was: the film stays as it is
+          if (round === 1) got = now; const changed = now.did.length; if (round > 1 && !changed) break; const seenBy = checks ? await lookOver(bench, project.silent, (say) => showWork(node.id, say)) : looked; if (!changed && !(checks && seenBy?.fixed.length)) { looked = seenBy; break; }
+          showWork(node.id, 'Ini-export ang inayos…'); const film_ = await bench.export(); showWork(node.id, 'Pinapanood ulit para makasiguro', null, 0.01); const again = await watchFilm(film_.video, { tell: (say, part) => showWork(node.id, `Pinapanood ulit: ${Math.round(part * 100)}%`, null, part), signal });
+          if (usable(again).found.length > usable(made ? watched : seen).found.length) { if (!made) got = { ...got, did: [], to: got.from, left: got.found, bins: got.before }; break; } // the new one is worse to look at: the older film goes on
+          made = film_; watched = again; looked = seenBy; all.push(...now.did.filter((d) => !all.includes(d))); await bench.saved();
+          const left = again ? findingsOf({ marks: [], weak: [] }, again, null) : [unseen]; got = { ...got, did: all, to: now.to, bins: now.bins, rounds: round, sure: Boolean(again), looked: again?.looked || 0, left: [...left, ...now.left.filter((f) => !['black', 'frozen', 'quiet', 'mute', 'soft', 'cutoff', 'unseen'].includes(f.id))] };
+          if (!left.some((f) => ['black', 'frozen'].includes(f.id))) break;
+        }
+        if (!made) { got.left = seen ? got.left : [unseen, ...got.left]; got.sure = Boolean(seen); got.looked = seen?.looked || 0; }
       });
-      const { before, ...flop } = got; const say = got.did.length ? `Kapit sa manonood: ${got.from}, naging ${got.to}. ${got.did.join(', ')}` : got.found.length ? `${got.found.length} ang nakita. ${node.values.how === 'fix' ? 'Walang naiayos nang kusa' : 'Hindi ginalaw, gaya ng pinili mo'}` : `Walang matamlay na bahagi. Kapit sa manonood: ${got.from} sa 95`;
-      if (made) await keep(node.id, { ...made, looked, flop, note: say }); else await pass(say, flop);
+      const { before, ...flop } = got; const grave = graveIn(made ? got.left : got.found.length ? got.found : got.left); const say = got.did.length ? `Kapit sa manonood: ${got.from}, naging ${got.to}. ${got.did.join(', ')}${got.sure ? '. Pinanood ulit' : ''}` : got.found.length ? `${got.found.length} ang nakita. ${node.values.how === 'fix' ? 'Walang naiayos nang kusa' : 'Hindi ginalaw, gaya ng pinili mo'}` : `Walang matamlay na bahagi. Kapit sa manonood: ${got.from} sa 95`; flop.grave = grave.map((f) => f.text);
+      if (made) await keep(node.id, { ...made, looked, flop, note: grave.length && strict ? `Hindi muna ipo-post. ${grave[0].text}` : say, ...(grave.length && strict && { held: true }) }); else await pass(say, flop, grave);
     }
   } catch (error) { if (signal.aborted) throw error; console.warn(error); looked = film.looked; await pass(`Hindi natapos ang pagsisiyasat (${error.message}). Ang video ng Live editor ang gagamitin.`); }
   projects.delete(behind);
@@ -1950,7 +1960,7 @@ async function managerCheck(node) {
   if (held) mark(node.id, 'bad', results[node.id].note);
 }
 // Why this node has to wait for the owner, or nothing.
-const heldBy = (node) => (ancestors(graph, node.id).some((n) => results[n.id]?.held) ? 'Hinihintay ka: may nakitang mali ang Manager check. Panoorin muna, tapos ikaw ang mag-post.' : '');
+const heldBy = (node) => (ancestors(graph, node.id).some((n) => results[n.id]?.held) ? 'Hinihintay ka: may nakitang mali sa video. Panoorin muna, tapos ikaw ang mag-post.' : '');
 const appsOf = (node) => graph.nodes.filter((n) => TYPES[n.type].posts && ancestors(graph, n.id).includes(node));
 // Those that can be posted from here with one press; the others open their own app.
 const waitingApps = (node) => (filmOf(node)?.video ? appsOf(node).filter((n) => n.values.when && !results[n.id]?.url && !results[n.id]?.queued && !results[n.id]?.given) : []);
@@ -2874,7 +2884,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   const sent = graph.nodes.filter((n) => results[n.id]?.url).map((n) => TYPES[n.type].name);
   if (!problem && film) { goTo(film.id); showOutcome(); }
   const missed = !problem && [...states].flatMap(([id, state]) => (state.kind === 'bad' ? [TYPES[graph.nodes.find((n) => n.id === id)?.type]?.name] : [])).filter(Boolean);
-  if (!problem && graph.nodes.some((n) => results[n.id]?.held)) return status('Tapos na ang video, pero hindi muna ipinost: may nakita ang Manager check. Nasa node ang dahilan.', true);
+  if (!problem && graph.nodes.some((n) => results[n.id]?.held)) return status('Tapos na ang video, pero hindi muna ipinost: may nakitang mali. Nasa node ang dahilan.', true);
   if (missed?.length) return status(`Tapos na ang video, pero hindi natuloy ang ${missed.join(', ')}. Nasa node ang dahilan.`, true);
   return status(problem || (sent.length ? `Tapos na, at na-post na sa ${sent.join(', ')}.` : 'Tapos na ang lahat ng node. Panoorin muna ang video bago i-post.'), Boolean(problem));
 }
@@ -2924,7 +2934,7 @@ if (saved) for (const [id, list] of await store.read('nodeMedia').catch(() => nu
 let site = null; let siteAsked = false;
 function askSite() { if (siteAsked || sessionStorage.getItem('editor-cloud') || !sessionStorage.getItem(PASSWORD) || !graph.nodes.some((n) => TYPES[n.type].posts)) return; siteAsked = true; askBox({ action: 'accounts' }).then((got) => { site = { on: Object.keys(got || {}).filter((k) => got[k]?.can?.includes?.('post') || (got[k] && !got[k].can)) }; }, (error) => { site = /lalagyan|storage/i.test(error.message) ? { shut: true, on: [] } : null; }).then(() => { steps?.draw(); hud?.drawn(); }); }
 const missing = () => missingOf(graph, { chosen: (id) => files.get(id)?.length || 0, site });
-desk = createConsole({ nodes: () => order, missing, time: timeSay, running: () => Boolean(stop), press: (id) => $(id).click(), view: (id) => document.querySelectorAll('#viewAs button')[id === 'map' ? 1 : 0].click(), open: (id) => openNode(id, true), redraw: () => { steps.place(); steps.draw(); hud?.drawn(); },
+desk = createConsole({ usual: (type) => times.of([type]), nodes: () => order, missing, time: timeSay, running: () => Boolean(stop), press: (id) => $(id).click(), view: (id) => document.querySelectorAll('#viewAs button')[id === 'map' ? 1 : 0].click(), open: (id) => openNode(id, true), redraw: () => { steps.place(); steps.draw(); hud?.drawn(); },
   turn: (node, on) => { if (!canRest(node.type)) return false; if (Boolean(node.off) === on) switchNode(node); return Boolean(node.off) !== on; }, change: (node, name, value) => { remember(); node.values[name] = value; if (node.type === 'styleedit') ownStyle(node, name); states.delete(node.id); saveGraph(); render(); }, trial: (node) => (canTry(node) ? (tryNode(node), true) : false), add: (words) => { if (!free()) return; openAdd(); if (words) { $('kindFind').value = words; $('kindFind').dispatchEvent(new Event('input')); } },
   wish: (words) => { $('wish').click(); $('wishText').value = words; $('wishText').dispatchEvent(new Event('input')); }, result: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null) });
 steps = createSteps({ desk, graph: () => graph, order: () => order, states, brief: summaryOf, work: workOf, glimpse, stateName, missing, time: timeSay, finished: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null), open: (id) => openNode(id, true), viewed: () => hud?.looked(), docked: () => { if (!stop && graph.nodes.length && graph.nodes.every((n) => cardOf(n.id))) fit(graph.wide ? 0.85 : 0.72); }, add: () => { if (free()) openAdd(); }, rest: (node) => switchNode(node), tie: () => { if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; } changed(); tidy(); }, pick: (node) => pickFiles(node, true), running: () => Boolean(stop), picked: () => picked });

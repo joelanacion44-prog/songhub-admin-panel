@@ -12,9 +12,10 @@ const ORDERS = [
 const PAIRS = [['two', 'face', 'them', 'insert', 'wide', 'face'], ['them', 'two', 'face', 'insert', 'two', 'them'], ['wide', 'them', 'face', 'two', 'insert', 'face'], ['face', 'them', 'two', 'insert', 'low', 'them']];
 export const VIEWS = ['wide', 'full', 'mid', 'face', 'side', 'low', 'high', 'back', 'insert', 'two', 'them'];
 const FIRST = { mukha: 'face', drone: 'high', mababa: 'low', mataas: 'high', likod: 'back', tagilid: 'side' }; // an angle that was chosen begins the scene
-const STRONG = ['surprised', 'sad', 'cry', 'fall', 'hide', 'laugh'];
+const STRONG = ['surprised', 'sad', 'cry', 'fall', 'hide', 'laugh', 'scold', 'tremble'];
 const LYING = ['sleep', 'fall'];
-const TABLED = ['eat', 'write', 'type', 'cook', 'read', 'wash']; // from behind there is nothing to see of it
+const TABLED = ['eat', 'write', 'type', 'cook', 'read', 'wash', 'bow', 'clap', 'no', 'nod', 'shrug', 'hug', 'tremble', 'scold'];
+const OWN = { hug: ['two', 'full', 'high'], bow: ['full', 'side', 'wide'] }; // what has to be seen whole // from behind there is nothing to see of it
 // Where a cut may be: on the end of a phrase, about one and a half seconds apart.
 export function cutsFor(say, seconds, every = 1.55) {
   const count = max(1, Math.round(seconds / every)); const ends = []; let at = 0; const all = say.length || 1; for (const m of say.matchAll(/\S+\s*/g)) { at += m[0].length; if (at < all) ends.push([(at / all) * seconds, /[.,!?;:…]\s*$/.test(m[0])]); }
@@ -25,9 +26,10 @@ export function cutsFor(say, seconds, every = 1.55) {
 export function directed({ say = '', n = 0, act = 'talk', angle = '', things = false, pair = false, grand = false }, seconds) {
   const cuts = cutsFor(say, seconds); let order = (pair ? PAIRS[n % PAIRS.length] : ORDERS[n % ORDERS.length]).filter((v) => (v !== 'insert' || things) && !(v === 'back' && TABLED.includes(act)));
   if (LYING.includes(act) && !pair) order = ['wide', 'mid', 'face', ...(things ? ['insert'] : [])]; const lead = FIRST[angle]; if (lead && order.includes(lead)) order = [lead, ...order.filter((v) => v !== lead)];
-  if (['sit_down', 'stand_up', 'fall', 'walk', 'run', 'knock'].includes(act) && ['face', 'insert'].includes(order[0])) order = [order[1], order[0], ...order.slice(2)]; // first it has to be seen
+  if (['sit_down', 'stand_up', 'fall', 'walk', 'run', 'knock', 'hug', 'bow', 'sneak', 'stretch', 'clap'].includes(act) && ['face', 'insert'].includes(order[0])) order = [order[1], order[0], ...order.slice(2)]; // first it has to be seen
   if (grand && cuts.length > 1 && n % 2 === 0 && !lead) order = ['wide', ...order.filter((v) => v !== 'wide')]; // a famous place is shown first
   if (things && cuts.length > 1 && !order.slice(0, cuts.length).includes('insert')) order[1] = 'insert'; if (STRONG.includes(act) && cuts.length > 1 && !order.slice(0, cuts.length).includes('face')) order[order[cuts.length - 1] === 'insert' ? max(0, cuts.length - 2) : cuts.length - 1] = 'face';
+  if (OWN[act]) order = OWN[act];
   let last = ''; return cuts.map((from, i) => { let view = order[i % order.length]; for (let k = 1; view === last && k < order.length; k++) view = order[(i + k) % order.length]; last = view; return { from, to: min(seconds, cuts[i + 1] ?? seconds), view, kind: { full: 'wide', side: 'mid', low: 'mid', high: 'wide', back: 'mid', two: 'wide', them: 'face' }[view] || view, n: n * 7 + i }; });
 }
 // The last scene: the cuts are over with the last word, and then the camera slowly goes away from the person until the end.

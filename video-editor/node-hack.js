@@ -105,9 +105,9 @@ export function createConsole(api) {
   // One bar that goes along from row to row: rows are drawn anew all the time, and a movement of the style sheet would begin again each time. Everything here follows the clock.
   const load = make('div', 'hack-load'); load.setAttribute('aria-hidden', 'true'); const cells = make('i'); const share = make('b'); const since = make('small'); load.append(cells, share, since); let at = { id: '', type: '', part: 0, from: 0 }; let spin = 0;
   function turn() {
-    if (document.hidden || !isHack()) return; const now = Date.now(); const sign = SPIN[Math.floor(now / 110) % SPIN.length]; const known = at.part > 0; const width = known ? Math.min(1, at.part) : 0.22; const left = known ? 0 : ((now % 1800) / 1800) * 1.22 - 0.22;
+    if (document.hidden || !isHack()) return; const now = Date.now(); const sign = SPIN[Math.floor(now / 110) % SPIN.length]; const real = at.part > 0; const mean = !real && at.from ? api.usual?.(at.type) : 0; const guess = mean > 3 ? Math.min(0.95, 1 - Math.exp(-1.5 * (now - at.from) / 1000 / mean)) : 0; /* from how long it took before on this device */ const known = real || guess > 0; const width = real ? Math.min(1, at.part) : guess || 0.22; const left = known ? 0 : ((now % 1800) / 1800) * 1.22 - 0.22;
     for (const el of [cells, meter]) { el.style.setProperty('--from', `${left * 100}%`); el.style.setProperty('--wide', `${width * 100}%`); }
-    share.textContent = known ? `${Math.round(at.part * 100)}%` : ''; since.textContent = at.from ? clock((now - at.from) / 1000) : '';
+    share.textContent = real ? `${Math.round(at.part * 100)}%` : guess ? `~${Math.round(guess * 100)}%` : ''; since.textContent = at.from ? clock((now - at.from) / 1000) : '';
     for (const el of document.querySelectorAll('.console-log li:not(.now) [data-spin],.node.card:not(.now) [data-spin]')) delete el.dataset.spin;
     for (const el of document.querySelectorAll('#stepList li.now .step-mark,.console-log li.now b,.console-watch strong,.node.card.now .title small,.console-head[data-kind=run] strong')) el.dataset.spin = sign;
     const card = document.querySelector('#world .node.card.now .meter'); if (card) { card.style.setProperty('--from', `${left * 100}%`); card.style.setProperty('--wide', `${width * 100}%`); }
@@ -124,7 +124,7 @@ export function createConsole(api) {
     if (what.textContent !== TYPES[type].name) { what.textContent = TYPES[type].name; if (!picture) film.hidden = true; } if (say && doing.textContent !== say) doing.textContent = say; big.textContent = part > 0 ? `${Math.round(part * 100)}%` : ''; big.hidden = !(part > 0);
     if (!picture?.width || Date.now() - drawnAt < 220) return; drawnAt = Date.now(); film.hidden = false; const h = 220; const w = Math.round((h * picture.width) / picture.height); if (film.width !== w || film.height !== h) Object.assign(film, { width: w, height: h }); film.getContext('2d').drawImage(picture, 0, 0, w, h);
   }
-  return { el: box, loading: (id) => (isHack() && began && at.id === id ? load : null), dock(on) { box.classList.toggle('docked', on); if (on) folds(); else box.classList.remove('open'); }, sync, shown: isHack,
+  return { el: box, usual: (type) => api.usual?.(type) || 0, loading: (id) => (isHack() && began && at.id === id ? load : null), dock(on) { box.classList.toggle('docked', on); if (on) folds(); else box.classList.remove('open'); }, sync, shown: isHack,
     begin() { spent = []; report.hidden = true; began = Date.now(); used = true; last.id = ''; lines.replaceChildren(); note('Sinimulan'); watch.hidden = false; film.hidden = true; drawnAt = 0; look(); beat = setInterval(tick, 1000); tick(); at = { id: '', type: '', part: 0, from: 0 }; clearInterval(spin); spin = setInterval(turn, calm ? 1000 : 110); },
     // One row for each node: it says what is done now and in the end how it went.
     tell(id, type, kind, say, part = 0, picture = null) {
