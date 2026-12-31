@@ -1424,7 +1424,7 @@ Channel mo|Your channel
 Binabasa ang YouTube…|Reading YouTube…
 I-save bilang larawan|Save as a picture
 I-download (CSV)|Download (CSV)
-Gaano katagal|How long
+Gaano katagal|How long it takes
 Bahagi ng page|Parts of the page
 Walang GPS ang browser na ito.|This browser has no GPS.
 Hindi pinayagan ang lokasyon. Pindutin ang icon sa tabi ng address ng site para payagan.|Location was not allowed. Press the icon beside the site address to allow it.
@@ -8514,4 +8514,61 @@ Hanapin ang setting (Ctrl K)|Find a setting (Ctrl K)
 Hal. font, bilis, green screen, musika|E.g. font, speed, green screen, music
 Walang ganyang setting. Subukan ang ibang salita, o ang Gamit.|No such setting. Try another word, or Tools.
 Ipakita ang lahat ng bahagi|Show all parts
-Naka-save|Saved`);
+Naka-save|Saved
+Sinisiyasat ang tapos na video: matamlay, nakatigil, itim o tahimik na bahagi at mahinang simula. Inaayos ang kaya bago ang Manager check|Scans the finished film for dull, frozen, black or silent parts and a weak start. Mends what it can before the Manager check
+Kapag may matamlay|When something is dull
+Ayusin agad|Mend it at once
+Sabihin lang, huwag galawin|Only tell me, change nothing
+Sinisiyasat ang tapos na video…|Scanning the finished film…
+Sinisiyasat ang video: {0}%|Scanning the film: {0}%
+Pinakikinggan kung may biglang tahimik|Listening for sudden silence
+Ginagalaw ang nakatigil na bahagi|Moving the parts that stand still
+Ini-export ang inayos…|Exporting the mended film…
+Ini-export ang inayos, {0}%|Exporting the mended film, {0}%
+Kapit sa manonood, mula 0 hanggang 95.|Hold on viewers, from 0 to 95.
+Kapit sa manonood, mula 0 hanggang 95. Walang naidagdag na puntos.|Hold on viewers, from 0 to 95. No points were added.
+Kapit sa manonood, mula 0 hanggang 95. Malakas na bago pa siyasatin.|Hold on viewers, from 0 to 95. It was strong before the scan.
+Walang matamlay, nakatigil, itim o tahimik na bahagi.|No dull, frozen, black or silent parts.
+Walang matamlay na bahagi. Kapit sa manonood: {0} sa 95|No dull parts. Hold on viewers: {0} of 95
+{0} ang nakita. Hindi ginalaw, gaya ng pinili mo|{0} found. Nothing was changed, as you chose
+{0} ang nakita. Walang naiayos nang kusa|{0} found. Nothing could be mended by itself
+Itim ang larawan, {0} hanggang {1}|The picture is black, {0} to {1}
+Nakatigil ang larawan, {0} hanggang {1}|The picture stands still, {0} to {1}
+Walang tunog, {0} hanggang {1}|No sound, {0} to {1}
+Matamlay, {0} hanggang {1}: {2}|Dull, {0} to {1}: {2}
+Mahina ang simula. {0}|The start is weak. {0}
+Dito madalas umalis ang nanonood ng channel mo, {0} hanggang {1}, at walang bagong nangyayari|Viewers of your channel often leave here, {0} to {1}, and nothing new happens
+Natira, payo lang|Still there, only advice
+{0} ang naghihintay ng sagot|{0} waiting for an answer
+Sagot na ang lahat|Everything is answered
+{0} nasagot ngayong araw. Tumitingin ang bot bawat oras kahit nakapatay ang phone mo, at bawat 90 segundo habang bukas ito.|{0} answered today. The bot looks every hour even when your phone is off, and every 90 seconds while this is open.
+Hindi pa nakakonekta|Not connected yet
+Hinihintay ang OK mo|Waits for your OK
+Kusang sumasagot|Answers by itself
+Bahagi ng Inbox|Parts of the Inbox
+Hanapin ang pangalan o salita|Search a name or a word
+Hanapin sa mga mensahe|Search the messages
+Saan galing|Where it came from
+Ang usapan|The conversation
+Walang tumugma sa hanap mo.|Nothing matches your search.
+Lalabas dito ang bagong comment at chat.|New comments and chats appear here.
+Pumili ng mensahe|Choose a message
+Mababasa mo rito ang buong usapan.|You can read the whole conversation here.
+Bumalik sa listahan|Back to the list
+Sa post:|On the post:
+Sulat ng AI|Written by the AI
+Tandaan ang sagot na ito, para siya na ang sumagot sa susunod|Remember this answer, so that the bot can answer next time
+Isulat muna ang sagot.|Write the answer first.
+Naipadala na, pero puno na ang impormasyon ng bot. Bawasan muna ito sa Paano sasagot.|It was sent, but the bot's information is full. Shorten it first under How it answers.
+Ibalik sa Naghihintay|Put back to Waiting
+Ibinalik sa Naghihintay.|Put back to Waiting.
+Ibinalik mo ito. Ikaw ang sumagot.|You put this back. Answer it yourself.
+May nakahandang sagot|An answer is ready
+Ikaw ang sasagot|You have to answer
+Mag-ingat|Be careful
+Nasa impormasyon na|Already in the information
+Idagdag sa impormasyon|Add to the information
+Paano mag-order|How to order
+Nakita|Found
+Inayos|Mended
+Bayad|Payment`);

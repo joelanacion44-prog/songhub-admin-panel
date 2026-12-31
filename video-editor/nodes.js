@@ -61,6 +61,7 @@ import { makeRoom } from './projects.js';
 import { phoneButton } from './phone.js';
 import * as store from './store.js';
 import { onBench, upload } from './studio.js';
+import { flopCard } from './flop-card.js';
 import { makeCover } from './coverart.js';
 import { aheadToon, drawToon, makeToon, planScene, readyScene, setClear, setEngine, setLens } from './toon.js';
 import { choiceOf, LIT, lookFor } from './style-engine.js';
@@ -311,6 +312,7 @@ function outcome(node) {
     row.append(...r.choices.map((blob, i) => { const b = Object.assign(make('button'), { type: 'button', disabled: Boolean(stop) }); b.setAttribute('aria-label', `Thumbnail ${i + 1}`); b.setAttribute('aria-pressed', String(blob === r.picture || r.pick === i)); b.append(Object.assign(make('img'), { src: linkOf(blob), alt: '' })); b.addEventListener('click', async () => { results[node.id] = { ...r, picture: blob, pick: i }; await saveResults(); render(); status('Ito na ang gagamiting thumbnail.'); }); return b; }));
     out.push(row);
   }
+  if (r.flop) out.push(flopCard(r.flop));
   if (r.parts) {
     const all = make('div', '', 'parts');
     all.append(...r.parts.map(({ title, text }) => { const part = make('details'); part.append(make('summary', title), make('pre', text)); return part; }));
@@ -640,7 +642,7 @@ function panelFor(node) {
   if (node.type === 'myvoice') inside.append(voicePart({ how: node.values.how, tagalog: isTagalog(node), busy: Boolean(stop), ready: passwordReady, again: () => { if (stop) return; if (loadVoice() && states.get(node.id)?.kind === 'bad') states.delete(node.id); render(); } }));
   if (node.type === 'export' && !graph.nodes.some((n) => n.type === 'finish' && ancestors(graph, n.id).includes(node)) && isReady(graph, node)) {
     const more = Object.assign(make('button', 'Idagdag ang auto edit ng Live editor'), { type: 'button', disabled: Boolean(stop) });
-    more.addEventListener('click', () => { if (!free()) return; remember(); tieNodes(true); changed(); tidy(); goTo(graph.nodes.find((n) => n.type === 'finish')?.id); status('Nakakabit na: Export, Live editor, Manager check. Doon lang kusang magpo-post.'); });
+    more.addEventListener('click', () => { if (!free()) return; remember(); tieNodes(true); changed(); tidy(); goTo(graph.nodes.find((n) => n.type === 'finish')?.id); status('Nakakabit na: Export, Live editor, Fix my flop, Manager check. Doon lang kusang magpo-post.'); });
     late.push(more);
   }
   if (node.type === 'live' && watching) {
@@ -814,7 +816,7 @@ function join(from, to) {
     remember(); hold('');
     if (!parentOf(graph, to) && !childrenOf(graph, to).length && !childrenOf(graph, from).some((n) => n.type === 'finish')) { const old = nodeOf(graph, to); graph.nodes[graph.nodes.indexOf(old)] = newNode(old.id, 'finish', old.x, old.y); connect(graph, from, to); }
     tieNodes(true); states.clear(); changed(); tidy();
-    status('Nakakabit na ang Export sa Live editor, at ang Live editor sa Manager check.'); return;
+    status('Nakakabit na ang Export sa Live editor, tapos sa Fix my flop at Manager check.'); return;
   }
   const why = refusal(graph, from, to);
   if (why) { hold(''); status(why, true); return; }
@@ -1000,7 +1002,7 @@ function addNode(type, from) {
   let before = !from && TYPES[type].takes && wireIn(graph, id); let follows = '';
   if (!from && type === 'calendar') { const next = graph.nodes.find((n) => n.type === 'trend' && !parentOf(graph, n.id)) || graph.nodes.find((n) => n.type === 'script' && !parentOf(graph, n.id)); if (next) { connect(graph, id, next.id); follows = TYPES[next.type].name; } } // it comes first
   if (type === 'viral' && before && !graph.nodes.some((n) => n.type === 'thumb')) { const pic = newId(); graph.nodes.push(applyMine(newNode(pic, 'thumb', spot.x + 330, spot.y))); wireIn(graph, pic); arrived.add(pic); } // it needs thumbnails to choose from
-  if (['finish', 'check', 'posting', 'schedule'].includes(type) && tieNodes(true)) tidy();
+  if (['finish', 'flop', 'check', 'posting', 'schedule'].includes(type) && tieNodes(true)) tidy();
   changed();
   if (before) { tidy(); status(`Ikinabit ko ang ${TYPES[type].name} pagkatapos ng ${TYPES[before.type].name}. Puwede itong i-undo.`); }
   if (follows) { tidy(); status(`Nauna ang Kalendaryo, tapos ang ${follows}. Puwede itong i-undo.`); }
@@ -1882,6 +1884,7 @@ async function finishFilm(node, signal) {
       did = await finishLive(ed, bench, { ask: (v, s) => patient(node, signal, () => askApi('pick', v, s)), bare: (media, time, clip, short) => bareOf(ed, media, time, clip, short), full: node.values.how === 'full', styled: line.some((n) => ['styleedit', 'smart', 'podcast', 'vlog', 'effects', 'live', 'custom'].includes(n.type)), drawn: Boolean(toon), cta: node.values.cta, ending: endOf(node, Boolean(toon)), hook: (script && results[script.id]?.hook) || '', tell: (say) => showWork(node.id, say, null, 0.4), signal });
       if (graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node)) looked = await lookOver(bench, project.silent, (say) => showWork(node.id, say));
       showWork(node.id, 'Ini-export ulit…'); made = await bench.export(); await bench.saved();
+      if (flopAfter(node)) projects.set(node.id, { saved: await store.snapshot(), silent: project.silent });
     });
     projects.delete(source.id);
     await keep(node.id, { ...made, looked: looked || film.looked, note: `Ginawa ng Live editor: ${did}` });
@@ -1892,6 +1895,31 @@ async function finishFilm(node, signal) {
   // One film goes on, not two: the first one steps back when everything after it follows the Live editor.
   if (childrenOf(graph, source.id).every((n) => n === node)) { const { video, ...rest } = results[source.id]; results[source.id] = { ...rest, note: 'Ipinasa sa Live editor' }; mark(source.id, 'done', 'Ipinasa sa Live editor'); await saveResults(); }
   return undefined;
+}
+const flopAfter = (node) => graph.nodes.some((n) => n.type === 'flop' && ancestors(graph, n.id).includes(node));
+// Fix my flop: the film is watched for what makes people leave, mended in the project behind it, and exported again only when something changed.
+async function flopFix(node, signal) {
+  const source = filmNode(graph, node.id); const film = results[source.id]; const behind = [source.id, ...ancestors(graph, source.id).map((n) => n.id)].find((id) => projects.has(id)); const project = projects.get(behind); const line = ancestors(graph, node.id); const script = line.find((n) => n.type === 'script'); const password = sessionStorage.getItem(PASSWORD); const { video, name } = film; let looked = film.looked; const { title } = wordsFor(node); const titled = title && title.trim().split(/\s+/).length <= 7 ? title.trim() : ''; // a short title is a good first sentence
+  const checks = graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node);
+  const pass = (note, flop) => keep(node.id, { video, name, looked, note, ...(flop && { flop }) });
+  try {
+    mark(node.id, 'now', 'Sinisiyasat ang tapos na video…'); const { fixFlop, watchFilm, findingsOf } = await import('./flop-scan.js');
+    const [seen, rules] = await Promise.all([watchFilm(video, { tell: (say, part) => showWork(node.id, say, null, part), signal }), Promise.race([askBox({ action: 'flopRules' }, signal).catch(() => null), new Promise((ok) => { setTimeout(ok, 8000, null); })])]);
+    if (!project) { const found = findingsOf({ marks: [], weak: [] }, seen, null); await pass(found.length ? `${found.length} ang nakita. Hiwa-hiwalay ang bahagi ng video na ito, kaya hindi maayos dito` : 'Walang nakatigil, itim o tahimik na bahagi'); if (found.length) results[node.id].parts = [{ title: 'Nakita', text: found.map((f) => f.text).join('\n') }]; } else {
+      let got; let made = null; await store.erase(); await store.restore(project.saved);
+      await onBench({ saved: true }, password, ({ view, say, part }) => showWork(node.id, part ? `Ini-export ang inayos, ${Math.round(part * 100)}%` : say, view, part), signal, async (bench) => {
+        const { ed } = bench; got = await fixFlop(ed, bench, { film: seen, rules, fix: node.values.how === 'fix', cut: Number(node.values.cut), hook: (script && results[script.id]?.hook) || titled, ask: (path, v, s) => patient(node, signal, () => askApi(path, v, s)), bare: (media, time, clip, short) => bareOf(ed, media, time, clip, short), tell: (say) => showWork(node.id, say, null, 0.6), signal });
+        if (got.to < got.from) { got = { ...got, did: [], to: got.from, left: got.found, bins: got.before }; return; } // worse than it was: the film stays as it is
+        if (checks) looked = await lookOver(bench, project.silent, (say) => showWork(node.id, say)); if (!got.did.length && !looked?.fixed.length) return;
+        showWork(node.id, 'Ini-export ang inayos…'); made = await bench.export(); await bench.saved();
+      });
+      const { before, ...flop } = got; const say = got.did.length ? `Kapit sa manonood: ${got.from}, naging ${got.to}. ${got.did.join(', ')}` : got.found.length ? `${got.found.length} ang nakita. ${node.values.how === 'fix' ? 'Walang naiayos nang kusa' : 'Hindi ginalaw, gaya ng pinili mo'}` : `Walang matamlay na bahagi. Kapit sa manonood: ${got.from} sa 95`;
+      if (made) await keep(node.id, { ...made, looked, flop, note: say }); else await pass(say, flop);
+    }
+  } catch (error) { if (signal.aborted) throw error; console.warn(error); looked = film.looked; await pass(`Hindi natapos ang pagsisiyasat (${error.message}). Ang video ng Live editor ang gagamitin.`); }
+  projects.delete(behind);
+  if (childrenOf(graph, source.id).every((n) => n === node)) { const { video: gone, ...rest } = results[source.id]; results[source.id] = { ...rest, note: `${rest.note || 'Tapos na'}. Ipinasa sa Fix my flop` }; mark(source.id, 'done', results[source.id].note); } // one film goes on, not two
+  await saveResults();
 }
 async function managerCheck(node) {
   mark(node.id, 'now', 'Tinitingnan ang tapos na video…');
@@ -2413,7 +2441,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         }
         if (node.type === 'effects' && made && powerOf(source) === 1) { await addThrill(bench.ed, source, node, signal); await bench.saved(); } // the effects of the AI may have taken their place
         const note = bench.simple() && ['effects', 'post', 'thumb'].includes(node.type) ? 'Simple muna dahil ubos ang libreng AI' : '';
-        if (node.type === 'export') { for (const c of piece ? [] : ancestors(graph, node.id)) if (c.type === 'calendar' && results[c.id]?.day) { c.values.list = writeDays(finishIdea(readDays(c.values.list), results[c.id].day)); saveGraph(); } for (const s of piece ? [] : ancestors(graph, node.id)) if (s.type === 'series' && s.values.up && Number(s.values.n) > 0) { s.values.n = String(Number(s.values.n) + 1); saveGraph(); } if (!piece && graph.nodes.some((n) => n.type === 'finish' && ancestors(graph, n.id).includes(node))) { await bench.saved(); projects.set(node.id, { saved: await store.snapshot(), silent }); } return keep(node.id, { ...out, ...(looked && { looked }) }); }
+        if (node.type === 'export') { for (const c of piece ? [] : ancestors(graph, node.id)) if (c.type === 'calendar' && results[c.id]?.day) { c.values.list = writeDays(finishIdea(readDays(c.values.list), results[c.id].day)); saveGraph(); } for (const s of piece ? [] : ancestors(graph, node.id)) if (s.type === 'series' && s.values.up && Number(s.values.n) > 0) { s.values.n = String(Number(s.values.n) + 1); saveGraph(); } if (!piece && graph.nodes.some((n) => ['finish', 'flop'].includes(n.type) && ancestors(graph, n.id).includes(node))) { await bench.saved(); projects.set(node.id, { saved: await store.snapshot(), silent }); } return keep(node.id, { ...out, ...(looked && { looked }) }); }
         if (node.type === 'thumb') return keep(node.id, out.blob ? { picture: out.blob, ...(out.choices?.length && { choices: [out.blob, ...out.choices] }), note: out.note } : { picture: out, note });
         if (node.type === 'post') return keep(node.id, { post: out, note });
         if (node.type === 'captions' && bench.silent()) { silent = true; return mark(node.id, 'done', 'Walang nagsasalita, kaya walang captions'); }
@@ -2802,6 +2830,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
     await work(rest);
     for (const x of long) await makeLong(x, under(x).filter((n) => !filmOf(n)), work, control.signal);
     for (const n of ready) if (n.type === 'finish' && filmOf(n)?.video) await finishFilm(n, control.signal);
+    for (const n of ready) if (n.type === 'flop' && filmOf(n)?.video) await flopFix(n, control.signal);
     projects.clear();
     for (const n of ready) if (n.type === 'check' && filmOf(n)?.video) await managerCheck(n);
     for (const n of ready) if (['posting', 'schedule'].includes(n.type) && filmOf(n)?.video) await postingBot(n);
@@ -2875,7 +2904,7 @@ results = await store.read('nodes').catch(() => null) || {};
 for (const [id, r] of Object.entries(results)) if (r.whole) results[id] = r.whole; // the page was closed in the middle of a long video
 graph = saved || mine(EXAMPLES.auto[1]());
 let tied = false; // boards from before the Live editor stood after the Export get it once
-if (!sessionStorage.getItem('editor-cloud') && !localStorage.getItem('nodes-tied-2')) { if (saved) past.push(JSON.stringify(graph)); tied = tieNodes() && Boolean(saved); const gate = toTie && graph.nodes.find((n) => n.type === 'schedule' && parentOf(graph, n.id)); if (gate) for (const id of toTie === 'all' ? ['facebook', 'tiktok'] : [toTie]) if (TYPES[id]?.posts && !appsOf(gate).some((n) => n.type === id)) { attachApp(gate, id); tied = true; } if (!tied) past = []; localStorage.setItem('nodes-tied-2', '1'); if (tied) saveGraph(); }
+if (!sessionStorage.getItem('editor-cloud') && !localStorage.getItem('nodes-tied-3')) { if (saved) past.push(JSON.stringify(graph)); tied = tieNodes() && Boolean(saved); const gate = toTie && graph.nodes.find((n) => n.type === 'schedule' && parentOf(graph, n.id)); if (gate) for (const id of toTie === 'all' ? ['facebook', 'tiktok'] : [toTie]) if (TYPES[id]?.posts && !appsOf(gate).some((n) => n.type === id)) { attachApp(gate, id); tied = true; } if (!tied) past = []; localStorage.setItem('nodes-tied-3', '1'); if (tied) saveGraph(); }
 else if (!saved) tieNodes();
 if (saved) for (const [id, list] of await store.read('nodeMedia').catch(() => null) || []) if (['idea', 'files', 'prompt'].includes(nodeOf(graph, id)?.type)) files.set(id, list);
 hud = createHud({

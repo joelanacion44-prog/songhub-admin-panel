@@ -24,7 +24,7 @@ import { checkup } from './_checkup.js';
 import { ownVoiceActions } from './_ownvoice.js';
 import { canSpeak, speechActions } from './_speech.js';
 import { graphOf, isDue, loadPilot, nextVideo, readPilot, savePilot } from './_pilot.js';
-import { answerNow, clearReplies, replies, replyCount, saveReplies, sendReply, skipReply, stopReplies } from './_reply.js';
+import { answerNow, clearReplies, replies, replyCount, returnReply, saveReplies, sendReply, skipReply, stopReplies } from './_reply.js';
 import { peopleActions } from './_people.js';
 import { onlyOwner, outside, ownerActions, ownerBack, ownerByCode } from './_owner.js';
 import { denied, fail, groq, MODELS } from './_shared.js';
@@ -390,7 +390,7 @@ Object.assign(actions, {
   async autoSave({ auto }) {
     const autos = await loadAutos();
     const old = autos.find((a) => a.id === auto?.id);
-    const next = readAuto({ ...auto, last: old?.last || Date.now(), made: old?.made || 0, lastTopic: old?.lastTopic || '', note: '', at: old && JSON.stringify(old.topics) === JSON.stringify(auto.topics) ? old.at : 0 });
+    const next = readAuto({ ...auto, tied: true, last: old?.last || Date.now(), made: old?.made || 0, lastTopic: old?.lastTopic || '', note: '', at: old && JSON.stringify(old.topics) === JSON.stringify(auto.topics) ? old.at : 0 });
     if (!next) return fail(400, 'Hindi mabasa ang mga node.');
     const why = next.on && autoProblem(next, speaksGoogle(next.graph) && await canSpeak());
     if (why) return fail(400, why);
@@ -538,6 +538,7 @@ Object.assign(actions, blockActions, studioActions, bantayActions(strongerVideo)
   replyRun: async (_, request) => { const { problems } = await answerNow(request); return Response.json({ ...await replies(), problems }, PRIVATE); },
   // Worker and office: only numbers, no messages.
   answerNow: async (_, request) => Response.json(await answerNow(request)),
+  flopRules: async () => Response.json(await flopRules(), PRIVATE), // only where viewers leave, in seconds
   replyCount: async () => Response.json(await replyCount()),
   async replySave(values) {
     const turned = await saveReplies(values);
@@ -547,6 +548,7 @@ Object.assign(actions, blockActions, studioActions, bantayActions(strongerVideo)
   async replyStop({ stop }) { await stopReplies(stop === true); await note(stop === true ? 'Itinigil ang bot sa mga comment at chat' : 'Pinatuloy ang bot sa mga comment at chat'); return Response.json(await replies(), PRIVATE); },
   async replySend(values) { await sendReply(values); return Response.json({}); },
   async replySkip(values) { await skipReply(values); return Response.json({}); },
+  async replyBack(values) { await returnReply(values); return Response.json({}); },
   async replyClear() { await clearReplies(); return Response.json(await replies(), PRIVATE); },
 });
 
@@ -588,7 +590,7 @@ const forChat = {
   },
 };
 
-const WORKER = new Set(['take', 'at', 'finish', 'answerNow', 'speechSay']); // the cloud computer keeps no cookies
+const WORKER = new Set(['take', 'at', 'finish', 'answerNow', 'speechSay', 'flopRules']); // the cloud computer keeps no cookies
 // What the owner hears about when it happens.
 const TELL = {
   speechKey: () => 'Inilagay sa site ang Google key para sa boses ng automation', speechDrop: () => 'Inalis sa site ang Google key ng boses',

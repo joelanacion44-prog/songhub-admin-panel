@@ -1,7 +1,7 @@
 // Automations: graphs of the node page that the cloud makes again and again, at the days and hours that the owner chose.
 import { get, put } from '@vercel/blob';
 import { canSpeak } from './_speech.js';
-import { childrenOf, isReady, readGraph, speaksGoogle, TYPES } from '../graph.js';
+import { childrenOf, isReady, readGraph, speaksGoogle, tieEnd, TYPES } from '../graph.js';
 import { trends } from './_trend.js';
 import { dayOf, fillPlan, finishIdea, pickIdea, readPlan as readDays, writePlan as writeDays } from '../idea-plan.js';
 import { makePrompt } from './_prompt.js';
@@ -21,7 +21,7 @@ export function readAuto(given) {
   const graph = readGraph(a.graph);
   if (!graph || !/^[a-z0-9]{8}$/.test(a.id)) return null;
   return {
-    id: a.id, name: line(a.name, 60) || 'Automation', on: a.on === true, days: numbers(a.days, 7), hours: numbers(a.hours, 24).slice(0, 4),
+    id: a.id, tied: a.tied === true, name: line(a.name, 60) || 'Automation', on: a.on === true, days: numbers(a.days, 7), hours: numbers(a.hours, 24).slice(0, 4),
     topics: (Array.isArray(a.topics) ? a.topics : []).map((t) => line(t, 400)).filter(Boolean).slice(0, 50), again: a.again === true, refill: a.refill === true, niche: line(a.niche, 200),
     at: Math.max(0, Math.floor(Number(a.at)) || 0), last: Number(a.last) || 0, made: Math.max(0, Math.floor(Number(a.made)) || 0), lastTopic: line(a.lastTopic, 120), past: (Array.isArray(a.past) ? a.past : []).map((t) => line(t, 80)).filter(Boolean).slice(-15), note: line(a.note, 200), graph,
   };
@@ -60,6 +60,8 @@ export const isDueNow = (auto, now = Date.now()) => auto.on && slots(auto, now).
 
 // Makes the graph for the next video: { topic, graph, auto } with the automation as it is after it, or { note, auto } with the reason when there is none.
 export async function nextOfAuto(request, auto) {
+  // One that was saved before Fix my flop existed gets it once, between the Live editor and the Manager check.
+  if (!auto.tied) { const graph = structuredClone(auto.graph); if (graph.nodes.some((n) => n.type === 'finish')) tieEnd(graph); auto = { ...auto, graph, tied: true }; }
   const why = autoProblem(auto, speaksGoogle(auto.graph) && await canSpeak());
   if (why) return { note: why, auto: { ...auto, note: why } };
   const graph = structuredClone(auto.graph);

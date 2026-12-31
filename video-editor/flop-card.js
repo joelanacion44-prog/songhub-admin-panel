@@ -1,0 +1,9 @@
+// Told in the node: the score before and after, the line of the video, and the lists.
+export function flopCard(r) {
+  const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text }); const el = make('div', 'flop-card'); const top = make('div', 'flop-score'); const num = (v, name, cls) => { const d = make('span', cls); const b = make('b', '', String(v)); b.translate = false; d.append(b, make('small', '', name)); return d; };
+  top.append(num(r.from, 'Bago', ''), num(r.to, 'Ngayon', r.to >= 75 ? 'good' : r.to >= 55 ? 'fair' : 'weak'), make('p', '', r.to > r.from ? 'Kapit sa manonood, mula 0 hanggang 95.' : r.found.length ? 'Kapit sa manonood, mula 0 hanggang 95. Walang naidagdag na puntos.' : 'Kapit sa manonood, mula 0 hanggang 95. Malakas na bago pa siyasatin.')); el.append(top);
+  if (r.bins?.length) { const line = make('div', 'flop-line'); line.setAttribute('role', 'img'); line.setAttribute('aria-label', 'Lakas ng video mula simula hanggang dulo'); const n = Math.min(60, r.bins.length); for (let i = 0; i < n; i++) { const v = r.bins[Math.floor((i * r.bins.length) / n)]; const bar = make('i', v < 0.3 ? 'low' : ''); bar.style.setProperty('--v', `${Math.max(6, Math.round(v * 100))}%`); line.append(bar); } el.append(line); }
+  const list = (name, items, cls) => { if (!items.length) return; const box = make('section', cls); const ul = make('ul'); ul.append(...items.slice(0, 8).map((t) => make('li', '', t))); box.append(make('h4', '', name), ul); el.append(box); };
+  list('Nakita', r.found.map((f) => f.text), ''); list('Inayos', r.did, 'did'); list('Natira, payo lang', r.did.length ? r.left.map((f) => f.text) : [], '');
+  if (!r.found.length) el.append(make('p', 'flop-clean', 'Walang matamlay, nakatigil, itim o tahimik na bahagi.')); return el;
+}

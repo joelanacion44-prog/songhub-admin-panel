@@ -198,5 +198,7 @@ export async function sendReply({ id, text }) {
   if (end.state !== 'sent') throw new Problem(end.hold || end.why);
 }
 export const skipReply = ({ id }) => change(FILE, (data) => { const s = shape(data); return { data: { ...s, items: s.items.map((i) => (i.id === id && ['wait', 'unsure', 'spam'].includes(stateOf(i)) ? { ...i, state: 'skip' } : i)) } }; });
+// One that was skipped, or taken for spam by mistake, waits for the owner again. It is never sent by itself.
+export const returnReply = ({ id }) => change(FILE, (data) => { const s = shape(data); return { data: { ...s, items: s.items.map((i) => (i.id === id && ['skip', 'spam'].includes(i.state) && !i.sentAt ? { ...i, state: 'wait', auto: false, hold: i.trap ? i.hold : 'Ibinalik mo ito. Ikaw ang sumagot.' } : i)) } }; });
 // Everything that strangers wrote is removed; their numbers stay, so that nothing is answered twice.
 export const clearReplies = (ways = Object.keys(WAYS)) => change(FILE, (data) => { if (!data) return {}; const s = trim(shape(data)); return { data: { ...s, items: s.items.filter((i) => !ways.includes(i.way)) } }; });

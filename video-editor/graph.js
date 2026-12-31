@@ -90,6 +90,7 @@ export const TYPES = {
   ads: { name: 'Ads', about: 'Isinusulat ang text ng ads. Walang gagastusin', group: 'Pagsulat ng post', takes: ['clips', 'edit'], ends: true, words: true, fields: [['wish', 'Ano ang ibinebenta? (puwedeng blangko)', 'text', '']] },
   export: { name: 'Export', about: 'Ginagawa ang tapos na video', group: 'Tapos', takes: ['clips', 'edit'], out: 'video', ends: true, fields: [] },
   finish: { name: 'Live editor: auto edit', about: 'Pagkatapos ng Export, binubuksan ulit ang project, dinadagdagan ang kulang, at ine-export ang mas maayos na video', group: 'Auto post', takes: ['video'], out: 'video', ends: true, fields: [['how', 'Paano mag-e-edit?', [['add', 'Dagdagan lang ang kulang'], ['full', 'Buong edit, palitan ang estilo']], 'add'], ['cta', 'Tawag sa manonood', [['', 'Huwag'], ['follow', 'Follow'], ['subscribe', 'Subscribe'], ['like', 'Like'], ['comment', 'Comment'], ['share', 'Share']], 'follow']] },
+  flop: { name: 'Fix my flop', about: 'Sinisiyasat ang tapos na video: matamlay, nakatigil, itim o tahimik na bahagi at mahinang simula. Inaayos ang kaya bago ang Manager check', group: 'Auto post', takes: ['video'], out: 'video', ends: true, fields: [['how', 'Kapag may matamlay', [['fix', 'Ayusin agad'], ['tell', 'Sabihin lang, huwag galawin']], 'fix'], ['cut', 'Paikliin kapag mahaba?', [['', 'Huwag, buo pa rin'], ['60', 'Hanggang 60 segundo'], ['45', 'Hanggang 45 segundo'], ['35', 'Hanggang 35 segundo, mas natatapos']], '']] },
   check: { name: 'Manager check', about: 'Tinitingnan ng Manager ang captions, tunog, larawan at title bago i-post. Inaayos niya ang kaya', group: 'Auto post', takes: ['video'], out: 'video', ends: true, fields: [['how', 'Kapag may mali pa', [['hold', 'Huwag i-post'], ['go', 'Ituloy pa rin']], 'hold']] },
   posting: { name: 'Posting bot', about: 'Siya ang magpo-post sa lahat ng app na nakakabit sa kanya', group: 'Auto post', takes: ['video'], out: 'video', ends: true, fields: [['when', 'Kailan ipo-post?', [['ask', 'Hintayin ang OK ko'], ['now', 'Kusa, kapag pasado']], 'ask']] },
   schedule: { name: 'Scheduler', about: 'Pagkatapos ng Manager check, siya ang nagsasabi kung kailan lalabas ang video sa bawat app na nakakabit sa kanya', group: 'Auto post', takes: ['video'], out: 'video', ends: true, fields: [['day', 'Kailan?', DAYS, '0'], ['hour', 'Oras', HOURS, '19'], ['when', 'Kailangan ba ng OK mo?', [['ask', 'Oo, papanoorin ko muna'], ['now', 'Hindi, kusa na kapag pasado']], 'ask']] },
@@ -105,7 +106,7 @@ export const TYPES = {
   night: { name: 'Dagdag sa 24/7', about: 'Nagpapagawa ng iba pang video sa cloud', group: 'Opisina', takes: ['video'], ends: true, office: true, fields: [['topics', 'Mga paksa, isa bawat linya (hanggang 5)', 'text', '']] },
 };
 const LOGO = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
-const ENDS = ['thumb', 'post', 'seo', 'tags', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads', 'export', 'finish', 'check', 'posting', 'schedule', 'youtube', 'facebook', 'instagram', 'tiktok', 'claude', 'share', 'comment', 'dm', 'analysis', 'night']; // the order in which they are made
+const ENDS = ['thumb', 'post', 'seo', 'tags', 'describe', 'hooks', 'chapters', 'firstcomment', 'repurpose', 'subtitle', 'ads', 'export', 'finish', 'flop', 'check', 'posting', 'schedule', 'youtube', 'facebook', 'instagram', 'tiktok', 'claude', 'share', 'comment', 'dm', 'analysis', 'night']; // the order in which they are made
 
 export const newNode = (id, type, x = 0, y = 0, values = {}) => ({
   id, type, x, y, values: { ...Object.fromEntries(TYPES[type].fields.map(([name, , , first]) => [name, first])), ...values },
@@ -135,7 +136,7 @@ export const ancestors = (graph, id) => {
 };
 
 // The Export whose video comes to this node, whatever stands between them.
-export const filmNode = (graph, id) => ancestors(graph, id).find((n) => ['finish', 'export'].includes(n.type));
+export const filmNode = (graph, id) => ancestors(graph, id).find((n) => ['flop', 'finish', 'export'].includes(n.type));
 // The Scheduler (and the Posting bot of older boards) before an app: they decide for all of the apps behind them.
 export const gatesOf = (graph, id) => ancestors(graph, id).filter((n) => ['posting', 'schedule'].includes(n.type));
 // Whether this app gets the video without the OK of the owner.
@@ -247,7 +248,7 @@ export function planAll({ style = 'auto', shape = 'original', wish = '', caption
   const film = add('export', at);
   if (apps.length || claude) { // the Manager looks at it, the Posting bot sends it
     const when = look ? 'ask' : 'now';
-    const poster = add('schedule', add('check', film), { when, hour: 'now' });
+    const poster = add('schedule', add('check', add('flop', film)), { when, hour: 'now' }); // watched for what makes people leave, before the Manager
     for (const app of apps) add(app, poster, { when });
     if (claude) add('claude', poster, { where: claude, when });
   }
@@ -315,7 +316,7 @@ export function wholeOffice(graph, skip = []) {
   if (missing('short')) add('export', add('shape', add('short', last), { shape: '9:16' }));
   return added;
 }
-// After the Export comes the Live editor, then the Manager check, and only then what posts. What is there already is put in its place, what is missing is added.
+// After the Export comes the Live editor, then Fix my flop, then the Manager check, and only then what posts. What is there already is put in its place, what is missing is added.
 // Returns the ids of what is new. When nothing on the board posts or checks, it stays as it is, unless always is given.
 export function tieEnd(graph, always = false) {
   const film = graph.nodes.find((n) => n.type === 'export' && isReady(graph, n) && !ancestors(graph, n.id).some((a) => a.type === 'short'));
@@ -323,7 +324,7 @@ export function tieEnd(graph, always = false) {
   const loose = (n) => !starts(n.type) && !parentOf(graph, n.id);
   const mine = (n) => loose(n) || filmNode(graph, n.id) === film || ancestors(graph, n.id).includes(film);
   const sends = (n) => ['posting', 'schedule'].includes(n.type) || (TYPES[n.type].posts && !gatesOf(graph, n.id).length);
-  if (!always && !graph.nodes.some((n) => mine(n) && (sends(n) || ['finish', 'check'].includes(n.type)))) return [];
+  if (!always && !graph.nodes.some((n) => mine(n) && (sends(n) || ['finish', 'flop', 'check'].includes(n.type)))) return [];
   const made = [];
   const put = (type, after, follows) => {
     let node = graph.nodes.find((n) => n.type === type && mine(n));
@@ -335,7 +336,8 @@ export function tieEnd(graph, always = false) {
     return node;
   };
   const finish = put('finish', film, () => true);
-  const check = put('check', finish, sends);
+  const flop = put('flop', finish, () => true); // what followed the Live editor follows the scan of the flops
+  const check = put('check', flop, sends);
   // One Scheduler stands between the Manager and the apps; the Posting bot of older boards becomes one.
   const apps = graph.nodes.filter((n) => TYPES[n.type].posts && mine(n)); const alone = apps.some((n) => goesAlone(graph, n)); const bot = graph.nodes.find((n) => n.type === 'posting' && mine(n)); let gate = graph.nodes.find((n) => n.type === 'schedule' && mine(n)); const empty = !gate || !childrenOf(graph, gate.id).length;
   if (bot && !gate) { gate = Object.assign(bot, { type: 'schedule', values: { ...newNode('', 'schedule').values, when: bot.values.when, hour: 'now' } }); } else if (bot) { gate.values.when = bot.values.when; graph.wires = graph.wires.filter((w) => w.to !== gate.id); for (const n of childrenOf(graph, bot.id)) connect(graph, gate.id, n.id); graph.nodes = graph.nodes.filter((n) => n !== bot); graph.wires = graph.wires.filter((w) => w.from !== bot.id && w.to !== bot.id); }
@@ -346,7 +348,7 @@ const WRITERS = ['post', 'seo', 'tags', 'describe', 'hooks', 'chapters', 'firstc
 const folded = (list, wires) => { const graph = chain(list, wires); for (const n of graph.nodes) if (WRITERS.includes(n.type)) n.small = true; return graph; }; // many ends stay easy to see
 const office = (list) => { const graph = chain(list, list.slice(1).map((_, i) => [i + 1, i + 2])); wholeOffice(graph); return graph; };
 // What can stand between a node and those that follow it.
-export const between = (graph, from, to) => Object.keys(TYPES).filter((type) => TYPES[type].out && TYPES[type].takes?.includes(TYPES[from.type].out) && to.every((k) => TYPES[k.type].takes?.includes(TYPES[type].out)) && !['live', 'finish', 'check', 'posting', 'schedule', 'export'].includes(type) && (type !== 'trend' || from.type === 'calendar') && !to.some((k) => ['trend', 'live'].includes(k.type)));
+export const between = (graph, from, to) => Object.keys(TYPES).filter((type) => TYPES[type].out && TYPES[type].takes?.includes(TYPES[from.type].out) && to.every((k) => TYPES[k.type].takes?.includes(TYPES[type].out)) && !['live', 'finish', 'flop', 'check', 'posting', 'schedule', 'export'].includes(type) && (type !== 'trend' || from.type === 'calendar') && !to.some((k) => ['trend', 'live'].includes(k.type)));
 export function insert(graph, node, from, to) { graph.nodes.push(node); connect(graph, from.id, node.id); for (const k of to) connect(graph, node.id, k.id); }
 // Several nodes that are added together, behind one name. from: the node they are tied to when it gives a video.
 export const PACKS = {
@@ -364,8 +366,8 @@ const STORY = [['idea'], ['script', { seconds: '45', way: 'twist' }], ['voice', 
 const LINE = [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [7, 9], [7, 10]];
 // From nothing to the post, on one line, with what hangs under it. last: the nodes of the posting.
 function channel(line, ends, apps) { // after the Export the Live editor goes over it once more, and then it is posted by itself, as the owner asked
-  const n = line.length; const list = [...line, ...ends, ['export'], ['finish', { cta: apps === YT ? 'subscribe' : 'follow' }], ['check'], ['schedule', { when: 'now', hour: 'now' }], ...apps]; const film = n + ends.length + 1; const at = film + 3;
-  return folded(list, [...line.slice(1).map((_, i) => [i + 1, i + 2]), ...ends.map((_, i) => [n, n + 1 + i]), [n, film], [film, film + 1], [film + 1, film + 2], [film + 2, at], ...apps.map((_, i) => [at, at + 1 + i])]);
+  const n = line.length; const list = [...line, ...ends, ['export'], ['finish', { cta: apps === YT ? 'subscribe' : 'follow' }], ['flop'], ['check'], ['schedule', { when: 'now', hour: 'now' }], ...apps]; const film = n + ends.length + 1; const at = film + 4;
+  return folded(list, [...line.slice(1).map((_, i) => [i + 1, i + 2]), ...ends.map((_, i) => [n, n + 1 + i]), [n, film], [film, film + 1], [film + 1, film + 2], [film + 2, film + 3], [film + 3, at], ...apps.map((_, i) => [at, at + 1 + i])]);
 }
 const YT = [['youtube']]; const FB = [['facebook'], ['comment'], ['dm']];
 const PINOY = [['prompt', { content: 'aidrama', drama: 'pinoy' }], ['script', { content: 'aidrama', seconds: '60' }], ['cast', { narrator: 'charon' }], ['speech', { speed: '100', hard: '0' }], ['toon', { show: 'ai', style: 'pinoy' }], ['styleedit', { style: 'pinoy' }]];

@@ -11,10 +11,10 @@ import { totalOf } from './timeline.js';
 import { scoreOf } from './viral-score.js';
 
 // ask(path, values, signal): the AI, only used to shorten. Returns { did: [words], from, to } with the score before and after.
-export async function reviveAll(ed, bench, { ask, bare, hook = '', cut = 0, cta = '', tell = () => {}, signal }) {
+export async function reviveAll(ed, bench, { ask, bare, hook = '', cut = 0, cta = '', listen = true, tell = () => {}, signal }) {
   const did = []; const now = () => scoreOf(factsFor(ed)); const mark = (id) => now().marks.find((m) => m.id === id)?.value ?? 100;
   const careful = async (work) => { try { await work(); } catch (error) { if (signal?.aborted) throw error; console.warn(error); } };
-  if (!ed.captions.length && !ed.voice) await careful(async () => { tell('Nakikinig muna para sa captions'); await bench.captions({}); bench.fresh(); if (ed.captions.length) did.push('captions'); });
+  if (listen && !ed.captions.length && !ed.voice) await careful(async () => { tell('Nakikinig muna para sa captions'); await bench.captions({}); bench.fresh(); if (ed.captions.length) did.push('captions'); });
   const from = now().score; const long = totalOf(ed.clips);
   if (long < 5) return { did, from, to: from, short: true };
   if (cut && long > cut + 3) await careful(async () => { tell('Pinapaikli ang video'); const got = await shorten(ed, cut, { ask, bare, tell, signal }); did.push(`${Math.round(got.before)}s, naging ${Math.round(got.after)}s`); });

@@ -118,3 +118,8 @@
 @media (max-width:699px) and (max-height:560px) { #inspector { height:84%; } }
 @media (prefers-reduced-motion:reduce) { #inspector,.node.now .node-art > img,.node.now .waves i,.hud-steps .now { animation:none; } #world.glides { transition:none; } }
 .node.card .glimpse.empty { visibility:hidden; }
+
+/* Fix my flop: the score before and after, the strength of the film from start to end, and what was found */
+.flop-card { display:grid; gap:12px; } .flop-score { display:grid; grid-template-columns:auto auto minmax(0,1fr); gap:10px; align-items:center; } .flop-score span { display:grid; justify-items:center; min-width:68px; padding:8px 10px; border-radius:14px; background:#ffffff12; } .flop-score b { font-size:26px; font-weight:850; line-height:1; } .flop-score small { margin-top:4px; font-size:13px; } .flop-score span + span { color:#0a101c; } .flop-score .good { background:#6ddba6; } .flop-score .fair { background:#ffc53d; } .flop-score .weak { background:#ff8a5c; } .flop-score p { margin:0; font-size:14px; line-height:1.35; }
+.flop-line { display:flex; gap:2px; align-items:end; height:46px; } .flop-line i { flex:1; min-width:1px; height:var(--v); border-radius:2px 2px 0 0; background:#6ddba6; } .flop-line .low { background:#ff8a5c; }
+.flop-card h4 { margin:0 0 4px; font-size:15px; font-weight:750; } .flop-card ul { margin:0; padding-left:18px; } .flop-card li { margin:3px 0; font-size:14.5px; line-height:1.4; overflow-wrap:anywhere; } .flop-card .did li::marker { content:'✓ '; color:#6ddba6; } .flop-card .flop-clean { margin:0; color:#8ff0ba; font-weight:650; }

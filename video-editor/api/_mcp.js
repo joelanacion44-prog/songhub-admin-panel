@@ -266,7 +266,7 @@ export function planOf(name, a) {
     add('thumb', at, cover); add('post', at, { to: words });
     const apps = [...new Set(a.post_to || [])];
     if (apps.includes('youtube')) { add('tags', at, { to: words === 'en' ? 'en' : 'mix' }); add('describe', at, { to: words }); add('firstcomment', at, { to: words }); }
-    const film = add('finish', add('export', at), { how: a.live_edit || 'add', cta: a.ending === 'none' ? '' : a.ending || 'follow' });
+    const film = add('flop', add('finish', add('export', at), { how: a.live_edit || 'add', cta: a.ending === 'none' ? '' : a.ending || 'follow' }));
     const poster = apps.length ? add('schedule', add('check', film), { when: 'now', day: a.post_day ?? '0', hour: a.post_hour ?? 'now' }) : 0;
     for (const app of apps) add(app, poster, { when: 'now', ...(app === 'youtube' && { privacy: a.privacy || 'public' }) });
     return readPlan({ ...chain(list, wires), scenes: drawnBy(a), people: a.pictures === 'ai_photo' ? a.people : [] });

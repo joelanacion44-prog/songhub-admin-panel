@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="navy.css">
   <link rel="stylesheet" href="smart.css">
+  <link rel="stylesheet" href="inbox-desk.css">
 </head>
 <body class="setup settings inbox">
   <header>
@@ -45,9 +46,12 @@
     <section class="field">
       <div class="inner">
         <div>
-          <h2>Ang bot ang sumasagot</h2>
-          <p id="summary">Mga comment sa Facebook at YouTube, chat sa Messenger, at pag-post ng video at larawan.</p>
-          <div class="actions" id="switches" hidden><button id="look" type="button">Tingnan ang bago</button><button id="stop" type="button">Itigil ang bot</button><a class="button" href="#posting">Mag-post</a></div>
+          <div class="in-top"><div>
+          <h2 id="inTitle">Inbox</h2>
+          <p id="summary">Mga comment sa Facebook at YouTube, chat sa Messenger, at pag-post ng video at larawan.</p></div>
+          <div class="actions" id="switches" hidden><button id="look" type="button">Tingnan ang bago</button><button id="stop" type="button">Itigil ang bot</button></div>
+          </div>
+          <ul id="ways" class="in-ways" hidden></ul>
         </div>
       </div>
     </section>
@@ -59,6 +63,7 @@
         <p id="loginNote" role="status"></p>
       </form>
     </section>
+    <div class="in-tabs" id="inTabs" role="group" aria-label="Bahagi ng Inbox" hidden><button type="button" data-part="messages" aria-pressed="true">Mga mensahe</button><button type="button" data-part="rules" aria-pressed="false">Paano sasagot</button><button type="button" data-part="posting" aria-pressed="false">Mag-post</button></div>
     <div class="inner desk-pair" id="work" hidden>
       <section class="panel" id="messages" aria-labelledby="messagesTitle">
         <h2 id="messagesTitle">Mga mensahe</h2>
@@ -75,10 +80,13 @@
           <label>Chat sa Messenger <select data-way="messenger"><option value="off">Naka-off</option><option value="ask">Magsusulat, ako ang magpapadala</option><option value="auto">Kusang sasagot</option></select></label>
           <label>Comment sa YouTube <select data-way="youtube"><option value="off">Naka-off</option><option value="ask">Magsusulat, ako ang magpapadala</option><option value="auto">Kusang sasagot</option></select></label>
           <p id="missing" hidden></p>
+          <div class="know"><div>
           <label>Impormasyon na puwede niyang gamitin <textarea id="facts" rows="7" maxlength="4000" placeholder="Hal. Nag-eedit kami ng video. ₱500 bawat video, 2 araw bago matapos. Bukas 9 AM hanggang 6 PM. Mag-order sa Messenger."></textarea></label>
           <p>Ito lang ang puwede niyang sabihing presyo, numero at link. Kapag wala rito ang sagot, ikaw ang tatanungin.</p>
+          </div><div>
           <label>Paano siya magsalita? <input id="tone" maxlength="200" autocomplete="off" placeholder="Hal. masayahin, may po at opo"></label>
           <label>Pinakamaraming kusang sagot bawat araw <select id="perDay"><option value="10">10</option><option value="20">20</option><option value="40">40</option><option value="100">100</option></select></label>
+          </div></div>
           <button class="primary" type="submit">I-save</button>
           <p id="rulesNote" role="status"></p>
         </form>

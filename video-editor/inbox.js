@@ -1,4 +1,5 @@
 // Comments and chat with the answers of the bot, and posting videos and photos to Facebook and YouTube.
+import { createChoices, createDesk, createKnow, createTabs, PLACES } from './inbox-more.js';
 import { preset } from './mine.js';
 import { askBox, place, postNow } from './publish.js';
 import { editVideo, upload } from './studio.js';
@@ -11,69 +12,18 @@ const inside = () => Boolean(sessionStorage.getItem(PASSWORD));
 
 /* ---------- messages ---------- */
 
-const PLACES = { facebook: 'Facebook', messenger: 'Messenger', youtube: 'YouTube' };
-const GROUPS = { wait: ['wait', 'unsure', 'sending'], sent: ['sent', 'done'], other: ['spam', 'skip'] };
-const NOTHING = { wait: 'Walang naghihintay na sagot.', sent: 'Wala pang nasagot.', other: 'Walang spam o nilaktawan.' };
 let now = null; // as the server has it
-let show = 'wait';
-const typed = new Map(); // answers that the owner is changing: id -> text
-const ago = (at) => { const m = Math.max(1, Math.round((Date.now() - at) / 60e3)); return m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} oras` : `${Math.round(m / 1440)} araw`; };
-
-function card(item) {
-  const li = make('li');
-  li.dataset.id = item.id;
-  const head = make('p', '', 'from');
-  head.append(make('span', PLACES[item.way], `way ${item.way}`), make('strong', item.who || 'Walang pangalan'), make('small', `${ago(item.at)} na`));
-  li.append(head);
-  if (item.about) li.append(make('p', `Sa post: ${item.about}`, 'about'));
-  for (const b of item.before || []) li.append(make('p', `${b.me ? 'Ikaw' : item.who || 'Siya'}: ${b.text}`, 'about'));
-  li.append(make('p', item.text || '(larawan, sticker o boses)', 'said'));
-  const link = item.link && /^https:\/\/([\w-]+\.)*(facebook|youtube)\.com\//.test(item.link) && Object.assign(make('a', 'Buksan sa app', 'button'), { href: item.link, target: '_blank', rel: 'noopener' });
-  const actions = make('div', '', 'actions');
-  if (item.state === 'wait') {
-    const box = Object.assign(make('textarea'), { value: typed.get(item.id) ?? item.reply, rows: 3, maxLength: 1500, placeholder: 'Isulat ang sagot mo' });
-    box.setAttribute('aria-label', `Sagot kay ${item.who}`);
-    box.addEventListener('input', () => typed.set(item.id, box.value));
-    const send = Object.assign(make('button', 'Ipadala', 'primary'), { type: 'button' });
-    const skip = Object.assign(make('button', 'Laktawan'), { type: 'button' });
-    const act = async (values, word) => {
-      send.disabled = skip.disabled = true;
-      tell('listNote', word);
-      try { await askBox(values); typed.delete(item.id); tell('listNote', values.action === 'replySend' ? `Naipadala kay ${item.who}.` : ''); } catch (error) { tell('listNote', error.message, true); }
-      await refresh().catch((error) => { send.disabled = skip.disabled = false; tell('listNote', error.message, true); });
-    };
-    send.addEventListener('click', () => act({ action: 'replySend', id: item.id, text: box.value }, 'Ipinapadala…'));
-    skip.addEventListener('click', () => act({ action: 'replySkip', id: item.id }, ''));
-    li.append(box);
-    if (item.hold) li.append(make('p', item.hold, 'why'));
-    actions.append(send, skip);
-  } else {
-    if (item.reply && item.state !== 'skip') li.append(make('p', item.reply, 'answer'));
-    li.append(make('p', { sent: item.auto ? 'Kusang sinagot ng bot' : 'Ikaw ang nagpadala', done: item.why || 'Nasagot na', spam: `Spam${item.why ? `: ${item.why}` : ''}`, skip: 'Nilaktawan', sending: 'Ipinapadala pa…', unsure: item.why || 'Hindi sigurado kung naipadala. Tingnan sa app.' }[item.state], item.state === 'unsure' ? 'why bad' : 'why'));
-    if (item.state === 'unsure') {
-      const ok = Object.assign(make('button', 'Natingnan ko na'), { type: 'button' });
-      ok.addEventListener('click', () => askBox({ action: 'replySkip', id: item.id }).then(refresh).catch((error) => tell('listNote', error.message, true)));
-      actions.append(ok);
-    }
-  }
-  if (link) actions.append(link);
-  if (actions.childElementCount) li.append(actions);
-  return li;
-}
+const desk = createDesk({ ask: askBox, state: () => now, again: () => refresh(), tell: (text, bad) => tell('listNote', text, bad) });
+const showChosen = createChoices();
+const showKnown = createKnow();
+createTabs();
 function render() {
-  const count = (group) => now.items.filter((i) => GROUPS[group].includes(i.state)).length;
-  for (const b of document.querySelectorAll('[data-show]')) {
-    b.setAttribute('aria-pressed', String(b.dataset.show === show));
-    b.textContent = `${{ wait: 'Naghihintay', sent: 'Nasagot', other: 'Spam at nilaktawan' }[b.dataset.show]} ${count(b.dataset.show)}`;
-  }
-  // The list is left alone while the owner writes in it.
-  if (!$('list').contains(document.activeElement) || document.activeElement.tagName !== 'TEXTAREA') $('list').replaceChildren(...now.items.filter((i) => GROUPS[show].includes(i.state)).map(card));
+  desk.draw();
   const on = Object.values(now.modes).some((m) => m !== 'off');
-  tell('nothing', count(show) ? '' : !on ? 'Naka-off pa ang bot. Pumili sa “Paano sasagot” at i-save.' : NOTHING[show]);
   $('problems').replaceChildren(...(now.problems || []).map((text) => make('li', text)));
-  const auto = Object.keys(PLACES).filter((way) => now.modes[way] === 'auto').map((way) => PLACES[way]);
-  const today = now.items.filter((i) => i.state === 'sent' && i.sentAt > Date.now() - 864e5).length;
-  $('summary').textContent = now.stop ? 'Nakatigil ang bot. Walang kusang sasagot hangga’t hindi mo pinapatuloy.' : !on ? 'Naka-off pa ang bot.' : `${auto.length ? `Kusang sumasagot sa ${auto.join(', ')}.` : 'Nagsusulat ng sagot para sa OK mo.'} ${today} nasagot ngayong araw. Tumitingin bawat oras kahit nakapatay ang phone mo, at bawat 90 segundo habang bukas ito.`;
+  const today = now.items.filter((i) => i.state === 'sent' && i.sentAt > Date.now() - 864e5).length; const waiting = now.items.filter((i) => i.state === 'wait').length;
+  $('inTitle').textContent = waiting ? `${waiting} ang naghihintay ng sagot` : 'Sagot na ang lahat';
+  $('summary').textContent = now.stop ? 'Nakatigil ang bot. Walang kusang sasagot hangga’t hindi mo pinapatuloy.' : !on ? 'Naka-off pa ang bot.' : `${today} nasagot ngayong araw. Tumitingin ang bot bawat oras kahit nakapatay ang phone mo, at bawat 90 segundo habang bukas ito.`;
   $('stop').textContent = now.stop ? 'Patuluyin ang bot' : 'Itigil ang bot';
   $('stop').hidden = !on;
 }
@@ -82,6 +32,8 @@ function fill() {
   $('facts').value = now.facts;
   $('tone').value = now.tone;
   $('perDay').value = String(now.perDay);
+  showChosen();
+  showKnown();
   const missing = Object.keys(PLACES).filter((way) => !now.ways.includes(way)).map((way) => PLACES[way] + (way === 'messenger' ? '' : ' comments'));
   $('missing').hidden = !missing.length;
   $('missing').replaceChildren(`Hindi pa puwedeng sumagot sa ${missing.join(', ')}. `, Object.assign(make('a', 'Mag-login sa Settings'), { href: 'settings.html#accounts' }));
@@ -98,7 +50,6 @@ $('look').addEventListener('click', () => { tell('listNote', 'Tinitingnan ang mg
 $('stop').addEventListener('click', async () => {
   try { now = { ...now, ...await askBox({ action: 'replyStop', stop: !now.stop }) }; render(); } catch (error) { tell('listNote', error.message, true); }
 });
-for (const b of document.querySelectorAll('[data-show]')) b.addEventListener('click', () => { show = b.dataset.show; render(); });
 $('rules').addEventListener('submit', async (event) => {
   event.preventDefault();
   const modes = Object.fromEntries([...document.querySelectorAll('[data-way]')].map((s) => [s.dataset.way, s.value]));
@@ -223,7 +174,7 @@ async function open() {
   }
   fill();
   $('login').hidden = true;
-  $('work').hidden = $('switches').hidden = false;
+  $('work').hidden = $('switches').hidden = $('ways').hidden = $('inTabs').hidden = false;
   const accounts = await askBox({ action: 'accounts' }).catch(() => ({}));
   for (const [id, box] of [['facebook', 'toFacebook'], ['youtube', 'toYoutube']]) {
     const ready = Boolean(accounts[id]?.can.includes('post'));
