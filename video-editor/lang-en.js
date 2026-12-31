@@ -26,7 +26,7 @@ Puwede nang patayin ang phone o computer. Bawat oras kumukuha ang AI ng ie-edit.
 Balikan dito ang tapos na video, thumbnail at title.|Come back here for the finished video, thumbnail and title.
 Password ng editor|Editor password
 Ipakita ang password|Show the password
-Pumasok|Sign in
+Pumasok|Enter
 Magpadala ng video|Send a video
 Wika ng nagsasalita|Spoken language
 Kusang alamin|Detect automatically
@@ -8689,4 +8689,10 @@ Sagot {0} ng {1}|Answer {0} of {1}
 Wala pang captions ang huling video mo. Lagyan muna ng captions sa Editor.|Your last video has no captions yet. Add captions in the Editor first.
 Masyadong malaki. Teksto lang hanggang 2 MB.|Too big. Only text up to 2 MB.
 Teksto lang ang mababasa rito: TXT, SRT, VTT o MD.|Only text can be read here: TXT, SRT, VTT or MD.
-Walang laman ang file.|The file is empty.`);
+Walang laman ang file.|The file is empty.
+Sarado ang lalagyan ng site|The storage of the site is closed
+Naubos ang libreng limit ng Vercel, kung saan nakatago ang mga account. Hindi mali ang password mo, at hindi ito sa AI.|The free limit of Vercel, where the accounts are kept, is used up. Your password is not wrong, and it is not the AI.
+Hindi muna gumagana ang pag-sign in, Inbox, 24/7 at auto-post.|Signing in, the Inbox, 24/7 and auto-post do not work for now.
+Gumagana pa rin ang AI chat, Editor, Live editor at Nodes. Ilagay lang ang password ng editor.|The AI chat, Editor, Live editor and Nodes still work. Just enter the password of the editor.
+Pasok ka na. Hanggang isara mo ang tab na ito.|You are in, until you close this tab.
+Hindi makapasok ngayon. Subukan ulit mamaya.|Cannot get in now. Try again later.`);
