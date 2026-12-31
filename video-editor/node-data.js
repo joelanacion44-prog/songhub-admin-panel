@@ -21,6 +21,9 @@ export function rowsOf(r) {
   if (isBlob(r.file)) put('File', `${r.fileName || ''} ${sizeOf(r.file.size)}`.trim(), { own: true }); if (r.url) put('Link', r.url, { own: true }); if (r.held) put('Post', 'Pinigil, hinihintay ka');
   return out;
 }
+// The most telling thing of a result in a few words: "3.1 MB", "9 eksena".
+export function metaOf(r) { if (!r) return ''; if (isBlob(r.video)) return sizeOf(r.video.size); if (r.clips?.length) return `${r.clips.length} clip`; if (r.scenes?.length) return `${r.scenes.length} eksena`; if (r.ideas?.length) return `${r.ideas.length} ideya`; if (isBlob(r.picture)) return sizeOf(r.picture.size); if (r.post) return `${titlesIn(r.post)} title`; if (r.tags) return `${r.tags.split(',').length} tags`; if (r.parts?.length) return `${r.parts.length} bahagi`; if (isBlob(r.file)) return sizeOf(r.file.size); return ''; }
+const titlesIn = (post) => post.trim().split(/\n\s*\n/)[0].split('\n').filter((l) => l.trim()).length;
 export const filesOf = (list) => (list?.length ? list.map((f) => ({ key: /^image/.test(f.type) ? 'Litrato' : 'Video', text: `${f.name}, ${sizeOf(f.size)}`, own: true, blob: f })) : []);
 // How long a film or a picture is and how large, as soon as the browser knows it.
 const known = new WeakMap();

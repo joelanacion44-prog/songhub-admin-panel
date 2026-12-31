@@ -20,9 +20,15 @@ const SAYS = { ok: ['PASADO', 'Walang nakitang mali. Panoorin nang isang beses, 
 export function verdictCard(video, given) {
   const box = make('section', 'verdict wait'); const big = make('strong', '', 'Sinusuri…'); const say = make('p', '', 'Pinapanood ang mismong tapos na video'); const bar = make('i'); const list = make('ul'); list.hidden = true; const live = make('div'); live.setAttribute('role', 'status'); live.append(big, say); box.append(live, bar, list); const stop = new AbortController();
   const sizeOf = new Promise((ok) => { const v = Object.assign(document.createElement('video'), { muted: true, preload: 'metadata', src: URL.createObjectURL(video) }); const end = () => { ok([v.videoWidth, v.videoHeight]); URL.revokeObjectURL(v.src); }; v.addEventListener('loadedmetadata', end, { once: true }); v.addEventListener('error', end, { once: true }); });
+  // The rows, and beside a weak one the button that mends it: given.acts = { [name of the row]: [words, what to do] }.
+  let film = null; let size = [0, 0]; let ready = false;
+  function draw() {
+    const rows = rowsFor({ film, size, ...given }); const kind = verdictOf(rows); box.className = `verdict ${kind}`; [big.textContent, say.textContent] = SAYS[kind];
+    list.replaceChildren(...rows.map((r) => { const li = make('li', r.kind); li.append(make('b', '', { ok: 'OK', warn: '!', bad: 'ERR' }[r.kind]), make('strong', '', r.name), make('span', '', r.text)); const act = r.kind !== 'ok' && given.acts?.[r.name]; if (act) { const b = make('button', '', act[0]); b.type = 'button'; b.addEventListener('click', () => act[1](box)); li.append(b); } return li; })); list.hidden = false;
+  }
+  box.renew = (kit) => { given = { ...given, kit }; if (ready) draw(); };
   const work = async () => {
-    const film = await watchFilm(video, { signal: stop.signal, tell: (_, part) => { bar.style.setProperty('--wide', `${Math.round(part * 100)}%`); if (!box.isConnected && part > 0.05) stop.abort(); } }).catch((error) => { if (stop.signal.aborted) throw error; return null; }); const rows = rowsFor({ film, size: await sizeOf, ...given }); const kind = verdictOf(rows);
-    box.className = `verdict ${kind}`; [big.textContent, say.textContent] = SAYS[kind]; bar.remove(); list.append(...rows.map((r) => { const li = make('li', r.kind); const words = make('span', '', r.text); li.append(make('b', '', { ok: 'OK', warn: '!', bad: 'ERR' }[r.kind]), make('strong', '', r.name), words); return li; })); list.hidden = false;
+    film = await watchFilm(video, { signal: stop.signal, tell: (_, part) => { bar.style.setProperty('--wide', `${Math.round(part * 100)}%`); if (!box.isConnected && part > 0.05) stop.abort(); } }).catch((error) => { if (stop.signal.aborted) throw error; return null; }); size = await sizeOf; ready = true; bar.remove(); draw();
   };
   setTimeout(() => work().catch(() => {}), 350); return box; // when the window stands
 }

@@ -8960,4 +8960,16 @@ Parang hindi natural ang Tagalog. Baguhin muna bago i-post|The Tagalog does not 
 May caption na|There is a caption
 Wala pang caption|No caption yet
 Wala pa. Pipili ang app ng sarili nitong larawan|None yet. The app picks a picture by itself
-Bago i-upload|Before you upload`);
+Bago i-upload|Before you upload
+Baguhin ang title|Change the title
+Gamitin ito|Use this
+Iba pang title na isinulat ng AI|Other titles the AI wrote
+Napalitan ang title.|The title was changed.
+Ikaw ang pumili ng title|You chose the title
+Gumawa|Make
+Ikabit ang Fix my flop|Tie Fix my flop
+Nakakabit na ang Fix my flop. Pindutin ang Simulan para maayos ang video.|Fix my flop is tied now. Press Start to mend the video.
+{0} eksena|{0} scenes
+{0} ideya|{0} ideas
+{0} title|{0} titles
+{0} bahagi|{0} parts`);

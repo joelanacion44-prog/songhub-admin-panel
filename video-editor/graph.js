@@ -495,6 +495,9 @@ export function readPlan(saved) {
 
 // The words of a post as { title, text }: the other titles that the AI offers are left out. number: which one, when a file has the words of several short clips.
 // TAGS and COMMENT: the last lines that the cloud writes, for the search tags and the first comment on YouTube.
+export const titlesOf = (all) => String(all || '').trim().split(/\n\s*\n/)[0].split('\n').map((t) => t.trim()).filter(Boolean).slice(0, 6);
+// The same words with another title in front; the ones that were offered stay.
+export function withTitle(all, title) { const [, ...rest] = String(all || '').trim().split(/\n\s*\n/); const t = title.replace(/\s+/g, ' ').trim(); return [[t, ...titlesOf(all).filter((x) => x !== t)].join('\n'), ...rest].join('\n\n'); }
 export function splitPost(all, number = 1) {
   const tags = all.match(/^TAGS: (.+)$/m)?.[1].trim(); const comment = all.match(/^COMMENT: (.+)$/m)?.[1].trim(); const words = all.replace(/^(TAGS|COMMENT): .*$/gm, '');
   const shorts = words.split(/^SHORT \d+$/m).map((s) => s.trim()).filter(Boolean);

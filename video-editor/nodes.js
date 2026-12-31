@@ -1,7 +1,7 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
 import { posterOf } from './poster.js';
 import { toSrt } from './captions.js';
-import { addPack, ancestors, arrange, CHANNELS, CHECK, childrenOf, connect, DAILY, EXAMPLES, filmNode, gatesOf, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, between, canRest, insert, isOff, wired, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, tieEnd, wholeOffice } from './graph.js';
+import { addPack, ancestors, arrange, CHANNELS, CHECK, childrenOf, connect, DAILY, EXAMPLES, filmNode, gatesOf, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, between, canRest, insert, isOff, wired, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, titlesOf, withTitle, tieEnd, wholeOffice } from './graph.js';
 import { flowProblem, loadFlows, parseFlow } from './flow.js';
 import { nameOfStep, runFlow } from './flow-run.js';
 import { wireAll, wireIn } from './guide.js';
@@ -67,7 +67,7 @@ import { setRepair } from './oops.js';
 import { verdictCard } from './node-verdict.js';
 import { createQueue } from './node-queue.js';
 import { createRadar, createScanner, placed } from './node-radar.js';
-import { clockOf, dataPart, filesOf, rowsOf } from './node-data.js';
+import { clockOf, dataPart, filesOf, metaOf, rowsOf } from './node-data.js';
 import { createTimes, inMinutes, uploadKit } from './node-finish.js';
 import { createConsole } from './node-hack.js';
 import { makeCover } from './coverart.js';
@@ -574,6 +574,8 @@ function pickFiles(node, main = false) {
   pick.addEventListener('click', () => input.click());
   input.addEventListener('change', () => { if (input.files.length) { files.set(node.id, [...input.files]); states.delete(node.id); keepFiles(); lookFirst(node); render(); goOn(); } }); return [pick, input];
 }
+// What came out of a node and how long it took, in one line as in a terminal.
+function dataLine(node) { if (states.get(node.id)?.kind !== 'done') return null; const text = [metaOf(results[node.id]), spentOn.get(node.id) >= 1 && clockOf(spentOn.get(node.id))].filter(Boolean); if (!text.length) return null; const p = make('p', '', 'data-line'); p.append(...text.map((t) => make('span', t))); return p; }
 // A node on the board: small, so that the whole video can be seen at a glance. Its settings are in the panel.
 function cardFor(node) {
   const type = TYPES[node.type]; const state = states.get(node.id)?.kind || '';
@@ -588,7 +590,7 @@ function cardFor(node) {
   const h = make('h2'); h.append(name); const lack = !state && (lacks.get(node.id) || (node.type === 'files' && !files.get(node.id)?.length ? 'Wala pang video' : ''));
   const brief = make('p', lack || summaryOf(node), lack ? 'brief lack' : 'brief'); title.append(h, make('small', stateName(node)), ...(brief.textContent ? [brief] : []), Object.assign(make('span', type.name, 'far-name'), { ariaHidden: 'true' })); header.append(face, title);
   const say = make('p', workOf(node), 'line state'); say.hidden = !say.textContent;
-  const meter = make('div', '', 'meter'); meter.append(make('i')); card.append(header, meter, say, ...glimpse(node));
+  const meter = make('div', '', 'meter'); meter.append(make('i')); const data = dataLine(node); card.append(header, meter, say, ...(data ? [data] : []), ...glimpse(node));
   if (node.type === 'files') card.append(...pickFiles(node, true));
   else if (['idea', 'prompt'].includes(node.type) && sessionStorage.getItem('editor-cloud')) card.append(ideaFiles(node).querySelector('input')); // the worker of the cloud brings the files here
   card.addEventListener('pointerdown', (e) => { if (!e.target.closest('.port') && !e.target.closest('button:not(.open),input')) holdCard(e, node, card); });
@@ -1118,6 +1120,12 @@ const copyText = (text) => navigator.clipboard.writeText(text).then(() => note('
 // The links of this window live until it is closed; those of the cards end each time the cards are drawn again.
 const kept = [];
 const keptLink = (blob) => { kept.push(URL.createObjectURL(blob)); return kept.at(-1); };
+// What a weak point of the result can be mended with, right there.
+function actsOf(writer, written) {
+  const again = (n) => { $('outcomeDialog').close(); Promise.resolve(passwordReady()).then(async (yes) => { if (!yes) return; await tryNode(n); if (states.get(n.id)?.kind === 'done') { closeNode(true); showOutcome(); } }); }; const cover = graph.nodes.find((n) => n.type === 'thumb' && !isOff(graph, n) && canTry(n));
+  return { Title: written ? ['Palitan', (box) => box.closest('.up-kit').dispatchEvent(new Event('rename'))] : writer ? ['Isulat', () => again(writer)] : null, ...(writer && !written && { Caption: ['Isulat', () => again(writer)] }), ...(cover && { Thumbnail: ['Gumawa', () => again(cover)] }),
+    ...(!graph.nodes.some((n) => n.type === 'flop') && { Larawan: ['Ikabit ang Fix my flop', () => { $('outcomeDialog').close(); if (!free()) return; remember(); tieNodes(true); changed(); tidy(); status('Nakakabit na ang Fix my flop. Pindutin ang Simulan para maayos ang video.'); }] }) };
+}
 function showOutcome() {
   const ready = graph.nodes.filter((n) => results[n.id]);
   const posts = ready.filter((n) => results[n.id].post);
@@ -1133,7 +1141,7 @@ function showOutcome() {
     const { title: name1, text } = splitPost(post); const apps = graph.nodes.filter((n) => TYPES[n.type].posts && filmNode(graph, n.id) === node); const { flop } = results[node.id];
     const more = apps.flatMap((n) => { const { url } = results[n.id] || {}; if (url) return [Object.assign(make('a', `Tingnan sa ${TYPES[n.type].name}`, 'button'), { href: url, target: '_blank', rel: 'noopener' })]; if (site?.shut && n.type !== 'claude' && n.type !== 'share') return []; const go = postButton(n); go.classList.remove('primary'); return [go]; });
     const words_ = { title: name1, text }; const made = graph.nodes.find((n) => n.type === 'script' && path.includes(n));
-    cards.push(uploadKit({ verdict: verdictCard(video, { kit: words_, picture: Boolean(has('picture').picture), score: flop?.to || results[node.id].looked?.score || 0, bad: results[node.id].looked?.bad || [], tagalog: (made?.values.to || 'tl') === 'tl' }), video, name, picture: has('picture').picture, srt: has('file').file, link: keptLink, note, first: apps.map((n) => n.type).find((t) => t !== 'claude') || '', score: flop?.to || 0, heading: films.length > 1 ? title || 'Video' : '',
+    cards.push(uploadKit({ verdict: verdictCard(video, { kit: words_, picture: Boolean(has('picture').picture), score: flop?.to || results[node.id].looked?.score || 0, bad: results[node.id].looked?.bad || [], tagalog: (made?.values.to || 'tl') === 'tl', acts: actsOf(writer, posts.length) }), titles: posts.length ? titlesOf(post) : [], retitle: posts.length ? (t) => { const n = near(posts).id; results[n] = { ...results[n], post: withTitle(results[n].post, t), note: 'Ikaw ang pumili ng title' }; saveResults(); render(); } : null, video, name, picture: has('picture').picture, srt: has('file').file, link: keptLink, note, first: apps.map((n) => n.type).find((t) => t !== 'claude') || '', score: flop?.to || 0, heading: films.length > 1 ? title || 'Video' : '',
       kit: { title: name1, text, about: near(ready.filter((x) => x.type === 'describe' && results[x.id].words)) ? results[near(ready.filter((x) => x.type === 'describe' && results[x.id].words)).id].words.text : '', tags: has('tags').tags || '', comment: has('comment').comment || '' }, again: writer && !posts.length ? () => { if (states.get(writer.id)?.kind === 'bad') { mendFailed(); return; } $('outcomeDialog').close(); Promise.resolve(passwordReady()).then((yes) => { if (yes) tryNode(writer); }); } : null, more: [phoneButton(video, () => splitPost(post)), ...more] }));
   }
   const inKit = films.length === 1; const pictures = ready.filter((n) => results[n.id].picture); const others = [];
@@ -2990,7 +2998,7 @@ const missing = () => missingOf(graph, { chosen: (id) => files.get(id)?.length |
 desk = createConsole({ mend: mendFailed, only: () => Boolean(graph.only), score: () => { const f = graph.nodes.map((n) => results[n.id]?.flop?.to || results[n.id]?.looked?.score || 0); return Math.max(0, ...f); }, usual: (type) => times.of([type]), nodes: () => order, missing, time: timeSay, running: () => Boolean(stop), press: (id) => $(id).click(), view: (id) => document.querySelectorAll('#viewAs button')[id === 'map' ? 1 : 0].click(), open: (id) => openNode(id, true), redraw: () => { steps.place(); steps.draw(); hud?.drawn(); },
   turn: (node, on) => { if (!canRest(node.type)) return false; if (Boolean(node.off) === on) switchNode(node); return Boolean(node.off) !== on; }, change: (node, name, value) => { remember(); node.values[name] = value; if (node.type === 'styleedit') ownStyle(node, name); states.delete(node.id); saveGraph(); render(); }, trial: (node) => (canTry(node) ? (tryNode(node), true) : false), add: (words) => { if (!free()) return; openAdd(); if (words) { $('kindFind').value = words; $('kindFind').dispatchEvent(new Event('input')); } },
   wish: (words) => { $('wish').click(); $('wishText').value = words; $('wishText').dispatchEvent(new Event('input')); }, result: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null) });
-steps = createSteps({ failed: () => (stop ? 0 : failedNodes().length), mend: mendFailed, desk, graph: () => graph, order: () => order, states, brief: summaryOf, work: workOf, glimpse, stateName, missing, time: timeSay, finished: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null), open: (id) => openNode(id, true), viewed: () => hud?.looked(), docked: () => { if (!stop && graph.nodes.length && graph.nodes.every((n) => cardOf(n.id))) fit(graph.wide ? 0.85 : 0.72); }, add: () => { if (free()) openAdd(); }, rest: (node) => switchNode(node), tie: () => { if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; } changed(); tidy(); }, pick: (node) => pickFiles(node, true), running: () => Boolean(stop), picked: () => picked });
+steps = createSteps({ data: dataLine, failed: () => (stop ? 0 : failedNodes().length), mend: mendFailed, desk, graph: () => graph, order: () => order, states, brief: summaryOf, work: workOf, glimpse, stateName, missing, time: timeSay, finished: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null), open: (id) => openNode(id, true), viewed: () => hud?.looked(), docked: () => { if (!stop && graph.nodes.length && graph.nodes.every((n) => cardOf(n.id))) fit(graph.wide ? 0.85 : 0.72); }, add: () => { if (free()) openAdd(); }, rest: (node) => switchNode(node), tie: () => { if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; } changed(); tidy(); }, pick: (node) => pickFiles(node, true), running: () => Boolean(stop), picked: () => picked });
 // What the Node Scanner looks at besides the nodes. Every line is really asked; nothing is guessed.
 const askedServer = async () => { const word = sessionStorage.getItem(PASSWORD); const sent = Date.now(); const r = await fetch('/api/script', { method: 'POST', headers: { 'content-type': 'application/json', ...(word && { 'x-editor-password': encodeURIComponent(word) }) }, body: '{}' }); return { status: r.status, ms: Date.now() - sent, word }; }; // an empty question: it uses nothing of the free AI
 const scanner = createScanner({ can: () => !stop && !missing().some((m) => m.stops), run: () => $('run').click(), open: (id) => { goTo(id); openNode(id, true); },
@@ -3008,7 +3016,7 @@ $('ownerHere').addEventListener('click', async () => { $('moreTools').hidePopove
 $('moreTools').addEventListener('beforetoggle', () => { $('ownerHere').hidden = !window.ownerDevice?.known(); });
 queue = createQueue({ idea: starter, make: makeOne, busy: () => Boolean(stop), stop: () => stop?.(), password: () => Promise.resolve(passwordReady()), note: status, tell: (place, topic) => desk?.say(place, topic), changed: () => { steps.draw(); $('manyRun').querySelector('small').textContent = queue?.running() ? queue.place() : queue?.left() ? `${queue.left()} pa ang natitira` : 'Ilang ideya, isang pindot'; },
   time: () => times.of(graph.nodes.filter((n) => isReady(graph, n) && !isOff(graph, n) && !TYPES[n.type].posts).map((n) => n.type)), ideas: async (count, used) => { const script = graph.nodes.find((n) => n.type === 'script'); const { ideas } = await askBox({ action: 'trend', niche: '', place: 'all', angle: '', to: script?.values.to || 'tl', count, used }); return ideas.map((i) => i.topic); },
-  show: (f) => { $('outcomeTitle').textContent = 'Tapos na ang video'; $('outcomeNote').textContent = ''; $('outcomeList').replaceChildren(uploadKit({ verdict: verdictCard(f.video, { kit: f.kit, picture: Boolean(f.picture), score: f.score }), video: f.video, name: f.name, picture: f.picture, srt: null, link: keptLink, note: (t) => { $('outcomeNote').textContent = t; }, first: '', score: f.score, heading: f.topic.slice(0, 90), kit: f.kit })); $('outcomeDialog').showModal(); } });
+  show: (f) => { $('outcomeTitle').textContent = 'Tapos na ang video'; $('outcomeNote').textContent = ''; $('outcomeList').replaceChildren(uploadKit({ verdict: verdictCard(f.video, { kit: f.kit, picture: Boolean(f.picture), score: f.score, acts: f.kit?.title ? { Title: ['Palitan', (box) => box.closest('.up-kit').dispatchEvent(new Event('rename'))] } : null }), retitle: f.kit?.title ? (t) => { store.read('shelf').then((list) => store.write('shelf', (list || []).map((x) => (x.id === f.id ? { ...x, kit: { ...x.kit, title: t } } : x)))).catch((error) => console.warn(error)); } : null, video: f.video, name: f.name, picture: f.picture, srt: null, link: keptLink, note: (t) => { $('outcomeNote').textContent = t; }, first: '', score: f.score, heading: f.topic.slice(0, 90), kit: f.kit })); $('outcomeDialog').showModal(); } });
 askSite();
 hud = createHud({ missing, time: timeSay,
   graph: () => graph, eye, cardOf, states, running: () => Boolean(stop), go: (id) => { goTo(id); openNode(id, true); }, free, repair: () => { // only what is there already
