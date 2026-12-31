@@ -1,7 +1,7 @@
 // The storyboard: every scene of the script as it will look, before a film is made. In each one the deed, the place, the hour and the person can be changed.
 import { ACTS, PEOPLE, PLACES, TIMES } from './scene-words.js';
 
-const HAPPENS = { fire: 'Sunog', flood: 'Baha', ghost: 'Multo', funeral: 'Libing', baby: 'Sanggol', arrest: 'Hinuli', rainbath: 'Ligo sa ulan' };
+const HAPPENS = { fire: 'Sunog', flood: 'Baha', ghost: 'Multo', funeral: 'Libing', baby: 'Sanggol', arrest: 'Hinuli', rainbath: 'Ligo sa ulan', crash: 'Banggaan', wedding: 'Kasal', treasure: 'Kayamanan', quake: 'Lindol', bolt: 'Kidlat' };
 // What was read in a line, for the tags under its picture: [sign, name, value].
 export function readOf(plan) { if (!plan) return []; const out = [[plan.guess ? 'guess' : 'act', 'Kilos', ACTS[plan.naps ? 'sleep' : plan.act] || plan.act]]; if (PLACES[plan.spot]) out.push(['', 'Lugar', PLACES[plan.spot]]); if (plan.pair && plan.other) out.push(['', 'Kasama', PEOPLE[plan.other.who] || '']); if (HAPPENS[plan.event]) out.push(['event', 'Pangyayari', HAPPENS[plan.event]]); if (plan.fireworks) out.push(['event', 'Pangyayari', 'Fireworks']); return out; }
 const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });

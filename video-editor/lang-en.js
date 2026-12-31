@@ -9117,4 +9117,11 @@ Libing|Funeral
 Sanggol|Baby
 Hinuli|Arrested
 Ligo sa ulan|Bath in the rain
-Hula lang: {0}|Only guessed: {0}`);
+Hula lang: {0}|Only guessed: {0}
+Nagigising|Waking up
+Nag-iimpake|Packing
+Banggaan|Crash
+Kasal|Wedding
+Kayamanan|Treasure
+Panoorin mula {0}|Watch from {0}
+Dilaw na guhit: bago ayusin|Yellow line: before the repair`);

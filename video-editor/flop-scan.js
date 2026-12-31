@@ -1,4 +1,5 @@
 // The node Fix my flop, after the Live editor and before the Manager check: it watches the finished film for what makes people leave, mends what it can in the project behind it, and says honestly what is left.
+import { scanView } from './flop-view.js';
 import { factsFor, wakeUp } from './hook-start.js';
 import { keepParts } from './shorten.js';
 import { reviveAll } from './viral-fix.js';
@@ -42,12 +43,12 @@ export async function watchFilm(blob, { tell = () => {}, signal } = {}) {
   const once = (name, ms) => new Promise((ok) => { const end = (v) => { clearTimeout(timer); video.removeEventListener(name, yes); video.removeEventListener('error', no); ok(v); }; const yes = () => end(true); const no = () => end(false); const timer = setTimeout(no, ms); video.addEventListener(name, yes); video.addEventListener('error', no); });
   try {
     if (!await once('loadeddata', 15000) || !Number.isFinite(video.duration)) return null;
-    const seconds = video.duration; const n = Math.min(MOST, Math.max(4, Math.floor(seconds / 0.5))); const g = Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d', { willReadFrequently: true }); const looks = []; let last = null;
+    const seconds = video.duration; const n = Math.min(MOST, Math.max(4, Math.floor(seconds / 0.5))); const g = Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d', { willReadFrequently: true }); const looks = []; let last = null; const seen = scanView(video);
     for (let i = 0; i < n; i++) {
       signal?.throwIfAborted(); const t = Math.min(seconds - 0.05, (i * seconds) / n); const there = once('seeked', 4000); video.currentTime = t; if (!await there && i) continue;
       g.drawImage(video, 0, 0, W, H); const { data } = g.getImageData(0, 0, W, H); const grey = new Uint8Array(W * H); let sum = 0; let most = 0; let move = 0;
       for (let k = 0; k < grey.length; k++) { const v = data[k * 4] * 0.3 + data[k * 4 + 1] * 0.59 + data[k * 4 + 2] * 0.11; grey[k] = v; sum += v; if (v > most) most = v; if (last) move += Math.abs(v - last[k]); }
-      looks.push({ t, light: sum / grey.length, most, move: last ? move / grey.length : 99 }); last = grey; if (i % 8 === 0) tell(`Sinisiyasat ang video: ${Math.round((i / n) * 100)}%`, i / n);
+      looks.push({ t, light: sum / grey.length, most, move: last ? move / grey.length : 99 }); last = grey; if (i % 2 === 0) tell(`Sinisiyasat ang video: ${Math.round((i / n) * 100)}%`, i / n, seen(seconds, looks));
     }
     // The exact edges of a black part, so that nothing of it stays behind when it is cut out.
     const parts = stillParts(looks); const step = seconds / n; const isDark = async (t) => { const there = once('seeked', 4000); video.currentTime = Math.max(0, Math.min(seconds - 0.01, t)); await there; g.drawImage(video, 0, 0, W, H); const { data } = g.getImageData(0, 0, W, H); for (let k = 0; k < W * H; k++) if (data[k * 4] * 0.3 + data[k * 4 + 1] * 0.59 + data[k * 4 + 2] * 0.11 >= 26) return false; return true; };

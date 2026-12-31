@@ -324,7 +324,7 @@ function outcome(node) {
     row.append(...r.choices.map((blob, i) => { const b = Object.assign(make('button'), { type: 'button', disabled: Boolean(stop) }); b.setAttribute('aria-label', `Thumbnail ${i + 1}`); b.setAttribute('aria-pressed', String(blob === r.picture || r.pick === i)); b.append(Object.assign(make('img'), { src: linkOf(blob), alt: '' })); b.addEventListener('click', async () => { results[node.id] = { ...r, picture: blob, pick: i }; await saveResults(); render(); status('Ito na ang gagamiting thumbnail.'); }); return b; }));
     out.push(row);
   }
-  if (r.flop) out.push(flopCard(r.flop));
+  if (r.flop) out.push(flopCard(r.flop, out.find((x) => x.tagName === 'VIDEO')));
   if (r.parts) {
     const all = make('div', '', 'parts');
     all.append(...r.parts.map(({ title, text }) => { const part = make('details'); part.append(make('summary', title), make('pre', text)); return part; }));
@@ -1776,7 +1776,7 @@ const drawSize = (node) => { const { clear } = node.values; if (clear === 'fast'
 // The films on the way to the last one are at most Full HD: only the one that is uploaded takes the time of 4K.
 const isLastFilm = (node) => !graph.nodes.some((n) => ['finish', 'flop'].includes(n.type) && isReady(graph, n) && ancestors(graph, n.id).includes(node));
 function sharpen(bench, node, full = isLastFilm(node)) { const want = wantSize(node); if (piece) return; const size = full ? want : Math.min(want, 1080); bench.ed.set({ exportSize: String(size), quality: size > 720 && !sessionStorage.getItem('editor-cloud') ? '12' : '8' }); }
-const DRAWN_AS = 'mga tauhan 29 '; // another one when the drawings have changed, so that films of the old look are made anew
+const DRAWN_AS = 'mga tauhan 30 '; // another one when the drawings have changed, so that films of the old look are made anew
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;
@@ -1996,7 +1996,7 @@ async function flopFix(node, signal) {
   const strict = node.values.gate !== 'go'; const pass = (note, flop, grave = []) => keep(node.id, { video, name, looked, note: grave.length && strict ? `Hindi muna ipo-post. ${grave[0].text}` : note, ...(flop && { flop }), ...(grave.length && strict && { held: true }) });
   try {
     mark(node.id, 'now', 'Sinisiyasat ang tapos na video…'); const { fixFlop, watchFilm, findingsOf, graveIn } = await import('./flop-scan.js');
-    const [seen, rules] = await Promise.all([watchFilm(video, { tell: (say, part) => showWork(node.id, say, null, part), signal }), Promise.race([askBox({ action: 'flopRules' }, signal).catch(() => null), new Promise((ok) => { setTimeout(ok, 8000, null); })])]);
+    const [seen, rules] = await Promise.all([watchFilm(video, { tell: (say, part, view) => showWork(node.id, say, view || null, part), signal }), Promise.race([askBox({ action: 'flopRules' }, signal).catch(() => null), new Promise((ok) => { setTimeout(ok, 8000, null); })])]);
     const unseen = { id: 'unseen', text: 'Hindi mabuksan ang tapos na video' };
     if (!project) { const found = seen ? findingsOf({ marks: [], weak: [] }, seen, null) : [unseen]; await pass(found.length ? `${found.length} ang nakita. Hiwa-hiwalay ang bahagi ng video na ito, kaya hindi maayos dito` : 'Walang nakatigil, itim o tahimik na bahagi', null, graveIn(found)); if (found.length) results[node.id].parts = [{ title: 'Nakita', text: found.map((f) => f.text).join('\n') }]; } else {
       let got; let made = null; await store.erase(); await store.restore(project.saved);
@@ -2006,7 +2006,7 @@ async function flopFix(node, signal) {
           const now = await fixFlop(ed, bench, { film: watched, rules, fix: node.values.how === 'fix', cut: round === 1 ? Number(node.values.cut) : 0, hook: (script && results[script.id]?.hook) || titled, ask: (path, v, s) => patient(node, signal, () => askApi(path, v, s)), bare: (media, time, clip, short) => bareOf(ed, media, time, clip, short), tell: (say) => showWork(node.id, `${round > 1 ? `Ikot ${round}: ` : ''}${say}`, null, 0.6), signal });
           if (now.to < now.from) { if (!got) got = { ...now, did: [], to: now.from, left: now.found, bins: now.before }; break; } // worse than it was: the film stays as it is
           if (round === 1) got = now; const changed = now.did.length; if (round > 1 && !changed) break; const seenBy = checks ? await lookOver(bench, project.silent, (say) => showWork(node.id, say)) : looked; if (!changed && !(checks && seenBy?.fixed.length)) { looked = seenBy; break; }
-          sharpen(bench, node, false); showWork(node.id, 'Ini-export ang inayos…'); const film_ = await bench.export(); showWork(node.id, 'Pinapanood ulit para makasiguro', null, 0.01); const again = await watchFilm(film_.video, { tell: (say, part) => showWork(node.id, `Pinapanood ulit: ${Math.round(part * 100)}%`, null, part), signal });
+          sharpen(bench, node, false); showWork(node.id, 'Ini-export ang inayos…'); const film_ = await bench.export(); showWork(node.id, 'Pinapanood ulit para makasiguro', null, 0.01); const again = await watchFilm(film_.video, { tell: (say, part, view) => showWork(node.id, `Pinapanood ulit: ${Math.round(part * 100)}%`, view || null, part), signal });
           if (usable(again).found.length > usable(made ? watched : seen).found.length) { if (!made) got = { ...got, did: [], to: got.from, left: got.found, bins: got.before }; break; } // the new one is worse to look at: the older film goes on
           made = film_; watched = again; looked = seenBy; all.push(...now.did.filter((d) => !all.includes(d))); await bench.saved();
           const left = again ? findingsOf({ marks: [], weak: [] }, again, null) : [unseen]; got = { ...got, did: all, to: now.to, bins: now.bins, rounds: round, sure: Boolean(again), looked: again?.looked || 0, left: [...left, ...now.left.filter((f) => !['black', 'frozen', 'quiet', 'mute', 'soft', 'cutoff', 'unseen'].includes(f.id))] };
@@ -2015,7 +2015,7 @@ async function flopFix(node, signal) {
         const sides = await sidesOf((made || film).video); if (seen && wantSize(node) > Math.min(...sides) + 40 && wantSize(node) > 1080) { sharpen(bench, node, true); showWork(node.id, `Ini-export sa ${wantSize(node) === 2160 ? '4K' : `${wantSize(node)}p`}…`); const big = await bench.export(); if (big?.video) { if (!made) { got.sure = true; got.looked = seen.looked; } made = big; await bench.saved(); } }
         if (!made) { got.left = seen ? got.left : [unseen, ...got.left]; got.sure = Boolean(seen); got.looked = seen?.looked || 0; }
       });
-      const { before, ...flop } = got; const grave = graveIn(made ? got.left : got.found.length ? got.found : got.left); const say = got.did.length ? `Kapit sa manonood: ${got.from}, naging ${got.to}. ${got.did.join(', ')}${got.sure ? '. Pinanood ulit' : ''}` : got.found.length ? `${got.found.length} ang nakita. ${node.values.how === 'fix' ? 'Walang naiayos nang kusa' : 'Hindi ginalaw, gaya ng pinili mo'}` : `Walang matamlay na bahagi. Kapit sa manonood: ${got.from} sa 95`; flop.grave = grave.map((f) => f.text);
+      const { before, ...flop } = got; if (got.did.length && before?.length) flop.was = before; const grave = graveIn(made ? got.left : got.found.length ? got.found : got.left); const say = got.did.length ? `Kapit sa manonood: ${got.from}, naging ${got.to}. ${got.did.join(', ')}${got.sure ? '. Pinanood ulit' : ''}` : got.found.length ? `${got.found.length} ang nakita. ${node.values.how === 'fix' ? 'Walang naiayos nang kusa' : 'Hindi ginalaw, gaya ng pinili mo'}` : `Walang matamlay na bahagi. Kapit sa manonood: ${got.from} sa 95`; flop.grave = grave.map((f) => f.text);
       if (made) await keep(node.id, { ...made, looked, flop, note: grave.length && strict ? `Hindi muna ipo-post. ${grave[0].text}` : say, ...(grave.length && strict && { held: true }) }); else await pass(say, flop, grave);
     }
   } catch (error) { if (signal.aborted) throw error; console.warn(error); looked = film.looked; await pass(`Hindi natapos ang pagsisiyasat (${error.message}). Ang video ng Live editor ang gagamitin.`); }

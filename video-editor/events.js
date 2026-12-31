@@ -7,10 +7,14 @@ const EVENTS = [
   ['funeral', w('inilibing|ililibing|nilibing|libing|lamay|ibinurol|kabaong|funeral|coffin|buried'), w('kabaong na walang')],
   ['baby', w('isinilang|ipinanganak|nanganak|bagong silang|sanggol|newborn|gave birth|baby (?:boy|girl)'), w('(?:ako|siya|sila) ay (?:ipinanganak|isinilang)|ipinanganak (?:siya|ako|akong|siyang)|was born')],
   ['arrest', w('(?:nahuli|hinuli|inaresto|dinakip|nadakip|pinosasan)(?: \\S+){0,3} (?:ng|ng mga) pulis|(?:inaresto|dinakip|pinosasan) (?:siya|sila|ako)|(?:was |were |got )?arrested'), null],
+  ['crash', w('nabangga|nabunggo|bumangga|nabundol|naaksidente|nagkabanggaan|nagbanggaan|crash(?:ed|es)?|car accident'), w('nabangga (?:\\S+ )?(?:sa|ang) (?:pinto|mesa|pader|balikat)')],
+  ['wedding', w('nagpakasal|ikinasal|ikakasal|kinasal|araw ng kasal|kasal nila|got married|wedding|married (?:him|her)'), w('(?:hindi|ayaw|gusto|bago) (?:\\S+ ){0,3}(?:magpakasal|kasal|ikinasal)')],
+  ['treasure', w('kayamanan|baul ng ginto|gintong nakabaon|treasure|chest of gold'), w('kayamanan (?:ang|ay)|ang tunay na kayamanan|true treasure')],
+  ['quake', w('lumindol|lumilindol|lindol|earthquake'), null], ['bolt', w('kinidlatan|kumidlat|tinamaan ng kidlat|kidlat|lightning'), w('parang kidlat|kasimbilis ng kidlat|like lightning')],
   ['rainbath', w('(?:naligo|naliligo|maligo|nagtampisaw|naglaro|naglalaro|sumayaw)(?: \\S+){0,2} sa ulan|(?:played?|playing|dancing|danced) in the rain'), null],
 ];
 export const eventOf = (say) => EVENTS.find(([, yes, no]) => yes.test(say) && !(no && no.test(say)))?.[0] || '';
-const CALM = new Set(['', 'talk', 'point', 'think', 'hold', 'walk', 'cheer', 'work', 'look', 'swim', 'open']); const isInside = (at) => ['home', 'kitchen', 'school', 'office', 'hospital'].includes(at);
+const CALM = new Set(['', 'talk', 'point', 'think', 'hold', 'walk', 'cheer', 'work', 'look', 'swim', 'open', 'drive', 'motor', 'ride']); const isInside = (at) => ['home', 'kitchen', 'school', 'office', 'hospital'].includes(at);
 // Changes the scene for what happens in it. cop(): a police officer for the scene.
 export function happens(stage, say, { fixed = false, cop } = {}) {
   const event = eventOf(say); if (!event) return ''; stage.event = event; const calm = CALM.has(stage.act); const act = (to) => { if (calm) stage.act = to; };
@@ -20,6 +24,11 @@ export function happens(stage, say, { fixed = false, cop } = {}) {
   if (event === 'funeral') { act('sad'); stage.feeling ??= 'sad'; stage.show = stage.show.filter((e) => !/⚰|🪦|💐/u.test(e)); if (!fixed && !['church', 'graveyard', 'home'].includes(stage.spot)) stage.at = stage.spot = 'graveyard'; }
   if (event === 'baby') { act('hold'); stage.feeling ??= 'happy'; stage.show = ['👶']; }
   if (event === 'arrest') { stage.act = 'sad'; stage.feeling ??= 'sad'; stage.pair = stage.meet = true; stage.mate = 'scold'; stage.other = cop(); stage.show = []; }
+  if (event === 'crash') { act('surprised'); stage.feeling ??= 'shock'; stage.show = []; stage.wheels = ''; if (!fixed && (isInside(stage.at) || !['street', 'city', 'edsa', 'terminal'].includes(stage.spot))) stage.at = stage.spot = 'street'; if (['drive', 'motor', 'ride'].includes(stage.act)) stage.act = 'surprised'; }
+  if (event === 'wedding') { stage.act = 'cheer'; stage.feeling ??= 'happy'; stage.pair = stage.meet = true; stage.mate = 'cheer'; stage.show = []; stage.wed = true; if (!fixed && isInside(stage.at) && stage.spot !== 'church') stage.at = stage.spot = 'church'; }
+  if (event === 'treasure') { if (calm) stage.act = 'cheer'; stage.feeling ??= 'happy'; stage.show = []; }
+  if (event === 'quake') { act('hide'); stage.feeling ??= 'shock'; }
+  if (event === 'bolt') { act('surprised'); stage.feeling ??= 'shock'; stage.weather = stage.weather === 'clear' ? 'storm' : stage.weather; stage.show = stage.show.filter((e) => !/⚡|🌳|🌩/u.test(e)); if (!fixed && isInside(stage.at)) stage.at = stage.spot = 'village'; }
   if (event === 'rainbath') { stage.act = 'dance'; stage.feeling ??= 'happy'; stage.weather = 'rain'; stage.show = stage.show.filter((e) => !/☂|☔|🌂/u.test(e)); if (!fixed && isInside(stage.at)) stage.at = stage.spot = 'street'; }
   return event;
 }
