@@ -8289,4 +8289,12 @@ Malambot na kulay|Soft colours
 Simple at malinis|Simple and clean
 Gawin ang ganito|Make one like this
 Mula ideya hanggang post, kusa|From idea to post, by itself
-Utusan ang 24 na bot|Give the 24 bots orders`);
+Utusan ang 24 na bot|Give the 24 bots orders
+Uri ng gawa|Kind of work
+Ang video mo|Your video
+Pumili ng istilo|Choose a style
+Mga detalye|Details
+Iba pang simula|Other ways to start
+Pumili muna ng video|Choose a video first
+Handa na ang huling project|The last project is ready
+{0} file, handa na|{0} files, ready`);

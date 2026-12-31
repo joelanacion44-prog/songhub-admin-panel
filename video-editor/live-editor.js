@@ -91,7 +91,7 @@ preset($('aspect'), 'shape');
 
 function showPicked() {
   $('picked').replaceChildren(...(saved ? ['Ang huling project'] : files.map((f) => f.name)).map((name) => make('li', '', name)));
-  $('go').disabled = $('alone').disabled = !saved && !files.length;
+  $('go').disabled = $('alone').disabled = !saved && !files.length; $('goSay').textContent = saved ? 'Handa na ang huling project' : files.length ? `${files.length} file, handa na` : 'Pumili muna ng video';
   $('pick').className = $('go').disabled ? 'primary' : '';
   $('beginSay').textContent = '';
 }

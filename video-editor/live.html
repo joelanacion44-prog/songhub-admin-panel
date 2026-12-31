@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="live-board.css">
   <link rel="stylesheet" href="live-studio.css">
   <link rel="stylesheet" href="live-hud.css">
+  <link rel="stylesheet" href="live-desk.css">
   <link rel="stylesheet" href="smart.css">
 </head>
 <body class="live">
@@ -70,19 +71,24 @@
           <img src="art/robot-hero-1.webp" width="820" height="840" alt="" decoding="async">
         </div>
         <div class="begin-files">
+          <h3 class="step"><b>1</b>Ang video mo</h3>
           <p class="drop-say">Hilahin dito ang mga video o larawan</p>
           <button id="pick" class="primary" type="button">Pumili ng video</button>
+          <ol id="picked"></ol>
+          <input id="reviseFile" type="file" accept="video/*" hidden>
+          <button id="resume" type="button" hidden>Ituloy ang huling project</button>
+          <details class="other-ways"><summary>Iba pang simula</summary>
           <button id="startNew" type="button">Bagong project</button>
           <div class="begin-more"><button type="button" data-new="blank">Blangkong video</button><button type="button" data-new="build3d">Buuin sa 3D</button><button type="button" data-new="man3d">3D na tao</button><button type="button" data-new="words3d">3D text</button><button type="button" data-new="anim3d">3D animation</button><button type="button" data-new="vfx">VFX</button></div>
           <button id="startRevise" type="button">Revise video</button>
-          <input id="reviseFile" type="file" accept="video/*" hidden>
-          <button id="resume" type="button" hidden>Ituloy ang huling project</button>
           <a class="button" href="projects.html">Mga project</a>
-          <ol id="picked"></ol>
+          </details>
           <input id="file" type="file" accept="video/*,image/*" multiple hidden>
         </div>
       </div>
       <section id="recent" hidden aria-labelledby="recentTitle"><h3 id="recentTitle">Mga dating project</h3><ul id="recentList"></ul></section>
+      <h3 class="step"><b>2</b>Pumili ng istilo</h3>
+      <div id="recipes" role="radiogroup" aria-label="Istilo ng edit"></div>
       <div class="copy" id="copyStyle">
         <h3>Copy style</h3>
         <p id="copySay">Ilagay ang link o pumili ng video na gusto mong gayahin. Kokopyahin ang haba ng bawat shot, galaw ng camera, transition, kulay, musika at estilo ng captions. Hindi gagamitin ang laman o tunog nito.</p>
@@ -94,8 +100,7 @@
         <div id="copyFit"></div>
         <input id="copyFile" type="file" accept="video/*" hidden>
       </div>
-      <h3>Istilo</h3>
-      <div id="recipes" role="radiogroup" aria-label="Istilo ng edit"></div>
+      <h3 class="step"><b>3</b>Mga detalye</h3>
       <div class="begin-choices">
         <label>Sukat <select id="aspect"><option value="original">Gaya ng video</option><option value="9:16">TikTok, Reels</option><option value="16:9">YouTube</option><option value="1:1">Parisukat</option><option value="4:5">Facebook feed</option></select></label>
         <label>Musika <select id="track"><option value="ai">Bagay sa istilo</option><option value="">Huwag</option></select></label>
@@ -105,7 +110,7 @@
       </div>
       <label id="brandRow" class="check" hidden><input id="useBrand" type="checkbox"> Ilagay ang tatak ko</label>
       <p id="brandNew" class="hint" hidden>Gusto mo bang may logo at dulo ang bawat video? <a href="settings.html#brand">Ayusin ang tatak mo</a></p>
-      <div class="starts"><button id="go" class="primary" type="button" disabled>Simulan ang 9 na bot</button><button id="alone" type="button" disabled>Ako muna ang mag-e-edit</button></div>
+      <div class="starts"><p id="goSay">Pumili muna ng video</p><button id="go" class="primary" type="button" disabled>Simulan ang 9 na bot</button><button id="alone" type="button" disabled>Ako muna ang mag-e-edit</button></div>
       <p id="beginSay" role="alert"></p>
     </section>
 
