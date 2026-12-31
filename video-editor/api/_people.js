@@ -2,7 +2,7 @@
 import { randomBytes, scrypt } from 'node:crypto';
 import { promisify } from 'node:util';
 import { changePeople, cookieOf, NO_PERSON, notOwner, personCookie, personOf, readOwner, readPeople, same, signOf } from './_session.js';
-import { googlePhoto, photoOf, setPhoto } from './_photos.js';
+import { goodAbout, goodCover, googlePhoto, photoOf, setPhoto } from './_photos.js';
 import { guessing, held } from './_shared.js';
 import { Problem } from './_store.js';
 import { clean, dropGps, forgetVisits, readGps, shareGps, visited, visitsOf } from './_visits.js';
@@ -29,7 +29,7 @@ const answer = (body, cookies = []) => {
   for (const cookie of cookies) response.headers.append('set-cookie', cookie);
   return response;
 };
-const view = ({ id, name, state, at, keys = [], face = false, until = 0, agreed = 0, place = false, about = '', google = null, nopass = false }) => ({ id, name, state, at, face, until, agreed, place, about, email: google?.email || '', nopass, keys: keys.map((k) => ({ id: k.id, name: k.name, at: k.at })) });
+const view = ({ id, name, state, at, keys = [], face = false, until = 0, agreed = 0, place = false, about = '', cover = '', google = null, nopass = false }) => ({ id, name, state, at, face, until, agreed, place, about, cover, email: google?.email || '', nopass, keys: keys.map((k) => ({ id: k.id, name: k.name, at: k.at })) });
 const shown = async (data) => { const visits = await visitsOf(); return answer({ people: data.people.map((p) => ({ ...view(p), devices: visits[p.id] || [], temp: p.temp || '', asks: asksOf(p), no: p.no || [] })) }); };
 
 // Every device of an account has a mark of its own, so that the owner can let in or block one of them.
@@ -185,10 +185,11 @@ export const personOutside = {
   accountNew,
   personGoogle,
   // The name, a few words about oneself, and the picture. What is not given stays.
-  async personSave({ name, about, photo }, request) {
+  async personSave({ name, about, photo, cover }, request) {
+    if (cover !== undefined) goodCover(cover);
     const person = await mine(request); const called = name === undefined ? person.name : goodName(name);
     if (photo !== undefined) await setPhoto(person.id, photo);
-    const { person: next } = await alter(person.id, (p) => ({ ...p, name: called, ...(about !== undefined && { about: String(about).normalize('NFC').replace(/[\p{Cc}<>]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 160) }) }));
+    const { person: next } = await alter(person.id, (p) => ({ ...p, name: called, ...(about !== undefined && { about: goodAbout(about) }), ...(cover !== undefined && { cover }) }));
     if (called !== person.name) later(event('account-name', `Pinalitan ni ${person.name} (${person.id}) ang pangalan niya: ${called}`));
     return own(next);
   },

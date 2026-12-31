@@ -4,6 +4,10 @@ import { change, load, Problem } from './_store.js';
 const FILE = 'settings/photos.json';
 const LARGEST = 28e3; // characters
 const LOOKS = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+// The covers are pictures of the site itself; only the name is kept.
+const COVERS = ['f6', 'f5', 'f4', 'f3', 'f2b', 'f1b', 'park'];
+export function goodCover(cover) { if (!COVERS.includes(cover)) throw new Problem('Pumili ng cover sa listahan.'); return cover; }
+export const goodAbout = (about) => String(about).normalize('NFC').replace(/[\p{Cc}<>]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
 export const photoOf = async (id) => (await load(FILE)).data?.[id] || '';
 // photo: a small picture as text, or '' to take it away.
 export async function setPhoto(id, photo) {

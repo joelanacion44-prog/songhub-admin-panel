@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { guardActions, guardCookie, guardIsOn } from './_guard.js';
 import { originOf } from './_oauth.js';
 import { googleTicket, personIn, personOutside } from './_people.js';
-import { photoOf, setPhoto } from './_photos.js';
+import { goodAbout, goodCover, photoOf, setPhoto } from './_photos.js';
 import { changeOwner, cookieOf, isOwner, NO_OWNER, NO_PERSON, ownerCookie, ownerWays, personOf, readOwner, same } from './_session.js';
 import { guessing, held } from './_shared.js';
 import { ask, clients, form } from './_social.js';
@@ -35,14 +35,14 @@ function warn(request, text) {
 
 /* ---------- what the page may know ---------- */
 
-const EMPTY = { email: '', name: '', face: 'admin', secret: '', version: 1, only: false, google: {}, facebook: {}, keys: [], used: [], login: null };
+const EMPTY = { email: '', name: '', face: 'admin', about: '', cover: '', secret: '', version: 1, only: false, google: {}, facebook: {}, keys: [], used: [], login: null };
 const shape = (data) => ({ ...EMPTY, ...data });
 const waysOf = ownerWays;
 async function shown(request) {
   const o = shape(await readOwner(true));
   const { google, facebook } = await clients();
   return {
-    set: Boolean(o.email), only: o.only, inside: isOwner(request, o), ways: waysOf(o), photo: await photoOf(MINE), login: o.login && { id: o.login.id, at: o.login.at }, email: o.email, name: o.name, face: o.face, guard: await guardIsOn(),
+    set: Boolean(o.email), only: o.only, inside: isOwner(request, o), ways: waysOf(o), photo: await photoOf(MINE), login: o.login && { id: o.login.id, at: o.login.at }, email: o.email, name: o.name, face: o.face, about: o.about, cover: o.cover, guard: await guardIsOn(),
     ready: { google: Boolean(o.google.id || google), facebook: Boolean(facebook) }, googleOwn: Boolean(o.google.id), facebookName: o.facebook.name || '',
     keys: o.keys.map(({ id, name, at }) => ({ id, name, at })), back: { google: `${originOf(request)}/oauth/youtube`, facebook: `${originOf(request)}/oauth/facebook` },
   };
@@ -207,7 +207,7 @@ export const outside = {
 
 export const ownerActions = {
   ownerInfo: async (_, request) => answer(await shown(request)),
-  async ownerSave({ email, name = '', face = 'admin', googleId = '', googleKey = '' }, request) {
+  async ownerSave({ email, name = '', face = 'admin', about, googleId = '', googleKey = '' }, request) {
     if (!/^[^\s@<>"]{1,64}@[^\s@<>"]{1,190}\.[a-z]{2,24}$/i.test(String(email).trim())) throw new Problem('Hindi tama ang email.');
     if (!FACES.test(face)) throw new Problem('Pumili ng larawan sa listahan.');
     if ((googleId || googleKey) && (!/^[\w.-]{10,200}\.apps\.googleusercontent\.com$/.test(googleId) || !/^[\w-]{10,200}$/.test(googleKey))) throw new Problem('Hindi tama ang Client ID o Client secret. Kopyahin ulit mula sa Google.');
@@ -217,13 +217,19 @@ export const ownerActions = {
       if (other && now.only) throw new Problem('Patayin muna ang “May-ari lang” bago palitan ang email.');
       const google = { ...now.google, ...(googleId && { id: googleId, key: googleKey }) };
       if (other) delete google.sub; // the other account has to show itself first
-      const data = { ...now, email: plain(email), name: String(name).trim().slice(0, 40), face, secret: now.secret || randomBytes(32).toString('base64url'), google, facebook: other ? {} : now.facebook };
+      const data = { ...now, email: plain(email), name: String(name).trim().slice(0, 40), face, ...(about !== undefined && { about: goodAbout(about) }), secret: now.secret || randomBytes(32).toString('base64url'), google, facebook: other ? {} : now.facebook };
       return { data, result: other };
     });
     if (turned) later(event('owner-email', 'Inilagay o pinalitan ang email ng may-ari', 'warn'));
     return answer(await shown(request));
   },
-  async ownerPhoto({ photo }, request) { await setPhoto(MINE, photo); return answer(await shown(request)); },
+  // The picture, the robot and the cover of the profile.
+  async ownerLook({ photo, face, cover }, request) {
+    if (face !== undefined && !FACES.test(face)) throw new Problem('Pumili ng larawan sa listahan.'); if (cover !== undefined) goodCover(cover);
+    if (photo !== undefined) await setPhoto(MINE, photo);
+    if (face !== undefined || cover !== undefined) await changeOwner((saved) => ({ data: { ...shape(saved), ...(face !== undefined && { face }), ...(cover !== undefined && { cover }) } }));
+    return answer(await shown(request));
+  },
   // A new pair takes the place of the old one, and whoever was signed in elsewhere is signed out.
   async ownerLoginNew(_, request) {
     const password = Array.from({ length: 4 }, () => chance(5)).join('-');

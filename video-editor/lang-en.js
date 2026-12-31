@@ -8219,4 +8219,39 @@ Matagal na ang pag-sign in na iyon. Pindutin ulit ang Google.|That sign-in is to
 Nakakabit na ang Google na iyan sa ibang account.|That Google account is connected to another account already.
 Gumawa muna ng password. Google lang ang paraan mo para makapasok.|Make a password first. Google is your only way in.
 Wala, Google ang gamit|None, Google is used
-Para ito sa seguridad ng mga account. Hindi ito nakikita ng ibang user. Nananatili sa device mo ang mismong video. Makikita lang ang screen mo kapag pumayag ka sa bawat pagkakataon, at makokontrol lang ng may-ari ang page kung papayag ka rin doon. Hinihintay ng bawat bagong device ang pagpayag niya. Hindi ipinapadala rito ang mukha o fingerprint mo; nananatili iyon sa device. Puwede mong burahin ang account mo kahit kailan, kasama ang lahat ng ito. Sa Google, pangalan, email at larawan lang ang kinukuha; hindi nakikita rito ang password o mga file mo.|This is for the safety of the accounts. Other users do not see it. The video itself stays on your device. Your screen is seen only when you agree each time, and the owner can use the page only if you agree to that too. Every new device waits until the owner allows it. Your face or fingerprint is not sent here; it stays on the device. You can delete your account at any time, together with all of this. From Google only the name, e-mail address and picture are taken; your password and files are not seen here.`);
+Para ito sa seguridad ng mga account. Hindi ito nakikita ng ibang user. Nananatili sa device mo ang mismong video. Makikita lang ang screen mo kapag pumayag ka sa bawat pagkakataon, at makokontrol lang ng may-ari ang page kung papayag ka rin doon. Hinihintay ng bawat bagong device ang pagpayag niya. Hindi ipinapadala rito ang mukha o fingerprint mo; nananatili iyon sa device. Puwede mong burahin ang account mo kahit kailan, kasama ang lahat ng ito. Sa Google, pangalan, email at larawan lang ang kinukuha; hindi nakikita rito ang password o mga file mo.|This is for the safety of the accounts. Other users do not see it. The video itself stays on your device. Your screen is seen only when you agree each time, and the owner can use the page only if you agree to that too. Every new device waits until the owner allows it. Your face or fingerprint is not sent here; it stays on the device. You can delete your account at any time, together with all of this. From Google only the name, e-mail address and picture are taken; your password and files are not seen here.
+Palitan ang cover|Change the cover
+Itsura ng profile|Look of the profile
+Mag-upload ng larawan|Upload a picture
+Mga robot|Robots
+Mga cover|Covers
+Control room|Control room
+Lobby|Lobby
+Mga court|Courts
+Mga bahagi ng Profile|Parts of the Profile
+Mga gawa|Works
+Pag-sign in|Signing in
+Seguridad|Security
+{0} naghihintay|{0} waiting
+Lakas ng account|Strength of the account
+Kumpleto na. Mahirap itong mapasok ng iba.|Complete. It is hard for others to get in.
+Gawin ang mga kulang para mas mahirap mapasok ng iba.|Do what is missing, to make it harder for others to get in.
+Ayos na|Done
+Ayusin: {0}|Set up: {0}
+Sariling password|A password of your own
+Para may daan ka kung hindi gumana ang Google|So that you have a way in when Google does not work
+Mukha o fingerprint|Face or fingerprint
+Device mo lang ang makakabukas|Only your device can open it
+Ang site ang gagawa ng mahirap hulaan|The site makes one that is hard to guess
+Isang hawak lang para pumasok|One touch to get in
+Isang pindot lang para pumasok|One press to get in
+Daan mo kung mawala ang phone|Your way in when the phone is lost
+Hindi na sapat ang password|The password alone is not enough
+Mga bot ang mag-e-edit|The bots do the editing
+Ideya, script at title|Ideas, scripts and titles
+Larawan at thumbnail|Pictures and thumbnails
+Mga user, device at mapa|Users, devices and map
+Views at Flop report|Views and Flop report
+Mga post sa isang buwan|The posts of a month
+Mga account at AI key|Accounts and AI keys
+Nakikita ng may-ari ng site ang pangalan mo, device, internet address, lungsod, oras ng pag-sign in, kung online ka, at ang pangalan, haba at maliit na larawan ng mga natapos mong edit. Ang mga video, account, post at settings ng may-ari ay hindi mo mabubuksan. Ang screen mo ay makikita lang kapag pumayag ka. Kusa itong nabubura pagkalipas ng 30 araw.|The owner of the site sees your name, device, internet address, city, the time of signing in, whether you are online, and the name, length and a small picture of what you finished. You cannot open the videos, accounts, posts and settings of the owner. Your screen is seen only when you agree. It is deleted by itself after 30 days.`);

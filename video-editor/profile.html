@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="navy.css">
   <link rel="stylesheet" href="account.css">
+  <link rel="stylesheet" href="profile.css">
   <link rel="stylesheet" href="smart.css">
 </head>
 <body class="setup settings security profile">
@@ -51,6 +52,17 @@
         </div>
         <img id="photo" src="art/hq-admin.webp" alt="" width="180" height="180">
       </div>
+    </section>
+    <section class="inner me-top" id="top" aria-labelledby="cardName" hidden>
+      <div id="cover" class="cover"><button id="coverPick" type="button">Palitan ang cover</button></div>
+      <div class="who">
+        <button id="facePick" type="button" aria-label="Palitan ang larawan"><span id="cardFace"></span><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h3l1.500-2.500h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg></i></button>
+        <div class="who-words"><span id="cardChip"></span><h2 id="cardName" translate="no"></h2><p id="cardAbout"></p></div>
+        <dl id="cardFacts"></dl>
+      </div>
+      <p id="cardNote" role="status"></p>
+      <nav id="meTabs" aria-label="Mga bahagi ng Profile"></nav>
+      <div class="me-first" data-tab="ako"><div id="strength" class="panel"></div><div id="quickGo"></div></div>
     </section>
     <section class="inner" id="signIn" hidden>
       <div class="panel">
@@ -93,21 +105,15 @@
       </div>
     </section>
     <section class="inner" id="guest" hidden>
-      <div class="panel me-card" aria-labelledby="cardName">
-        <div class="me-face"><div id="cardFace"></div><button id="photoPick" type="button">Palitan ang larawan</button><button id="photoOff" type="button" hidden>Alisin ang larawan</button><input id="photoFile" type="file" accept="image/*" hidden></div>
-        <div class="me-words"><h2 id="cardName" translate="no"></h2><p id="cardAbout"></p><dl id="cardFacts"></dl></div>
+      <div class="panel" data-tab="ako"><h2>Tungkol sa iyo</h2>
         <form id="cardForm"><label>Pangalan <input id="cardNameIn" type="text" autocomplete="name" maxlength="40" required></label><label>Tungkol sa iyo <textarea id="cardAboutIn" rows="3" maxlength="160" placeholder="Hal. Gumagawa ng kuwentong komiks"></textarea></label><button class="primary" type="submit">I-save ang profile</button></form>
-        <div id="cardGoogle" class="way-row"></div>
-        <p id="cardNote" role="status"></p>
       </div>
-      <div class="panel me-work"><h2>Mga gawa mo</h2><p id="workCount"></p><ul id="workList" class="edits"></ul></div>
-      <div class="panel">
-        <h2>Puwede mong gamitin</h2>
-        <div class="ins"><a class="button primary" href="./">Editor</a><a class="button" href="live.html">Live editor</a><a class="button" href="chat.html">AI chat</a><a class="button" href="photo.html">Photo editor</a></div>
-        <p>Ang mga video, account, post at settings ng may-ari ay hindi mo mabubuksan.</p>
+      <div class="panel me-work" data-tab="gawa"><h2>Mga gawa mo</h2><p id="workCount"></p><ul id="workList" class="edits"></ul></div>
+      <div class="panel" data-tab="ligtas"><h2>Mga paraan ng pag-sign in</h2><div id="cardGoogle" class="way-row"></div>
+        <details><summary id="passTitle">Palitan ang password</summary><form id="passForm"><label>Dating password <input id="passOld" type="password" autocomplete="current-password" required></label><label>Bagong password <input id="passNew" type="password" autocomplete="new-password" minlength="10" maxlength="200" required></label><button type="submit">Palitan</button></form><p id="passNote" role="status"></p></details>
         <div class="actions"><button id="guestOut" type="button">Mag-sign out</button></div>
       </div>
-      <div class="panel" id="faceBox">
+      <div class="panel" id="faceBox" data-tab="ligtas">
         <h2>Face lock</h2>
         <p>Mukha o fingerprint ng device mo ang magbubukas ng account. Nananatili iyon sa device at hindi ipinapadala rito.</p>
         <p class="state" id="faceState"></p>
@@ -115,12 +121,11 @@
         <label class="switch"><input id="faceOnly" type="checkbox"> Kailangan ang mukha kahit tama ang password</label>
         <div class="actions"><button id="faceAdd" class="primary" type="button">Idagdag ang device na ito</button></div>
         <p id="faceNote" role="status"></p>
-        <details><summary id="passTitle">Palitan ang password</summary><form id="passForm"><label>Dating password <input id="passOld" type="password" autocomplete="current-password" required></label><label>Bagong password <input id="passNew" type="password" autocomplete="new-password" minlength="10" maxlength="200" required></label><button type="submit">Palitan</button></form><p id="passNote" role="status"></p></details>
         <p class="hint">Nawala ang phone? Ang may-ari ng site ang makakapag-alis ng Face lock mo.</p>
       </div>
-      <div class="panel" id="dataBox">
+      <div class="panel" id="dataBox" data-tab="privacy">
         <h2>Privacy mo</h2>
-        <p>Nakikita ng may-ari ng site ang pangalan mo, device, internet address, lungsod, oras ng pag-sign in, kung online ka, at ang pangalan, haba at maliit na larawan ng mga natapos mong edit. Ang screen mo ay kapag pumayag ka lang. Kusa itong nabubura pagkalipas ng 30 araw.</p>
+        <p>Nakikita ng may-ari ng site ang pangalan mo, device, internet address, lungsod, oras ng pag-sign in, kung online ka, at ang pangalan, haba at maliit na larawan ng mga natapos mong edit. Ang mga video, account, post at settings ng may-ari ay hindi mo mabubuksan. Ang screen mo ay makikita lang kapag pumayag ka. Kusa itong nabubura pagkalipas ng 30 araw.</p>
         <ul id="dataList" aria-label="Mga device mo"></ul>
         <label class="switch"><input id="placeOn" type="checkbox"> Ibahagi ang eksaktong lokasyon ng device na ito</label>
         <div class="actions"><button id="leaveGo" type="button">Burahin ang account ko</button></div>
@@ -128,7 +133,7 @@
       </div>
     </section>
     <div class="inner desk-pair" id="mine" hidden>
-      <section class="panel" aria-labelledby="loginTitle">
+      <section class="panel" data-tab="pasok" aria-labelledby="loginTitle">
         <h2 id="loginTitle">User ID at password</h2>
         <p id="loginSay"></p>
         <div id="loginNew" hidden>
@@ -139,20 +144,18 @@
         <div class="actions"><button id="loginMake" class="primary" type="button">Gumawa ng User ID at password</button><button id="loginOff" type="button" hidden>Alisin</button></div>
         <p id="loginNote" role="status"></p>
       </section>
-      <section class="panel" aria-labelledby="aboutTitle">
+      <section class="panel" data-tab="ako" aria-labelledby="aboutTitle">
         <h2 id="aboutTitle">Tungkol sa iyo</h2>
         <form id="aboutForm">
           <label>Email ng may-ari <input id="email" type="email" autocomplete="email" required maxlength="250" placeholder="ikaw@gmail.com"></label>
           <label>Pangalan <input id="name" type="text" autocomplete="nickname" maxlength="40"></label>
-          <p class="hint" id="facesTitle">Larawan</p>
-          <div id="faces" role="radiogroup" aria-labelledby="facesTitle"></div>
-          <div class="actions"><button id="ownPhoto" type="button">Gamitin ang sarili kong larawan</button><button id="ownPhotoOff" type="button" hidden>Alisin ang larawan</button><input id="ownPhotoFile" type="file" accept="image/*" hidden></div>
+          <label>Tungkol sa iyo <textarea id="about" rows="3" maxlength="160" placeholder="Hal. Gumagawa ng kuwentong komiks"></textarea></label>
           <button class="primary" type="submit">I-save</button>
         </form>
         <p id="aboutNote" role="status"></p>
         <p>Ang account lang na may ganitong email ang papapasukin sa Google at Facebook. Naka-encrypt ito at hindi nakikita ng iba.</p>
       </section>
-      <section class="panel" id="ways" aria-labelledby="waysTitle" hidden>
+      <section class="panel" id="ways" data-tab="pasok" aria-labelledby="waysTitle" hidden>
         <h2 id="waysTitle">Mga paraan ng pag-sign in</h2>
         <ul>
           <li><span><strong>Fingerprint o mukha</strong><small id="keyState"></small></span><button id="keyAdd" type="button">Idagdag ang device na ito</button></li>
@@ -177,7 +180,7 @@
           </form>
         </details>
       </section>
-      <section class="panel" id="only" aria-labelledby="onlyTitle" hidden>
+      <section class="panel" id="only" data-tab="ligtas" aria-labelledby="onlyTitle" hidden>
         <h2 id="onlyTitle">May-ari lang</h2>
         <p>Kapag naka-on, hindi na sapat ang password para makapasok. Ikaw at ang mga pinayagan mong account lang ang makakabukas ng mga gamit ng site.</p>
         <p class="state" id="onlyState">Naka-off</p>
@@ -187,19 +190,29 @@
         <p>Nawala ang phone? Pumasok gamit ang password at ang code ng authenticator o recovery code. Kung wala rin iyon, palitan ang EDITOR_PASSWORD sa Vercel.</p>
         <p><a href="settings.html#security">Google Authenticator at recovery codes</a></p>
       </section>
-      <section class="panel" id="crowd" aria-labelledby="crowdTitle">
+      <section class="panel" id="crowd" data-tab="tao" aria-labelledby="crowdTitle">
         <h2 id="crowdTitle">Mga account ng iba</h2>
         <p>Walang makakapasok hangga't hindi mo pinapayagan. Editor, Live editor, AI chat at Photo lang ang magagamit nila, at kahati mo sila sa libreng AI. Hindi nila makikita ang mga video, post at settings mo.</p>
         <ul id="crowdList"></ul>
         <p><a class="button" href="control.html">Mga device at 3D na mapa sa Control</a></p>
         <p id="crowdNote" role="status"></p>
       </section>
-      <section class="panel" aria-labelledby="outTitle">
+      <section class="panel" data-tab="ligtas" aria-labelledby="outTitle">
         <h2 id="outTitle">Pag-sign out</h2>
         <div class="actions"><button id="out" type="button">Mag-sign out dito</button><button id="outAll" type="button">Mag-sign out sa lahat ng device</button></div>
         <p id="outNote" role="status"></p>
       </section>
     </div>
+    <dialog id="lookDialog" aria-labelledby="lookTitle">
+      <h2 id="lookTitle">Itsura ng profile</h2>
+      <h3>Larawan</h3>
+      <div class="actions"><button id="lookPick" class="primary" type="button">Mag-upload ng larawan</button><button id="lookOff" type="button" hidden>Alisin ang larawan</button><input id="photoFile" type="file" accept="image/*" hidden></div>
+      <div id="faces" role="group" aria-label="Mga robot"></div>
+      <h3>Cover</h3>
+      <div id="covers" role="group" aria-label="Mga cover"></div>
+      <p id="lookNote" role="status"></p>
+      <form method="dialog"><button>Isara</button></form>
+    </dialog>
   </main>
   <script type="module" src="owner.js"></script>
   <script type="module" src="profile.js"></script>

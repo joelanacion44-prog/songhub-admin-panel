@@ -5,13 +5,13 @@ import { agreeFirst, canFace, deviceName, faceAdd, faceIn, sendNew, SENT, whereA
 import { askBox } from './publish.js';
 import { finishGoogle, googleButton } from './google-in.js';
 import { showCard } from './avatar.js';
-import { onMe, showCardOf, smallPhoto } from './me-page.js';
+import { onMe, showCardOf } from './me-page.js';
+import { hideTop, openTab, showTop } from './profile-top.js';
 
 const $ = (id) => document.getElementById(id);
 const PASSWORD = 'editor-password';
 const make = (tag, text = '', className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
 const tell = (id, text = '', bad = false) => { $(id).textContent = text; $(id).classList.toggle('bad', bad); };
-const FACES = ['admin', 'manager', 'editor', 'night', 'music', 'research', 'broll', 'security'];
 const MONTH = 30 * 24 * 3600e3;
 const NOTES = {
   pasok: ['Naka-sign in ka na.'], hindi: ['Hindi natuloy ang pag-sign in. Subukan ulit.', true], luma: ['Matagal na ang pag-sign in na iyon. Subukan ulit.', true],
@@ -87,7 +87,7 @@ on('guestOut', 'inNote', async () => { await askBox({ action: 'ownerOut' }); lea
 /* ---------- what somebody with an account sees ---------- */
 
 function showMe(me) {
-  showCardOf(me); $('hello').textContent = `Kumusta, ${me.name}`; $('photo').hidden = true; // the picture is on the card
+  showCardOf(me); $('hello').textContent = `Kumusta, ${me.name}`;
   $('faceState').textContent = me.keys.length ? (me.face ? 'Naka-on. Hindi sapat ang password lang.' : 'May naka-save na mukha o fingerprint.') : canFace ? 'Wala pa' : 'Hindi kaya ng browser na ito';
   $('faceState').classList.toggle('on', me.keys.length > 0); $('faceAdd').hidden = !canFace; $('faceOnly').checked = me.face; $('faceOnly').disabled = !me.keys.length;
   const line = (title, more, act) => { const li = make('li'); const words = make('span'); words.append(make('strong', title), make('small', more)); li.append(words, ...(act ? [act] : [])); return li; };
@@ -121,7 +121,16 @@ on('login', 'inNote', async () => {
 /* ---------- the profile ---------- */
 
 let info = null;
-let face = 'admin';
+let crowd = []; // the accounts of others
+const LINKS = [['control.html', 'Control', 'Mga user, device at mapa', 'security'], ['youtube.html', 'YouTube', 'Views at Flop report', 'analysis'], ['calendar.html', 'Content calendar', 'Mga post sa isang buwan', 'schedule'], ['settings.html', 'Settings', 'Mga account at AI key', 'it']];
+function showOwner() {
+  const waits = crowd.filter((p) => p.state === 'wait').length;
+  showTop({ name: info.name || 'May-ari', about: info.about, photo: info.photo, face: info.face, cover: info.cover, robots: true, chip: 'May-ari', links: LINKS,
+    facts: [['Email', info.email || 'Wala pa', Boolean(info.email)], ['Mga user', crowd.filter((p) => p.state !== 'wait').length], ['Naghihintay', waits], ['May-ari lang', info.only ? 'Naka-on' : 'Naka-off']],
+    tabs: [['ako', 'Ako'], ['pasok', 'Pag-sign in'], ['ligtas', 'Seguridad'], ['tao', 'Mga user', waits]],
+    steps: [{ name: 'User ID at password', done: Boolean(info.login), why: 'Ang site ang gagawa ng mahirap hulaan', go: 'pasok' }, { name: 'Fingerprint o mukha', done: info.keys.length > 0, why: 'Isang hawak lang para pumasok', go: 'pasok' }, { name: 'Google', done: info.ways.google, why: 'Isang pindot lang para pumasok', go: 'pasok' }, { name: 'Google Authenticator', done: info.guard, why: 'Daan mo kung mawala ang phone', go: 'settings.html#security' }, { name: 'May-ari lang', done: info.only, why: 'Hindi na sapat ang password', go: 'ligtas' }],
+  }, async (what) => { info = await askBox({ action: 'ownerLook', ...what }); render(); });
+}
 const count = (ways) => Object.values(ways).filter(Boolean).length;
 function render() {
   const { ways } = info;
@@ -132,11 +141,9 @@ function render() {
   const named = info.name || 'May-ari';
   $('hello').textContent = `Kumusta, ${named}`;
   $('helloSay').textContent = info.only ? 'Ikaw at ang mga pinayagan mo lang ang makakagamit ng site na ito.' : count(ways) ? 'May sarili ka nang pag-sign in. Buksan ang “May-ari lang” para ikaw lang ang makapasok.' : 'Gumawa ng User ID at password para sa pag-sign in mo.';
-  $('photo').src = info.photo || `art/hq-${info.face}.webp`; $('ownPhotoOff').hidden = !info.photo; showCard({ who: 'owner', name: named, photo: info.photo, face: info.face });
+  showOwner(); showCard({ who: 'owner', name: named, photo: info.photo, face: info.face });
   $('name').value = info.name;
-  $('email').value = info.email;
-  face = info.face;
-  for (const b of $('faces').children) b.setAttribute('aria-checked', b.value === face);
+  $('email').value = info.email; $('about').value = info.about;
   $('ways').hidden = $('only').hidden = !info.set;
   const say = (id, text, good) => { $(id).textContent = text; $(id).classList.toggle('on', Boolean(good)); };
   say('keyState', info.keys.length ? `${info.keys.length} device` : canKey ? 'Wala pa' : 'Hindi kaya ng browser na ito', info.keys.length);
@@ -173,6 +180,7 @@ function render() {
 async function showPeople(given) {
   let people = given;
   try { people ||= (await askBox({ action: 'people' })).people; } catch (error) { tell('crowdNote', error.message, true); return; }
+  crowd = people; showOwner();
   const say = { wait: 'Humihingi ng pahintulot', in: 'Pinayagan', stop: 'Pinahinto' };
   $('crowdList').replaceChildren(...people.sort((a, b) => (a.state === 'in') - (b.state === 'in') || b.at - a.at).map((p) => {
     const li = make('li');
@@ -222,19 +230,7 @@ on('loginDone', 'loginNote', async () => { hideLogin(); tell('loginNote', 'Sa su
 on('loginOff', 'loginNote', async () => {
   if (confirm('Alisin ang User ID at password?') && await drop({ way: 'login' }, 'loginNote')) hideLogin();
 });
-for (const id of FACES) {
-  const b = Object.assign(make('button'), { type: 'button', value: id });
-  b.setAttribute('role', 'radio');
-  b.setAttribute('aria-label', `Larawan ${FACES.indexOf(id) + 1}`);
-  b.append(Object.assign(document.createElement('img'), { src: `art/hq-${id}.webp`, alt: '', width: 52, height: 52, loading: 'lazy' }));
-  b.addEventListener('click', () => { face = id; if (!info?.photo) $('photo').src = `art/hq-${id}.webp`; for (const other of $('faces').children) other.setAttribute('aria-checked', other === b); });
-  $('faces').append(b);
-}
-$('ownPhoto').addEventListener('click', () => $('ownPhotoFile').click());
-const ownPicture = async (get) => { tell('aboutNote', 'Sandali…'); try { info = await askBox({ action: 'ownerPhoto', photo: await get() }); render(); tell('aboutNote', 'Na-save.'); } catch (error) { tell('aboutNote', error.message, true); } };
-$('ownPhotoFile').addEventListener('change', () => { const [file] = $('ownPhotoFile').files; $('ownPhotoFile').value = ''; if (file) ownPicture(() => smallPhoto(file)); });
-$('ownPhotoOff').addEventListener('click', () => ownPicture(async () => ''));
-const save = async (more = {}) => { info = await askBox({ action: 'ownerSave', email: $('email').value, name: $('name').value, face, ...more }); render(); };
+const save = async (more = {}) => { info = await askBox({ action: 'ownerSave', email: $('email').value, name: $('name').value, about: $('about').value, face: info.face, ...more }); render(); };
 on('aboutForm', 'aboutNote', async () => { await save(); tell('aboutNote', count(info.ways) ? 'Na-save.' : 'Na-save. Magdagdag ngayon ng paraan ng pag-sign in.'); });
 on('keyAdd', 'waysNote', async () => {
   const made = await askBox({ action: 'ownerKeyNew' });
@@ -279,7 +275,7 @@ async function show() {
   const may = state.inside || (!state.only && !state.person && Boolean(sessionStorage.getItem(PASSWORD)));
   $('inKey').hidden = !state.ways.passkey || !canKey;
   $('inFace').hidden = !canFace;
-  $('photo').hidden = false; const ways = document.querySelectorAll('.g-way'); ways.forEach((box, i) => { box.hidden = !state.google; if (state.google && !box.children.length) box.append(googleButton('Magpatuloy gamit ang Google', (text, bad) => tell(i ? 'newNote' : 'inNote', text, bad), { remember: () => $('stay').checked }), make('p', 'o kaya')); });
+  const ways = document.querySelectorAll('.g-way'); ways.forEach((box, i) => { box.hidden = !state.google; if (state.google && !box.children.length) box.append(googleButton('Magpatuloy gamit ang Google', (text, bad) => tell(i ? 'newNote' : 'inNote', text, bad), { remember: () => $('stay').checked }), make('p', 'o kaya')); });
   $('inFacebook').hidden = !state.ways.facebook;
   $('byPassword').open = !count(state.ways) && !state.google;
   $('byPasswordSay').textContent = state.only ? 'Password at code ng authenticator' : 'Gamit ang password ng editor';
@@ -290,6 +286,7 @@ async function show() {
   $('signUp').hidden = true;
   $('mine').hidden = !info;
   $('guest').hidden = !state.person;
+  if (!info && !state.person) hideTop();
   if (info) { render(); await showPeople(); } else if (state.person) { $('hello').textContent = `Kumusta, ${state.person}`; $('helloSay').textContent = 'Naka-sign in ka na.'; askBox({ action: 'personState' }).then((r) => showMe(r.me)).catch((error) => tell('dataNote', error.message, true)); } else { $('hello').textContent = 'Mag-sign in'; $('helloSay').textContent = state.google ? 'Google, o User ID at password. Ang may-ari ng site ang nagpapayag sa bawat bagong account.' : state.only ? 'May-ari lang ang puwedeng pumasok.' : count(state.ways) ? 'Para sa may-ari ng site na ito.' : 'Unang beses? Ilagay ang password ng editor. Pagkatapos, bibigyan ka ng site ng sarili mong User ID at password.'; }
 }
 const came = location.hash.slice(1);
@@ -301,4 +298,5 @@ if (came === 'google') { // back from Google with an account that is not the own
 }
 if (location.hash === '#bago' && !$('signIn').hidden) side(true);
 if (state.inside && sessionStorage.getItem('owner-next')) await welcome(Date.now() + MONTH); // signed in, so on to the page that asked for it
+if (NOTES[came] && info) openTab('pasok');
 if (NOTES[came]) tell(info ? 'waysNote' : 'inNote', ...NOTES[came]);
