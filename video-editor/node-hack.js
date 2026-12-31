@@ -14,13 +14,47 @@ export function nodeFor(text, nodes) {
   const q = plain(text).replace(/^(ang|yung|yong|the|node|sa) /, ''); if (!q) return null; if (/^\d+$/.test(q)) return nodes[Number(q) - 1] || null;
   const names = nodes.map((n) => [n, plain(TYPES[n.type].name)]); return (names.find(([, name]) => name === q) || names.find(([, name]) => name.startsWith(q)) || names.find(([, name]) => name.split(' ').some((w) => w.startsWith(q))) || names.find(([n]) => n.type === q) || [null])[0];
 }
+// A setting in words: "script 60 segundo", "animation roblox", "speed speech 120", "ideya Ang nawawalang bata". Gives { node, name, value, label }, { node } when only the node is known, or null.
+const kept = new Map(); // a label as it is written and as the site shows it in English
+function heads(label) {
+  const inside = globalThis.window?.siteText; const key = `${inside ? 'e' : ''}${label}`; let out = kept.get(key); if (out) return out;
+  const all = [label, inside?.(label)].filter((t) => typeof t === 'string'); out = [...new Set(all.flatMap((t) => [plain(t), plain(t.split(/[,(:]/)[0])]).filter(Boolean))]; kept.set(key, out); return out;
+}
+function optionOf(node, said, exact = false) {
+  const lists = TYPES[node.type].fields.filter((f) => Array.isArray(f[2])); const hit = (test) => { for (const [name, , options] of lists) for (const [value, label] of options) if (heads(label).some(test) || (!exact && value && plain(value) === said)) return { node, name, value, label }; return null; };
+  const found = hit((h) => h === said); if (found || exact) return found; const range = TYPES[node.type].fields.map(([name, label, kind]) => ({ name, label, kind, said: (said.startsWith(plain(label).split(' ')[0]) ? said.replace(/^[a-z ]+/, '') : said).match(/^(\d+)( ?[a-z]*)$/) })).find((f) => f.kind?.max && f.said && Number(f.said[1]) >= f.kind.min && Number(f.said[1]) <= f.kind.max);
+  if (range) return { node, name: range.name, value: String(Math.round(Number(range.said[1]) / (range.kind.step || 1)) * (range.kind.step || 1)), label: `${range.said[1]}${range.kind.unit || ''}` };
+  return said.length < 2 ? null : hit((h) => h.startsWith(`${said} `) || (said.length > 3 && h.startsWith(said))) || (said.length > 3 ? hit((h) => h.split(' ').includes(said)) : null);
+}
+const POSTS = new Set(['youtube', 'facebook', 'instagram', 'tiktok', 'claude', 'share', 'posting', 'schedule', 'comment', 'dm', 'night']); // where a video goes is only changed by naming the node
+export function readSetting(text, nodes) {
+  const words = text.trim().replace(/^(itakda|gawing|gawin mong|palitan|set|ang)\s+/i, '').split(/\s+/); const said = plain(words.join(' ')); if (!said) return null;
+  const names = nodes.map((n) => { const all = heads(TYPES[n.type].name); return { n, all, one: all[0].split(' ')[0] }; }); // both languages
+  for (let k = Math.min(5, words.length); k > 0; k--) {
+    const front = plain(words.slice(0, k).join(' ')); const mine = names.filter(({ n, all, one }) => all.includes(front) || (k === 1 && (n.type === front || (front.length > 3 && one.startsWith(front))))); if (!mine.length) continue;
+    const back = words.slice(k).join(' ').replace(/^(sa|ay|na|=|:)\s+/i, ''); if (!back) return { node: mine[0].n };
+    for (const { n } of mine) { const found = optionOf(n, plain(back)); if (found) return found; } const own = mine.find(({ n }) => TYPES[n.type].fields.some((f) => f[2] === 'text')); if (own && ['idea', 'prompt'].includes(own.n.type)) return { node: own.n, name: 'topic', value: back.slice(0, 400), label: back, own: true };
+    return { node: mine[0].n, unknown: back };
+  }
+  if (words.length > 4) return null; const hits = nodes.filter((n) => !POSTS.has(n.type)).map((n) => optionOf(n, said, true)).filter(Boolean); return hits.length === 1 ? hits[0] : null;
+}
+// What can be pressed instead of typed: [text, whole], whole: it can be done at once. text: what stands in the line.
+export function suggest(text, nodes, { running = false, done = false } = {}) {
+  const said = plain(text); if (running) return [['itigil', true], ['status', true]]; const named = (order) => nodes.map((n, i) => [`${order} ${i + 1} ${TYPES[n.type].name}`, true]);
+  if (!said) { const out = [['simulan', true], ['status', true]]; if (done) out.unshift(['resulta', true]); for (const t of ['idea', 'script', 'toon', 'tts', 'thumb']) { const n = nodes.find((x) => x.type === t); if (n) out.push([`${TYPES[t].name.split(' (')[0]} `, false]); } return [...out, ['patayin ', false], ['magdagdag ', false], ['nodes', true], ['tulong', true]]; }
+  const verb = ORDERS.find(([o, w]) => ['open', 'off', 'on', 'try'].includes(o) && w.includes(said)); if (verb) return named(verb[1][0]).slice(0, 40);
+  const set = readSetting(text, nodes); if (set?.node && (!set.name || set.own || set.unknown)) { if (set.own) return []; const front = TYPES[set.node.type].name.split(' (')[0]; const q = plain(set.unknown || ''); return TYPES[set.node.type].fields.filter((f) => Array.isArray(f[2]) && f[2].length > 2).sort((a, b) => ['seconds', 'style', 'voice', 'layout'].includes(b[0]) - ['seconds', 'style', 'voice', 'layout'].includes(a[0])).slice(0, 2).flatMap((f) => f[2]).filter(([, l]) => plain(l).includes(q)).slice(0, 30).map(([, l]) => [`${front} ${l.split(/[,(:]/)[0].trim()}`, true]); }
+  if (set?.name) return [[text.trim(), true]]; const orders = ORDERS.flatMap(([o, w]) => w.filter((x) => x.startsWith(said)).slice(0, 1).map((x) => [NAMED.has(o) ? `${x} ` : x, !NAMED.has(o)])); return [...orders, ...nodes.filter((n) => heads(TYPES[n.type].name).some((h) => h.startsWith(said))).map((n) => [`${TYPES[n.type].name.split(' (')[0]} `, false])].slice(0, 12);
+}
+
 // { order, node, rest }, or { order: 'wish', rest } for a sentence that asks for a video, or { order: '' }.
 export function readOrder(text, nodes = []) {
   const said = plain(text); if (!said) return { order: '' };
   for (const [order, words] of ORDERS) for (const w of [...words].sort((a, b) => b.length - a.length)) {
     if (said === w && !NAMED.has(order)) return { order, rest: '' }; if (said === w) return { order, rest: '', node: null };
-    if (NAMED.has(order) && said.startsWith(`${w} `)) { const rest = said.slice(w.length + 1); const node = order === 'add' ? null : nodeFor(rest, nodes); if (order === 'add' || node) return { order, node, rest }; }
+    if (NAMED.has(order) && said.startsWith(`${w} `)) { const rest = said.slice(w.length + 1); const node = order === 'add' ? null : nodeFor(rest.replace(/^(\d+) .*/, '$1'), nodes); if (order === 'add' || node) return { order, node, rest }; }
   }
+  const set = readSetting(text, nodes); if (set && (set.name || said.split(' ').length < 5)) return { order: 'set', node: set.node, set };
   return said.split(' ').length >= 3 ? { order: 'wish', rest: text.trim() } : { order: '', rest: text.trim() };
 }
 
@@ -31,13 +65,19 @@ setLook(isHack());
 
 // api: { nodes(), missing(), time(), running(), press(id), view(id), open(id), turn(node, on), trial(node), add(words), wish(words), result() }
 export function createConsole(api) {
-  const box = make('section', 'console'); box.setAttribute('aria-label', 'Console'); const lines = make('ol', 'console-log'); lines.setAttribute('role', 'log'); lines.tabIndex = 0; const form = make('form', 'console-line'); const field = Object.assign(make('input'), { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: false, maxLength: 400, placeholder: 'I-type: tulong', enterKeyHint: 'go' }); field.setAttribute('aria-label', 'Utos'); const go = Object.assign(make('button', '', 'Enter'), { type: 'submit' }); form.append(make('b', '', '>'), field, go); box.append(lines, form);
+  const box = make('section', 'console'); box.setAttribute('aria-label', 'Console'); const lines = make('ol', 'console-log'); lines.setAttribute('role', 'log'); lines.tabIndex = 0; const form = make('form', 'console-line'); const field = Object.assign(make('input'), { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: false, maxLength: 400, placeholder: 'I-type: tulong', enterKeyHint: 'go' }); field.setAttribute('aria-label', 'Utos'); const go = Object.assign(make('button', '', 'Enter'), { type: 'submit' }); form.append(make('b', '', '>'), field, go);
+  const chips = make('div', 'console-keys'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Mga utos na puwedeng pindutin'); const head = make('div', 'console-head'); const rain = make('canvas'); rain.setAttribute('aria-hidden', 'true'); const lamp = make('strong'); head.append(rain, lamp, make('span', '', ''));
+  const watch = make('div', 'console-watch'); watch.hidden = true; const film = make('canvas'); film.setAttribute('aria-hidden', 'true'); const facts = make('div'); const [what, doing, big, small] = [make('strong'), make('p'), make('b'), make('small')]; const meter = make('i'); facts.append(what, doing, meter, big, small); watch.append(film, facts); box.append(head, watch, lines, chips, form);
+  let keysNow = ''; function keys() { const list = suggest(field.value, api.nodes(), { running: api.running(), done: Boolean(api.result()) }); const now = JSON.stringify(list); if (now === keysNow) return; keysNow = now; chips.hidden = !list.length; chips.replaceChildren(...list.map(([text, whole]) => { const b = make('button', whole ? 'whole' : '', text.trim()); b.type = 'button'; b.addEventListener('click', () => { if (whole) order(text, false); else { field.value = text; keys(); field.focus({ preventScroll: true }); } }); return b; })); chips.scrollLeft = 0; }
+  field.addEventListener('input', keys); if (!matchMedia('(hover:none)').matches) field.addEventListener('keydown', (e) => { if (e.key !== 'Tab' || e.shiftKey || !field.value.trim() || !chips.firstChild) return; e.preventDefault(); chips.firstChild.click(); });
+  fall(rain, () => api.running());
   let began = 0; const last = { id: '', row: null, at: 0 }; const past = []; let back = 0;
   const line = (kind, name, text, own = false) => { const li = make('li', kind); const t = make('time', '', began ? clock((Date.now() - began) / 1000) : ''); const say = make('span', '', text); if (own) say.translate = false; if (began) li.append(t); li.append(make('b', '', { ok: 'OK', bad: 'ERR', skip: 'SKIP', now: 'RUN', in: '>', note: '::' }[kind] || '::')); if (name) li.append(make('em', '', name)); li.append(say); const low = lines.scrollHeight - lines.scrollTop - lines.clientHeight < 40; lines.append(li); while (lines.children.length > 80) lines.firstChild.remove(); if (low) lines.scrollTop = lines.scrollHeight; return li; };
   const note = (text) => line('note', '', text);
   function status() { const list = api.missing(); if (!list.length) note('Walang kulang. Puwede nang simulan'); else for (const m of list.slice(0, 6)) line(m.stops ? 'bad' : 'note', '', m.text); }
+  function look() { const on = api.running(); const stops = on ? 0 : api.missing().filter((m) => m.stops).length; const now = on ? 'Tumatakbo' : stops ? 'May kulang' : 'Handa'; if (lamp.textContent !== now) lamp.textContent = now; head.dataset.kind = on ? 'run' : stops ? 'lack' : 'ok'; head.lastChild.textContent = `${api.nodes().length} node`; keys(); }
   let known = ''; let used = false; // when the nodes change it says anew what is missing
-  function sync() { if (began || api.running()) return; const now = JSON.stringify([api.nodes().length, api.missing().map((m) => m.text)]); if (now === known) return; known = now; if (used) { note(`${api.nodes().length} node ang nakahanda`); status(); } else hello(); }
+  function sync() { look(); if (began || api.running()) return; const now = JSON.stringify([api.nodes().length, api.missing().map((m) => m.text)]); if (now === known) return; known = now; if (used) { note(`${api.nodes().length} node ang nakahanda`); status(); } else hello(); }
   function hello() { lines.replaceChildren(); note(`${api.nodes().length} node ang nakahanda`); status(); }
   const DO = {
     run: () => (api.running() ? note('Tumatakbo na') : api.press('run')), stop: () => (api.running() ? api.press('run') : note('Walang tumatakbo')), status, undo: () => api.press('undo'), map: () => api.view('map'), clear: () => lines.replaceChildren(),
@@ -46,21 +86,44 @@ export function createConsole(api) {
     help: () => [['simulan', 'patakbuhin lahat'], ['itigil', 'ihinto'], ['status', 'ano ang kulang'], ['nodes', 'listahan na may numero'], ['buksan 3', 'settings ng node'], ['patayin 4', 'huwag gamitin'], ['buhayin 4', 'gamitin ulit'], ['subukan 5', 'isang node lang'], ['magdagdag boses', 'bagong node'], ['resulta', 'tapos na video'], ['mapa', 'mga linya'], ['clear', 'linisin']].forEach(([a, b]) => line('note', a, b)),
     open: (n) => api.open(n.id), on: (n) => (api.turn(n, true) ? line('ok', TYPES[n.type].name, 'Gagamitin') : note('Hindi ito mapapalitan')), off: (n) => (api.turn(n, false) ? line('skip', TYPES[n.type].name, 'Hindi gagamitin') : note('Hindi ito mapapatay')), try: (n) => { if (!api.trial(n)) note('Hindi ito masusubukan nang mag-isa'); }, add: (_, rest) => api.add(rest), wish: (_, rest) => api.wish(rest),
   };
-  form.addEventListener('submit', (e) => {
-    e.preventDefault(); const text = field.value.trim(); if (!text) return; past.push(text); used = true; back = past.length; field.value = ''; line('in', '', text, true); const { order, node, rest } = readOrder(text, api.nodes());
-    if (!order) note('Hindi ko kilala ang utos na iyan. I-type ang tulong'); else if (['open', 'off', 'on', 'try'].includes(order) && !node) note('Aling node? Isulat ang numero o pangalan'); else if (api.running() && ['on', 'off', 'try', 'add', 'wish', 'undo'].includes(order)) note('Hintayin munang matapos, o i-type ang itigil'); else DO[order](node, rest);
-    lines.scrollTop = lines.scrollHeight;
-  });
+  // Shows what can be chosen in a node, or changes it.
+  function change({ node, name, value, label, own, unknown }) {
+    const type = TYPES[node.type]; if (!name) { if (unknown) note('Walang ganyang pagpipilian sa node na ito'); const list = type.fields.filter((f) => Array.isArray(f[2]) || f[2]?.max); if (!list.length) return api.open(node.id); for (const [n, l, kind] of list.slice(0, 6)) line('note', l, Array.isArray(kind) ? kind.find(([v]) => v === node.values[n])?.[1] || '' : `${node.values[n]}${kind.unit || ''}`); return undefined; }
+    if (String(node.values[name]) === value) return line('ok', type.name, label, own); api.change(node, name, value); return line('ok', type.name, label, own);
+  }
+  form.addEventListener('submit', (e) => { e.preventDefault(); order(field.value.trim(), true); });
+  function order(text, own) {
+    text = text.trim(); if (!text) return; past.push(text); used = true; back = past.length; field.value = ''; line('in', '', text, own); const { order: what, node, rest, set } = readOrder(text, api.nodes());
+    if (!what) note('Hindi ko kilala ang utos na iyan. I-type ang tulong'); else if (['open', 'off', 'on', 'try'].includes(what) && !node) note('Aling node? Isulat ang numero o pangalan'); else if (api.running() && ['on', 'off', 'try', 'add', 'wish', 'undo', 'set'].includes(what)) note('Hintayin munang matapos, o i-type ang itigil'); else if (what === 'set') change(set); else DO[what](node, rest);
+    lines.scrollTop = lines.scrollHeight; keysNow = ''; keys();
+  }
   field.addEventListener('keydown', (e) => { if (!['ArrowUp', 'ArrowDown'].includes(e.key) || !past.length) return; e.preventDefault(); back = Math.min(past.length, Math.max(0, back + (e.key === 'ArrowUp' ? -1 : 1))); field.value = past[back] || ''; });
   const toggle = make('button'); toggle.type = 'button'; toggle.id = 'lookSwitch'; const named = () => { toggle.replaceChildren(make('strong', '', 'Hacker style'), make('small', '', isHack() ? 'Naka-on. Pindutin para sa karaniwang itsura' : 'Naka-off. Pindutin para i-on')); toggle.setAttribute('aria-pressed', String(isHack())); }; named(); toggle.addEventListener('click', () => { localStorage.setItem(LOOK, isHack() ? 'plain' : 'hack'); setLook(isHack()); named(); api.redraw(); }); document.querySelector('#moreTools .more-list').append(toggle);
+  let beat = 0; let drawnAt = 0; const tick = () => { const t = api.time(); small.textContent = [clock((Date.now() - began) / 1000), t].filter(Boolean).join(' | '); };
+  // The picture that is being made, with the name of the step: a few times a second is enough to follow it.
+  function see(type, say, part, picture) {
+    if (what.textContent !== TYPES[type].name) { what.textContent = TYPES[type].name; if (!picture) film.hidden = true; } if (say && doing.textContent !== say) doing.textContent = say; big.textContent = part > 0 ? `${Math.round(part * 100)}%` : ''; meter.style.setProperty('--part', part);
+    if (!picture?.width || Date.now() - drawnAt < 220) return; drawnAt = Date.now(); film.hidden = false; const h = 220; const w = Math.round((h * picture.width) / picture.height); if (film.width !== w || film.height !== h) Object.assign(film, { width: w, height: h }); film.getContext('2d').drawImage(picture, 0, 0, w, h);
+  }
   return { el: box, sync, shown: isHack,
-    begin() { began = Date.now(); used = true; last.id = ''; lines.replaceChildren(); note('Sinimulan'); },
+    begin() { began = Date.now(); used = true; last.id = ''; lines.replaceChildren(); note('Sinimulan'); watch.hidden = false; film.hidden = true; drawnAt = 0; look(); beat = setInterval(tick, 1000); tick(); },
     // One row for each node: it says what is done now and in the end how it went.
-    tell(id, type, kind, say, part = 0) {
+    tell(id, type, kind, say, part = 0, picture = null) {
+      if (kind === 'now' && began) see(type, say, part, picture);
       if (!kind || (kind === 'now' && last.id === id && Date.now() - last.at < 250)) return; const text = `${say || (kind === 'now' ? 'Gumagawa' : 'Tapos na')}`;
       if (last.id !== id || !last.row?.isConnected) { last.row = line(kind === 'done' ? 'ok' : kind, TYPES[type].name, text); last.id = id; } else { const k = kind === 'done' ? 'ok' : kind; last.row.className = k; last.row.querySelector('b').textContent = { ok: 'OK', bad: 'ERR', skip: 'SKIP', now: 'RUN' }[k]; if (last.row.lastChild.textContent !== text) last.row.lastChild.textContent = text; }
       last.at = Date.now(); last.row.style.setProperty('--part', kind === 'now' ? part : 0); if (kind !== 'now') last.id = '';
     },
-    end(problem) { if (!began) return; line(problem ? 'bad' : 'ok', '', problem || 'Tapos na lahat'); began = 0; },
+    end(problem) { if (!began) return; clearInterval(beat); watch.hidden = true; setTimeout(look); line(problem ? 'bad' : 'ok', '', problem || 'Tapos na lahat'); began = 0; },
   };
+}
+
+// Signs that fall behind the name of the console: small, eight times a second, and still when it is out of sight, while a video is made, or when the owner wants no movement.
+function fall(canvas, busy) {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return; const SIGNS = '01<>/{}[]=+*#$ABCDEFKMNRSTXYZ'; let seen = false; let drops = []; const c = canvas.getContext('2d');
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(canvas);
+  setInterval(() => {
+    if (!seen || document.hidden || busy() || !isHack()) return; const w = canvas.clientWidth; const h = canvas.clientHeight; if (!w) return; if (canvas.width !== w || canvas.height !== h) { Object.assign(canvas, { width: w, height: h }); drops = Array.from({ length: Math.ceil(w / 13) }, () => Math.random() * -9); }
+    c.fillStyle = 'rgba(3,6,5,.28)'; c.fillRect(0, 0, w, h); c.font = '12px monospace'; drops.forEach((y, i) => { c.fillStyle = y % 1 > 0.8 ? '#c9ffe0' : '#23a862'; c.fillText(SIGNS[Math.floor(Math.random() * SIGNS.length)], i * 13, y * 13); drops[i] = y * 13 > h ? Math.random() * -6 : y + 1; });
+  }, 125);
 }

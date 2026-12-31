@@ -23,12 +23,12 @@ export function missingOf(graph, { chosen = () => 0, site = null } = {}) {
 }
 
 // graph(), order(), states, brief(node), work(node), look(node): { name, picture }, missing(), open(id), add(), rest(node), tie(), pick(node): elements, running().
-export function createSteps({ desk = null, graph, order, states, brief, work, glimpse, stateName, missing, time = () => '', finished = () => null, open, add, rest, tie, pick, running, picked }) {
+export function createSteps({ desk = null, graph, order, states, brief, work, glimpse, stateName, missing, time = () => '', finished = () => null, viewed = () => {}, open, add, rest, tie, pick, running, picked }) {
   const list = make('section', ''); list.id = 'stepList'; list.setAttribute('aria-label', 'Mga hakbang'); list.hidden = true; $('space').append(list);
   for (const name of ['pointerdown', 'wheel', 'touchstart', 'dblclick']) list.addEventListener(name, (e) => e.stopPropagation(), { passive: true }); // the board under it does not move
   const views = make('div', ''); views.id = 'viewAs'; views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'Paano ipapakita'); const [asList, asMap] = [['list', 'Listahan'], ['map', 'Mapa']].map(([id, name]) => key(name, () => { localStorage.setItem('nodes-view', id); show(id === 'list'); })); views.append(asList, asMap); $('space').append(views); views.addEventListener('pointerdown', (e) => e.stopPropagation());
   let on = false; const folded = new Set(); let drawnAt = 0; let waits = 0;
-  function show(yes) { on = yes; document.body.classList.toggle('as-list', on); list.hidden = !on; asList.setAttribute('aria-pressed', String(on)); asMap.setAttribute('aria-pressed', String(!on)); if (on) { drawnAt = 0; draw(); } else $('space').append(views); }
+  function show(yes) { on = yes; document.body.classList.toggle('as-list', on); list.hidden = !on; asList.setAttribute('aria-pressed', String(on)); asMap.setAttribute('aria-pressed', String(!on)); if (on) { drawnAt = 0; draw(); } else { $('space').append(views); viewed(); } }
   function row(node, n) {
     const state = states.get(node.id)?.kind || ''; const lack = !state && missing().find((m) => m.id === node.id && m.stops); const off = isOff(graph(), node); const li = make('li', `${TYPES[node.type].out || 'end'} ${state}${off ? ' off' : ''}${!off && !isReady(graph(), node) ? ' loose' : ''}${picked() === node.id ? ' picked' : ''}`); li.dataset.step = node.id;
     const b = key('', () => { open(node.id); if (matchMedia('(max-width:859px)').matches) list.querySelector(`[data-step="${node.id}"]`)?.scrollIntoView({ block: 'start' }); }, 'step-open'); const face = make('span', 'face'); face.append(sceneOf(node, false)); const words = make('span', 'step-words'); const done = work(node);

@@ -6624,7 +6624,7 @@ Ngayon, {0}|Today, {0}
 Bukas, {0}|Tomorrow, {0}
 Kahapon, {0}|Yesterday, {0}
 Hindi kasama|Not included
-May kulang|Incomplete
+May kulang|Something is missing
 Ini-scan…|Scanning…
 Ini-scan ang {0} node…|Scanning {0} nodes…
 Na-scan ang {0} node.|{0} nodes were scanned.
@@ -8762,4 +8762,9 @@ mapa|map
 mga linya|the wires
 linisin|clean up
 Pinahahaba ang naunang script…|Making the earlier script longer…
-{0} eksena, {1} salita, mga {2} segundo. Pinahaba ang naunang script|{0} scenes, {1} words, about {2} seconds. The earlier script was made longer`);
+{0} eksena, {1} salita, mga {2} segundo. Pinahaba ang naunang script|{0} scenes, {1} words, about {2} seconds. The earlier script was made longer
+Mga utos na puwedeng pindutin|Commands you can press
+Walang ganyang pagpipilian sa node na ito|This node has no such choice
+Tumatakbo|Running
+patayin|off
+magdagdag|add`);
