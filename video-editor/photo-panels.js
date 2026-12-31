@@ -18,11 +18,11 @@ import { TONES } from './tone.js';
 export const TABS = [
   ['ai', '5 AI', 'M5 4l9 4-4 2-2 4zM15 12l1.200 2.800L19 16l-2.800 1.200L15 20l-1.200-2.800L11 16l2.800-1.200zM18 4l.7 1.600 1.600.7-1.600.7L18 8.600l-.7-1.600-1.600-.7 1.600-.7z'],
   ['lab', '120 gamit', 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8'],
-  ['adjust', 'Ayos', 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5'], ['crop', 'Crop', 'M7 3v14h14M3 7h14v14'], ['filter', 'Filter', 'M9 4a5 5 0 1 0 .01 0M15 10a5 5 0 1 0 .01 0'],
+  ['adjust', 'Ilaw at kulay', 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5'], ['crop', 'Crop', 'M7 3v14h14M3 7h14v14'], ['filter', 'Filter', 'M9 4a5 5 0 1 0 .01 0M15 10a5 5 0 1 0 .01 0'],
   ['touch', 'Retoke', 'M5 19l9-9M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 12l.6 1.400L21 14l-1.400.6L19 16l-.6-1.400L17 14l1.400-.6z'], ['cut', 'Likod', 'M12 5a3.500 3.500 0 1 0 .01 0M5 20c.5-4.500 3-6.500 7-6.500s6.500 2 7 6.500M3 3h2M8 3h2M14 3h2M19 3h2'],
   ['text', 'Text', 'M5 7V5h14v2M12 5v14M9 19h6'], ['sticker', 'Sticker', 'M12 4a8 8 0 1 0 0 16c0-4 4-8 8-8a8 8 0 0 0-8-8zM9 9.500v.01M14 9.500v.01'], ['draw', 'Guhit', 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'],
   ['fx', 'Epekto', 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.500 2.500M15.500 15.500L18 18M18 6l-2.500 2.500M8.500 15.500L6 18'], ['grid', 'Collage', 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z'],
-  ['size', 'Laki', 'M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6'], ['layers', 'Layers', 'M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4'],
+  ['size', 'Laki', 'M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6'], ['layers', 'Layers', 'M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4'], ['past', 'Mga hakbang', 'M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.500l3 2'],
 ];
 const LIGHT = [['light', 'Liwanag', 50, 150], ['contrast', 'Contrast', 50, 160], ['shade', 'Madidilim na bahagi', -100, 100], ['shine', 'Maliliwanag na bahagi', -100, 100]];
 const COLOUR = [['color', 'Tingkad ng kulay', 0, 220], ['vivid', 'Buhay ng mahinang kulay', -100, 100], ['warm', 'Init o lamig', -100, 100], ['tint', 'Berde o rosas', -100, 100]];
@@ -62,10 +62,13 @@ export function createPanels(home, app) {
     const out = el('output', { textContent: Math.round(value * 10) / 10 });
     const input = el('input', { type: 'range', min, max, step, value });
     input.setAttribute('aria-label', name);
-    input.addEventListener('input', () => { out.textContent = input.value; live(Number(input.value)); });
+    const plain = button('↺', (e) => { e.preventDefault(); input.value = usual; out.textContent = input.value; plain.hidden = true; live(usual); done(); });
+    plain.className = 'plain'; plain.hidden = Number(value) === usual; plain.title = 'Ibalik sa dati'; plain.setAttribute('aria-label', `Ibalik sa dati: ${name}`);
+    const fill = () => input.style.setProperty('--part', `${((input.value - min) / (max - min)) * 100}%`); fill();
+    input.addEventListener('input', () => { out.textContent = input.value; plain.hidden = Number(input.value) === usual; fill(); live(Number(input.value)); });
     input.addEventListener('change', done);
-    input.addEventListener('dblclick', () => { input.value = usual; live(usual); done(); });
-    return el('label', { className: 'slide' }, el('span', { textContent: name }), out, input);
+    input.addEventListener('dblclick', () => plain.click());
+    return el('div', { className: 'slide' }, el('span', { textContent: name }), plain, out, input);
   }
   function colours(name, value, set, extra) {
     const input = el('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff' });
@@ -404,6 +407,12 @@ export function createPanels(home, app) {
         size && !doc().grid && clip.fill === 'color' && colours('Kulay ng gilid', clip.fillColor, (c, done) => app[done ? 'put' : 'sketch']({ clip: { ...doc().clip, fillColor: c } })),
         ...(size && !doc().grid ? [slider('Laki', clip.zoom, [0.2, 4, 1], live('zoom'), undefined, 0.05), slider('Pakaliwa o pakanan', clip.x, [-100, 100], live('x')), slider('Pataas o pababa', clip.y, [-100, 100], live('y'))] : []),
       ];
+    },
+    past() {
+      const { many, at } = app.steps();
+      if (many < 2) return [note('Wala ka pang binabago. Lalabas dito ang bawat hakbang, para makabalik ka kahit kailan.')];
+      const list = Array.from({ length: many }, (_, i) => [i, i ? `Hakbang ${i}` : 'Simula']).reverse().slice(0, 24);
+      return [note('Pindutin ang hakbang na gusto mong balikan. Nandoon pa rin ang mga sumunod hangga’t wala kang binabago.'), tiles(list, at, (i) => app.stepThumb(i), (i) => app.goStep(i))];
     },
     layers() {
       const { layers } = doc();

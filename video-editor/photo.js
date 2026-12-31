@@ -3,7 +3,8 @@ import { cutOut, loadPerson } from './cutout.js';
 import { autoOf, maskStroke, stroke, wand } from './photo-brush.js';
 import { carried, cellsOf, drawPhoto, fresh, STRAIGHT, surface, turned } from './photo-draw.js';
 import { createHelpers } from './photo-ai.js';
-import { createPanels, TABS } from './photo-panels.js';
+import { createRail, createSplit, createStart } from './photo-more.js';
+import { createPanels } from './photo-panels.js';
 import * as store from './store.js';
 import { loadFont } from './styles.js';
 
@@ -146,6 +147,9 @@ const app = {
     return c;
   },
   first: () => past[0], addPic,
+  // The steps that were made: how many, which one is shown, a small picture of each, and going to one.
+  steps: () => ({ many: past.length, at }), goStep: (i) => step(i),
+  stepThumb(i) { const [w, h] = sizeOf(past[i]); const k = 150 / Math.max(w, h); const c = surface(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))); drawPhoto(c, past[i], find); return c.canvas; },
   pickPlace(done) { picking = Object.assign((_, p) => done(p), { place: true }); say('Pindutin sa larawan kung saan ang gitna.'); },
   pickColour(done) { picking = done; say('Pindutin sa larawan ang kulay na gusto mo.'); },
   setCrop(patch) { crop = { ...crop, ...patch }; render(); },
@@ -180,6 +184,7 @@ let paper = [1, 1]; // the size of what is on the stage, in its own pixels
 function paint() {
   asked = 0;
   if (!doc) return;
+  if (crop || brush || comparing || busy || chosen) split.off();
   if (crop) {
     const pic = find(doc.pic, doc.mask);
     const picture = turned(pic.el, pic.el.width, pic.el.height, crop.g, 1100);
@@ -381,7 +386,7 @@ async function endBrush(h) {
 const cancelBrush = (h) => { doc = h.before; pics.delete(h.kind === 'pixels' ? h.id : ''); render(); };
 
 $('board').addEventListener('pointerdown', (e) => {
-  if (!doc || e.target.closest('#zoom,#was,#drop') || (e.pointerType === 'mouse' && e.button === 2)) return;
+  if (!doc || e.target.closest('#zoom,#looks2,#splitBar,#drop') || (e.pointerType === 'mouse' && e.button === 2)) return;
   if (busy || held?.busy) return;
   e.preventDefault();
   $('board').setPointerCapture(e.pointerId);
@@ -624,9 +629,20 @@ async function openFiles(files) {
   try {
     const id = await readPicture(list[0]);
     if (!(window.asWritten?.($('say')) ?? $('say').textContent).startsWith('Pina')) say('');
+    const what = aim;
+    aim = '';
     begin(fresh(id));
-    if (list.length > 1) await addPictures(list.slice(1));
+    if (what === 'grid' && list.length > 1) await collage(list.slice(1));
+    else if (list.length > 1) await addPictures(list.slice(1));
+    if (what) await doAim(what);
   } catch (error) { console.warn(error); say('Hindi mabuksan ang larawan. Subukan ang JPG o PNG.', true); }
+}
+// Several pictures at once from the first page: they lie in a collage right away.
+async function collage(files) {
+  const places = { 1: 'gSides', 2: 'gLeftBig', 3: 'gFour', 4: 'gSix', 5: 'gSix', 6: 'gNine', 7: 'gNine', 8: 'gNine' };
+  const cells = [];
+  for (const file of files.slice(0, 8)) { try { cells.push({ pic: await readPicture(file), zoom: 1, x: 0, y: 0 }); } catch (error) { console.warn(error); } }
+  if (cells.length) app.put({ grid: { id: places[cells.length], gap: 2, round: 0, color: '#ffffff', cells }, size: { w: 1500, h: 1500 }, multi: 'none' });
 }
 let wanted = null; // what to do with the pictures that are picked next
 async function addPictures(files, use) {
@@ -638,8 +654,24 @@ async function addPictures(files, use) {
     } catch (error) { console.warn(error); say(`Hindi mabuksan ang ${file.name}.`, true); }
   }
 }
-$('open').addEventListener('click', () => $('file').click());
-$('shoot').addEventListener('click', () => $('camera').click());
+let aim = ''; // what was chosen on the first page, done as soon as the picture is open
+$('open').addEventListener('click', () => { aim = ''; $('file').click(); });
+$('shoot').addEventListener('click', () => { aim = ''; $('camera').click(); });
+async function doAim(what) {
+  if (what === 'nice') { app.put({ clip: { ...doc.clip, ...app.autoOf() } }); go('adjust'); say('Inayos na ang ilaw at kulay. Pindutin ang Hatiin para ihambing.'); }
+  if (what === 'text') go('text');
+  if (what === 'thumb') { app.put({ size: { w: 1280, h: 720 }, clip: { ...doc.clip, ...app.autoOf(), fit: 'cover' } }); go('text'); }
+  if (what === 'grid') { go('grid'); if (doc.layers.length) return; say('Pumili ng hati, tapos magdagdag ng mga larawan.'); }
+  if (what === 'cut' || what === 'id') {
+    go(what === 'id' ? 'size' : 'cut');
+    const from = doc.pic;
+    const mask = pics.get(from).clear ? '' : await removePerson();
+    if (doc?.pic !== from) return; // another picture was opened in the meantime
+    const white = { fill: 'color', fillColor: '#ffffff' };
+    if (what === 'id') app.put({ size: { w: 1200, h: 1200 }, ...(mask && { mask }), clip: { ...doc.clip, fit: 'cover', ...(mask && white) } });
+    else if (mask) app.put({ mask, clip: { ...doc.clip, fill: 'clear' } });
+  }
+}
 for (const input of [$('file'), $('camera')]) {
   input.addEventListener('change', () => {
     const files = [...input.files];
@@ -789,20 +821,24 @@ function say(text, bad = false) {
 const helpers = createHelpers(app, { sheet: $('sheet'), say });
 app.helpers = helpers;
 const panels = createPanels($('panel'), app);
-$('tabs').append(...TABS.map(([id, name, path]) => {
-  const b = Object.assign(document.createElement('button'), { type: 'button', id: `tab-${id}` });
-  b.setAttribute('role', 'tab');
-  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>${name}`;
-  b.addEventListener('click', () => go(id));
-  return b;
-}));
+const rail = createRail((id) => go(id));
+const split = createSplit($('sheet'), $('half'), () => {
+  const pic = pics.get(past[0].pic);
+  const [w, h] = sizeOf();
+  if (chosen) app.choose('');
+  if (crop || brush || Math.abs(w / h - pic.w / pic.h) > 0.01 * (w / h)) return null;
+  const k = Math.min(1, SMALL / Math.max(pic.w, pic.h));
+  const c = surface(Math.round(pic.w * k), Math.round(pic.h * k));
+  drawPhoto(c, { ...fresh(past[0].pic), size: null }, find);
+  return c.canvas;
+}, say);
 function go(id) {
   if (crop && id !== 'crop') { keepCrop(); crop = null; layout(); }
   if (id !== tab) { brush = null; picking = null; $('spot').hidden = true; $('ring').hidden = true; }
   if (!$('say').textContent.endsWith('…')) say('');
   tab = id;
   if (id === 'crop' && !crop) { startCrop(); chosen = ''; layout(); }
-  for (const b of $('tabs').children) b.setAttribute('aria-selected', String(b.id === `tab-${id}`));
+  rail(id);
   $(`tab-${id}`).scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('panel').setAttribute('aria-labelledby', `tab-${id}`);
   $('panel').scrollTop = 0;
@@ -833,5 +869,11 @@ document.addEventListener('keydown', (e) => {
   if (move) { e.preventDefault(); app.setLayer({ x: l.x + move[0], y: l.y + move[1] }); }
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeLayer(); }
   if (e.key === 'Escape') app.choose('');
+});
+createStart((id) => { aim = id; $('file').click(); }, async () => {
+  const picture = await createImageBitmap(await (await fetch('art/home-block.webp')).blob());
+  const c = surface(picture.width, picture.height);
+  c.drawImage(picture, 0, 0);
+  return (clip) => { const id = addPic(c.canvas); const out = surface(c.canvas.width, c.canvas.height); drawPhoto(out, { ...fresh(id), clip: { ...fresh(id).clip, ...clip } }, find); pics.delete(id); return out.canvas; };
 });
 window.photoEditor = app; // for the tests

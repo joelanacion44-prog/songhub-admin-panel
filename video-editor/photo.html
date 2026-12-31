@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="photo.css">
   <link rel="stylesheet" href="navy.css">
   <link rel="stylesheet" href="smart.css">
+  <link rel="stylesheet" href="photo-desk.css">
 </head>
 <body class="photo">
   <header>
@@ -51,24 +52,29 @@
     <section id="start">
       <div class="begin">
         <h2>Ayusin ang larawan mo.</h2>
-        <p>Limang AI ang mag-e-edit habang nanonood ka, o ikaw mismo. Kulay, retoke, text, collage at pagtanggal ng likod.</p>
+        <p>Pumili ng gusto mong mangyari, o buksan muna ang larawan.</p>
         <div class="actions">
           <button id="open" class="primary" type="button">Pumili ng larawan</button>
           <button id="again" type="button" hidden>Ituloy ang huli</button>
         </div>
+        <div id="starts"></div>
         <div class="actions small"><button id="shoot" type="button">Kumuha gamit ang camera</button><button id="blank" type="button">Magsimula sa blangko</button></div>
       </div>
-      <img src="art/hq-front-1400.webp" srcset="art/hq-front-760.webp 760w, art/hq-front-1400.webp 1400w" sizes="(min-width:860px) 40vw, 100vw" width="1400" height="1017" alt="">
+      <div class="demo-side">
+        <div id="demo"><img src="art/home-block.webp" width="396" height="704" alt=""><canvas id="demoAfter" aria-hidden="true"></canvas><b>Dati</b><b>Pagkatapos</b><i></i><input id="demoAt" type="range" min="0" max="100" value="50" aria-label="Hati ng dati at bago"></div>
+        <div id="demoLooks"></div>
+      </div>
     </section>
     <section id="studio" hidden>
       <div id="board" aria-label="Larawan">
         <div id="sheet"><canvas id="photo"></canvas><div id="cropBox" hidden><i data-at="nw"></i><i data-at="n"></i><i data-at="ne"></i><i data-at="e"></i><i data-at="se"></i><i data-at="s"></i><i data-at="sw"></i><i data-at="w"></i></div><div id="frame" hidden><button id="grip" type="button" aria-label="Palakihin at iikot"></button><button id="drop" type="button" aria-label="Alisin">✕</button></div><span id="spot" hidden></span></div>
         <span id="ring" hidden></span>
-        <button id="was" type="button">Tingnan ang dati</button>
+        <div id="looks2"><button id="was" type="button">Tingnan ang dati</button><button id="half" type="button" aria-pressed="false">Hatiin</button></div>
         <div id="zoom"><button id="smaller" type="button" aria-label="Paliitin ang tingin">−</button><button id="fit" type="button">Buo</button><button id="larger" type="button" aria-label="Palakihin ang tingin">+</button></div>
       </div>
       <div id="tabs" role="tablist" aria-label="Mga gamit"></div>
       <div id="panel" role="tabpanel"></div>
+      <nav id="dock" aria-label="Mga grupo ng gamit"></nav>
     </section>
     <p id="say" role="status" hidden></p>
   </main>

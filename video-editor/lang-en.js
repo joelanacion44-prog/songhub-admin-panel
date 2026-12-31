@@ -8345,4 +8345,24 @@ Paano sasagot sa galit?|How to answer somebody angry?
 Isulat ang text ng ads|Write the text of the ads
 Sino ang dapat targetin?|Who should be targeted?
 Itanong o iutos|Ask or order
-Nasa computer niya|On its computer`);
+Nasa computer niya|On its computer
+Ilaw at kulay|Light and color
+Pagkatapos|After
+Hati ng dati at bago|Split between before and after
+Iba na ang hugis ng larawan. Pindutin nang matagal ang Tingnan ang dati.|The photo has a different shape now. Press and hold Compare with before.
+ID picture|ID photo
+Awtomatikong ilaw at kulay|Automatic light and color
+Tao lang ang matitira|Only the person stays
+Puting likod, 2 × 2 in|White background, 2 × 2 in
+1280 × 720 at may text|1280 × 720 with text
+Lagyan ng text|Add text
+12 istilo ng sulat|12 text styles
+Ilang larawan sa isa|Several photos in one
+Pumili ng gusto mong mangyari, o buksan muna ang larawan.|Choose what you want to do, or open the photo first.
+Mga grupo ng gamit|Groups of tools
+Hakbang {0}|Step {0}
+Ibalik sa dati: {0}|Reset: {0}
+Wala ka pang binabago. Lalabas dito ang bawat hakbang, para makabalik ka kahit kailan.|You have not changed anything yet. Every step appears here, so you can go back at any time.
+Pindutin ang hakbang na gusto mong balikan. Nandoon pa rin ang mga sumunod hangga’t wala kang binabago.|Tap the step you want to go back to. The later ones stay until you change something.
+Inayos na ang ilaw at kulay. Pindutin ang Hatiin para ihambing.|Light and color are fixed. Tap Split to compare.
+Pumili ng hati, tapos magdagdag ng mga larawan.|Choose a layout, then add photos.`);
