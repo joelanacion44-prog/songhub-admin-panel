@@ -170,3 +170,7 @@ dialog.board { width:min(1180px,calc(100vw - 20px)); max-width:none; max-height:
 .fx-log .timed { grid-template-columns:38px minmax(0,1fr) auto; } .flop-card.flop-card .fx-log .fx-go { min-width:58px; min-height:40px; margin:-7px 0; padding:0 9px; border:1px solid #2b6f86; border-radius:5px; background:#0b1a20; box-shadow:none; color:#7fe7ff; font-size:13.5px; font-variant-numeric:tabular-nums; } .fx-go::before { content:'▶ '; font-size:10px; }
 
 .board-quick { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px; } .board-quick:empty { display:none; } .board .board-quick button { flex:1 1 auto; min-width:0; min-height:42px; margin:0; padding:0 9px; border:1px solid #2c7a55; border-radius:5px; background:#0f2a1c; box-shadow:none; color:#b8ffd6; font-size:13px; } .board .board-quick button::before { content:'+ '; color:#3dff8f; }
+
+.film-rate { padding:1px 8px; border-radius:4px; background:#12241b; color:#a9d9be; font-variant-numeric:tabular-nums; } .film-rate:empty { visibility:hidden; } .film-rate.good { color:#3dff8f; } .film-rate.fair { color:#ffcf5c; } .film-rate.low { color:#ff9a8d; }
+.board-film canvas { image-rendering:auto; width:min(100%,calc((100dvh - 250px) * var(--ratio,.5625))); }
+.film-keys { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; } .board .film-keys button { min-width:150px; min-height:46px; margin:0; } .board .film-smooth { background:#3dff8f; color:#04100a; } .film-smooth[hidden] { display:none; }

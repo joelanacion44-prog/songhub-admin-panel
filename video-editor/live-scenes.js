@@ -3,7 +3,7 @@
 import { loadArt } from './art.js';
 import { ACTS, PEOPLE, PLACES, TIMES } from './scene-words.js';
 import { filmAll, filmScene, layerOf, LONGEST, partsFor, plansFor, putHost, sentencesOf, slim, WAYS } from './scene-jobs.js';
-import { drawToon, readyScene, SIZES } from './toon.js';
+import { setLive, drawToon, readyScene, SIZES } from './toon.js';
 import { totalOf } from './timeline.js';
 
 const $ = (id) => document.getElementById(id);
@@ -49,7 +49,7 @@ export function createScenes({ editor, clock, work, tell, snapshot, signal, put,
     const c = $('scenePicture');
     const long = secondsOf(plan.say);
     const began = performance.now();
-    drawToon(c.getContext('2d'), c.width, c.height, stillness.matches ? 0.8 : ((now - since) / 1000) % long, long, plan);
+    setLive(true); drawToon(c.getContext('2d'), c.width, c.height, stillness.matches ? 0.8 : ((now - since) / 1000) % long, long, plan);
     gap = Math.min(200, Math.max(30, (performance.now() - began) * 2.5)); // a slow device keeps time for the rest of the page
   }
   requestAnimationFrame(loop);

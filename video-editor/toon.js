@@ -2,7 +2,8 @@
 import { CARRIED, chasedByPet, FIREWORKS, goTogether, IN_WATER, inSky, isVehicle, napsAboard, ON_WHEELS, PLACE_DEEDS, petSleeps, wheelsOf } from './rides.js';
 import { happens, shareIt } from './events.js';
 import { comerOf, commutes, isAlone, isEerie, isWarm } from './story-sense.js';
-import { aheadBloke, drawBloke, drawHost, readyBloke } from './bloke.js';
+import { aheadBloke, drawBloke, drawHost, readyBloke, setLive } from './bloke.js';
+export { setLive };
 import { pacer } from './breath.js';
 import { drawAir, drawFront } from './air.js';
 import { ambienceOf } from './ambience.js';
@@ -15,7 +16,7 @@ import { dress } from './folk.js';
 import { clamp } from './things.js';
 
 const FPS = 30;
-export const SIZES = { maliit: [480, 480], '9:16': [720, 1280], '16:9': [1280, 720], '1:1': [960, 960] };
+export const SIZES = { maliit: [480, 480], '9:16': [720, 1280], '16:9': [1280, 720], '1:1': [960, 960], 'tingin 9:16': [360, 640], 'tingin 16:9': [640, 360], 'tingin 1:1': [480, 480] }; // tingin: only to look at before the film is made
 
 // First match first: [words, thing]
 const WORDS = [
@@ -130,7 +131,7 @@ export async function filmOf(...args) {
 }
 async function filmAt(scale, most, draw, shape, seconds, onFrame, stopped, sound = null) {
   if (!('VideoEncoder' in window)) throw new Error('Hindi kaya ng browser na ito ang animation. Gamitin ang bagong Brave, Chrome o Edge.');
-  const over = lens;
+  const over = lens; setLive(false); // a film waits for every picture
   const mb = await import('./vendor/mediabunny.js');
   const [width, height] = SIZES[shape].map((n) => Math.round((n * scale) / 2) * 2);
   const bitrate = Math.round(scale > 1 ? 14e6 * (scale / 1.5) ** 1.5 : 6e6);

@@ -87,7 +87,9 @@ let view = null; // one renderer for everything on the page
 let uses = 0; // how often it was taken, so that a picture that waits is known to be the last one
 let broken = false;
 // A computer without a good graphics card gets fewer dots and shadows that are renewed less often; the first pictures show how fast it is.
-const pace = { seen: 0, spent: 0, slow: false, turn: 0 };
+const pace = { seen: 0, spent: 0, slow: false, turn: 0, live: false };
+// Shown while it plays (true), where time does not wait, or made into a film (false), where every picture is drawn whole: thirty different ones a second.
+export const setLive = (on) => { pace.live = Boolean(on); };
 function renderer(w, h) {
   uses += 1;
   if (!view) {
@@ -231,7 +233,7 @@ function build(plan) {
   const life = [ground.userData.live]; if (real) {
     for (const one of [beside, ...around]) if (one?.userData.live && !(one === held && /[⚽🏀]/u.test(one.userData.real))) life.push(one.userData.live); if (!inside) life.push((t) => { sky.rotation.y = t * 0.006; });
     if (['street', 'city', 'terminal'].includes(plan.at) || ['street', 'city', 'terminal'].includes(plan.spot)) { const car = makeProp(['jeep', 'trike', 'car'][seed % 3]); const way = seed % 2 ? 1 : -1; car.rotation.y = way > 0 ? 0 : PI; scene.add(car); life.push((t) => { const p = ((t * 0.2 + (seed % 7) / 7) % 1.5); car.visible = p < 1; car.position.set(way * (-17 + 34 * p), Math.abs(sin(t * 13)) * 0.03, -6.4); }); }
-    if (['street', 'city', 'terminal', 'market', 'village', 'school', 'vigan', 'luneta', 'intramuros', 'paoay', 'edsa'].includes(plan.spot) && !herd.length && !plan.alone) for (const n of [0, 1]) { const who = ['woman', 'student', 'man', 'grandmother'][(seed + n) % 4]; const p = paper ? draws(looked(dress(who, seed + n * 57, n), lookFrom(who, Math.imul(seed + n * 177 + 9, 2654435761) >>> 0)), 'plain', n, true) : extra(seed + n * 3, 'plain', 'walk'); scene.add(p); const way = (seed + n) % 2 ? 1 : -1; let drawn = -1; life.push((t) => { const x = ((t * 1.3 + n * 6 + (seed % 5)) % 15) - 7.5; p.position.set(way * x, 0, inside ? -4.4 : -4.6 - n * 0.9); if (p.userData.paper) p.userData.flip = way < 0; else p.rotation.y = way * 1.35; const now = Math.floor(t * 12); if (now !== drawn) { drawn = now; p.userData.move(t + n, 'walk', false); } }); life.passers = [...(life.passers || []), p]; }
+    if (['street', 'city', 'terminal', 'market', 'village', 'school', 'vigan', 'luneta', 'intramuros', 'paoay', 'edsa'].includes(plan.spot) && !herd.length && !plan.alone) for (const n of [0, 1]) { const who = ['woman', 'student', 'man', 'grandmother'][(seed + n) % 4]; const p = paper ? draws(looked(dress(who, seed + n * 57, n), lookFrom(who, Math.imul(seed + n * 177 + 9, 2654435761) >>> 0)), 'plain', n, true) : extra(seed + n * 3, 'plain', 'walk'); scene.add(p); const way = (seed + n) % 2 ? 1 : -1; let drawn = -1; life.push((t) => { const x = ((t * 1.3 + n * 6 + (seed % 5)) % 15) - 7.5; p.position.set(way * x, 0, inside ? -4.4 : -4.6 - n * 0.9); if (p.userData.paper) p.userData.flip = way < 0; else p.rotation.y = way * 1.35; const now = Math.floor(t * (pace.live ? 12 : 30) + 1e-4); if (now !== drawn) { drawn = now; p.userData.move(t + n, 'walk', false); } }); life.passers = [...(life.passers || []), p]; }
   }
   const happening = eventThing(plan.event); if (happening) { scene.add(happening.it); life.push(happening.tick); }
   if (plan.fireworks && !inside) for (let n = 0; n < 6; n++) { // rockets that go up and open into a ball of sparks
@@ -319,7 +321,7 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   ctx.drawImage(view.domElement, 0, 0, w, h);
   if (!pace.slow && !cut && pace.seen < 8 && ++pace.seen > 2) {
     if (!ready) { const raw = view.getContext(); raw.readPixels(0, 0, 1, 1, raw.RGBA, raw.UNSIGNED_BYTE, new Uint8Array(4)); } // waits until it is really drawn
-    pace.spent += ready ? ready.spent : performance.now() - began; if (pace.seen === 8 && pace.spent / 6 > 55) { if (nature() && !pace.lite) { pace.lite = true; pace.seen = 0; pace.spent = 0; } else pace.slow = true; } // first the land gets lighter, and only then the picture smaller
+    pace.spent += ready ? ready.spent : performance.now() - began; if (pace.seen === 8 && pace.spent / 6 > (pace.live ? 55 : 90)) { if (nature() && !pace.lite) { pace.lite = true; pace.seen = 0; pace.spent = 0; } else pace.slow = true; } // first the land gets lighter, and only then the picture smaller
   }
   if (!world.pixel && !world.eng) ctx.drawImage(lightOf(w, h, side, plan.time === 'night'), 0, 0);
 }
@@ -342,7 +344,7 @@ function paint3d(w, h, t, part, plan) {
   if (film.card && h > w) { const nearer = (v) => [v[0] * 0.4, v[1], v[2]]; film.from = nearer(film.from); film.to = nearer(film.to); } // a narrow picture: the person stays in it, below the famous place
   const act = world.deed;
 
-  world.lift = null; hero.userData.slow = pace.slow; if (other) other.userData.slow = pace.slow;
+  world.lift = null; hero.userData.slow = pace.slow; if (other) other.userData.slow = pace.slow; for (const p of [hero, other, ...crowd, ...(world.life.passers || []), world.ride?.driver]) if (p) p.userData.live = pace.live;
   if (hero.userData.paper) { hero.userData.away = Boolean(film.back); hero.userData.flip = side < 0 && !(['hug', 'scold', 'punch', 'push', 'propose'].includes(act) && world.pair); /* towards the other one */ hero.userData.size = ({ wide: 0.6, high: 0.75, full: 0.8 }[shot.view] || 1) * min(1.4, max(0.55, h / 1280)); for (const [i, p] of crowd.entries()) p.userData.flip = i % 2 === 1; if (other) other.userData.flip = true; }
   // Everybody moves; who is seen from the back looks into the world.
   const goes = thing || film.thing || film.back && act !== 'walk' && act !== 'run' ? 0 : SPEED[act] || 0; const does = !film.back && !film.thing && !thing && (goes || Object.hasOwn(DOINGS, act)); const lies = does && ['sleep', 'fall'].includes(act);
@@ -359,7 +361,7 @@ function paint3d(w, h, t, part, plan) {
   if (other && riding) hero.visible = !them && !clear; else if (other && world.pair) { // the second one does something too: behind the first when both go somewhere, otherwise beside, turned to them
     const chases = goes && SPEED[plan.mate]; other.userData.near = Boolean(them); other.userData.mouth = 0; if (chases) { const way = hero.rotation.y; other.position.set(hero.position.x - sin(way) * 2, 0, hero.position.z - cos(way) * 2 - 0.25); other.rotation.y = way; if (other.userData.paper) other.userData.flip = hero.userData.flip; } else { const near = act === 'hug'; const x = near ? (hero.userData.paper ? 1.2 : 1.12) : plan.meet || ['scold', 'punch', 'push', 'shout', 'propose'].includes(act) ? 1.95 : beside && beside.position.x > 0 ? -1.75 : 1.85; if (near) hero.position.x -= 0.5; else if ((meets(act) || plan.meet) && h > w && ['full', 'wide', 'high', 'two'].includes(shot.view)) hero.position.x -= 0.92; /* both of them in the middle of a narrow picture */ other.position.set(x + (goes ? 0 : hero.position.x), 0, near ? 0.12 : -0.3); other.rotation.y = near ? -1.1 : x > 0 ? -0.7 : 0.7; if (other.userData.paper) other.userData.flip = x > 0; } other.visible = !(shot.kind === 'face' && !them) && !film.thing; other.userData.mouth = theirs && speech.on ? speech.open : 0; other.userData.move(t + 0.23, plan.mate || 'think', theirs && speech.on); hero.visible = !them && !clear;
   } else if (other) { other.userData.mouth = speech.on ? speech.open : 0; other.userData.move(world.held?.userData.move?.kind === 'give' ? t - max(0, (gone ? t - gone.since : 1) - 0.6) : t + 1.3, world.held?.userData.move?.kind === 'give' ? 'take' : 'talk', speech.on && Math.floor(t / 1.7) % 2 === 1); hero.visible = !them && !clear; }
-  if (world.paper) { const turn = Math.floor(t * 30); crowd.forEach((p, i) => { p.visible = !thing && !(shot.kind === 'face') && Math.abs(p.position.x) > 0.7; if (p.userData.drawn === undefined || (turn + i * 2) % (crowd.length * 3) === 0) { p.userData.drawn = turn; p.userData.move(t + i * 0.7, feel === 'happy' ? 'cheer' : feel === 'shock' ? 'surprised' : feel === 'sad' ? 'sad' : i % 3 === 1 ? 'phone' : i % 3 === 2 ? 'think' : 'talk', i % 2 === 0); } }); } else crowd.forEach((p, i) => { p.visible = !(shot.kind === 'insert' && Math.abs(p.position.x) < 1); if (p.userData.does) { p.userData.move(t + i * 1.3, p.userData.does, p.userData.does === 'talk' && Math.floor(t / 2.3 + i * 0.5) % 2 === (p.userData.says || 0)); return; } p.userData.move(t + i * 0.7, feel === 'happy' ? 'cheer' : feel === 'shock' ? (i % 2 ? 'surprised' : plan.event ? 'point' : 'cheer') : feel === 'sad' ? 'sad' : i % 4 === 1 ? 'point' : 'talk', i % 2 === 0); });
+  if (world.paper) { const turn = Math.floor(t * 30 + 1e-4); crowd.forEach((p, i) => { p.visible = !thing && !(shot.kind === 'face') && Math.abs(p.position.x) > 0.7; if (p.userData.drawn === undefined || !pace.live && p.userData.drawn !== turn || (turn + i * 2) % (crowd.length * 3) === 0) { p.userData.drawn = turn; p.userData.move(t + i * 0.7, feel === 'happy' ? 'cheer' : feel === 'shock' ? 'surprised' : feel === 'sad' ? 'sad' : i % 3 === 1 ? 'phone' : i % 3 === 2 ? 'think' : 'talk', i % 2 === 0); } }); } else crowd.forEach((p, i) => { p.visible = !(shot.kind === 'insert' && Math.abs(p.position.x) < 1); if (p.userData.does) { p.userData.move(t + i * 1.3, p.userData.does, p.userData.does === 'talk' && Math.floor(t / 2.3 + i * 0.5) % 2 === (p.userData.says || 0)); return; } p.userData.move(t + i * 0.7, feel === 'happy' ? 'cheer' : feel === 'shock' ? (i % 2 ? 'surprised' : plan.event ? 'point' : 'cheer') : feel === 'sad' ? 'sad' : i % 4 === 1 ? 'point' : 'talk', i % 2 === 0); });
   herd.forEach((b, i) => {
     const [x, z, turn] = b.userData.home;
     const pace2 = runs ? 1 : i % 3 === 0 ? 0.35 : 0;
@@ -409,7 +411,7 @@ function paint3d(w, h, t, part, plan) {
   const gl = renderer(Math.round(w * fine), Math.round(h * fine));
   inkMat().uniforms.wide.value = (wide ? 0.8 : 1.15) * (pixel ? 0.6 : plan.style === 'craft' ? 1.25 : 1); inkMat().uniforms.color.value.set(world.line);
   const cut = world.last !== shot; world.last = shot; if (cut && pace.slow) world.lens = false;
-  gl.shadowMap.needsUpdate = !pace.slow || cut || pace.turn++ % 4 === 0;
+  gl.shadowMap.needsUpdate = !pace.slow || !pace.live || cut || pace.turn++ % 4 === 0;
   if (world.lens) through(gl, scene, cam, { focus: Math.max(1.6, cam.position.distanceTo(new T.Vector3(film.thing ? 0 : hero.position.x, 1.8, film.thing ? 2.3 : hero.position.z))), soft: { face: 1, insert: 1, mid: 0.75, wide: 0.35 }[shot.kind] ?? 0.5, glow: world.eng.glow }); else gl.render(scene, cam);
   return { cut, side };
 }

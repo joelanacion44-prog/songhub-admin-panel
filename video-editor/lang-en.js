@@ -9137,4 +9137,7 @@ Barko sa dagat|Ship at sea
 Ginagawang gusali|Building site
 Peryahan|Fair
 Nagbubuhat ng barbell|Lifting a barbell
-Mungkahing kilos|Suggested deeds`);
+Mungkahing kilos|Suggested deeds
+Gawing 30 FPS|Make it 30 FPS
+INIHAHANDA {0}/{1}|PREPARING {0}/{1}
+Hindi naihanda ang eksena. Live muna ang ipapakita.|The scene could not be prepared. It is shown live for now.`);

@@ -74,7 +74,7 @@ import { clockOf, dataPart, filesOf, metaOf, rowsOf } from './node-data.js';
 import { createTimes, inMinutes, uploadKit } from './node-finish.js';
 import { createConsole } from './node-hack.js';
 import { makeCover } from './coverart.js';
-import { aheadToon, drawnAt, drawToon, makeToon, planScene, readyScene, setClear, setEngine, setLens } from './toon.js';
+import { setLive, aheadToon, drawnAt, drawToon, makeToon, planScene, readyScene, setClear, setEngine, setLens } from './toon.js';
 import { choiceOf, LIT, lookFor } from './style-engine.js';
 import { withoutSlop } from './original.js';
 import { levelsOf } from './acting.js';
@@ -789,7 +789,8 @@ function storyboard(node) {
   if (stop || !boardable(node)) return null; const { script, told } = toldTo(node); const story = told.map((s) => s.picture).join(' '); const dark = darkStory(told, script); const size = boardSize(node);
   return openBoard({ scenes: told, size, secondsOf,
     picture: (list, i, canvas) => stillOf(node, list, i, true, story, dark, size, canvas),
-    motion: async (list, i) => { await loadArt(); const plan = plannedFor(node, list, i, true, story, dark); const long = Math.max(1.2, secondsOf(list[i])); if (list[i].audio) plan.spoken = list[i].voiceSeconds || long; await readyScene(plan); const flat = !LIT.includes(node.values.style); const more = [flat && bendOf(plan.angle), flat && lightOver(node.values.light)].filter(Boolean); return { long, words: list[i].say, sound: list[i].audio instanceof Blob ? list[i].audio : null, draw: (x, t, w, h) => { x.clearRect(0, 0, w, h); drawToon(x, w, h, t, long, plan); for (const one of more) one(x, w, h, t); } }; },
+    film: async (list, i, tell, stopped) => { await loadArt(); setClear(720); setLens(null); const plan = plannedFor(node, list, i, true, story, dark); const long = Math.max(1.2, secondsOf(list[i])); if (list[i].audio) plan.spoken = list[i].voiceSeconds || long; return makeToon(plan, `tingin ${['16:9', '1:1'].includes(node.values.shape) ? node.values.shape : '9:16'}`, long, (_, part) => tell(part), stopped, true); },
+    motion: async (list, i) => { await loadArt(); const plan = plannedFor(node, list, i, true, story, dark); const long = Math.max(1.2, secondsOf(list[i])); if (list[i].audio) plan.spoken = list[i].voiceSeconds || long; await readyScene(plan); const flat = !LIT.includes(node.values.style); const more = [flat && bendOf(plan.angle), flat && lightOver(node.values.light)].filter(Boolean); return { long, words: list[i].say, sound: list[i].audio instanceof Blob ? list[i].audio : null, draw: (x, t, w, h) => { setLive(true); x.clearRect(0, 0, w, h); drawToon(x, w, h, t, long, plan); for (const one of more) one(x, w, h, t); } }; },
     change: (list) => { const draws = new Map(list.map((s) => [s.say, s.draw])); for (const n of [node, ...ancestors(graph, node.id)]) { const got = results[n.id]; if (!got) continue; const fit = (scenes) => scenes.map((s) => (draws.has(s.say) ? { ...s, draw: draws.get(s.say) } : s)); if (got.scenes) results[n.id] = { ...got, scenes: fit(got.scenes), ...(got.whole?.scenes && { whole: { ...got.whole, scenes: fit(got.whole.scenes) } }) }; } states.delete(node.id); saveResults(); render(); } });
 }
 function sample(node) {
@@ -1776,7 +1777,7 @@ const drawSize = (node) => { const { clear } = node.values; if (clear === 'fast'
 // The films on the way to the last one are at most Full HD: only the one that is uploaded takes the time of 4K.
 const isLastFilm = (node) => !graph.nodes.some((n) => ['finish', 'flop'].includes(n.type) && isReady(graph, n) && ancestors(graph, n.id).includes(node));
 function sharpen(bench, node, full = isLastFilm(node)) { const want = wantSize(node); if (piece) return; const size = full ? want : Math.min(want, 1080); bench.ed.set({ exportSize: String(size), quality: size > 720 && !sessionStorage.getItem('editor-cloud') ? '12' : '8' }); }
-const DRAWN_AS = 'mga tauhan 31 '; // another one when the drawings have changed, so that films of the old look are made anew
+const DRAWN_AS = 'mga tauhan 32 '; // another one when the drawings have changed, so that films of the old look are made anew
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;
