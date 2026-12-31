@@ -137,6 +137,7 @@ Website para i-edit ang maiikling video:
 - **Photo editor: Hanapin at pag-save** (`photo-find.js`, `photo-out.js`, `photo-out.css`, `zip.js`): isang hanapan (Ctrl K) sa 417 na gamit, anim na sukat para sa mga app sa isang pindot, at iisang ayos sa hanggang 40 larawan; ZIP na walang library
 - **"Ngayon" sa Bot office** (`hall-board.js`, `hall-board.css`): ginagawa ngayon, kailangan ng may-ari, anim na departamento, natapos sa 24 oras. `office-view` = board o room; hindi gumuguhit ang 3D habang bukas ito
 - **Hanapin at Handa sa post sa Live editor** (`live-more.js`, `live-more.css`): isang hanapan sa lahat ng panel at 806 na gamit (Ctrl K), pangalan ng project sa itaas, at pitong tsek bago i-post (`lacksOf`)
+- **Mga bagay sa 3D** (`real-things.js`, `more-things.js`): totoong hugis at galaw para sa mga emoji ng eksena; ang wala rito ay pinakapal na emoji pa rin (`cutOut`)
 - **Hacker style ng Nodes** (`node-hack.js`, `node-hack.css`): console na may totoong log at tumatanggap ng utos (`ORDERS`, `readSetting`, `suggest`), monitor ng ginagawang larawan; naka-on sa simula, nasa Higit pa ang patay (`nodes-look`)
 - **Sarado ang storage**: header na `x-storage-closed` ang sagot sa `@owner`; hinihingi ng `owner.js` ang password ng editor at inuulit ang naputol na tanong
 - **Tapos na video sa Nodes** (`node-finish.js`): tatlong hakbang ng pag-upload para sa YouTube, Facebook, TikTok at Instagram, ZIP ng lahat, at tantiya ng oras mula sa mga dating takbo (`nodes-times`)

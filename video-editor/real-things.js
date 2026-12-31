@@ -1,6 +1,7 @@
 // Things as large as they are, for the 3D places: a mirror as tall as a person that shows who stands before it, a window, a door, a radio on a table. Heights in the measure of the people (one is about 3.2 high).
 import { Kit, T, board } from './bloke-kit.js';
 import { flicker } from './acting.js';
+import { ALIVE, MORE } from './more-things.js';
 
 const { PI } = Math; const WOOD = '#8a5a36'; const GOLD = '#e0b04a';
 const lamp = (color, power, x, y, z, far = 7) => { const l = new T.PointLight(color, power, far, 1.8); l.position.set(x, y, z); return l; };
@@ -30,13 +31,17 @@ export const REAL = {
   '🗄': { size: 3.4, floor: true, build: (k) => { k.box(0, 0, 0, 2.3, 3.4, 1.2, '#8a5a36', 'plank'); for (const s of [-1, 1]) k.box(s * 0.56, 0.2, 0.6, 1.04, 3, 0.08, '#a5703f', '', { round: 0.02 }).ball(s * 0.12, 1.7, 0.7, 0.07, GOLD); } },
 };
 REAL['🕯️'] = REAL['🕯']; REAL['🖼️'] = REAL['🖼']; REAL['🛏️'] = REAL['🛏']; REAL['🛋️'] = REAL['🛋']; REAL['🕰️'] = REAL['🕰']; REAL['⚰️'] = REAL['⚰']; REAL['☎️'] = REAL['☎']; REAL['🗄️'] = REAL['🗄']; REAL['📕'] = REAL['📖']; REAL['📚'] = REAL['📖']; REAL['🗝'] = REAL['🔑']; REAL['🗝️'] = REAL['🔑']; REAL['📞'] = REAL['☎']; REAL['⌛'] = REAL['⏰']; REAL['⏱'] = REAL['⏰'];
+for (const [key, more] of Object.entries(ALIVE)) Object.assign(REAL[key], more); // before the other names for them are read below, they are the same thing already
+for (const [key, thing] of Object.entries(MORE)) REAL[key] ??= thing;
 export const realOf = (key) => (Object.hasOwn(REAL, key) ? key : '');
 // The thing itself. userData: { size, floor, wall, glass: a mesh whose picture is set by whoever is mirrored }.
 export function makeReal(key, night = false) {
-  const r = REAL[key]; const g = new T.Group(); const k = new Kit(); r.build(k, g, night); g.add(k.done()); const lamps = r.extra?.() || []; for (const one of lamps) { one.userData.power = one.intensity; g.add(one); } const alive = Object.values(r.parts || {}).map(([make, at, go]) => { const kit = new Kit(); make(kit); const part = kit.done(); part.position.set(...at); g.add(part); return (t) => go(part, t); }); if (alive.length || lamps.length) g.userData.live = (t) => { for (const go of alive) go(t); lamps.forEach((l, i) => { l.intensity = l.userData.power * flicker(t, i); }); };
+  const r = REAL[key]; const g = new T.Group(); const kitFor = () => { const one = new Kit(); if (r.smooth) one.pixel = false; return one; }; const k = kitFor(); r.build(k, g, night); g.add(k.done()); const lamps = r.extra?.() || []; for (const one of lamps) { one.userData.power = one.intensity; g.add(one); } const alive = Object.values(r.parts || {}).map(([make, at, go]) => { const kit = kitFor(); const more = new T.Group(); make(kit, more); const part = kit.done(); if (more.children.length) part.add(...more.children); part.position.set(...at); g.add(part); return (t) => go(part, t); }); if (alive.length || lamps.length) g.userData.live = (t) => { for (const go of alive) go(t); lamps.forEach((l, i) => { l.intensity = l.userData.power * flicker(t, i); }); };
   if (r.glass) { const [w, h, y, z] = r.glass; const back = board(w, h, 128, 256, (c, W, H) => { const f = c.createLinearGradient(0, 0, W, H); f.addColorStop(0, '#dff4fb'); f.addColorStop(0.5, '#a9cfe0'); f.addColorStop(1, '#7ea9c0'); c.fillStyle = f; c.fillRect(0, 0, W, H); }, { lit: true }); back.position.set(0, y, z); g.add(back); g.userData.glass = { w, h, y, z: z + 0.02, pane: back }; const shine = board(w, h, 128, 256, (c, W, H) => { c.fillStyle = 'rgba(255,255,255,.3)'; c.beginPath(); c.moveTo(W * 0.08, H * 0.42); c.lineTo(W * 0.5, 0); c.lineTo(W * 0.68, 0); c.lineTo(W * 0.08, H * 0.6); c.fill(); }, { lit: true, clear: true }); shine.position.set(0, y, z + 0.05); shine.renderOrder = 3; g.add(shine); }
   if (r.face) { const [w, h, y, z] = r.face; const p = board(w, h, 208, 270, (c, W, H) => { c.fillStyle = '#cdb98f'; c.fillRect(0, 0, W, H); c.fillStyle = '#6d5b4a'; c.beginPath(); c.arc(W / 2, H * 0.42, W * 0.22, 0, 7); c.fill(); c.beginPath(); c.ellipse(W / 2, H * 0.98, W * 0.4, H * 0.34, 0, 0, 7); c.fill(); }, { lit: true }); p.position.set(0, y, z); g.add(p); }
-  Object.assign(g.userData, { size: r.size, floor: Boolean(r.floor), wall: r.wall || 0, wide: Boolean(r.wide), real: key }); return g;
+  if (r.tilt) { const inner = new T.Group(); inner.add(...g.children); inner.rotation.x = r.tilt; inner.position.y = Math.sin(r.tilt) * 0.78; g.add(inner); } // what lies flat is put on a stand, so that it can be seen
+  const box = new T.Box3().setFromObject(g); // how wide it is, for the camera
+  Object.assign(g.userData, { size: r.size, span: Math.min(4.5, box.max.x - box.min.x), ...(r.above && { above: r.above }), floor: Boolean(r.floor), wall: r.wall || 0, wide: Boolean(r.wide), real: key }); return g;
 }
 // A small round table for what does not stand by itself.
 export function sideTable(high = 1.15) { const k = new Kit(); k.drum(0, high - 0.1, 0, 0.72, 0.72, 0.1, '#b9824f', { sides: 22 }).drum(0, 0.1, 0, 0.09, 0.13, high - 0.2, '#7a4c38', { sides: 10 }).drum(0, 0, 0, 0.34, 0.42, 0.1, '#7a4c38', { sides: 16 }); return k.done(); }
