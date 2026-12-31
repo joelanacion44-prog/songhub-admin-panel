@@ -17,6 +17,9 @@ export const RIDE_WORDS = [
   ['swim', words('lumangoy|lumalangoy|naglangoy|nagtampisaw|nagtatampisaw|swims?|swam|swimming')],
   ['ball', words('(?:naglaro|naglalaro|maglaro) (?:\\S+ ){0,2}ng basketball|nag-?basketball|nagba-?basketball|nagdribol|nagdidribol|(?:plays?|played|playing) basketball|dribbl\\w+')],
 ];
+// What it is that somebody is taken by, and whether more than one goes along.
+export const wheelsOf = (say) => (words('taxi|taksi|grab|cab').test(say) ? 'taxi' : words('tricycle|traysikel|trike|tuktuk').test(say) ? 'tricycle' : words('bus|van|uv express|minibus').test(say) ? 'bus' : 'jeep');
+const PLURAL = words('sila|silang|kami|kaming|tayo|kayo|nila|magkaibigan|magkakaibigan|mag-asawa|magkasintahan|magkapatid|mag-ina|mag-ama|pamilya|dalawa|magkasama|they|we|together|friends|couple|family'); export const goTogether = (say) => PLURAL.test(say);
 // Whose sleep it is: a cat on the roof is not the person of the story.
 const PETS = 'pusa|aso|kuting|tuta|kalabaw|baka|kambing|baboy|kabayo|manok|pato|kuneho|cat|dog|kitten|puppy|cow|goat|pig|horse|chicken|duck|rabbit';
 const DOZES = new RegExp(`\\b(?:natutulog|natulog|nakatulog|nakahiga|himbing|mahimbing)\\b(?: \\S+){0,3}? (?:ang|si|yung) (?:\\S+ )?(?:${PETS})\\b|\\b(?:the|his|her|a) (?:${PETS}) (?:is |was )?(?:sleeps?|slept|sleeping|asleep)\\b`, 'i'); export const petSleeps = (say) => DOZES.test(say);
@@ -36,12 +39,13 @@ export function ballAt(t) {
 const REST = { y: 0, x: 0, tilt: 0, lean: 0, turn: 0, legL: [0, 0.03, 0.02], legR: [0, 0.03, 0.02], armL: [0, 0.14, 0.22, 0], armR: [0, 0.14, 0.22, 0], head: [0, 0, 0], yaw: 0, down: 0 };
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 export function deepRide(act, t, seed = 0, talks = false) {
-  if (!Object.hasOwn(RIDES, act)) return null; const bump = sin(t * 13) * 0.012 + sin(t * 5.3) * 0.014; const looks = sin(t * 0.9 + seed) * 0.16;
+  if (!Object.hasOwn(RIDES, act) && act !== 'aboard') return null; const bump = sin(t * 13) * 0.012 + sin(t * 5.3) * 0.014; const looks = sin(t * 0.9 + seed) * 0.16;
   switch (act) {
     case 'bike': { const leg = (s) => { const [u, f] = pedal(t, s); return reach(0.44 + u - 1.28, 0.26 + f); }; return { ...REST, y: 0.28, lean: 0.34, tilt: sin(t * PEDAL) * 0.025, legL: leg(-1), legR: leg(1), armL: [-1.02, 0.16, 0.24, 0.05], armR: [-1.02, 0.16, 0.24, 0.05], head: [-0.26, looks, 0] }; }
     case 'motor': return { ...REST, y: 0.12 + bump, lean: 0.2, legL: reach(-0.7, 0.42), legR: reach(-0.7, 0.42), armL: [-1.08, 0.2, 0.3, 0.05], armR: [-1.08, 0.2, 0.3 + sin(t * 2) * 0.03, 0.05], head: [-0.14, looks, 0] };
     case 'drive': { const w = sin(t * 1.7) * 0.16; return { ...REST, y: -0.02 + bump * 0.6, lean: 0.02, legL: [1.45, 0.06, 1], legR: [1.45, 0.06, 1], armL: [-1.02 + w, 0.1, 0.62, 0.12], armR: [-1.02 - w, 0.1, 0.62, 0.12], head: [0, looks * 0.7, w * 0.12] }; }
     case 'ride': { const up = talks ? 0.12 : 0; return { ...REST, y: 0.2 + bump, lean: 0.02 + up, tilt: sin(t * 2.6) * 0.03, legL: [1.5, 0.06, 1.5], legR: [1.5, 0.06, 1.5], armL: [-0.5 + (talks ? sin(t * 3.1) * 0.2 : 0), 0.12, 0.9, 0.25], armR: [-0.35, 2.5, 0.42 + sin(t * 2.6) * 0.06, 0], head: [0, looks * 1.6, -sin(t * 2.6) * 0.03] }; }
+    case 'aboard': return { ...REST, y: bump * 0.6, lean: 0.02, legL: [1.45, 0.06, 1.2], legR: [1.45, 0.06, 1.2], armL: [-0.45, 0.1, 0.85, 0.3], armR: [talks ? -0.8 + sin(t * 3.2) * 0.2 : -0.45, 0.1, 0.9, 0.25], head: [0, looks * 1.8, sin(t * 1.9) * 0.05] };
     case 'boat': { const p = t * 2.5; const s = sin(p); return { ...REST, y: -0.32 + sin(t * 1.6) * 0.035, tilt: sin(t * 1.6 + 1) * 0.035, lean: 0.16 + s * 0.2, turn: -0.12 + s * 0.12, legL: [1.4, 0.08, 1.1], legR: [1.4, 0.08, 1.1], armL: [-1.5 - s * 0.3, 0.05, 0.75 - s * 0.35, 0.45], armR: [-0.85 - s * 0.45, 0.22, 0.6 - s * 0.3, 0.05], head: [-0.12, looks, 0] }; }
     case 'swim': { const p = t * 3.4; const arm = (o) => { const a = p + o; const c = ((a % (2 * PI)) + 2 * PI) % (2 * PI); return [-1.9 - c + (c > PI ? 2 * PI : 0), 0.12, 0.15 + max(0, sin(c)) * 0.7, 0]; }; return { ...REST, y: -0.72 + sin(t * 3.4) * 0.03, lean: 1.02, turn: sin(p) * 0.26, legL: [-0.95 + sin(t * 11) * 0.2, 0.05, 0.12], legR: [-0.95 - sin(t * 11) * 0.2, 0.05, 0.12], armL: arm(0), armR: arm(PI), head: [-0.82, sin(p) * 0.22, 0] }; }
     case 'ball': { const b = ballAt(t); const low = [-0.62, 0.16, 1.35 - (1 - b.hand) * 0.75, 0]; const high = [-2.75, 0.12, 0.42, 0.18]; return { ...REST, y: b.thrown ? 0.2 * b.up : -0.13 + b.up * 0.2, lean: 0.18 * (1 - b.up), legL: [0.42 * (1 - b.up), 0.12, 0.5 * (1 - b.up)], legR: [-0.02, 0.14, 0.4 * (1 - b.up)], armL: mix([-0.5, 0.5, 0.9, 0], high, b.up), armR: mix(low, high, b.up), head: [-0.12 - 0.2 * b.up, looks, 0] }; }
@@ -54,12 +58,13 @@ export const LIFT = { bike: 0.4, motor: 0.3, drive: 0.22, ride: 0.45, boat: 0.1,
 // A child is smaller, so it is lifted more: to the same seat, and in the water to the shoulders.
 export const liftOf = (act, child) => (LIFT[act] || 0) + (child ? (act === 'swim' ? 0.37 : 0.2) : 0);
 export function flatRide(act, t, seed = 0, talks = false) {
-  if (!Object.hasOwn(RIDES, act)) return null; const rest = { low: 0, lean: 0, hop: 0, legs: [[[-26, -66], [-27, -14]], [[26, -66], [27, -14]]], arms: [[-88, -178], [-70, -130], [90, -178], [76, -130]], nod: 0, lie: 0 }; const bump = abs(sin(t * 6.5)) * 2.4;
+  if (!Object.hasOwn(RIDES, act) && act !== 'aboard') return null; const rest = { low: 0, lean: 0, hop: 0, legs: [[[-26, -66], [-27, -14]], [[26, -66], [27, -14]]], arms: [[-88, -178], [-70, -130], [90, -178], [76, -130]], nod: 0, lie: 0 }; const bump = abs(sin(t * 6.5)) * 2.4;
   const sat = { ...rest, hop: bump, legs: [[[44, -104], [58, -44]], [[60, -100], [76, -42]]] };
   switch (act) {
     case 'bike': { const leg = (s, o) => { const [u, f] = pedal(t, s); const [x, y] = [44 + f * 125, -34 - u * 125]; return [[max(30, x * 0.5 + 38) + o, (y - 118) / 2 - 12], [x + o, y]]; }; return { ...rest, lean: 0.2, legs: [leg(-1, -6), leg(1, 6)], arms: [[-10, -196], [92, -196], [84, -198], [124, -194]], nod: -0.06 + sin(t * 1.3) * 0.02 }; }
     case 'motor': return { ...rest, hop: bump, lean: 0.12, legs: [[[52, -96], [46, -30]], [[64, -94], [58, -28]]], arms: [[-20, -192], [88, -188], [92, -196], [124, -188]], nod: -0.03 };
     case 'drive': { const w = sin(t * 1.7) * 10; return { ...sat, arms: [[-60, -176], [48, -190 + w], [106, -178], [98, -192 - w]], nod: 0.02 }; }
+    case 'aboard': return { ...sat, arms: [[-84, -172], [-18, -132], [98, -176], [talks ? 96 : 52, talks ? -222 + sin(t * 4.3) * 12 : -134]], nod: sin(t * 1.9) * 0.03 };
     case 'ride': return { ...sat, lean: sin(t * 2.6) * 0.03, arms: [talks ? [-92, -190] : [-84, -172], talks ? [-60 + sin(t * 4) * 14, -232] : [-18, -132], [112, -270], [104, -372]], nod: 0.02 };
     case 'boat': { const s = sin(t * 2.5); return { ...sat, hop: sin(t * 1.6) * 4, lean: 0.12 + s * 0.12, arms: [[-30, -196], [70 + s * 26, -226 + s * 10], [108, -190], [92 + s * 34, -166 + s * 10]], nod: -0.03 }; }
     case 'swim': { const arm = (o, x) => { const a = t * 3.4 + o; return [[x + cos(a) * 34 + 20, -232 + sin(a) * 36], [x + cos(a) * 92 + 46, -232 + sin(a) * 78]]; }; const [a, b] = arm(0, -34); const [c, d] = arm(PI, 34); return { ...rest, hop: sin(t * 3.4) * 5, lean: 0.36, arms: [a, b, c, d], nod: -0.2 }; }

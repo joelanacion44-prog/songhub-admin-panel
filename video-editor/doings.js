@@ -42,7 +42,7 @@ function planted(t, speed, wide, bend) {
 }
 function steps(t, speed, wide, bend) { const s = sin(t * speed); return { legL: [s * wide, 0, max(0.03, sin(t * speed - 1.1 + PI)) * bend], legR: [-s * wide, 0, max(0.03, sin(t * speed - 1.1)) * bend], s, up: abs(cos(t * speed)) }; }
 export function deep(act, t, seed = 0, talks = false) {
-  if (Object.hasOwn(RIDES, act)) return deepRide(act, t, seed, talks);
+  if (Object.hasOwn(RIDES, act) || act === 'aboard') return deepRide(act, t, seed, talks);
   const quick = sin(t * 9); const slow = sin(t * 2.2 + seed); const bite = ease(sin(t * 2.1 - 0.9) * 0.9 + 0.35); // a hand on its way to the mouth and back
   const speaks = talks ? { armR: [-0.7 + slow * 0.16, 0.16, 1.3 + sin(t * 3.4) * 0.35, -0.2] } : {};
   switch (act) {
@@ -84,7 +84,7 @@ const STAND = { low: 0, lean: 0, hop: 0, legs: [[[-26, -66], [-27, -14]], [[26, 
 const SEAT = { ...STAND, low: 50, seat: 1, legs: [[[52, -72], [44, -14]], [[84, -66], [88, -14]]], arms: [[-84, -172], [-18, -124], [92, -172], [78, -120]] };
 const flatSteps = (t, speed, wide, high) => [PI, 0].map((o, i) => { const [at, up] = stride((t * speed + o - PI / 2) / (2 * PI)); const x = at * wide; const lift = up * high; return [[(i ? 12 : -12) + x * 0.55 + 10 + lift * 0.5, -68 - lift * 0.35], [(i ? 12 : -12) + x, -14 - lift]]; });
 export function flat(act, t, seed = 0, talks = false) {
-  if (Object.hasOwn(RIDES, act)) return flatRide(act, t, seed, talks);
+  if (Object.hasOwn(RIDES, act) || act === 'aboard') return flatRide(act, t, seed, talks);
   const slow = sin(t * 2.2 + seed); const quick = sin(t * 9); const bite = ease(sin(t * 2.1 - 0.9) * 0.9 + 0.35); const speak = [[98, -196], [112 + sin(t * 4.3) * 12, -240 + cos(t * 4.3) * 14]]; const arms = (e1, h1, e2, h2) => [e1, h1, e2, h2];
   switch (act) {
     case 'walk': { const s = sin(t * 5.6); return { ...STAND, hop: abs(cos(t * 5.6)) * 8, lean: 0.04, legs: flatSteps(t, 5.6, 55, 26), arms: arms([-76, -178], [-62 + s * 52, -134], [80, -178], [66 - s * 52, -134]) }; }

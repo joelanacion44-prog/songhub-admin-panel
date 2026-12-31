@@ -9079,4 +9079,14 @@ Nagba-basketball|Playing basketball
 Nag-aalok ng singsing|Proposing with a ring
 Umiiyak sa tuwa|Tears of joy
 Eksena {0}|Scene {0}
-EKSENA {0}/{1}|SCENE {0}/{1}`);
+EKSENA {0}/{1}|SCENE {0}/{1}
+Ihambing ang mga style|Compare the styles
+Alin ang bagay sa kuwento mo?|Which one fits your story?
+Pindutin ang style na gusto mo.|Press the style you like.
+Gamit ngayon|In use
+Piliin ang {0}|Choose {0}
+Naunang eksena|Scene before
+Susunod na eksena|Next scene
+Napili ang {0}. Ito na ang style ng video.|{0} was chosen. This is now the style of the video.
+Walang node na Animation na iginuguhit|There is no Animation node that draws
+ang kuwento mo sa 9 na style|your story in 9 styles`);
