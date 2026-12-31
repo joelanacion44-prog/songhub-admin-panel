@@ -63,6 +63,7 @@ import { phoneButton } from './phone.js';
 import * as store from './store.js';
 import { onBench, upload } from './studio.js';
 import { flopCard } from './flop-card.js';
+import { setRepair } from './oops.js';
 import { createQueue } from './node-queue.js';
 import { createRadar, createScanner, placed } from './node-radar.js';
 import { clockOf, dataPart, filesOf, rowsOf } from './node-data.js';
@@ -1131,7 +1132,7 @@ function showOutcome() {
     const { title: name1, text } = splitPost(post); const apps = graph.nodes.filter((n) => TYPES[n.type].posts && filmNode(graph, n.id) === node); const { flop } = results[node.id];
     const more = apps.flatMap((n) => { const { url } = results[n.id] || {}; if (url) return [Object.assign(make('a', `Tingnan sa ${TYPES[n.type].name}`, 'button'), { href: url, target: '_blank', rel: 'noopener' })]; if (site?.shut && n.type !== 'claude' && n.type !== 'share') return []; const go = postButton(n); go.classList.remove('primary'); return [go]; });
     cards.push(uploadKit({ video, name, picture: has('picture').picture, srt: has('file').file, link: keptLink, note, first: apps.map((n) => n.type).find((t) => t !== 'claude') || '', score: flop?.to || 0, heading: films.length > 1 ? title || 'Video' : '',
-      kit: { title: name1, text, about: near(ready.filter((x) => x.type === 'describe' && results[x.id].words)) ? results[near(ready.filter((x) => x.type === 'describe' && results[x.id].words)).id].words.text : '', tags: has('tags').tags || '', comment: has('comment').comment || '' }, again: writer && !posts.length ? () => { $('outcomeDialog').close(); Promise.resolve(passwordReady()).then((yes) => { if (yes) tryNode(writer); }); } : null, more: [phoneButton(video, () => splitPost(post)), ...more] }));
+      kit: { title: name1, text, about: near(ready.filter((x) => x.type === 'describe' && results[x.id].words)) ? results[near(ready.filter((x) => x.type === 'describe' && results[x.id].words)).id].words.text : '', tags: has('tags').tags || '', comment: has('comment').comment || '' }, again: writer && !posts.length ? () => { if (states.get(writer.id)?.kind === 'bad') { mendFailed(); return; } $('outcomeDialog').close(); Promise.resolve(passwordReady()).then((yes) => { if (yes) tryNode(writer); }); } : null, more: [phoneButton(video, () => splitPost(post)), ...more] }));
   }
   const inKit = films.length === 1; const pictures = ready.filter((n) => results[n.id].picture); const others = [];
   for (const node of inKit && pictures.length === 1 ? [] : pictures) {
@@ -1233,20 +1234,24 @@ async function askApi(path, values, signal) {
     response = await fetch(`/api/${path}`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD)) }, body: JSON.stringify(values) });
   } catch (error) {
     if (signal.aborted) throw error;
-    throw new Error('Hindi maabot ang server. I-check ang internet.');
+    throw Object.assign(new Error('Hindi maabot ang server. I-check ang internet.'), { again: true });
   }
   if (response.ok) return response.json();
   if (response.status === 401) { sessionStorage.removeItem(PASSWORD); $('password').value = ''; }
   const { error } = await response.json().catch(() => ({}));
-  throw Object.assign(new Error(error || `Nagka-error ang server (${response.status}).`), { status: response.status });
+  throw Object.assign(new Error(error || `Nagka-error ang server (${response.status}).`), { status: response.status, again: response.status >= 500 && !LASTING.test(error) });
 }
 const askStory = (values, signal) => askApi('story', values, signal);
 const askBot = (values, signal) => askApi('post', { kind: 'bot', to: 'tl', ...values }, signal);
 // The free AI has a limit per minute.
 const LIMIT = /isang minuto/;
+// Asking again does not help: the storage is closed, a key is missing, or the free AI of the day is used up.
+const LASTING = /lalagyan ng (mga settings|site)|storage ng site|settings ng site|\bkey\b|Ubos na|credit|password/i;
 async function patient(node, signal, work, wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); }), tries = 2) {
+  let quick = 0;
   for (let attempt = 1; ; attempt++) {
     try { return await work(); } catch (error) {
+      if (!signal.aborted && error.again && !LIMIT.test(error.message) && quick < 2) { quick += 1; attempt -= 1; showWork(node.id, `Abala ang server. Sinusubukan ulit, ${quick} sa 2`); await wait(quick * 2000); signal.throwIfAborted(); continue; } // a busy moment is no reason to give up
       if (signal.aborted || attempt > tries || !LIMIT.test(error.message)) throw error;
       for (const end = Date.now() + 61000; Date.now() < end; await wait(1000)) {
         signal.throwIfAborted();
@@ -2472,7 +2477,8 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         if (node.type === 'export' && !piece) { endWell(bench.ed, endOf(node, Boolean(made))); await bench.saved(); }
         const looked = node.type === 'export' && graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node) && await lookOver(bench, silent, (say) => showWork(node.id, say));
         let out;
-        try { out = await (node.type === 'revise' ? patient(node, signal, () => { bench.fresh(); return bench.revise(node.values); }, (ms) => { bench.fresh(); const end = Date.now() + ms; return bench.until(() => Date.now() > end); }) : node.type === 'thumb' && node.values.how !== 'frame' ? coverOf(node, bench, signal).then((made) => chooseCover(node, bench, made, signal)) : bench[node.type](node.values)); } catch (error) {
+        const inBench = (ms) => { bench.fresh(); const end = Date.now() + ms; return bench.until(() => Date.now() > end); };
+        try { out = await (node.type === 'post' ? patient(node, signal, () => { bench.fresh(); return bench.post(node.values).catch((error) => { throw Object.assign(error, { again: !LASTING.test(error.message) && !/transcribe/i.test(error.message) }); }); }, inBench) : node.type === 'revise' ? patient(node, signal, () => { bench.fresh(); return bench.revise(node.values); }, inBench) : node.type === 'thumb' && node.values.how !== 'frame' ? coverOf(node, bench, signal).then((made) => chooseCover(node, bench, made, signal)) : bench[node.type](node.values)); } catch (error) {
           // Without a title or thumbnail there is still a video. After a limit the cloud tries the whole graph again.
           if (!signal.aborted && node.type === 'revise' && node.values.wish.trim() === CHECK && !LIMIT.test(error.message)) { // only a check: the video is good without it
             bench.fresh();
@@ -2828,6 +2834,17 @@ async function makeOne(topic) {
   const r = results[film.id]; const { title = '', text = '', tags = '', comment = '' } = wordsFor(film) || {}; const about = graph.nodes.map((n) => results[n.id]).find((x) => x?.words && !x.words.platform)?.words.text || ''; const held_ = graph.nodes.some((n) => results[n.id]?.held);
   return { ...run, film: { video: r.video, name: r.name || 'video.mp4', picture: coverFor(film), score: r.flop?.to || r.looked?.score || 0, held: held_, kit: { title, text, about, tags, comment } } };
 }
+// Only what failed is done again: the words that were not written, the pictures that did not come. Nothing is posted here; that stays with the node of each app.
+const failedNodes = () => graph.nodes.filter((n) => states.get(n.id)?.kind === 'bad'); let mending = false;
+const canMend = () => failedNodes().filter((n) => TRIED.has(n.type) && n.type !== 'export' && canTry(n));
+async function mendFailed() {
+  if (!free() || mending) return; const list = failedNodes(); if (!list.length) { status('Walang pumalya.'); return; } if (!await passwordReady()) return; if ($('outcomeDialog').open) $('outcomeDialog').close();
+  const small = canMend().sort((a, b) => order.indexOf(a) - order.indexOf(b)); if (!graph.nodes.some((n) => results[n.id]?.video) || !small.length) { if (list.every((n) => TYPES[n.type].posts || ['check', 'flop'].includes(n.type))) { status('Buksan ang node na pumalya. Ikaw ang magpapasya roon kung ipo-post.'); openNode(list[0].id, true); return; } start(); return; } // the film itself has to be made again
+  mending = true; const kept = new Map(states); let done = 0; try { for (const [i, n] of small.entries()) { desk?.say(`Inaayos ${i + 1} ng ${small.length}`, TYPES[n.type].name); await tryNode(n); const now = states.get(n.id); kept.set(n.id, now || { kind: '', say: '' }); if (now?.kind === 'done') done += 1; if (!now?.kind) break; } } finally { mending = false; }
+  for (const [id, state] of kept) if (nodeOf(graph, id)) states.set(id, state); closeNode(true); for (const n of graph.nodes) if (n.type === 'check' && results[n.id]?.held && filmOf(n)?.video) await managerCheck(n); // it may have been held because the title was missing
+  render(); const still = failedNodes().filter((n) => !TYPES[n.type].posts).map((n) => TYPES[n.type].name); if (still.length) status(`Tapos na ang video, pero hindi natuloy ang ${still.join(', ')}. Nasa node ang dahilan.`, true); else { status(`Naayos na: ${done} node. Hindi ginalaw ang video.`); showOutcome(); }
+}
+setRepair({ list: () => failedNodes().map((n) => [TYPES[n.type].name, states.get(n.id).say || 'Hindi natapos']), run: mendFailed });
 async function start(sure = false) { // sure: the owner has just chosen where it goes by itself
   const ready = graph.nodes.filter((n) => isReady(graph, n) && !(inQueue && (TYPES[n.type].posts || TYPES[n.type].office || ['posting', 'schedule'].includes(n.type)))); // one of many is only made, never posted by itself
   const why = whyNot(ready); if (inQueue) inQueue.why = why || 'Hindi nasimulan. Tingnan ang kulang sa mga node.';
@@ -2910,7 +2927,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   saveGraph();
   if (inQueue) { Object.assign(inQueue, { stopped: control.signal.aborted, why: problem || [...states].filter(([, s]) => s.kind === 'bad').map(([id, s]) => `${TYPES[nodeOf(graph, id).type].name}: ${s.say}`)[0] || '' }); return undefined; }
   if (graph.only) { // a trial of one node
-    const one = nodeOf(graph, graph.only[0]); const bad = states.get(one.id)?.kind === 'bad'; $('inspector').classList.toggle('high', !isWide() && !bad && !problem); openNode(one.id); // on a phone there has to be room to watch it
+    if (mending) return undefined; const one = nodeOf(graph, graph.only[0]); const bad = states.get(one.id)?.kind === 'bad'; $('inspector').classList.toggle('high', !isWide() && !bad && !problem); openNode(one.id); // on a phone there has to be room to watch it
     return status(problem || (bad ? `Hindi natuloy ang ${TYPES[one.type].name}. Nasa node ang dahilan.` : `Tapos na ang ${TYPES[one.type].name}. Hindi ginalaw ang ibang node.`), Boolean(problem || bad));
   }
   const film = graph.nodes.find((n) => results[n.id]?.video);
@@ -2968,10 +2985,10 @@ if (saved) for (const [id, list] of await store.read('nodeMedia').catch(() => nu
 let site = null; let siteAsked = false;
 function askSite() { if (siteAsked || sessionStorage.getItem('editor-cloud') || !sessionStorage.getItem(PASSWORD) || !graph.nodes.some((n) => TYPES[n.type].posts)) return; siteAsked = true; askBox({ action: 'accounts' }).then((got) => { site = { on: Object.keys(got || {}).filter((k) => got[k]?.can?.includes?.('post') || (got[k] && !got[k].can)) }; }, (error) => { site = /lalagyan|storage/i.test(error.message) ? { shut: true, on: [] } : null; }).then(() => { steps?.draw(); hud?.drawn(); }); }
 const missing = () => missingOf(graph, { chosen: (id) => files.get(id)?.length || 0, site });
-desk = createConsole({ only: () => Boolean(graph.only), score: () => { const f = graph.nodes.map((n) => results[n.id]?.flop?.to || results[n.id]?.looked?.score || 0); return Math.max(0, ...f); }, usual: (type) => times.of([type]), nodes: () => order, missing, time: timeSay, running: () => Boolean(stop), press: (id) => $(id).click(), view: (id) => document.querySelectorAll('#viewAs button')[id === 'map' ? 1 : 0].click(), open: (id) => openNode(id, true), redraw: () => { steps.place(); steps.draw(); hud?.drawn(); },
+desk = createConsole({ mend: mendFailed, only: () => Boolean(graph.only), score: () => { const f = graph.nodes.map((n) => results[n.id]?.flop?.to || results[n.id]?.looked?.score || 0); return Math.max(0, ...f); }, usual: (type) => times.of([type]), nodes: () => order, missing, time: timeSay, running: () => Boolean(stop), press: (id) => $(id).click(), view: (id) => document.querySelectorAll('#viewAs button')[id === 'map' ? 1 : 0].click(), open: (id) => openNode(id, true), redraw: () => { steps.place(); steps.draw(); hud?.drawn(); },
   turn: (node, on) => { if (!canRest(node.type)) return false; if (Boolean(node.off) === on) switchNode(node); return Boolean(node.off) !== on; }, change: (node, name, value) => { remember(); node.values[name] = value; if (node.type === 'styleedit') ownStyle(node, name); states.delete(node.id); saveGraph(); render(); }, trial: (node) => (canTry(node) ? (tryNode(node), true) : false), add: (words) => { if (!free()) return; openAdd(); if (words) { $('kindFind').value = words; $('kindFind').dispatchEvent(new Event('input')); } },
   wish: (words) => { $('wish').click(); $('wishText').value = words; $('wishText').dispatchEvent(new Event('input')); }, result: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null) });
-steps = createSteps({ desk, graph: () => graph, order: () => order, states, brief: summaryOf, work: workOf, glimpse, stateName, missing, time: timeSay, finished: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null), open: (id) => openNode(id, true), viewed: () => hud?.looked(), docked: () => { if (!stop && graph.nodes.length && graph.nodes.every((n) => cardOf(n.id))) fit(graph.wide ? 0.85 : 0.72); }, add: () => { if (free()) openAdd(); }, rest: (node) => switchNode(node), tie: () => { if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; } changed(); tidy(); }, pick: (node) => pickFiles(node, true), running: () => Boolean(stop), picked: () => picked });
+steps = createSteps({ failed: () => (stop ? 0 : failedNodes().length), mend: mendFailed, desk, graph: () => graph, order: () => order, states, brief: summaryOf, work: workOf, glimpse, stateName, missing, time: timeSay, finished: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null), open: (id) => openNode(id, true), viewed: () => hud?.looked(), docked: () => { if (!stop && graph.nodes.length && graph.nodes.every((n) => cardOf(n.id))) fit(graph.wide ? 0.85 : 0.72); }, add: () => { if (free()) openAdd(); }, rest: (node) => switchNode(node), tie: () => { if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; } changed(); tidy(); }, pick: (node) => pickFiles(node, true), running: () => Boolean(stop), picked: () => picked });
 // What the Node Scanner looks at besides the nodes. Every line is really asked; nothing is guessed.
 const askedServer = async () => { const word = sessionStorage.getItem(PASSWORD); const sent = Date.now(); const r = await fetch('/api/script', { method: 'POST', headers: { 'content-type': 'application/json', ...(word && { 'x-editor-password': encodeURIComponent(word) }) }, body: '{}' }); return { status: r.status, ms: Date.now() - sent, word }; }; // an empty question: it uses nothing of the free AI
 const scanner = createScanner({ can: () => !stop && !missing().some((m) => m.stops), run: () => $('run').click(), open: (id) => { goTo(id); openNode(id, true); },

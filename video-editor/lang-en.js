@@ -8924,4 +8924,13 @@ Device ng may-ari ✓|Owner's device ✓
 Walang password dito. Pindutin para alisin|No password here. Press to remove
 Kalimutan ang device na ito? Itatanong na ulit ang password dito.|Forget this device? The password will be asked here again.
 Itatanong na ulit ang password sa device na ito.|The password will be asked on this device again.
-Ako ang may-ari. Huwag nang itanong ang password sa device na ito|I am the owner. Do not ask for the password on this device again`);
+Ako ang may-ari. Huwag nang itanong ang password sa device na ito|I am the owner. Do not ask for the password on this device again
+Abala ang server. Sinusubukan ulit, {0} sa 2|The server is busy. Trying again, {0} of 2
+Ayusin ang pumalya|Fix what failed
+Ayusin ang pumalya ({0})|Fix what failed ({0})
+Walang pumalya.|Nothing failed.
+Buksan ang node na pumalya. Ikaw ang magpapasya roon kung ipo-post.|Open the node that failed. You decide there whether to post.
+Inaayos {0} ng {1}|Fixing {0} of {1}
+Naayos na: {0} node. Hindi ginalaw ang video.|Fixed: {0} nodes. The video was not touched.
+ulitin lang ang pumalya|do again only what failed
+{0} ang hindi natuloy|{0} did not work`);
