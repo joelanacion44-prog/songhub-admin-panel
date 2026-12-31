@@ -72,7 +72,7 @@ import { clockOf, dataPart, filesOf, metaOf, rowsOf } from './node-data.js';
 import { createTimes, inMinutes, uploadKit } from './node-finish.js';
 import { createConsole } from './node-hack.js';
 import { makeCover } from './coverart.js';
-import { aheadToon, drawToon, makeToon, planScene, readyScene, setClear, setEngine, setLens } from './toon.js';
+import { aheadToon, drawnAt, drawToon, makeToon, planScene, readyScene, setClear, setEngine, setLens } from './toon.js';
 import { choiceOf, LIT, lookFor } from './style-engine.js';
 import { withoutSlop } from './original.js';
 import { levelsOf } from './acting.js';
@@ -1739,10 +1739,19 @@ async function withSet(node, scenes) {
 // The thrill of the scenes, by where they stand in the story.
 const powerOf = (node) => ({ thrill: 1, soft: 0.4 }[node.values.thrill] || 0);
 async function drawScenes(node, signal) {
-  setClear(node.values.clear === '1');
-  try { return await makeScenes(node, signal); } finally { setLens(null); setClear(false); }
+  setClear(drawSize(node));
+  try { return await makeScenes(node, signal); } finally { setLens(null); setClear(720); }
 }
-const DRAWN_AS = 'mga tauhan 21 '; // another one when the drawings have changed, so that films of the old look are made anew
+// How clear the video of this node will be: what was chosen in its Export. A size at which this device was cut off twice today is not tried again until tomorrow.
+function wantSize(node) {
+  const line = [node, ...ancestors(graph, node.id), ...graph.nodes.filter((n) => n.type === 'export' && ancestors(graph, n.id).includes(node))]; const size = Math.max(720, ...line.filter((n) => n.type === 'export').map((n) => Number(n.values.size) || 1080)); if (!line.some((n) => n.type === 'export')) return 1080;
+  let cut = null; try { cut = JSON.parse(localStorage.getItem('export-cut')); } catch { /* never cut */ } const most = cut && cut.n >= 2 && Date.now() - cut.at < 864e5 ? { 2160: 1440, 1440: 1080 }[cut.size] || 720 : 2160; return Math.min(size, most);
+}
+const drawSize = (node) => { const { clear } = node.values; if (clear === 'fast') return 720; if (clear === '1') return 1080; return sessionStorage.getItem('editor-cloud') ? 720 : wantSize(node); };
+// The films on the way to the last one are at most Full HD: only the one that is uploaded takes the time of 4K.
+const isLastFilm = (node) => !graph.nodes.some((n) => ['finish', 'flop'].includes(n.type) && isReady(graph, n) && ancestors(graph, n.id).includes(node));
+function sharpen(bench, node, full = isLastFilm(node)) { const want = wantSize(node); if (piece) return; const size = full ? want : Math.min(want, 1080); bench.ed.set({ exportSize: String(size), quality: size > 720 && !sessionStorage.getItem('editor-cloud') ? '12' : '8' }); }
+const DRAWN_AS = 'mga tauhan 22 '; // another one when the drawings have changed, so that films of the old look are made anew
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;
@@ -1751,7 +1760,7 @@ async function makeScenes(node, signal) {
   // The words too: a new script from the same settings needs new pictures.
   const { list, mix } = mediaOf(node);
   const { show } = node.values;
-  const sign = DRAWN_AS + signOf(graph, node) + JSON.stringify(scenes) + (list.length ? `${mix} ${keyOf(list)}` : ''); // a sound is told apart by its take
+  const sign = `${DRAWN_AS}${drawSize(node)} ` + signOf(graph, node) + JSON.stringify(scenes) + (list.length ? `${mix} ${keyOf(list)}` : ''); // a sound is told apart by its take
   if (results[node.id]?.clips && results[node.id].sign === sign) return mark(node.id, 'done', 'Ginamit ulit ang naunang animation');
   const power = powerOf(node); const real3d = !show && LIT.includes(node.values.style); const lit = !show && LIT.includes(node.values.style) && choiceOf(node.values, darkStory(scenes, script)); setEngine(lit || null); const angleAt = (i) => angleOf(node.values.angle, (piece?.from || 0) + i, piece?.all || scenes.length);
   // Over every finished frame: the angle (in a 3D world the camera itself stands there), the light, and the thrill.
@@ -1822,7 +1831,7 @@ async function makeScenes(node, signal) {
   }
   if (!show && !piece?.n) noteCast(clips, { style: node.values.style, who: node.values.who });
   const n = made ? made.out.filter(Boolean).length : 0;
-  return keep(node.id, { sign, clips, ...(made && { stills: made.stills, faces: made.faces, ...(made.moves && { moves: made.moves }) }), note: `${clips.length} clip${list.length ? `, kasama ang ${list.length} upload mo` : ''}${made ? `. ${n} ang AI larawan${made.moved ? `, ${made.moved} ang pinagalaw` : ''}${made.why ? `. ${show && n === clips.length ? '' : 'Inulit o iginuhit ang iba: '}${made.why}` : ''}` : ''}${short}` });
+  return keep(node.id, { sign, clips, ...(made && { stills: made.stills, faces: made.faces, ...(made.moves && { moves: made.moves }) }), note: `${clips.length} clip, iginuhit sa ${drawnAt()}p${list.length ? `, kasama ang ${list.length} upload mo` : ''}${made ? `. ${n} ang AI larawan${made.moved ? `, ${made.moved} ang pinagalaw` : ''}${made.why ? `. ${show && n === clips.length ? '' : 'Inulit o iginuhit ang iba: '}${made.why}` : ''}` : ''}${short}` });
 }
 
 // What the owner wrote for the post, or nothing.
@@ -1917,6 +1926,7 @@ async function lookOver(bench, silent, say) {
       `Kapit sa manonood: ${score} sa 95. ${worst.value < 80 ? `Pinakamahina: ${worst.name.toLowerCase()}. ${worst.say}` : 'Walang mahinang bahagi'}`, ...left.filter((f) => !f.bad || tried.has(f.id)).map((f) => f.text)] };
   } catch (error) { console.warn(error); return { fixed: [], bad: [], tips: ['Hindi natingnan ang loob ng edit'] }; }
 }
+const sidesOf = (blob) => new Promise((ok) => { const v = Object.assign(document.createElement('video'), { muted: true, preload: 'metadata', src: URL.createObjectURL(blob) }); const end = () => { ok([v.videoWidth, v.videoHeight]); URL.revokeObjectURL(v.src); }; v.addEventListener('loadedmetadata', end, { once: true }); v.addEventListener('error', end, { once: true }); });
 const lengthOf = (blob) => new Promise((resolve) => {
   const video = Object.assign(document.createElement('video'), { muted: true, preload: 'auto', src: URL.createObjectURL(blob) });
   const end = (seconds) => { clearTimeout(timer); URL.revokeObjectURL(video.src); video.removeAttribute('src'); resolve(seconds); };
@@ -1940,7 +1950,7 @@ async function finishFilm(node, signal) {
       const { ed } = bench; const { finishLive } = await import('./live-finish.js');
       did = await finishLive(ed, bench, { ask: (v, s) => patient(node, signal, () => askApi('pick', v, s)), bare: (media, time, clip, short) => bareOf(ed, media, time, clip, short), full: node.values.how === 'full', styled: line.some((n) => ['styleedit', 'smart', 'podcast', 'vlog', 'effects', 'live', 'custom'].includes(n.type)), drawn: Boolean(toon), cta: node.values.cta, ending: endOf(node, Boolean(toon)), hook: (script && results[script.id]?.hook) || '', tell: (say) => showWork(node.id, say, null, 0.4), signal });
       if (graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node)) looked = await lookOver(bench, project.silent, (say) => showWork(node.id, say));
-      showWork(node.id, 'Ini-export ulit…'); made = await bench.export(); await bench.saved();
+      sharpen(bench, node); showWork(node.id, 'Ini-export ulit…'); made = await bench.export(); await bench.saved();
       if (flopAfter(node)) projects.set(node.id, { saved: await store.snapshot(), silent: project.silent });
     });
     projects.delete(source.id);
@@ -1971,12 +1981,13 @@ async function flopFix(node, signal) {
           const now = await fixFlop(ed, bench, { film: watched, rules, fix: node.values.how === 'fix', cut: round === 1 ? Number(node.values.cut) : 0, hook: (script && results[script.id]?.hook) || titled, ask: (path, v, s) => patient(node, signal, () => askApi(path, v, s)), bare: (media, time, clip, short) => bareOf(ed, media, time, clip, short), tell: (say) => showWork(node.id, `${round > 1 ? `Ikot ${round}: ` : ''}${say}`, null, 0.6), signal });
           if (now.to < now.from) { if (!got) got = { ...now, did: [], to: now.from, left: now.found, bins: now.before }; break; } // worse than it was: the film stays as it is
           if (round === 1) got = now; const changed = now.did.length; if (round > 1 && !changed) break; const seenBy = checks ? await lookOver(bench, project.silent, (say) => showWork(node.id, say)) : looked; if (!changed && !(checks && seenBy?.fixed.length)) { looked = seenBy; break; }
-          showWork(node.id, 'Ini-export ang inayos…'); const film_ = await bench.export(); showWork(node.id, 'Pinapanood ulit para makasiguro', null, 0.01); const again = await watchFilm(film_.video, { tell: (say, part) => showWork(node.id, `Pinapanood ulit: ${Math.round(part * 100)}%`, null, part), signal });
+          sharpen(bench, node, false); showWork(node.id, 'Ini-export ang inayos…'); const film_ = await bench.export(); showWork(node.id, 'Pinapanood ulit para makasiguro', null, 0.01); const again = await watchFilm(film_.video, { tell: (say, part) => showWork(node.id, `Pinapanood ulit: ${Math.round(part * 100)}%`, null, part), signal });
           if (usable(again).found.length > usable(made ? watched : seen).found.length) { if (!made) got = { ...got, did: [], to: got.from, left: got.found, bins: got.before }; break; } // the new one is worse to look at: the older film goes on
           made = film_; watched = again; looked = seenBy; all.push(...now.did.filter((d) => !all.includes(d))); await bench.saved();
           const left = again ? findingsOf({ marks: [], weak: [] }, again, null) : [unseen]; got = { ...got, did: all, to: now.to, bins: now.bins, rounds: round, sure: Boolean(again), looked: again?.looked || 0, left: [...left, ...now.left.filter((f) => !['black', 'frozen', 'quiet', 'mute', 'soft', 'cutoff', 'unseen'].includes(f.id))] };
           if (!left.some((f) => ['black', 'frozen'].includes(f.id))) break;
         }
+        const sides = await sidesOf((made || film).video); if (seen && wantSize(node) > Math.min(...sides) + 40 && wantSize(node) > 1080) { sharpen(bench, node, true); showWork(node.id, `Ini-export sa ${wantSize(node) === 2160 ? '4K' : `${wantSize(node)}p`}…`); const big = await bench.export(); if (big?.video) { if (!made) { got.sure = true; got.looked = seen.looked; } made = big; await bench.saved(); } }
         if (!made) { got.left = seen ? got.left : [unseen, ...got.left]; got.sure = Boolean(seen); got.looked = seen?.looked || 0; }
       });
       const { before, ...flop } = got; const grave = graveIn(made ? got.left : got.found.length ? got.found : got.left); const say = got.did.length ? `Kapit sa manonood: ${got.from}, naging ${got.to}. ${got.did.join(', ')}${got.sure ? '. Pinanood ulit' : ''}` : got.found.length ? `${got.found.length} ang nakita. ${node.values.how === 'fix' ? 'Walang naiayos nang kusa' : 'Hindi ginalaw, gaya ng pinili mo'}` : `Walang matamlay na bahagi. Kapit sa manonood: ${got.from} sa 95`; flop.grave = grave.map((f) => f.text);
@@ -2493,7 +2504,7 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         if (TECH.includes(node.type)) return techWork(node, bench, signal);
         if (node.type === 'dub') { await dubVideo(node, bench, signal); if (bench.ed.voice && bench.ed.captions.length) silent = false; return undefined; } // now somebody speaks
         if (node.type === 'custom') return ownSteps(node, bench, signal);
-        if (node.type === 'export' && !piece) { endWell(bench.ed, endOf(node, Boolean(made))); await bench.saved(); }
+        if (node.type === 'export') sharpen(bench, node); if (node.type === 'export' && !piece) { endWell(bench.ed, endOf(node, Boolean(made))); await bench.saved(); }
         const looked = node.type === 'export' && graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node) && await lookOver(bench, silent, (say) => showWork(node.id, say));
         let out;
         const inBench = (ms) => { bench.fresh(); const end = Date.now() + ms; return bench.until(() => Date.now() > end); };

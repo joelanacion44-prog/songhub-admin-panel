@@ -118,7 +118,7 @@ export function somebody(look, feel, seed = 0, deed = '') {
       if (wear ? wear.includes('cap') : !female && seed % 2 === 0 && who !== 'student' && who !== 'doctor') k.box(0, 0.72, -0.02, 1.12, 0.34, 1.06, '#d1342f', '', { round: 0.1 }).box(0, 0.7, 0.68, 0.96, 0.08, 0.52, '#d1342f', '', { round: 0.03 }); // a cap
     }
   });
-  if (wear?.includes('glasses')) { const k = new Kit(); for (const x of [-0.21, 0.21]) k.add(new T.TorusGeometry(0.17, 0.018, 6, 16), { at: [x, 0.5, 0.5], color: '#2a2438' }); k.box(0, 0.49, 0.5, 0.1, 0.04, 0.04, '#2a2438', '', { ink: false }); head.add(k.done()); }
+  if (wear?.includes('glasses')) { const k = new Kit(); for (const x of [-0.21, 0.21]) k.add(new T.TorusGeometry(0.17, 0.018, 8, 36), { at: [x, 0.5, 0.5], color: '#2a2438' }); k.box(0, 0.49, 0.5, 0.1, 0.04, 0.04, '#2a2438', '', { ink: false }); head.add(k.done()); }
   head.children[0].receiveShadow = false; // a hat would leave the face in the dark
   const face = board(0.86, 0.86, CELL * 4, CELL * 2, faceSheet(feel, old), { clear: true });
   face.material.map.repeat.set(0.25, 0.5); face.position.set(0, 0.42, 0.452); face.receiveShadow = false; head.add(face);

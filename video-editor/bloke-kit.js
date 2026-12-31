@@ -69,7 +69,7 @@ function coarse(name) {
     const canvas = Object.assign(document.createElement('canvas'), { width: side, height: side });
     COARSE[name](canvas.getContext('2d'));
     const map = new T.CanvasTexture(canvas);
-    Object.assign(map, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, colorSpace: T.SRGBColorSpace, magFilter: T.NearestFilter, minFilter: T.NearestMipmapLinearFilter, anisotropy: 4 });
+    Object.assign(map, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, colorSpace: T.SRGBColorSpace, magFilter: T.NearestFilter, minFilter: T.NearestMipmapLinearFilter, anisotropy: 8 });
     made.set(key, map);
   }
   return made.get(key);
@@ -83,7 +83,7 @@ function surface(name) {
     if (PAINT[name]) PAINT[name](c); else { c.fillStyle = '#fff'; c.fillRect(0, 0, TILE, TILE); }
     if (look === 'craft') fibres(c);
     const map = new T.CanvasTexture(canvas);
-    Object.assign(map, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, colorSpace: T.SRGBColorSpace, anisotropy: 4 });
+    Object.assign(map, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, colorSpace: T.SRGBColorSpace, anisotropy: 8 });
     made.set(key, map);
   }
   return made.get(key);
@@ -204,9 +204,9 @@ export class Kit {
       if (kind.green && top < 0.12 && bottom > 0.5) { for (const [p, r] of [[0.1, 0.92], [0.42, 0.62], [0.74, 0.34]]) this.leaves.push({ x, y: y + h * p + bottom * 0.1, z, r: bottom * r, scale: [1, 0.5, 1], color: tamed(color) }); return this; } // a pine
       if (sides === 5 && h > 0.8 && top < 0.1) { for (let i = 0; i < 4; i++) this.stalks.push({ x: x + (chance(x + i) - 0.5) * 0.7, y, z: z + (chance(z + i * 3) - 0.5) * 0.7, high: h * (0.8 + chance(i + x * z) * 0.4), wide: 0.9, color: tamed(color) }); return this; }
       if (sides < 10 && sides > 5 && h > 5) return this.add(roughen(new T.CylinderGeometry(top, bottom, h, 30, 26), Math.max(top, bottom) * 0.2, 0.05, Math.round(chance(x + z) * 40), 1), { at: [x, y + h / 2, z], color, skin: 'plaster', ink: false }); // cliffs
-      if (sides > 9) sides = 28;
+      if (sides > 9) sides = Math.max(top, bottom) > 0.14 ? 44 : 28;
     }
-    if (isFilm() && sides > 9) sides = 26;
+    if (isFilm() && sides > 9) sides = Math.max(top, bottom) > 0.14 ? 44 : 26; // round also in Full HD and 4K
     if (this.pixel && !turn?.[0] && !turn?.[2]) {
       if (Math.abs(top - bottom) < Math.max(top, bottom) * 0.45) return this.box(x, y, z, (top + bottom) * 0.88, h, (top + bottom) * 0.88, color, skin, { turn, ink });
       const n = Math.max(2, Math.min(9, Math.round(h / 0.4))); // steps instead of a slope
@@ -221,9 +221,9 @@ export class Kit {
     if (this.nature) {
       const kind = whatIs(color); if (kind.green && r >= 0.26 && r < 2.6) { this.leaves.push({ x, y, z, r, scale, color: tamed(color) }); return this; }
       if (r >= 2 || (r >= 0.5 && (kind.dull || kind.brown) && ink !== false)) return this.add(roughen(new T.SphereGeometry(r, r > 2 ? 48 : 30, r > 2 ? 32 : 20), r * (kind.dull && r < 2.6 ? 0.3 : 0.1), r > 4 ? 0.03 : 0.16, Math.round(chance(x * 3 + z) * 40)), { at: [x, y, z], color, scale, skin: kind.green || kind.brown ? 'grass' : 'plaster', ink: false });
-      return this.add(new T.SphereGeometry(r, 20, 14), { at: [x, y, z], color, scale, ink });
+      return this.add(new T.SphereGeometry(r, ...(r > 0.12 ? [32, 22] : [20, 14])), { at: [x, y, z], color, scale, ink });
     }
-    if (isFilm()) return this.add(new T.SphereGeometry(r, 18, 12), { at: [x, y, z], color, scale, ink });
+    if (isFilm()) return this.add(new T.SphereGeometry(r, ...(r > 0.12 ? [32, 22] : [18, 12])), { at: [x, y, z], color, scale, ink });
     if (this.pixel) {
       if (r < 0.3) return this.box(x, y - r * 0.8, z, r * 1.6, r * 1.6, r * 1.6, color, '', { ink });
       const side = r > 4 ? 1 : r > 0.75 ? 0.32 : r / 2.2;
@@ -270,7 +270,7 @@ export function board(w, h, width, height, paint, { lit = false, clear = false, 
   const c = canvas.getContext('2d');
   c.scale(canvas.width / width, canvas.height / height);
   paint(c, width, height);
-  const map = new T.CanvasTexture(canvas); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
+  const map = new T.CanvasTexture(canvas); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
   if (few < 1) map.magFilter = T.NearestFilter;
   const kind = lit ? T.MeshBasicMaterial : isFilm() ? T.MeshLambertMaterial : T.MeshToonMaterial;
   const mat = new kind({ map, transparent: clear, alphaTest: clear ? 0.03 : 0, ...(lit || isFilm() ? {} : { gradientMap: ramp() }) });

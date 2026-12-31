@@ -142,6 +142,7 @@ Website para i-edit ang maiikling video:
 - **Palitan ang title sa Resulta** (`titleBox` sa `node-finish.js`, `withTitle` sa `graph.js`) at **linya ng datos** sa bawat tapos na node (`metaOf`)
 - **Ayusin lahat ng ito** (`mendsFor` sa `nodes.js`) at **paalala ng bagong bersyon** (`newer` sa `owner.js`, `siteHere` sa `api/box.js`)
 - **Sound effects ng Nodes** (`node-sound.js`): gawa sa device, sa hacker style lang, hindi pumapasok sa video
+- **Linaw ng video** (`size` ng node na Export, `wantSize`/`sharpen` sa `nodes.js`, `setClear` sa `toon.js`): 1080p ang karaniwan, hanggang 4K; isang hakbang pababa lang kapag hindi kaya ng device
 - **Pasado na ba** (`node-verdict.js`, `title-sense.js`): pinapanood ang tapos na video sa device at sinasabi kung pasado; buo na rin ang malaking salita sa unang larawan (`kinetic` sa `graphics.js`)
 - **Ayusin ang pumalya** (`mendFailed` sa `nodes.js`): inuulit lang ang node na hindi natuloy; hindi nagpo-post. Dalawang beses munang sumusubok nang kusa kapag abala ang server (`patient`)
 - **Node Scanner** (`node-radar.js`): radar ng mga node, at totoong pagsusuri ng AI server, account, espasyo at tagal

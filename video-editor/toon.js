@@ -93,22 +93,22 @@ export const setLens = (next) => { lens = next; };
 // How the worlds of the scenes that are planned from now on are lit: { look, light, dark } of style-engine.js, or null.
 let engine = null;
 export const setEngine = (next) => { engine = next; };
-// Full HD for the films that begin from now on. A device that needs too long for a picture goes back to the smaller size by itself.
-let clear = false;
-export const setClear = (on) => { clear = on; };
-const LONGEST_FRAME = 150; // milliseconds
+// How clear the films are that begin from now on: the short side in points, 720 to 2160. A device that cannot draw so much, or needs too long for a picture, goes one step down by itself and stays there.
+const STEPS_ = [[2160, 3, 450], [1440, 2, 380], [1080, 1.5, 320]]; let steps = []; let drawn = 720; const phone = () => /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.deviceMemory || 8) < 6;
+export const setClear = (to) => { const want = Number(to) || 720; steps = STEPS_.filter(([side]) => side <= want && !(side > 1440 && phone())); }; // a telephone draws up to 1440 and the Export makes the rest: 4K needs more memory than its chip has for a 3D picture
+export const drawnAt = () => drawn;
 class Slow extends Error {}
 // Any drawing as a video. draw(ctx, width, height, time) paints one frame.
 export async function filmOf(...args) {
-  if (clear) try { return await filmAt(1.5, ...args); } catch (error) { if (!(error instanceof Slow)) throw error; clear = false; }
-  return filmAt(1, ...args);
+  while (steps.length) { const [side, scale, most] = steps[0]; try { const film = await filmAt(scale, most, ...args); drawn = side; return film; } catch (error) { if (!(error instanceof Slow)) console.warn(`Not at ${side}`, error); steps = steps.slice(1); } }
+  drawn = 720; return filmAt(1, 0, ...args);
 }
-async function filmAt(scale, draw, shape, seconds, onFrame, stopped, sound = null) {
+async function filmAt(scale, most, draw, shape, seconds, onFrame, stopped, sound = null) {
   if (!('VideoEncoder' in window)) throw new Error('Hindi kaya ng browser na ito ang animation. Gamitin ang bagong Brave, Chrome o Edge.');
   const over = lens;
   const mb = await import('./vendor/mediabunny.js');
   const [width, height] = SIZES[shape].map((n) => Math.round((n * scale) / 2) * 2);
-  const bitrate = scale > 1 ? 12e6 : 4e6;
+  const bitrate = Math.round(scale > 1 ? 14e6 * (scale / 1.5) ** 1.5 : 6e6);
   if (!await mb.canEncodeVideo('avc', { width, height, bitrate })) throw scale > 1 ? new Slow() : new Error('Hindi kaya ng device na ito ang gumawa ng MP4.');
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
   const ctx = canvas.getContext('2d');
@@ -132,7 +132,7 @@ async function filmAt(scale, draw, shape, seconds, onFrame, stopped, sound = nul
     let next = null; // the picture after this one, already asked for
     for (let i = 0; i < frames; i++) {
       if (i === 3) began = performance.now(); // the first ones load things
-      if (scale > 1 && i === 15 && (performance.now() - began) / 12 > LONGEST_FRAME) throw new Slow();
+      if (scale > 1 && i === 15 && (performance.now() - began) / 12 > most) throw new Slow();
       if (stopped()) { await output.cancel(); return null; }
       if (draw.ahead) await (next || draw.ahead(width, height, i / FPS));
       await draw(ctx, width, height, i / FPS);

@@ -3336,12 +3336,13 @@ let marked = false;
 addEventListener('pagehide', () => { if (marked) mark(false); }); // closed by a person
 navigator.locks?.request('editor-export', { ifAvailable: true }, (lock) => {
   if (!lock || !localStorage.getItem(MARK)) return;
-  mark(false);
-  if (Number($('exportSize').value) <= 720) return;
-  $('exportSize').value = '720';
+  mark(false); const size = Number($('exportSize').value); if (size <= 720) return;
+  let cut = {}; try { cut = JSON.parse(localStorage.getItem('export-cut')) || {}; } catch { /* the first time */ } cut = { size, n: cut.size === size && Date.now() - cut.at < 864e5 ? cut.n + 1 : 1, at: Date.now() }; try { localStorage.setItem('export-cut', JSON.stringify(cut)); } catch { /* blocked */ }
+  if (size <= 1080 && cut.n < 2) return; // once may be a telephone that was put away; twice it is too much for it
+  const less = { 2160: 1440, 1440: 1080 }[size] || 720; $('exportSize').value = String(less);
   saveSettings();
   document.documentElement.dataset.lighter = '1';
-  status('Naputol ang huling export, kaya ginawa kong 720p ang linaw para mas magaan. Mababago ito sa Export.');
+  status(`Naputol ang huling export, kaya ginawa kong ${less}p ang linaw para mas magaan. Mababago ito sa Export.`);
 }).catch(() => {});
 const whileMarked = (work) => {
   const run = async () => { mark(marked = true); try { return await work(); } finally { mark(marked = false); } };
@@ -3394,13 +3395,14 @@ async function exportFast() {
     lock = await navigator.wakeLock?.request('screen').catch(() => null);
     let blob;
     let note = '';
-    try { blob = await whileMarked(() => make(size, false)); } catch (error) {
-      if (stop || (error instanceof Unsupported && error.message !== 'H.264')) throw error;
-      console.warn('Export again, lighter:', error);
-      const less = size > 720 ? 720 : 540;
-      status(`Hindi kinaya ang ${size}p. Inuulit sa ${less}p…`);
-      blob = await whileMarked(() => make(less, true));
-      note = ` Ginawang ${less}p dahil hindi kinaya ng device ang ${size}p.`;
+    // One step down at a time, so that a device that cannot make 4K still gives the clearest it can.
+    const tries = [[size, false], ...[1440, 1080].filter((n) => n < size).map((n) => [n, false]), ...(size >= 1080 ? [[1080, true]] : []), ...[720, 540].filter((n) => n < size).map((n) => [n, true])];
+    for (let i = 0; ; i++) {
+      const [now, gentle] = tries[i];
+      try { blob = await whileMarked(() => make(now, gentle)); if (now !== size) note = ` Ginawang ${now}p dahil hindi kinaya ng device ang ${size}p.`; break; } catch (error) {
+        if (stop || (error instanceof Unsupported && error.message !== 'H.264') || i === tries.length - 1) throw error;
+        console.warn(`Export again after ${now}:`, error); status(`Hindi kinaya ang ${now}p. Inuulit sa ${tries[i + 1][0]}p…`);
+      }
     }
     if (blob) offerDownload(blob, note); else status('Itinigil ang export.');
     return true;

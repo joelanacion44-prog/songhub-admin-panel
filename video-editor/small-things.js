@@ -3,7 +3,7 @@ import { T, board } from './bloke-kit.js';
 import { flicker } from './acting.js';
 
 const { PI, abs, cos, max, sin } = Math; const GOLD = '#e0b04a'; const DARK = '#2a2438'; const WOOD = '#8a5a36'; const PALE = '#c98d55'; const STEEL = '#c3cad8'; const WHITE = '#fffaf0'; const RED = '#d1342f'; const FLAT = [PI / 2, 0, 0]; const SIDE = [0, 0, PI / 2];
-const ring = (k, x, y, z, r, thick, color, turn = [0, 0, 0], part = PI * 2) => k.add(new T.TorusGeometry(r, thick, 8, 26, part), { at: [x, y, z], turn, color });
+const ring = (k, x, y, z, r, thick, color, turn = [0, 0, 0], part = PI * 2) => k.add(new T.TorusGeometry(r, thick, 12, 44, part), { at: [x, y, z], turn, color });
 const light = (color, power, x, y, z, far = 6) => { const l = new T.PointLight(color, power, far, 1.8); l.position.set(x, y, z); return l; };
 const pips = (n) => (c, W, H) => { c.fillStyle = '#fffaf0'; c.fillRect(0, 0, W, H); c.fillStyle = n === 1 ? '#d1342f' : '#2a2438'; for (const [x, y] of { 1: [[0.5, 0.5]], 2: [[0.28, 0.28], [0.72, 0.72]], 3: [[0.26, 0.26], [0.5, 0.5], [0.74, 0.74]], 5: [[0.27, 0.27], [0.73, 0.27], [0.5, 0.5], [0.27, 0.73], [0.73, 0.73]] }[n]) { c.beginPath(); c.arc(W * x, H * y, W * 0.1, 0, 7); c.fill(); } };
 const die = (g, x, y, z, s, turn) => { const one = new T.Group(); for (const [n, at, rot] of [[5, [0, 0, s / 2 + 0.002], [0, 0, 0]], [1, [0, s / 2 + 0.002, 0], [-PI / 2, 0, 0]], [3, [s / 2 + 0.002, 0, 0], [0, PI / 2, 0]], [2, [-s / 2 - 0.002, 0, 0], [0, -PI / 2, 0]], [5, [0, 0, -s / 2 - 0.002], [0, PI, 0]], [3, [0, -s / 2 - 0.002, 0], [PI / 2, 0, 0]]]) { const b = board(s, s, 96, 96, pips(n)); b.position.set(...at); b.rotation.set(...rot); b.castShadow = true; one.add(b); } one.position.set(x, y, z); one.rotation.set(...turn); g.add(one); };

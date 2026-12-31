@@ -450,7 +450,7 @@ Opisina ng mga bot|Bot office
 Kalidad|Quality
 720p, mabilis|720p, fast
 1080p, karaniwan|1080p, normal
-1440p, mas malinaw|1440p, sharper
+1440p, mas malinaw|1440p, clearer
 4K, mabagal at malaki|4K, slow and large
 Frame bawat segundo|Frames per second
 30 fps, karaniwan|30 fps, normal
@@ -1687,7 +1687,7 @@ Inaprubahan ang captions.|The captions were approved.
 I-download ({0}, {1} MB)|Download ({0}, {1} MB)
 Tapos na ang export. Pindutin ang I-download.{0}|The export is done. Press Download.{0}
 Naputol ang huling export, kaya ginawa kong 720p ang linaw para mas magaan. Mababago ito sa Export.|The last export was cut off, so I set the quality to 720p to make it lighter. You can change it in Export.
-Hindi kinaya ang {0}p. Inuulit sa {1}p…|{0}p was too heavy. Trying again in {1}p…
+Hindi kinaya ang {0}p. Inuulit sa {1}p…|{0}p was too much. Trying again at {1}p…
 Ginawang {0}p dahil hindi kinaya ng device ang {1}p.|Made in {0}p because the device could not do {1}p.
 Itinigil ang export.|The export was stopped.
 Inihahanda ang export…|Preparing the export…
@@ -8980,4 +8980,18 @@ Parang hindi natural ang Tagalog. Palitan muna bago i-post|The Tagalog does not 
 {0}. Pindutin para palitan ang lakas|{0}. Press to change the volume
 Patay na ang tunog|The sound is off
 Bukas na ang tunog|The sound is on
-buksan o patayin ang sound effects|sound effects on or off`);
+buksan o patayin ang sound effects|sound effects on or off
+Kasunod ng Export, malinaw|As the Export, clear
+Full HD lang|Full HD only
+Linaw ng video|Clearness of the video
+1080p Full HD, para sa lahat|1080p Full HD, for everything
+4K, pinakamalinaw at pinakamatagal|4K, clearest and slowest
+Pinakamataas (mga 90 MB bawat minuto)|Highest (about 90 MB a minute)
+Naputol ang huling export, kaya ginawa kong {0}p ang linaw para mas magaan. Mababago ito sa Export.|The last export was cut off, so I set it to {0}p to make it lighter. You can change it in Export.
+Ini-export sa {0}…|Exporting at {0}…
+{0} clip, iginuhit sa {1}p|{0} clips, drawn at {1}p
+{0} clip, iginuhit sa {1}p, kasama ang {2} upload mo|{0} clips, drawn at {1}p, with {2} uploads of yours
+Full HD, {0}. Puwedeng Short, Reel at TikTok|Full HD, {0}. Good for Short, Reel and TikTok
+4K, {0}. Puwedeng Short, Reel at TikTok|4K, {0}. Good for Short, Reel and TikTok
+1440p, {0}. Puwedeng Short, Reel at TikTok|1440p, {0}. Good for Short, Reel and TikTok
+Hindi pa malinaw, {0}. Puwedeng Short, Reel at TikTok|Not clear yet, {0}. Good for Short, Reel and TikTok`);
