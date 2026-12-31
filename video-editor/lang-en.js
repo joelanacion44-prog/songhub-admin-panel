@@ -9041,4 +9041,22 @@ Malayong sigaw|Distant scream
 Kadena|Chain
 Mabigat na hinga|Heavy breathing
 Kalmot|Scratching
-Mahigit 1,400 sound effect, at whoosh sa bawat cut.|More than 1,400 sound effects, and a whoosh at every cut.`);
+Mahigit 1,400 sound effect, at whoosh sa bawat cut.|More than 1,400 sound effects, and a whoosh at every cut.
+Itago ang password|Hide the password
+Nakatago ang naka-save na password. Burahin at i-type ulit para makita.|A saved password stays hidden. Clear it and type it again to see it.
+Nasaktan|Hurt
+Napaurong|Staggering back
+Tumatanggap|Receiving
+sino ang nakapasok at kusang magpo-post|who is in and what posts by itself
+Koneksyon|Connection
+Naka-encrypt (HTTPS)|Encrypted (HTTPS)
+Test lang sa computer na ito|Only a test on this computer
+Pagpasok|Entry
+Device ng may-ari. Hindi itatanong ang password dito|The owner's device. The password is not asked here
+Hindi pa nakakapasok. Itatanong ang password pagsimula|Not in yet. The password is asked at the start
+Hindi naka-save sa listahan, console o video. Ang nai-type mo lang ang naipapakita ng mata|Never kept in the list, the console or a video. The eye shows only what you typed
+Sarado ang storage, kaya walang makakapag-post|The storage is closed, so nothing can be posted
+Hindi pa nasusuri. I-type ang scan|Not checked yet. Type scan
+Kusang pag-post|Posting by itself
+Kusang ipo-post sa {0}|Posts by itself to {0}
+Walang ipo-post nang hindi mo pinipindot|Nothing is posted without your press`);

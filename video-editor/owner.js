@@ -183,6 +183,7 @@ if (sessionStorage.getItem(PASSWORD) !== OWNER) {
   if (entry) entry.querySelector('strong').textContent = 'Mag-sign in o gumawa ng account';
 }
 
+import('./show-pass.js').catch((error) => console.warn(error)); // an eye beside every password
 import('./avatar.js').catch((error) => console.warn(error)); // who is signed in, in the corner
 
 // Beside every question for the password: the other way in.
@@ -190,7 +191,7 @@ if (here) for (const form of document.querySelectorAll('#login, #passwordDialog 
   const link = Object.assign(document.createElement('a'), { href: 'profile.html', target: '_top', className: 'as-owner', textContent: 'Mag-sign in gamit ang User ID' });
   link.addEventListener('click', toProfile);
   if (location.pathname.endsWith('/profile.html')) { form.append(link); continue; }
-  const keep = keepBox(false); const field = form.querySelector('input[type=password]'); (form.querySelector('.actions') || form.querySelector('button'))?.before(keep.label); form.addEventListener('submit', (e) => { if (keep.box.checked && field?.value && e.submitter?.value !== 'cancel') keepDevice(field.value); });
+  const keep = keepBox(false); const field = form.querySelector('input[type=password]'); (form.querySelector('.actions') || form.querySelector('button:not(.pass-eye)'))?.before(keep.label); form.addEventListener('submit', (e) => { if (keep.box.checked && field?.value && e.submitter?.value !== 'cancel') keepDevice(field.value); });
   form.append(link);
 }
 
