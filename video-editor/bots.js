@@ -38,7 +38,7 @@ export const EDITOR_BOTS = {
   revise: ['Revise bot', 'Isulat mo lang ang gusto mong baguhin.'],
   broll: ['B-roll bot', 'Nagsasabi kung saan bagay maglagay ng dagdag na larawan o video.'],
   music: ['Music bot', '50 musika na gawa ng app.'],
-  sfx: ['SFX bot', '400 sound effect, at whoosh sa bawat cut.'],
+  sfx: ['SFX bot', 'Mahigit 1,400 sound effect, at whoosh sa bawat cut.'],
   translate: ['Translate bot', 'Ginagawang Tagalog o English ang captions.'],
   seo: ['SEO bot', 'Title, keywords at text para sa bawat platform.'],
   schedule: ['Schedule bot', 'Inilalagay sa kalendaryo ang mga post.'],

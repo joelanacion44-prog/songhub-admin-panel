@@ -22,14 +22,17 @@ const WORDS = [
   ['sabog* sumabog* pumutok* explode*', 'Pagsabog', 3], ['basag* nabasag* sinira* nasira* broken', 'Basag na salamin', 3], ['magic mahika* himala* biglang', 'Magic', 2], ['kotse* sasakyan* jeep* car', 'Busina', 2], ['tricycle* motor* motorsiklo*', 'Tricycle', 3],
   ['pulis* sunog* ambulansya* police', 'Sirena', 3], ['tawag* tumawag* cellphone phone call', 'Ring ng phone', 2], ['pinto* kumatok* katok* door', 'Katok', 2], ['luto* nagluto* magluto* prito* ulam* cook*', 'Prito', 2],
   ['kamera litrato* picture photo', 'Shutter', 2], ['oras segundo minuto time', 'Orasan', 1], ['puso* kinabahan* kaba* heart', 'Tibok ng puso', 3], ['handa* simula* umpisa* start', 'Drumroll', 1], ['joke* biro* patawa*', 'Ba dum tss', 3],
-  ['bumukas* binuksan* bumubukas* creak* opened opens', 'Langitngit', 3], ['hangin* wind windy', 'Whoosh', 2], ['anino* dilim* madilim* shadow* dark darkness bulong* bumulong* whisper*', 'Kilabot', 3], ['nawala* naglaho* vanish* disappear*', 'Baligtad', 3],
+  ['bumukas* binuksan* bumubukas* creak* opened opens', 'Bumukas na pinto', 3], ['yakap* niyakap* yumakap* hug*', 'Yakap', 2], ['dinampot* pinulot* kinuha* picked grabbed', 'Dinampot', 1], ['inilapag* ipinatong* inilagay*', 'Inilapag', 1], ['nabitawan* nalaglag* dropped', 'Nahulog ang gamit', 3],
+  ['hacker* hack* code* computer* password*', 'Type ng hacker', 3], ['robot* makina* machine', 'Robot', 2], ['ulan umuulan* umulan* rain*', 'Buhos ng ulan', 3], ['kidlat* kumidlat* kulog* kumulog* lightning thunder*', 'Kidlat', 3], ['alon* dagat* waves sea', 'Alon sa dagat', 2], ['apoy* nasusunog* siga* fire*', 'Apoy', 3], ['dahon* gubat* kagubatan* forest leaves', 'Kaluskos ng dahon', 2],
+  ['eroplano* airplane plane', 'Eroplano', 3], ['bisikleta* bike*', 'Bell ng bisikleta', 3], ['kape* tsaa* coffee', 'Ibinuhos na kape', 2], ['kumain* kumakain* nguya* ngumunguya* pagkain* eat*', 'Nguya', 1], ['susi* key keys', 'Susi', 2], ['bintana* window*', 'Bintana', 2], ['ilaw* light lights', 'Switch ng ilaw', 2],
+  ['kadena* chain*', 'Kadena', 3], ['manika* doll*', 'Music box', 3], ['multong kaluluwa* ghost*', 'Multo', 3], ['humihinga* hininga* breath*', 'Mabigat na hinga', 2], ['kuko* kalmot* kinalmot* scratch*', 'Kalmot', 3], ['sahig* yabag* hagdan* footstep* stairs', 'Yabag sa kahoy', 3], ['hangin* wind windy', 'Whoosh', 2], ['anino* dilim* madilim* shadow* dark darkness bulong* bumulong* whisper*', 'Kilabot', 3], ['nawala* naglaho* vanish* disappear*', 'Baligtad', 3],
 ].flatMap(([words, kind, weight]) => words.split(' ').map((w) => ({ word: w.replace('*', ''), whole: !w.endsWith('*'), kind, weight })));
 const CUTS = { kuwento: ['Whoosh', 'Swoosh', 'Dumaan'], nakakatawa: ['Swoosh', 'Pop', 'Slide pataas', 'Plok', 'Laruang goma'], meme: ['Scratch ng plaka', 'Swoosh', 'Boom', 'Pop'], suspense: ['Whoosh', 'Baligtad', 'Sub drop'], laro: ['Talon', 'Barya', 'Laser', 'Power up'], malinis: ['Whoosh', 'Swoosh'] };
 const PAUSE = { kuwento: ['Tibok ng puso'], nakakatawa: ['Kuliglig', 'Ba dum tss', 'Tawa'], meme: ['Ba dum tss', 'Kuliglig', 'Dun dun dun'], suspense: ['Tibok ng puso', 'Orasan'], laro: [], malinis: [] };
-const EMPTY = { kuwento: ['Whoosh', 'Sub drop'], nakakatawa: ['Boing', 'Tawa', 'Laruang goma', 'Hagikgik', 'Plok'], meme: ['Air horn', 'Uh-oh', 'Womp womp', 'Boom'], suspense: ['Kilabot', 'Tibok ng puso', 'Dun dun dun'], laro: ['Barya', 'Tama', 'Power up'], malinis: [] };
-const DARK = /Kilabot|Langitngit|Whoosh|Baligtad|Sigaw|Iyak|Tibok|Orasan|Basag|Katok|Kuliglig|Sirena|Kahol|Pagsabog|Ring|Suntok/; // the words that fit a story full of suspense
+const EMPTY = { kuwento: ['Whoosh', 'Sub drop'], nakakatawa: ['Boing', 'Tawa', 'Laruang goma', 'Hagikgik', 'Plok'], meme: ['Air horn', 'Uh-oh', 'Womp womp', 'Boom'], suspense: ['Kilabot', 'Tibok ng puso', 'Mabigat na hinga', 'Yabag sa kahoy', 'Dun dun dun'], laro: ['Barya', 'Tama', 'Power up'], malinis: [] };
+const DARK = /Kilabot|Langitngit|Whoosh|Baligtad|Sigaw|Iyak|Tibok|Orasan|Basag|Katok|Kuliglig|Sirena|Kahol|Pagsabog|Ring|Suntok|Bumukas|Nahulog|Kidlat|ulan|hangin|Kaluskos|Kadena|Music box|Multo|hinga|Kalmot|Yabag|Malayong|Bintana|Susi|Switch|Apoy/; // the words that fit a story full of suspense
 const END = { kuwento: 'Boom', nakakatawa: 'Tadaan', meme: 'Bida na', suspense: 'Dun dun dun', laro: 'Tama', malinis: '' };
-const LOUD = { Whoosh: 0.55, Swoosh: 0.5, Kuliglig: 0.5, Mali: 0.6, 'Air horn': 0.55, Buzzer: 0.5, Sirena: 0.5, Orasan: 0.6, 'Tibok ng puso': 0.8 };
+const LOUD = { Whoosh: 0.55, Swoosh: 0.5, Kuliglig: 0.5, Mali: 0.6, 'Air horn': 0.55, Buzzer: 0.5, Sirena: 0.5, Orasan: 0.6, 'Tibok ng puso': 0.8, 'Buhos ng ulan': 0.45, 'Malakas na hangin': 0.5, 'Alon sa dagat': 0.5, Apoy: 0.5, Nguya: 0.45, Damit: 0.4, Yakap: 0.5, 'Type ng hacker': 0.5, 'Daloy ng data': 0.4 };
 export const loudOf = (kind) => LOUD[kind] || 0.7;
 
 const plain = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9-]/g, '');
@@ -41,7 +44,7 @@ export function soundFor(text) {
 // What the film is about, from its words: a scary one, a funny one, or a story. Without words only the cuts are heard.
 const SCARY = /multo|takot|dilim|anino|aswang|patay|dugo|sigaw|bulong|libing|sumpa|horror|ghost|scar(y|ed)|dark|shadow|blood|dead|whisper|curse|kill/g; const FUNNY = /haha|hehe|tawa|joke|biro|prank|utot|kalokohan|funny|laugh|silly/g;
 export function moodOf(text) { const t = text.toLowerCase(); const [scary, funny] = [SCARY, FUNNY].map((re) => (t.match(re) || []).length); return !t.trim() ? 'malinis' : funny >= 2 && funny > scary ? 'nakakatawa' : scary >= 2 ? 'suspense' : 'kuwento'; }
-const SERIOUS = new RegExp(`${DARK.source}|Barya|Palakpakan|Busina|Tricycle|Shutter|Prito|Tilaok|Ngiyaw|Huni|Kabayo|Unga|Magic|Yehey`); // a story does not burp
+const SERIOUS = new RegExp(`${DARK.source}|Barya|Palakpakan|Busina|Tricycle|Shutter|Prito|Tilaok|Ngiyaw|Huni|Kabayo|Unga|Magic|Yehey|Yakap|Dinampot|Inilapag|hacker|Robot|Alon|Eroplano|Bell ng|kape|Nguya`); // a story does not burp
 // The arc of a story: a hit under the hook, a rise into the turn, and a boom on it. The turn is the first line after two thirds, best after a silence.
 function arcOf(lines, seconds) {
   if (seconds < 8 || lines.length < 3) return []; const late = lines.map((l, i) => ({ at: l[0].start, gap: i ? l[0].start - lines[i - 1].at(-1).end : 0 })).filter((l) => l.at > seconds * 0.55 && l.at < seconds * 0.88); if (!late.length) return [];
@@ -50,15 +53,15 @@ function arcOf(lines, seconds) {
 
 // captions: lines of words [{ word, start, end }]; cuts: seconds; taken: seconds that have a sound already.
 // Returns [{ kind, start, volume, why }], in time order, never two close together and never the same joke again and again.
-export function soundPlan({ captions = [], cuts = [], seconds, mood: asked = 'nakakatawa', much = 1, taken = [], chosen = false }) { // chosen: somebody has put sounds on the words already, so only the cuts and the arc of the story are filled in
+export function soundPlan({ captions = [], cuts = [], seconds, mood: asked = 'nakakatawa', much = 1, taken = [], chosen = false, picks = [] }) { // chosen: somebody has put sounds on the words already, so only the cuts and the arc of the story are filled in
   const mood = asked === 'auto' ? moodOf(captions.flat().map((w) => w.word).join(' ')) : asked;
   const gap = 1.3 / Math.max(0.4, Number(much)); const wishes = []; const add = (kind, start, weight, why) => { if (kind && start >= 0 && start < seconds - 0.15) wishes.push({ kind, start, weight, why }); };
-  const turn = (list, i) => list[i % list.length];
+  const turn = (list, i) => (picks.length ? picks : list)[i % (picks.length || list.length)]; // the sounds that the owner marked come first, wherever the words do not ask for another one
   cuts.forEach((at, i) => add(turn(CUTS[mood], i), at - 0.12, mood === 'malinis' ? 4 : 1.5, 'Paglipat ng clip'));
   const lines = captions.filter((l) => l.length);
   if (mood !== 'malinis') {
     if (!chosen) lines.flat().forEach((w) => { const hit = soundFor(w.word); if (hit && (mood !== 'suspense' || DARK.test(hit.kind)) && (mood !== 'kuwento' || SERIOUS.test(hit.kind))) add(hit.kind, Math.max(w.start, w.end - 0.12), hit.weight, `“${w.word.replace(/[.,!?“”"]/g, '')}”`); });
-    lines.forEach((l, i) => { const end = l.at(-1).end; const next = lines[i + 1]?.[0].start ?? seconds; if (next - end > 0.9 && PAUSE[mood].length) add(turn(PAUSE[mood], i), end + 0.12, 2.5, 'Tahimik na sandali'); });
+    lines.forEach((l, i) => { const end = l.at(-1).end; const next = lines[i + 1]?.[0].start ?? seconds; if (next - end > 0.9 && (PAUSE[mood].length || picks.length)) add(turn(PAUSE[mood], i), end + 0.12, 2.5, 'Tahimik na sandali'); });
     if (seconds > 5) add(END[mood], Math.max(0, seconds - 1.7), 2, 'Dulo ng video');
     if (['kuwento', 'suspense'].includes(mood)) for (const w of arcOf(lines, seconds)) add(...w);
     if (!lines.length) { const step = Math.max(2.4, gap * 2.2); for (let t = 1.2, i = 0; t < seconds - 1; t += step, i++) add(turn(EMPTY[mood], i), t, 1, 'Pampasigla'); }
@@ -102,9 +105,9 @@ export function putCues(ed, scenes) {
   return made;
 }
 // Puts the sounds into an open editor. Returns what was put: [{ id, kind, start, why }].
-export function putSounds(ed, { mood = 'nakakatawa', much = 1, chosen = false } = {}) {
+export function putSounds(ed, { mood = 'nakakatawa', much = 1, chosen = false, picks = [] } = {}) {
   const cuts = ed.clips.slice(1).map((_, i) => startOf(ed.clips, i + 1));
-  const plan = soundPlan({ captions: ed.captions, cuts, seconds: totalOf(ed.clips), mood, much, chosen, taken: ed.sounds.map((s) => s.start) });
+  const plan = soundPlan({ captions: ed.captions, cuts, seconds: totalOf(ed.clips), mood, much, chosen, picks, taken: ed.sounds.map((s) => s.start) });
   const made = plan.map((p, i) => ({ ...p, sound: soundOf(p.kind, i, p.start, p.volume, ed.newId) })).filter((p) => p.sound);
   if (made.length) ed.put({ sounds: [...ed.sounds, ...made.map((p) => p.sound)].sort((a, b) => a.start - b.start) });
   return made.map(({ sound, kind, start, why }) => ({ id: sound.id, key: sound.key, kind, start, why }));

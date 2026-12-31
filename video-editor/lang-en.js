@@ -3085,7 +3085,7 @@ Alisin ang {0}|Remove {0}
 {0} I-play para makita.|{0} Press play to see it.
 Isang pindot na biro|One-press jokes
 Tunog at galaw ng larawan nang sabay. Lalabas kung nasaan ang linya.|Sound and picture movement at the same time. It appears at the playhead.
-Maghanap ng tunog|Search for a sound
+Maghanap ng tunog|Look for a sound
 Walang ganitong tunog.|No such sound.
 Susunod na bersyon|Next version
 Ilagay: {0}|Add: {0}
@@ -7340,7 +7340,7 @@ Nasa kabilang kuwarto|In the next room
 Layunin|Goal
 Ihambing|Compare
 Sagutin|Answer
-Sasakyan|Car
+Sasakyan|Vehicles
 Relo|Watch
 Karaniwang tagal|Average duration
 Natatapos nila|They finish
@@ -8994,4 +8994,51 @@ Ini-export sa {0}…|Exporting at {0}…
 Full HD, {0}. Puwedeng Short, Reel at TikTok|Full HD, {0}. Good for Short, Reel and TikTok
 4K, {0}. Puwedeng Short, Reel at TikTok|4K, {0}. Good for Short, Reel and TikTok
 1440p, {0}. Puwedeng Short, Reel at TikTok|1440p, {0}. Good for Short, Reel and TikTok
-Hindi pa malinaw, {0}. Puwedeng Short, Reel at TikTok|Not clear yet, {0}. Good for Short, Reel and TikTok`);
+Hindi pa malinaw, {0}. Puwedeng Short, Reel at TikTok|Not clear yet, {0}. Good for Short, Reel and TikTok
+Mga tunog|Sounds
+Hal. hacker, pinto, ulan|E.g. hacker, door, rain
+Uri ng tunog|Kind of sound
+Pindutin ang pangalan para marinig. Lagyan ng ✓ ang gusto mong unahin.|Press a name to hear it. Mark ✓ those that should come first.
+Hanggang 12 lang ang puwedeng unahin.|At most 12 can come first.
+Walang tunog na ganyan ang pangalan.|No sound has that name.
+Hacker at robot|Hacker and robot
+Galaw ng tao|Movements of people
+Loob ng bahay|Inside a house
+Kilabot pa|More horror
+Sumusuntok|Punching
+Sumisilip|Peeking
+Tumutulak|Pushing
+Humihila|Pulling
+Nagbubukas|Opening
+Sumisigaw|Shouting
+Nagtatakip ng tenga|Covering the ears
+Napahawak sa noo|Hand on the forehead
+Type ng hacker|Hacker typing
+Daloy ng data|Data stream
+Buhay ang makina|Machine on
+Namatay ang makina|Machine off
+Yakap|Hug
+Damit|Cloth
+Dinampot|Picked up
+Inilapag|Put down
+Nahulog ang gamit|Thing dropped
+Mabilis na takbo|Fast running
+Yabag sa kahoy|Steps on wood
+Tulak at hila|Push and pull
+Buhos ng ulan|Pouring rain
+Malakas na hangin|Strong wind
+Alon sa dagat|Waves of the sea
+Kaluskos ng dahon|Rustling leaves
+Umandar na kotse|Car starting
+Dumaang motor|Motorcycle passing
+Bell ng bisikleta|Bicycle bell
+Bumukas na pinto|Door opening
+Switch ng ilaw|Light switch
+Ibinuhos na kape|Pouring coffee
+Nguya|Chewing
+Susi|Keys
+Malayong sigaw|Distant scream
+Kadena|Chain
+Mabigat na hinga|Heavy breathing
+Kalmot|Scratching
+Mahigit 1,400 sound effect, at whoosh sa bawat cut.|More than 1,400 sound effects, and a whoosh at every cut.`);

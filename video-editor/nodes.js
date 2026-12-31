@@ -6,6 +6,7 @@ import { flowProblem, loadFlows, parseFlow } from './flow.js';
 import { nameOfStep, runFlow } from './flow-run.js';
 import { wireAll, wireIn } from './guide.js';
 import { putSounds } from './funny.js';
+import { readPicks, soundPicker } from './node-sfx.js';
 import { createHud, voiceList } from './nodes-hud.js';
 import { createSteps, missingOf } from './node-steps.js';
 import './crew.js';
@@ -673,6 +674,7 @@ function panelFor(node) {
     if (['idea', 'prompt'].includes(node.type) && name === 'use' && !files.get(node.id)?.length) continue;
     if (kind === 'image') { inside.append(logoField(node, name, label)); continue; }
     if (kind === 'days') { inside.append(daysField(node)); continue; }
+    if (kind === 'sounds') { inside.append(soundPicker({ value: node.values[name], busy: Boolean(stop), change: (v) => { remember(); node.values[name] = v; states.delete(node.id); saveGraph(); } })); continue; }
     if (kind === 'flow') { inside.append(...flowField(node, name, label)); continue; }
     const field = make(kind === 'text' ? 'textarea' : kind.max ? 'input' : 'select');
     if (kind.max) Object.assign(field, { type: 'range', min: kind.min, max: kind.max, step: kind.step }); else if (kind === 'text') field.maxLength = name === 'name' ? 40 : name === 'caption' ? 2000 : name === 'niche' ? 200 : 500; else field.append(...kind.map(([value, text]) => new Option(text, value)));
@@ -1751,7 +1753,7 @@ const drawSize = (node) => { const { clear } = node.values; if (clear === 'fast'
 // The films on the way to the last one are at most Full HD: only the one that is uploaded takes the time of 4K.
 const isLastFilm = (node) => !graph.nodes.some((n) => ['finish', 'flop'].includes(n.type) && isReady(graph, n) && ancestors(graph, n.id).includes(node));
 function sharpen(bench, node, full = isLastFilm(node)) { const want = wantSize(node); if (piece) return; const size = full ? want : Math.min(want, 1080); bench.ed.set({ exportSize: String(size), quality: size > 720 && !sessionStorage.getItem('editor-cloud') ? '12' : '8' }); }
-const DRAWN_AS = 'mga tauhan 22 '; // another one when the drawings have changed, so that films of the old look are made anew
+const DRAWN_AS = 'mga tauhan 23 '; // another one when the drawings have changed, so that films of the old look are made anew
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;
@@ -2062,7 +2064,7 @@ async function deskWork(node, bench, signal) {
     const { ed } = bench;
     const drawn = ancestors(graph, node.id).find((n) => n.type === 'toon'); const parts = results[drawn?.id]?.clips || []; let at = 0; const own = [];
     if (parts.some((p) => p.cues?.length)) { const { putCues } = await import('./funny.js'); const { startOf } = await import('./timeline.js'); const same = parts.length === ed.clips.length; const all = ed.player.duration; const scenes = parts.map((p, i) => { const from = same ? startOf(ed.clips, i) : at; const to = same ? (i + 1 < parts.length ? startOf(ed.clips, i + 1) : all) : from + all / parts.length; at = to; return { from, to, cues: p.cues }; }); own.push(...putCues(ed, scenes)); }
-    const made = [...own, ...putSounds(ed, { ...node.values, chosen: own.length > 0 })];
+    const made = [...own, ...putSounds(ed, { ...node.values, picks: readPicks(node.values.picks), chosen: own.length > 0 })];
     await bench.saved();
     return mark(node.id, made.length ? 'done' : 'skip', made.length ? `Naglagay ng ${made.length} tunog: ${[...new Set(made.map((m) => m.kind))].slice(0, 4).join(', ')}` : 'Walang lugar na nakita. Maglagay ng Captions bago nito');
   }

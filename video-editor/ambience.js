@@ -1,5 +1,7 @@
 // The sound of a drawn scene: its place, its weather and what happens in it. All of it is made on the device, so nothing is fetched and nothing has to be paid.
 import { heardAt } from './doings.js';
+import { moveOf } from './held.js';
+import { RATE as SFX, SOUND_KINDS, synth } from './sfx.js';
 const RATE = 48000;
 const INSIDE = new Set(['home', 'kitchen', 'school', 'office', 'hospital']);
 
@@ -28,10 +30,19 @@ export function soundsOf(plan, seconds) {
   });
   if (weather === 'storm') for (let t = 0.1; t < seconds - 0.4; t += 2.7 * 2) events.push([t, 'thunder']);
   if (act === 'cheer' && !plan.quiet) events.push([0.15, 'tada'], [0.5, 'clap']);
-  if (at !== 'sky' && at !== 'space') events.push(...heardAt(act, seconds));
+  if (at !== 'sky' && at !== 'space') events.push(...heardAt(act, seconds)); if (!plan.host) events.push(...deedsHeard(plan, seconds));
   return { beds: [...new Set(beds.filter(Boolean))], events: plan.tail ? [] : events.sort((a, b) => a[0] - b[0]) }; // the last scene ends without steps, bangs and pops
 }
 
+// What is heard of a deed, and of a thing that is picked up, put down, given or dropped: at the very moment it is seen. [when it comes first, how often after that (0: once), the kind of sfx.js, how loud].
+const DEEDS = { hug: [0.35, 0, 'Yakap', 0.5], sit_down: [0.75, 0, 'Damit', 0.3], stand_up: [0.6, 0, 'Damit', 0.3], bow: [0.4, 0, 'Damit', 0.26], stretch: [0.3, 3.6, 'Damit', 0.26], sneak: [0.5, 1.96, 'Yabag sa kahoy', 0.3], punch: [0.36, 0.9, 'Suntok', 0.45], push: [0.25, 1.9, 'Tulak at hila', 0.4], pull: [0.25, 1.9, 'Tulak at hila', 0.4], open: [0.45, 0, 'Bumukas na pinto', 0.5], eat: [0.6, 3, 'Nguya', 0.24], drink: [1.1, 3, 'Lunok', 0.3], fall: [0.75, 0, 'Kalabog', 0.5], palm: [0.42, 0, 'Pop', 0.2] };
+const THINGS = { pick: ['Dinampot', 0.4], put: ['Inilapag', 0.5], give: ['Damit', 0.34], drop: ['Nahulog ang gamit', 0.55] }; const GLASS = /☕|🍵|🥛|🍷|🍶|🏺|🔮|🍽|🪞|🍼|🥤|🍺/u;
+function deedsHeard(plan, seconds) {
+  const out = []; const deed = DEEDS[plan.act]; if (deed) { const [from, every, kind, loud] = deed; for (let t = from; t < seconds - 0.25; t += every || 1e9) out.push([t, `~${kind}|${loud}`]); }
+  const move = (plan.items || []).length ? moveOf(plan.say || '') : null; if (move) { const when = 0.25 + move.at * (plan.spoken || seconds * 0.8) + { pick: 0.05, put: 0.5, give: 0.4, drop: 0.58 }[move.kind]; const [kind, loud] = move.kind === 'drop' && GLASS.test(plan.items[0]) ? ['Basag na salamin', 0.5] : THINGS[move.kind]; if (when < seconds - 0.2) out.push([when, `~${kind}|${loud}`]); }
+  return out;
+}
+function deedSound(c, out, at, name, n) { const [kind, loud] = name.slice(1).split('|'); const k = SOUND_KINDS.indexOf(kind); if (k < 0) return; const samples = synth(`${k}-${3 + (n % 4)}`); const buffer = new AudioBuffer({ length: samples.length, sampleRate: SFX }); buffer.copyToChannel(samples, 0); const g = c.createGain(); g.gain.value = Number(loud); const s = Object.assign(c.createBufferSource(), { buffer }); s.connect(g).connect(out); s.start(at); }
 let noise = null; // two seconds of it, used by everything
 function noiseBuffer(c) {
   if (!noise) {
@@ -135,6 +146,6 @@ export async function ambienceOf(plan, seconds) {
   limit.threshold.value = -10;
   chain(out, limit, c.destination);
   for (const name of beds) BEDS[name](c, out, seconds);
-  for (const [t, name] of events) EVENTS[name](c, out, t);
+  events.forEach(([t, name], n) => { if (name.startsWith('~')) deedSound(c, out, t, name, n); else EVENTS[name](c, out, t); });
   return c.startRendering();
 }
