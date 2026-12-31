@@ -1,6 +1,6 @@
 // The panels of the live editor, one at a time: a tab for each kind of work, and one for the part that is chosen.
 const $ = (id) => document.getElementById(id);
-const TABS = { toMedia: 'media', toEdit: 'edit', toOrder: 'order', toSmart: 'smart', toScenes: 'scenes', toLab: 'lab', toBoard: 'board', toThree: 'three', toVfx: 'vfx', toViral: 'viral', toCover: 'cover', toPeople: 'people', toRoom: 'room', toInk: 'ink', toRevise: 'revise', toKit: 'kit', toFlow: 'flow', toStyles: 'styles', toReader: 'text', toClean: 'clean', toNarrator: 'sound', toExport: 'export', toLog: 'log' };
+export const TABS = { toMedia: 'media', toEdit: 'edit', toOrder: 'order', toSmart: 'smart', toScenes: 'scenes', toLab: 'lab', toBoard: 'board', toThree: 'three', toVfx: 'vfx', toViral: 'viral', toCover: 'cover', toPeople: 'people', toRoom: 'room', toInk: 'ink', toRevise: 'revise', toKit: 'kit', toFlow: 'flow', toStyles: 'styles', toReader: 'text', toClean: 'clean', toNarrator: 'sound', toExport: 'export', toLog: 'log' };
 // The tabs by kind of work: one press for the kind, a second one for the tool.
 const GROUPS = [['media', 'Media', ['toMedia']], ['edit', 'Edit', ['toEdit', 'toKit', 'toClean', 'toRevise']], ['ai', 'AI bot', ['toOrder', 'toSmart', 'toViral', 'toFlow', 'toLog']], ['look', 'Itsura', ['toStyles', 'toRoom', 'toVfx', 'toScenes', 'toPeople', 'toThree', 'toLab', 'toInk']], ['text', 'Text', ['toReader', 'toCover']], ['sound', 'Tunog', ['toNarrator', 'toBoard']], ['out', 'Export', ['toExport']]];
 const phone = matchMedia('(max-width:859px)');

@@ -2177,7 +2177,7 @@ Hindi, kaya itinigil|No, so it stopped
 Hindi, kaya nilaktawan ang kasunod|No, so the next one was skipped
 Hindi na umabot|Not reached
 Hindi na mahanap ang gamit na ito.|This tool can no longer be found.
-May captions na|There are captions already
+May captions na|Has captions
 Naitabi ang bersyon|The version was kept
 May sariling Export dito|There is a separate Export here
 Isang gamit ng Live editor|A tool of the Live editor
@@ -3846,7 +3846,7 @@ Mananatili ang likod ng video|The background of the video stays
 Handa na ang plano: sa beat ang mga cut|The plan is ready: cuts on the beat
 Handa na ang plano: {0} malalakas na sandali|The plan is ready: {0} strong moments
 Nakabantay sa mga bot|Watching over the bots
-May musika na|There is music already
+May musika na|Has music
 Walang musika, gaya ng pinili mo sa style|No music, as you chose in the style
 Walang musika, gaya ng pinili mo|No music, as you chose
 Inaayos ang lakas|Setting the volume
@@ -3922,7 +3922,7 @@ Tsine-check ang buong video|Checking the whole video
 Inalis ang {0} nagkapatong na tunog o text|{0} overlapping sounds or texts were removed
 Walang nagkakapatong na tunog o text|No overlapping sounds or texts
 Gumagawa ng thumbnail|Making a thumbnail
-May thumbnail na|There is a thumbnail already
+May thumbnail na|Has a thumbnail
 Tapos: {0} → {1}|Done: {0} → {1}
 Pakinggan ang boses {0}: {1}|Listen to voice {0}: {1}
 Boses {0}|Voice {0}
@@ -8592,4 +8592,22 @@ Handa nang simulan|Ready to start
 {0} hakbang. Pindutin ang Simulan, at kusa itong dadaan sa lahat.|{0} steps. Press Start, and it goes through all of them by itself.
 Ikonekta|Connect
 Magdagdag ng hakbang|Add a step
-Gamitin ang {0}|Use {0}`);
+Gamitin ang {0}|Use {0}
+Hanapin ang gamit|Find a tool
+Hanapin ang gamit (Ctrl K)|Find a tool (Ctrl K)
+Ano ang hinahanap mo?|What are you looking for?
+Hal. ulan, bilis, green screen, boses|E.g. rain, speed, green screen, voice
+Walang tumugma. Subukan ang ibang salita, o isulat ito sa AI bot.|Nothing matches. Try another word, or write it to the AI bot.
+Gamit, {0}|Tools, {0}
+Handa sa post|Ready to post
+Handa na bang i-post|Is it ready to post
+Handa nang i-post|Ready to post
+{0} pa ang puwedeng ayusin|{0} more to improve
+Kapit sa manonood, mula 0 hanggang 95. Payo lang ito, puwede ka nang mag-export.|Hold on viewers, from 0 to 95. It is only advice, you can export now.
+Walang matamlay na bahagi|No dull parts
+Tawag sa dulo|Call at the end
+Tamang haba|Right length
+Marami ang nanonood nang walang tunog|Many people watch without sound
+May tawag sa manonood|Has a call to the viewer
+Lagyan ng follow, like o comment sa huling segundo|Add follow, like or comment in the last seconds
+Wala pang thumbnail|No thumbnail yet`);

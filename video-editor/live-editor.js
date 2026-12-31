@@ -303,6 +303,7 @@ for (const bot of CREW) {
 $('beginCrew').append(...CREW.map(({ id }) => { const s = make('span', 'bot'); s.append(faceOf(id)); return s; }));
 createDeck($('deck'), CREW, (text) => obey(text), () => Boolean(running));
 const panes = createPanes((pane, byHand) => { if (pane === 'order' && byHand && matchMedia('(pointer:fine)').matches) $('wish').focus({ preventScroll: true }); });
+let more = null; import('./live-more.js').then(({ createMore }) => { more = createMore({ panes, editor: () => ed, busy: () => Boolean(running) }); more.changed(); }, (error) => console.warn(error));
 let only = ''; // the bot whose lines are shown
 const notes = [];
 function showLog() {
@@ -451,6 +452,7 @@ function layers(lane, spans) {
 let queued = false;
 let drawnAt = 0;
 function renderTimeline() {
+  more?.changed();
   if (queued) return;
   queued = true;
   const rest = running ? Math.max(0, drawnAt + 300 - performance.now()) : 0; // the bots change something many times a second
