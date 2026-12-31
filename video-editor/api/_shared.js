@@ -51,7 +51,7 @@ export async function denied(request, { worker = false, sure = false, alone = fa
   let owner = null;
   try { owner = await readOwner(); } catch (error) {
     console.error('Owner unknown', error.message);
-    if (sure || given === OWNER) return fail(503, 'Hindi maabot ang lalagyan ng mga settings. Subukan ulit mamaya.');
+    if (sure || given === OWNER) return Response.json({ error: 'Hindi maabot ang lalagyan ng mga settings. Subukan ulit mamaya.' }, { status: 503, headers: { 'x-storage-closed': '1' } });
   }
   const kept = await gate(request, { action: alone ? 'ownerCode' : '', bearer: scheme !== 'browser' && timingSafeEqual(digest(given), digest(wanted)) });
   if (kept) return kept;

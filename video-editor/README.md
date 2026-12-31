@@ -138,6 +138,7 @@ Website para i-edit ang maiikling video:
 - **"Ngayon" sa Bot office** (`hall-board.js`, `hall-board.css`): ginagawa ngayon, kailangan ng may-ari, anim na departamento, natapos sa 24 oras. `office-view` = board o room; hindi gumuguhit ang 3D habang bukas ito
 - **Hanapin at Handa sa post sa Live editor** (`live-more.js`, `live-more.css`): isang hanapan sa lahat ng panel at 806 na gamit (Ctrl K), pangalan ng project sa itaas, at pitong tsek bago i-post (`lacksOf`)
 - **Hacker style ng Nodes** (`node-hack.js`, `node-hack.css`): console na may totoong log at tumatanggap ng utos (`ORDERS`, `readSetting`, `suggest`), monitor ng ginagawang larawan; naka-on sa simula, nasa Higit pa ang patay (`nodes-look`)
+- **Sarado ang storage**: header na `x-storage-closed` ang sagot sa `@owner`; hinihingi ng `owner.js` ang password ng editor at inuulit ang naputol na tanong
 - **Tapos na video sa Nodes** (`node-finish.js`): tatlong hakbang ng pag-upload para sa YouTube, Facebook, TikTok at Instagram, ZIP ng lahat, at tantiya ng oras mula sa mga dating takbo (`nodes-times`)
 - **Listahan sa Nodes** (`node-steps.js`, `node-desk.css`): mga hakbang sa apat na bahagi, `nodes-view` = list o map (sa phone, listahan muna), `missingOf` = ano ang kulang bago Simulan, pangalan lang sa card kapag maliit ang mapa
 - **Tipid sa Vercel Blob** (`api/_keep.js`): libre lang ang 10,000 basa at 2,000 sulat o lista bawat buwan. Ang mga binasa ay nasa Runtime Cache; ang sumusulat ang nagpapalit. Gamitin ang `load`/`save`/`change`/`loadPlain` ng `_store.js`, huwag diretsong `get`

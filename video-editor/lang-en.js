@@ -8767,4 +8767,8 @@ Mga utos na puwedeng pindutin|Commands you can press
 Walang ganyang pagpipilian sa node na ito|This node has no such choice
 Tumatakbo|Running
 patayin|off
-magdagdag|add`);
+magdagdag|add
+Ilagay ang password ng editor|Enter the password of the editor
+Sarado ang lalagyan ng mga account, kaya hindi gumagana ang pag-sign in. Sa password na ito, tuloy ang AI: script, title, hashtags at SEO.|The storage of the accounts is closed, so signing in does not work. With this password the AI goes on: script, title, hashtags and SEO.
+Hindi naisulat ang title at hashtags.|The title and hashtags were not written.
+Isulat ngayon|Write them now`);

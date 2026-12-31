@@ -64,8 +64,31 @@ function askPlace() {
 }
 // Every page calls the server in its own way, so the answer "only the owner" is caught in one place.
 const plain = window.fetch.bind(window);
+// While the storage of the site is closed nobody can say who the owner is, but the password of the editor still opens what touches no account. It is asked for once, and the work that waited goes on by itself.
+let asking = null; let refused = false;
+function askKey(sure = false) { // sure: somebody has just pressed a button; otherwise a no counts until the page is opened again
+  if (sessionStorage.getItem(PASSWORD) && sessionStorage.getItem(PASSWORD) !== OWNER) return Promise.resolve(true); if (asking) return asking; if (refused && !sure) return Promise.resolve(false);
+  asking = new Promise((done) => {
+    const box = Object.assign(document.createElement('dialog'), { id: 'keyDialog' }); const make = (tag, props = {}) => Object.assign(document.createElement(tag), props); const title = make('h2', { textContent: 'Ilagay ang password ng editor', id: 'keyTitle' }); box.setAttribute('aria-labelledby', title.id);
+    const form = make('form'); const field = make('input', { type: 'password', required: true, autocomplete: 'current-password', autocapitalize: 'none', spellcheck: false }); const label = make('label', { textContent: 'Password ng editor' }); label.append(field); const say = make('p'); say.setAttribute('role', 'alert'); const row = make('div', { className: 'actions' }); const go = make('button', { type: 'submit', className: 'primary', textContent: 'Ituloy' }); const no = make('button', { type: 'button', textContent: 'Huwag muna' }); row.append(go, no); form.append(label, say, row);
+    let ok = false; no.addEventListener('click', () => box.close()); box.addEventListener('close', () => { box.remove(); asking = null; refused = !ok; done(ok); });
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault(); go.disabled = true; say.textContent = 'Tinitingnan…';
+      try { const { status } = await plain('/api/script', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(field.value) }, body: '{}' }); if (status === 400) { ok = true; sessionStorage.setItem(PASSWORD, field.value); box.close(); return; } say.textContent = status === 401 ? 'Mali ang password.' : status === 429 ? 'Maraming maling subok. Maghintay ng 10 minuto.' : 'Hindi makapasok ngayon. Subukan ulit mamaya.'; } catch { say.textContent = 'Hindi maabot ang server. I-check ang internet.'; }
+      go.disabled = false;
+    });
+    box.append(title, make('p', { textContent: 'Sarado ang lalagyan ng mga account, kaya hindi gumagana ang pag-sign in. Sa password na ito, tuloy ang AI: script, title, hashtags at SEO.' }), form); document.body.append(box); box.showModal();
+  });
+  return asking;
+}
+window.askEditorKey = askKey;
+// A page inside another one is often out of sight, so the outer page asks.
+const askAbove = () => { try { return (window.top.askEditorKey || askKey)(); } catch { return askKey(); } };
 window.fetch = async (...given) => {
-  const response = await plain(...given);
+  let response = await plain(...given);
+  if (response.status === 503 && response.headers.get('x-storage-closed') && !String(given[0]).includes('api/box') && typeof given[0] === 'string') {
+    const sent = new Headers(given[1]?.headers); if (sent.get('x-editor-password') === encodeURIComponent(OWNER) && await askAbove() && !given[1]?.signal?.aborted) { sent.set('x-editor-password', encodeURIComponent(sessionStorage.getItem(PASSWORD))); response = await plain(given[0], { ...given[1], headers: sent }); }
+  }
   if (response.status === 429 && response.headers.get('x-wait')) { // the password was not looked at, so it is asked again
     if (sessionStorage.getItem(PASSWORD) !== OWNER) sessionStorage.removeItem(PASSWORD);
     if (response.headers.get('x-share-place')) askPlace();

@@ -1101,7 +1101,7 @@ function showOutcome() {
   const ready = graph.nodes.filter((n) => results[n.id]);
   const posts = ready.filter((n) => results[n.id].post);
   const cards = [];
-  const films = ready.filter((n) => results[n.id].video);
+  const films = ready.filter((n) => results[n.id].video); const writer = graph.nodes.find((n) => n.type === 'post' && !isOff(graph, n) && isReady(graph, n));
   for (const node of films) {
     const { video, name } = results[node.id];
     const path = pathOf(node);
@@ -1112,7 +1112,7 @@ function showOutcome() {
     const { title: name1, text } = splitPost(post); const apps = graph.nodes.filter((n) => TYPES[n.type].posts && filmNode(graph, n.id) === node); const { flop } = results[node.id];
     const more = apps.flatMap((n) => { const { url } = results[n.id] || {}; if (url) return [Object.assign(make('a', `Tingnan sa ${TYPES[n.type].name}`, 'button'), { href: url, target: '_blank', rel: 'noopener' })]; if (site?.shut && n.type !== 'claude' && n.type !== 'share') return []; const go = postButton(n); go.classList.remove('primary'); return [go]; });
     cards.push(uploadKit({ video, name, picture: has('picture').picture, srt: has('file').file, link: keptLink, note, first: apps.map((n) => n.type).find((t) => t !== 'claude') || '', score: flop?.to || 0, heading: films.length > 1 ? title || 'Video' : '',
-      kit: { title: name1, text, about: near(ready.filter((x) => x.type === 'describe' && results[x.id].words)) ? results[near(ready.filter((x) => x.type === 'describe' && results[x.id].words)).id].words.text : '', tags: has('tags').tags || '', comment: has('comment').comment || '' }, more: [phoneButton(video, () => splitPost(post)), ...more] }));
+      kit: { title: name1, text, about: near(ready.filter((x) => x.type === 'describe' && results[x.id].words)) ? results[near(ready.filter((x) => x.type === 'describe' && results[x.id].words)).id].words.text : '', tags: has('tags').tags || '', comment: has('comment').comment || '' }, again: writer && !posts.length ? () => { $('outcomeDialog').close(); Promise.resolve(passwordReady()).then((yes) => { if (yes) tryNode(writer); }); } : null, more: [phoneButton(video, () => splitPost(post)), ...more] }));
   }
   const inKit = films.length === 1; const pictures = ready.filter((n) => results[n.id].picture); const others = [];
   for (const node of inKit && pictures.length === 1 ? [] : pictures) {
@@ -1194,6 +1194,7 @@ addEventListener('beforeunload', (e) => { if (stop) e.preventDefault(); });
 
 const PASSWORD = 'editor-password';
 function passwordReady() {
+  if (site?.shut && sessionStorage.getItem(PASSWORD) === '@owner' && window.askEditorKey) return window.askEditorKey(true).then(() => true); // now, not in the middle of the work; without it the video is made as far as it goes
   if (sessionStorage.getItem(PASSWORD)) return true;
   const dialog = $('passwordDialog');
   return new Promise((resolve) => {
