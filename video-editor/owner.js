@@ -2,12 +2,17 @@
 // what is kept here only says until when it lasts. publish.js and the others send "@owner" where the password goes.
 const PASSWORD = 'editor-password';
 const UNTIL = 'editor-owner';
+const DEVICE = 'editor-device'; // until when this device is known to the server; the proof itself is a cookie that no script can read
+const isKnown = () => Number(localStorage.getItem(DEVICE)) > Date.now();
+const forget = () => localStorage.removeItem(DEVICE);
 export const OWNER = '@owner';
 export function remember(until) {
+  if (until - Date.now() > 2 * 864e5) keepDevice(OWNER); // an owner who asked to stay signed in is not asked for a password here either, even while the storage is closed
   if (until) { localStorage.setItem(UNTIL, until); sessionStorage.removeItem('me-card'); sessionStorage.setItem(PASSWORD, OWNER); return; }
   localStorage.removeItem(UNTIL);
   sessionStorage.removeItem('editor-role'); sessionStorage.removeItem('me-card');
   if (sessionStorage.getItem(PASSWORD) === OWNER) sessionStorage.removeItem(PASSWORD);
+  if (isKnown() && !sessionStorage.getItem(PASSWORD)) sessionStorage.setItem(PASSWORD, OWNER);
 }
 if (Number(localStorage.getItem(UNTIL)) > Date.now()) { if (!sessionStorage.getItem(PASSWORD)) sessionStorage.setItem(PASSWORD, OWNER); } else remember(0);
 
@@ -65,16 +70,23 @@ function askPlace() {
 // Every page calls the server in its own way, so the answer "only the owner" is caught in one place.
 const plain = window.fetch.bind(window);
 // While the storage of the site is closed nobody can say who the owner is, but the password of the editor still opens what touches no account. It is asked for once, and the work that waited goes on by itself.
+// "Ako ang may-ari": the right password makes this device known, and from then on it is not asked for here.
+function keepBox(on) { const label = Object.assign(document.createElement('label'), { className: 'keep-device' }); const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: on }); label.append(box, Object.assign(document.createElement('span'), { textContent: 'Ako ang may-ari. Huwag nang itanong ang password sa device na ito' })); return { label, box }; }
+async function keepDevice(password) {
+  try { const r = await plain('/api/box', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(password) }, body: JSON.stringify({ action: 'deviceKeep' }) }); if (!r.ok) return false; const { until } = await r.json(); if (!until) return false; localStorage.setItem(DEVICE, until); return true; } catch { return false; }
+}
+window.ownerDevice = { known: isKnown, async drop() { await plain('/api/box', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'deviceDrop' }) }); forget(); if (!(Number(localStorage.getItem(UNTIL)) > Date.now())) sessionStorage.removeItem(PASSWORD); } };
 let asking = null; let refused = false;
 function askKey(sure = false) { // sure: somebody has just pressed a button; otherwise a no counts until the page is opened again
   if (sessionStorage.getItem(PASSWORD) && sessionStorage.getItem(PASSWORD) !== OWNER) return Promise.resolve(true); if (asking) return asking; if (refused && !sure) return Promise.resolve(false);
+  if (isKnown() && sure) return Promise.resolve(true); // the device of the owner is not asked
   asking = new Promise((done) => {
     const box = Object.assign(document.createElement('dialog'), { id: 'keyDialog' }); const make = (tag, props = {}) => Object.assign(document.createElement(tag), props); const title = make('h2', { textContent: 'Ilagay ang password ng editor', id: 'keyTitle' }); box.setAttribute('aria-labelledby', title.id);
-    const form = make('form'); const field = make('input', { type: 'password', required: true, autocomplete: 'current-password', autocapitalize: 'none', spellcheck: false }); const label = make('label', { textContent: 'Password ng editor' }); label.append(field); const say = make('p'); say.setAttribute('role', 'alert'); const row = make('div', { className: 'actions' }); const go = make('button', { type: 'submit', className: 'primary', textContent: 'Ituloy' }); const no = make('button', { type: 'button', textContent: 'Huwag muna' }); row.append(go, no); form.append(label, say, row);
+    const form = make('form'); const field = make('input', { type: 'password', required: true, autocomplete: 'current-password', autocapitalize: 'none', spellcheck: false }); const label = make('label', { textContent: 'Password ng editor' }); label.append(field); const say = make('p'); say.setAttribute('role', 'alert'); const row = make('div', { className: 'actions' }); const go = make('button', { type: 'submit', className: 'primary', textContent: 'Ituloy' }); const no = make('button', { type: 'button', textContent: 'Huwag muna' }); row.append(go, no); const mine = keepBox(true); form.append(label, mine.label, say, row);
     let ok = false; no.addEventListener('click', () => box.close()); box.addEventListener('close', () => { box.remove(); asking = null; refused = !ok; done(ok); });
     form.addEventListener('submit', async (event) => {
       event.preventDefault(); go.disabled = true; say.textContent = 'Tinitingnan…';
-      try { const { status } = await plain('/api/script', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(field.value) }, body: '{}' }); if (status === 400) { ok = true; sessionStorage.setItem(PASSWORD, field.value); box.close(); return; } say.textContent = status === 401 ? 'Mali ang password.' : status === 429 ? 'Maraming maling subok. Maghintay ng 10 minuto.' : 'Hindi makapasok ngayon. Subukan ulit mamaya.'; } catch { say.textContent = 'Hindi maabot ang server. I-check ang internet.'; }
+      try { const { status } = await plain('/api/script', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(field.value) }, body: '{}' }); if (status === 400) { ok = true; sessionStorage.setItem(PASSWORD, field.value); if (mine.box.checked) await keepDevice(field.value); box.close(); return; } say.textContent = status === 401 ? 'Mali ang password.' : status === 429 ? 'Maraming maling subok. Maghintay ng 10 minuto.' : 'Hindi makapasok ngayon. Subukan ulit mamaya.'; } catch { say.textContent = 'Hindi maabot ang server. I-check ang internet.'; }
       go.disabled = false;
     });
     box.append(title, make('p', { textContent: 'Sarado ang lalagyan ng mga account, kaya hindi gumagana ang pag-sign in. Sa password na ito, tuloy ang AI: script, title, hashtags at SEO.' }), form); document.body.append(box); box.showModal();
@@ -87,14 +99,17 @@ const askAbove = () => { try { return (window.top.askEditorKey || askKey)(); } c
 window.fetch = async (...given) => {
   let response = await plain(...given);
   if (response.status === 503 && response.headers.get('x-storage-closed') && !String(given[0]).includes('api/box') && typeof given[0] === 'string') {
-    const sent = new Headers(given[1]?.headers); if (sent.get('x-editor-password') === encodeURIComponent(OWNER) && await askAbove() && !given[1]?.signal?.aborted) { sent.set('x-editor-password', encodeURIComponent(sessionStorage.getItem(PASSWORD))); response = await plain(given[0], { ...given[1], headers: sent }); }
+    const sent = new Headers(given[1]?.headers); if (isKnown()) forget(); // the server does not know it any more: the password was changed
+    if (sent.get('x-editor-password') === encodeURIComponent(OWNER) && await askAbove() && !given[1]?.signal?.aborted) { sent.set('x-editor-password', encodeURIComponent(sessionStorage.getItem(PASSWORD))); response = await plain(given[0], { ...given[1], headers: sent }); }
   }
   if (response.status === 429 && response.headers.get('x-wait')) { // the password was not looked at, so it is asked again
     if (sessionStorage.getItem(PASSWORD) !== OWNER) sessionStorage.removeItem(PASSWORD);
     if (response.headers.get('x-share-place')) askPlace();
   }
   if (response.headers.get('x-blocked')) shut(response.headers.get('x-blocked'));
+  if (response.ok && String(given[1]?.body || '').includes('"ownerOut"')) forget();
   if (response.status === 401 && response.headers.get('x-owner-only')) {
+    if (String(given[0]).includes('/api/') && !String(given[0]).includes('api/box')) forget(); // even for the AI it is not enough
     remember(0);
     askOwner((await response.clone().json().catch(() => ({}))).error || 'Mag-sign in sa Profile.');
   }
@@ -142,7 +157,7 @@ export async function role(fresh = false) {
   if (!asked || fresh) asked = plain('/api/box', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'ownerState' }) }).then((r) => { if (!r.ok) throw new Error('state'); return r.json(); });
   const state = await asked.catch((error) => { asked = null; throw error; });
   if (state.blocked) shut(state.blocked);
-  mark(state.inside ? 'owner' : state.person ? 'person' : 'none');
+  mark(state.inside || (isKnown() && !state.person) ? 'owner' : state.person ? 'person' : 'none');
   present();
   return state;
 }
@@ -164,6 +179,8 @@ import('./avatar.js').catch((error) => console.warn(error)); // who is signed in
 if (here) for (const form of document.querySelectorAll('#login, #passwordDialog form')) {
   const link = Object.assign(document.createElement('a'), { href: 'profile.html', target: '_top', className: 'as-owner', textContent: 'Mag-sign in gamit ang User ID' });
   link.addEventListener('click', toProfile);
+  if (location.pathname.endsWith('/profile.html')) { form.append(link); continue; }
+  const keep = keepBox(false); const field = form.querySelector('input[type=password]'); (form.querySelector('.actions') || form.querySelector('button'))?.before(keep.label); form.addEventListener('submit', (e) => { if (keep.box.checked && field?.value && e.submitter?.value !== 'cancel') keepDevice(field.value); });
   form.append(link);
 }
 

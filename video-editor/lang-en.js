@@ -250,7 +250,7 @@ Magdagdag ng video o larawan|Add a video or picture
 Lalabas ito mula sa kasalukuyang oras. Hilahin sa preview para ilipat.|It starts at the current time. Drag it in the preview to move it.
 Hahatiin ang screen simula sa kasalukuyang oras, at ilalagay ang mga pipiliin mong video o larawan sa tabi ng video mo.|The screen is split from the current time, and the videos or pictures you choose stand beside your video.
 Ibang emoji|Another emoji
-Ilagay|Place
+Ilagay|Enter
 Galaw at keyframe|Movement and keyframes
 Handang galaw|Ready-made movement
 Dahan-dahang zoom in|Slow zoom in
@@ -6922,7 +6922,7 @@ Tsek|Check
 Numero|Number
 Buong lapad|Full width
 Naunang punto|Previous keyframe
-Tagal|Duration
+Tagal|How long
 Ikot|Rotation
 Nasa likod|Behind
 Unti-unting hina|Fade out
@@ -8889,4 +8889,39 @@ Walang nagawang video|No video was made
 Tapos na lahat: {0} video|All done: {0} videos
 Tapos na lahat: {0} video. Panoorin muna bago i-post.|All done: {0} videos. Watch them before you post.
 pila|queue
-ilang video nang sunod-sunod|several videos in a row`);
+ilang video nang sunod-sunod|several videos in a row
+I-scan|Scan
+I-scan ulit|Scan again
+Sinusuri…|Checking…
+{0} ng {1} node|{0} of {1} nodes
+Mga node|Nodes
+{0} handa|{0} ready
+{0} handa, {1} hindi kasama|{0} ready, {1} left out
+{0} handa, {1} may kulang|{0} ready, {1} missing something
+{0} handa, {1} hindi kasama, {2} may kulang|{0} ready, {1} left out, {2} missing something
+{0} ang dapat ayusin|{0} to fix
+Sumasagot, {0} ms|Answers, {0} ms
+Walang internet|No internet
+Hindi tinanggap ang password|The password was not accepted
+Itatanong ang password pagsimula|The password is asked at the start
+Maraming subok. Maghintay ng 10 minuto|Many tries. Wait 10 minutes
+Hindi sumasagot nang maayos ({0})|Does not answer well ({0})
+Hindi masuri ngayon|Cannot be checked now
+Hindi masuri sa browser na ito|Cannot be checked in this browser
+Pagkakakilanlan|Who you are
+Device ng may-ari, walang password na itatanong|The owner's device, no password is asked
+Nakapasok hanggang isara ang tab|In until the tab is closed
+Hindi pa nakakapasok|Not in yet
+Walang app na kailangan sa mga node na ito|These nodes need no app
+Sarado ang storage ng site. Magagawa ang video, pero ikaw ang mag-a-upload|The storage of the site is closed. The video can be made, but you upload it
+Wala pang nakakonektang account|No account connected yet
+Espasyo ng device|Room on the device
+{0} ang puwede pang gamitin|{0} can still be used
+Malalaman pagkatapos ng unang takbo|Known after the first run
+Hindi natuloy noong huli: {0}|Failed last time: {0}
+radar ng lahat ng node|radar of all nodes
+Device ng may-ari ✓|Owner's device ✓
+Walang password dito. Pindutin para alisin|No password here. Press to remove
+Kalimutan ang device na ito? Itatanong na ulit ang password dito.|Forget this device? The password will be asked here again.
+Itatanong na ulit ang password sa device na ito.|The password will be asked on this device again.
+Ako ang may-ari. Huwag nang itanong ang password sa device na ito|I am the owner. Do not ask for the password on this device again`);

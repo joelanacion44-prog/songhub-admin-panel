@@ -1,5 +1,6 @@
 import { countCall } from './_meter.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { isKnownDevice } from './_device.js';
 import { isOwner, OWNER, personOf, readOwner } from './_session.js';
 import { autoBlock, gate } from './_block.js';
 import { event, later, newcomer, whoIs } from './_watch.js';
@@ -47,11 +48,12 @@ export async function denied(request, { worker = false, sure = false, alone = fa
     return fail(500, 'Kulang ang EDITOR_PASSWORD o GROQ_API_KEY sa settings ng site.');
   }
   const wanted = EDITOR_PASSWORD.trim();
-  const { given, scheme } = passwordIn(request.headers);
+  const { given: sent, scheme } = passwordIn(request.headers); let given = sent;
+  const known = scheme === 'browser' && given === OWNER && isKnownDevice(request); // the owner's own device counts as the password, and as nothing more
   let owner = null;
   try { owner = await readOwner(); } catch (error) {
     console.error('Owner unknown', error.message);
-    if (sure || given === OWNER) return Response.json({ error: 'Hindi maabot ang lalagyan ng mga settings. Subukan ulit mamaya.' }, { status: 503, headers: { 'x-storage-closed': '1' } });
+    if (sure || (given === OWNER && !known)) return Response.json({ error: 'Hindi maabot ang lalagyan ng mga settings. Subukan ulit mamaya.' }, { status: 503, headers: { 'x-storage-closed': '1' } });
   }
   const kept = await gate(request, { action: alone ? 'ownerCode' : '', bearer: scheme !== 'browser' && timingSafeEqual(digest(given), digest(wanted)) });
   if (kept) return kept;
@@ -59,6 +61,7 @@ export async function denied(request, { worker = false, sure = false, alone = fa
     const person = await personOf(request).catch((error) => { console.error('People unknown', error.message); return null; });
     if (person) return people ? null : fail(403, 'Para sa may-ari lang ang bahaging ito. Puwede mong gamitin ang Editor, Live editor, AI chat at Photo.');
   }
+  if (known && !isOwner(request, owner)) given = wanted;
   if (scheme === 'browser' && given === OWNER) return isOwner(request, owner) ? null : ownerFirst('Tapos na ang pag-sign in mo. Mag-sign in ulit sa Profile.');
   const right = timingSafeEqual(digest(given), digest(wanted));
   // A device that got in before keeps working while somebody on the same internet is guessing.

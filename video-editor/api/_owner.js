@@ -7,6 +7,7 @@ import { guardActions, guardCookie, guardIsOn } from './_guard.js';
 import { originOf } from './_oauth.js';
 import { googleTicket, personIn, personOutside } from './_people.js';
 import { goodAbout, goodCover, photoOf, setPhoto } from './_photos.js';
+import { NO_DEVICE } from './_device.js';
 import { changeOwner, cookieOf, isOwner, NO_OWNER, NO_PERSON, ownerCookie, ownerWays, personOf, readOwner, same } from './_session.js';
 import { guessing, held } from './_shared.js';
 import { ask, clients, form } from './_social.js';
@@ -201,7 +202,7 @@ export const outside = {
     const { exp, cookie } = ownerCookie(o, remember === true);
     return answer({ until: exp }, [...cookies, cookie]);
   },
-  ownerOut: () => answer({}, [NO_OWNER, NO_PERSON]),
+  ownerOut: () => answer({}, [NO_OWNER, NO_PERSON, NO_DEVICE]),
   ...personOutside,
 };
 

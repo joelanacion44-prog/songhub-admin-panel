@@ -35,6 +35,8 @@ import { trends } from './_trend.js';
 import { makePrompt } from './_prompt.js';
 import { placeActions, placeOutside, seen } from './_where.js';
 import { blockActions, gate, ours, stateFor } from './_block.js';
+import { deviceCookie, NO_DEVICE } from './_device.js';
+import { isOwner, readOwner } from './_session.js';
 import { bantayActions, bantayRound, flopRules, flopsForChat, flopTaken } from './_bantay.js';
 import { pulse, studioActions } from './_studio.js';
 import { load, save } from './_store.js';
@@ -603,6 +605,7 @@ const forChat = {
   },
 };
 
+const EASY = new Set(['trend', 'prompt']); // only ask the AI: they touch no account and no storage, so they go on while the storage is closed
 const WORKER = new Set(['take', 'at', 'finish', 'answerNow', 'speechSay', 'flopRules']); // the cloud computer keeps no cookies
 // What the owner hears about when it happens.
 const TELL = {
@@ -637,13 +640,17 @@ async function answer(request) {
     if (Object.hasOwn(placeOutside, body.action) || Object.hasOwn(outside, body.action)) { const kept = await gate(request, { action: body.action }); if (kept) return kept; }
     if (Object.hasOwn(placeOutside, body.action)) return await placeOutside[body.action](body, request);
     if (Object.hasOwn(outside, body.action)) return await outside[body.action](body, request);
-    const refusal = await denied(request, { worker: WORKER.has(body.action), sure: true, alone: body.action === 'ownerCode' });
+    if (body.action === 'deviceDrop') return Response.json({}, { headers: { 'cache-control': 'no-store', 'set-cookie': NO_DEVICE } });
+    if (body.action === 'deviceKeep') { // the password was just typed and is right
+      const no = await denied(request); if (no) return no; if (decodeURIComponent(request.headers.get('x-editor-password') || '').trim() === '@owner' && !isOwner(request, await readOwner().catch(() => null))) return fail(400, 'Ilagay ang password.'); /* or somebody signed in as the owner */ const { exp, cookie } = deviceCookie(); later(event('device-keep', `Tinandaan ang isang device ng may-ari: ${whoIs(request)}. Hindi na ito tatanungin ng password.`, 'warn')); return Response.json({ until: exp }, { headers: { 'cache-control': 'no-store', 'set-cookie': cookie } });
+    }
+    const refusal = await denied(request, { worker: WORKER.has(body.action), sure: !EASY.has(body.action), alone: body.action === 'ownerCode' });
     if (refusal) return refusal;
     // The way in when the phone, Google or Facebook cannot be used: the password together with the authenticator or a recovery code.
     if (body.action === 'ownerCode') return await ownerByCode(await guardActions.guardIn(body), body.remember === true);
     if (!Object.hasOwn(actions, body.action)) return fail(400, 'Hindi tama ang hiling.');
     if (body.action === 'guardOff' && await onlyOwner()) throw new Problem('Patayin muna ang “May-ari lang” sa Profile. Ang authenticator ang paraan mo kung mawala ang phone.');
-    const missing = OPEN.has(body.action) ? null : await unproven(request, HARD.has(body.action));
+    const missing = OPEN.has(body.action) || EASY.has(body.action) ? null : await unproven(request, HARD.has(body.action));
     const response = missing || await actions[body.action](body, request);
     const card = WORKER.has(body.action) ? '' : newcomer(request);
     if (card) {

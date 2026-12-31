@@ -64,6 +64,7 @@ import * as store from './store.js';
 import { onBench, upload } from './studio.js';
 import { flopCard } from './flop-card.js';
 import { createQueue } from './node-queue.js';
+import { createRadar, createScanner, placed } from './node-radar.js';
 import { clockOf, dataPart, filesOf, rowsOf } from './node-data.js';
 import { createTimes, inMinutes, uploadKit } from './node-finish.js';
 import { createConsole } from './node-hack.js';
@@ -1212,6 +1213,7 @@ addEventListener('beforeunload', (e) => { if (stop) e.preventDefault(); });
 
 const PASSWORD = 'editor-password';
 function passwordReady() {
+  if (window.ownerDevice?.known() && sessionStorage.getItem(PASSWORD)) return true; // the owner's own device
   if (site?.shut && sessionStorage.getItem(PASSWORD) === '@owner' && window.askEditorKey) return window.askEditorKey(true).then(() => true); // now, not in the middle of the work; without it the video is made as far as it goes
   if (sessionStorage.getItem(PASSWORD)) return true;
   const dialog = $('passwordDialog');
@@ -2931,13 +2933,14 @@ async function scanFirst() {
   const wrong = new Set([...problems(graph).map((p) => p.id), ...graph.nodes.filter((n) => n.type === 'files' && !files.get(n.id)?.length).map((n) => n.id)]);
   const order = [...graph.nodes].sort((a, b) => ancestors(graph, a.id).length - ancestors(graph, b.id).length || a.x - b.x);
   const count = (kind) => order.filter((n) => resultOf(n.id) === kind).length; const resultOf = (id) => (!isReady(graph, nodeOf(graph, id)) ? 'off' : wrong.has(id) ? 'bad' : 'ok');
+  const eyeOf = hurry ? null : createRadar(placed(order).map((s) => ({ ...s, kind: resultOf(s.id) })), { size: 168 }); if (eyeOf) { eyeOf.el.classList.add('floats'); document.querySelector('.board-area').append(eyeOf.el); }
   if (!hurry) { scanning = true; fit(); $('space').classList.add('scanning'); $('run').textContent = 'Ini-scan…'; status(`Ini-scan ang ${order.length} node…`); }
   const done = scanAll(order.map((n) => [n.id, cardOf(n.id)]).filter(([, card]) => card), resultOf, eye.scale, (card) => { // the board follows the beam when a node is out of sight
     if (hurry) return; const [box, board] = [card.getBoundingClientRect(), $('space').getBoundingClientRect()]; const low = box.bottom - (board.bottom - 90); const right = box.right - (board.right - 20);
     if (low > 0) eye.y -= Math.min(low + board.height * 0.4, box.top - board.top - 90); if (right > 0) eye.x -= right + board.width * 0.3; if (low > 0 || right > 0) look();
   }); if (hurry) return;
   await done; const [bad, off] = [count('bad'), count('off')]; status([`Na-scan ang ${order.length} node.`, bad ? `${bad} ang may kulang.` : 'Handa ang lahat ng nakakabit.', off && `${off} ang hindi kasama.`].filter(Boolean).join(' '), bad > 0);
-  await new Promise((ok) => { setTimeout(ok, 450); }); scanning = false; $('space').classList.remove('scanning'); $('run').textContent = 'Simulan';
+  await new Promise((ok) => { setTimeout(ok, 450); }); eyeOf.stop(); eyeOf.el.remove(); scanning = false; $('space').classList.remove('scanning'); $('run').textContent = 'Simulan';
 }
 $('run').addEventListener('click', () => {
   if (scanning) return undefined;
@@ -2969,6 +2972,21 @@ desk = createConsole({ only: () => Boolean(graph.only), score: () => { const f =
   turn: (node, on) => { if (!canRest(node.type)) return false; if (Boolean(node.off) === on) switchNode(node); return Boolean(node.off) !== on; }, change: (node, name, value) => { remember(); node.values[name] = value; if (node.type === 'styleedit') ownStyle(node, name); states.delete(node.id); saveGraph(); render(); }, trial: (node) => (canTry(node) ? (tryNode(node), true) : false), add: (words) => { if (!free()) return; openAdd(); if (words) { $('kindFind').value = words; $('kindFind').dispatchEvent(new Event('input')); } },
   wish: (words) => { $('wish').click(); $('wishText').value = words; $('wishText').dispatchEvent(new Event('input')); }, result: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null) });
 steps = createSteps({ desk, graph: () => graph, order: () => order, states, brief: summaryOf, work: workOf, glimpse, stateName, missing, time: timeSay, finished: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null), open: (id) => openNode(id, true), viewed: () => hud?.looked(), docked: () => { if (!stop && graph.nodes.length && graph.nodes.every((n) => cardOf(n.id))) fit(graph.wide ? 0.85 : 0.72); }, add: () => { if (free()) openAdd(); }, rest: (node) => switchNode(node), tie: () => { if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; } changed(); tidy(); }, pick: (node) => pickFiles(node, true), running: () => Boolean(stop), picked: () => picked });
+// What the Node Scanner looks at besides the nodes. Every line is really asked; nothing is guessed.
+const askedServer = async () => { const word = sessionStorage.getItem(PASSWORD); const sent = Date.now(); const r = await fetch('/api/script', { method: 'POST', headers: { 'content-type': 'application/json', ...(word && { 'x-editor-password': encodeURIComponent(word) }) }, body: '{}' }); return { status: r.status, ms: Date.now() - sent, word }; }; // an empty question: it uses nothing of the free AI
+const scanner = createScanner({ can: () => !stop && !missing().some((m) => m.stops), run: () => $('run').click(), open: (id) => { goTo(id); openNode(id, true); },
+  nodes: () => { const lack = missing(); return order.map((n) => { const m = lack.find((x) => x.id === n.id); const broken = states.get(n.id)?.kind === 'bad'; return { id: n.id, x: n.x, y: n.y, name: TYPES[n.type].name, kind: isOff(graph, n) || !isReady(graph, n) ? 'off' : m?.stops ? 'bad' : m || broken ? 'warn' : 'ok', why: m?.text || (broken ? `Hindi natuloy noong huli: ${states.get(n.id).say}` : '') }; }); },
+  checks: [
+    ['AI server', async () => { if (!navigator.onLine) return { kind: 'bad', text: 'Walang internet' }; const { status: code, ms, word } = await askedServer(); if (code === 400) return { kind: 'ok', text: `Sumasagot, ${ms} ms` }; if (code === 401 || code === 503 || !word) return { kind: 'warn', text: word ? 'Hindi tinanggap ang password' : 'Itatanong ang password pagsimula', act: ['Ilagay', () => passwordReady()] }; return { kind: 'warn', text: code === 429 ? 'Maraming subok. Maghintay ng 10 minuto' : `Hindi sumasagot nang maayos (${code})` }; }],
+    ['Pagkakakilanlan', async () => (window.ownerDevice?.known() ? { kind: 'ok', text: 'Device ng may-ari, walang password na itatanong' } : sessionStorage.getItem(PASSWORD) ? { kind: 'ok', text: 'Nakapasok hanggang isara ang tab' } : { kind: 'warn', text: 'Hindi pa nakakapasok' })],
+    ['Mga account', async () => { if (!graph.nodes.some((n) => TYPES[n.type].posts && !isOff(graph, n))) return { kind: 'ok', text: 'Walang app na kailangan sa mga node na ito' }; if (!site && sessionStorage.getItem(PASSWORD)) { siteAsked = false; askSite(); await new Promise((ok) => { let n = 0; const wait = setInterval(() => { if (site || ++n > 40) { clearInterval(wait); ok(); } }, 150); }); } return site?.shut ? { kind: 'warn', text: 'Sarado ang storage ng site. Magagawa ang video, pero ikaw ang mag-a-upload' } : site ? { kind: site.on.length ? 'ok' : 'warn', text: site.on.length ? `Nakakonekta: ${site.on.join(', ')}` : 'Wala pang nakakonektang account' } : { kind: 'warn', text: 'Hindi masuri ngayon' }; }],
+    ['Espasyo ng device', async () => { const { quota = 0, usage = 0 } = await navigator.storage?.estimate?.() || {}; if (!quota) return { kind: 'warn', text: 'Hindi masuri sa browser na ito' }; const free_ = (quota - usage) / 1e6; return { kind: free_ < 300 ? 'bad' : free_ < 1000 ? 'warn' : 'ok', text: `${free_ >= 1000 ? `${(free_ / 1000).toFixed(1)} GB` : `${Math.round(free_)} MB`} ang puwede pang gamitin` }; }],
+    ['Tagal', async () => ({ kind: 'ok', text: timeOnly() || 'Malalaman pagkatapos ng unang takbo' })],
+  ] });
+{ const b = Object.assign(make('button', 'I-scan', 'view-scan'), { type: 'button' }); b.addEventListener('click', () => $('scanNodes').click()); document.getElementById('viewAs').append(b); } // on a phone it stands beside List and Map
+$('scanNodes').addEventListener('click', () => { if (stop) return status('May tumatakbo pa. Hintayin munang matapos.'); return scanner.open(); });
+$('ownerHere').addEventListener('click', async () => { $('moreTools').hidePopover?.(); if (!confirm('Kalimutan ang device na ito? Itatanong na ulit ang password dito.')) return; try { await window.ownerDevice.drop(); status('Itatanong na ulit ang password sa device na ito.'); } catch { status('Hindi maabot ang server. Subukan ulit.', true); } });
+$('moreTools').addEventListener('beforetoggle', () => { $('ownerHere').hidden = !window.ownerDevice?.known(); });
 queue = createQueue({ idea: starter, make: makeOne, busy: () => Boolean(stop), stop: () => stop?.(), password: () => Promise.resolve(passwordReady()), note: status, tell: (place, topic) => desk?.say(place, topic), changed: () => { steps.draw(); $('manyRun').querySelector('small').textContent = queue?.running() ? queue.place() : queue?.left() ? `${queue.left()} pa ang natitira` : 'Ilang ideya, isang pindot'; },
   time: () => times.of(graph.nodes.filter((n) => isReady(graph, n) && !isOff(graph, n) && !TYPES[n.type].posts).map((n) => n.type)), ideas: async (count, used) => { const script = graph.nodes.find((n) => n.type === 'script'); const { ideas } = await askBox({ action: 'trend', niche: '', place: 'all', angle: '', to: script?.values.to || 'tl', count, used }); return ideas.map((i) => i.topic); },
   show: (f) => { $('outcomeTitle').textContent = 'Tapos na ang video'; $('outcomeNote').textContent = ''; $('outcomeList').replaceChildren(uploadKit({ video: f.video, name: f.name, picture: f.picture, srt: null, link: keptLink, note: (t) => { $('outcomeNote').textContent = t; }, first: '', score: f.score, heading: f.topic.slice(0, 90), kit: f.kit })); $('outcomeDialog').showModal(); } });
