@@ -13,8 +13,9 @@ export const stageOf = (type) => TYPE[type] || (['comment', 'dm', 'analysis', 'n
 export const stageOfBot = (bot) => BOT[bot] || '';
 const HOUR = 3600e3;
 // What waits for the owner, the most urgent first. Only what is really so: { id, bad, text, do, href | meter }.
-export function needsOf({ jobs = [], autos = null, ai = null, hand = false, now = Date.now() }) {
+export function needsOf({ jobs = [], autos = null, ai = null, hand = false, shut = false, now = Date.now() }) {
   const out = []; const name = (j) => String(j.name || 'video').replaceAll('-', ' ').slice(0, 60); const day = 3 * 24 * HOUR;
+  if (shut) out.push({ id: 'shut', bad: true, text: 'Sarado ang lalagyan ng site sa Vercel. Wala munang 24/7, auto-post at Inbox, pero makakagawa pa rin sila ng video rito.', do: 'Tingnan sa Vercel', href: 'https://vercel.com/dashboard' });
   for (const j of jobs.filter((x) => x.status === 'failed' && now - x.sent < day).slice(0, 2)) out.push({ id: `f${j.id}`, bad: true, text: 'Hindi natuloy sa 24/7:', own: name(j), do: 'Tingnan sa 24/7', href: 'box.html' });
   for (const j of jobs.filter((x) => x.status === 'done' && x.missed?.length && now - x.sent < 2 * day).slice(0, 2)) out.push({ id: `m${j.id}`, bad: true, text: 'Tapos na pero hindi na-post:', own: name(j), do: 'I-post sa 24/7', href: 'box.html' });
   const stuck = jobs.filter((x) => x.status === 'waiting' && now - x.sent > 3 * HOUR); if (stuck.length) out.push({ id: 'stuck', bad: true, text: `${stuck.length} video ang mahigit 3 oras nang nakapila.`, do: 'Tingnan sa 24/7', href: 'box.html' });
@@ -71,5 +72,5 @@ export function createWork({ T, scene, stage, bar, press, look, frames, nameOf, 
     } if (tab === 'done') fill();
   }
   stage.append(line, need, sheet); for (const w of walls) w.films = () => doneOf(state.jobs).find((j) => j.id === w.id);
-  return { state, flow, count, open, done, eye, paint: paintBox, walls: walls.map((w) => Object.assign(w.glass, { film: () => w.films() })), tell(news) { Object.assign(state, news); if (news.autos || news.jobs) shown = ''; count(); if (news.jobs) hang(); if (tab) fill(); } };
+  return { state, flow, count, open, done, eye, paint: paintBox, walls: walls.map((w) => Object.assign(w.glass, { film: () => w.films() })), tell(news) { Object.assign(state, news); if (news.autos || news.jobs || 'shut' in news) shown = ''; count(); if (news.jobs) hang(); if (tab) fill(); } };
 }

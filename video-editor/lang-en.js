@@ -8610,4 +8610,23 @@ Tamang haba|Right length
 Marami ang nanonood nang walang tunog|Many people watch without sound
 May tawag sa manonood|Has a call to the viewer
 Lagyan ng follow, like o comment sa huling segundo|Add follow, like or comment in the last seconds
-Wala pang thumbnail|No thumbnail yet`);
+Wala pang thumbnail|No thumbnail yet
+Ngayon sa opisina|The office now
+Mga departamento|Departments
+Mga huling natapos|Last finished
+Buksan ang Bot log|Open the Bot log
+{0} ang gumagawa ngayon|{0} working now
+May kailangan kang tingnan|Something needs a look from you
+Handa ang buong team|The whole team is ready
+Bilang sa huling 24 na oras.|Counted over the last 24 hours.
+gawaing natapos|tasks finished
+Nasa {0}|At {0}
+Ine-edit sa cloud|Being edited in the cloud
+Gumagawa rito sa device mo: {0}|Working here on your device: {0}
+Walang ginagawang video ngayon. Mag-utos sa ibaba, o pindutin ang Run bot office.|No video is being made now. Write an order below, or press Run bot office.
+{0} video ang nakapila|{0} videos in line
+{0} gumagawa|{0} working
+{0} natapos|{0} finished
+Sarado ang lalagyan ng site sa Vercel. Wala munang 24/7, auto-post at Inbox, pero makakagawa pa rin sila ng video rito.|The storage of the site at Vercel is closed. No 24/7, auto-post and Inbox for now, but they can still make videos here.
+Tingnan sa Vercel|Look at Vercel
+{0} min|{0} min`);

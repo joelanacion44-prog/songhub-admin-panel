@@ -1552,8 +1552,8 @@ const loadAuto = () => (sessionStorage.getItem(PASSWORD) ? auto.load().catch((er
 async function refreshNight() {
   if (!sessionStorage.getItem(PASSWORD)) return;
   inbox = await askBox({ action: 'replyCount' }).catch(() => inbox);
-  const { jobs } = await askBox({ action: 'list' }).catch(() => ({}));
-  if (!jobs) return; cloudList = jobs; floor.news?.({ jobs });
+  const { jobs, why } = await askBox({ action: 'list' }).catch((error) => ({ why: error.message }));
+  if (!jobs) { floor.news?.({ shut: /lalagyan|storage/i.test(why || '') }); return; } cloudList = jobs; floor.news?.({ jobs, shut: false });
   const count = (...names) => jobs.filter((j) => names.includes(j.status)).length;
   const { step, nodes } = jobs.find((j) => j.status === 'working') || {};
   nightWorks = count('working') > 0 && (nodes ? 'Ginagawa ang Nodes mo sa cloud' : 'Nag-e-edit ng video sa cloud');
