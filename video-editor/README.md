@@ -148,6 +148,7 @@ Website para i-edit ang maiikling video:
 - **Sanhi at bunga sa dalawang tao** (`MATES` sa `stage.js`): nasasaktan ang sinuntok, napapaurong ang itinulak, tumatanggap ang binigyan
 - **Sasakyan, tubig at laro** (`rides.js`, `ride-things.js`): bisikleta, motor, kotse, jeep, bangka, langoy, basketball, singsing, luha ng tuwa
 - **Paghahambing ng style** (`openStyles` sa `node-board.js`): iisang eksena sa 9 na style
+- **Araw-araw na kilos** (`DAILY_WORDS` sa `rides.js`): akyat, kanta, tinda, away, paalam, himatay, habol ng aso, fireworks
 - **Storyboard** (`node-board.js`): bawat eksena bago gawin ang video, puwedeng baguhin ang kilos, lugar, oras at tauhan
 - **Basa sa kuwento** (`story-sense.js`): takot, mag-isa, kung sino ang dumating; ang hawak ay laging nasa ilalim ng mukha
 - **Iisang itsura** (`term.css`, class na `term` mula sa `lang.js`): hacker style sa buong site; ang dating kulay ay nasa Settings

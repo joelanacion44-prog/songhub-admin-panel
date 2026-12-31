@@ -23,7 +23,7 @@ const KINDS = {
 const NAMES = [['chicken', /\b(manok|tandang|inahin|sisiw|chickens?|roosters?|hens?)\b/i, '🐓🐔🐤🐥🐣'], ['duck', /\b(pato|bibe|itik|ducks?)\b/i, '🦆'], ['emu', /\b(emus?|ostrich\w*|abestrus)\b/i, '🦤'], ['bird', /\b(ibon|maya|kalapati|birds?|parrots?)\b/i, '🐦🦜🦅🕊'], ['dog', /\b(aso|tuta|dogs?|pupp\w+)\b/i, '🐕🐶'], ['cat', /\b(pusa|kuting|cats?|kittens?)\b/i, '🐈🐱'],
   ['carabao', /\b(kalabaw|carabaos?|buffalo\w*)\b/i, '🐃'], ['cow', /\b(baka|cows?|bulls?)\b/i, '🐄🐂'], ['pig', /\b(baboy|biik|pigs?)\b/i, '🐖🐷'], ['goat', /\b(kambing|tupa|goats?|sheep)\b/i, '🐐🐑'], ['horse', /\b(kabayo|horses?)\b/i, '🐎🐴'], ['mouse', /\b(daga|mouse|mice|rats?)\b/i, '🐁🐀🐭'], ['lion', /\b(leon|tigre|lions?|tigers?)\b/i, '🦁🐅'], ['monkey', /\b(unggoy|monkeys?)\b/i, '🐒🐵'], ['fish', /\b(isda|bangus|tilapia|fish\w*)\b/i, '🐟🐠🐡']];
 // Which animal a line is about, and whether there are many. "baka" also means "maybe", so it needs a picture or a word beside it.
-export function beastIn(say, items = []) {
+export function beastIn(said, items = []) { const say = String(said).replace(/\b(fish\s?ball\w*|squid\s?ball\w*|hot\s?dog\w*|kwek-?kwek|fried chicken|litson\w*|lechon\w*|tinola|adobong \w+|bulalo|tapa)\b/gi, ''); // food is no animal
   const found = NAMES.find(([kind, words, pictures]) => items.some((k) => pictures.includes(k)) || (words.test(say) && (kind !== 'cow' || /\b(ang|mga|isang|ng|sa) baka(ng)?\b|\b(cows?|bulls?)\b/i.test(say))));
   if (!found) return null;
   return { kind: found[0], many: /\b(mga|libo\w*|daan-daan|maraming?|lahat|kawan|dumagsa|sumugod|thousands?|hundreds?|many|herd|flock)\b|\d{2,}/i.test(say) || /\b(emus|birds|dogs|cats|cows|pigs|goats|horses|ducks|chickens|lions|monkeys|mice|rats)\b/i.test(say) };

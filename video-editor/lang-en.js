@@ -9089,4 +9089,23 @@ Naunang eksena|Scene before
 Susunod na eksena|Next scene
 Napili ang {0}. Ito na ang style ng video.|{0} was chosen. This is now the style of the video.
 Walang node na Animation na iginuguhit|There is no Animation node that draws
-ang kuwento mo sa 9 na style|your story in 9 styles`);
+ang kuwento mo sa 9 na style|your story in 9 styles
+Umaakyat|Climbing
+Kumakanta|Singing
+Nagtitinda|Selling
+MAY MALUBHA|SERIOUS FAULT
+HINDI NAPANOOD|NOT WATCHED
+PUWEDE NA|GOOD ENOUGH
+MAHINA PA|STILL WEAK
+Pasado: 75|Pass: 75
+Bago {0}, ngayon {1}, sa pinakamataas na 95|Before {0}, now {1}, at most 95
++{0} na kapit sa manonood|+{0} in holding viewers
+Walang naidagdag na puntos|No points were added
+Malakas na bago pa siyasatin|Already strong before the check
+{0}% ang matamlay|{0}% is dull
+Walang matamlay|Nothing is dull
+Pinanood ang mismong tapos na video: {0} larawan at ang tunog|Watched the finished video itself: {0} pictures and the sound
+Pinanood ang mismong tapos na video: {0} larawan at ang tunog, {1} ikot|Watched the finished video itself: {0} pictures and the sound, {1} rounds
+Walang matamlay, nakatigil, itim o tahimik na bahagi|No dull, frozen, black or silent part
+Iba pa: {0}|More: {0}
+Lahat ng nakita: {0}|Everything found: {0}`);

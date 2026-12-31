@@ -1,7 +1,7 @@
 // What people do in a scene: sitting down, walking, eating, sleeping and so on, as numbers for the 3D people (deep) and for the drawn ones (flat). No page and no 3D here, so the server and the tests can read it.
 import { deepMove, flatMove, MOVE_WORDS, MOVES, MOVES_ALIKE, MOVES_FACE } from './feelings-move.js';
 import { deepGesture, flatGesture } from './gestures.js';
-import { deepRide, flatRide, RIDE_WORDS, RIDES, RIDES_ALIKE, RIDES_FACE, RIDES_SPEED } from './rides.js';
+import { DAILY_WORDS, deepRide, flatRide, known as isRiding, RIDE_WORDS, RIDES, RIDES_ALIKE, RIDES_FACE, RIDES_SPEED } from './rides.js';
 
 const { sin, cos, abs, min, max, PI, floor } = Math;
 export const DOINGS = {
@@ -14,7 +14,7 @@ export const FACE_OF = { dance: 'happy', jump: 'happy', wave: 'happy', laugh: 'h
 export const FEELINGS = ['happy', 'sad', 'shock', 'angry', 'doubt', 'plain'];
 // Words of a line or a picture that say what somebody does; the first that fits.
 export const DOING_WORDS = [
-  ...RIDE_WORDS, ...MOVE_WORDS,
+  ...RIDE_WORDS, ...DAILY_WORDS, ...MOVE_WORDS,
   ['sit_down', /\b(umupo|naupo|uupo|sat down|sits down)\b/], ['stand_up', /\b(tumayo|tatayo|bumangon|stood up|stands up|gets up)\b/], ['sleep', /\b(natutulog|natulog|nakatulog|himbing|nakahiga|humiga|asleep|sleeping|sleeps|lying in bed)\b/], ['run', /\b(tumakbo|tumatakbo|tatakbo|kumaripas|sprint\w*|running|runs|ran)\b/], ['cry', /\b(umiyak|umiiyak|humagulgol|humahagulgol|crying|cries|sobbing|weeping)\b/], ['laugh', /\b(tumawa|tumatawa|humalakhak|humahalakhak|laugh\w*)\b/], ['knock', /\b(kumatok|kumakatok|knock\w*)\b/], ['hide', /\b(nagtago|nagtatago|hiding|hides|hid)\b/], ['pray', /\b(nagdasal|nagdarasal|lumuhod|nakaluhod|pray\w*|kneel\w*)\b/], ['fall', /\b(natumba|nadapa|nadulas|bumagsak siya|fell down|collapsed|trips over)\b/],
   ['call', /\b(tumawag|tumatawag|kausap sa telepono|on the phone with|calling)\b/], ['phone', /\b(nag-?(?:text|scroll|cellphone|chat)|nagti-?text|texting|scrolling|looking at (?:his|her|the) phone)\b/], ['type', /\b(nagta-?type|nagko-?computer|typing|at (?:his|her|the) (?:laptop|computer))\b/], ['read', /\b(nagbasa|nagbabasa|binasa|binabasa|reading|reads)\b/], ['write', /\b(nagsulat|nagsusulat|sinulat|isinulat|writing|writes)\b/], ['cook', /\b(nagluto|nagluluto|niluto|nilaga|nagprito|cooking|cooks|frying|stirring)\b/], ['eat', /\b(kumain|kumakain|sumubo|eating|eats|ate)\b/], ['drink', /\b(uminom|umiinom|humigop|drinking|drinks)\b/], ['sweep', /\b(nagwalis|nagwawalis|sweeping|sweeps)\b/], ['wash', /\b(naglaba|naglalaba|naghugas|naghuhugas|washing|laundry)\b/], ['dig', /\b(naghukay|naghuhukay|nagbungkal|nagtanim|nagtatanim|digging|digs|planting|hoeing)\b/], ['carry', /\b(nagbuhat|nagbubuhat|binuhat|pasan|carrying|carries)\b/], ['dance', /\b(sumayaw|sumasayaw|danc(?:e|es|ing))\b/], ['jump', /\b(tumalon|tumatalon|lumundag|jump\w*)\b/], ['wave', /\b(kumaway|kumakaway|waving|waves (?:goodbye|hello))\b/], ['sit', /\b(nakaupo|sitting|seated|sits)\b/],
 ];
@@ -42,7 +42,7 @@ function planted(t, speed, wide, bend) {
 }
 function steps(t, speed, wide, bend) { const s = sin(t * speed); return { legL: [s * wide, 0, max(0.03, sin(t * speed - 1.1 + PI)) * bend], legR: [-s * wide, 0, max(0.03, sin(t * speed - 1.1)) * bend], s, up: abs(cos(t * speed)) }; }
 export function deep(act, t, seed = 0, talks = false) {
-  if (Object.hasOwn(RIDES, act) || act === 'aboard') return deepRide(act, t, seed, talks);
+  if (isRiding(act)) return deepRide(act, t, seed, talks);
   const quick = sin(t * 9); const slow = sin(t * 2.2 + seed); const bite = ease(sin(t * 2.1 - 0.9) * 0.9 + 0.35); // a hand on its way to the mouth and back
   const speaks = talks ? { armR: [-0.7 + slow * 0.16, 0.16, 1.3 + sin(t * 3.4) * 0.35, -0.2] } : {};
   switch (act) {
@@ -84,7 +84,7 @@ const STAND = { low: 0, lean: 0, hop: 0, legs: [[[-26, -66], [-27, -14]], [[26, 
 const SEAT = { ...STAND, low: 50, seat: 1, legs: [[[52, -72], [44, -14]], [[84, -66], [88, -14]]], arms: [[-84, -172], [-18, -124], [92, -172], [78, -120]] };
 const flatSteps = (t, speed, wide, high) => [PI, 0].map((o, i) => { const [at, up] = stride((t * speed + o - PI / 2) / (2 * PI)); const x = at * wide; const lift = up * high; return [[(i ? 12 : -12) + x * 0.55 + 10 + lift * 0.5, -68 - lift * 0.35], [(i ? 12 : -12) + x, -14 - lift]]; });
 export function flat(act, t, seed = 0, talks = false) {
-  if (Object.hasOwn(RIDES, act) || act === 'aboard') return flatRide(act, t, seed, talks);
+  if (isRiding(act)) return flatRide(act, t, seed, talks);
   const slow = sin(t * 2.2 + seed); const quick = sin(t * 9); const bite = ease(sin(t * 2.1 - 0.9) * 0.9 + 0.35); const speak = [[98, -196], [112 + sin(t * 4.3) * 12, -240 + cos(t * 4.3) * 14]]; const arms = (e1, h1, e2, h2) => [e1, h1, e2, h2];
   switch (act) {
     case 'walk': { const s = sin(t * 5.6); return { ...STAND, hop: abs(cos(t * 5.6)) * 8, lean: 0.04, legs: flatSteps(t, 5.6, 55, 26), arms: arms([-76, -178], [-62 + s * 52, -134], [80, -178], [66 - s * 52, -134]) }; }

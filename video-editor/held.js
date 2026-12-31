@@ -19,9 +19,9 @@ const plain = (key) => String(key).replace(/\uFE0F/g, '');
 const TAKEN = /\b(hawak\w*|hinawakan|hinahawakan|dala|dala-dala|dinala|bitbit|binitbit|kinuha|kukunin|kunin|dinampot|pinulot|inabot|iniabot|ibinigay|binigay|tinanggap|natanggap|ipinakita|ginamit|gamit|sinindihan|binuhat|buhat|yakap|niyakap|itinutok|itinaas|suot|bumili|binili|holds?|holding|carr(?:y|ies|ied|ying)|took|takes|picked up|grabbed|with (?:his|her|a))\b/i;
 const PLACED = /\b(nasa|nakapatong|nakalapag|ipinatong|inilapag|nilapag|iniwan|naiwan|nakita|natagpuan|natuklasan|tumunog|tumutunog|nahulog|nalaglag|nawala|nawawala|nakasabit|lumapag|lumutang|bumukas|sumabog|sa (?:ibabaw|ilalim|loob|tabi|harap|likod) ng|sa (?:mesa|lamesa|sahig|kama|istante|damo|lupa|kalsada)|on the|under the|left (?:his|her|the)|rang|ringing|found|fell)\b/i;
 // What the person does with both hands or lying down; those have things of their own.
-const BUSY = new Set(['eat', 'drink', 'phone', 'call', 'read', 'write', 'type', 'cook', 'sweep', 'wash', 'dig', 'carry', 'pray', 'sleep', 'fall', 'knock', 'hide', 'work', 'view', 'together', 'hug', 'clap', 'tremble', 'stretch', 'shrug', 'bow', 'punch', 'push', 'pull', 'shout', 'ears', 'palm', 'ball', 'joy', ...CARRIED]);
+const BUSY = new Set(['eat', 'drink', 'phone', 'call', 'read', 'write', 'type', 'cook', 'sweep', 'wash', 'dig', 'carry', 'pray', 'sleep', 'fall', 'knock', 'hide', 'work', 'view', 'together', 'hug', 'clap', 'tremble', 'stretch', 'shrug', 'bow', 'punch', 'push', 'pull', 'shout', 'ears', 'palm', 'ball', 'joy', 'climb', 'sell', ...CARRIED]);
 export function isHeld({ key = '', say = '', act = '', size = 1, floor = false } = {}) {
-  if (inSky(key) || isVehicle(key) && plain(key) !== '🏀') return false; // rain is not in a hand, and a jeep neither
+  if (/🎆|🎇|🧨/u.test(key) || inSky(key) || isVehicle(key) && plain(key) !== '🏀') return false; // rain is not in a hand, and a jeep neither
   if (moveOf(say)) return !STAYS.has(plain(key)) && (act === 'together' || !BUSY.has(act)) && size <= 3.7 && (!floor || Boolean(HOW[plain(key)] || SMALL[plain(key)]));
   const k = plain(key); if (STAYS.has(k) || BUSY.has(act) || size > 3.7 || (floor && !HOW[k])) return false; if (act === 'hold') return true;
   const taken = say.search(TAKEN); const placed = say.search(PLACED); return taken >= 0 ? placed < 0 || taken < placed : placed < 0;
