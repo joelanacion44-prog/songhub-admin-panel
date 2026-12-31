@@ -1,5 +1,6 @@
 // The robots of the 3D office. All are drawn at once, part by part, so that an old computer can show them: one call for all heads, one for all arms.
 const { cos, min, max, PI, sin } = Math;
+import { COATS } from './hall-zones.js';
 const FACES = ['neutral', 'happy', 'blink', 'talk', 'focus', 'surprised', 'wonder', 'love'];
 // Every face in one picture, white on nothing; the colour comes from the bot.
 function atlas(T) {
@@ -37,6 +38,7 @@ export function createBots(T, scene, bots, tones, plastic) {
   const flat = (r) => new T.CircleGeometry(r, 28).rotateX(-PI / 2); const shade = document.createElement('canvas'); shade.width = shade.height = 64; const sx = shade.getContext('2d'); const g = sx.createRadialGradient(32, 32, 4, 32, 32, 32); g.addColorStop(0, '#000000c0'); g.addColorStop(1, '#00000000'); sx.fillStyle = g; sx.fillRect(0, 0, 64, 64);
   part.shade = mesh(flat(0.46), new T.MeshBasicMaterial({ map: new T.CanvasTexture(shade), transparent: true, depthWrite: false })); part.ring = mesh(new T.RingGeometry(0.34, 0.4, 34).rotateX(-PI / 2), new T.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }));
   const tone = tones.map((c) => new T.Color(c)); tone.forEach((c, i) => { part.ears.setColorAt(i, c); part.belt.setColorAt(i, c); part.ring.setColorAt(i, c); colours.setXYZ(i, c.r, c.g, c.b); });
+  bots.forEach((b, i) => { const c = new T.Color(COATS[b.id] || '#ffffff'); part.head.setColorAt(i, c); part.body.setColorAt(i, c.clone().lerp(new T.Color('#ffffff'), 0.12)); }); // the coat of each, as on its picture
   part.shade.renderOrder = 1; part.ring.renderOrder = 2; part.face.renderOrder = 3;
 
   /* ---------- one skeleton that poses for all ---------- */

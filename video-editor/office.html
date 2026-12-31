@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="navy.css">
   <link rel="stylesheet" href="smart.css">
   <link rel="stylesheet" href="hall.css">
+  <link rel="stylesheet" href="hall-desk.css">
 </head>
 <body class="office">
   <header>
@@ -45,13 +46,16 @@
   <main>
     <nav class="deck" aria-label="Mga gamit ng opisina">
       <button id="officeRun" class="primary" type="button">Run bot office</button>
-      <button id="toAuto" type="button">Automation</button>
-      <button id="toUpload" type="button">Mag-upload</button>
       <button id="toChat" type="button" aria-controls="side">Bot chat</button>
+      <button id="toAuto" type="button">Automation</button>
       <button id="toLog" type="button" aria-controls="side">Bot log</button>
-      <button id="toPosts" type="button">Schedule</button>
-      <button id="toHand" type="button">Ipasa kay Claude</button>
-      <a class="button" id="toNodes" href="nodes.html">Auto post</a>
+      <button id="deckMore" type="button" popovertarget="deckRest">Higit pa</button>
+      <div id="deckRest" popover aria-label="Higit pa">
+        <button id="toUpload" type="button">Mag-upload</button>
+        <button id="toPosts" type="button">Schedule</button>
+        <button id="toHand" type="button">Ipasa kay Claude</button>
+        <a class="button" id="toNodes" href="nodes.html">Auto post</a>
+      </div>
     </nav>
     <button id="autoLine" type="button" hidden></button>
     <div id="runBar" hidden>

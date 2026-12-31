@@ -924,6 +924,7 @@ $('sideClose').addEventListener('click', () => { document.body.classList.remove(
 if (wide.matches && localStorage.getItem('office-side')) document.body.classList.add('side-open');
 $('toChat').addEventListener('click', () => { showSide('chat'); if (matchMedia('(pointer:fine)').matches) $('groupInput').focus({ preventScroll: true }); });
 $('toLog').addEventListener('click', () => showSide('log'));
+$('deckRest').addEventListener('click', (e) => { if (e.target.closest('button,a')) $('deckRest').hidePopover?.(); });
 for (const [button, dialog] of [['toUpload', 'upDialog'], ['toPosts', 'postsDialog'], ['toHand', 'handDialog']]) {
   $(button).addEventListener('click', () => { if (dialog === 'handDialog') renderRun(); if (dialog === 'postsDialog') $('manual').open ||= !$('noPosts').hidden; $(dialog).showModal(); });
   $(dialog).querySelector('.shut').addEventListener('click', () => $(dialog).close());
@@ -1455,7 +1456,7 @@ function renderBots() {
   const line = (...ids) => ids.map((id) => [id, BOTS[id].name, state[id] || auto?.planOf(id) || (id === 'night' ? cloud : office.results[id] ? `Huling gawa: ${when(office.results[id].at)}` : BOTS[id].about || EDITOR_BOTS[id][1]), `#${id}`, id !== 'night' && id !== 'posting' && Boolean(state[id] || office.results[id]), id === 'posting' && due > 0]);
   crew = new Map(line(...Object.keys(WRITERS), ...EDITING, 'seo', 'schedule', 'posting', 'night').map((b) => [b[0], b]));
   $('toPosts').textContent = due ? `Schedule (${due})` : 'Schedule';
-  $('toPosts').classList.toggle('due', due > 0);
+  $('toPosts').classList.toggle('due', due > 0); $('deckMore').classList.toggle('waits', due > 0);
   showFloor();
 }
 

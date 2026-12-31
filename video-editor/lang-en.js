@@ -8297,4 +8297,52 @@ Mga detalye|Details
 Iba pang simula|Other ways to start
 Pumili muna ng video|Choose a video first
 Handa na ang huling project|The last project is ready
-{0} file, handa na|{0} files, ready`);
+{0} file, handa na|{0} files, ready
+Ano ang dapat unahin ngayon?|What should come first today?
+Ibuod ang nagawa ninyo|Sum up what you did
+Ano ang bago ngayong araw?|What is new today?
+Tawagin silang lahat|Call them all
+Ligtas ba ang site ngayon?|Is the site safe now?
+Paano umiwas sa phishing?|How to avoid phishing?
+May sira ba ngayon?|Is anything broken?
+Bakit mabagal ang site?|Why is the site slow?
+Gumawa ng 5 title|Make 5 titles
+Anong hashtags ang bagay?|Which hashtags fit?
+Isalin sa English ang title ko|Translate my title to English
+Gawing Taglish ang script ko|Turn my script into Taglish
+Paikliin ang script ko|Shorten my script
+Palakasin ang unang linya|Make the first line stronger
+Paano ko mapapaganda ang video ko?|How can I improve my video?
+Anong haba ang bagay?|Which length fits?
+Anong effects ang bagay?|Which effects fit?
+Paano ang magandang transition?|How to make a good transition?
+Anong style ng captions ang malakas?|Which caption style is strong?
+Gaano karaming salita bawat linya?|How many words per line?
+Anong B-roll ang kailangan?|Which B-roll is needed?
+Saan ako kukuha ng clip?|Where do I get clips?
+Anong style ang bagay sa kuwento?|Which style fits the story?
+Mag-isip ng eksena|Think of a scene
+Anong musika ang bagay?|Which music fits?
+Gaano kalakas ang musika?|How loud should the music be?
+Anong tunog sa hook?|Which sound for the hook?
+Saan maglalagay ng tunog?|Where to put sounds?
+Anong laki ang pang-TikTok?|Which size for TikTok?
+Bakit malabo ang export?|Why is the export blurry?
+Isulat ang caption ng post|Write the caption of the post
+Kailan dapat mag-post?|When should I post?
+Ano ang naka-schedule?|What is scheduled?
+Gumawa ng plano sa isang linggo|Make a plan for one week
+Gawing 3 post ang isang video|Turn one video into 3 posts
+Gawing carousel ang script|Turn the script into a carousel
+Ano ang ginagawa sa 24/7?|What does 24/7 do?
+Ano ang natapos kagabi?|What was finished last night?
+Kumusta ang views ko?|How are my views?
+Bakit bumagsak ang video?|Why did the video flop?
+Sumulat ng sagot sa comment|Write a reply to a comment
+Anong unang comment ang maganda?|What is a good first comment?
+Sumulat ng sagot sa chat|Write a reply to a chat
+Paano sasagot sa galit?|How to answer somebody angry?
+Isulat ang text ng ads|Write the text of the ads
+Sino ang dapat targetin?|Who should be targeted?
+Itanong o iutos|Ask or order
+Nasa computer niya|On its computer`);
