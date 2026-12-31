@@ -1,5 +1,6 @@
 // Who has a thing in the hand and where the others stand: a person holds what the line is about, whatever they do, unless the line says that it is somewhere; everything else is put on a table, a bed or a shelf that is there, or on the ground.
 import { T } from './bloke-kit.js';
+import { SMALL } from './small-things.js';
 
 const { abs, max, min, sin } = Math;
 // How a thing is held. grip: the point of it that is in the hand; size: how large it is there; hang: with the arm down; both: with two hands before the body; no: never.
@@ -9,6 +10,9 @@ const DEEP = 0; const HOW = {
   '📦': { both: 1, size: 0.52 }, '🎁': { both: 1, size: 0.72 }, '💻': { both: 1, size: 0.62 }, '📻': { both: 1, size: 0.6 }, '🎂': { both: 1, size: 0.62 }, '🍜': { both: 1, size: 0.62 }, '🤖': { both: 1, size: 0.5 }, '🪴': { both: 1, size: 0.55 }, '💐': { grip: [0, 0.25, 0], size: 0.62 }, '🖼': { both: 1, size: 0.5 }, '🧪': { both: 1, size: 0.6 }, '🔮': { both: 1, size: 0.62 }, '🏆': { grip: [0, 0.2, 0], size: 0.58 }, '⚽': { size: 0.7 }, '🏀': { size: 0.7 }, '🗺': { size: 0.6 }, '📜': { size: 0.6 }, '🕯': { size: 0.6 }, '📖': { size: 0.62 }, '🔑': { size: 0.9 }, '💍': { size: 0.75 }, '🪙': { size: 0.55 },
 };
 const STAYS = new Set(['🪞', '🪟', '🚪', '🛏', '🪑', '🛋', '🕰', '⚰', '🪦', '💡', '☎', '🗄', '🔥', '🚲', '🪜', '🛒', '🚀', '🛸', '⛺', '🌀', '🔭', '💎']);
+// What happens to it while the line is spoken: it is picked up, put down, given to somebody or it falls. at: where in the line the word is, from 0 to 1.
+const MOVES = [['drop', /\b(nahulog|nalaglag|nabitawan|nabitiwan|nadulas sa kamay|dropped|drops|fell from)\b/i], ['put', /\b(inilapag|nilapag|ilapag|ipinatong|pinatong|ibinaba|inilagay|nilagay|iniwan|put (?:down|it)|placed|left (?:his|her|the))\b/i], ['give', /\b(ibinigay|binigay|iniabot|inabot kay|inabot sa|ipinasa|gave|gives|handed|hands (?:him|her|it))\b/i], ['pick', /\b(kinuha|kukunin|dinampot|pinulot|dumampot|pumulot|hinablot|picked up|picks up|grabbed|grabs|took|takes)\b/i]];
+export function moveOf(say) { let best = null; for (const [kind, words] of MOVES) { const at = String(say).search(words); if (at >= 0 && (!best || at < best.from)) best = { kind, from: at }; } return best && { kind: best.kind, at: Math.min(0.75, best.from / Math.max(12, say.length)), low: best.kind === 'pick' && /\b(dinampot|pinulot|dumampot|pumulot|sahig|lupa|kalsada|damo|picked up)\b/i.test(say) || best.kind === 'put' && /\b(sahig|lupa|kalsada|damo|floor|ground)\b/i.test(say) }; }
 const plain = (key) => String(key).replace(/\uFE0F/g, '');
 // Words that say that it is in a hand, and words that say where it is instead.
 const TAKEN = /\b(hawak\w*|hinawakan|hinahawakan|dala|dala-dala|dinala|bitbit|binitbit|kinuha|kukunin|kunin|dinampot|pinulot|inabot|iniabot|ibinigay|binigay|tinanggap|natanggap|ipinakita|ginamit|gamit|sinindihan|binuhat|buhat|yakap|niyakap|itinutok|itinaas|suot|bumili|binili|holds?|holding|carr(?:y|ies|ied|ying)|took|takes|picked up|grabbed|with (?:his|her|a))\b/i;
@@ -16,6 +20,7 @@ const PLACED = /\b(nasa|nakapatong|nakalapag|ipinatong|inilapag|nilapag|iniwan|n
 // What the person does with both hands or lying down; those have things of their own.
 const BUSY = new Set(['eat', 'drink', 'phone', 'call', 'read', 'write', 'type', 'cook', 'sweep', 'wash', 'dig', 'carry', 'pray', 'sleep', 'fall', 'knock', 'hide', 'work', 'view', 'together']);
 export function isHeld({ key = '', say = '', act = '', size = 1, floor = false } = {}) {
+  if (moveOf(say)) return !STAYS.has(plain(key)) && (act === 'together' || !BUSY.has(act)) && size <= 3.7 && (!floor || Boolean(HOW[plain(key)] || SMALL[plain(key)]));
   const k = plain(key); if (STAYS.has(k) || BUSY.has(act) || size > 3.7 || (floor && !HOW[k])) return false; if (act === 'hold') return true;
   const taken = say.search(TAKEN); const placed = say.search(PLACED); return taken >= 0 ? placed < 0 || taken < placed : placed < 0;
 }
@@ -25,11 +30,14 @@ export function namedInHand(say, find) {
   for (const w of after) { const word = w.toLowerCase().replace(/[^\p{L}-]/gu, ''); if (word.length < 3 || /^(ang|mga|niya|nila|nito|kanyang|kaniyang|isang|yung|yong|ito|iyon|the|his|her|kay|para|habang|papunta|pauwi|sa|ng|ni|si|lola|lolo|nanay|tatay|bata|ate|kuya)$/.test(word) || /^\p{Lu}/u.test(w)) continue; const got = find(word); if (got) return got; }
   return '';
 }
-export const howOf = (key) => HOW[plain(key)] || {};
+export const howOf = (key) => HOW[plain(key)] || SMALL[plain(key)]?.how || {};
 
 // Puts it in the hand of a person of any style, after the person has moved. steady: for a shot from close by the hand is still.
 const CALM = new Set(['', 'talk', 'think', 'sad', 'walk', 'sit', 'sit_down', 'stand_up', 'point', 'hold', 'cry', 'run']);
-export function intoHand(hero, item, t, act, steady = false) {
+const ease = (p) => { const x = min(1, max(0, p)); return x * x * (3 - 2 * x); };
+// How far it is out of the hand at a time: 0 in the hand, 1 where it was or comes. when: the second of the word.
+export function outOf(move, t, when) { if (!move) return 0; const p = (t - when) / (move.kind === 'drop' ? 0.62 : 0.55); return move.kind === 'pick' ? 1 - ease(p) : move.kind === 'drop' ? min(1, max(0, p)) : ease(p); }
+export function intoHand(hero, item, t, act, steady = false, trip = null) {
   const { grip = [0, 0, 0], size = 0.66, hang, both, tilt = 0 } = item.userData.how; const u = hero.userData; const j = u.joints; const top = item.userData.how.top || item.userData.size; const y = hang ? top : grip[1]; const wide = item.userData.span * size;
   if (item.parent !== hero) hero.add(item); item.scale.setScalar(size); item.rotation.set(0, steady ? 0.25 : -0.12 + sin(t * 1.1) * 0.05, tilt);
   let at; let deep = 0.16;
@@ -37,8 +45,15 @@ export function intoHand(hero, item, t, act, steady = false) {
     if (steady || CALM.has(act) || hang || both) { const go = ['walk', 'run'].includes(act) && !steady ? sin(t * 7.6) * 0.1 : sin(t * 1.7) * 0.03; const [x, out, bend] = hang ? [-0.12 + go, 0.2, 0.12] : [(j.film ? -0.34 : -0.56) + go, both ? 0 : j.film ? 0.1 : -0.2, j.film ? 0.98 : 1.12]; const set = (a, e, side) => { a.rotation.set(j.elbowR ? x : x - 0.75, 0, side * out); e?.rotation.set(-bend, both ? -side * 0.32 : 0, 0, 'YXZ'); }; set(j.armR, j.elbowR, 1); if (both) set(j.armL, j.elbowL, -1); if (j.handR) j.handR.rotation.x = 0; }
     hero.updateMatrixWorld(true); const p = hero.worldToLocal((j.handR || j.armR).getWorldPosition(new T.Vector3())); at = both ? [0, p.y, p.z] : [p.x, p.y, p.z]; if (!hang) deep = both ? 0.12 : 0.2; else deep = 0.05;
   }
+  const rest = trip ? 1 - (trip.kind === 'give' || trip.kind === 'drop' ? 0 : trip.out) : 1; // how much the arm carries
   const lift = hang || grip[1] ? 0 : u.paper ? 0.04 : 0.12; const c = Math.cos(tilt); const s = sin(tilt);
-  item.position.set(at[0] - (grip[0] * c - y * s) * size, at[1] + lift - (grip[0] * s + y * c) * size, at[2] + deep + (grip[2] || DEEP) * size); u.gripped = true;
+  item.position.set(at[0] - (grip[0] * c - y * s) * size, at[1] + lift - (grip[0] * s + y * c) * size, at[2] + deep + (grip[2] || DEEP) * size); if (j?.head && !u.paper && CALM.has(act)) { const look = 0.55 + 0.45 * sin(t * 0.8 + 1); j.head.rotation.x += 0.14 * look * rest; j.head.rotation.y += (both ? 0 : 0.2) * look * rest; } // a look at it now and then
+  if (!trip || !trip.out) return;
+  // On its way: from the table or the ground to the hand, back, to somebody else, or down with a bounce.
+  const from = item.position.clone(); const p = trip.out; const to = hero.worldToLocal(new T.Vector3(...trip.spot)); const big = (0.85 / hero.scale.x);
+  if (trip.kind === 'drop') { const fall = min(1, p); const y = from.y + (to.y - from.y) * fall * fall; const after = max(0, trip.since - 0.62); const hop = after < 0.42 ? abs(sin((after / 0.42) * Math.PI)) * 0.34 : after < 0.68 ? abs(sin(((after - 0.42) / 0.26) * Math.PI)) * 0.1 : 0; item.position.set(from.x + (to.x - from.x) * fall, y + hop, from.z + (to.z - from.z) * fall); item.rotation.z = tilt + (fall + min(1, after / 0.68)) * 0.7 * (after > 0.68 ? 1 : 1); if (!item.userData.how.stand) item.rotation.x = -min(1, after / 0.4) * 0.35; } else {
+    item.position.set(from.x + (to.x - from.x) * p, from.y + (to.y - from.y) * p + sin(p * Math.PI) * 0.28, from.z + (to.z - from.z) * p); if (trip.kind !== 'give') item.rotation.z = tilt * (1 - p); }
+  item.scale.setScalar(size + (trip.kind === 'give' ? 0 : (big - size) * p));
 }
 // Where it is in the world, for the camera.
 export function whereHeld(item) { const p = item.getWorldPosition(new T.Vector3()); return [p.x, p.y, p.z]; }

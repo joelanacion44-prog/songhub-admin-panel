@@ -3286,7 +3286,7 @@ unang segundo: {0}|first second: {0}
 Nakikinig ang bot ng Captions|The Captions bot is listening
 Pinapanood ng Direktor ang tapos na video|The Director is watching the finished video
 {0} tunog sa mga sandali|{0} sounds at the moments
-galaw ng kamera|camera movement
+galaw ng kamera|camera moves
 Tinatapos ang mga detalye|Finishing the details
 malakas na simula|strong start
 {0} matamlay na bahagi ang ginising|{0} dull parts were woken up
@@ -5312,7 +5312,7 @@ Pinapanood muna ang video|Watching the video first
 Tinitingnan kung nakakatawa, drama o iba pa|Seeing if it is funny, a drama or something else
 Ayon sa mga salita lang, dahil hindi makatingin ang AI ngayon.|Only by the words, because the AI cannot look right now.
 {0}: ginagawa ang edit|{0}: making the edit
-Nakita ng AI|Seen by the AI
+Nakita ng AI|The AI saw
 Pinili mo|You chose it
 Liwanagan ang clip|Brighten the clip
 Bagalan ang clip|Slow down the clip
@@ -7321,7 +7321,7 @@ Talbog pababa|Bounce down
 Tagapagbalita|Newscaster
 Pabulong|Whispering
 Lokasyon|Location
-Ginawa|Made
+Ginawa|Did
 Baha|Flood
 Baga|Embers
 Kalikasan|Nature
@@ -8784,4 +8784,8 @@ Abala ang server. Sinusubukan ulit…|The server is busy. Trying again…
 Sarado pa ang mga account ng site. I-download ang video, tapos ikaw muna ang mag-upload|The accounts of the site are still closed. Download the video and upload it yourself for now
 Ikaw muna ang mag-upload sa {0}: sarado pa ang mga account ng site|Upload it to {0} yourself for now: the accounts of the site are still closed
 Tapos na ang video. Ikaw muna ang mag-upload: nasa Resulta ang video at ang mga salita.|The video is finished. Upload it yourself for now: the video and the words are in Result.
-Buo na. Tapos na ang lahat ng node.|Complete. All nodes are finished.`);
+Buo na. Tapos na ang lahat ng node.|Complete. All nodes are finished.
+Binubuksan ang Nodes|Opening Nodes
+Mga file|Files
+Oras ng bawat hakbang|Time of each step
+{0} node|{0} nodes`);

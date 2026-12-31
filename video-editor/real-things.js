@@ -2,6 +2,7 @@
 import { Kit, T, board } from './bloke-kit.js';
 import { flicker } from './acting.js';
 import { ALIVE, MORE } from './more-things.js';
+import { SMALL } from './small-things.js';
 
 const { PI } = Math; const WOOD = '#8a5a36'; const GOLD = '#e0b04a';
 const lamp = (color, power, x, y, z, far = 7) => { const l = new T.PointLight(color, power, far, 1.8); l.position.set(x, y, z); return l; };
@@ -32,7 +33,7 @@ export const REAL = {
 };
 REAL['🕯️'] = REAL['🕯']; REAL['🖼️'] = REAL['🖼']; REAL['🛏️'] = REAL['🛏']; REAL['🛋️'] = REAL['🛋']; REAL['🕰️'] = REAL['🕰']; REAL['⚰️'] = REAL['⚰']; REAL['☎️'] = REAL['☎']; REAL['🗄️'] = REAL['🗄']; REAL['📕'] = REAL['📖']; REAL['📚'] = REAL['📖']; REAL['🗝'] = REAL['🔑']; REAL['🗝️'] = REAL['🔑']; REAL['📞'] = REAL['☎']; REAL['⌛'] = REAL['⏰']; REAL['⏱'] = REAL['⏰'];
 for (const [key, more] of Object.entries(ALIVE)) Object.assign(REAL[key], more); // before the other names for them are read below, they are the same thing already
-for (const [key, thing] of Object.entries(MORE)) REAL[key] ??= thing;
+for (const [key, thing] of [...Object.entries(MORE), ...Object.entries(SMALL)]) REAL[key] ??= thing;
 export const realOf = (key) => (Object.hasOwn(REAL, key) ? key : '');
 // The thing itself. userData: { size, floor, wall, glass: a mesh whose picture is set by whoever is mirrored }.
 export function makeReal(key, night = false, held = false) {

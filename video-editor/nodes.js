@@ -1697,7 +1697,7 @@ async function drawScenes(node, signal) {
   setClear(node.values.clear === '1');
   try { return await makeScenes(node, signal); } finally { setLens(null); setClear(false); }
 }
-const DRAWN_AS = 'mga tauhan 19 '; // another one when the drawings have changed, so that films of the old look are made anew
+const DRAWN_AS = 'mga tauhan 20 '; // another one when the drawings have changed, so that films of the old look are made anew
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;
@@ -2942,6 +2942,7 @@ hud = createHud({ missing, time: timeSay,
   },
 });
 $('wishClose').addEventListener('click', () => $('wishDialog').close());
+dispatchEvent(new Event('nodes-ready')); // the opening screen goes (boot.js)
 await document.fonts.ready;
 if (!saved || tied || saved.wide !== isWide() || !localStorage.getItem('nodes-compact')) tidy(); // older boards have places for the tall cards of before
 else { render(); fit(graph.wide ? 0.85 : 0.72); }

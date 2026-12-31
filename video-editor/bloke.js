@@ -17,7 +17,7 @@ import { along, pathFor } from './camera-path.js';
 import { secondSpeaks, speechOf } from './acting.js';
 import { paperFolk } from './paper-folk.js';
 import { REAL, realOf, sideTable } from './real-things.js';
-import { howOf, intoHand, isHeld, namedInHand, topsOf } from './held.js';
+import { howOf, intoHand, isHeld, moveOf, namedInHand, outOf, topsOf } from './held.js';
 import { looked } from './stage.js';
 import { dress } from './folk.js';
 import { lookFrom } from './scene-words.js';
@@ -30,9 +30,11 @@ const inside_ = (world) => world.inside;
 function besideView(it, side) {
   const { size, wall, floor, span = 1, above = 0.35 } = it.userData; const { x, y, z } = it.position; const mid = y + size * (floor && !wall ? 0.6 : 0.45); const far = max(3, size * 1.5 + 1.2, span * 1.75 + 1.3); /* the whole of it is seen, also in a narrow picture */ const a = it.rotation.y + side * 0.32; const spot = (k) => [x + sin(a) * far * k, max(0.5, mid + above), z + cos(a) * far * k]; return { from: spot(1.14), to: spot(1), see: [x, mid, z], real: true };
 }
+// Where a thing is on its way from or to a hand, when the line tells of it: the word is heard at that part of the voice.
+function tripOf(world, plan, t, seconds) { const move = world.held?.userData.move; if (!move) return null; const when = 0.25 + move.at * (plan.spoken || seconds * 0.8); return { ...move, out: outOf(move, t, when), since: t - when }; }
 // What somebody has in the hand, from close by.
-function heldView(it, side, paper) {
-  const [x0, y, z] = it.userData.middle; const x = paper && side < 0 ? -x0 : x0; const far = max(2.7, it.userData.reach * 1.45 + 1.5); return { from: [x + side * 0.9, y + 0.5, z + far * 1.12], to: [x + side * 0.55, y + 0.35, z + far], see: [x * 0.82, y + 0.06, z], real: true };
+function heldView(it, side, paper, trip) {
+  let [x0, y, z] = it.userData.middle; if (paper && side < 0) x0 = -x0; if (trip?.out) { const q = trip.out; const [a, b, c] = trip.spot; x0 += (a - x0) * q; y += (b + 0.35 - y) * q; z += (c - z) * q; } const x = x0; const far = max(2.7, it.userData.reach * 1.45 + 1.5); return { from: [x + side * 0.9, y + 0.5, z + far * 1.12], to: [x + side * 0.55, y + 0.35, z + far], see: [x * 0.82, y + 0.06, z], real: true };
 }
 // The people of the 3D looks are filmed once more from the front, for the glass of a mirror.
 let pool = null;
@@ -166,7 +168,10 @@ function build(plan) {
   // A thing that is not large becomes as large as it is in life, and gets a place: on a table, a bed or a shelf of the room, on the ground, or on a stand of its own.
   const lifelike = (it, key) => { if (it.userData.real) return it; const k = 0.95 / it.userData.size; const g = new T.Group(); it.scale.setScalar(k); g.add(it); g.userData = { ...it.userData, size: 0.95, span: 0.95, real: key || 'thing', floor: false, wall: 0, wide: false }; return g; };
   const settle = (it, x, z) => { const turned = (p) => Math.atan2(-p[0] * 0.7, 7 - p[2]); it.scale.setScalar(0.85); scene.add(it); if (onFloor) { it.position.set(x * 0.8, 0, z + 0.3); it.rotation.y = turned([x, 0, z]); return null; } tops ??= inside || ['eatery', 'market', 'store'].includes(plan.at) ? topsOf(ground) : []; const free = tops.shift(); if (free) { it.position.set(...free); it.rotation.y = turned(free); return null; } const table = sideTable(1.15, !inside && !['street', 'city', 'terminal', 'rooftop'].includes(plan.at)); it.position.set(x, 1.15, z); it.rotation.y = turned([x, 0, z]); table.position.set(x, 0, z); scene.add(table); it.userData.table = table; return table; };
-  const give = (it, key) => { held = lifelike(it, key); held.userData.how = howOf(key); if (paper) hero.userData.holds = held.userData.how; intoHand(hero, held, 0, '', true); hero.updateMatrixWorld(true); const box = new T.Box3().setFromObject(held); const c = box.getCenter(new T.Vector3()); held.userData.middle = [c.x, c.y, c.z]; held.userData.reach = box.getSize(new T.Vector3()).length(); return held; };
+  const give = (it, key) => { held = lifelike(it, key); held.userData.how = howOf(key); if (paper) hero.userData.holds = held.userData.how; intoHand(hero, held, 0, '', true); hero.updateMatrixWorld(true); const box = new T.Box3().setFromObject(held); const c = box.getCenter(new T.Vector3()); held.userData.middle = [c.x, c.y, c.z]; held.userData.reach = box.getSize(new T.Vector3()).length();
+    const move = moveOf(say); if (move) { // where it comes from or goes to
+      let spot = [1.25, 0, 0.8]; if (move.kind === 'give') spot = other ? [other.position.x - 0.55, 1.5 * (other.scale.x || 1), other.position.z + 0.85] : null; else if (move.kind === 'drop') spot = [1.05, 0, 1.15]; else if (!move.low) { const table = sideTable(1.15, !inside && !['street', 'city', 'terminal', 'rooftop'].includes(plan.at)); table.position.set(1.32, 0, 0.45); scene.add(table); spot = [1.32, 1.15, 0.45]; } if (spot) held.userData.move = { ...move, spot }; }
+    return held; };
   const make = () => makeProp(name, { amount, gold: feel === 'happy' || /milyon|jackpot|panalo|nanalo/i.test(say), key: items[0], night, held: inHand === 0 });
   let beside = null; let close = null;
   if (name) {
@@ -291,14 +296,17 @@ function paint3d(w, h, t, part, plan) {
   plan.shots ??= {};
   const shots = (plan.shots[Math.round(seconds * 20)] ??= plan.host || roams(worldOf(plan)) ? shotsOf(plan, seconds) : (plan.tail && seconds > plan.tail + 1.5 ? (list) => closing(list, seconds) : (list) => list)(directed({ say: plan.say, n: plan.n, act: plan.act, angle: plan.angle, pair: Boolean(plan.pair), grand: isGrand(plan.spot), things: worldOf(plan).beside !== null || Boolean(amountIn(plan.say || '')) }, plan.tail && seconds > plan.tail + 1.5 ? seconds - plan.tail : seconds)));
   const at = max(0, shots.findLastIndex((s) => t >= s.from - 1e-6));
-  const shot = shots[at];
-  const world = worldOf(plan);
+  const world = worldOf(plan); let shot = shots[at];
+  const gone = tripOf(world, plan, t, seconds); if (gone) { // while it is picked up or falls, one quiet view from the front
+    const when = t - gone.since; const [a, b] = [when < 1 ? 0 : when - 0.5, Math.min(seconds, when + 1.35)]; if (t >= a && t < b && b - a > 0.6) shot = plan.tripShot ??= { n: shots[0].n, kind: 'wide', view: gone.kind === 'give' ? 'two' : 'full', from: a, to: b };
+    if (world.hero.userData.paper) world.hero.userData.holds = (gone.kind === 'pick' ? gone.out > 0.6 : gone.out > 0.4) ? null : world.held.userData.how;
+  }
   const { herd, clouds, runs, animal, pixel } = world;
   const { scene, hero, other, crowd, giant, beside, close, bits, feel } = world;
   const run = (t - shot.from) / max(0.3, shot.to - shot.from);
   const side = shot.n % 2 ? -1 : 1;
   const chosen = !shot.view && plan.angle && shot.kind !== 'insert' && !(plan.angle === 'likod' && giant); const placed = chosen ? placeFor(plan.angle, min(1, max(0, run)), side, world.inside) : null;
-  const inHand = world.held; const thing = shot.kind === 'insert' ? (beside?.userData.real ? beside : inHand) : null; const film = thing ? thing === inHand ? heldView(thing, side, Boolean(hero.userData.paper)) : besideView(thing, side) : shot.view && !shot.still && isGrand(plan.spot) && ['wide', 'full', 'high'].includes(shot.view) ? cardFor(plan.spot, side) : shot.view && shot.kind !== 'insert' ? pixel && world.open && ['wide', 'high'].includes(shot.view) ? filming({ kind: 'wide', n: 0 }, world, side) : standFor(shot.view, side, world.inside) : placed ? { from: placed.eye, to: placed.eye, see: placed.see, back: placed.back } : filming(shot.kind === 'insert' && !close ? { ...shot, kind: 'mid' } : shot, world, side);
+  const inHand = world.held; const thing = shot.kind === 'insert' ? (beside?.userData.real ? beside : inHand) : null; const film = thing ? thing === inHand ? heldView(thing, side, Boolean(hero.userData.paper), tripOf(world, plan, t, seconds)) : besideView(thing, side) : shot.view && !shot.still && isGrand(plan.spot) && ['wide', 'full', 'high'].includes(shot.view) ? cardFor(plan.spot, side) : shot.view && shot.kind !== 'insert' ? pixel && world.open && ['wide', 'high'].includes(shot.view) ? filming({ kind: 'wide', n: 0 }, world, side) : standFor(shot.view, side, world.inside) : placed ? { from: placed.eye, to: placed.eye, see: placed.see, back: placed.back } : filming(shot.kind === 'insert' && !close ? { ...shot, kind: 'mid' } : shot, world, side);
   if (film.card && h > w) { const nearer = (v) => [v[0] * 0.4, v[1], v[2]]; film.from = nearer(film.from); film.to = nearer(film.to); } // a narrow picture: the person stays in it, below the famous place
   const act = world.deed;
 
@@ -314,7 +322,7 @@ function paint3d(w, h, t, part, plan) {
   if (!plan.host) hero.userData.mouth = speech.on && !theirs ? speech.open : 0;
   hero.userData.move(t, film.thing ? (Object.hasOwn(DOINGS, act) ? ALIKE[act] : act) : film.back ? (['cheer', 'point', 'walk', 'run'].includes(act) ? act : '') : act, !film.back && (plan.host ? !does || Math.floor(t / 1.6) % 2 === 0 : speech.on && !theirs && !(act === 'together' && Math.floor(t / 1.7) % 2)), 0);
   const far = goes ? (film.card ? 0.22 : 1) * min(goes * hero.scale.x, 6.4 / max(0.5, shot.to - shot.from)) * (t - (shot.from + shot.to) / 2) : 0; if (goes) { const way = film.back ? PI : hero.rotation.y; hero.position.x = sin(way) * far + (film.card && h > w ? 0.8 : 0); hero.position.z = cos(way) * far; if (inside_(world) || plan.spot === 'obby') { hero.position.x = max(-3, min(3, hero.position.x)); hero.position.z = max(-2.6, min(2.6, hero.position.z)); } }
-  if (inHand) { intoHand(hero, inHand, t, act, thing === inHand); inHand.visible = !(film.back && hero.userData.paper); }
+  if (inHand) { intoHand(hero, inHand, t, act, thing === inHand, gone); inHand.visible = !(film.back && hero.userData.paper); }
   if (other && world.pair) { // the second one does something too: behind the first when both go somewhere, otherwise beside, turned to them
     const chases = goes && SPEED[plan.mate]; other.userData.near = Boolean(them); other.userData.mouth = 0; if (chases) { const way = hero.rotation.y; other.position.set(hero.position.x - sin(way) * 2, 0, hero.position.z - cos(way) * 2 - 0.25); other.rotation.y = way; if (other.userData.paper) other.userData.flip = hero.userData.flip; } else { const x = beside && beside.position.x > 0 ? -1.75 : 1.85; other.position.set(x + (goes ? 0 : hero.position.x), 0, -0.3); other.rotation.y = x > 0 ? -0.7 : 0.7; if (other.userData.paper) other.userData.flip = x > 0; } other.visible = !(shot.kind === 'face' && !them) && !film.thing; other.userData.mouth = theirs && speech.on ? speech.open : 0; other.userData.move(t + 0.23, plan.mate || 'think', theirs && speech.on); hero.visible = !them && !clear;
   } else if (other) { other.userData.mouth = speech.on ? speech.open : 0; other.userData.move(t + 1.3, 'talk', speech.on && Math.floor(t / 1.7) % 2 === 1); hero.visible = !them && !clear; }
@@ -347,6 +355,7 @@ function paint3d(w, h, t, part, plan) {
   if (goes && moved && !film.card && ['wide', 'full', 'side', 'low'].includes(view_) && !film.back) { const ahead = 0.55 * sin(hero.rotation.y); film.see = [film.see[0] + ahead, film.see[1], film.see[2]]; } // room in the picture for where somebody goes
   const eye = moved ? moved.eye : mix(film.from, film.to, p);
   // The camera does not nod with a head that goes up and down.
+  if (inHand && h > w && !goes && !thing && !film.back && !lies && shot.kind !== 'face' && !film.card && !inHand.userData.how.both) hero.position.x -= (hero.userData.paper && hero.userData.flip ? -1 : 1) * ({ wide: 0.1, high: 0.15 }[shot.view] ?? 0.34) * hero.scale.x;
   const e = goes || ['jump', 'dance', 'laugh', 'sweep', 'dig'].includes(act) ? [0, goes ? -0.06 : 0, 0] : hero.userData.eye || [0, 0, 0]; const size = hero.scale.x; const near = { face: 1, mid: 0.72, wide: 0.3 }[shot.kind] ?? 0; const lead = does ? [(sin(hero.rotation.y) * e[2] + cos(hero.rotation.y) * e[0]) * size, 0, cos(hero.rotation.y) * e[2] * size] : [0, 0, 0]; const to = other && (them || shot.view === 'two') ? (them ? 1 : 0.5) : 0; const small_ = them ? ({ boy: 0.66, girl: 0.66, student: 0.36 }[plan.other.who] || 0) : 0; const with_ = goes ? { wide: 0.62, full: 0.9, high: 0.95 }[shot.view] ?? { face: 1, mid: 0.93, wide: 0.55 }[shot.kind] ?? 0.9 : 0;
   const down = thing ? 0 : them ? small_ - (other.userData.eye?.[1] || 0) * other.scale.x : (placed && plan.angle !== 'drone' || ['mid', 'face'].includes(shot.kind) ? world.tall : 0) - (does ? e[1] * size * (lies ? 0 : near) : 0); // to the height of a child, and of who sits
   const film_ = lies ? { face: [[side * 0.3 - 0.9, 1.9, 4.2], [-0.95, 1.7, 3.5], [-0.95, act === 'sleep' ? 0.95 : 0.42, 0]], mid: [[1.4 * side, 2.7, 7], [0.5 * side, 2.3, 5.9], [-0.35, 0.75, 0]] }[shot.kind] || [[2 * side, 4, 9.4], [1 * side, 3.1, 7.8], [0, 0.9, 0]] : null; if (film_) [film.from, film.to, film.see] = film_;
