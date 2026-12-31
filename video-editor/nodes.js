@@ -64,6 +64,7 @@ import * as store from './store.js';
 import { onBench, upload } from './studio.js';
 import { flopCard } from './flop-card.js';
 import { createTimes, inMinutes, uploadKit } from './node-finish.js';
+import { createConsole } from './node-hack.js';
 import { makeCover } from './coverart.js';
 import { aheadToon, drawToon, makeToon, planScene, readyScene, setClear, setEngine, setLens } from './toon.js';
 import { choiceOf, LIT, lookFor } from './style-engine.js';
@@ -1235,6 +1236,7 @@ async function patient(node, signal, work, wait = (ms) => new Promise((ok) => { 
 }
 
 const teller = createTeller();
+let desk = null; // the console of the list
 const times = createTimes(); // how long each kind of node took on this device
 function timeSay() {
   const all = graph.nodes.filter((n) => isReady(graph, n) && !isOff(graph, n)); const whole = times.of(all.map((n) => n.type)); if (!whole) return ''; if (!stop) return `${inMinutes(whole)}, batay sa mga dating gawa mo`;
@@ -1242,7 +1244,7 @@ function timeSay() {
 }
 function mark(id, kind, say = '') {
   states.set(id, { kind, say });
-  const { type } = nodeOf(graph, id); times.mark(id, type, kind);
+  const { type } = nodeOf(graph, id); times.mark(id, type, kind); desk?.tell(id, type, kind, say);
   // The live editor tells the office about its nine bots by itself.
   if (kind === 'now') { if (type !== 'live') teller.work(type, say); showTray(type, say); }
   if (kind === 'done' && type !== 'live') { tellDesk(BOT_OF[type], id, say); teller.done(type, say); }
@@ -1262,7 +1264,7 @@ function showWork(id, say, picture, part = 0) {
   const { type } = nodeOf(graph, id);
   if (type !== 'live') teller.work(type, say || line.textContent, part, picture);
   showTray(type, say || line.textContent, part);
-  if (say && line.textContent !== say) { line.hidden = false; line.textContent = say; } const twin = picked === id && $('inspector').querySelector('.state'); if (twin && say) { twin.hidden = false; twin.textContent = say; } steps?.say(id, say);
+  if (say && line.textContent !== say) { line.hidden = false; line.textContent = say; } const twin = picked === id && $('inspector').querySelector('.state'); if (twin && say) { twin.hidden = false; twin.textContent = say; } steps?.say(id, say); desk?.tell(id, type, 'now', say || line.textContent, part);
   if (!picture?.width) return;
   let canvas = card.querySelector('canvas');
   const width = 444;
@@ -2802,7 +2804,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
     }
   }
   const control = new AbortController();
-  stop = () => control.abort(); times.clear();
+  stop = () => control.abort(); times.clear(); desk?.begin();
   status('');
   held = '';
   $('hint').hidden = true;
@@ -2855,7 +2857,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   await saveResults();
   lock?.release().catch(() => {});
   stop = null;
-  teller.end(problem);
+  teller.end(problem); desk?.end(problem);
   closeTray();
   render();
   saveGraph();
@@ -2917,7 +2919,10 @@ if (saved) for (const [id, list] of await store.read('nodeMedia').catch(() => nu
 let site = null; let siteAsked = false;
 function askSite() { if (siteAsked || sessionStorage.getItem('editor-cloud') || !sessionStorage.getItem(PASSWORD) || !graph.nodes.some((n) => TYPES[n.type].posts)) return; siteAsked = true; askBox({ action: 'accounts' }).then((got) => { site = { on: Object.keys(got || {}).filter((k) => got[k]?.can?.includes?.('post') || (got[k] && !got[k].can)) }; }, (error) => { site = /lalagyan|storage/i.test(error.message) ? { shut: true, on: [] } : null; }).then(() => { steps?.draw(); hud?.drawn(); }); }
 const missing = () => missingOf(graph, { chosen: (id) => files.get(id)?.length || 0, site });
-steps = createSteps({ graph: () => graph, order: () => order, states, brief: summaryOf, work: workOf, glimpse, stateName, missing, time: timeSay, finished: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null), open: (id) => openNode(id, true), add: () => { if (free()) openAdd(); }, rest: (node) => switchNode(node), tie: () => { if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; } changed(); tidy(); }, pick: (node) => pickFiles(node, true), running: () => Boolean(stop), picked: () => picked });
+desk = createConsole({ nodes: () => order, missing, time: timeSay, running: () => Boolean(stop), press: (id) => $(id).click(), view: (id) => document.querySelectorAll('#viewAs button')[id === 'map' ? 1 : 0].click(), open: (id) => openNode(id, true), redraw: () => steps.draw(),
+  turn: (node, on) => { if (!canRest(node.type)) return false; if (Boolean(node.off) === on) switchNode(node); return Boolean(node.off) !== on; }, trial: (node) => (canTry(node) ? (tryNode(node), true) : false), add: (words) => { if (!free()) return; openAdd(); if (words) { $('kindFind').value = words; $('kindFind').dispatchEvent(new Event('input')); } },
+  wish: (words) => { $('wish').click(); $('wishText').value = words; $('wishText').dispatchEvent(new Event('input')); }, result: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null) });
+steps = createSteps({ desk, graph: () => graph, order: () => order, states, brief: summaryOf, work: workOf, glimpse, stateName, missing, time: timeSay, finished: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null), open: (id) => openNode(id, true), add: () => { if (free()) openAdd(); }, rest: (node) => switchNode(node), tie: () => { if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; } changed(); tidy(); }, pick: (node) => pickFiles(node, true), running: () => Boolean(stop), picked: () => picked });
 askSite();
 hud = createHud({ missing, time: timeSay,
   graph: () => graph, eye, cardOf, states, running: () => Boolean(stop), go: (id) => { goTo(id); openNode(id, true); }, free, repair: () => { // only what is there already

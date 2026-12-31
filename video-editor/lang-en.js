@@ -8719,4 +8719,45 @@ mga {0} minuto pa|about {0} minutes left
 wala pang 1 minuto pa|less than a minute left
 Malapit na|Almost there
 Nilaktawan: may sariling wakas ang kuwento, at mukhang sira kapag biglang bumalik sa simula|Skipped: the story has its own ending, and jumping back to the start looks like a fault
-{0} tunog ang hininaan sa ilalim ng boses|{0} sounds were softened under the voice`);
+{0} tunog ang hininaan sa ilalim ng boses|{0} sounds were softened under the voice
+Hacker style|Hacker style
+Naka-on. Pindutin para sa karaniwang itsura|On. Press for the usual look
+Naka-off. Pindutin para i-on|Off. Press to turn it on
+I-type: tulong|Type: help
+Utos|Command
+{0} node ang nakahanda|{0} nodes are ready
+Walang kulang. Puwede nang simulan|Nothing is missing. Ready to start
+Tumatakbo na|Already running
+Walang tumatakbo|Nothing is running
+Wala pang tapos na video|No finished video yet
+Sinimulan|Started
+Tapos na lahat|All done
+Gagamitin|Will be used
+Hindi gagamitin|Will not be used
+Hindi ito mapapalitan|This cannot be changed
+Hindi ito mapapatay|This cannot be turned off
+Hindi ito masusubukan nang mag-isa|This cannot be tried by itself
+Hindi ko kilala ang utos na iyan. I-type ang tulong|I do not know that command. Type help
+Aling node? Isulat ang numero o pangalan|Which node? Type its number or name
+Hintayin munang matapos, o i-type ang itigil|Wait until it is finished, or type stop
+simulan|start
+patakbuhin lahat|run everything
+itigil|stop
+ihinto|stop the run
+ano ang kulang|what is missing
+listahan na may numero|list with numbers
+buksan 3|open 3
+settings ng node|settings of the node
+patayin 4|off 4
+huwag gamitin|do not use
+buhayin 4|on 4
+gamitin ulit|use again
+subukan 5|try 5
+isang node lang|one node only
+magdagdag boses|add voice
+bagong node|new node
+resulta|result
+tapos na video|finished video
+mapa|map
+mga linya|the wires
+linisin|clean up`);

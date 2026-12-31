@@ -23,7 +23,7 @@ export function missingOf(graph, { chosen = () => 0, site = null } = {}) {
 }
 
 // graph(), order(), states, brief(node), work(node), look(node): { name, picture }, missing(), open(id), add(), rest(node), tie(), pick(node): elements, running().
-export function createSteps({ graph, order, states, brief, work, glimpse, stateName, missing, time = () => '', finished = () => null, open, add, rest, tie, pick, running, picked }) {
+export function createSteps({ desk = null, graph, order, states, brief, work, glimpse, stateName, missing, time = () => '', finished = () => null, open, add, rest, tie, pick, running, picked }) {
   const list = make('section', ''); list.id = 'stepList'; list.setAttribute('aria-label', 'Mga hakbang'); list.hidden = true; $('space').append(list);
   for (const name of ['pointerdown', 'wheel', 'touchstart', 'dblclick']) list.addEventListener(name, (e) => e.stopPropagation(), { passive: true }); // the board under it does not move
   const views = make('div', ''); views.id = 'viewAs'; views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'Paano ipapakita'); const [asList, asMap] = [['list', 'Listahan'], ['map', 'Mapa']].map(([id, name]) => key(name, () => { localStorage.setItem('nodes-view', id); show(id === 'list'); })); views.append(asList, asMap); $('space').append(views); views.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -43,13 +43,14 @@ export function createSteps({ graph, order, states, brief, work, glimpse, stateN
     else if (!busy && !all) box.append(make('p', '', `${nodes.length} hakbang. Pindutin ang Simulan, at kusa itong dadaan sa lahat.`)); if (!busy && say) box.append(make('p', 'step-time', `Tatagal nang ${say}`)); return box;
   }
   function draw() {
-    if (!on) return; if (running() && Date.now() - drawnAt < 400) { waits ||= setTimeout(() => { waits = 0; draw(); }, 420); return; } drawnAt = Date.now(); // while it works the states change many times a second
+    desk?.sync(); if (!on) return; if (running() && Date.now() - drawnAt < 400) { waits ||= setTimeout(() => { waits = 0; draw(); }, 420); return; } drawnAt = Date.now(); // while it works the states change many times a second
     const at = list.scrollTop; const focus = list.contains(document.activeElement) ? document.activeElement.closest('[data-step]')?.dataset.step : ''; const nodes = order(); const out = [...(matchMedia('(max-width:859px)').matches ? [views] : []), top(nodes)]; if (out[0] !== views && views.parentElement !== $('space')) $('space').append(views); const held = views.contains(document.activeElement) && document.activeElement;
     PARTS.forEach(([name, about], p) => {
       const mine = nodes.filter((n) => partOf(n.type) === p); if (!mine.length) return; const part = make('section', `step-part part-${p + 1}`); const shut = folded.has(p) && !mine.some((n) => states.get(n.id)?.kind === 'now'); const done = mine.filter((n) => ['done', 'skip'].includes(states.get(n.id)?.kind)).length;
       const head = key('', () => { if (folded.has(p)) folded.delete(p); else folded.add(p); draw(); }, 'step-head'); head.setAttribute('aria-expanded', String(!shut)); const words = make('span'); words.append(make('strong', '', name), make('small', '', about)); head.append(make('b', '', String(p + 1)), words, make('em', '', done ? `${done} / ${mine.length}` : String(mine.length))); part.append(head); if (!shut) { const ol = make('ol'); ol.append(...mine.map((n) => row(n, nodes.indexOf(n) + 1))); part.append(ol); } out.push(part);
     });
-    if (!running()) out.push(key('Magdagdag ng hakbang', add, 'step-add')); list.replaceChildren(...out); list.scrollTop = at; held?.focus?.({ preventScroll: true }); if (focus) list.querySelector(`[data-step="${focus}"] .step-open`)?.focus({ preventScroll: true });
+    if (!running()) out.push(key('Magdagdag ng hakbang', add, 'step-add')); const at1 = out.findIndex((el) => el.classList.contains('step-top')) + 1; if (desk?.shown()) { // the console stays where it is, so that somebody can go on typing in it
+      for (const el of [...list.children]) if (el !== desk.el) el.remove(); if (desk.el.parentElement !== list) list.append(desk.el); desk.el.before(...out.slice(0, at1)); desk.el.after(...out.slice(at1)); } else list.replaceChildren(...out); list.scrollTop = at; held?.focus?.({ preventScroll: true }); if (focus) list.querySelector(`[data-step="${focus}"] .step-open`)?.focus({ preventScroll: true });
     const now = list.querySelector('li.now'); if (now && now.dataset.step !== draw.last) { draw.last = now.dataset.step; now.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
   }
   const say = (id, text) => { const el = on && list.querySelector(`[data-step="${id}"] .step-brief`); if (el && text) el.textContent = text; };
