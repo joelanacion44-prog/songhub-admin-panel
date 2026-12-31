@@ -4607,7 +4607,7 @@ Kopya lang ito|This is only a copy
 Hindi ito ang tunay na site, kaya hindi ito gumagana. Huwag ilagay rito ang password mo.|This is not the real site, so it does not work. Do not enter your password here.
 Ako ang may-ari|I am the owner
 May bagong bersyon ang site. Tapusin ang ginagawa, tapos i-refresh.|There is a new version of the site. Finish what you are doing, then refresh.
-Mag-sign in o gumawa ng account|Sign in or create an account
+Mag-sign in o gumawa ng account|Sign in or make an account
 Mag-sign in gamit ang User ID|Sign in with a User ID
 Aabot sa limit mo ngayong araw ({0}). Nagastos na: {1}. Mababago ang limit sa Settings.|You would reach your limit for today ({0}). Spent so far: {1}. You can change the limit in Settings.
 Walang larawan ({0}).|No picture ({0}).
@@ -8182,4 +8182,41 @@ Tapos na ang {0}. Hindi ginalaw ang ibang node.|{0} is done. The other nodes wer
 Ginagawa ang preview…|Making the preview…
 Ito ang itsura hanggang sa node na ito|This is how it looks up to this node
 Palakihin ang settings|Make the settings larger
-Liitan ang settings|Make the settings smaller`);
+Liitan ang settings|Make the settings smaller
+Magpatuloy gamit ang Google|Continue with Google
+o kaya|or
+Profile ni {0}|Profile of {0}
+Profile ko|My profile
+Palitan ang larawan|Change the picture
+Alisin ang larawan|Remove the picture
+Gamitin ang sarili kong larawan|Use my own picture
+I-save ang profile|Save the profile
+Hal. Gumagawa ng kuwentong komiks|E.g. Makes comic stories
+Mga gawa mo|What you made
+{0} ang natapos mo. Nasa device mo ang mismong video.|You finished {0}. The video itself is on your device.
+Lalabas dito ang bawat video at larawang matatapos mo.|Every video and picture that you finish shows up here.
+Wala pang sinasabi tungkol sa sarili.|Nothing about oneself yet.
+Kasapi mula|Member since
+Natapos na edit|Finished edits
+Nakakabit: {0}|Connected: {0}
+Mas mabilis pumasok, walang password na tatandaan|Quicker to sign in, no password to remember
+Ikabit ang Google|Connect Google
+Alisin ang Google|Remove Google
+Alisin ang Google sa account mo? User ID at password na lang ang gagamitin mo.|Remove Google from your account? You will use only the User ID and password.
+Gumawa ng password|Make a password
+Nakakabit na ang Google. Sa susunod, isang pindot na lang.|Google is connected. Next time, one press is enough.
+Sandali, tinitingnan ang account mo…|One moment, checking your account…
+Hindi gumawa ng account. Puwede kang bumalik kapag handa ka na.|No account was made. You can come back when you are ready.
+Naipadala na ang hiling mo. Kapag pinayagan ng may-ari, pindutin lang ulit ang Google at papasok ka na.|Your request was sent. When the owner allows it, press Google again and you are in.
+Tama ang Google account. Ipakita naman ang mukha o daliri mo.|The Google account is right. Now show your face or finger.
+Google, o User ID at password. Ang may-ari ng site ang nagpapayag sa bawat bagong account.|Google, or a User ID and password. The owner of the site allows every new account.
+Pangalan at User ID mo, at ang email kung Google ang ginamit mo|Your name and User ID, and the e-mail address if you used Google
+Email iyan ng may-ari, pero hindi pa nakakabit. Mag-sign in muna gamit ang User ID, tapos ikabit ang Google sa Profile.|That is the e-mail address of the owner, but it is not connected yet. Sign in with the User ID first, then connect Google in the Profile.
+Hindi mabuksan ang larawang iyan. Pumili ng JPG o PNG.|That picture cannot be opened. Choose a JPG or PNG.
+Masyadong mabigat ang larawan. Pumili ng iba.|The picture is too heavy. Choose another one.
+Hindi tama ang larawan. Pumili ng iba.|The picture is not right. Choose another one.
+Matagal na ang pag-sign in na iyon. Pindutin ulit ang Google.|That sign-in is too old. Press Google again.
+Nakakabit na ang Google na iyan sa ibang account.|That Google account is connected to another account already.
+Gumawa muna ng password. Google lang ang paraan mo para makapasok.|Make a password first. Google is your only way in.
+Wala, Google ang gamit|None, Google is used
+Para ito sa seguridad ng mga account. Hindi ito nakikita ng ibang user. Nananatili sa device mo ang mismong video. Makikita lang ang screen mo kapag pumayag ka sa bawat pagkakataon, at makokontrol lang ng may-ari ang page kung papayag ka rin doon. Hinihintay ng bawat bagong device ang pagpayag niya. Hindi ipinapadala rito ang mukha o fingerprint mo; nananatili iyon sa device. Puwede mong burahin ang account mo kahit kailan, kasama ang lahat ng ito. Sa Google, pangalan, email at larawan lang ang kinukuha; hindi nakikita rito ang password o mga file mo.|This is for the safety of the accounts. Other users do not see it. The video itself stays on your device. Your screen is seen only when you agree each time, and the owner can use the page only if you agree to that too. Every new device waits until the owner allows it. Your face or fingerprint is not sent here; it stays on the device. You can delete your account at any time, together with all of this. From Google only the name, e-mail address and picture are taken; your password and files are not seen here.`);

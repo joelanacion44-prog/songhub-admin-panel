@@ -4,9 +4,9 @@ const PASSWORD = 'editor-password';
 const UNTIL = 'editor-owner';
 export const OWNER = '@owner';
 export function remember(until) {
-  if (until) { localStorage.setItem(UNTIL, until); sessionStorage.setItem(PASSWORD, OWNER); return; }
+  if (until) { localStorage.setItem(UNTIL, until); sessionStorage.removeItem('me-card'); sessionStorage.setItem(PASSWORD, OWNER); return; }
   localStorage.removeItem(UNTIL);
-  sessionStorage.removeItem('editor-role');
+  sessionStorage.removeItem('editor-role'); sessionStorage.removeItem('me-card');
   if (sessionStorage.getItem(PASSWORD) === OWNER) sessionStorage.removeItem(PASSWORD);
 }
 if (Number(localStorage.getItem(UNTIL)) > Date.now()) { if (!sessionStorage.getItem(PASSWORD)) sessionStorage.setItem(PASSWORD, OWNER); } else remember(0);
@@ -134,6 +134,8 @@ if (sessionStorage.getItem(PASSWORD) !== OWNER) {
   const entry = document.querySelector('.site a[href="profile.html"]');
   if (entry) entry.querySelector('strong').textContent = 'Mag-sign in o gumawa ng account';
 }
+
+import('./avatar.js').catch((error) => console.warn(error)); // who is signed in, in the corner
 
 // Beside every question for the password: the other way in.
 if (here) for (const form of document.querySelectorAll('#login, #passwordDialog form')) {

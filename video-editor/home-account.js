@@ -1,5 +1,6 @@
 // The account on the home page: making one, signing in, and what somebody who is signed in sees instead.
 import { agreeFirst, canFace, deviceName, faceIn, plainError, sendNew, SENT, waitAllowed } from './account.js';
+import { googleButton } from './google-in.js';
 import { remember, role } from './owner.js';
 import { askBox } from './publish.js';
 
@@ -38,10 +39,10 @@ async function show(fresh = false) {
   const known = Boolean(state.inside || state.person);
   $('join').hidden = known; $('me').hidden = !known;
   for (const b of document.querySelectorAll('[data-join]')) b.hidden = known;
-  if (!known) return;
+  if (!known) { if (state.google && !$('joinGoogle').children.length) { $('joinGoogle').append(googleButton('Magpatuloy gamit ang Google', tell, { remember: () => $('inStay').checked }), Object.assign(document.createElement('p'), { textContent: 'o kaya' })); $('joinGoogle').hidden = false; } return; }
   $('meName').textContent = `Kumusta, ${state.inside ? state.name || 'May-ari' : state.person}`;
   $('meSay').textContent = state.inside ? 'Ikaw ang may-ari. Gumawa ng account para sa iba, at tingnan kung sino ang online.' : 'Naka-sign in ka na. Pumili ng gagamitin.';
-  $('meProfile').textContent = state.inside ? 'Profile' : 'Account at Face lock';
+  $('meProfile').textContent = state.inside ? 'Profile' : 'Profile ko';
   if (state.inside) (await import('./home-owner.js')).start();
 }
 if (window.top === window) await show().catch((error) => console.warn(error));

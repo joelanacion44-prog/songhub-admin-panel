@@ -29,7 +29,7 @@ createServer(async (req, res) => {
     if ((api[url.pathname] && req.method === 'POST') || signIn) {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
-      const out = req.method === 'POST' ? await (signIn ? box : api[url.pathname])(new Request(url, { method: 'POST', headers: req.headers, body: Buffer.concat(chunks) })) : await boxGet(new Request(url));
+      const out = req.method === 'POST' ? await (signIn ? box : api[url.pathname])(new Request(url, { method: 'POST', headers: req.headers, body: Buffer.concat(chunks) })) : await boxGet(new Request(url, { headers: req.headers }));
       res.writeHead(out.status, { ...Object.fromEntries(out.headers), 'set-cookie': out.headers.getSetCookie() });
       return res.end(Buffer.from(await out.arrayBuffer()));
     }

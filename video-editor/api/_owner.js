@@ -5,7 +5,8 @@ import { createHash, randomBytes, randomInt, scrypt } from 'node:crypto';
 import { promisify } from 'node:util';
 import { guardActions, guardCookie, guardIsOn } from './_guard.js';
 import { originOf } from './_oauth.js';
-import { personIn, personOutside } from './_people.js';
+import { googleTicket, personIn, personOutside } from './_people.js';
+import { photoOf, setPhoto } from './_photos.js';
 import { changeOwner, cookieOf, isOwner, NO_OWNER, NO_PERSON, ownerCookie, ownerWays, personOf, readOwner, same } from './_session.js';
 import { guessing, held } from './_shared.js';
 import { ask, clients, form } from './_social.js';
@@ -18,6 +19,7 @@ const MINUTE = 60e3;
 const KEYS = 10;
 const FACES = /^[a-z]{2,12}$/;
 const META = 'https://graph.facebook.com/v25.0';
+const MINE = '@owner'; // the name of the picture of the owner
 const NAMES = { google: 'Google', facebook: 'Facebook' };
 const answer = (body, cookies = []) => {
   const response = Response.json(body, { headers: { 'cache-control': 'no-store' } });
@@ -40,7 +42,7 @@ async function shown(request) {
   const o = shape(await readOwner(true));
   const { google, facebook } = await clients();
   return {
-    set: Boolean(o.email), only: o.only, inside: isOwner(request, o), ways: waysOf(o), login: o.login && { id: o.login.id, at: o.login.at }, email: o.email, name: o.name, face: o.face, guard: await guardIsOn(),
+    set: Boolean(o.email), only: o.only, inside: isOwner(request, o), ways: waysOf(o), photo: await photoOf(MINE), login: o.login && { id: o.login.id, at: o.login.at }, email: o.email, name: o.name, face: o.face, guard: await guardIsOn(),
     ready: { google: Boolean(o.google.id || google), facebook: Boolean(facebook) }, googleOwn: Boolean(o.google.id), facebookName: o.facebook.name || '',
     keys: o.keys.map(({ id, name, at }) => ({ id, name, at })), back: { google: `${originOf(request)}/oauth/youtube`, facebook: `${originOf(request)}/oauth/facebook` },
   };
@@ -63,10 +65,13 @@ const NOBODY = { id: '', salt: 'AAAAAAAAAAAAAAAAAAAAAA==', hash: '' }; // the sa
 
 /* ---------- Google and Facebook ---------- */
 
+// Whether the button of Google can be shown: asked by everybody who opens the page, so it is kept for a minute.
+let canGoogle = null;
+const googleReady = async (o) => { if (!o.secret) return false; if (o.google.id) return true; if (!canGoogle || Date.now() - canGoogle.at > MINUTE) canGoogle = { at: Date.now(), yes: Boolean((await clients().catch(() => ({}))).google) }; return canGoogle.yes; };
 const googleClient = async (o) => (o.google.id ? o.google : (await clients()).google);
 async function start(request, o, way, link, remember) {
   if (!Object.hasOwn(NAMES, way)) throw new Problem('Hindi kilala ang paraan ng pag-sign in.');
-  const state = seal(o, 'flow', `${way}-${link ? 1 : 0}-${remember ? 1 : 0}`);
+  const state = seal(o, 'flow', `${way}-${Number(link)}-${remember ? 1 : 0}`);
   const nonce = state.split('.')[3];
   let url;
   if (way === 'google') {
@@ -89,7 +94,7 @@ const who = {
     const { body } = await ask('https://oauth2.googleapis.com/token', form({ code, client_id: client.id, client_secret: client.key, redirect_uri: `${originOf(request)}/oauth/youtube`, grant_type: 'authorization_code' }), 'Google');
     const me = JSON.parse(Buffer.from(String(body.id_token).split('.')[1], 'base64url'));
     if (!['https://accounts.google.com', 'accounts.google.com'].includes(me.iss) || me.aud !== client.id || me.nonce !== nonce || !(me.exp * 1000 > Date.now()) || !me.sub) throw new Error('id token');
-    return { id: me.sub, email: me.email_verified === true ? me.email : '', name: me.name };
+    return { id: me.sub, email: me.email_verified === true ? me.email : '', name: me.name, picture: me.picture };
   },
   async facebook(request, o, code) {
     const { facebook } = await clients();
@@ -116,8 +121,10 @@ export async function ownerBack(request) {
     const [way, link, remember] = flow.extra.split('-');
     const me = await who[way](request, o, given.get('code'), flow.nonce);
     const known = way === 'google' ? o.google.sub : o.facebook.user;
+    // One button for everybody: only the very account that the owner tied is the owner, any other is somebody who has or wants an account.
+    if (way === 'google' && (link === '2' || (link === '0' && plain(me.email) !== o.email))) { if (!me.email) return goBack('hindi'); return goBack('google', [googleTicket(o, me, { link: link === '2', remember: remember === '1' })]); }
     // The first time the address must be the saved one; after that it must be the very same account too.
-    const right = way === 'google' ? plain(me.email) === o.email && (!known || known === me.id) : link === '1' ? plain(me.email) === o.email : Boolean(known) && known === me.id;
+    const right = way === 'google' ? plain(me.email) === o.email && (known ? known === me.id : link === '1') : link === '1' ? plain(me.email) === o.email : Boolean(known) && known === me.id;
     if (!right) {
       warn(request, `May sumubok pumasok gamit ang ibang ${NAMES[way]} account`);
       return goBack(link === '1' ? 'ibang-email' : 'hindi-may-ari');
@@ -140,12 +147,17 @@ export const outside = {
     const inside = isOwner(request, o);
     const person = inside ? null : await personOf(request).catch(() => null);
     const shut = inside ? '' : await stateFor(request);
-    return answer({ set: Boolean(o.secret), ...(shut && { blocked: shut }), only: o.only, ways: waysOf(o), inside, ...(inside && { name: o.name, face: o.face }), ...(person && { person: person.name }) });
+    return answer({ set: Boolean(o.secret), ...(shut && { blocked: shut }), only: o.only, ways: waysOf(o), inside, google: !inside && !person && await googleReady(o), ...(inside && { name: o.name, face: o.face }), ...(person && { person: person.name }) });
   },
-  async ownerGo({ way, remember }, request) {
+  // Name and picture for the corner of every page.
+  async meCard(_, request) {
+    const o = shape(await readOwner()); if (isOwner(request, o)) return answer({ who: 'owner', name: o.name || 'May-ari', photo: await photoOf(MINE), face: o.face });
+    const person = await personOf(request).catch(() => null); return answer(person ? { who: 'person', name: person.name, photo: await photoOf(person.id) } : {});
+  },
+  async ownerGo({ way, remember, link }, request) {
     const o = shape(await readOwner());
-    if (!Object.hasOwn(NAMES, way) || !waysOf(o)[way]) throw new Problem('Hindi pa naka-set up ang paraang ito.');
-    return start(request, o, way, false, remember === true);
+    if (way === 'google' ? !await googleReady(o) : !Object.hasOwn(NAMES, way) || !waysOf(o)[way]) throw new Problem('Hindi pa naka-set up ang paraang ito.');
+    return start(request, o, way, way === 'google' && link === true ? 2 : 0, remember === true);
   },
   async ownerKey(_, request) {
     const o = shape(await readOwner());
@@ -211,6 +223,7 @@ export const ownerActions = {
     if (turned) later(event('owner-email', 'Inilagay o pinalitan ang email ng may-ari', 'warn'));
     return answer(await shown(request));
   },
+  async ownerPhoto({ photo }, request) { await setPhoto(MINE, photo); return answer(await shown(request)); },
   // A new pair takes the place of the old one, and whoever was signed in elsewhere is signed out.
   async ownerLoginNew(_, request) {
     const password = Array.from({ length: 4 }, () => chance(5)).join('-');

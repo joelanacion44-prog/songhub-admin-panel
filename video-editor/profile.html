@@ -55,6 +55,7 @@
     <section class="inner" id="signIn" hidden>
       <div class="panel">
         <h2>Paano ka papasok?</h2>
+        <div class="g-way" hidden></div>
         <form id="idForm">
           <label>User ID <input id="idName" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="60" required></label>
           <label>Password <input id="idPassword" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="200" required></label>
@@ -65,7 +66,6 @@
         <div class="ins">
           <button id="inKey" class="primary" type="button" hidden>Fingerprint o mukha ng may-ari</button>
           <button id="inFace" type="button" hidden>Fingerprint o mukha ng user</button>
-          <button id="inGoogle" type="button" hidden>Mag-sign in gamit ang Google</button>
           <button id="inFacebook" type="button" hidden>Mag-sign in gamit ang Facebook</button>
         </div>
         <label class="check"><input id="stay" type="checkbox" checked> Tandaan ang device na ito nang 30 araw</label>
@@ -83,6 +83,7 @@
     <section class="inner" id="signUp" hidden>
       <div class="panel">
         <h2>Gumawa ng account</h2>
+        <div class="g-way" hidden></div>
         <form id="newForm">
           <div class="fields"></div>
           <button class="primary" type="submit">Gumawa ng account</button>
@@ -92,6 +93,14 @@
       </div>
     </section>
     <section class="inner" id="guest" hidden>
+      <div class="panel me-card" aria-labelledby="cardName">
+        <div class="me-face"><div id="cardFace"></div><button id="photoPick" type="button">Palitan ang larawan</button><button id="photoOff" type="button" hidden>Alisin ang larawan</button><input id="photoFile" type="file" accept="image/*" hidden></div>
+        <div class="me-words"><h2 id="cardName" translate="no"></h2><p id="cardAbout"></p><dl id="cardFacts"></dl></div>
+        <form id="cardForm"><label>Pangalan <input id="cardNameIn" type="text" autocomplete="name" maxlength="40" required></label><label>Tungkol sa iyo <textarea id="cardAboutIn" rows="3" maxlength="160" placeholder="Hal. Gumagawa ng kuwentong komiks"></textarea></label><button class="primary" type="submit">I-save ang profile</button></form>
+        <div id="cardGoogle" class="way-row"></div>
+        <p id="cardNote" role="status"></p>
+      </div>
+      <div class="panel me-work"><h2>Mga gawa mo</h2><p id="workCount"></p><ul id="workList" class="edits"></ul></div>
       <div class="panel">
         <h2>Puwede mong gamitin</h2>
         <div class="ins"><a class="button primary" href="./">Editor</a><a class="button" href="live.html">Live editor</a><a class="button" href="chat.html">AI chat</a><a class="button" href="photo.html">Photo editor</a></div>
@@ -106,7 +115,7 @@
         <label class="switch"><input id="faceOnly" type="checkbox"> Kailangan ang mukha kahit tama ang password</label>
         <div class="actions"><button id="faceAdd" class="primary" type="button">Idagdag ang device na ito</button></div>
         <p id="faceNote" role="status"></p>
-        <details><summary>Palitan ang password</summary><form id="passForm"><label>Dating password <input id="passOld" type="password" autocomplete="current-password" required></label><label>Bagong password <input id="passNew" type="password" autocomplete="new-password" minlength="10" maxlength="200" required></label><button type="submit">Palitan</button></form><p id="passNote" role="status"></p></details>
+        <details><summary id="passTitle">Palitan ang password</summary><form id="passForm"><label>Dating password <input id="passOld" type="password" autocomplete="current-password" required></label><label>Bagong password <input id="passNew" type="password" autocomplete="new-password" minlength="10" maxlength="200" required></label><button type="submit">Palitan</button></form><p id="passNote" role="status"></p></details>
         <p class="hint">Nawala ang phone? Ang may-ari ng site ang makakapag-alis ng Face lock mo.</p>
       </div>
       <div class="panel" id="dataBox">
@@ -137,6 +146,7 @@
           <label>Pangalan <input id="name" type="text" autocomplete="nickname" maxlength="40"></label>
           <p class="hint" id="facesTitle">Larawan</p>
           <div id="faces" role="radiogroup" aria-labelledby="facesTitle"></div>
+          <div class="actions"><button id="ownPhoto" type="button">Gamitin ang sarili kong larawan</button><button id="ownPhotoOff" type="button" hidden>Alisin ang larawan</button><input id="ownPhotoFile" type="file" accept="image/*" hidden></div>
           <button class="primary" type="submit">I-save</button>
         </form>
         <p id="aboutNote" role="status"></p>
