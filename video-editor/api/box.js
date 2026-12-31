@@ -36,6 +36,7 @@ import { placeActions, placeOutside, seen } from './_where.js';
 import { blockActions, gate, ours, stateFor } from './_block.js';
 import { bantayActions, bantayRound, flopRules, flopsForChat, flopTaken } from './_bantay.js';
 import { pulse, studioActions } from './_studio.js';
+import { load, save } from './_store.js';
 import { askAboutPhishing, event, later, newcomer, watchActions, whoIs } from './_watch.js';
 
 const DAYS = 7;
@@ -43,6 +44,7 @@ const MAX_BYTES = 300 * 1024 * 1024;
 const MAX_WAITING = 10;
 const SIZES = ['original', '9:16', '4:5', '1:1', '16:9'];
 const ID = /^\d{13}-[a-z0-9]{8}-(auto|tl|en)-(tl|en)(-[a-z]+(-[a-z]+-[a-z0-9]+(-s\d\d)?)?)?$|^\d{13}-[a-z0-9]{8}-nodes$/; // time, random, spoken language, language of the texts, background music, look, size, short clips of so many seconds; or a graph of the node page, with its videos beside it
+const WOKE = 'settings/woke.json'; // when the cloud computer asked for work the last time
 const NOTES = ['walang-boses', 'hindi-natuloy'];
 const OUTPUTS = { 'video.mp4': 'video/mp4', 'thumbnail.jpg': 'image/jpeg', 'post.txt': 'text/plain' };
 const MORE = { 'video-2.mp4': 'video/mp4', 'video-3.mp4': 'video/mp4' }; // only when a long video becomes short clips
@@ -250,8 +252,11 @@ const actions = {
 
   // Phone: the videos and their results.
   async list() {
-    const all = (await jobs()).filter((j) => j.in || j.out.length).reverse();
+    const [found, woke] = await Promise.all([jobs(), load(WOKE).catch(() => null)]);
+    const all = found.filter((j) => j.in || j.out.length).reverse();
     return Response.json({
+      woke: Number(woke?.data?.at) || 0,
+      days: DAYS,
       jobs: await Promise.all(all.map(async (j) => ({
         id: j.id,
         sent: j.sent,
@@ -259,6 +264,8 @@ const actions = {
         ...(j.id.endsWith('-nodes') && { nodes: true, step: j.step }),
         status: j.done ? 'done' : j.failed ? 'failed' : Date.now() - Math.max(0, ...j.tries) < HOUR ? 'working' : 'waiting',
         note: j.failed,
+        began: waiting(j) ? Math.max(0, ...j.tries) : 0,
+        again: Boolean(j.failed && j.failed !== 'walang-boses' && j.in),
         posted: j.posted,
         missed: j.missed.filter((name) => !j.posted.includes(name)),
         files: j.done ? Object.fromEntries(await Promise.all(j.out.map(async (o) => [o.name, { size: o.size, url: await sign('get', o.path) }]))) : {},
@@ -280,6 +287,18 @@ const actions = {
   },
   orders: async () => Response.json({ orders: await orders() }, PRIVATE),
 
+  // Phone: a video that did not work out goes back into the line, as it was sent. What was sent is still there, because only a finished one is cleaned up.
+  async jobAgain({ id }) {
+    const all = await jobs();
+    const job = ID.test(id) && all.find((j) => j.id === id);
+    if (!job?.in || !job.failed || job.done) return fail(409, 'Wala na ang ipinadalang video. Ipadala ito ulit.');
+    if (all.filter(waiting).length >= MAX_WAITING) return fail(429, 'May 10 video pang naghihintay. Hintayin munang matapos ang ilan.');
+    const { blobs } = await list({ prefix: `job/${id}/state/`, limit: 100 });
+    const old = blobs.filter((b) => /^(failed|try|at)-/.test(b.pathname.split('/').pop()));
+    if (old.length) await del(old.map((b) => b.url || b.pathname));
+    return Response.json({});
+  },
+
   async remove({ id }) {
     if (!ID.test(id)) return fail(400, 'Hindi tama ang video.');
     const { blobs } = await list({ prefix: `job/${id}/`, limit: 100 });
@@ -289,6 +308,7 @@ const actions = {
 
   // Worker: takes the oldest waiting video. One that was started over an hour ago without a result is tried again, three times at most.
   async take(_, request) {
+    await save(WOKE, { at: Date.now() }).catch((error) => console.warn('Woke', error.message));
     await pulse().catch((error) => console.warn('Pulse', error.message));
     later(bantayRound(request, strongerVideo).catch((error) => console.error('Bantay', error.message))); // beside the work, so that no video waits for it
     await coverRound().catch((error) => console.error('Thumbnail round', error));

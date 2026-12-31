@@ -4030,7 +4030,7 @@ Hanggang {0} ayos lang. Magbura muna ng isa.|Only up to {0} setups. Delete one f
 May “{0}” na. Palitan ito?|There is a “{0}” already. Replace it?
 Na-save ang “{0}”.|“{0}” was saved.
 Mawawala ang mga natapos na video sa mga node. I-download muna kung kailangan. Ituloy?|The finished videos in the nodes will be lost. Download them first if you need them. Continue?
-Nakopya na ang title at hashtags.|The title and hashtags were copied.
+Nakopya na ang title at hashtags.|The title and hashtags are copied.
 Hindi makopya. Pindutin nang matagal ang text.|Cannot copy. Press and hold the text.
 Nakopya ang title at hashtags. I-paste sa app.|The title and hashtags were copied. Paste them in the app.
 Handa na ang ayos. Pindutin ang Automation, piliin ang araw at oras, tapos I-on. Ang cloud ang gagawa kahit patay ang PC mo.|The setup is ready. Press Automation, choose the days and time, then turn it on. The cloud works even when your PC is off.
@@ -8392,4 +8392,45 @@ Mas luma|Older
 Walang ganyang chat|No such chat
 Wala pang chat|No chats yet
 Ito ang mga itinabi mo. Pindutin ang marka para alisin.|These are the cards you kept. Tap the mark to remove one.
-Wala ka pang itinatabi. Pindutin ang marka sa itaas ng isang card para itabi ito.|Nothing kept yet. Tap the mark at the top of a card to keep it.`);
+Wala ka pang itinatabi. Pindutin ang marka sa itaas ng isang card para itabi ito.|Nothing kept yet. Tap the mark at the top of a card to keep it.
+ngayon lang|just now
+{0} minuto ang nakalipas|{0} minutes ago
+{0} oras ang nakalipas|{0} hours ago
+{0} araw ang nakalipas|{0} days ago
+Ipinadala mo, {0}|You sent it, {0}
+Mula sa Nodes, {0}|From Nodes, {0}
+Sinimulan {0}|Started {0}
+Susunod na sa pila|Next in line
+Pang-{0} sa pila|Number {0} in line
+Mabubura ngayong araw. I-download na.|It is deleted today. Download it now.
+Mabubura pagkalipas ng {0} araw. I-download na.|It is deleted after {0} days. Download it now.
+Na-post sa {0}|Posted to {0}
+Hindi na-post sa {0}|Not posted to {0}
+Nasa pila na ulit.|Back in line.
+Wala na ang ipinadalang video. Ipadala ito ulit.|The video that was sent is gone. Send it again.
+Puwede ring i-drop dito. May nagsasalita dapat, hanggang 300 MB bawat isa.|You can also drop it here. Somebody should be talking in it, up to 300 MB each.
+Iwanang bukas ang page hanggang matapos ang pagpapadala.|Keep the page open until the sending is done.
+Gumagawa ng bagong video sa araw at oras na pinili mo.|Makes a new video on the day and hour you chose.
+Wala pang automation. Gumawa ng isa sa Nodes: ayusin ang mga node, tapos i-on ang awtomatiko.|No automation yet. Make one in Nodes: set up the nodes, then switch on the automation.
+Magpadala ng video na may nagsasalita. Lalagyan ng AI ng putol, captions, effects, thumbnail at title.|Send a video in which somebody talks. The AI adds cuts, captions, effects, a thumbnail and a title.
+Video lang ang puwedeng ipadala dito.|Only videos can be sent here.
+Magpadala ng video, tapos puwede nang patayin ang phone o computer. Bawat oras kumukuha ang AI ng ie-edit.|Send a video, then you can switch off the phone or computer. Every hour the AI takes one to edit.
+Gising ang 24/7|24/7 is awake
+Nag-e-edit ngayon|Editing now
+{0} video ang ine-edit ngayon|{0} videos are being edited now
+{0} video sa pila|{0} videos in line
+Hindi nagigising ang 24/7|24/7 is not waking up
+Hinihintay ang unang gising ng 24/7. Bawat oras itong kumukuha ng ie-edit.|Waiting for the first wake-up of 24/7. Every hour it takes something to edit.
+Hinihintay ang unang gising ng 24/7. Bawat oras itong kumukuha ng ie-edit. Susunod na automation: {0}.|Waiting for the first wake-up of 24/7. Every hour it takes something to edit. Next automation: {0}.
+Huling gising: {0}. Susunod: mga {1}.|Last awake: {0}. Next: about {1}.
+Huling gising: {0}. Susunod: mga {1}. Susunod na automation: {2}.|Last awake: {0}. Next: about {1}. Next automation: {2}.
+Huling gising: {0}.|Last awake: {0}.
+Huling gising: {0}. {1} pa ang nasa pila.|Last awake: {0}. {1} more in line.
+Huling gising: {0}. Susunod na automation: {1}.|Last awake: {0}. Next automation: {1}.
+Huling gising: {0}. {1} pa ang nasa pila. Susunod na automation: {2}.|Last awake: {0}. {1} more in line. Next automation: {2}.
+Huling gising: {0}. Dapat ay bawat oras. Tingnan kung naka-on pa ang “24/7 Auto Edit” sa mga scheduled task ni Claude.|Last awake: {0}. It should be every hour. Check whether “24/7 Auto Edit” is still on in the scheduled tasks of Claude.
+Huling gising: {0}. Dapat ay bawat oras. Tingnan kung naka-on pa ang “24/7 Auto Edit” sa mga scheduled task ni Claude. May {1} video na naghihintay.|Last awake: {0}. It should be every hour. Check whether “24/7 Auto Edit” is still on in the scheduled tasks of Claude. {1} videos are waiting.
+Magpadala|Send
+1 araw ang nakalipas|1 day ago
+1 oras ang nakalipas|1 hour ago
+1 minuto ang nakalipas|1 minute ago`);

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="navy.css">
   <link rel="stylesheet" href="smart.css">
+  <link rel="stylesheet" href="box-desk.css">
 </head>
 <body class="box">
   <header>
@@ -42,17 +43,11 @@
     </nav>
   </header>
   <main>
-    <section class="field">
-      <div class="inner">
-        <div>
-          <h2>Nag-e-edit kahit tulog ka</h2>
-          <ol class="steps">
-            <li>Magpadala ng video na may nagsasalita.</li>
-            <li>Puwede nang patayin ang phone o computer. Bawat oras kumukuha ang AI ng ie-edit.</li>
-            <li>Balikan dito ang tapos na video, thumbnail at title.</li>
-          </ol>
-        </div>
-        <div class="night" aria-hidden="true"><i class="moon"></i><i class="screen"></i><span class="bot" data-bot="night"></span></div>
+    <section id="awake">
+      <div class="awake-in">
+        <div class="lamp" id="lamp" aria-hidden="true"><span class="bot" data-bot="night"></span></div>
+        <div class="awake-say"><h2 id="wokeState">Nag-e-edit kahit tulog ka</h2><p id="wokeLine">Magpadala ng video, tapos puwede nang patayin ang phone o computer. Bawat oras kumukuha ang AI ng ie-edit.</p></div>
+        <button id="toSend" class="primary" type="button" hidden>Magpadala ng video</button>
       </div>
     </section>
     <form id="login" hidden>
@@ -61,8 +56,20 @@
       <button class="primary" type="submit">Pumasok</button>
     </form>
     <div id="inside" hidden>
-      <section>
+      <nav id="boxTabs" aria-label="Mga bahagi"><button data-part="videos" type="button">Mga video</button><button data-part="send" type="button">Magpadala</button><button data-part="autos" type="button">Automation</button><button data-part="claude" type="button">Claude</button></nav>
+      <section id="videos" class="part">
+        <div class="head"><h2>Mga video mo</h2><button id="refresh" type="button">I-refresh</button></div>
+        <div id="sift" role="group" aria-label="Piliin ang ipapakita"></div>
+        <ul id="jobs"></ul>
+        <p class="hint">Pribado ang mga video at kusang nabubura pagkalipas ng 7 araw, kaya i-download ang mga tapos na.</p>
+      </section>
+      <div class="side">
+      <section id="send" class="part">
         <h2>Magpadala ng video</h2>
+        <button id="pick" class="primary" type="button"><strong>Pumili ng video</strong><small>Puwede ring i-drop dito. May nagsasalita dapat, hanggang 300 MB bawat isa.</small></button>
+        <input id="file" type="file" accept="video/*" multiple hidden>
+        <ol id="sendList" hidden></ol>
+        <progress id="progress" max="1" value="0" hidden aria-label="Progreso ng pagpapadala"></progress>
         <div class="row">
           <label>Wika ng nagsasalita
             <select id="spoken"><option value="auto">Kusang alamin</option><option value="tl">Tagalog</option><option value="en">English</option></select>
@@ -76,12 +83,17 @@
         </label>
         <p id="shortsNote" class="hint" hidden>Pipiliin ng AI ang magagandang bahagi ng mahabang video. 9:16 ang lalabas, pang-TikTok at Reels.</p>
         <label>Background music <select id="music"><option value="">Huwag (kung may musika na ang video)</option><option value="ai">Bagay sa kuwento (AI)</option><option value="masaya">Masaya</option><option value="chill">Chill</option><option value="suspense">Suspense</option><option value="malungkot">Malungkot</option><option value="epic">Epic</option><option value="hiphop">Hip-hop</option><option value="sayaw">Sayaw</option><option value="relax">Relax</option><option value="nakakatawa">Nakakatawa</option><option value="kuwento">Kuwento</option></select></label>
-        <button id="pick" class="primary" type="button">Magpadala ng video</button>
-        <input id="file" type="file" accept="video/*" multiple hidden>
-        <progress id="progress" max="1" value="0" hidden aria-label="Progreso ng pagpapadala"></progress>
-        <p class="hint">Iwanang bukas ang page hanggang matapos ang pagpapadala. Hanggang 300 MB bawat video.</p>
+        <p class="hint">Iwanang bukas ang page hanggang matapos ang pagpapadala.</p>
       </section>
-      <section id="claude" hidden>
+      <section id="autos" class="part">
+        <h2>Automation</h2>
+        <p class="hint">Gumagawa ng bagong video sa araw at oras na pinili mo.</p>
+        <ul id="autoList"></ul>
+        <p id="autoNone" class="hint" hidden>Wala pang automation. Gumawa ng isa sa Nodes: ayusin ang mga node, tapos i-on ang awtomatiko.</p>
+        <p id="autoSay" class="hint" role="status"></p>
+        <a class="button" href="nodes.html">Buksan ang Nodes</a>
+      </section>
+      <section id="claude" class="part" hidden>
         <h2>Ipo-post ni Claude</h2>
         <form id="rules">
           <label>Pangalan ng YouTube channel mo <input id="channel" maxlength="100" autocomplete="off" placeholder="Hal. Aking Channel"></label>
@@ -91,12 +103,9 @@
         </form>
         <ul id="given"></ul>
       </section>
-      <section>
-        <div class="head"><h2>Mga video mo</h2><button id="refresh" type="button">I-refresh</button></div>
-        <ul id="jobs"></ul>
-        <p class="hint">Pribado ang mga video at kusang nabubura pagkalipas ng 7 araw, kaya i-download ang mga tapos na.</p>
-      </section>
+      </div>
     </div>
+    <dialog id="playBox" aria-labelledby="playName"><h2 id="playName"></h2><video id="player" controls playsinline></video><button id="playShut" type="button">Isara</button></dialog>
     <p id="status" role="status" hidden></p>
   </main>
   <script type="module" src="owner.js"></script>
