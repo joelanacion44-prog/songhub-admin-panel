@@ -33,8 +33,8 @@ const QUICK = [
   ['Malambot', { contrast: 90, light: 107, clean: 45, color: 92 }], ['Dokumento', { color: 0, contrast: 150, light: 122, sharp: 70, shade: -20 }],
 ];
 const NAMES = { none: 'Orihinal', vivid: 'Matingkad', cinema: 'Pelikula', warm: 'Mainit', cool: 'Malamig', mono: 'Itim at puti', noir: 'Noir', sepia: 'Sepia', faded: 'Kupas', dream: 'Panaginip', sunset: 'Dapithapon', night: 'Gabi', punch: 'Malakas', negative: 'Negatibo' };
-const LOOKS = [...Object.entries(NAMES), ...LOOKS_MORE.map(([id, name]) => [id, name])].filter(([id]) => id === 'none' || FILTERS[id]);
-const OLDER = [['vignette', 'Madilim na gilid'], ['cinema', 'Guhit ng sinehan'], ['scan', 'Lumang TV'], ['glitch', 'Glitch'], ['vhs', 'VHS'], ['grain', 'Butil ng film'], ['light', 'Tagas ng ilaw']];
+export const LOOKS = [...Object.entries(NAMES), ...LOOKS_MORE.map(([id, name]) => [id, name])].filter(([id]) => id === 'none' || FILTERS[id]);
+export const OLDER = [['vignette', 'Madilim na gilid'], ['cinema', 'Guhit ng sinehan'], ['scan', 'Lumang TV'], ['glitch', 'Glitch'], ['vhs', 'VHS'], ['grain', 'Butil ng film'], ['light', 'Tagas ng ilaw']];
 const COLOURS = ['#ffffff', '#140a20', '#ff3b5c', '#ff7352', '#ffd968', '#6ddba6', '#2f9bff', '#8f93ff', '#ff8fc4'];
 const EMOJI = ['😂', '😍', '🥰', '😎', '🤔', '😱', '😭', '🤩', '🥳', '😴', '🔥', '💯', '❤️', '💔', '💕', '👍', '👏', '🙏', '💪', '👀', '👉', '👇', '⬆️', '✅', '❌', '❗', '❓', '🎉', '✨', '⭐', '🌟', '💰', '🛒', '🎁', '👑', '🌸', '🌈', '☀️', '🌙', '⚡', '☕', '🍕', '🍔', '🐶', '🐱', '🦋', '🎵', '📍', '📌', '🇵🇭'];
 export const WORDSTYLES = [
@@ -51,6 +51,8 @@ const SIZES = [
 const BLENDS = [['', 'Karaniwan'], ['multiply', 'Padilimin'], ['screen', 'Paliwanagin'], ['overlay', 'Overlay'], ['soft-light', 'Malambot'], ['color', 'Kulay lang'], ['difference', 'Baligtad']];
 const FRAMES = [['none', 'Buo'], ['rounded', 'Bilugang kanto'], ['circle', 'Bilog'], ['square', 'Parisukat'], ['heart', 'Puso'], ['star', 'Bituin'], ['hexagon', 'Heksagono'], ['diamond', 'Diyamante']];
 
+// for the search
+export { QUICK as FAST }; export const SLIDERS = [...LIGHT, ...COLOUR, ...CRISP].map(([, name]) => name); export const SHAPE_SIZES = SIZES;
 export function createPanels(home, app) {
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k !== null && k !== undefined && k !== false)); return n; };
   const button = (text, run, on) => { const b = el('button', { type: 'button', textContent: text }); if (on !== undefined) b.setAttribute('aria-pressed', String(Boolean(on))); b.addEventListener('click', run); return b; };

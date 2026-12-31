@@ -4,6 +4,8 @@ import { autoOf, maskStroke, stroke, wand } from './photo-brush.js';
 import { carried, cellsOf, drawPhoto, fresh, STRAIGHT, surface, turned } from './photo-draw.js';
 import { createHelpers } from './photo-ai.js';
 import { createRail, createSplit, createStart } from './photo-more.js';
+import { createFind } from './photo-find.js';
+import { createOut } from './photo-out.js';
 import { createPanels } from './photo-panels.js';
 import * as store from './store.js';
 import { loadFont } from './styles.js';
@@ -632,6 +634,7 @@ async function openFiles(files) {
     const what = aim;
     aim = '';
     begin(fresh(id));
+    if (what === 'many') { outs.hold(list); go('adjust'); say('Ayusin ang larawang ito. Pagpindot ng I-save, ilalagay ang parehong ayos sa lahat.'); return; }
     if (what === 'grid' && list.length > 1) await collage(list.slice(1));
     else if (list.length > 1) await addPictures(list.slice(1));
     if (what) await doAim(what);
@@ -778,12 +781,20 @@ $('save').addEventListener('click', () => {
   $('share').hidden = !navigator.canShare;
   $('copy').hidden = !window.ClipboardItem;
   sizes();
+  outs.open();
   $('saveBox').showModal();
   make();
 });
 for (const id of ['kind', 'quality', 'scale']) $(id).addEventListener('change', make);
 $('quality').addEventListener('input', () => { $('qualityIs').textContent = $('quality').value; });
 $('closeSave').addEventListener('click', () => $('saveBox').close());
+$('saveBox').addEventListener('close', () => outs.close());
+async function paintOut(d, w, h, light) {
+  for (const l of d.layers) if (l.font) await loadFont(l.font);
+  const out = surface(w, h); out.imageSmoothingQuality = 'high'; drawPhoto(out, d, light ? find : finder(true)); return out.canvas;
+}
+const outs = createOut({ doc: () => doc, sizeOf: (d) => sizeOf(d), paint: paintOut, read: readPicture, drop: (id) => pics.delete(id), tellEdit: (blob, name) => import('./edit-told.js').then((m) => m.tellEdit(blob, name, 'Photo')) });
+$('manyStart').addEventListener('click', () => { aim = 'many'; $('file').click(); });
 $('download').addEventListener('click', (e) => { if (!made) e.preventDefault(); });
 $('share').addEventListener('click', async () => {
   if (!made) return;
@@ -876,4 +887,5 @@ createStart((id) => { aim = id; $('file').click(); }, async () => {
   c.drawImage(picture, 0, 0);
   return (clip) => { const id = addPic(c.canvas); const out = surface(c.canvas.width, c.canvas.height); drawPhoto(out, { ...fresh(id), clip: { ...fresh(id).clip, ...clip } }, find); pics.delete(id); return out.canvas; };
 });
+createFind({ app, go });
 window.photoEditor = app; // for the tests

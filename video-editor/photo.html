@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="navy.css">
   <link rel="stylesheet" href="smart.css">
   <link rel="stylesheet" href="photo-desk.css">
+  <link rel="stylesheet" href="photo-out.css">
 </head>
 <body class="photo">
   <header>
@@ -23,6 +24,7 @@
     <span id="acts" hidden>
       <button id="undo" class="icon" type="button" aria-label="I-undo" title="I-undo">↶</button>
       <button id="redo" class="icon" type="button" aria-label="I-redo" title="I-redo">↷</button>
+      <button id="photoSearch" type="button" title="Hanapin ang gamit (Ctrl K)">Hanapin</button>
       <button id="save" class="primary" type="button">I-save</button>
     </span>
     <nav class="quick" aria-label="Pangunahing page"><a href="chat.html">AI chat</a><a href="./#editor">Editor</a><a href="live.html">Live editor</a><a href="nodes.html">Nodes</a><a href="office.html">Mga bot</a><a href="box.html">24/7</a><a href="photo.html" aria-current="page">Photo</a><a href="projects.html">Mga project</a></nav>
@@ -58,7 +60,7 @@
           <button id="again" type="button" hidden>Ituloy ang huli</button>
         </div>
         <div id="starts"></div>
-        <div class="actions small"><button id="shoot" type="button">Kumuha gamit ang camera</button><button id="blank" type="button">Magsimula sa blangko</button></div>
+        <div class="actions small"><button id="shoot" type="button">Kumuha gamit ang camera</button><button id="manyStart" type="button">Maraming larawan, iisang ayos</button><button id="blank" type="button">Magsimula sa blangko</button></div>
       </div>
       <div class="demo-side">
         <div id="demo"><img src="art/home-block.webp" width="396" height="704" alt=""><canvas id="demoAfter" aria-hidden="true"></canvas><b>Dati</b><b>Pagkatapos</b><i></i><input id="demoAt" type="range" min="0" max="100" value="50" aria-label="Hati ng dati at bago"></div>
@@ -80,11 +82,17 @@
   </main>
   <dialog id="saveBox">
     <h2>I-save ang larawan</h2>
+    <button id="closeSave" type="button" aria-label="Isara">×</button>
+    <div id="outTabs" role="group" aria-label="Ano ang ise-save"><button type="button" data-out="one" aria-pressed="true">Isang larawan</button><button type="button" data-out="apps" aria-pressed="false">Para sa mga app</button><button type="button" data-out="many" aria-pressed="false">Maraming larawan</button></div>
+    <div id="outOne">
     <label>Uri <select id="kind"><option value="image/jpeg">JPG, maliit ang file</option><option value="image/png">PNG, puwedeng walang likod</option><option value="image/webp">WebP, para sa website</option></select></label>
     <label id="qualityPart">Linaw <output id="qualityIs">92</output><input id="quality" type="range" min="40" max="100" value="92"></label>
     <label>Laki <select id="scale"></select></label>
     <p id="result" class="hint" role="status"></p>
-    <div class="actions"><a id="download" class="button">I-save sa device</a><button id="share" type="button">I-share</button><button id="copy" type="button">Kopyahin</button><button id="toVideo" type="button">Gamitin sa video</button><button id="closeSave" type="button">Isara</button></div>
+    <div class="actions"><a id="download" class="button">I-save sa device</a><button id="share" type="button">I-share</button><button id="copy" type="button">Kopyahin</button><button id="toVideo" type="button">Gamitin sa video</button></div>
+    </div>
+    <div id="outApps" hidden></div>
+    <div id="outMany" hidden></div>
   </dialog>
   <dialog id="passwordDialog" aria-labelledby="passwordTitle">
     <form method="dialog">

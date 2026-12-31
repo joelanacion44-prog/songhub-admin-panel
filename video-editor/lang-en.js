@@ -8629,4 +8629,40 @@ Walang ginagawang video ngayon. Mag-utos sa ibaba, o pindutin ang Run bot office
 {0} natapos|{0} finished
 Sarado ang lalagyan ng site sa Vercel. Wala munang 24/7, auto-post at Inbox, pero makakagawa pa rin sila ng video rito.|The storage of the site at Vercel is closed. No 24/7, auto-post and Inbox for now, but they can still make videos here.
 Tingnan sa Vercel|Look at Vercel
-{0} min|{0} min`);
+{0} min|{0} min
+Hal. ulan, portrait, neon, YouTube|E.g. rain, portrait, neon, YouTube
+Walang tumugma. Subukan ang ibang salita, o ipagawa ito sa 5 AI.|Nothing matches. Try another word, or ask the 5 AI.
+Inilagay ang {0}. Puwede itong i-undo.|{0} was added. You can undo it.
+120 gamit, {0}|120 tools, {0}
+Istilo ng text|Text style
+Ilaw at kulay, isang pindot|Light and colour, one press
+Ano ang ise-save|What to save
+Para sa mga app|For the apps
+Maraming larawan|Many pictures
+Maraming larawan, iisang ayos|Many pictures, one edit
+Kapag iba ang hugis|When the shape is different
+Buo ang larawan, malabo ang gilid|Whole picture, blurred edges
+Punuin, puputulin ang sobra|Fill it, cut what is over
+Buo ang larawan, puti ang gilid|Whole picture, white edges
+Parisukat na post|Square post
+I-save ang {0} sukat|Save {0} sizes
+Ginagawa: {0} ng {1}|Making: {0} of {1}
+Kulang ang memory. Bawasan ang pinili.|Not enough memory. Choose fewer.
+Na-save na. Nasa isang ZIP ang lahat. Buksan ito sa Files o Downloads.|Saved. Everything is in one ZIP. Open it in Files or Downloads.
+Ilalagay ang ilaw, kulay, filter at epekto ng larawang ito sa iba mong larawan.|The light, colours, filter and effects of this picture are put on your other pictures.
+Isama ang text at sticker|With the text and stickers
+Orihinal na laki|Original size
+Hanggang 2048|Up to 2048
+Hanggang 1080|Up to 1080
+Pumili ng mga larawan|Choose pictures
+Magdagdag pa|Add more
+Ayusin ang {0} larawan|Edit {0} pictures
+I-save ang {0} larawan|Save {0} pictures
+Inaayos ang {0} ng {1}|Editing {0} of {1}
+{0} larawan ang naayos.|{0} pictures are done.
+Itinigil. {0} larawan ang naayos.|Stopped. {0} pictures are done.
+Hanggang {0} larawan lang sa isang gawa.|At most {0} pictures at a time.
+Unang 10 lang ang kayang i-share nang sabay.|Only the first 10 can be shared at once.
+Alisin ang larawan {0}|Remove picture {0}
+Para sa {0} larawan|For {0} pictures
+Ayusin ang larawang ito. Pagpindot ng I-save, ilalagay ang parehong ayos sa lahat.|Edit this picture. When you press Save, the same edit goes on all of them.`);
