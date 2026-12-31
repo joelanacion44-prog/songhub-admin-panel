@@ -153,6 +153,7 @@ Website para i-edit ang maiikling video:
 - **Fix my flop** (`flop-card.js`, `flop-view.js`): live scanner habang sinusuri, at pagpindot sa problema para tumalon doon ang video
 - **12 bagong lugar** (`new-places.js`): mall, eroplano, airport, disyerto, sinehan, parke, banyo, selda, gym, barko, ginagawang gusali, perya
 - **30 fps** (`setLive` sa `bloke.js`): sa tapos na video, bawat tao ay iginuguhit nang 30 beses sa isang segundo; sa Play ng Storyboard, kusang lumiliit ang larawan para umabot sa 30 fps
+- **13 kilos sa araw-araw** (`chores.js`, `chore-things.js`, `chore-things-2d.js`): gitara, video game, dilig, pinta, tahi, sipilyo, suklay, bilang ng pera, kumpuni, tapon ng basura, talumpati, selfie, abot
 - **Storyboard** (`node-board.js`): bawat eksena bago gawin ang video, puwedeng baguhin ang kilos, lugar, oras at tauhan
 - **Basa sa kuwento** (`story-sense.js`): takot, mag-isa, kung sino ang dumating; ang hawak ay laging nasa ilalim ng mukha
 - **Iisang itsura** (`term.css`, class na `term` mula sa `lang.js`): hacker style sa buong site; ang dating kulay ay nasa Settings

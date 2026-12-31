@@ -9140,4 +9140,19 @@ Nagbubuhat ng barbell|Lifting a barbell
 Mungkahing kilos|Suggested deeds
 Gawing 30 FPS|Make it 30 FPS
 INIHAHANDA {0}/{1}|PREPARING {0}/{1}
-Hindi naihanda ang eksena. Live muna ang ipapakita.|The scene could not be prepared. It is shown live for now.`);
+Hindi naihanda ang eksena. Live muna ang ipapakita.|The scene could not be prepared. It is shown live for now.
+Naggigitara|Playing the guitar
+Naglalaro ng video game|Playing a video game
+Nagdidilig|Watering plants
+Nagpipinta|Painting
+Nagtatahi|Sewing
+Nagsisipilyo|Brushing teeth
+Nagsusuklay|Combing hair
+Nagbibilang ng pera|Counting money
+Nagkukumpuni|Repairing
+Nagtatapon ng basura|Throwing out trash
+Nagtatalumpati|Giving a speech
+Nagse-selfie|Taking a selfie
+Nag-aabot|Handing over
+Ibalik ang hula|Undo the fix
+Nabasa: {0} sa {1}|Read: {0} of {1}`);

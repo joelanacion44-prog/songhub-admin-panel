@@ -2,6 +2,7 @@
 import { deep } from './doings.js';
 import { flowing } from './gestures.js';
 import { Kit, T } from './bloke-kit.js';
+import { choreThings } from './chore-things.js';
 
 const { sin, cos, PI } = Math;
 const WOOD = '#a86a3c'; const DEEP = '#7a4a30';
@@ -10,7 +11,7 @@ const chair = () => group((k) => { k.box(0, 0.4, -0.05, 0.98, 0.1, 0.86, WOOD, '
 const table = (high, z, wide = 1.9) => (k) => { k.box(0, high - 0.09, z, wide, 0.1, 0.92, '#c98d55', '', { round: 0.03 }); for (const x of [-1, 1]) for (const d of [-0.36, 0.36]) k.box(x * (wide / 2 - 0.12), 0, z + d, 0.11, high - 0.09, 0.11, DEEP); };
 const stick = (long, color, thick = 0.035) => (k, y = 0) => k.drum(0, y, 0, thick, thick, long, color, { sides: 8 });
 // at: 'floor' stands still beside the person, 'body' goes with the upper body, 'hand' is in the right hand.
-const THINGS = {
+const THINGS = { ...choreThings({ group, chair, table, stick }),
   sit: [['floor', chair]], sit_down: [['floor', chair]], stand_up: [['floor', chair]],
   sleep: [['floor', () => group((k) => { k.box(0.1, 0.1, -0.02, 3.9, 0.28, 1.5, DEEP, '', { round: 0.05 }).box(0.1, 0.36, -0.02, 3.8, 0.22, 1.42, '#eef0f8', '', { round: 0.08 }).box(-1.8, 0.1, -0.02, 0.16, 1.3, 1.5, WOOD, '', { round: 0.05 }).box(-1.22, 0.54, 0, 0.9, 0.2, 1.1, '#ffffff', '', { round: 0.09 }); })], ['floor', () => group((k) => k.box(0.95, 0.52, 0.04, 2.05, 0.78, 1.36, '#5b82d6', '', { round: 0.2 }).box(-0.06, 0.6, 0.05, 0.22, 0.72, 1.38, '#dfe8ff', '', { round: 0.08 }))]],
   eat: [['floor', chair], ['floor', () => group((k) => { table(1.02, 1.02)(k); k.drum(0.02, 1.02, 0.92, 0.34, 0.2, 0.17, '#f4f6ff').ball(0.02, 1.17, 0.92, 0.25, '#ffffff', { scale: [1, 0.5, 1] }).drum(0.62, 1.02, 0.95, 0.1, 0.09, 0.26, '#7fc4ee'); })], ['hand', () => group((k) => { stick(0.36, '#c9d0dc', 0.022)(k, -0.05); k.ball(0, 0.34, 0, 0.075, '#dfe5ee', { scale: [1, 1, 0.5] }); }), [0, 0.02, 0.04], [-0.9, 0, 0], 'upright']],
@@ -42,7 +43,7 @@ export function busy(root, joints, act, { film = false } = {}) {
     if (!p) return null;
     for (const [l, k, [f, out, bend], s] of [[legL, kneeL, p.legL, -1], [legR, kneeR, p.legR, 1]]) { l.rotation.set(-f, 0, s * out); if (k) k.rotation.x = bend; }
     arm(armL, elbowL, handL, -1, p.armL); arm(armR, elbowR, handR, 1, p.armR); head.rotation.x += p.head[0]; head.rotation.y += p.head[1] - (Math.abs(tilt) > 0.5 ? 0 : p.yaw * (p.down > 0.5 ? 0.25 : 0.55)); head.rotation.z += p.head[2]; body.rotation.set(0, 0, 0);
-    for (const g of own) { if (g.userData.name === 'broom') { g.position.set(0.1 + p.swing * 0.55, 0, 1.12); g.rotation.set(-0.32, 0, p.swing * 0.3); } if (g.userData.name === 'hoe') { const a = p.swing; g.position.set(0.02, 1.02 + a * 1.15, 0.86 - a * 0.42); g.rotation.x = 1.55 - a * 1.95; } }
+    for (const g of own) g.visible && g.children[0].userData.go?.(t); for (const g of own) { if (g.userData.name === 'broom') { g.position.set(0.1 + p.swing * 0.55, 0, 1.12); g.rotation.set(-0.32, 0, p.swing * 0.3); } if (g.userData.name === 'hoe') { const a = p.swing; g.position.set(0.02, 1.02 + a * 1.15, 0.86 - a * 0.42); g.rotation.x = 1.55 - a * 1.95; } }
     for (const g of own) { if (g.userData.name === 'door') { g.visible = !root.userData.near; g.position.x = root.rotation.y < 0 ? -0.62 : 0.62; } if (g.userData.name === 'upright') { const [ox, oy, oz] = g.userData.off; const a = p.armR[2] - p.armR[0] - lean; g.rotation.set(a + g.userData.lean, g.userData.spin, 0); g.position.set(ox, -0.15 + oy * cos(a) - oz * sin(a), oy * sin(a) + oz * cos(a)); } }
     if (film && handL && ['eat', 'read', 'carry'].includes(what)) handL.rotation.x = -0.2;
     return p;

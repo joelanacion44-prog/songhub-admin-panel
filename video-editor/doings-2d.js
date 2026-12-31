@@ -1,9 +1,12 @@
 // The things that belong to what a drawn person does (doings.js): a chair, a bed, a table with food, a broom. In the measure of komiks-cast.js: feet at 0, the face looks to +x.
+import { choresDrawn } from './chore-things-2d.js';
+
 const { sin, cos, PI } = Math;
 const WOOD = '#b87842'; const DEEP = '#8a5632';
 // tools: { line, shape, oval } of komiks.js
 export function createThings({ line, shape, oval }) {
   const box = (ctx, x, y, w, h, color, r = 8, thick = 8) => shape(ctx, () => ctx.roundRect(x, y, w, h, r), color, thick);
+  const chores = choresDrawn({ line, shape, oval, box });
   // Behind the person, on the floor.
   function behind(ctx, act, p) {
     if (p.seat && (p.low > 0)) { const [x, y] = [-62, -78]; box(ctx, x - 8, y - 150, 24, 226, DEEP); box(ctx, x - 2, y - 150, 34, 96, WOOD); box(ctx, x - 4, y + 2, 156, 22, WOOD); for (const at of [x + 4, x + 122]) box(ctx, at, y + 22, 18, 56, DEEP, 4); }
@@ -13,6 +16,7 @@ export function createThings({ line, shape, oval }) {
   const table = (ctx, y, x = 6, w = 236) => { for (const at of [x + 14, x + w - 34]) box(ctx, at, y + 10, 20, -y - 8, DEEP, 4); box(ctx, x, y, w, 24, WOOD); };
   // In front of the person, on the floor.
   function before(ctx, act, p, t) {
+    chores.before(ctx, act, p, t);
     if (p.table === 1) table(ctx, -122);
     if (act === 'eat') { shape(ctx, () => { ctx.moveTo(34, -168); ctx.lineTo(136, -168); ctx.quadraticCurveTo(130, -124, 104, -124); ctx.lineTo(66, -124); ctx.quadraticCurveTo(40, -124, 34, -168); }, '#e9edf8', 8); shape(ctx, () => ctx.ellipse(85, -168, 46, 20, 0, PI, 0), '#ffffff', 7); box(ctx, 164, -166, 36, 44, '#8fd0f2', 5, 7); }
     if (act === 'write') { ctx.save(); ctx.transform(1, 0, -0.3, 1, 0, 0); box(ctx, 14, -136, 110, 16, '#fffdf4', 3, 6); ctx.restore(); }
@@ -25,6 +29,7 @@ export function createThings({ line, shape, oval }) {
   }
   // In the hand; drawn with the arm, so it moves with it.
   function held(ctx, act, p, [x, y], [ox, oy]) {
+    chores.held(ctx, act, p, [x, y], [ox, oy]);
     if (act === 'phone') { ctx.save(); ctx.translate(x - 6, y - 34); ctx.rotate(-0.22); box(ctx, -24, -44, 48, 86, '#23283c', 9, 7); box(ctx, -17, -35, 34, 66, '#8fe0ff', 4, 0); ctx.restore(); }
     if (act === 'call') { ctx.save(); ctx.translate(x - 8, y - 8); ctx.rotate(0.24); box(ctx, -15, -46, 30, 88, '#23283c', 9, 7); ctx.restore(); }
     if (act === 'drink') { ctx.save(); ctx.translate(x - 6, y - 18); ctx.rotate(p.nod * 4.6); shape(ctx, () => { ctx.moveTo(-27, -32); ctx.lineTo(27, -32); ctx.lineTo(20, 30); ctx.lineTo(-20, 30); ctx.closePath(); }, '#ffffff', 8); shape(ctx, () => ctx.ellipse(0, -32, 25, 6, 0, 0, 7), '#7a4326', 5); ctx.restore(); }
