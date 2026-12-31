@@ -1,15 +1,16 @@
 // Animated 2D scenes made on this device: no key, no queue, no cost. The words of a scene choose the place, the person and the things.
 import { CARRIED, chasedByPet, FIREWORKS, goTogether, IN_WATER, inSky, isVehicle, napsAboard, ON_WHEELS, petSleeps, wheelsOf } from './rides.js';
+import { happens, shareIt } from './events.js';
 import { comerOf, commutes, isAlone, isEerie, isWarm } from './story-sense.js';
 import { aheadBloke, drawBloke, drawHost, readyBloke } from './bloke.js';
 import { pacer } from './breath.js';
 import { drawAir, drawFront } from './air.js';
 import { ambienceOf } from './ambience.js';
 import { LIT, lookFor } from './style-engine.js';
-import { ALIKE, DOINGS } from './doings.js';
+import { ALIKE, doingIn, DOINGS } from './doings.js';
 import { keyOf } from './art.js';
 import { drawStage, PLACES as STAGES, looked, planStage, prepare, toOld } from './stage.js';
-import { lookFrom } from './scene-words.js';
+import { cleanLook, lookFrom } from './scene-words.js';
 import { dress } from './folk.js';
 import { clamp } from './things.js';
 
@@ -60,9 +61,12 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
     if (stage.act === 'propose' && !stage.show.length) stage.show = ['💍']; if (stage.act === 'propose' && !stage.pair) { stage.pair = true; stage.mate = 'joy'; } if (CARRIED.includes(stage.act)) { stage.wheels = wheelsOf(say); const more = stage.act !== 'bike' && (goTogether(say) || stage.pair); stage.pair = more; if (more) stage.mate = { motor: 'aboard', drive: 'aboard', ride: 'ride', boat: 'aboard', swim: 'swim' }[stage.act]; }
     if (['rain', 'storm'].includes(stage.weather) && !scene.draw?.own && !stage.pair && !stage.show.length && ['talk', 'point', 'hold', 'think', 'walk'].includes(stage.act) && !INSIDES.includes(stage.at) && !/\b(basa|nabasa|walang payong|no umbrella|soaked)\b/i.test(say)) { stage.show = ['☂']; if (stage.act !== 'walk') stage.act = 'hold'; }
   }
+  const cop = () => { const p = dress('man', seed + 91, false); return looked(p, cleanLook({ skin: 'tan', hair: 'short', clothes: 'polo', colour: 'blue', wear: ['cap'] }, 'man')); }; const event = LIT.includes(style) && !scene.draw?.own ? happens(stage, say, { fixed: Boolean(ownPlace), cop }) : '';
   // What the story says about the scene without a word in this line: fear, being alone, or somebody who comes.
   const told = `${story} ${say}`; const eerie = isEerie(told); const warm = isWarm(say); const outside = !['home', 'kitchen', 'school', 'office', 'hospital'].includes(stage.at); stage.alone = isAlone(say, eerie && !warm, outside && stage.time === 'night'); if (eerie && !warm) { stage.tense = 'doubt'; if (stage.act === 'cheer' && !scene.draw?.own) stage.act = 'surprised'; }
-  const comes = !stage.pair && !scene.draw?.own && !set.layout && !['together', 'view', 'sleep', 'run', ...CARRIED].includes(stage.act) && comerOf(say); if (comes) { stage.pair = stage.meet = true; stage.mate = comes.found && warm || stage.act === 'wave' ? 'wave' : ''; const same = comes.who === stage.person.who; stage.other = looked(dress(comes.who, seed + (same ? 41 : 13), ['woman', 'girl', 'grandmother'].includes(comes.who)), LIT.includes(style) ? lookFrom(comes.who, Math.imul(seed + 131, 2654435761) >>> 0) : undefined); if (comes.found && ['cheer', 'talk', 'point', 'hold', 'think', 'walk'].includes(stage.act)) stage.act = 'surprised'; }
+  const comes = !stage.pair && !scene.draw?.own && !set.layout && !['together', 'view', 'sleep', 'run', ...CARRIED].includes(stage.act) && comerOf(say); if (comes) { stage.pair = stage.meet = true; stage.mate = comes.found && warm || stage.act === 'wave' ? 'wave' : ''; const same = comes.who === stage.person.who; stage.other = comes.cop ? cop() : looked(dress(comes.who, seed + (same ? 41 : 13), ['woman', 'girl', 'grandmother'].includes(comes.who)), LIT.includes(style) ? lookFrom(comes.who, Math.imul(seed + 131, 2654435761) >>> 0) : undefined); if (comes.found && ['cheer', 'talk', 'point', 'hold', 'think', 'walk'].includes(stage.act)) stage.act = 'surprised'; }
+  if (LIT.includes(style) && !scene.draw?.own && !set.layout) shareIt(stage, say);
+  stage.guess = !scene.draw?.own && !scene.draw?.act && !event && !stage.meet && !doingIn(say.toLowerCase()); // nothing told what is done here
   return {
     ...stage, act: LIT.includes(style) ? stage.act : ALIKE[stage.act] || stage.act, engine: LIT.includes(style) ? lookFor(engine, { ...stage, say, seed }) : null, say, style, seed, chosen: set.things || [],
     things: set.things?.length ? set.things : things, place: set.place || scene.draw?.place ? toOld(stage.at, stage.time) : place, paper: COLORS[(seed + i) % COLORS.length],

@@ -9108,4 +9108,13 @@ Pinanood ang mismong tapos na video: {0} larawan at ang tunog|Watched the finish
 Pinanood ang mismong tapos na video: {0} larawan at ang tunog, {1} ikot|Watched the finished video itself: {0} pictures and the sound, {1} rounds
 Walang matamlay, nakatigil, itim o tahimik na bahagi|No dull, frozen, black or silent part
 Iba pa: {0}|More: {0}
-Lahat ng nakita: {0}|Everything found: {0}`);
+Lahat ng nakita: {0}|Everything found: {0}
+Nag-iihaw|Grilling
+Kasama|With
+Pangyayari|Event
+Sunog|Fire
+Libing|Funeral
+Sanggol|Baby
+Hinuli|Arrested
+Ligo sa ulan|Bath in the rain
+Hula lang: {0}|Only guessed: {0}`);
