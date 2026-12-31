@@ -67,7 +67,8 @@ setLook(isHack());
 export function createConsole(api) {
   const box = make('section', 'console'); box.setAttribute('aria-label', 'Console'); const lines = make('ol', 'console-log'); lines.setAttribute('role', 'log'); lines.tabIndex = 0; const form = make('form', 'console-line'); const field = Object.assign(make('input'), { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: false, maxLength: 400, placeholder: 'I-type: tulong', enterKeyHint: 'go' }); field.setAttribute('aria-label', 'Utos'); const go = Object.assign(make('button', '', 'Enter'), { type: 'submit' }); form.append(make('b', '', '>'), field, go);
   const chips = make('div', 'console-keys'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Mga utos na puwedeng pindutin'); const head = make('div', 'console-head'); const rain = make('canvas'); rain.setAttribute('aria-hidden', 'true'); const lamp = make('strong'); head.append(rain, lamp, make('span', '', ''));
-  const watch = make('div', 'console-watch'); watch.hidden = true; const film = make('canvas'); film.setAttribute('aria-hidden', 'true'); const facts = make('div'); const [what, doing, big, small] = [make('strong'), make('p'), make('b'), make('small')]; const meter = make('i'); facts.append(what, doing, meter, big, small); watch.append(film, facts); box.append(head, watch, lines, chips, form);
+  const fold = make('button', 'console-fold'); fold.type = 'button'; const opened = () => localStorage.getItem('nodes-dock') === 'open'; const folds = () => { box.classList.toggle('open', opened()); fold.textContent = opened() ? 'Paliitin' : 'Palakihin'; fold.setAttribute('aria-expanded', String(opened())); lines.scrollTop = lines.scrollHeight; }; fold.addEventListener('click', () => { localStorage.setItem('nodes-dock', opened() ? '' : 'open'); folds(); });
+  const watch = make('div', 'console-watch'); watch.hidden = true; const film = make('canvas'); film.setAttribute('aria-hidden', 'true'); const facts = make('div'); const [what, doing, big, small] = [make('strong'), make('p'), make('b'), make('small')]; const meter = make('i'); facts.append(what, doing, meter, big, small); watch.append(film, facts); box.append(head, watch, lines, chips, form, fold);
   let keysNow = ''; function keys() { const list = suggest(field.value, api.nodes(), { running: api.running(), done: Boolean(api.result()) }); const now = JSON.stringify(list); if (now === keysNow) return; keysNow = now; chips.hidden = !list.length; chips.replaceChildren(...list.map(([text, whole]) => { const b = make('button', whole ? 'whole' : '', text.trim()); b.type = 'button'; b.addEventListener('click', () => { if (whole) order(text, false); else { field.value = text; keys(); field.focus({ preventScroll: true }); } }); return b; })); chips.scrollLeft = 0; }
   field.addEventListener('input', keys); if (!matchMedia('(hover:none)').matches) field.addEventListener('keydown', (e) => { if (e.key !== 'Tab' || e.shiftKey || !field.value.trim() || !chips.firstChild) return; e.preventDefault(); chips.firstChild.click(); });
   fall(rain, () => api.running());
@@ -105,7 +106,7 @@ export function createConsole(api) {
     if (what.textContent !== TYPES[type].name) { what.textContent = TYPES[type].name; if (!picture) film.hidden = true; } if (say && doing.textContent !== say) doing.textContent = say; big.textContent = part > 0 ? `${Math.round(part * 100)}%` : ''; meter.style.setProperty('--part', part);
     if (!picture?.width || Date.now() - drawnAt < 220) return; drawnAt = Date.now(); film.hidden = false; const h = 220; const w = Math.round((h * picture.width) / picture.height); if (film.width !== w || film.height !== h) Object.assign(film, { width: w, height: h }); film.getContext('2d').drawImage(picture, 0, 0, w, h);
   }
-  return { el: box, sync, shown: isHack,
+  return { el: box, dock(on) { box.classList.toggle('docked', on); if (on) folds(); else box.classList.remove('open'); }, sync, shown: isHack,
     begin() { began = Date.now(); used = true; last.id = ''; lines.replaceChildren(); note('Sinimulan'); watch.hidden = false; film.hidden = true; drawnAt = 0; look(); beat = setInterval(tick, 1000); tick(); },
     // One row for each node: it says what is done now and in the end how it went.
     tell(id, type, kind, say, part = 0, picture = null) {
@@ -114,7 +115,7 @@ export function createConsole(api) {
       if (last.id !== id || !last.row?.isConnected) { last.row = line(kind === 'done' ? 'ok' : kind, TYPES[type].name, text); last.id = id; } else { const k = kind === 'done' ? 'ok' : kind; last.row.className = k; last.row.querySelector('b').textContent = { ok: 'OK', bad: 'ERR', skip: 'SKIP', now: 'RUN' }[k]; if (last.row.lastChild.textContent !== text) last.row.lastChild.textContent = text; }
       last.at = Date.now(); last.row.style.setProperty('--part', kind === 'now' ? part : 0); if (kind !== 'now') last.id = '';
     },
-    end(problem) { if (!began) return; clearInterval(beat); watch.hidden = true; setTimeout(look); line(problem ? 'bad' : 'ok', '', problem || 'Tapos na lahat'); began = 0; },
+    end(problem) { if (!began) return; clearInterval(beat); watch.hidden = true; setTimeout(look); line(problem ? 'bad' : 'ok', '', problem || 'Tapos na lahat'); began = 0; lines.scrollTop = lines.scrollHeight; },
   };
 }
 

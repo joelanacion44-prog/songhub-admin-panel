@@ -23,12 +23,15 @@ export function missingOf(graph, { chosen = () => 0, site = null } = {}) {
 }
 
 // graph(), order(), states, brief(node), work(node), look(node): { name, picture }, missing(), open(id), add(), rest(node), tie(), pick(node): elements, running().
-export function createSteps({ desk = null, graph, order, states, brief, work, glimpse, stateName, missing, time = () => '', finished = () => null, viewed = () => {}, open, add, rest, tie, pick, running, picked }) {
+export function createSteps({ desk = null, graph, order, states, brief, work, glimpse, stateName, missing, time = () => '', finished = () => null, viewed = () => {}, docked = () => {}, open, add, rest, tie, pick, running, picked }) {
   const list = make('section', ''); list.id = 'stepList'; list.setAttribute('aria-label', 'Mga hakbang'); list.hidden = true; $('space').append(list);
   for (const name of ['pointerdown', 'wheel', 'touchstart', 'dblclick']) list.addEventListener(name, (e) => e.stopPropagation(), { passive: true }); // the board under it does not move
   const views = make('div', ''); views.id = 'viewAs'; views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'Paano ipapakita'); const [asList, asMap] = [['list', 'Listahan'], ['map', 'Mapa']].map(([id, name]) => key(name, () => { localStorage.setItem('nodes-view', id); show(id === 'list'); })); views.append(asList, asMap); $('space').append(views); views.addEventListener('pointerdown', (e) => e.stopPropagation());
   let on = false; const folded = new Set(); let drawnAt = 0; let waits = 0;
-  function show(yes) { on = yes; document.body.classList.toggle('as-list', on); list.hidden = !on; asList.setAttribute('aria-pressed', String(on)); asMap.setAttribute('aria-pressed', String(!on)); if (on) { drawnAt = 0; draw(); } else { $('space').append(views); viewed(); } }
+  function show(yes) { on = yes; document.body.classList.toggle('as-list', on); list.hidden = !on; asList.setAttribute('aria-pressed', String(on)); asMap.setAttribute('aria-pressed', String(!on)); if (on) { drawnAt = 0; draw(); } else { $('space').append(views); viewed(); } place(); }
+  // On the map of a wide screen the console is a thin bar under the board.
+  function place() { if (!desk) return; const dock = !on && desk.shown() && matchMedia('(min-width:860px)').matches; desk.dock(dock); if (dock) { if (desk.el.parentElement !== $('space').closest('main')) { $('space').closest('.board-area').after(desk.el); docked(); } } else if (!on || !desk.shown()) desk.el.remove(); }
+  addEventListener('resize', place);
   function row(node, n) {
     const state = states.get(node.id)?.kind || ''; const lack = !state && missing().find((m) => m.id === node.id && m.stops); const off = isOff(graph(), node); const li = make('li', `${TYPES[node.type].out || 'end'} ${state}${off ? ' off' : ''}${!off && !isReady(graph(), node) ? ' loose' : ''}${picked() === node.id ? ' picked' : ''}`); li.dataset.step = node.id;
     const b = key('', () => { open(node.id); if (matchMedia('(max-width:859px)').matches) list.querySelector(`[data-step="${node.id}"]`)?.scrollIntoView({ block: 'start' }); }, 'step-open'); const face = make('span', 'face'); face.append(sceneOf(node, false)); const words = make('span', 'step-words'); const done = work(node);
@@ -56,5 +59,5 @@ export function createSteps({ desk = null, graph, order, states, brief, work, gl
   const say = (id, text) => { const el = on && list.querySelector(`[data-step="${id}"] .step-brief`); if (el && text) el.textContent = text; };
   // On a phone the list comes first. A machine that runs the page looks for the cards.
   const chosen = localStorage.getItem('nodes-view'); show(chosen ? chosen === 'list' : !navigator.webdriver && matchMedia('(max-width:859px)').matches);
-  return { draw, say, isOn: () => on };
+  return { draw, place, say, isOn: () => on };
 }

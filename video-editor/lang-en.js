@@ -836,8 +836,8 @@ Magdagdag ng node|Add a node
 Mga ayos ko|My layouts
 Pangalan ng ayos ngayon|Name of this setup
 Ayusin ang script|Fix the script
-Paliitin|Zoom out
-Palakihin|Zoom in
+Paliitin|Shrink
+Palakihin|Expand
 Dadaanan ng video|The path of the video
 Tumatakbong Nodes|Nodes running
 Paano mag-ipon kahit maliit ang kita Tatlong paraan para bumaba ang bayad sa kuryente|How to save on a small income Three ways to lower the electricity bill
@@ -8771,4 +8771,11 @@ magdagdag|add
 Ilagay ang password ng editor|Enter the password of the editor
 Sarado ang lalagyan ng mga account, kaya hindi gumagana ang pag-sign in. Sa password na ito, tuloy ang AI: script, title, hashtags at SEO.|The storage of the accounts is closed, so signing in does not work. With this password the AI goes on: script, title, hashtags and SEO.
 Hindi naisulat ang title at hashtags.|The title and hashtags were not written.
-Isulat ngayon|Write them now`);
+Isulat ngayon|Write them now
+Ini-export, {0}%|Exporting, {0}%
+Ini-export… {0}%|Exporting… {0}%
+Ini-export…|Exporting…
+Inayos ang {0} gasgas o ulit|Fixed {0} worn or repeated lines
+Binasa ulit at inayos|Read again and mended
+Binasa ulit at inayos: {0} mahinang bahagi, ngayon {1}|Read again and mended: {0} weak parts, now {1}
+tulong|help`);

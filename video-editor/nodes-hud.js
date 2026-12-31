@@ -58,6 +58,7 @@ export function createHud({ missing, time = () => '', graph, eye, cardOf, states
     frame = 0; if (!chart.clientWidth) return; const g = graph(); const boxes = g.nodes.map((n) => { const c = cardOf(n.id); return c && { x: n.x, y: n.y, w: c.offsetWidth, h: c.offsetHeight, tone: KIND[TYPES[n.type].out || 'end'], kind: states.get(n.id)?.kind }; }).filter(Boolean); if (!boxes.length) return;
     const seen = { x: -eye.x / eye.scale, y: -eye.y / eye.scale, w: space.clientWidth / eye.scale, h: space.clientHeight / eye.scale };
     const left = Math.min(...boxes.map((b) => b.x)) - 60; const top = Math.min(...boxes.map((b) => b.y)) - 60; const w = Math.max(...boxes.map((b) => b.x + b.w)) + 60 - left; const h = Math.max(...boxes.map((b) => b.y + b.h)) + 60 - top;
+    chart.classList.toggle('idle', boxes.every((b) => b.x >= seen.x && b.y >= seen.y && b.x + b.w <= seen.x + seen.w && b.y + b.h <= seen.y + seen.h)); // all is in sight already
     const k = Math.min(360 / w, 216 / h); const dx = (360 - w * k) / 2 - left * k; const dy = (216 - h * k) / 2 - top * k; view = { k, dx, dy };
     const c = chart.getContext('2d'); c.clearRect(0, 0, 360, 216); c.strokeStyle = '#3fd0ff55'; c.lineWidth = 2;
     for (const wire of g.wires) { const [a, b] = [nodeOf(g, wire.from), nodeOf(g, wire.to)]; if (!a || !b) continue; c.beginPath(); c.moveTo((a.x + 136) * k + dx, (a.y + 42) * k + dy); c.lineTo((b.x + 136) * k + dx, (b.y + 42) * k + dy); c.stroke(); }
@@ -76,7 +77,8 @@ export function createHud({ missing, time = () => '', graph, eye, cardOf, states
     const robot = robots.get(bot); const jump = target !== now;
     if (shown !== robot) { if (shown) robot.style.transform = shown.style.transform; shown?.remove(); space.append(robot); shown = robot; void robot.offsetWidth; }
     robot.classList.toggle('going', jump); target = now;
-    robot.style.transform = `translate(${eye.x + (node.x + card.offsetWidth * 0.78) * eye.scale}px,${eye.y + (node.y + 78) * eye.scale}px)`;
+    const beside = document.body.classList.contains('hack'); // there it stands over the corner of the card, so that every word can be read
+    robot.style.transform = beside ? `translate(${eye.x + (node.x + card.offsetWidth - 74) * eye.scale}px,${eye.y + node.y * eye.scale - 46}px) scale(.72)` : `translate(${eye.x + (node.x + card.offsetWidth * 0.78) * eye.scale}px,${eye.y + (node.y + 78) * eye.scale}px)`;
   }
 
   /* ---------- the order in words ---------- */

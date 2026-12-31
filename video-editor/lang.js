@@ -63,13 +63,14 @@
   }
   const inside = (t) => { const lead = t.match(/^\s*/)[0]; const tail = t.slice(lead.length).match(/\s*$/)[0]; const core = t.trim(); const en = core && look(core); return en ? lead + (lead ? en.trimStart() : en) + tail : t; };
   const plain = (p) => { if (!/\p{L}/u.test(p)) return null; if (exact.has(p)) return exact.get(p); const m = p.match(/^(.*?)([.!?…]+)$/u); return m && exact.has(m[1]) ? exact.get(m[1]) + m[2] : null; };
+  const unstopped = (p) => { const m = p.match(/^(.*[^.!?…])([.!?…]+)$/u); const en = m && byForm(m[1]); return en ? en + m[2] : null; }; // a form at the end of a sentence
   // One text: as a whole, as a form with numbers in it, sentence by sentence, or as a list. null when nothing is known.
   function look(core) {
     if (known.has(core)) return known.get(core); const flat = core.replace(/\s+/g, ' '); let en = exact.get(flat) ?? null;
     if (en === null && /\p{L}{2}/u.test(flat) && flat.length < 1500) {
       en = byForm(flat);
       if (en === null) for (const [apart, need] of [[/(?<=[.!?…])\s+/u, 1], [/(\s·\s|: |; )/u, 1], [/(, )/u, 2]]) {
-        const parts = flat.split(apart); if (parts.length < 2) continue; let found = 0; let missed = 0; const said = parts.map((p) => { const x = plain(p.trim()) ?? (p.length > 12 ? byForm(p.trim()) : null); if (x !== null) { found += 1; return x.trim(); } if (/\p{L}{3}/u.test(p) && !/^\p{Lu}[\p{L}\p{N}.-]*$/u.test(p.trim())) missed += 1; return p; });
+        const parts = flat.split(apart); if (parts.length < 2) continue; let found = 0; let missed = 0; const said = parts.map((p) => { const x = plain(p.trim()) ?? (p.length > 12 ? byForm(p.trim()) ?? unstopped(p.trim()) : null); if (x !== null) { found += 1; return x.trim(); } if (/\p{L}{3}/u.test(p) && !/^\p{Lu}[\p{L}\p{N}.-]*$/u.test(p.trim())) missed += 1; return p; });
         if (found >= 1 && (need === 1 || !missed)) { en = said.join(need === 1 && apart.source.startsWith('(?<') ? ' ' : ''); break; }
       }
       if (en === null) en = byPieces(flat);
