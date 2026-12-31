@@ -1,4 +1,6 @@
 // The Node Scanner: a radar with every node where it stands on the board, and a list of what was really checked: the nodes, the AI server, the accounts, the room on the device.
+import { play } from './node-sound.js';
+
 const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 const TONES = { ok: '#3dff8f', warn: '#ffcf5c', bad: '#ff7a7a', off: '#6f8a7d' }; const TURN = 2600; const { PI, cos, sin, hypot, atan2 } = Math;
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -18,7 +20,7 @@ export function createRadar(spots, { size = 260, once = () => {}, pick = null, n
     c.strokeStyle = '#2f7a54'; for (let i = 0; i < 72; i++) { const a = (i * PI) / 36; const n = i % 6 ? 4 : 9; c.beginPath(); c.moveTo(cos(a) * r, sin(a) * r); c.lineTo(cos(a) * (r - n), sin(a) * (r - n)); c.stroke(); }
     if (!still) { const a = at * 2 * PI - PI / 2; for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(61,255,143,${0.2 * (1 - i / 26) ** 2})`; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r, a - ((i + 1) * PI) / 48, a - (i * PI) / 48); c.fill(); } c.strokeStyle = '#b9ffd9'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 0); c.lineTo(cos(a) * r, sin(a) * r); c.stroke(); }
     let n = 0; for (const s of spots) { const since = turn - s.turn; if (since < 0) continue; n += 1; const fresh = still ? 0 : Math.max(0, 1 - ((((at - s.turn) % 1) + 1) % 1) * 2.2); const [x, y] = [s.x * r, s.y * r]; c.fillStyle = TONES[s.kind]; c.globalAlpha = 0.65 + fresh * 0.35; c.beginPath(); c.arc(x, y, 4 + fresh * 2, 0, 2 * PI); c.fill(); if (fresh > 0 || s.kind === 'bad') { const w = s.kind === 'bad' && !fresh ? 0.35 : 1 - fresh; c.globalAlpha = s.kind === 'bad' ? 0.9 : fresh; c.strokeStyle = TONES[s.kind]; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 6 + w * 13, 0, 2 * PI); c.stroke(); } c.globalAlpha = 1; }
-    if (n !== told) { told = n; once(n); } if (!over && !still) frame = requestAnimationFrame(draw);
+    if (n !== told) { if (n > told && !still) play('ping'); told = n; once(n); } if (!over && !still) frame = requestAnimationFrame(draw);
   }
   frame = requestAnimationFrame(draw); return { el, seen: () => told, stop() { over = true; cancelAnimationFrame(frame); } };
 }
@@ -34,7 +36,7 @@ export function createScanner(api) {
     const wait = new Promise((ok) => { setTimeout(ok, calm() || navigator.webdriver && !sessionStorage.getItem('scan-slow') ? 60 : TURN + 250); }); const found = nodes.filter((n) => n.kind === 'bad' || n.kind === 'warn'); const fine = nodes.filter((n) => n.kind === 'ok').length; const off = nodes.filter((n) => n.kind === 'off').length; const results = [];
     const rows = api.checks.map(([name, look]) => { const li = row('wait', name, 'Sinusuri…'); list.append(li); return look().catch(() => ({ kind: 'warn', text: 'Hindi masuri ngayon' })).then((got) => { results.push(got.kind); if (turn === mine) li.replaceWith(row(got.kind, name, got.text, got.act)); }); });
     await Promise.all([wait, ...rows]); if (turn !== mine) return; list.prepend(row(found.some((n) => n.kind === 'bad') ? 'bad' : found.length ? 'warn' : 'ok', 'Mga node', `${fine} handa${off ? `, ${off} hindi kasama` : ''}${found.length ? `, ${found.length} may kulang` : ''}`), ...found.slice(0, 8).map((n) => row(n.kind, n.name, n.why, ['Buksan', () => api.open(n.id)])));
-    const bad = results.filter((k) => k === 'bad').length + found.filter((n) => n.kind === 'bad').length; count.dataset.done = '1'; count.textContent = bad ? `${bad} ang dapat ayusin` : 'Handa nang simulan'; count.className = `scan-count ${bad ? 'bad' : 'ok'}`; go.disabled = !api.can(); again.disabled = false;
+    const bad = results.filter((k) => k === 'bad').length + found.filter((n) => n.kind === 'bad').length; play(bad ? 'warn' : 'ok'); count.dataset.done = '1'; count.textContent = bad ? `${bad} ang dapat ayusin` : 'Handa nang simulan'; count.className = `scan-count ${bad ? 'bad' : 'ok'}`; go.disabled = !api.can(); again.disabled = false;
   }
   return { open: () => { count.className = 'scan-count'; return open(); } };
 }

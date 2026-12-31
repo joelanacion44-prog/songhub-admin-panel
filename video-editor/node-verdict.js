@@ -1,5 +1,6 @@
 // "Pasado na ba?": the finished film itself is watched here on the device, with everything that goes with it, and the answer says what was looked at. Nothing is sent anywhere.
 import { graveIn, watchFilm } from './flop-scan.js';
+import { play } from './node-sound.js';
 import { oddness } from './title-sense.js';
 
 const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text }); const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; const at = (p) => `${clock(p.from)} hanggang ${clock(p.to)}`;
@@ -29,7 +30,7 @@ export function verdictCard(video, given) {
   }
   box.renew = (kit) => { given = { ...given, kit }; if (ready) draw(); };
   const work = async () => {
-    film = await watchFilm(video, { signal: stop.signal, tell: (_, part) => { bar.style.setProperty('--wide', `${Math.round(part * 100)}%`); if (!box.isConnected && part > 0.05) stop.abort(); } }).catch((error) => { if (stop.signal.aborted) throw error; return null; }); size = await sizeOf; ready = true; bar.remove(); draw();
+    film = await watchFilm(video, { signal: stop.signal, tell: (_, part) => { bar.style.setProperty('--wide', `${Math.round(part * 100)}%`); if (!box.isConnected && part > 0.05) stop.abort(); } }).catch((error) => { if (stop.signal.aborted) throw error; return null; }); size = await sizeOf; ready = true; bar.remove(); draw(); play({ ok: 'done', warn: 'warn', bad: 'bad' }[verdictOf(rowsFor({ film, size, ...given }))]);
   };
   setTimeout(() => work().catch(() => {}), 350); return box; // when the window stands
 }

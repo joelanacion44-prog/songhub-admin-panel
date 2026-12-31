@@ -2091,8 +2091,8 @@ Maliwanag|Bright
 Gilid ng video|Video edge
 Huwag maglagay|None
 Lakas ng musika|Music volume
-Mahina|Weak
-Malakas|Strong
+Mahina|Low
+Malakas|Loud
 Tunog sa bawat hiwa|Sound at every cut
 Alisin ang patlang|Remove the gaps
 Mahahaba lang|Only long ones
@@ -8976,4 +8976,8 @@ Nakakabit na ang Fix my flop. Pindutin ang Simulan para maayos ang video.|Fix my
 Ayusin lahat ng ito|Fix all of these
 Inaayos…|Fixing…
 Puwede nang i-upload. Mas maganda kung aayusin muna ang may dilaw.|It can be uploaded. Better fix the yellow ones first.
-Parang hindi natural ang Tagalog. Palitan muna bago i-post|The Tagalog does not sound natural. Change it before you post`);
+Parang hindi natural ang Tagalog. Palitan muna bago i-post|The Tagalog does not sound natural. Change it before you post
+{0}. Pindutin para palitan ang lakas|{0}. Press to change the volume
+Patay na ang tunog|The sound is off
+Bukas na ang tunog|The sound is on
+buksan o patayin ang sound effects|sound effects on or off`);
