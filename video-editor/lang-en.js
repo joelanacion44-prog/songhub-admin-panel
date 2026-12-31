@@ -8933,4 +8933,31 @@ Buksan ang node na pumalya. Ikaw ang magpapasya roon kung ipo-post.|Open the nod
 Inaayos {0} ng {1}|Fixing {0} of {1}
 Naayos na: {0} node. Hindi ginalaw ang video.|Fixed: {0} nodes. The video was not touched.
 ulitin lang ang pumalya|do again only what failed
-{0} ang hindi natuloy|{0} did not work`);
+{0} ang hindi natuloy|{0} did not work
+Pinapanood ang mismong tapos na video|Watching the finished video itself
+PASADO|PASSED
+PASADO, may payo|PASSED, with advice
+HINDI PA PASADO|NOT PASSED YET
+Walang nakitang mali. Panoorin nang isang beses, tapos i-upload.|Nothing wrong was found. Watch it once, then upload it.
+Puwede nang i-upload. Tingnan muna ang may dilaw.|It can be uploaded. Look at the yellow ones first.
+Ayusin muna ang may pula bago i-upload.|Fix the red ones before you upload.
+Laki at haba|Size and length
+Walang itim o nakatigil, {0} larawan ang tiningnan|Nothing black or frozen, {0} pictures looked at
+{0} sandaling nakatigil o itim|{0} short frozen or black moments
+Walang tunog ang video|The video has no sound
+Hindi masuri ang tunog. Pakinggan muna|The sound cannot be checked. Listen first
+Malinaw at walang patlang|Clear and without gaps
+Tahimik, {0} hanggang {1}|Silent, {0} to {1}
+Itim, {0} hanggang {1}|Black, {0} to {1}
+Nakatigil, {0} hanggang {1}|Frozen, {0} to {1}
+{0}. Puwedeng Short, Reel at TikTok|{0}. Good for Short, Reel and TikTok
+{0}. Lampas 3 minuto, kaya hindi ito Short|{0}. Over 3 minutes, so not a Short
+{0} sa 95, tantiya lang|{0} of 95, only an estimate
+Wala pang title|No title yet
+Lampas 100 letra, mapuputol sa YouTube|Over 100 letters, YouTube cuts it off
+Parang hindi natural ang Tagalog. Baguhin muna bago i-post|The Tagalog does not sound natural. Change it before you post
+{0} letra, kasya sa YouTube|{0} letters, fits YouTube
+May caption na|There is a caption
+Wala pang caption|No caption yet
+Wala pa. Pipili ang app ng sarili nitong larawan|None yet. The app picks a picture by itself
+Bago i-upload|Before you upload`);

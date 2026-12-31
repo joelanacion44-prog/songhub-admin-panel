@@ -77,12 +77,12 @@ const DRAW = {
     let y = -high / 2;
     ctx.textAlign = 'center';
     rows.forEach((row, i) => {
-      const p = i ? part((i - 1) * pace, 0.24, g.since + 0.04) : 1; // the first words stand there in the very first frame, which is what people see before they decide
+      const p = i && !g.first ? part((i - 1) * pace, 0.24, g.since + 0.04) : 1; // at the start of a video every word stands there whole in the very first frame: it is the picture people see before they decide
       y += sizes[i] * 0.98;
       if (!p) return;
-      ctx.save(); if (!i) { const pop = 1 + 0.16 * (1 - part(0, 0.3, g.since)); ctx.scale(pop, pop); }
+      ctx.save(); if (!i && !g.first) { const pop = 1 + 0.16 * (1 - part(0, 0.3, g.since)); ctx.scale(pop, pop); }
       ctx.translate((1 - out(p)) * g.width * (i % 2 ? 0.8 : -0.8), y - sizes[i] * 0.16);
-      ctx.rotate((1 - out(p)) * (i % 2 ? 0.3 : -0.3));
+      ctx.rotate((1 - out(p)) * (i % 2 ? 0.3 : -0.3)); if (g.first) { const hit = g.since - 0.12 - i * 0.16; const pop = hit > 0 ? 1 + 0.13 * Math.exp(-hit * 9) * Math.min(1, hit / 0.03) : 1; ctx.scale(pop, pop); } // then one row after the other gives a jump
       ctx.font = fontOf(g.font, sizes[i]);
       solid(ctx, row, 0, 0, sizes[i], i % 2 ? g.accent : g.color);
       ctx.restore();
@@ -586,7 +586,7 @@ export function drawGraphic(ctx, s, t) {
   const alpha = Math.max(0, Math.min(1, left / 0.25));
   const lines = t.text.split('\n').map((l) => l.trim()).filter(Boolean);
   const values = {
-    lines: lines.length ? lines : [' '], width, height, alpha, left, since: s.time - t.start, seconds: t.end - t.start, shift: x - width / 2,
+    lines: lines.length ? lines : [' '], width, height, alpha, left, first: t.start < 0.05, since: s.time - t.start, seconds: t.end - t.start, shift: x - width / 2,
     size: (Math.min(width, height) * t.size) / 100, font: t.font || s.font, color: t.color, accent: t.accent || s.highlight,
   };
   ctx.save();

@@ -1,0 +1,28 @@
+// "Pasado na ba?": the finished film itself is watched here on the device, with everything that goes with it, and the answer says what was looked at. Nothing is sent anywhere.
+import { graveIn, watchFilm } from './flop-scan.js';
+import { oddness } from './title-sense.js';
+
+const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text }); const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; const at = (p) => `${clock(p.from)} hanggang ${clock(p.to)}`;
+// film: of watchFilm, or null; size: [width, height]. Rows: [{ kind: 'ok' | 'warn' | 'bad', name, text }]. Pure, for the tests.
+export function rowsFor({ film, size = [0, 0], kit = {}, picture = false, score = 0, bad = [], tagalog = true }) {
+  const rows = []; const put = (kind, name, text) => rows.push({ kind, name, text }); if (!film) { put('bad', 'Video', 'Hindi mabuksan ang tapos na video'); return rows; }
+  const holes = graveIn([...film.black.map((p) => ({ id: 'black', ...p })), ...film.frozen.map((p) => ({ id: 'frozen', ...p }))]); const small = [...film.black.filter((p) => p.to - p.from >= 0.4), ...film.frozen].length - holes.length;
+  put(holes.length ? 'bad' : small > 0 ? 'warn' : 'ok', 'Larawan', holes.length ? holes.slice(0, 3).map((h) => `${h.id === 'black' ? 'Itim' : 'Nakatigil'}, ${at(h)}`).join('. ') : small > 0 ? `${small} sandaling nakatigil o itim` : `Walang itim o nakatigil, ${film.looked} larawan ang tiningnan`);
+  const sounds = new Set((film.sound || []).map((s) => s.id)); put(sounds.has('mute') ? 'bad' : !film.heard || sounds.size || film.quiet.length ? 'warn' : 'ok', 'Tunog', sounds.has('mute') ? 'Walang tunog ang video' : !film.heard ? 'Hindi masuri ang tunog. Pakinggan muna' : sounds.has('soft') ? 'Mahina ang tunog ng buong video' : sounds.has('cutoff') ? 'Biglang napuputol ang tunog sa dulo' : film.quiet.length ? `Tahimik, ${at(film.quiet[0])}` : 'Malinaw at walang patlang');
+  const [w, h] = size; const upright = h > w; put(Math.min(w, h) >= 720 ? 'ok' : 'warn', 'Laki at haba', `${w}x${h}, ${clock(film.seconds)}${upright && film.seconds > 180 ? '. Lampas 3 minuto, kaya hindi ito Short' : upright ? '. Puwedeng Short, Reel at TikTok' : ''}`);
+  if (score) put(score >= 60 ? 'ok' : 'warn', 'Kapit sa manonood', `${score} sa 95, tantiya lang`); const title = kit.title?.trim() || ''; const long = [...title].length;
+  put(!title ? 'warn' : long > 100 ? 'warn' : tagalog && oddness(title) >= 2 ? 'warn' : 'ok', 'Title', !title ? 'Wala pang title' : long > 100 ? 'Lampas 100 letra, mapuputol sa YouTube' : tagalog && oddness(title) >= 2 ? 'Parang hindi natural ang Tagalog. Baguhin muna bago i-post' : `${long} letra, kasya sa YouTube`);
+  put(kit.text?.trim() || kit.about?.trim() ? 'ok' : 'warn', 'Caption', kit.text?.trim() || kit.about?.trim() ? 'May caption na' : 'Wala pang caption'); put(picture ? 'ok' : 'warn', 'Thumbnail', picture ? 'Handa na' : 'Wala pa. Pipili ang app ng sarili nitong larawan'); for (const b of bad.slice(0, 3)) put('warn', 'Manager', b); return rows;
+}
+export const verdictOf = (rows) => (rows.some((r) => r.kind === 'bad') ? 'bad' : rows.some((r) => r.kind === 'warn') ? 'warn' : 'ok');
+const SAYS = { ok: ['PASADO', 'Walang nakitang mali. Panoorin nang isang beses, tapos i-upload.'], warn: ['PASADO, may payo', 'Puwede nang i-upload. Tingnan muna ang may dilaw.'], bad: ['HINDI PA PASADO', 'Ayusin muna ang may pula bago i-upload.'] };
+// Put above the steps of a finished video; it fills itself in.
+export function verdictCard(video, given) {
+  const box = make('section', 'verdict wait'); const big = make('strong', '', 'Sinusuri…'); const say = make('p', '', 'Pinapanood ang mismong tapos na video'); const bar = make('i'); const list = make('ul'); list.hidden = true; const live = make('div'); live.setAttribute('role', 'status'); live.append(big, say); box.append(live, bar, list); const stop = new AbortController();
+  const sizeOf = new Promise((ok) => { const v = Object.assign(document.createElement('video'), { muted: true, preload: 'metadata', src: URL.createObjectURL(video) }); const end = () => { ok([v.videoWidth, v.videoHeight]); URL.revokeObjectURL(v.src); }; v.addEventListener('loadedmetadata', end, { once: true }); v.addEventListener('error', end, { once: true }); });
+  const work = async () => {
+    const film = await watchFilm(video, { signal: stop.signal, tell: (_, part) => { bar.style.setProperty('--wide', `${Math.round(part * 100)}%`); if (!box.isConnected && part > 0.05) stop.abort(); } }).catch((error) => { if (stop.signal.aborted) throw error; return null; }); const rows = rowsFor({ film, size: await sizeOf, ...given }); const kind = verdictOf(rows);
+    box.className = `verdict ${kind}`; [big.textContent, say.textContent] = SAYS[kind]; bar.remove(); list.append(...rows.map((r) => { const li = make('li', r.kind); const words = make('span', '', r.text); li.append(make('b', '', { ok: 'OK', warn: '!', bad: 'ERR' }[r.kind]), make('strong', '', r.name), words); return li; })); list.hidden = false;
+  };
+  setTimeout(() => work().catch(() => {}), 350); return box; // when the window stands
+}

@@ -64,6 +64,7 @@ import * as store from './store.js';
 import { onBench, upload } from './studio.js';
 import { flopCard } from './flop-card.js';
 import { setRepair } from './oops.js';
+import { verdictCard } from './node-verdict.js';
 import { createQueue } from './node-queue.js';
 import { createRadar, createScanner, placed } from './node-radar.js';
 import { clockOf, dataPart, filesOf, rowsOf } from './node-data.js';
@@ -1131,7 +1132,8 @@ function showOutcome() {
     const post = posts.length ? results[near(posts).id].post : ''; const has = (what) => { const n = near(ready.filter((x) => results[x.id][what])); return n ? results[n.id] : {}; };
     const { title: name1, text } = splitPost(post); const apps = graph.nodes.filter((n) => TYPES[n.type].posts && filmNode(graph, n.id) === node); const { flop } = results[node.id];
     const more = apps.flatMap((n) => { const { url } = results[n.id] || {}; if (url) return [Object.assign(make('a', `Tingnan sa ${TYPES[n.type].name}`, 'button'), { href: url, target: '_blank', rel: 'noopener' })]; if (site?.shut && n.type !== 'claude' && n.type !== 'share') return []; const go = postButton(n); go.classList.remove('primary'); return [go]; });
-    cards.push(uploadKit({ video, name, picture: has('picture').picture, srt: has('file').file, link: keptLink, note, first: apps.map((n) => n.type).find((t) => t !== 'claude') || '', score: flop?.to || 0, heading: films.length > 1 ? title || 'Video' : '',
+    const words_ = { title: name1, text }; const made = graph.nodes.find((n) => n.type === 'script' && path.includes(n));
+    cards.push(uploadKit({ verdict: verdictCard(video, { kit: words_, picture: Boolean(has('picture').picture), score: flop?.to || results[node.id].looked?.score || 0, bad: results[node.id].looked?.bad || [], tagalog: (made?.values.to || 'tl') === 'tl' }), video, name, picture: has('picture').picture, srt: has('file').file, link: keptLink, note, first: apps.map((n) => n.type).find((t) => t !== 'claude') || '', score: flop?.to || 0, heading: films.length > 1 ? title || 'Video' : '',
       kit: { title: name1, text, about: near(ready.filter((x) => x.type === 'describe' && results[x.id].words)) ? results[near(ready.filter((x) => x.type === 'describe' && results[x.id].words)).id].words.text : '', tags: has('tags').tags || '', comment: has('comment').comment || '' }, again: writer && !posts.length ? () => { if (states.get(writer.id)?.kind === 'bad') { mendFailed(); return; } $('outcomeDialog').close(); Promise.resolve(passwordReady()).then((yes) => { if (yes) tryNode(writer); }); } : null, more: [phoneButton(video, () => splitPost(post)), ...more] }));
   }
   const inKit = films.length === 1; const pictures = ready.filter((n) => results[n.id].picture); const others = [];
@@ -3006,7 +3008,7 @@ $('ownerHere').addEventListener('click', async () => { $('moreTools').hidePopove
 $('moreTools').addEventListener('beforetoggle', () => { $('ownerHere').hidden = !window.ownerDevice?.known(); });
 queue = createQueue({ idea: starter, make: makeOne, busy: () => Boolean(stop), stop: () => stop?.(), password: () => Promise.resolve(passwordReady()), note: status, tell: (place, topic) => desk?.say(place, topic), changed: () => { steps.draw(); $('manyRun').querySelector('small').textContent = queue?.running() ? queue.place() : queue?.left() ? `${queue.left()} pa ang natitira` : 'Ilang ideya, isang pindot'; },
   time: () => times.of(graph.nodes.filter((n) => isReady(graph, n) && !isOff(graph, n) && !TYPES[n.type].posts).map((n) => n.type)), ideas: async (count, used) => { const script = graph.nodes.find((n) => n.type === 'script'); const { ideas } = await askBox({ action: 'trend', niche: '', place: 'all', angle: '', to: script?.values.to || 'tl', count, used }); return ideas.map((i) => i.topic); },
-  show: (f) => { $('outcomeTitle').textContent = 'Tapos na ang video'; $('outcomeNote').textContent = ''; $('outcomeList').replaceChildren(uploadKit({ video: f.video, name: f.name, picture: f.picture, srt: null, link: keptLink, note: (t) => { $('outcomeNote').textContent = t; }, first: '', score: f.score, heading: f.topic.slice(0, 90), kit: f.kit })); $('outcomeDialog').showModal(); } });
+  show: (f) => { $('outcomeTitle').textContent = 'Tapos na ang video'; $('outcomeNote').textContent = ''; $('outcomeList').replaceChildren(uploadKit({ verdict: verdictCard(f.video, { kit: f.kit, picture: Boolean(f.picture), score: f.score }), video: f.video, name: f.name, picture: f.picture, srt: null, link: keptLink, note: (t) => { $('outcomeNote').textContent = t; }, first: '', score: f.score, heading: f.topic.slice(0, 90), kit: f.kit })); $('outcomeDialog').showModal(); } });
 askSite();
 hud = createHud({ missing, time: timeSay,
   graph: () => graph, eye, cardOf, states, running: () => Boolean(stop), go: (id) => { goTo(id); openNode(id, true); }, free, repair: () => { // only what is there already

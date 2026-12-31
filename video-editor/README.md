@@ -139,6 +139,7 @@ Website para i-edit ang maiikling video:
 - **Hanapin at Handa sa post sa Live editor** (`live-more.js`, `live-more.css`): isang hanapan sa lahat ng panel at 806 na gamit (Ctrl K), pangalan ng project sa itaas, at pitong tsek bago i-post (`lacksOf`)
 - **Galaw ng bagay** (`moveOf`, `outOf` sa `held.js`): kinukuha, inilalapag, iniaabot at nahuhulog sa oras ng salita; `small-things.js` ang mga gamit araw-araw
 - **Pagbukas at oras ng Nodes** (`boot.js`, `reckon` sa `node-hack.js`)
+- **Pasado na ba** (`node-verdict.js`, `title-sense.js`): pinapanood ang tapos na video sa device at sinasabi kung pasado; buo na rin ang malaking salita sa unang larawan (`kinetic` sa `graphics.js`)
 - **Ayusin ang pumalya** (`mendFailed` sa `nodes.js`): inuulit lang ang node na hindi natuloy; hindi nagpo-post. Dalawang beses munang sumusubok nang kusa kapag abala ang server (`patient`)
 - **Node Scanner** (`node-radar.js`): radar ng mga node, at totoong pagsusuri ng AI server, account, espasyo at tagal
 - **Device ng may-ari** (`api/_device.js`, `owner.js`): isang beses lang ang password sa device ng may-ari (180 araw, naka-sign na cookie). Katumbas lang ng password, hindi nagbubukas ng mga account. Palitan ang `EDITOR_PASSWORD` para mawalan ng bisa ang lahat
