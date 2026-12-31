@@ -74,6 +74,8 @@ export function beast(kind, seed = 0) {
     top.rotation.z = eats ? -0.7 - abs(sin(t * 7)) * 0.2 : sin(t * 1.9 + seed) * 0.08; top.rotation.y = eats ? 0 : sin(t * 1.1 + seed) * 0.35;
     body.position.y = speed ? abs(sin(beat)) * 0.08 : 0; top.position.y = leg + high * (neck ? 0.72 : 0.2) + body.position.y;
   };
+  // Asleep: it lies on its legs with the head low, and breathes.
+  root.userData.sleep = (t) => { root.userData.move(0, 0); const b = sin(t * 1.6); root.position.y = -leg * 0.86; body.scale.y = 1 + b * 0.025; top.position.y = leg + high * 0.1; top.position.x = long / 2 + head * 0.1; top.rotation.set(0, 0.25, -0.12 + b * 0.015); };
   root.userData.size = Math.max(long + head, leg + high + neck + head);
   return root;
 }

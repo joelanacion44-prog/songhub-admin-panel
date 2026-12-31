@@ -9068,4 +9068,15 @@ Wala pang script. Patakbuhin muna ang Script|No script yet. Run the Script first
 makita ang lahat ng eksena bago gawin|see every scene before it is made
 Itsura ng site|Look of the site
 Para sa device na ito lang. Laging hacker style ang Nodes at Mga bot.|For this device only. Nodes and the bot office always have the hacker style.
-Dating kulay|Colours of before`);
+Dating kulay|Colours of before
+Nagbibisikleta|Cycling
+Nagmomotor|Riding a motorcycle
+Nagmamaneho|Driving
+Nakasakay sa jeep|Riding a jeepney
+Namamangka|In a boat
+Lumalangoy|Swimming
+Nagba-basketball|Playing basketball
+Nag-aalok ng singsing|Proposing with a ring
+Umiiyak sa tuwa|Tears of joy
+Eksena {0}|Scene {0}
+EKSENA {0}/{1}|SCENE {0}/{1}`);

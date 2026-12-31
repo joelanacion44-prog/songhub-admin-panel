@@ -1,4 +1,5 @@
 // Animated 2D scenes made on this device: no key, no queue, no cost. The words of a scene choose the place, the person and the things.
+import { CARRIED, IN_WATER, inSky, isVehicle, ON_WHEELS, petSleeps } from './rides.js';
 import { comerOf, commutes, isAlone, isEerie, isWarm } from './story-sense.js';
 import { aheadBloke, drawBloke, drawHost, readyBloke } from './bloke.js';
 import { pacer } from './breath.js';
@@ -48,6 +49,13 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
     stage.view ??= (seed + i * 3) % 7; if (stage.spot === 'plain' && !scene.set?.place && !scene.draw?.own) stage.spot = stage.at = ['village', 'home', 'street', 'school'][seed % 4];
   }
   if (way) stage.show = [...new Set([...stage.show.filter((e) => !/💻|🖥|⌨/u.test(e)), '💼'])]; // on the way home nobody types, there is only the bag
+  // On wheels, in the water or on the court: the place fits, and what one sits in is not lying about as well.
+  const ownPlace = scene.draw?.own || set.place; if (LIT.includes(style)) {
+    if (stage.act === 'sleep' && !scene.draw?.own && petSleeps(say)) { stage.act = 'look'; stage.dozes = true; stage.show = stage.show.filter((e) => !/[\u{1F400}-\u{1F43F}\u{1F980}-\u{1F9AE}]/u.test(e)); } stage.show = stage.show.filter((e) => !inSky(e) && !(isVehicle(e) && (CARRIED.includes(stage.act) || stage.act === 'ball')));
+    const INSIDES = ['home', 'kitchen', 'school', 'office', 'hospital', 'bedroom', 'hallway', 'mansion', 'church', 'police', 'store', 'eatery', 'train', 'lobby']; if (!ownPlace && ON_WHEELS.includes(stage.act) && (INSIDES.includes(stage.at) || INSIDES.includes(stage.spot) || ['sea', 'sky', 'space'].includes(stage.at))) stage.at = stage.spot = 'street'; if (!ownPlace && IN_WATER.includes(stage.act) && !['beach', 'river', 'boracay', 'palawan'].includes(stage.spot)) stage.at = stage.spot = 'beach'; if (!ownPlace && stage.act === 'ball') stage.at = stage.spot = 'basketball';
+    if (stage.act === 'propose' && !stage.show.length) stage.show = ['💍']; if (stage.act === 'propose' && !stage.pair) { stage.pair = true; stage.mate = 'joy'; } if (CARRIED.includes(stage.act)) stage.pair = false;
+    if (['rain', 'storm'].includes(stage.weather) && !scene.draw?.own && !stage.pair && !stage.show.length && ['talk', 'point', 'hold', 'think', 'walk'].includes(stage.act) && !INSIDES.includes(stage.at) && !/\b(basa|nabasa|walang payong|no umbrella|soaked)\b/i.test(say)) { stage.show = ['☂']; if (stage.act !== 'walk') stage.act = 'hold'; }
+  }
   // What the story says about the scene without a word in this line: fear, being alone, or somebody who comes.
   const told = `${story} ${say}`; const eerie = isEerie(told); const warm = isWarm(say); const outside = !['home', 'kitchen', 'school', 'office', 'hospital'].includes(stage.at); stage.alone = isAlone(say, eerie && !warm, outside && stage.time === 'night'); if (eerie && !warm) { stage.tense = 'doubt'; if (stage.act === 'cheer' && !scene.draw?.own) stage.act = 'surprised'; }
   const comes = !stage.pair && !scene.draw?.own && !set.layout && !['together', 'view', 'sleep', 'run'].includes(stage.act) && comerOf(say); if (comes) { stage.pair = stage.meet = true; stage.mate = comes.found && warm ? 'wave' : ''; const same = comes.who === stage.person.who; stage.other = looked(dress(comes.who, seed + (same ? 41 : 13), ['woman', 'girl', 'grandmother'].includes(comes.who)), LIT.includes(style) ? lookFrom(comes.who, Math.imul(seed + 131, 2654435761) >>> 0) : undefined); if (comes.found && ['cheer', 'talk', 'point', 'hold', 'think', 'walk'].includes(stage.act)) stage.act = 'surprised'; }
