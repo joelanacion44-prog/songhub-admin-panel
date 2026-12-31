@@ -1,4 +1,5 @@
 // The AI Video bot: turns an idea into scenes, orders the clips from a generator, collects them and hands them to the Video Editor bot.
+import { inStory } from './continuity.js';
 import { costOf, count, dollars, FAL_KEYS, falKey, askPicture, may, overLimit, PRICE, setFalKey, shareOut } from './paid.js';
 import { movingPicture } from './pan.js';
 import { loadVoice, measureSeconds } from './myvoice.js';
@@ -552,7 +553,7 @@ export function createGenerator({ $, make, ask, ready, status, show, note, worki
         if (local() && !scene.mine) {
           working(`${verb} ang eksena ${i + 1}`);
           render();
-          video = await makeToon(planScene(scene, i, mine.scenes.length, story, mine.who, mine.style), mine.shape, seconds, onFrame, stopped, mine.quiet);
+          video = await makeToon(planScene(inStory(mine.scenes, i), i, mine.scenes.length, story, mine.who, mine.style), mine.shape, seconds, onFrame, stopped, mine.quiet);
         } else {
           const lead = scene.like || scene;
           if (!lead.still) {

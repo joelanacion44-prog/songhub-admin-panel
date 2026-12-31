@@ -9155,4 +9155,11 @@ Nagtatalumpati|Giving a speech
 Nagse-selfie|Taking a selfie
 Nag-aabot|Handing over
 Ibalik ang hula|Undo the fix
-Nabasa: {0} sa {1}|Read: {0} of {1}`);
+Nabasa: {0} sa {1}|Read: {0} of {1}
+Bangko|Bank
+Korte|Court
+Library|Library
+Salon|Salon
+Zoo|Zoo
+Swimming pool|Swimming pool
+Ruta ng kuwento|Route of the story`);

@@ -74,6 +74,7 @@ import { clockOf, dataPart, filesOf, metaOf, rowsOf } from './node-data.js';
 import { createTimes, inMinutes, uploadKit } from './node-finish.js';
 import { createConsole } from './node-hack.js';
 import { makeCover } from './coverart.js';
+import { inStory } from './continuity.js';
 import { setLive, aheadToon, drawnAt, drawToon, makeToon, planScene, readyScene, setClear, setEngine, setLens } from './toon.js';
 import { choiceOf, LIT, lookFor } from './style-engine.js';
 import { withoutSlop } from './original.js';
@@ -771,8 +772,8 @@ function stylePictures(field) {
 const samples = new Map(); let drawing = Promise.resolve();
 const EVERYDAY = [{ say: 'Naglalakad siya.', draw: { place: 'village', time: 'day', who: 'woman', act: 'walk' } }, { say: 'Kumakain siya.', draw: { place: 'kitchen', time: 'day', who: 'man', act: 'eat' } }, { say: 'Kumakatok siya.', draw: { place: 'hallway', time: 'night', who: 'girl', act: 'knock' } }];
 function plannedFor(node, all, i, own, story, dark) { // a scene as this node will draw it
-  const { style, who, place, time, weather, props, engine: _, angle: turn } = node.values; const things = props.split(/[,\n]+/).filter((t) => t.trim()).map(thingOf).filter(Boolean); const mine = all[i].draw?.own;
-  const scene = mine ? all[i] : { ...all[i], draw: { ...all[i].draw, ...(place && { place }), ...(time && { time }), ...(weather && { weather }), ...(things.length && { show: things }), ...((place || time) && { fixed: true }) } }; const plan = planScene(scene, i, all.length + (own ? 0 : 1), story, who, style); plan.angle = angleOf(turn, i, all.length); plan.engine = LIT.includes(style) && !node.values.show ? lookFor(choiceOf(node.values, dark), plan) : null; return plan;
+  const { style, who, place, time, weather, props, engine: _, angle: turn } = node.values; const things = props.split(/[,\n]+/).filter((t) => t.trim()).map(thingOf).filter(Boolean); const mine = all[i].draw?.own; const told = inStory(all, i);
+  const scene = mine ? all[i] : { ...told, draw: { ...told.draw, ...(place && { place }), ...(time && { time }), ...(weather && { weather }), ...(things.length && { show: things }), ...((place || time) && { fixed: true }) } }; const plan = planScene(scene, i, all.length + (own ? 0 : 1), story, who, style); plan.angle = angleOf(turn, i, all.length); plan.engine = LIT.includes(style) && !node.values.show ? lookFor(choiceOf(node.values, dark), plan) : null; return plan;
 }
 const toldTo = (node) => { const script = ancestors(graph, node.id).find((n) => n.type === 'script'); return { script, told: (results[parentOf(graph, node.id)?.id]?.scenes || results[script?.id]?.scenes || []).filter((s) => s.say) }; };
 const boardable = (node) => !node.values.show && node.values.style !== 'larawan' && !Object.hasOwn(DRAMAS, node.values.style) && toldTo(node).told.length > 0;
@@ -1777,7 +1778,7 @@ const drawSize = (node) => { const { clear } = node.values; if (clear === 'fast'
 // The films on the way to the last one are at most Full HD: only the one that is uploaded takes the time of 4K.
 const isLastFilm = (node) => !graph.nodes.some((n) => ['finish', 'flop'].includes(n.type) && isReady(graph, n) && ancestors(graph, n.id).includes(node));
 function sharpen(bench, node, full = isLastFilm(node)) { const want = wantSize(node); if (piece) return; const size = full ? want : Math.min(want, 1080); bench.ed.set({ exportSize: String(size), quality: size > 720 && !sessionStorage.getItem('editor-cloud') ? '12' : '8' }); }
-const DRAWN_AS = 'mga tauhan 33 '; // another one when the drawings have changed, so that films of the old look are made anew
+const DRAWN_AS = 'mga tauhan 34 '; // another one when the drawings have changed, so that films of the old look are made anew
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;
@@ -1850,7 +1851,7 @@ async function makeScenes(node, signal) {
   const clips = [];
   for (const [i, scene] of scenes.entries()) {
     lens(i);
-    const plan = mine[i] ? null : planScene(scene, i, scenes.length, story, node.values.who, drama ? drama.draw : node.values.style === 'larawan' ? '' : node.values.style); if (plan) { plan.angle = angleAt(i); if (scene.last) plan.tail = TAIL; } if (plan && scene.audio) try { const heard = await sound(scene.audio); plan.levels = levelsOf(heard.getChannelData(0), heard.sampleRate); plan.spoken = scene.voiceSeconds || heard.duration; } catch (error) { console.warn('No lips', error); } if (plan && power === 1 && afraid) { if (plan.act === 'cheer') plan.act = 'surprised'; plan.tense = 'shock'; }
+    const plan = mine[i] ? null : planScene(inStory(scenes, i), i, scenes.length, story, node.values.who, drama ? drama.draw : node.values.style === 'larawan' ? '' : node.values.style); if (plan) { plan.angle = angleAt(i); if (scene.last) plan.tail = TAIL; } if (plan && scene.audio) try { const heard = await sound(scene.audio); plan.levels = levelsOf(heard.getChannelData(0), heard.sampleRate); plan.spoken = scene.voiceSeconds || heard.duration; } catch (error) { console.warn('No lips', error); } if (plan && power === 1 && afraid) { if (plan.act === 'cheer') plan.act = 'surprised'; plan.tense = 'shock'; }
     const video = mine[i] || await makeToon(plan, node.values.shape, secondsFor(scene, 26), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
     if (!video) throw new Error('Itinigil.');
     clips.push({ ...scene, video });
