@@ -8857,4 +8857,36 @@ mga nagdaang takbo|past runs
 Ano ang ipapakita|What to show
 Buksan muna ang Hacker style sa Higit pa.|Turn on Hacker style in More first.
 Binago ng|Changed by
-Tapos na. Nasa edit mismo ang ginawa nito, at makikita sa Export.|Done. What it did is in the edit itself, and shows in the Export.`);
+Tapos na. Nasa edit mismo ang ginawa nito, at makikita sa Export.|Done. What it did is in the edit itself, and shows in the Export.
+Sunod-sunod na gawa|Several in a row
+Ilang ideya, isang pindot|Several ideas, one press
+{0} pa ang natitira|{0} still left
+Isang ideya bawat linya, hanggang 10|One idea per line, up to 10
+Hal. Ang aninong hindi sumusunod|E.g. The shadow that does not follow
+Hanapan ako ng ideya|Find ideas for me
+Naghahanap ng ideya sa uso…|Looking for ideas in the trends…
+Basahin at baguhin kung gusto mo, tapos simulan.|Read and change them if you like, then start.
+Simulan ang lahat|Start all
+Wala pang ideya|No ideas yet
+{0} video|{0} videos
+{0} video, mga {1} minuto lahat|{0} videos, about {1} minutes in all
+Panatilihing nakabukas ang page na ito. Puwede mong isara ang bintanang ito at panoorin ang mga node.|Keep this page open. You can close this window and watch the nodes.
+Gagamitin ang mga node at settings na nasa board ngayon. Ise-save dito ang bawat tapos na video, at walang kusang ipo-post.|Uses the nodes and settings on the board now. Every finished video is saved here, and nothing is posted by itself.
+Kailangan ng node na Ideya o Automated prompt sa simula ng board. Idagdag muna ito.|The board has to begin with an Idea or Automated prompt node. Add it first.
+Kailangan ng node na Ideya sa simula.|An Idea node is needed at the start.
+Mga tapos na video ({0})|Finished videos ({0})
+Dito lalabas ang bawat video na matatapos.|Every finished video appears here.
+Burahin ang video na ito? Hindi na ito maibabalik.|Delete this video? It cannot be brought back.
+May tumatakbo pa. Hintayin munang matapos.|Something is still running. Wait until it is done.
+Hanggang {0} video lang ang kasya rito, at {1} na ang nakalagay. I-save muna sa device ang iba, tapos burahin dito.|Only {0} videos fit here, and {1} are here already. Save some to the device first, then delete them here.
+Video {0} ng {1}|Video {0} of {1}
+Itinigil mo.|You stopped it.
+Hindi nasimulan. Tingnan ang kulang sa mga node.|It did not start. See what is missing in the nodes.
+May nakitang mali. Panoorin muna.|Something is wrong. Watch it first.
+Walang nagawang video|No video was made
+{0} ang natapos, {1} ang natira|{0} done, {1} left
+{0} ang natapos, {1} ang natira. {2} Nasa itaas ang natira, pindutin ang Simulan ang lahat para ituloy.|{0} done, {1} left. {2} What is left is above, press Start all to go on.
+Tapos na lahat: {0} video|All done: {0} videos
+Tapos na lahat: {0} video. Panoorin muna bago i-post.|All done: {0} videos. Watch them before you post.
+pila|queue
+ilang video nang sunod-sunod|several videos in a row`);
