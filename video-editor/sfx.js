@@ -151,9 +151,9 @@ function random(seed) { // small seeded generator, so a sound is the same every 
 
 function level(shape, x, seconds, d) {
   if (shape === 'swell') return Math.sin(Math.PI * x) ** 2;
-  if (shape === 'rise') return x ** 2;
+  if (shape === 'rise') return x ** 2 * Math.min(1, (d - seconds) / Math.min(0.14, d * 0.16)); // it falls away, never a hole in the sound
   const attack = Math.min(1, seconds / 0.003);
-  if (shape === 'flat') return attack * Math.min(1, (d - seconds) / 0.04);
+  if (shape === 'flat') return attack * Math.min(1, (d - seconds) / (d > 0.7 ? 0.3 : 0.04));
   return attack * Math.exp(-5 * x);
 }
 

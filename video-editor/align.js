@@ -55,6 +55,14 @@ export function alignLines(words, lines) {
     const last = Math.min(at[known.at(-1)] + (own.at(-1) - known.at(-1)), after >= 0 ? at[after] - 1 : m - 1);
     return { first: Math.min(first, at[known[0]]), last: Math.max(last, at[known.at(-1)]) };
   });
+  // What was heard between two lines and written otherwise ("Alas-dose" is heard as "alas dose"): the longest rest there says to which line each word belongs, so that no word is cut in two.
+  for (let i = 0; i < lines.length - 1; i++) {
+    const a = script.findLastIndex((s, k) => s.line === i && at[k] >= 0); const b = script.findIndex((s, k) => s.line === i + 1 && at[k] >= 0); if (a < 0 || b < 0) continue;
+    const loose = at[b] - at[a] - 1; const missed = b - a - 1; if (!loose || !missed || loose > missed * 2 + 1) continue; // more than that was not in the script
+    let cut = -1; let wide = 0.12; for (let k = at[a]; k < at[b]; k++) { const rest = heard[k + 1].start - heard[k].end; if (rest > wide) { wide = rest; cut = k; } }
+    if (cut < 0) { if (out[i + 1].first - out[i].last < 2) continue; cut = script[a + 1].line === i ? out[i + 1].first - 1 : out[i].last; } // read without a rest
+    out[i].last = cut; out[i + 1].first = cut + 1;
+  }
   // A line of which nothing was recognised is what was heard between its neighbours.
   for (const [i, o] of out.entries()) {
     if (o) continue;

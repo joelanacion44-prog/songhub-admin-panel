@@ -8717,4 +8717,6 @@ Tatagal nang mga {0} minuto, batay sa mga dating gawa mo|Takes about {0} minutes
 Tatagal nang wala pang 1 minuto, batay sa mga dating gawa mo|Takes less than a minute, from your runs before
 mga {0} minuto pa|about {0} minutes left
 wala pang 1 minuto pa|less than a minute left
-Malapit na|Almost there`);
+Malapit na|Almost there
+Nilaktawan: may sariling wakas ang kuwento, at mukhang sira kapag biglang bumalik sa simula|Skipped: the story has its own ending, and jumping back to the start looks like a fault
+{0} tunog ang hininaan sa ilalim ng boses|{0} sounds were softened under the voice`);

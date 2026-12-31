@@ -1285,8 +1285,10 @@ const rateOf = (node) => { const speech = graph.nodes.find((n) => n.type === 'sp
 const countWords = (scenes) => scenes.reduce((n, s) => n + s.say.split(/\s+/).filter(Boolean).length, 0);
 const guessSeconds = (node, scenes) => Math.round(countWords(scenes) / rateOf(node) + scenes.length * 0.5);
 // Asks for longer lines when there are too few words for the length that was chosen.
+const wordsNeeded = (node, seconds, n) => ((seconds > 14 ? seconds - TAIL : seconds) - n * 0.3) * rateOf(node);
+const tooShort = (node, scenes) => countWords(scenes) < wordsNeeded(node, Number(node.values.seconds), scenes.length) * 0.8;
 async function fillUp(node, scenes, seconds, signal) {
-  const need = (seconds - scenes.length * 0.5) * rateOf(node); if (countWords(scenes) >= need * 0.88) return scenes;
+  const need = wordsNeeded(node, seconds, scenes.length); if (countWords(scenes) >= need * 0.9) return scenes;
   showWork(node.id, 'Maikli pa ang script. Pinahahaba…');
   try {
     const { lines } = await patient(node, signal, () => askStory({ longer: scenes.map((s) => s.say), words: need / scenes.length, to: node.values.to }, signal));
@@ -1353,7 +1355,8 @@ function daysField(node) {
   }, 'primary'), press('Magdagdag ng araw', () => { remember(); let d = today; while (list.some((x) => x.d === d)) d = later(d, 1); node.values.list = JSON.stringify([...list, { d, t: ' ' }]); saveGraph(); again(); })); box.append(row); return box;
 }
 async function writeScript(node, signal) {
-  if (results[node.id]?.scenes && results[node.id].sign === scriptSign(node)) return mark(node.id, 'done', 'Ginamit ulit ang naunang script');
+  const old = results[node.id]; const holes = old?.scenes && !old.full && !isLong(node) && !/inayos mo/.test(old.note || '') && tooShort(node, old.scenes); // written before the length was watched
+  if (old?.scenes && old.sign === scriptSign(node) && !holes) return mark(node.id, 'done', 'Ginamit ulit ang naunang script');
   mark(node.id, 'now', 'Isinusulat ang mga eksena…');
   let topic = topicOf(parentOf(graph, node.id));
   const { list } = mediaOf(node);
@@ -1369,15 +1372,15 @@ async function writeScript(node, signal) {
   const order = { topic, to: node.values.to, way: node.values.way || '', content: node.values.content || ancestors(graph, node.id).find((n) => n.type === 'prompt')?.values.content || '', drama: dramaOf(node) || ancestors(graph, node.id).find((n) => n.type === 'prompt')?.values.drama || '', ...(talks(node) && { talk: true }), ...(wantsPeople(node) && { real: true }), ...(wantsFaces(node) && { faces: true }) };
   if (isLong(node)) return writeLong(node, order, signal);
   const seconds = Number(node.values.seconds); const count = Math.round(seconds / 6);
-  const { scenes: first, people, hook } = await patient(node, signal, () => askStory({ ...order, seconds, words: ((seconds - count * 0.5) * rateOf(node)) / count }, signal));
-  const firm = await mended(node, first, { ...order, seconds }, signal); const scenes = firm ? firm.scenes : await fillUp(node, first, seconds, signal);
+  const { scenes: first, people, hook } = await patient(node, signal, () => askStory({ ...order, seconds, words: wordsNeeded(node, seconds, count) / count }, signal));
+  const firm = await mended(node, first, { ...order, seconds }, signal); let scenes = firm ? firm.scenes : first; for (let k = 0; k < 2; k++) scenes = await fillUp(node, scenes, seconds, signal); // too few words become holes between the scenes
   const top = await strongLine(node, scenes, hook, signal); const tidy = withoutSlop(top.scenes);
-  return keep(node.id, { sign: scriptSign(node), scenes: tidy.scenes, ...(top.hook && { hook: top.hook }), ...(people && { people }), note: `${scenes.length} eksena, ${countWords(scenes)} salita, mga ${guessSeconds(node, scenes)} segundo${top.note}${tidy.fixed ? `. Inayos ang ${tidy.fixed} gasgas o ulit` : ''}${firm ? `. Binasa ulit at inayos${firm.was > firm.now ? `: ${firm.was} mahinang bahagi, ngayon ${firm.now || 'wala na'}` : ''}` : ''}` });
+  return keep(node.id, { sign: scriptSign(node), full: true, scenes: tidy.scenes, ...(top.hook && { hook: top.hook }), ...(people && { people }), note: `${scenes.length} eksena, ${countWords(scenes)} salita, mga ${guessSeconds(node, scenes)} segundo${top.note}${tidy.fixed ? `. Inayos ang ${tidy.fixed} gasgas o ulit` : ''}${firm ? `. Binasa ulit at inayos${firm.was > firm.now ? `: ${firm.was} mahinang bahagi, ngayon ${firm.now || 'wala na'}` : ''}` : ''}` });
 }
 // A short story is read once more, against the seconds at which viewers of the channel leave. Null: it stays as it is.
 async function mended(node, first, { topic, to, seconds, content, way, talk, real, faces }, signal) {
   if (talk || real || faces || seconds > 90) return null;
-  try { showWork(node.id, 'Binabasa ulit at pinalalakas ang script…'); const got = await patient(node, signal, () => askStory({ mend: first.map(({ say, draw }) => ({ say, draw })), topic, to, seconds, content, way }, signal), undefined, 3); return got.scenes ? { ...got, scenes: got.scenes.map(({ of, ...s }) => ({ ...first[of], ...s })) } : null; } catch (error) { if (signal.aborted) throw error; console.warn(error); return null; }
+  try { showWork(node.id, 'Binabasa ulit at pinalalakas ang script…'); const got = await patient(node, signal, () => askStory({ mend: first.map(({ say, draw }) => ({ say, draw })), topic, to, seconds, content, way, words: Math.round(wordsNeeded(node, seconds, first.length)) }, signal), undefined, 3); return got.scenes ? { ...got, scenes: got.scenes.map(({ of, ...s }) => ({ ...first[of], ...s })) } : null; } catch (error) { if (signal.aborted) throw error; console.warn(error); return null; }
 }
 // The first sentence decides whether anybody stays, so five others are tried against it. The old one stays when none is clearly better.
 async function strongLine(node, scenes, hook, signal) {
@@ -1657,6 +1660,7 @@ async function dramaScenes(node, scenes, mine, signal, style, lens = () => {}) {
   return { out, stills, faces, moves: results[node.id].moves, moved, why };
 }
 // A minute is a minute: the narrator reads a little faster or slower, and what is still missing becomes short rests between the scenes.
+const REST = 0.4; // the longest rest between two scenes with a voice: with more, the narrator seems to stop again and again
 async function toLength(node, given, want, signal) {
   const sum = (list) => list.reduce((n, s) => n + secondsOf(s), 0); if (!want) return { scenes: given, total: sum(given) };
   let scenes = given; const n = given.length; const voice = given.reduce((v, s) => v + (s.voiceSeconds || 0), 0); const room = want - n * 0.3;
@@ -1669,7 +1673,7 @@ async function toLength(node, given, want, signal) {
       results[node.id] = { ...results[node.id], tempo: { key, list } }; scenes = given.map((s, i) => ({ ...s, ...list[i] }));
     }
   }
-  const spoken = sum(scenes); const rest = Math.min(2.2, Math.max(scenes.every((s) => s.audio) ? -0.2 : -0.22 * (spoken / n), (want - spoken) / n));
+  const spoken = sum(scenes); const rest = Math.min(scenes.every((s) => s.audio) ? REST : 2.2, Math.max(scenes.every((s) => s.audio) ? -0.2 : -0.22 * (spoken / n), (want - spoken) / n));
   if (Math.abs(rest) > 0.004) scenes = scenes.map((s) => ({ ...s, rest: Math.round(rest * 1000) / 1000 }));
   return { scenes, total: sum(scenes) };
 }
@@ -2098,6 +2102,7 @@ async function styleWork(node, bench, signal) {
     if (node.type === 'jolt') {
       const made = await midJolts(node, ed, ancestors(graph, node.id).find((n) => n.type === 'toon'), { kind: values.kind, count: Number(values.count), at: Number(values.at) }, signal); signal.throwIfAborted(); if (!made.length) return mark(node.id, 'skip', 'Nilaktawan: kailangan ng video na 9 segundo pataas'); const { JOLTS } = await import('./jolt.js'); did.push(made.map((o) => `${JOLTS[o.jolt]} sa ${o.start.toFixed(1)} segundo`).join(', '));
     }
+    if (node.type === 'loop' && ancestors(graph, node.id).some((n) => n.type === 'script') && ancestors(graph, node.id).some((n) => n.type === 'toon')) return mark(node.id, 'skip', 'Nilaktawan: may sariling wakas ang kuwento, at mukhang sira kapag biglang bumalik sa simula');
     if (node.type === 'loop') { const { loopEnd } = await import('./jolt.js'); if (!loopEnd(ed, totalOf(ed.clips))) return mark(node.id, 'skip', 'Nilaktawan: masyadong maikli ang video'); did.push('ang dulo ay bumabalik sa simula'); }
     if (node.type === 'series') { const { putSeries } = await import('./jolt.js'); const label = putSeries(ed, values, totalOf(ed.clips)); did.push([label, values.next.trim() && `sa dulo: ${values.next.trim()}`].filter(Boolean).join(', ') || 'walang inilagay'); }
     if (node.type === 'camera') {
