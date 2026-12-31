@@ -2094,7 +2094,7 @@ Lakas ng musika|Music volume
 Mahina|Weak
 Malakas|Strong
 Tunog sa bawat hiwa|Sound at every cut
-Alisin ang patlang|Remove gaps
+Alisin ang patlang|Remove the gaps
 Mahahaba lang|Only long ones
 Oo, mabilis|Yes, fast
 Custom (ikaw ang pipili)|Custom (you choose)
@@ -8493,4 +8493,25 @@ Burahin na|Delete now
 Nasa Basurahan na ang “{0}”. Puwede pang ibalik sa loob ng 7 araw.|“{0}” is in the trash. You can take it back within 7 days.
 Naibalik ang “{0}”.|“{0}” is back.
 Walang video sa project na ito.|There is no video in this project.
-File ng project lang (.videoproject) ang puwedeng i-drop dito.|Only a project file (.videoproject) can be dropped here.`);
+File ng project lang (.videoproject) ang puwedeng i-drop dito.|Only a project file (.videoproject) can be dropped here.
+Ano ang ie-edit natin?|What shall we edit?
+Pumili ng video o larawan|Choose a video or photo
+Puwede ring i-drop dito. Hindi ina-upload, sa device mo lang.|You can also drop it here. Nothing is uploaded, it stays on your device.
+May hugis at template|With a shape and a template
+O simulan sa gusto mong gawin|Or start with what you want to do
+Mga huling project|Latest projects
+Isusulat ng AI ang sinasabi|The AI writes what is said
+Puputulin ang tahimik na bahagi|Cuts the silent parts
+Short mula sa mahaba|Short from a long video
+Hahanapin ang magandang bahagi|Finds the good parts
+Gawin lahat ng AI|Let the AI do it all
+Putol, captions, effects, thumbnail|Cuts, captions, effects, thumbnail
+Slideshow ng larawan|Photo slideshow
+May transition at musika|With transitions and music
+Isulat lang ang gusto mong baguhin|Just write what you want changed
+Hanapin ang setting|Find a setting
+Hanapin ang setting (Ctrl K)|Find a setting (Ctrl K)
+Hal. font, bilis, green screen, musika|E.g. font, speed, green screen, music
+Walang ganyang setting. Subukan ang ibang salita, o ang Gamit.|No such setting. Try another word, or Tools.
+Ipakita ang lahat ng bahagi|Show all parts
+Naka-save|Saved`);

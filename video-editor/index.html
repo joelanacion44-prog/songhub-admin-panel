@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="account.css">
   <link rel="stylesheet" href="home.css">
   <link rel="stylesheet" href="smart.css">
+  <link rel="stylesheet" href="editor-desk.css">
 </head>
 <body>
   <header>
@@ -139,6 +140,14 @@
     </div>
     <form method="dialog"><button>Isara</button></form>
   </dialog>
+  <section id="editorStart" aria-labelledby="startTitle" hidden>
+    <h2 id="startTitle">Ano ang ie-edit natin?</h2>
+    <div class="start-top"><button id="startPick" class="primary" type="button"><strong>Pumili ng video o larawan</strong><small>Puwede ring i-drop dito. Hindi ina-upload, sa device mo lang.</small></button><button id="startFresh" type="button"><strong>Bagong project</strong><small>May hugis at template</small></button></div>
+    <h3>O simulan sa gusto mong gawin</h3>
+    <div id="startGoals"></div>
+    <div id="startOld" hidden><div class="start-row"><h3>Mga huling project</h3><a href="projects.html">Lahat ng project</a></div><ul id="startList"></ul></div>
+  </section>
+  <dialog id="findBox" aria-labelledby="findTitle"><h2 id="findTitle">Hanapin ang setting</h2><input id="findText" type="search" autocomplete="off" placeholder="Hal. font, bilis, green screen, musika" aria-label="Hanapin ang setting"><ul id="findList"></ul><button id="findShut" type="button">Isara</button></dialog>
   <main id="editor" hidden>
     <section class="stage" aria-label="Preview">
       <canvas id="canvas" width="1080" height="1920"></canvas>
@@ -179,6 +188,7 @@
         <button role="tab" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg>Text</button>
         <button role="tab" id="tab-sound" aria-controls="panel-sound" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12M9 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM19 16a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z"/></svg>Tunog</button>
         <button role="tab" id="tab-export" aria-controls="panel-export" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 14v5h14v-5"/></svg>Export</button>
+        <button id="findOpen" type="button" title="Hanapin ang setting (Ctrl K)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zM15.500 15.500L20 20"/></svg>Hanapin</button>
       </div>
 
       <div role="tabpanel" id="panel-clips" aria-labelledby="tab-clips">

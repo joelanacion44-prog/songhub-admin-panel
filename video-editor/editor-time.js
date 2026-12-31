@@ -18,7 +18,7 @@ const MOST = 1200; // pixels for a second, at the closest
 const LARGE = 180e6; // bytes: the sound of a larger file is not read for its shape
 
 // ed: window.studio. say(text, bad): the message of the page. open(tab): shows a tab. busy(): something is being made.
-export function createTimebar({ ed, say, open, busy }) {
+export function createTimebar({ ed, say, open, busy, reveal = () => {} }) {
   const [box, lanes] = [$('laneBox'), $('lanes')];
   const wide = matchMedia('(min-width:860px)');
   let label = 78;
@@ -187,6 +187,7 @@ export function createTimebar({ ed, say, open, busy }) {
       const el = i >= 0 ? $(home).children[i] : $(home).closest('section');
       for (const old of document.querySelectorAll('.controls .picked')) old.classList.remove('picked');
       if (!el) return;
+      reveal(el);
       if (i >= 0) el.classList.add('picked');
       const panel = el.closest('[role=tabpanel]');
       if (wide.matches) panel.scrollTop += el.getBoundingClientRect().top - panel.getBoundingClientRect().top - 66;

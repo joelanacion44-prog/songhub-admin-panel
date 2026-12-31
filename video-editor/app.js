@@ -1159,6 +1159,7 @@ const LEVELS = ['volume', 'voiceVolume', 'musicVolume', 'sfxVolume'];
 
 let versions = []; // [{ id, name, at, thumb, state, settings }] kept with the project
 function scheduleSave() {
+  if (clips.length) deskSaving();
   wake();
   if (!window.studio?.live) renderLanes();
   renderGets?.();
@@ -1192,8 +1193,10 @@ async function saveNow() {
 async function keep(key, value) {
   try {
     await store.write(key, value);
+    if (key === 'project') deskSaved();
   } catch (error) {
     console.warn(error);
+    deskSaved(true);
     if (!saveFailed) status('Hindi ma-save ang project sa browser na ito. I-export muna bago isara ang page.', true);
     saveFailed = true;
   }
@@ -1430,11 +1433,16 @@ async function loadSource(file, name, kind) {
   }
 }
 
+let deskArrived = () => {}; // what the first page of the editor wanted, see editor-panels.js
+let deskReveal = () => {};
+let deskSaved = () => {};
+let deskSaving = () => {};
 function showEditor() {
   $('empty').hidden = true;
   document.querySelector('.menu span').textContent = 'Editor';
   for (const link of document.querySelectorAll('#site a')) if (link.getAttribute('href') === './#editor') link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   $('editor').hidden = false;
+  deskArrived();
   $('fresh').hidden = false;
   $('undo').hidden = false;
   $('redo').hidden = false;
@@ -3261,6 +3269,7 @@ function projectKey() {
 const pass = (id, how) => { passed = { ...passed, [id]: how }; commit(); };
 function show(tab, id) {
   openTab($(tab));
+  deskReveal($(id));
   const place = $(id).closest('section') || $(id);
   place.scrollIntoView({ block: 'start' });
 }
@@ -3310,6 +3319,7 @@ function offerDownload(blob, note = '') {
   $('upload').hidden = false;
   import('./edit-told.js').then((m) => m.tellEdit(blob, name, 'Editor'));
   renderGets();
+  deskReveal($('download'));
   $('download').scrollIntoView({ block: 'nearest' });
   status(`Tapos na ang export. Pindutin ang I-download.${note}`);
 }
@@ -3547,7 +3557,7 @@ const DESKS = {
 async function openEditor() {
   if (location.hash !== '#editor' || clips.length) return;
   if ((await lastProject)?.clips?.length) $('resume').click();
-  else status('Pumili muna ng video para mabuksan ang Editor.');
+  else (await desk)?.startPage(() => $('file').click(), () => $('fresh').click());
 }
 async function openDesk() {
   if (location.hash === '#huling') { // from the page of projects
@@ -3747,12 +3757,16 @@ window.studio = {
   undo: () => travel(history, future),
   redo: () => travel(future, history),
 };
+// The parts of the page, the search over the settings and the first page of the editor.
+const desk = window === window.parent ? import('./editor-panels.js').then((m) => {
+  m.createDesk({ open: openTab }); deskReveal = m.reveal; deskSaved = m.savedNow; deskSaving = m.savingNow; deskArrived = () => m.arrived((tab, id) => requestAnimationFrame(() => show(tab, id))); return m;
+}).catch((error) => { console.warn('desk', error); return null; }) : null;
 let toolsHere = async () => null; // gives what kit-editor.js made
 // The large timeline, on the page itself; the pages that open this one out of sight have their own.
 if (window === window.parent) import('./editor-time.js').then(({ createTimebar }) => {
   document.body.classList.add('workshop');
   let kit = null; // the 806 tools, when they were needed for the first time
-  const bar = createTimebar({ ed: window.studio, say: status, open: (id) => openTab($(id)), busy: () => busy || Boolean(kit?.busy()) });
+  const bar = createTimebar({ ed: window.studio, say: status, open: (id) => openTab($(id)), reveal: (el) => deskReveal(el), busy: () => busy || Boolean(kit?.busy()) });
   let loading = null;
   toolsHere = () => {
     loading ||= import('./kit-editor.js').then(({ openKitHere }) => { kit = openKitHere({ ed: window.studio, status, busy: () => busy, bar, openText: () => openTab($('tab-text')) }); return kit; })
