@@ -65,6 +65,7 @@ import { onBench, upload } from './studio.js';
 import { flopCard } from './flop-card.js';
 import { createTimes, inMinutes, uploadKit } from './node-finish.js';
 import { createConsole } from './node-hack.js';
+import { setRepair } from './oops.js';
 import { makeCover } from './coverart.js';
 import { aheadToon, drawToon, makeToon, planScene, readyScene, setClear, setEngine, setLens } from './toon.js';
 import { choiceOf, LIT, lookFor } from './style-engine.js';
@@ -1112,7 +1113,7 @@ function showOutcome() {
     const { title: name1, text } = splitPost(post); const apps = graph.nodes.filter((n) => TYPES[n.type].posts && filmNode(graph, n.id) === node); const { flop } = results[node.id];
     const more = apps.flatMap((n) => { const { url } = results[n.id] || {}; if (url) return [Object.assign(make('a', `Tingnan sa ${TYPES[n.type].name}`, 'button'), { href: url, target: '_blank', rel: 'noopener' })]; if (site?.shut && n.type !== 'claude' && n.type !== 'share') return []; const go = postButton(n); go.classList.remove('primary'); return [go]; });
     cards.push(uploadKit({ video, name, picture: has('picture').picture, srt: has('file').file, link: keptLink, note, first: apps.map((n) => n.type).find((t) => t !== 'claude') || '', score: flop?.to || 0, heading: films.length > 1 ? title || 'Video' : '',
-      kit: { title: name1, text, about: near(ready.filter((x) => x.type === 'describe' && results[x.id].words)) ? results[near(ready.filter((x) => x.type === 'describe' && results[x.id].words)).id].words.text : '', tags: has('tags').tags || '', comment: has('comment').comment || '' }, again: writer && !posts.length ? () => { $('outcomeDialog').close(); Promise.resolve(passwordReady()).then((yes) => { if (yes) tryNode(writer); }); } : null, more: [phoneButton(video, () => splitPost(post)), ...more] }));
+      kit: { title: name1, text, about: near(ready.filter((x) => x.type === 'describe' && results[x.id].words)) ? results[near(ready.filter((x) => x.type === 'describe' && results[x.id].words)).id].words.text : '', tags: has('tags').tags || '', comment: has('comment').comment || '' }, again: writer && !posts.length ? () => { if (states.get(writer.id)?.kind === 'bad') { mendFailed(); return; } $('outcomeDialog').close(); Promise.resolve(passwordReady()).then((yes) => { if (yes) tryNode(writer); }); } : null, more: [phoneButton(video, () => splitPost(post)), ...more] }));
   }
   const inKit = films.length === 1; const pictures = ready.filter((n) => results[n.id].picture); const others = [];
   for (const node of inKit && pictures.length === 1 ? [] : pictures) {
@@ -1213,20 +1214,23 @@ async function askApi(path, values, signal) {
     response = await fetch(`/api/${path}`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD)) }, body: JSON.stringify(values) });
   } catch (error) {
     if (signal.aborted) throw error;
-    throw new Error('Hindi maabot ang server. I-check ang internet.');
+    throw Object.assign(new Error('Hindi maabot ang server. I-check ang internet.'), { again: true });
   }
   if (response.ok) return response.json();
   if (response.status === 401) { sessionStorage.removeItem(PASSWORD); $('password').value = ''; }
   const { error } = await response.json().catch(() => ({}));
-  throw Object.assign(new Error(error || `Nagka-error ang server (${response.status}).`), { status: response.status });
+  throw Object.assign(new Error(error || `Nagka-error ang server (${response.status}).`), { status: response.status, again: response.status >= 500 && !SHUT.test(error) && !/settings ng site/.test(error) });
 }
 const askStory = (values, signal) => askApi('story', values, signal);
 const askBot = (values, signal) => askApi('post', { kind: 'bot', to: 'tl', ...values }, signal);
 // The free AI has a limit per minute.
 const LIMIT = /isang minuto/;
+const SHUT = /lalagyan ng (mga settings|site)|storage ng site/i; // the storage of the site is closed: asking again does not help
 async function patient(node, signal, work, wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); }), tries = 2) {
+  let quick = 0;
   for (let attempt = 1; ; attempt++) {
     try { return await work(); } catch (error) {
+      if (!signal.aborted && error.again && !LIMIT.test(error.message) && quick < 2) { quick++; attempt--; showWork(node.id, 'Abala ang server. Sinusubukan ulit…'); await wait(quick * 2000); signal.throwIfAborted(); continue; } // a busy moment is no reason to give up
       if (signal.aborted || attempt > tries || !LIMIT.test(error.message)) throw error;
       for (const end = Date.now() + 61000; Date.now() < end; await wait(1000)) {
         signal.throwIfAborted();
@@ -1824,14 +1828,18 @@ async function putCovers(signal) {
   }
 }
 // Uploads wait for the owner, unless the node says that it may go by itself.
+// Nothing is wrong with the node: the site cannot reach the accounts now, so the owner uploads it.
+async function byHand(node) { await keep(node.id, { note: '' }); return mark(node.id, 'skip', 'Sarado pa ang mga account ng site. I-download ang video, tapos ikaw muna ang mag-upload'); }
 async function sendOff(node, signal, sure = false) { // sure: the owner has just said yes
   const why = !sure && heldBy(node);
   if (why) return keep(node.id, { note: why });
   if (sessionStorage.getItem('editor-cloud')) return mark(node.id, 'done', node.type === 'claude' ? 'Ang site ang magpapasa kay Claude' : 'Ang site ang magpo-post');
+  if (site?.shut && node.type === 'claude' && !sure && goesAlone(graph, node)) return byHand(node);
   if (node.type === 'claude' && (sure || goesAlone(graph, node))) {
     mark(node.id, 'now', 'Ipinapadala kay Claude…');
     try { await handOver(node, wordsFor(node), (say, part) => showWork(node.id, say, null, part), signal); return mark(node.id, 'done', results[node.id].note); } catch (error) { if (signal.aborted) throw error; return mark(node.id, 'bad', error.message); }
   }
+  if (site?.shut && goesAlone(graph, node) && !sure) return byHand(node);
   const film = filmOf(node);
   const due = (node.values.privacy || 'public') === 'public' ? dueFor(node) : 0; // YouTube makes a scheduled video public, so another choice is not scheduled
   if (due && node.type === 'tiktok') { remindOf(node, due); return keep(node.id, { note: `Nasa kalendaryo: ${sayTime(due)}. Paalala ito: hindi pinapayagan ng TikTok ang kusang post, kaya ikaw ang magpo-post.` }); }
@@ -1848,6 +1856,7 @@ async function sendOff(node, signal, sure = false) { // sure: the owner has just
     return keep(node.id, { url, note });
   } catch (error) {
     if (signal.aborted) throw error;
+    if (SHUT.test(error.message)) { site = { shut: true, on: [] }; return byHand(node); }
     await keep(node.id, { note: '' }); // the video itself is finished, so the rest goes on
     return mark(node.id, 'bad', error.message);
   }
@@ -1943,7 +1952,7 @@ async function managerCheck(node) {
   else if (seconds < 1) wrong.unshift('Wala pang isang segundo ang video');
   const { title } = wordsFor(node);
   const apps = graph.nodes.filter((n) => TYPES[n.type].posts && ancestors(graph, n.id).includes(node));
-  if (!title && apps.some((n) => goesAlone(graph, n))) wrong.push('Walang title ang post. Isulat ang caption sa Video ko, o ikabit ang Title at hashtags');
+  if (!title && !site?.shut && apps.some((n) => goesAlone(graph, n))) wrong.push('Walang title ang post. Isulat ang caption sa Video ko, o ikabit ang Title at hashtags');
   const held = wrong.length > 0 && node.values.how === 'hold';
   const parts = [['May mali pa', wrong], ['Inayos ng Manager', fixed], ['Payo lang', tips], ['Tiningnan', [seconds >= 1 && `Bumubukas ang video, ${Math.round(seconds)} segundo`, title && `Title: ${title}`].filter(Boolean)]].filter(([, list]) => list.length).map(([name, list]) => ({ title: name, text: list.join('\n') }));
   await keep(node.id, { parts, held, note: held ? `Hindi muna ipo-post: ${wrong[0]}` : wrong.length ? `Itinuloy kahit may mali: ${wrong[0]}` : `Pasado${fixed.length ? `, ${fixed.length} ang inayos` : ''}` });
@@ -1959,7 +1968,7 @@ function remindOf(node, at, alone = false) { const { title, text } = wordsFor(no
 async function postingBot(node) {
   const names = appsOf(node).map((n) => TYPES[n.type].name).join(', ');
   const why = heldBy(node);
-  return keep(node.id, { note: why || (!names ? 'Walang nakakabit na app. Ikabit ang YouTube, Facebook o iba pa.' : dueFor(node) ? `${names}: ${sayTime(dueFor(node))}${node.values.when === 'now' ? '' : '. Panoorin muna, tapos pindutin ang OK'}` : node.values.when === 'now' ? `Ipo-post sa ${names}` : `Handa na para sa ${names}. Panoorin muna, tapos pindutin ang OK.`) });
+  return keep(node.id, { note: why || (site?.shut && names ? `Ikaw muna ang mag-upload sa ${names}: sarado pa ang mga account ng site` : !names ? 'Walang nakakabit na app. Ikabit ang YouTube, Facebook o iba pa.' : dueFor(node) ? `${names}: ${sayTime(dueFor(node))}${node.values.when === 'now' ? '' : '. Panoorin muna, tapos pindutin ang OK'}` : node.values.when === 'now' ? `Ipo-post sa ${names}` : `Handa na para sa ${names}. Panoorin muna, tapos pindutin ang OK.`) });
 }
 async function approve(node) {
   const list = waitingApps(node);
@@ -2442,7 +2451,8 @@ async function editFrom(source, signal, live = null) { // live: { silent }, when
         if (node.type === 'export' && !piece) { endWell(bench.ed, endOf(node, Boolean(made))); await bench.saved(); }
         const looked = node.type === 'export' && graph.nodes.some((n) => n.type === 'check' && filmNode(graph, n.id) === node) && await lookOver(bench, silent, (say) => showWork(node.id, say));
         let out;
-        try { out = await (node.type === 'revise' ? patient(node, signal, () => { bench.fresh(); return bench.revise(node.values); }, (ms) => { bench.fresh(); const end = Date.now() + ms; return bench.until(() => Date.now() > end); }) : node.type === 'thumb' && node.values.how !== 'frame' ? coverOf(node, bench, signal).then((made) => chooseCover(node, bench, made, signal)) : bench[node.type](node.values)); } catch (error) {
+        const inBench = (ms) => { bench.fresh(); const end = Date.now() + ms; return bench.until(() => Date.now() > end); };
+        try { out = await (node.type === 'post' ? patient(node, signal, () => { bench.fresh(); return bench.post(node.values).catch((error) => { throw Object.assign(error, { again: !SHUT.test(error.message) && !/password|settings ng site|transcribe|Ubos na/i.test(error.message) }); }); }, inBench) : node.type === 'revise' ? patient(node, signal, () => { bench.fresh(); return bench.revise(node.values); }, inBench) : node.type === 'thumb' && node.values.how !== 'frame' ? coverOf(node, bench, signal).then((made) => chooseCover(node, bench, made, signal)) : bench[node.type](node.values)); } catch (error) {
           // Without a title or thumbnail there is still a video. After a limit the cloud tries the whole graph again.
           if (!signal.aborted && node.type === 'revise' && node.values.wish.trim() === CHECK && !LIMIT.test(error.message)) { // only a check: the video is good without it
             bench.fresh();
@@ -2795,6 +2805,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   if (own.length && !sure && localStorage.getItem('auto-post-ok') !== agreed && !sessionStorage.getItem('editor-cloud') && !confirm(`Kusang ipo-post ang video sa ${own.join(', ')} kapag natapos, nang hindi mo muna napapanood. Isang beses lang itong itatanong. Ituloy?`)) return undefined;
   if (own.length) localStorage.setItem('auto-post-ok', agreed);
   if (await store.read('project').then((p) => p?.clips?.length, () => 0) && !await makeRoom()) return undefined;
+  if (!site || site.shut) await Promise.race([askSite(true), new Promise((ok) => { setTimeout(ok, 5000); })]); // before the work, whether it can be posted
   if (!await passwordReady() || !await voicesReady(ready)) return undefined;
   if (ready.some((n) => n.type === 'toon' && n.values.show === 'tao') && !await pexelsReady()) return status('Ilagay ang libreng Pexels key para sa tunay na tao, o piliin ang Iginuhit sa Animation.', true);
   if (ready.some((n) => n.type === 'toon' && n.values.show === 'flow' && ancestors(graph, n.id).some((x) => x.type === 'script' && isLong(x)))) return status('Hanggang 3 minuto lang ang Google Flow sa isang video, dahil ikaw ang gagawa ng bawat clip. Paikliin ang Haba sa Script.', true);
@@ -2876,7 +2887,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   const missed = !problem && [...states].flatMap(([id, state]) => (state.kind === 'bad' ? [TYPES[graph.nodes.find((n) => n.id === id)?.type]?.name] : [])).filter(Boolean);
   if (!problem && graph.nodes.some((n) => results[n.id]?.held)) return status('Tapos na ang video, pero hindi muna ipinost: may nakita ang Manager check. Nasa node ang dahilan.', true);
   if (missed?.length) return status(`Tapos na ang video, pero hindi natuloy ang ${missed.join(', ')}. Nasa node ang dahilan.`, true);
-  return status(problem || (sent.length ? `Tapos na, at na-post na sa ${sent.join(', ')}.` : 'Tapos na ang lahat ng node. Panoorin muna ang video bago i-post.'), Boolean(problem));
+  return status(problem || (sent.length ? `Tapos na, at na-post na sa ${sent.join(', ')}.` : site?.shut && ready.some((n) => goesAlone(graph, n)) ? 'Tapos na ang video. Ikaw muna ang mag-upload: nasa Resulta ang video at ang mga salita.' : 'Tapos na ang lahat ng node. Panoorin muna ang video bago i-post.'), Boolean(problem));
 }
 async function returnStory(story) {
   await (story ? store.write('story', story) : store.erase('story')).catch(() => {});
@@ -2922,7 +2933,21 @@ else if (!saved) tieNodes();
 if (saved) for (const [id, list] of await store.read('nodeMedia').catch(() => null) || []) if (['idea', 'files', 'prompt'].includes(nodeOf(graph, id)?.type)) files.set(id, list);
 // What the site can post to now: asked once, only when the board has an app and somebody is signed in.
 let site = null; let siteAsked = false;
-function askSite() { if (siteAsked || sessionStorage.getItem('editor-cloud') || !sessionStorage.getItem(PASSWORD) || !graph.nodes.some((n) => TYPES[n.type].posts)) return; siteAsked = true; askBox({ action: 'accounts' }).then((got) => { site = { on: Object.keys(got || {}).filter((k) => got[k]?.can?.includes?.('post') || (got[k] && !got[k].can)) }; }, (error) => { site = /lalagyan|storage/i.test(error.message) ? { shut: true, on: [] } : null; }).then(() => { steps?.draw(); hud?.drawn(); }); }
+function askSite(sure = false) { if ((siteAsked && !sure) || sessionStorage.getItem('editor-cloud') || !sessionStorage.getItem(PASSWORD) || !graph.nodes.some((n) => TYPES[n.type].posts)) return undefined; siteAsked = true; return askBox({ action: 'accounts' }).then((got) => { site = { on: Object.keys(got || {}).filter((k) => got[k]?.can?.includes?.('post') || (got[k] && !got[k].can)) }; }, (error) => { site = /lalagyan|storage/i.test(error.message) ? { shut: true, on: [] } : null; }).then(() => { steps?.draw(); hud?.drawn(); }); }
+// Only what failed is done again: the words that were not written, the pictures that did not come, and then the post.
+const failed = () => graph.nodes.filter((n) => states.get(n.id)?.kind === 'bad');
+async function mendFailed() {
+  if (!free()) return; const list = failed().sort((a, b) => order.indexOf(a) - order.indexOf(b)); const film = graph.nodes.find((n) => results[n.id]?.video); if ($('outcomeDialog').open) $('outcomeDialog').close();
+  const small = list.filter((n) => TRIED.has(n.type) && n.type !== 'export' && canTry(n)); const posts = list.filter((n) => TYPES[n.type].posts); const other = list.filter((n) => !small.includes(n) && !posts.includes(n) && !(n.type === 'check' && results[n.id]?.held)); const left = [];
+  if (!film || (other.length && !small.length && !posts.length)) { start(); return; } // the film itself has to be made again
+  const kept = new Map(states); for (const n of small) { await tryNode(n); const now = states.get(n.id); kept.set(n.id, now || { kind: '', say: '' }); if (now?.kind !== 'done') left.push(n); if (!now || !now.kind) break; }
+  for (const [id, state] of kept) if (nodeOf(graph, id)) states.set(id, state); closeNode(true); render();
+  const again = !left.length && graph.nodes.filter((n) => n.type === 'check' && results[n.id]?.held && filmOf(n)?.video); // it was held because the title was missing: the Manager looks once more
+  if (again?.length) { for (const n of again) await managerCheck(n); if (again.every((n) => !results[n.id].held)) { for (const n of graph.nodes) if (['posting', 'schedule'].includes(n.type) && isReady(graph, n) && filmOf(n)?.video) await postingBot(n); posts.push(...graph.nodes.filter((n) => TYPES[n.type].posts && !posts.includes(n) && isReady(graph, n) && filmOf(n)?.video && goesAlone(graph, n) && !results[n.id]?.url)); } }
+  if (posts.length && !left.length) { const control = new AbortController(); stop = () => control.abort(); render(); try { for (const n of posts) await sendOff(n, control.signal); await putCovers(control.signal); } catch (error) { if (!control.signal.aborted) console.warn(error); } stop = null; teller.end(''); render(); }
+  const still = failed().map((n) => TYPES[n.type].name); if (graph.nodes.some((n) => results[n.id]?.held)) status('Tapos na ang video, pero hindi muna ipinost: may nakita ang Manager check. Nasa node ang dahilan.', true); else if (still.length) status(`Tapos na ang video, pero hindi natuloy ang ${still.join(', ')}. Nasa node ang dahilan.`, true); else { status('Buo na. Tapos na ang lahat ng node.'); showOutcome(); }
+}
+setRepair({ list: () => failed().map((n) => [TYPES[n.type].name, states.get(n.id).say || 'Hindi natapos']), run: mendFailed });
 const missing = () => missingOf(graph, { chosen: (id) => files.get(id)?.length || 0, site });
 desk = createConsole({ nodes: () => order, missing, time: timeSay, running: () => Boolean(stop), press: (id) => $(id).click(), view: (id) => document.querySelectorAll('#viewAs button')[id === 'map' ? 1 : 0].click(), open: (id) => openNode(id, true), redraw: () => { steps.place(); steps.draw(); hud?.drawn(); },
   turn: (node, on) => { if (!canRest(node.type)) return false; if (Boolean(node.off) === on) switchNode(node); return Boolean(node.off) !== on; }, change: (node, name, value) => { remember(); node.values[name] = value; if (node.type === 'styleedit') ownStyle(node, name); states.delete(node.id); saveGraph(); render(); }, trial: (node) => (canTry(node) ? (tryNode(node), true) : false), add: (words) => { if (!free()) return; openAdd(); if (words) { $('kindFind').value = words; $('kindFind').dispatchEvent(new Event('input')); } },

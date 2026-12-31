@@ -3610,7 +3610,7 @@ Iguhit ang pattern mo|Draw your pattern
 Huwag muna|Not now
 Nakalimutan ko|I forgot it
 Iguhit ang pattern mo.|Draw your pattern.
-Nakapila|Waiting
+Nakapila|Queued
 {0} oras {1} min|{0} h {1} min
 Ngayong araw|Today
 Buksan ang {0}|Open {0}
@@ -8778,4 +8778,10 @@ Ini-export…|Exporting…
 Inayos ang {0} gasgas o ulit|Fixed {0} worn or repeated lines
 Binasa ulit at inayos|Read again and mended
 Binasa ulit at inayos: {0} mahinang bahagi, ngayon {1}|Read again and mended: {0} weak parts, now {1}
-tulong|help`);
+tulong|help
+Ayusin ito ngayon|Fix it now
+Abala ang server. Sinusubukan ulit…|The server is busy. Trying again…
+Sarado pa ang mga account ng site. I-download ang video, tapos ikaw muna ang mag-upload|The accounts of the site are still closed. Download the video and upload it yourself for now
+Ikaw muna ang mag-upload sa {0}: sarado pa ang mga account ng site|Upload it to {0} yourself for now: the accounts of the site are still closed
+Tapos na ang video. Ikaw muna ang mag-upload: nasa Resulta ang video at ang mga salita.|The video is finished. Upload it yourself for now: the video and the words are in Result.
+Buo na. Tapos na ang lahat ng node.|Complete. All nodes are finished.`);

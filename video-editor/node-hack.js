@@ -58,6 +58,7 @@ export function readOrder(text, nodes = []) {
   return said.split(' ').length >= 3 ? { order: 'wish', rest: text.trim() } : { order: '', rest: text.trim() };
 }
 
+const SPIN = [...'⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏']; const calm = Boolean(globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches);
 const LOOK = 'nodes-look';
 export const isHack = () => { try { return localStorage.getItem(LOOK) !== 'plain'; } catch { return true; } };
 const setLook = (on) => { document.body.classList.toggle('hack', on); document.querySelector('meta[name="theme-color"]')?.setAttribute('content', on ? '#050a08' : '#0a0716'); };
@@ -100,22 +101,34 @@ export function createConsole(api) {
   }
   field.addEventListener('keydown', (e) => { if (!['ArrowUp', 'ArrowDown'].includes(e.key) || !past.length) return; e.preventDefault(); back = Math.min(past.length, Math.max(0, back + (e.key === 'ArrowUp' ? -1 : 1))); field.value = past[back] || ''; });
   const toggle = make('button'); toggle.type = 'button'; toggle.id = 'lookSwitch'; const named = () => { toggle.replaceChildren(make('strong', '', 'Hacker style'), make('small', '', isHack() ? 'Naka-on. Pindutin para sa karaniwang itsura' : 'Naka-off. Pindutin para i-on')); toggle.setAttribute('aria-pressed', String(isHack())); }; named(); toggle.addEventListener('click', () => { localStorage.setItem(LOOK, isHack() ? 'plain' : 'hack'); setLook(isHack()); named(); api.redraw(); }); document.querySelector('#moreTools .more-list').append(toggle);
+  /* ---------- loading ---------- */
+  // One bar that goes along from row to row: rows are drawn anew all the time, and a movement of the style sheet would begin again each time. Everything here follows the clock.
+  const load = make('div', 'hack-load'); load.setAttribute('aria-hidden', 'true'); const cells = make('i'); const share = make('b'); const since = make('small'); load.append(cells, share, since); let at = { id: '', type: '', part: 0, from: 0 }; let spin = 0;
+  function turn() {
+    if (document.hidden || !isHack()) return; const now = Date.now(); const sign = SPIN[Math.floor(now / 110) % SPIN.length]; const known = at.part > 0; const width = known ? Math.min(1, at.part) : 0.22; const left = known ? 0 : ((now % 1800) / 1800) * 1.22 - 0.22;
+    for (const el of [cells, meter]) { el.style.setProperty('--from', `${left * 100}%`); el.style.setProperty('--wide', `${width * 100}%`); }
+    share.textContent = known ? `${Math.round(at.part * 100)}%` : ''; since.textContent = at.from ? clock((now - at.from) / 1000) : '';
+    for (const el of document.querySelectorAll('.console-log li:not(.now) [data-spin],.node.card:not(.now) [data-spin]')) delete el.dataset.spin;
+    for (const el of document.querySelectorAll('#stepList li.now .step-mark,.console-log li.now b,.console-watch strong,.node.card.now .title small,.console-head[data-kind=run] strong')) el.dataset.spin = sign;
+    const card = document.querySelector('#world .node.card.now .meter'); if (card) { card.style.setProperty('--from', `${left * 100}%`); card.style.setProperty('--wide', `${width * 100}%`); }
+  }
   let beat = 0; let drawnAt = 0; const tick = () => { const t = api.time(); small.textContent = [clock((Date.now() - began) / 1000), t].filter(Boolean).join(' | '); };
   // The picture that is being made, with the name of the step: a few times a second is enough to follow it.
   function see(type, say, part, picture) {
-    if (what.textContent !== TYPES[type].name) { what.textContent = TYPES[type].name; if (!picture) film.hidden = true; } if (say && doing.textContent !== say) doing.textContent = say; big.textContent = part > 0 ? `${Math.round(part * 100)}%` : ''; meter.style.setProperty('--part', part);
+    if (what.textContent !== TYPES[type].name) { what.textContent = TYPES[type].name; if (!picture) film.hidden = true; } if (say && doing.textContent !== say) doing.textContent = say; big.textContent = part > 0 ? `${Math.round(part * 100)}%` : ''; big.hidden = !(part > 0);
     if (!picture?.width || Date.now() - drawnAt < 220) return; drawnAt = Date.now(); film.hidden = false; const h = 220; const w = Math.round((h * picture.width) / picture.height); if (film.width !== w || film.height !== h) Object.assign(film, { width: w, height: h }); film.getContext('2d').drawImage(picture, 0, 0, w, h);
   }
-  return { el: box, dock(on) { box.classList.toggle('docked', on); if (on) folds(); else box.classList.remove('open'); }, sync, shown: isHack,
-    begin() { began = Date.now(); used = true; last.id = ''; lines.replaceChildren(); note('Sinimulan'); watch.hidden = false; film.hidden = true; drawnAt = 0; look(); beat = setInterval(tick, 1000); tick(); },
+  return { el: box, loading: (id) => (isHack() && began && at.id === id ? load : null), dock(on) { box.classList.toggle('docked', on); if (on) folds(); else box.classList.remove('open'); }, sync, shown: isHack,
+    begin() { began = Date.now(); used = true; last.id = ''; lines.replaceChildren(); note('Sinimulan'); watch.hidden = false; film.hidden = true; drawnAt = 0; look(); beat = setInterval(tick, 1000); tick(); at = { id: '', type: '', part: 0, from: 0 }; clearInterval(spin); spin = setInterval(turn, calm ? 1000 : 110); },
     // One row for each node: it says what is done now and in the end how it went.
     tell(id, type, kind, say, part = 0, picture = null) {
+      if (kind === 'now' && began) { at = at.id === id ? { ...at, part: part || (say && !/%/.test(say) ? 0 : at.part) } : { id, type, part, from: Date.now() }; if (at.from > Date.now() - 50) turn(); }
       if (kind === 'now' && began) see(type, say, part, picture);
       if (!kind || (kind === 'now' && last.id === id && Date.now() - last.at < 250)) return; const text = `${say || (kind === 'now' ? 'Gumagawa' : 'Tapos na')}`;
       if (last.id !== id || !last.row?.isConnected) { last.row = line(kind === 'done' ? 'ok' : kind, TYPES[type].name, text); last.id = id; } else { const k = kind === 'done' ? 'ok' : kind; last.row.className = k; last.row.querySelector('b').textContent = { ok: 'OK', bad: 'ERR', skip: 'SKIP', now: 'RUN' }[k]; if (last.row.lastChild.textContent !== text) last.row.lastChild.textContent = text; }
       last.at = Date.now(); last.row.style.setProperty('--part', kind === 'now' ? part : 0); if (kind !== 'now') last.id = '';
     },
-    end(problem) { if (!began) return; clearInterval(beat); watch.hidden = true; setTimeout(look); line(problem ? 'bad' : 'ok', '', problem || 'Tapos na lahat'); began = 0; lines.scrollTop = lines.scrollHeight; },
+    end(problem) { if (!began) return; clearInterval(beat); clearInterval(spin); for (const el of document.querySelectorAll('[data-spin]')) delete el.dataset.spin; watch.hidden = true; setTimeout(look); line(problem ? 'bad' : 'ok', '', problem || 'Tapos na lahat'); began = 0; lines.scrollTop = lines.scrollHeight; },
   };
 }
 

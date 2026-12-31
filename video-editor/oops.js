@@ -44,18 +44,20 @@ function byPassword(again) {
   });
   return form;
 }
+// The page of the nodes knows which of them failed and why, and can do only those again: { list(): [[name, reason]], run() }.
+let repair = null; export const setRepair = (it) => { repair = it; };
 let card = null; let timer = 0; let last = ['', 0];
 export function closeOops() { clearInterval(timer); card?.remove(); card = null; }
 export function oops(message, again = null) {
   const e = explain(message); if (!e) return false; if (last[0] === message && Date.now() - last[1] < 8000 && card) return true; last = [message, Date.now()]; closeOops();
   card = make('section', '', 'oops'); card.setAttribute('role', 'alert'); const top = make('div', '', 'oops-top'); const words = make('div'); words.append(make('strong', e.title), make('p', e.why)); const shut = key('×', closeOops, 'oops-shut'); shut.setAttribute('aria-label', 'Isara'); top.append(make('i', '!'), words, shut);
-  const steps = make('ol'); steps.append(...e.steps.map((t) => make('li', t))); const row = make('div', '', 'actions'); const { act } = e; const ask = act?.key ? byPassword(again) : null;
+  const mend = repair && /hindi natuloy ang |hindi muna ipinost/i.test(message) ? repair.list() : []; const steps = make('ol'); steps.append(...(mend.length ? mend.map(([name, say]) => `${name}: ${say}`) : e.steps).map((t) => make('li', t))); if (mend.length) again = repair.run; const row = make('div', '', 'actions'); const { act } = e; const ask = act?.key ? byPassword(again) : null;
   if (act?.href) row.append(Object.assign(make('a', act.name, 'button primary'), { href: act.href })); if (act?.meter) row.append(key(act.name, () => import('./ai-meter.js').then((m) => m.openMeter()), 'primary')); if (act?.reload) row.append(key(act.name, () => location.reload(), 'primary'));
   if (again && !ask) {
-    const b = key('Subukan ulit', () => { closeOops(); again(); }, act && !act.wait ? '' : 'primary'); row.append(b);
+    const b = key(mend.length ? 'Ayusin ito ngayon' : 'Subukan ulit', () => { closeOops(); again(); }, act && !act.wait ? '' : 'primary'); row.append(b);
     if (act?.wait) { const end = Date.now() + act.wait * 1000; const tick = () => { const s = Math.ceil((end - Date.now()) / 1000); b.disabled = s > 0; b.textContent = s > 0 ? `Subukan ulit sa ${s} segundo` : 'Subukan ulit'; if (s <= 0) clearInterval(timer); }; timer = setInterval(tick, 500); tick(); }
   }
-  row.append(key('Kopyahin ang detalye', (b) => navigator.clipboard.writeText(`${message}\n${location.pathname}\n${new Date().toISOString()}`).then(() => { b.textContent = 'Nakopya na'; }, () => { b.textContent = 'Hindi makopya'; })));
+  row.append(key('Kopyahin ang detalye', (b) => navigator.clipboard.writeText(`${[message, ...mend.map((m) => m.join(': '))].join('\n')}\n${location.pathname}\n${new Date().toISOString()}`).then(() => { b.textContent = 'Nakopya na'; }, () => { b.textContent = 'Hindi makopya'; })));
   const more = make('details'); more.append(make('summary', 'Eksaktong mensahe'), make('p', message)); card.append(top, steps, ...(ask ? [ask] : []), row, more); (document.querySelector('dialog[open]') || document.body).append(card); return true;
 }
 
