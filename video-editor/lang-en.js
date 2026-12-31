@@ -1142,7 +1142,7 @@ Mga kandado ng Facebook at YouTube|Locks for Facebook and YouTube
 Kailangan ang mga ito bago mag-connect, mag-post, sumagot o magtanggal ng account dito sa site.|These are needed before connecting, posting, answering or removing an account on this site.
 Laging kailangan|Always needed
 Tinitingnan…|Looking…
-Ayusin|Set up
+Ayusin|Fix
 Nakalimutan ko ang PIN o pattern|I forgot the PIN or pattern
 Para sa mismong Facebook at Google account mo, buksan din ang 2-step nila:|For your Facebook and Google accounts themselves, turn on their 2-step too:
 Google at YouTube|Google and YouTube
@@ -8159,7 +8159,7 @@ Halo|Mix
 Mahaba|Long
 Buong edit|Full edit
 Pumili sa larawan, tapos Simulan na|Choose from the pictures, then Start
-Anong klase?|Which kind?
+Anong klase?|What kind?
 Kusa araw-araw|Every day by itself
 I-save o burahin|Save or delete
 Wala ka pang na-save na ayos. Pindutin ang I-save o burahin sa ibaba.|You have not saved a layout yet. Press Save or delete below.
@@ -8571,4 +8571,25 @@ Idagdag sa impormasyon|Add to the information
 Paano mag-order|How to order
 Nakita|Found
 Inayos|Mended
-Bayad|Payment`);
+Bayad|Payment
+Paano ipapakita|How to show it
+Ideya at kuwento|Idea and story
+Ang pinagmulan ng video|Where the video comes from
+Pag-edit|Editing
+Itsura, galaw at tunog|Look, movement and sound
+Export, thumbnail, title|Export, thumbnail, title
+Check at pag-post|Check and posting
+Inaayos, tinitingnan at inilalabas|Mended, checked and published
+Wala pang video. Pumili ng video o litrato|No video yet. Choose a video or photo
+Wala pang video. Pumili ng video o litrato.|No video yet. Choose a video or photo.
+{0} node ang hindi nakakabit|{0} nodes are not connected
+{0} node ang hindi nakakabit.|{0} nodes are not connected.
+Sarado ngayon ang lalagyan ng site, kaya hindi ito makakapag-post. Gagawin pa rin ang video, at ikaw ang mag-a-upload|The storage of the site is closed now, so it cannot post. The video is still made, and you upload it
+Hindi pa nakakonekta ang {0}. Gagawin pa rin ang video|{0} is not connected yet. The video is still made
+Gumagawa: {0} ng {1}|Working: {0} of {1}
+{0} ang kulang bago magsimula|{0} missing before the start
+Handa nang simulan|Ready to start
+{0} hakbang. Pindutin ang Simulan, at kusa itong dadaan sa lahat.|{0} steps. Press Start, and it goes through all of them by itself.
+Ikonekta|Connect
+Magdagdag ng hakbang|Add a step
+Gamitin ang {0}|Use {0}`);

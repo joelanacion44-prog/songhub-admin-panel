@@ -7,6 +7,7 @@ import { nameOfStep, runFlow } from './flow-run.js';
 import { wireAll, wireIn } from './guide.js';
 import { putSounds } from './funny.js';
 import { createHud, voiceList } from './nodes-hud.js';
+import { createSteps, missingOf } from './node-steps.js';
 import './crew.js';
 import { icon } from './icons.js';
 import { sceneOf } from './node-scene.js';
@@ -113,12 +114,12 @@ const newId = () => { let i = 1; while (nodeOf(graph, `n${i}`)) i++; return `n${
 /* ---------- looking around ---------- */
 
 const eye = { x: 0, y: 0, scale: 1 };
-let hud = null;
+let hud = null; let steps = null;
 function look() {
   $('world').style.transform = `translate(${eye.x}px,${eye.y}px) scale(${eye.scale})`;
   $('space').style.backgroundPosition = `${eye.x}px ${eye.y}px`;
   $('space').style.backgroundSize = `${26 * eye.scale}px ${26 * eye.scale}px`;
-  hud?.looked();
+  const far = eye.scale < 0.52; if ($('world').classList.contains('far') !== far) $('world').classList.toggle('far', far); hud?.looked();
 }
 function zoom(factor, cx = $('space').clientWidth / 2, cy = $('space').clientHeight / 2) {
   const scale = Math.min(1.6, Math.max(0.25, eye.scale * factor));
@@ -577,7 +578,7 @@ function cardFor(node) {
   const title = make('div', '', 'title'); const name = Object.assign(make('button', type.name, 'open'), { type: 'button' }); name.setAttribute('aria-label', `Buksan ang ${type.name}`); name.setAttribute('aria-expanded', String(picked === node.id));
   name.addEventListener('click', (e) => { if (!e.detail) openNode(node.id, true); }); // by keyboard; a finger is followed below
   const h = make('h2'); h.append(name); const lack = !state && (lacks.get(node.id) || (node.type === 'files' && !files.get(node.id)?.length ? 'Wala pang video' : ''));
-  const brief = make('p', lack || summaryOf(node), lack ? 'brief lack' : 'brief'); title.append(h, make('small', stateName(node)), ...(brief.textContent ? [brief] : [])); header.append(face, title);
+  const brief = make('p', lack || summaryOf(node), lack ? 'brief lack' : 'brief'); title.append(h, make('small', stateName(node)), ...(brief.textContent ? [brief] : []), Object.assign(make('span', type.name, 'far-name'), { ariaHidden: 'true' })); header.append(face, title);
   const say = make('p', workOf(node), 'line state'); say.hidden = !say.textContent;
   const meter = make('div', '', 'meter'); meter.append(make('i')); card.append(header, meter, say, ...glimpse(node));
   if (node.type === 'files') card.append(...pickFiles(node, true));
@@ -792,7 +793,7 @@ function render() {
   $('auto').hidden = $('cloud').hidden = $('goOffice').hidden = Boolean(stop);
   $('mini').hidden = !stop;
   $('undo').disabled = Boolean(stop) || !past.length;
-  hud?.drawn();
+  hud?.drawn(); steps?.draw();
 }
 const wires = $('wires');
 function changed() { held = ''; $('hint').hidden = true; saveGraph(); render(); }
@@ -966,15 +967,18 @@ function openAdd(at = null, gap = null) { // gap: { from, to }, the place betwee
     b.addEventListener('click', () => { $('addDialog').close('added'); putPack(id, from); });
     $('kinds').firstElementChild.after(b);
   }
+  const names = [...$('kinds').querySelectorAll('h3')].map((h) => h.textContent); kindShown = ''; $('kindTabs').hidden = names.length < 3; $('kindTabs').replaceChildren(...['Lahat', ...names].map((name, i) => { const b = Object.assign(make('button', name), { type: 'button' }); b.dataset.kind = i ? name : ''; b.setAttribute('aria-pressed', String(!i)); b.addEventListener('click', () => { kindShown = b.dataset.kind; for (const x of $('kindTabs').children) x.setAttribute('aria-pressed', String(x === b)); sift(); }); return b; }));
   $('kindFind').value = '';
   $('addDialog').returnValue = '';
   $('addDialog').showModal();
 }
-$('kindFind').addEventListener('input', () => {
-  const want = $('kindFind').value.trim().toLowerCase();
-  for (const b of $('kinds').querySelectorAll('button')) b.hidden = !b.dataset.find.includes(want);
+let kindShown = '';
+function sift() {
+  const want = $('kindFind').value.trim().toLowerCase(); let under = ''; // a word is looked for in all kinds
+  for (const b of $('kinds').children) { if (b.tagName === 'H3') { under = b.dataset.name ||= b.textContent; continue; } b.hidden = !b.dataset.find.includes(want) || (!want && kindShown && under !== kindShown); }
   for (const h of $('kinds').querySelectorAll('h3')) { let next = h.nextElementSibling; let seen = false; while (next && next.tagName !== 'H3') { seen ||= !next.hidden; next = next.nextElementSibling; } h.hidden = !seen; }
-});
+}
+$('kindFind').addEventListener('input', sift);
 // Several nodes at once, tied to the finished video.
 function putPack(id, from) {
   const film = from || graph.nodes.find((n) => n.type === 'export' && isReady(graph, n));
@@ -1261,7 +1265,7 @@ function showWork(id, say, picture, part = 0) {
   const { type } = nodeOf(graph, id);
   if (type !== 'live') teller.work(type, say || line.textContent, part, picture);
   showTray(type, say || line.textContent, part);
-  if (say && line.textContent !== say) { line.hidden = false; line.textContent = say; } const twin = picked === id && $('inspector').querySelector('.state'); if (twin && say) { twin.hidden = false; twin.textContent = say; }
+  if (say && line.textContent !== say) { line.hidden = false; line.textContent = say; } const twin = picked === id && $('inspector').querySelector('.state'); if (twin && say) { twin.hidden = false; twin.textContent = say; } steps?.say(id, say);
   if (!picture?.width) return;
   let canvas = card.querySelector('canvas');
   const width = 444;
@@ -2907,7 +2911,13 @@ let tied = false; // boards from before the Live editor stood after the Export g
 if (!sessionStorage.getItem('editor-cloud') && !localStorage.getItem('nodes-tied-3')) { if (saved) past.push(JSON.stringify(graph)); tied = tieNodes() && Boolean(saved); const gate = toTie && graph.nodes.find((n) => n.type === 'schedule' && parentOf(graph, n.id)); if (gate) for (const id of toTie === 'all' ? ['facebook', 'tiktok'] : [toTie]) if (TYPES[id]?.posts && !appsOf(gate).some((n) => n.type === id)) { attachApp(gate, id); tied = true; } if (!tied) past = []; localStorage.setItem('nodes-tied-3', '1'); if (tied) saveGraph(); }
 else if (!saved) tieNodes();
 if (saved) for (const [id, list] of await store.read('nodeMedia').catch(() => null) || []) if (['idea', 'files', 'prompt'].includes(nodeOf(graph, id)?.type)) files.set(id, list);
-hud = createHud({
+// What the site can post to now: asked once, only when the board has an app and somebody is signed in.
+let site = null; let siteAsked = false;
+function askSite() { if (siteAsked || sessionStorage.getItem('editor-cloud') || !sessionStorage.getItem(PASSWORD) || !graph.nodes.some((n) => TYPES[n.type].posts)) return; siteAsked = true; askBox({ action: 'accounts' }).then((got) => { site = { on: Object.keys(got || {}).filter((k) => got[k]?.can?.includes?.('post') || (got[k] && !got[k].can)) }; }, (error) => { site = /lalagyan|storage/i.test(error.message) ? { shut: true, on: [] } : null; }).then(() => { steps?.draw(); hud?.drawn(); }); }
+const missing = () => missingOf(graph, { chosen: (id) => files.get(id)?.length || 0, site });
+steps = createSteps({ graph: () => graph, order: () => order, states, brief: summaryOf, work: workOf, glimpse, stateName, missing, open: (id) => openNode(id, true), add: () => { if (free()) openAdd(); }, rest: (node) => switchNode(node), tie: () => { if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; } changed(); tidy(); }, pick: (node) => pickFiles(node, true), running: () => Boolean(stop), picked: () => picked });
+askSite();
+hud = createHud({ missing,
   graph: () => graph, eye, cardOf, states, running: () => Boolean(stop), go: (id) => { goTo(id); openNode(id, true); }, free, repair: () => { // only what is there already
     if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; }
     states.clear(); held = ''; tidy(); status(`${wired} node ang ikinabit ko. Puwede itong i-undo.`);
