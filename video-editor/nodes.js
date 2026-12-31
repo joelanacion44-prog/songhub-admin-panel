@@ -63,6 +63,7 @@ import { phoneButton } from './phone.js';
 import * as store from './store.js';
 import { onBench, upload } from './studio.js';
 import { flopCard } from './flop-card.js';
+import { createTimes, inMinutes, uploadKit } from './node-finish.js';
 import { makeCover } from './coverart.js';
 import { aheadToon, drawToon, makeToon, planScene, readyScene, setClear, setEngine, setLens } from './toon.js';
 import { choiceOf, LIT, lookFor } from './style-engine.js';
@@ -1099,39 +1100,28 @@ function showOutcome() {
   const ready = graph.nodes.filter((n) => results[n.id]);
   const posts = ready.filter((n) => results[n.id].post);
   const cards = [];
-  for (const node of ready.filter((n) => results[n.id].video)) {
+  const films = ready.filter((n) => results[n.id].video);
+  for (const node of films) {
     const { video, name } = results[node.id];
     const path = pathOf(node);
-    const card = make('section');
     const title = path.filter((n) => ['shape', 'translate', 'short'].includes(n.type)).map((n) => (n.type === 'short' ? `Short ${n.values.rank}` : chosen(n))).join(', ');
-    const buttons = make('div', '', 'actions');
-    const file = new File([video], name, { type: video.type.split(';')[0] });
     // The words that belong to this video: those of the post node that shares most of its line.
-    const shared = (n) => pathOf(n).filter((a) => path.includes(a)).length;
-    const post = posts.length ? results[posts.reduce((a, b) => (shared(b) > shared(a) ? b : a)).id].post : '';
-    if (navigator.canShare?.({ files: [file] })) {
-      const share = Object.assign(make('button', 'I-share', 'primary'), { type: 'button' });
-      share.addEventListener('click', async () => {
-        // Most apps take only the file, so the words go along on the clipboard.
-        if (post) navigator.clipboard?.writeText(post).then(() => note('Nakopya ang title at hashtags. I-paste sa app.'), () => {});
-        try { await navigator.share({ files: [file] }); } catch (error) { if (error.name !== 'AbortError') note('Hindi na-share. Gamitin ang I-download.'); }
-      });
-      buttons.append(share);
-    }
-    const save = download(video, name, 'I-download', keptLink);
-    if (buttons.children.length) save.classList.remove('primary');
-    buttons.append(save, phoneButton(video, () => splitPost(post)), ...graph.nodes.filter((n) => TYPES[n.type].posts && filmNode(graph, n.id) === node).flatMap((n) => { const { url } = results[n.id] || {}; if (url) return [Object.assign(make('a', `Tingnan sa ${TYPES[n.type].name}`, 'button'), { href: url, target: '_blank', rel: 'noopener' })]; const go = postButton(n); go.classList.remove('primary'); return [go]; }));
-    card.append(make('h3', title || 'Video'), Object.assign(make('video'), { src: keptLink(video), controls: true, playsInline: true, preload: 'metadata' }), buttons);
-    cards.push(card);
+    const shared = (n) => pathOf(n).filter((a) => path.includes(a)).length; const near = (list) => (list.length ? list.reduce((a, b) => (shared(b) > shared(a) ? b : a)) : null);
+    const post = posts.length ? results[near(posts).id].post : ''; const has = (what) => { const n = near(ready.filter((x) => results[x.id][what])); return n ? results[n.id] : {}; };
+    const { title: name1, text } = splitPost(post); const apps = graph.nodes.filter((n) => TYPES[n.type].posts && filmNode(graph, n.id) === node); const { flop } = results[node.id];
+    const more = apps.flatMap((n) => { const { url } = results[n.id] || {}; if (url) return [Object.assign(make('a', `Tingnan sa ${TYPES[n.type].name}`, 'button'), { href: url, target: '_blank', rel: 'noopener' })]; if (site?.shut && n.type !== 'claude' && n.type !== 'share') return []; const go = postButton(n); go.classList.remove('primary'); return [go]; });
+    cards.push(uploadKit({ video, name, picture: has('picture').picture, srt: has('file').file, link: keptLink, note, first: apps.map((n) => n.type).find((t) => t !== 'claude') || '', score: flop?.to || 0, heading: films.length > 1 ? title || 'Video' : '',
+      kit: { title: name1, text, about: near(ready.filter((x) => x.type === 'describe' && results[x.id].words)) ? results[near(ready.filter((x) => x.type === 'describe' && results[x.id].words)).id].words.text : '', tags: has('tags').tags || '', comment: has('comment').comment || '' }, more: [phoneButton(video, () => splitPost(post)), ...more] }));
   }
-  for (const node of ready.filter((n) => results[n.id].picture)) {
+  const inKit = films.length === 1; const pictures = ready.filter((n) => results[n.id].picture); const others = [];
+  for (const node of inKit && pictures.length === 1 ? [] : pictures) {
     const card = make('section');
     const save = download(results[node.id].picture, 'thumbnail.jpg', 'I-download', keptLink);
     save.classList.remove('primary');
     card.append(make('h3', 'Thumbnail'), Object.assign(make('img'), { src: keptLink(results[node.id].picture), alt: 'Thumbnail' }), save);
     cards.push(card);
   }
-  for (const node of ready.filter((n) => WRITES.includes(n.type) && (results[n.id].parts || results[n.id].file))) {
+  for (const node of ready.filter((n) => WRITES.includes(n.type) && (results[n.id].parts || results[n.id].file) && !(inKit && ['describe', 'tags', 'firstcomment'].includes(n.type)))) {
     const { parts, file, fileName } = results[node.id];
     const card = make('section');
     card.append(make('h3', TYPES[node.type].name));
@@ -1142,15 +1132,17 @@ function showOutcome() {
       copy.addEventListener('click', () => navigator.clipboard.writeText(node.type === 'describe' ? results[node.id].words.text : results[node.id].tags || text).then(() => note('Nakopya na.'), () => note('Hindi makopya. Pindutin nang matagal ang text.')));
       card.append(make('pre', text), copy);
     }
-    cards.push(card);
+    others.push(card);
   }
-  for (const node of posts) {
+  for (const node of inKit ? [] : posts) {
     const card = make('section');
     const copy = Object.assign(make('button', 'Kopyahin'), { type: 'button' });
     copy.addEventListener('click', () => copyText(results[node.id].post));
     card.append(make('h3', 'Title at hashtags'), make('pre', results[node.id].post), copy);
     cards.push(card);
   }
+  if (others.length) { const box = make('details', '', 'up-others'); const list = make('div'); list.append(...others); box.append(make('summary', `Iba pang isinulat ng mga bot (${others.length})`), list); box.open = !films.length; cards.push(box); }
+  $('outcomeTitle').textContent = films.length ? 'Tapos na ang video' : 'Resulta';
   $('outcomeList').replaceChildren(...cards);
   note('');
   $('outcomeDialog').showModal();
@@ -1243,9 +1235,14 @@ async function patient(node, signal, work, wait = (ms) => new Promise((ok) => { 
 }
 
 const teller = createTeller();
+const times = createTimes(); // how long each kind of node took on this device
+function timeSay() {
+  const all = graph.nodes.filter((n) => isReady(graph, n) && !isOff(graph, n)); const whole = times.of(all.map((n) => n.type)); if (!whole) return ''; if (!stop) return `${inMinutes(whole)}, batay sa mga dating gawa mo`;
+  const left = all.filter((n) => !['done', 'skip', 'bad'].includes(states.get(n.id)?.kind)).reduce((sum, n) => sum + Math.max(0, times.of([n.type]) - times.spent(n.id)), 0); return left > 20 ? `${inMinutes(left)} pa` : 'Malapit na';
+}
 function mark(id, kind, say = '') {
   states.set(id, { kind, say });
-  const { type } = nodeOf(graph, id);
+  const { type } = nodeOf(graph, id); times.mark(id, type, kind);
   // The live editor tells the office about its nine bots by itself.
   if (kind === 'now') { if (type !== 'live') teller.work(type, say); showTray(type, say); }
   if (kind === 'done' && type !== 'live') { tellDesk(BOT_OF[type], id, say); teller.done(type, say); }
@@ -2800,7 +2797,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
     }
   }
   const control = new AbortController();
-  stop = () => control.abort();
+  stop = () => control.abort(); times.clear();
   status('');
   held = '';
   $('hint').hidden = true;
@@ -2915,9 +2912,9 @@ if (saved) for (const [id, list] of await store.read('nodeMedia').catch(() => nu
 let site = null; let siteAsked = false;
 function askSite() { if (siteAsked || sessionStorage.getItem('editor-cloud') || !sessionStorage.getItem(PASSWORD) || !graph.nodes.some((n) => TYPES[n.type].posts)) return; siteAsked = true; askBox({ action: 'accounts' }).then((got) => { site = { on: Object.keys(got || {}).filter((k) => got[k]?.can?.includes?.('post') || (got[k] && !got[k].can)) }; }, (error) => { site = /lalagyan|storage/i.test(error.message) ? { shut: true, on: [] } : null; }).then(() => { steps?.draw(); hud?.drawn(); }); }
 const missing = () => missingOf(graph, { chosen: (id) => files.get(id)?.length || 0, site });
-steps = createSteps({ graph: () => graph, order: () => order, states, brief: summaryOf, work: workOf, glimpse, stateName, missing, open: (id) => openNode(id, true), add: () => { if (free()) openAdd(); }, rest: (node) => switchNode(node), tie: () => { if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; } changed(); tidy(); }, pick: (node) => pickFiles(node, true), running: () => Boolean(stop), picked: () => picked });
+steps = createSteps({ graph: () => graph, order: () => order, states, brief: summaryOf, work: workOf, glimpse, stateName, missing, time: timeSay, finished: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null), open: (id) => openNode(id, true), add: () => { if (free()) openAdd(); }, rest: (node) => switchNode(node), tie: () => { if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; } changed(); tidy(); }, pick: (node) => pickFiles(node, true), running: () => Boolean(stop), picked: () => picked });
 askSite();
-hud = createHud({ missing,
+hud = createHud({ missing, time: timeSay,
   graph: () => graph, eye, cardOf, states, running: () => Boolean(stop), go: (id) => { goTo(id); openNode(id, true); }, free, repair: () => { // only what is there already
     if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; }
     states.clear(); held = ''; tidy(); status(`${wired} node ang ikinabit ko. Puwede itong i-undo.`);

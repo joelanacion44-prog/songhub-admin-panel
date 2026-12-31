@@ -23,7 +23,7 @@ export function missingOf(graph, { chosen = () => 0, site = null } = {}) {
 }
 
 // graph(), order(), states, brief(node), work(node), look(node): { name, picture }, missing(), open(id), add(), rest(node), tie(), pick(node): elements, running().
-export function createSteps({ graph, order, states, brief, work, glimpse, stateName, missing, open, add, rest, tie, pick, running, picked }) {
+export function createSteps({ graph, order, states, brief, work, glimpse, stateName, missing, time = () => '', finished = () => null, open, add, rest, tie, pick, running, picked }) {
   const list = make('section', ''); list.id = 'stepList'; list.setAttribute('aria-label', 'Mga hakbang'); list.hidden = true; $('space').append(list);
   for (const name of ['pointerdown', 'wheel', 'touchstart', 'dblclick']) list.addEventListener(name, (e) => e.stopPropagation(), { passive: true }); // the board under it does not move
   const views = make('div', ''); views.id = 'viewAs'; views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'Paano ipapakita'); const [asList, asMap] = [['list', 'Listahan'], ['map', 'Mapa']].map(([id, name]) => key(name, () => { localStorage.setItem('nodes-view', id); show(id === 'list'); })); views.append(asList, asMap); $('space').append(views); views.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -38,9 +38,9 @@ export function createSteps({ graph, order, states, brief, work, glimpse, stateN
   function top(nodes) {
     const box = make('div', 'step-top'); const lacks = missing(); const stops = lacks.filter((m) => m.stops); const done = nodes.filter((n) => ['done', 'skip'].includes(states.get(n.id)?.kind)).length; const busy = running(); const all = done && done === nodes.filter((n) => isReady(graph(), n)).length;
     box.classList.toggle('lacking', !busy && stops.length > 0); box.append(make('h2', '', busy ? `Gumagawa: ${done} ng ${nodes.length}` : all ? 'Tapos na' : stops.length ? `${stops.length} ang kulang bago magsimula` : 'Handa nang simulan'));
-    const bar = make('span', 'step-bar'); const i = make('i'); i.style.setProperty('--part', nodes.length ? done / nodes.length : 0); bar.append(i); if (busy || done) box.append(bar);
+    const bar = make('span', 'step-bar'); const i = make('i'); i.style.setProperty('--part', nodes.length ? done / nodes.length : 0); bar.append(i); if (busy || done) box.append(bar); const say = busy || !all ? time() : ''; const show = !busy && finished(); if (busy && say) box.append(make('p', 'step-time', say)); if (show) box.append(key('Buksan ang tapos na video', show, 'step-result'));
     if (!busy && lacks.length) { const ul = make('ul', 'step-lacks'); ul.append(...lacks.slice(0, 5).map((m) => { const li = make('li', m.stops ? 'stops' : ''); li.append(make('span', '', m.text)); if (m.link) li.append(Object.assign(make('a', 'button', 'Ikonekta'), { href: m.link })); else if (m.tie) li.append(key('Ikabit', tie)); else if (m.id) li.append(key('Ayusin', () => open(m.id))); return li; })); box.append(ul); }
-    else if (!busy && !all) box.append(make('p', '', `${nodes.length} hakbang. Pindutin ang Simulan, at kusa itong dadaan sa lahat.`)); return box;
+    else if (!busy && !all) box.append(make('p', '', `${nodes.length} hakbang. Pindutin ang Simulan, at kusa itong dadaan sa lahat.`)); if (!busy && say) box.append(make('p', 'step-time', `Tatagal nang ${say}`)); return box;
   }
   function draw() {
     if (!on) return; if (running() && Date.now() - drawnAt < 400) { waits ||= setTimeout(() => { waits = 0; draw(); }, 420); return; } drawnAt = Date.now(); // while it works the states change many times a second

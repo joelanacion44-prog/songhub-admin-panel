@@ -34,7 +34,7 @@ export function voiceList(scenes) {
 }
 
 // graph(), eye: { x, y, scale }, cardOf(id), states, running(), go(id), repair(), start(graph, words), free(), moveTo(x, y): the middle of the board.
-export function createHud({ missing, graph, eye, cardOf, states, running, go, repair, start, free, moveTo }) {
+export function createHud({ missing, time = () => '', graph, eye, cardOf, states, running, go, repair, start, free, moveTo }) {
   const space = $('space');
   const strip = make('div', ''); strip.id = 'hudLine'; const words = make('p'); words.setAttribute('role', 'status'); const act = Object.assign(make('button'), { type: 'button' }); const bar = make('span', 'hud-steps'); bar.setAttribute('aria-hidden', 'true'); strip.append(words, act, bar);
   const chart = Object.assign(make('canvas'), { id: 'nodeMap', width: 360, height: 216 }); chart.setAttribute('aria-hidden', 'true');
@@ -46,7 +46,7 @@ export function createHud({ missing, graph, eye, cardOf, states, running, go, re
     const g = graph(); if (!g) return; const on = running(); const all = g.nodes.filter((n) => isReady(g, n)); const kinds = [...states.values()].map((s) => s.kind);
     const done = all.filter((n) => ['done', 'skip', 'bad'].includes(states.get(n.id)?.kind)).length; next = null; act.hidden = true; strip.dataset.kind = 'ok';
     const steps = [...g.nodes].sort((a, b) => (g.wide ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x)); while (bar.children.length > steps.length) bar.lastChild.remove(); while (bar.children.length < steps.length) bar.append(make('i')); steps.forEach((n, i) => { bar.children[i].className = states.get(n.id)?.kind || ''; bar.children[i].style.setProperty('--tone', KIND[TYPES[n.type].out || 'end']); });
-    if (on) { began ||= Date.now(); const s = Math.round((Date.now() - began) / 1000); words.textContent = `Gumagawa: ${done} ng ${all.length} node, ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; return; }
+    if (on) { began ||= Date.now(); const s = Math.round((Date.now() - began) / 1000); words.textContent = `Gumagawa: ${done} ng ${all.length} node, ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}${time() ? `. ${time()}` : ''}`; return; }
     began = 0; const ai = all.filter((n) => ASKS_AI.has(n.type)).length; const loose = looseOf(g).length; const wrong = problems(g);
     const base = `${g.nodes.length} node, ${ai ? `${ai} ang gagamit ng AI` : 'walang gagamit ng AI'}`;
     if (loose) { strip.dataset.kind = 'bad'; words.textContent = `${base}. ${loose} ang hindi nakakabit.`; act.textContent = 'Ikabit'; act.hidden = false; next = repair; } else if (wrong.length) { strip.dataset.kind = 'bad'; words.textContent = `${base}. ${wrong[0].text}`; if (wrong[0].id) { act.textContent = 'Puntahan'; act.hidden = false; next = () => go(wrong[0].id); } } else { const lack = !kinds.includes('done') && missing()[0]; if (lack) { strip.dataset.kind = 'lack'; words.textContent = `${lack.text}.`; act.textContent = 'Puntahan'; act.hidden = false; next = () => go(lack.id); } else words.textContent = kinds.includes('done') ? `${base}. Tapos na.` : `${base}. Handa na.`; }

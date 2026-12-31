@@ -8695,4 +8695,26 @@ Naubos ang libreng limit ng Vercel, kung saan nakatago ang mga account. Hindi ma
 Hindi muna gumagana ang pag-sign in, Inbox, 24/7 at auto-post.|Signing in, the Inbox, 24/7 and auto-post do not work for now.
 Gumagana pa rin ang AI chat, Editor, Live editor at Nodes. Ilagay lang ang password ng editor.|The AI chat, Editor, Live editor and Nodes still work. Just enter the password of the editor.
 Pasok ka na. Hanggang isara mo ang tab na ito.|You are in, until you close this tab.
-Hindi makapasok ngayon. Subukan ulit mamaya.|Cannot get in now. Try again later.`);
+Hindi makapasok ngayon. Subukan ulit mamaya.|Cannot get in now. Try again later.
+Handa nang i-upload|Ready to upload
+I-save ang video|Save the video
+Kopyahin ang mga salita|Copy the words
+I-upload sa app|Upload in the app
+Saang app|Which app
+Buksan ang YouTube Studio|Open YouTube Studio
+Buksan ang Facebook|Open Facebook
+Buksan ang TikTok|Open TikTok
+Buksan ang Instagram|Open Instagram
+I-save lahat sa isang ZIP|Save everything in one ZIP
+Inihahanda ang ZIP…|Preparing the ZIP…
+Na-save na. Buksan ang ZIP sa Files o Downloads.|Saved. Open the ZIP in Files or Downloads.
+Kulang ang memory para sa ZIP. Gamitin ang I-download.|Not enough memory for the ZIP. Use Download.
+Nakopya ang mga salita. I-paste sa app.|The words are copied. Paste them in the app.
+Walang isinulat na title o caption. Ikabit ang node na Title at hashtags.|No title or caption was written. Connect the node Title and hashtags.
+Iba pang isinulat ng mga bot ({0})|More written by the bots ({0})
+Buksan ang tapos na video|Open the finished video
+Tatagal nang mga {0} minuto, batay sa mga dating gawa mo|Takes about {0} minutes, from your runs before
+Tatagal nang wala pang 1 minuto, batay sa mga dating gawa mo|Takes less than a minute, from your runs before
+mga {0} minuto pa|about {0} minutes left
+wala pang 1 minuto pa|less than a minute left
+Malapit na|Almost there`);
