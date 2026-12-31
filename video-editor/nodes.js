@@ -627,7 +627,8 @@ function panelFor(node) {
   if (['idea', 'prompt'].includes(node.type)) late.push(ideaFiles(node));
   if (node.type === 'prompt') late.unshift(...promptPart(node));
   if (node.type === 'script' && isLong(node)) late.push(make('p', longWords(node), 'long-note'));
-  if (node.type === 'toon' && node.values.show === 'tao') late.push(...peoplePart(node));
+  if (node.type === 'toon' && node.values.show === 'flow') late.push(make('p', 'Pindutin ang Simulan. Pagkatapos ng script at boses, lalabas ang utos ng bawat clip para i-paste sa Google Flow. Ilagay dito ang mga clip, at itutuloy ng mga node ang edit. Kailangan ang sarili mong Google account at nakabukas ang page.'));
+  else if (node.type === 'toon' && node.values.show === 'tao') late.push(...peoplePart(node));
   else if (node.type === 'toon' && (node.values.show || Object.hasOwn(DRAMAS, node.values.style))) late.push(...photoPart(node));
   if (node.type === 'myvoice') inside.append(voicePart({ how: node.values.how, tagalog: isTagalog(node), busy: Boolean(stop), ready: passwordReady, again: () => { if (stop) return; if (loadVoice() && states.get(node.id)?.kind === 'bad') states.delete(node.id); render(); } }));
   if (node.type === 'export' && !graph.nodes.some((n) => n.type === 'finish' && ancestors(graph, n.id).includes(node)) && isReady(graph, node)) {
@@ -1267,7 +1268,7 @@ const old = (node, part) => (results[node.id]?.[part] && results[node.id].sign =
 const topicOf = (node) => (['trend', 'calendar', 'research', 'prompt'].includes(node.type) ? results[node.id]?.topic || '' : node.values.topic.trim());
 const dramaOf = (node) => { const style = graph.nodes.find((n) => n.type === 'toon' && Object.hasOwn(DRAMAS, n.values.style) && ancestors(graph, n.id).includes(node))?.values.style; return style || ''; };
 const scriptSign = (node) => signOf(graph, node) + dramaOf(node) + (mediaOf(node).list.length ? `media ${keyOf(mediaOf(node).list)}` : '') + ancestors(graph, node.id).filter((n) => ['trend', 'calendar', 'research', 'prompt'].includes(n.type)).map(topicOf).join('|') + (talks(node) ? 'talk' : '') + (wantsPeople(node) ? 'tao' : '') + (wantsFaces(node) ? 'mukha' : '');
-const wantsFaces = (node) => graph.nodes.some((n) => n.type === 'toon' && ancestors(graph, n.id).includes(node) && (['ai', 'aivideo'].includes(n.values.show) || (!n.values.show && Object.hasOwn(DRAMAS, n.values.style)))); // then the writer describes everybody
+const wantsFaces = (node) => graph.nodes.some((n) => n.type === 'toon' && ancestors(graph, n.id).includes(node) && (['ai', 'aivideo', 'flow'].includes(n.values.show) || (!n.values.show && Object.hasOwn(DRAMAS, n.values.style)))); // then the writer describes everybody
 const wantsPeople = (node) => graph.nodes.some((n) => n.type === 'toon' && n.values.show === 'tao' && ancestors(graph, n.id).includes(node)); // then the writer says what to look for
 // Words for each second at the speed of the narrator; without a voice it is read by the eye.
 const rateOf = (node) => { const speech = graph.nodes.find((n) => n.type === 'speech' && ancestors(graph, n.id).includes(node)); return 2.55 * (speech ? Number(speech.values.speed) / 100 : 1); };
@@ -1721,6 +1722,23 @@ async function makeScenes(node, signal) {
     if (!mine.some(Boolean)) throw new Error(gone || 'Walang nahanap na video ng tunay na tao. Baguhin ang script o ang paksa.');
     return keep(node.id, { sign, clips: scenes.map((s, i) => ({ ...s, video: mine[i] })), by, used: [...used], note: `${scenes.length} clip, ${by.length} video ng tunay na tao${gone ? `. Inulit ang ilan: ${gone}` : ''}${short}` });
   }
+  if (show === 'flow') { // clips that the owner makes in Google Flow
+    if (sessionStorage.getItem('editor-cloud')) throw new Error('Ikaw ang gumagawa ng clip sa Google Flow, kaya hindi ito kaya sa 24/7. Pindutin ang Simulan sa device mo.');
+    const lack = scenes.map((_, i) => i).filter((i) => !mine[i]);
+    if (lack.length) {
+      mark(node.id, 'now', 'Hinihintay ang mga clip mula sa Google Flow…');
+      const people = (script && (results[script.id]?.whole || results[script.id])?.people) || []; const { askClips } = await import('./gflow.js'); const { openFilm } = await import('./idea-media.js');
+      const got = await askClips({ scenes: lack.map((i) => scenes[i]), needs: lack.map((i) => secondsOf(scenes[i])), people, shape: node.values.shape, signal, check: openFilm });
+      signal.throwIfAborted(); if (!got) { stop(); throw new Error('Itinigil.'); }
+      for (const [k, i] of lack.entries()) {
+        lens(i);
+        mine[i] = await filmFrom([got.list[k]], { shape: node.values.shape, seconds: Math.min(secondsFor(scenes[i], 26), secondsOf(scenes[i]) + 0.1), numbers: [i], again: [got.again[k]] }, (picture, part) => showWork(node.id, `Google Flow, eksena ${i + 1} ng ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
+        if (!mine[i]) throw new Error('Itinigil.');
+      }
+      by.push(got.many);
+    }
+    return keep(node.id, { sign, clips: scenes.map((s, i) => ({ ...s, video: mine[i] })), note: `${scenes.length} eksena mula sa ${by[0] || 0} clip ng Google Flow${short}` });
+  }
   if (!show && node.values.style === 'larawan' && !sessionStorage.getItem('editor-cloud') && shares.some((s) => !s.length)) return moveScenes(node, scenes, sign, signal, mine, lens); // the key is on this device only
   if (shares.some((s) => !s.length)) mark(node.id, 'now', 'Iginuguhit…');
   const look = Object.hasOwn(DRAMAS, node.values.style) ? node.values.style : show ? 'pinoy' : ''; const drama = DRAMAS[look]; const made = drama && shares.some((s) => !s.length) ? await dramaScenes(node, scenes, mine, signal, look, lens) : null;
@@ -2047,7 +2065,7 @@ async function styleWork(node, bench, signal) {
     if (node.type === 'loop') { const { loopEnd } = await import('./jolt.js'); if (!loopEnd(ed, totalOf(ed.clips))) return mark(node.id, 'skip', 'Nilaktawan: masyadong maikli ang video'); did.push('ang dulo ay bumabalik sa simula'); }
     if (node.type === 'series') { const { putSeries } = await import('./jolt.js'); const label = putSeries(ed, values, totalOf(ed.clips)); did.push([label, values.next.trim() && `sa dulo: ${values.next.trim()}`].filter(Boolean).join(', ') || 'walang inilagay'); }
     if (node.type === 'camera') {
-      const { deepens, movesFor, MOVES } = await import('./camera.js'); const f = Number(values.strength) / 100; let n = 0; let deep = 0; const drawn = ancestors(graph, node.id).some((x) => x.type === 'toon' && !['tao', 'aivideo'].includes(x.values.show));
+      const { deepens, movesFor, MOVES } = await import('./camera.js'); const f = Number(values.strength) / 100; let n = 0; let deep = 0; const drawn = ancestors(graph, node.id).some((x) => x.type === 'toon' && !['tao', 'aivideo', 'flow'].includes(x.values.show));
       ed.setClips(ed.clips.map((c, i) => { const long = clipLength(c); if (long < 0.5) return c; const keys = movesFor(values.move, c, long, f, i, Number(values.every)); if (!keys.length) return c; n += Math.max(1, Math.round(long / Number(values.every))); const fx = deepens(values.depth, c, drawn); if (fx) deep++; return { ...c, keys, ...(fx && { fx: 'parallax' }) }; }), 0); did.push(`${MOVES[values.move]}, ${n} kuha${deep ? `, parallax sa ${deep} clip` : ''}`);
     }
     if (node.type === 'calm') {
@@ -2472,7 +2490,7 @@ function openCloud() {
   if (!free()) return;
   const ready = graph.nodes.filter((n) => isReady(graph, n));
   const exports = ready.filter((n) => n.type === 'export').length;
-  const why = whyNot(ready) || (!exports ? 'Maglagay ng Export para may video na babalik mula sa 24/7.' : exports > 3 ? 'Hanggang 3 Export lang ang kaya ng 24/7 sa isang padala.' : ready.some((n) => n.type === 'script' && Number(n.values.seconds) > 180) ? 'Hanggang 3 minuto lang ang kaya ng 24/7. Para sa mas mahaba, pindutin ang Simulan dito.' : ready.some((n) => n.type === 'toon' && n.values.show) ? 'Nasa device mo lang ang mga key ng tunay na tao at AI larawan, kaya sa Simulan ginagawa ang video na ito, hindi sa 24/7.' : '');
+  const why = whyNot(ready) || (!exports ? 'Maglagay ng Export para may video na babalik mula sa 24/7.' : exports > 3 ? 'Hanggang 3 Export lang ang kaya ng 24/7 sa isang padala.' : ready.some((n) => n.type === 'script' && Number(n.values.seconds) > 180) ? 'Hanggang 3 minuto lang ang kaya ng 24/7. Para sa mas mahaba, pindutin ang Simulan dito.' : ready.some((n) => n.type === 'toon' && n.values.show === 'flow') ? 'Ikaw ang gumagawa ng clip sa Google Flow, kaya sa Simulan ginagawa ang video na ito, hindi sa 24/7.' : ready.some((n) => n.type === 'toon' && n.values.show) ? 'Nasa device mo lang ang mga key ng tunay na tao at AI larawan, kaya sa Simulan ginagawa ang video na ito, hindi sa 24/7.' : '');
   if (why) { status(why, true); return; }
   render();
   const list = cloudFiles();
@@ -2641,6 +2659,7 @@ $('autoForm').addEventListener('submit', (e) => {
   e.preventDefault();
   autoWork($('autoSave'), async () => {
     if (graph.nodes.some((n) => n.type === 'script' && isReady(graph, n) && Number(n.values.seconds) > 180)) throw new Error('Hanggang 3 minuto lang ang video sa automation. Paikliin ang Haba sa Script.');
+    if (graph.nodes.some((n) => n.type === 'toon' && isReady(graph, n) && n.values.show === 'flow')) throw new Error('Ikaw ang gumagawa ng clip sa Google Flow, kaya hindi ito puwede sa automation na may oras. Pindutin ang Simulan, o piliin ang Iginuhit sa Animation.');
     if (graph.nodes.some((n) => n.type === 'toon' && isReady(graph, n) && n.values.show)) throw new Error('Nasa device mo lang ang mga key ng tunay na tao at AI larawan, kaya hindi pa ito puwede sa automation na may oras. Pindutin ang Simulan, o piliin ang Iginuhit sa Animation.');
     const first = Number($('autoHour').value);
     const hours = Array.from({ length: Number($('autoTimes').value) }, (_, i) => (first + i * 4) % 24); // four hours apart
@@ -2730,6 +2749,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   if (await store.read('project').then((p) => p?.clips?.length, () => 0) && !await makeRoom()) return undefined;
   if (!await passwordReady() || !await voicesReady(ready)) return undefined;
   if (ready.some((n) => n.type === 'toon' && n.values.show === 'tao') && !await pexelsReady()) return status('Ilagay ang libreng Pexels key para sa tunay na tao, o piliin ang Iginuhit sa Animation.', true);
+  if (ready.some((n) => n.type === 'toon' && n.values.show === 'flow' && ancestors(graph, n.id).some((x) => x.type === 'script' && isLong(x)))) return status('Hanggang 3 minuto lang ang Google Flow sa isang video, dahil ikaw ang gagawa ng bawat clip. Paikliin ang Haba sa Script.', true);
   const photo = ready.filter((n) => n.type === 'toon' && (['ai', 'aivideo'].includes(n.values.show) || (!n.values.show && Object.hasOwn(DRAMAS, n.values.style)))); const paid = photo.filter((n) => n.values.show === 'aivideo');
   if (!sessionStorage.getItem('editor-cloud')) {
     if (paid.length && !falKey()) return status('Kailangan ng fal.ai key ang AI video. Ilagay ito sa Settings, AI key at gastos, o piliin ang libreng AI larawan sa Animation.', true);

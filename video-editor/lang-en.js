@@ -2292,7 +2292,7 @@ Ginagawa ang AI video|Making the AI video
 Handa na ang AI video|The AI video is ready
 Ayusin ang eksena|Edit the scene
 Kopyahin at buksan ang {0}|Copy and open {0}
-Kopyahin ang utos|Copy the order
+Kopyahin ang utos|Copy the prompt
 Nakopya ang utos ng eksena {0}. I-paste sa {1}.|The order of scene {0} was copied. Paste it in {1}.
 Hindi makopya ang utos.|The order cannot be copied.
 Itigil ang record|Stop recording
@@ -2716,7 +2716,7 @@ tatlong galaw sa unang 5 segundo|three movements in the first 5 seconds
 Hanggang {0} picture at {1} video lang. {2} ang hindi naisama.|Up to {0} pictures and {1} videos only. {2} were left out.
 {0} file ang hindi picture o video.|{0} files are not pictures or videos.
 Hindi mabuksan ang picture na {0}. Gawing JPG o PNG.|The picture {0} cannot be opened. Turn it into JPG or PNG.
-Hindi mabuksan ang video na {0}. Subukan ang MP4.|The video {0} cannot be opened. Try MP4.
+Hindi mabuksan ang video na {0}. Subukan ang MP4.|The video {0} cannot be opened. Try an MP4.
 Walang naghihintay na sagot.|No answers are waiting.
 Wala pang nasagot.|Nothing answered yet.
 Walang spam o nilaktawan.|No spam or skipped messages.
@@ -8433,4 +8433,38 @@ Huling gising: {0}. Dapat ay bawat oras. Tingnan kung naka-on pa ang “24/7 Aut
 Magpadala|Send
 1 araw ang nakalipas|1 day ago
 1 oras ang nakalipas|1 hour ago
-1 minuto ang nakalipas|1 minute ago`);
+1 minuto ang nakalipas|1 minute ago
+Google Flow: AI video, ikaw ang gagawa sa Google account mo|Google Flow: AI video, you make it with your Google account
+Google Flow: AI video sa bawat eksena, may narrator at captions|Google Flow: AI video for every scene, with a narrator and captions
+Sa Google Flow|With Google Flow
+Pindutin ang Simulan. Pagkatapos ng script at boses, lalabas ang utos ng bawat clip para i-paste sa Google Flow. Ilagay dito ang mga clip, at itutuloy ng mga node ang edit. Kailangan ang sarili mong Google account at nakabukas ang page.|Press Start. After the script and the voice, the prompt of every clip appears, to paste into Google Flow. Put the clips here and the nodes go on with the edit. You need your own Google account, and the page has to stay open.
+Hinihintay ang mga clip mula sa Google Flow…|Waiting for the clips from Google Flow…
+Google Flow, eksena {0} ng {1}, {2}%|Google Flow, scene {0} of {1}, {2}%
+{0} eksena mula sa {1} clip ng Google Flow{2}|{0} scenes from {1} clips of Google Flow{2}
+Ikaw ang gumagawa ng clip sa Google Flow, kaya sa Simulan ginagawa ang video na ito, hindi sa 24/7.|You make the clips in Google Flow, so this video is made with Start, not in 24/7.
+Ikaw ang gumagawa ng clip sa Google Flow, kaya hindi ito puwede sa automation na may oras. Pindutin ang Simulan, o piliin ang Iginuhit sa Animation.|You make the clips in Google Flow, so this cannot run on a schedule. Press Start, or choose Drawn in Animation.
+Hanggang 3 minuto lang ang Google Flow sa isang video, dahil ikaw ang gagawa ng bawat clip. Paikliin ang Haba sa Script.|Google Flow works for videos shorter than 3 minutes, because you make every clip yourself. Shorten the Length in Script.
+Parang pelikula|Like a film
+Totoong kuha ng cellphone|Real phone footage
+{0} clip|{0} clips
+Isang clip bawat eksena|One clip for each scene
+Ilang clip|How many clips
+Kopyahin ang utos at i-paste sa Google Flow, gamit ang Google account mo.|Copy the prompt and paste it into Google Flow, with your Google account.
+I-download ang clip na nagustuhan mo.|Download the clip you like.
+Ilagay dito ang clip. Kami na sa boses, captions, musika at export.|Put the clip here. We do the voice, captions, music and export.
+Google ang nagbibilang ng credits mo sa Flow. Kapag naubos, ituloy bukas: naka-save dito ang mga clip na nailagay mo. Hindi ginagamit ang tunog ng clip.|Google counts your Flow credits. When they run out, go on tomorrow: the clips you put here are saved. The sound of a clip is not used.
+Buksan ang Google Flow|Open Google Flow
+Kopyahin lahat ng utos|Copy all prompts
+Ilagay ang lahat ng clip|Add all clips
+Ilagay ang clip|Add the clip
+Palitan ang clip|Change the clip
+Utos sa Flow|Prompt for Flow
+Eksena {0} hanggang {1}|Scenes {0} to {1}
+{0} sa {1} clip|{0} of {1} clips
+Ituloy sa {0} clip|Go on with {0} clips
+Nakuha na ang clip.|The clip is in.
+{0} clip ang nailagay, ayon sa pagkakasunod ng paggawa. I-check kung tama ang eksena.|{0} clips were added, in the order in which they were made. Check that each is at the right scene.
+Kumpleto na ang mga clip. Pindutin ang Palitan sa eksenang gusto mong baguhin.|All clips are there. Press Change at the scene you want to replace.
+Nakopya ang utos ng clip {0}. I-paste sa Google Flow, piliin ang {1} at {2} segundo.|The prompt of clip {0} is copied. Paste it into Google Flow and choose {1} and {2} seconds.
+Nakopya ang lahat ng utos. Isa-isa itong ilagay sa Flow.|All prompts are copied. Put them into Flow one by one.
+Hindi makopya. Pindutin nang matagal ang utos para kopyahin.|It cannot be copied. Press and hold the prompt to copy it.`);

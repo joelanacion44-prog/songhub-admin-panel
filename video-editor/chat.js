@@ -94,6 +94,7 @@ function cardOf(card, last) {
   if (card.kind === 'script') {
     row.append(
       key('Gawing video', 'primary to-video', (b) => toVideo(card, b, say)),
+      key('Sa Google Flow', '', (b) => toVideo(card, b, say, true)),
       key('Basahin sa camera', 'to-camera', () => { sessionStorage.setItem('script-to-read', card.text); location.href = 'record.html'; }),
     );
   }
@@ -125,14 +126,14 @@ function cardOf(card, last) {
   return box;
 }
 // The AI only adds the pictures; the words are the ones on the card. The node page makes the video of it.
-async function toVideo(card, button, say) {
+async function toVideo(card, button, say, flow = false) { // flow: the owner makes the clips in Google Flow
   if (button.disabled || !await passwordReady()) return;
   button.disabled = true;
   say.classList.remove('bad');
   say.textContent = 'Hinahati ang script sa mga eksena…';
   try {
     const { scenes } = await ask('/api/script', { scenes: card.text });
-    const graph = EXAMPLES.ideya[1]();
+    const graph = EXAMPLES[flow ? 'gflow' : 'ideya'][1]();
     graph.nodes.find((n) => n.type === 'idea').values.topic = (card.title || card.text).slice(0, 500);
     await store.write('chatPlan', { ...graph, scenes });
     location.href = 'nodes.html#chat';

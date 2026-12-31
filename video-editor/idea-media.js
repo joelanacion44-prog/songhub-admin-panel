@@ -31,7 +31,7 @@ const cover = (ctx, w, h, picture) => { const k = Math.max(w / picture.width, h 
 async function openPicture(file) {
   try { return await createImageBitmap(file); } catch { throw new Error(`Hindi mabuksan ang picture na ${file.name}. Gawing JPG o PNG.`); }
 }
-async function openFilm(file) {
+export async function openFilm(file) {
   const mb = await import('./vendor/mediabunny.js');
   const bad = new Error(`Hindi mabuksan ang video na ${file.name}. Subukan ang MP4.`);
   try {

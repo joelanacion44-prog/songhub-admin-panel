@@ -13,7 +13,7 @@ const TUNES = [[/masaya(?:ng)? (?:na )?(?:musika|tugtog)|happy/, 'masaya'], [/su
 const JOKES = [[/meme/, 'meme'], [/nakakatawa|funny|katatawanan|comedy|patawa/, 'nakakatawa'], [/suspense|nakakatakot|horror/, 'suspense'], [/pang-?laro|gaming/, 'laro']];
 const APPS = [[/facebook|\bfb\b/, 'facebook'], [/youtube|\byt\b/, 'youtube'], [/tik ?tok/, 'tiktok'], [/instagram|\big\b|reels?\b/, 'instagram']];
 const ASKS = [[/subscribe/, 'subscribe'], [/\bfollow/, 'follow'], [/\blike\b/, 'like'], [/mag-?comment|\bcta comment/, 'comment'], [/\bshare\b/, 'share']];
-const END = '(?=$|[,.;\\n]| (?:na (?:may|naka|in|3d|\\d)|may |tapos|\\d+ ?(?:segundo|sec|s\\b|minuto|min)|gamit|sa (?:tagalog|english|ingles)|i-?post|lagyan|with|boses|na boses|estilo|style|(?:at|saka) (?:may|lagyan|i-?post|3d)|3d|piksel|bloke|roblox|komiks))';
+const END = '(?=$|[,.;\\n]| (?:gamit ang|sa google|na (?:may|naka|in|3d|\\d)|may |tapos|\\d+ ?(?:segundo|sec|s\\b|minuto|min)|gamit|sa (?:tagalog|english|ingles)|i-?post|lagyan|with|boses|na boses|estilo|style|(?:at|saka) (?:may|lagyan|i-?post|3d)|3d|piksel|bloke|roblox|komiks))';
 
 // Returns { graph, parts: names in order, topic } or { why }.
 export function graphFrom(wish) {
@@ -53,7 +53,7 @@ export function graphFrom(wish) {
         if (!asks(/malumanay|mahinahon|kalmado|mabagal/)) add('speech');
       }
     }
-    const real = asks(/tunay na tao|totoong tao|real people|real person|totoong video|stock/); const style = first(text, SCENES); add('toon', { ...(real ? { show: 'tao' } : style === 'pinoy' && { show: 'ai' }), style, shape: asks(/16:9|pahalang|pahaba/) ? '16:9' : asks(/1:1|parisukat/) ? '1:1' : '9:16' });
+    const flow = asks(/google flow|\bveo\b|\bgflow\b/); const real = asks(/tunay na tao|totoong tao|real people|real person|totoong video|stock/); const style = first(text, SCENES); add('toon', { ...(flow ? { show: 'flow' } : real ? { show: 'tao' } : style === 'pinoy' && { show: 'ai' }), style, shape: asks(/16:9|pahalang|pahaba/) ? '16:9' : asks(/1:1|parisukat/) ? '1:1' : '9:16' });
     if (['piksel', 'bloke', 'roblox', 'komiks', 'pinoy', 'kdrama', 'cdrama', 'animal', 'hyper'].includes(style)) add('styleedit', { style: style === 'roblox' ? 'bloke' : style });
   }
   if (asks(/slow ?-?mo(?:tion)?|mabagal na galaw/)) add('slowmo'); if (asks(/linaw|\bhd\b|malinaw/)) add('hdclear'); if (asks(/bakas|light ?trail|effect ng oras/)) add('timefx');
