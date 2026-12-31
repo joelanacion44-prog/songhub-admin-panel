@@ -58,7 +58,7 @@ const richScenes = {
     weather: choice(Object.keys(WEATHERS), 'Weather'),
     air: choice(AIR_NAMES, 'What floats in the air: fog, dust in the light, rays of sun, fireflies, embers, leaves, petals, smoke, sparkles, bokeh lights, or a lamp that flickers'),
     front: choice(FRONT_NAMES, 'Something dark and near that the viewer looks past, for depth: leaves, window, door (through a gap), bars, grass, curtain, shelf'),
-    ambience: choice(HEARD, 'What is heard all through the scene; left out: what belongs to the place. drone: low and threatening; hum: electric; clock: ticking; drip: water; rainFar: rain heard from inside; none: silence'),
+    ambience: choice(HEARD, 'No longer used: the owner wants no long sounds. Leave it out'),
     sounds: { type: 'array', maxItems: 3, items: object({ sound: choice(SOUND_KINDS, 'The sound'), on: string('The word or two of say on which it is heard, exactly as written; or start or end of the scene', 60), loud: choice(['soft', 'normal', 'strong'], 'Default normal') }, ['sound', 'on']), description: 'The sounds of what really happens in this line. 0 to 2 are enough.' },
     picture: string('Only for ai_photo: the moment as a film still, in English: who with age and clothes, what they do, the place, the light, how close the camera is', 500),
     other_angle: string('Only for ai_photo: the same moment from another side or closer, in English', 300),

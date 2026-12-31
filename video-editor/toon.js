@@ -71,6 +71,8 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
   if (/\b(bangin|gusali|rooftop|cliff)\b/i.test(say) && stage.act === 'jump') stage.feeling ??= 'shock';
   stage.guess = !scene.draw?.own && !scene.draw?.act && !event && !stage.meet && !doingIn(say.toLowerCase()); // nothing told what is done here
   if (stage.guess && LIT.includes(style) && ['gym', 'cinema', 'plane', 'jail', 'desert'].includes(stage.spot) && ['talk', 'point', 'hold', 'think', 'cheer'].includes(stage.act) && !stage.pair && !stage.show.length) [stage.act] = PLACE_DEEDS[stage.spot]; // the likeliest deed of such a place
+  // Nobody jumps for joy by himself: who is glad stands and smiles. Only a line that tells of a jump, or the owner, makes somebody jump.
+  if (!scene.draw?.own && !set.layout) { if (stage.act === 'cheer' || stage.act === 'jump' && doingIn(say.toLowerCase()) !== 'jump') { stage.act = 'talk'; stage.feeling ??= 'happy'; } if (['cheer', 'jump'].includes(stage.mate)) stage.mate = 'talk'; }
   return {
     ...stage, act: LIT.includes(style) ? stage.act : ALIKE[stage.act] || stage.act, engine: LIT.includes(style) ? lookFor(engine, { ...stage, say, seed }) : null, say, style, seed, chosen: set.things || [],
     things: set.things?.length ? set.things : things, place: set.place || scene.draw?.place ? toOld(stage.at, stage.time) : place, paper: COLORS[(seed + i) % COLORS.length],

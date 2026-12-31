@@ -9162,4 +9162,5 @@ Library|Library
 Salon|Salon
 Zoo|Zoo
 Swimming pool|Swimming pool
-Ruta ng kuwento|Route of the story`);
+Ruta ng kuwento|Route of the story
+{0} mahabang tunog ang inalis|{0} long sounds removed`);

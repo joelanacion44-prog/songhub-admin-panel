@@ -1,3 +1,4 @@
+import { tooLong } from './ending.js';
 import { soundOf } from './plan.js';
 import { startOf, totalOf } from './timeline.js';
 
@@ -108,7 +109,7 @@ export function putCues(ed, scenes) {
 export function putSounds(ed, { mood = 'nakakatawa', much = 1, chosen = false, picks = [] } = {}) {
   const cuts = ed.clips.slice(1).map((_, i) => startOf(ed.clips, i + 1));
   const plan = soundPlan({ captions: ed.captions, cuts, seconds: totalOf(ed.clips), mood, much, chosen, picks, taken: ed.sounds.map((s) => s.start) });
-  const made = plan.map((p, i) => ({ ...p, sound: soundOf(p.kind, i, p.start, p.volume, ed.newId) })).filter((p) => p.sound);
+  const made = plan.map((p, i) => ({ ...p, sound: soundOf(p.kind, i, p.start, p.volume, ed.newId) })).filter((p) => p.sound).map((p) => (picks.includes(p.kind) ? { ...p, sound: { ...p.sound, picked: true } } : p)).filter((p) => !tooLong(p.sound));
   if (made.length) ed.put({ sounds: [...ed.sounds, ...made.map((p) => p.sound)].sort((a, b) => a.start - b.start) });
   return made.map(({ sound, kind, start, why }) => ({ id: sound.id, key: sound.key, kind, start, why }));
 }
