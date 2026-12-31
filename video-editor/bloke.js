@@ -5,7 +5,7 @@ import { placeFor } from './camera.js';
 import { ALIKE, DOINGS, SPEED } from './doings.js';
 import { eventThing } from './event-things.js';
 import { rideThing } from './ride-things.js';
-import { CARRIED, climbed, LIFT, liftOf } from './rides.js';
+import { CARRIED, climbed, inSky, LIFT, liftOf } from './rides.js';
 import { bring, keyOf, namedThing, thingOf } from './art.js';
 import { extra, lookOf, somebody } from './bloke-folk.js';
 import { beast, beastIn, spotOf } from './bloke-beasts.js';
@@ -176,7 +176,7 @@ function build(plan) {
 
   // The thing of the line: beside the person, and once more on a stand for the shot from close by.
   const amount = amountIn(say);
-  const items = plan.items?.filter((k) => !(plan.event && !plan.show.length) && (plan.show.length || !/[⭐❤💡🌟]/u.test(k)) && !(plan.fireworks && /[🎆🎇🧨✨]/u.test(k))) || []; // these are guesses for a line without a thing
+  const items = plan.items?.filter((k) => !(plan.event && !plan.show.length) && !(inSky(k) || /[✈🚁🚢⛵🚤🛶🚆🚂🚇]/u.test(k)) && (plan.show.length || !/[⭐❤💡🌟]/u.test(k)) && !(plan.fireworks && /[🎆🎇🧨✨]/u.test(k))) || []; // these are guesses for a line without a thing
   if (real && !herd.length) { // things that only the 3D world has, and what the line itself puts in a hand
     const has = (k) => items.some((q) => q.replace(/\uFE0F/g, '') === k.replace(/\uFE0F/g, '')); const only = plan.show.filter((k) => realOf(k) && !keyOf(k) && !has(k)); if (only.length) { if (!plan.show.some((k) => keyOf(k))) items.length = 0; items.unshift(...only); }
     const word = namedInHand(say, (w) => { const g = namedThing(w); return g && (realOf(g) || keyOf(g)) ? g : thingOf(w); }); if (word && !/[\u{1F400}-\u{1F43F}\u{1F980}-\u{1F9AE}\u{1F440}-\u{1F450}\u{1F464}-\u{1F487}\u{1F600}-\u{1F64F}\u270A-\u270D\u{1F590}\u{1F3E0}-\u{1F3F0}\u{1F680}-\u{1F6A9}]/u.test(word)) { /* no animal, hand, person, house or car */ const at = items.findIndex((q) => q.replace(/\uFE0F/g, '') === word.replace(/\uFE0F/g, '')); if (at >= 0) items.splice(at, 1); items.unshift(word); }
@@ -348,7 +348,7 @@ function paint3d(w, h, t, part, plan) {
   const goes = thing || film.thing || film.back && act !== 'walk' && act !== 'run' ? 0 : SPEED[act] || 0; const does = !film.back && !film.thing && !thing && (goes || Object.hasOwn(DOINGS, act)); const lies = does && ['sleep', 'fall'].includes(act);
   hero.rotation.y = film.back ? PI : film.thing ? 0.1 : 0; const clear = Boolean(thing) && thing !== inHand && !hero.userData.paper && beside?.userData.real !== '🪞'; hero.visible = !clear; hero.position.set(film.thing ? side * -1.5 : 0, 0, film.thing ? -0.6 : 0);
   // Who does something is turned a little aside, so that it can be seen; who goes somewhere crosses the picture, and the camera goes along.
-  const yaw = does ? lies ? 0 : { walk: 0.75, run: 0.9, carry: 0.7, sneak: 0.8, bow: 0.55, hug: 0.95, punch: 0.8, push: 0.95, pull: -0.9, open: 0.5, shout: 0.35, bike: 1.12, motor: 1.05, drive: 0.95, ride: 1, boat: 0.95, swim: 0.95, ball: 0.55, propose: 0.95, joy: 0.12, climb: 1.5, sing: 0.18, sell: 0.38, grill: 0.38, wake: 0.2, pack: 0.38, scold: plan.pair ? 0.75 : 0.25, sweep: 0.35, dig: 0.95, knock: 0.9, pray: 0.7, sit: 0.42, sit_down: 0.6, stand_up: 0.6, read: 0.35, eat: 0.3, write: 0.35, type: 0.75, cook: 0.35, wash: 0.5, hide: 0.3, phone: 0.2, drink: 0.25, call: -0.25 }[act] || 0 : 0; if (yaw) hero.rotation.y = (act === 'hug' || ['scold', 'punch', 'push', 'propose'].includes(act) && world.pair ? 1 : side) * yaw * (shot.kind === 'face' ? 0.45 : 1);
+  const yaw = does ? lies ? 0 : { walk: 0.75, run: 0.9, carry: 0.7, sneak: 0.8, bow: 0.55, hug: 0.95, punch: 0.8, push: 0.95, pull: -0.9, open: 0.5, shout: 0.35, bike: 1.12, motor: 1.05, drive: 0.95, ride: 1, boat: 0.95, swim: 0.95, ball: 0.55, propose: 0.95, joy: 0.12, climb: 1.5, sing: 0.18, sell: 0.38, grill: 0.38, wake: 0.2, pack: 0.38, lift: 0.22, scold: plan.pair ? 0.75 : 0.25, sweep: 0.35, dig: 0.95, knock: 0.9, pray: 0.7, sit: 0.42, sit_down: 0.6, stand_up: 0.6, read: 0.35, eat: 0.3, write: 0.35, type: 0.75, cook: 0.35, wash: 0.5, hide: 0.3, phone: 0.2, drink: 0.25, call: -0.25 }[act] || 0 : 0; if (yaw) hero.rotation.y = (act === 'hug' || ['scold', 'punch', 'push', 'propose'].includes(act) && world.pair ? 1 : side) * yaw * (shot.kind === 'face' ? 0.45 : 1);
   wind.value = t; if ((pace.slow || pace.lite) && !world.thin) { world.thin = true; lighten(world.scene); for (const it of [beside, ...world.around]) it?.traverse((o) => { if (o.isLight) o.visible = false; }); }
   for (const go of world.life) go(t); const them = shot.view === 'them' && other; const speech = (plan.speech ??= speechOf({ say: plan.say, levels: plan.levels || null, long: plan.spoken || 0, seconds, both: act === 'together' }))(t); const theirs = world.pair && secondSpeaks(plan.say); hero.userData.near = shot.kind === 'face' && !them; // a door would hide the face from close by
   if (!plan.host) hero.userData.mouth = speech.on && !theirs ? speech.open : 0;
@@ -399,7 +399,7 @@ function paint3d(w, h, t, part, plan) {
   const eye_ = film_ ? mix(film_[0], film_[1], p) : eye; const [ax, az] = [lead[0] * near * (lies ? 0 : 1) + hero.position.x * with_ + (other ? other.position.x - hero.position.x : 0) * to, lead[2] * near * (lies ? 0 : 1) + hero.position.z * with_ + (other ? other.position.z - hero.position.z : 0) * to];
   if (world.lift && !film.back && !thing) { const [x, y, z] = world.lift; eye_[0] += x; eye_[1] += y * 0.85; eye_[2] += z; film.see = [film.see[0] + x, film.see[1] + y, film.see[2] + z]; }
   const dip = world.ride && !film.back && !thing ? DIP[act] || 0 : 0; if (dip) { eye_[1] -= dip * 0.6; film.see = [film.see[0], film.see[1] - dip, film.see[2]]; }
-  const wall = { hallway: 2.75, train: 2.9 }[plan.spot || plan.at] || (world.inside ? 5.7 : 0); // the camera stays between the walls
+  const wall = { hallway: 2.75, train: 2.9, plane: 2.6, jail: 4 }[plan.spot || plan.at] || (world.inside ? 5.7 : 0); // the camera stays between the walls
   const across = eye_[0] + ax; cam.position.set((wall ? max(-wall, min(wall, across)) : across), min(world.inside ? 5.15 : 99, max(0.4, eye_[1] - (lies ? 0 : down))), eye_[2] + az);
   cam.lookAt(film.see[0] + ax, film.see[1] - (lies ? 0 : down) - low, film.see[2] + az);
   cam.rotateZ(placed ? placed.roll || 0 : shot.view ? 0 : side * 0.02 * (1 - run));

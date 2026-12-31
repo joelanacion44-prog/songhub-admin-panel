@@ -9124,4 +9124,17 @@ Banggaan|Crash
 Kasal|Wedding
 Kayamanan|Treasure
 Panoorin mula {0}|Watch from {0}
-Dilaw na guhit: bago ayusin|Yellow line: before the repair`);
+Dilaw na guhit: bago ayusin|Yellow line: before the repair
+Mall|Mall
+Loob ng eroplano|Inside a plane
+Airport|Airport
+Sinehan|Cinema
+Parke, may palaruan|Park with a playground
+Banyo|Bathroom
+Selda|Prison cell
+Gym|Gym
+Barko sa dagat|Ship at sea
+Ginagawang gusali|Building site
+Peryahan|Fair
+Nagbubuhat ng barbell|Lifting a barbell
+Mungkahing kilos|Suggested deeds`);

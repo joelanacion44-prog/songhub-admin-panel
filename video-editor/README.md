@@ -151,6 +151,7 @@ Website para i-edit ang maiikling video:
 - **Araw-araw na kilos** (`DAILY_WORDS` sa `rides.js`): akyat, kanta, tinda, away, paalam, himatay, habol ng aso, fireworks
 - **Mga pangyayari** (`events.js`, `event-things.js`): sunog, baha, multo, libing, sanggol, hinuli, ligo sa ulan; "sila" ay dalawa na
 - **Fix my flop** (`flop-card.js`, `flop-view.js`): live scanner habang sinusuri, at pagpindot sa problema para tumalon doon ang video
+- **12 bagong lugar** (`new-places.js`): mall, eroplano, airport, disyerto, sinehan, parke, banyo, selda, gym, barko, ginagawang gusali, perya
 - **Storyboard** (`node-board.js`): bawat eksena bago gawin ang video, puwedeng baguhin ang kilos, lugar, oras at tauhan
 - **Basa sa kuwento** (`story-sense.js`): takot, mag-isa, kung sino ang dumating; ang hawak ay laging nasa ilalim ng mukha
 - **Iisang itsura** (`term.css`, class na `term` mula sa `lang.js`): hacker style sa buong site; ang dating kulay ay nasa Settings
