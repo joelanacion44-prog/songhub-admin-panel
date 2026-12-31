@@ -8665,4 +8665,28 @@ Hanggang {0} larawan lang sa isang gawa.|At most {0} pictures at a time.
 Unang 10 lang ang kayang i-share nang sabay.|Only the first 10 can be shared at once.
 Alisin ang larawan {0}|Remove picture {0}
 Para sa {0} larawan|For {0} pictures
-Ayusin ang larawang ito. Pagpindot ng I-save, ilalagay ang parehong ayos sa lahat.|Edit this picture. When you press Save, the same edit goes on all of them.`);
+Ayusin ang larawang ito. Pagpindot ng I-save, ilalagay ang parehong ayos sa lahat.|Edit this picture. When you press Save, the same edit goes on all of them.
+Pangalan ng chat|Name of the chat
+I-save ang chat|Save the chat
+Maglakip|Attach
+Alisin ang nakalakip|Remove the attachment
+Sinabi sa huling video ko|What was said in my last video
+Para sa title, caption at hashtags na bagay rito|For a title, caption and hashtags that fit it
+Teksto o subtitle file|Text or subtitle file
+Title at caption para sa huling video ko|Title and caption for my last video
+Babasahin ang captions ng huling in-edit mo|Reads the captions of the video you edited last
+Sinabi sa video|Said in the video
+Teksto|Text
+Ano ang gagawin dito?|What shall we do with this?
+Baguhin ng AI|Let the AI change it
+Pahabain|Make it longer
+Lagyan ng twist|Add a twist
+Mas madrama|More drama
+Mas nakakatawa|Funnier
+Naunang sagot|Earlier answer
+Kasunod na sagot|Next answer
+Sagot {0} ng {1}|Answer {0} of {1}
+Wala pang captions ang huling video mo. Lagyan muna ng captions sa Editor.|Your last video has no captions yet. Add captions in the Editor first.
+Masyadong malaki. Teksto lang hanggang 2 MB.|Too big. Only text up to 2 MB.
+Teksto lang ang mababasa rito: TXT, SRT, VTT o MD.|Only text can be read here: TXT, SRT, VTT or MD.
+Walang laman ang file.|The file is empty.`);

@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="navy.css">
   <link rel="stylesheet" href="smart.css">
   <link rel="stylesheet" href="chat-desk.css">
+  <link rel="stylesheet" href="chat-plus.css">
 </head>
 <body class="chat">
   <header>
@@ -61,20 +62,25 @@
         <button data-say="Bigyan mo ako ng 10 hook na pampahinto sa pag-scroll tungkol sa " type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 13h6l-1 9 8-12h-6z"/></svg><span><strong>Mga hook</strong><small>Sampung unang linya</small></span></button>
         <button data-say="Gumawa ng plano ng video sa loob ng 7 araw tungkol sa " type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6"/></svg><span><strong>Plano sa 7 araw</strong><small>Isang video bawat araw</small></span></button>
       </div>
+      <button id="startVideo" class="from-video" type="button"><strong>Title at caption para sa huling video ko</strong><small>Babasahin ang captions ng huling in-edit mo</small></button>
       <div class="tries"><h3>Subukan ito</h3>
         <button data-try="Isulat ang script tungkol sa batang naligaw sa palengke. Dapat may malinaw na wakas." type="button">Batang naligaw sa palengke</button>
         <button data-try="Isulat ang script tungkol sa huling text ng Tatay bago siya umuwi. Dapat may malinaw na wakas." type="button">Huling text ng Tatay</button>
         <button data-try="Isulat ang script tungkol sa limang gastos na hindi napapansin araw-araw." type="button">Limang gastos na hindi napapansin</button>
       </div>
     </section>
+    <div id="talkTop" hidden><input id="talkName" type="text" maxlength="60" aria-label="Pangalan ng chat" autocomplete="off"><button id="talkSave" type="button">I-save ang chat</button></div>
     <div id="talk" aria-live="polite" hidden></div>
     <form id="write">
       <label for="say">Mensahe</label>
       <div class="write-box">
+        <div id="lakip" hidden><span id="lakipKind"></span><b id="lakipName" translate="no"></b><p id="lakipSay" role="alert"></p><button id="lakipOff" type="button" aria-label="Alisin ang nakalakip">×</button></div>
         <textarea id="say" rows="1" maxlength="3800" placeholder="Isulat ang gusto mo"></textarea>
-        <div class="write-row"><div class="chat-keys"><button id="fresh" type="button" aria-label="Bagong chat" title="Bagong chat" hidden></button><button id="older" type="button" aria-label="Mga dating chat" title="Mga dating chat" hidden></button></div><div id="wishes"></div><button id="send" class="primary">Ipadala</button></div>
+        <div class="write-row"><div class="chat-keys"><button id="plusOpen" type="button" popovertarget="plus" aria-label="Maglakip" title="Maglakip"></button><button id="fresh" type="button" aria-label="Bagong chat" title="Bagong chat" hidden></button><button id="older" type="button" aria-label="Mga dating chat" title="Mga dating chat" hidden></button></div><div id="wishes"></div><button id="send" class="primary">Ipadala</button></div>
       </div>
     </form>
+    <div id="plus" popover aria-label="Maglakip"><button id="plusVideo" type="button"><strong>Sinabi sa huling video ko</strong><small>Para sa title, caption at hashtags na bagay rito</small></button><button id="plusFile" type="button"><strong>Teksto o subtitle file</strong><small>TXT, SRT, VTT o MD</small></button></div>
+    <input id="textFile" type="file" accept=".txt,.srt,.vtt,.md,.csv,text/*" hidden>
     <dialog id="chatsDialog" aria-labelledby="chatsTitle">
       <h2 id="chatsTitle">Mga dating chat</h2>
       <p class="hint">Nasa device na ito lang ang mga ito.</p>

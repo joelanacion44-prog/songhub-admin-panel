@@ -1,5 +1,6 @@
 // The AI chat: asks for ideas, scripts and the words of a post, and hands a script to the pages that make a video of it.
 import { chatRows, createWishes, hookOf, postOf, postParts, saved, starOf } from './chat-more.js';
+import { asText, bare, CHANGES, isRich, joined, lastVideo, readFile, rich, saveText, turnTo, withOlder } from './chat-text.js';
 import { EXAMPLES } from './graph.js';
 import { readMine } from './mine.js';
 import * as store from './store.js';
@@ -17,6 +18,7 @@ try { const saved = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(sav
 let now = chats[0] && Date.now() - chats[0].at < 12 * 3600e3 ? chats[0] : null;
 let control = null; // while the AI is writing
 let failed = null; // what to do again: { text, again }
+const field = $('say');
 let starred = false; // the kept cards are shown instead of a chat
 
 function keep() {
@@ -54,7 +56,7 @@ async function ask(path, body, signal) {
 
 /* ---------- the conversation ---------- */
 
-const wordsOf = (turn) => [turn.wish && turn.who === 'me' ? `${turn.text}\n(${turn.wish})`.slice(0, 4000) : turn.text, ...(turn.cards || []).map((c) => `[${c.kind}] ${c.title}\n${c.text}`)].filter(Boolean).join('\n\n');
+const wordsOf = (turn) => [turn.who === 'me' ? joined(turn, turn.wish ? `${turn.text}\n(${turn.wish})`.slice(0, 4000) : turn.text) : turn.text, ...(turn.cards || []).map((c) => `[${c.kind}] ${c.title}\n${c.text}`)].filter(Boolean).join('\n\n');
 const lengthOf = (text) => {
   const seconds = Math.max(5, Math.round(text.split(/\s+/).filter(Boolean).length / 2.3 / 5) * 5);
   return seconds < 60 ? `mga ${seconds} segundo` : `mga ${Math.floor(seconds / 60)} minuto${seconds % 60 ? ` at ${seconds % 60} segundo` : ''}`;
@@ -72,7 +74,8 @@ async function copy(text, button) {
 
 function cardOf(card, last) {
   const box = make('article', `card ${card.kind}`);
-  const words = make('p', 'card-text', card.text);
+  const text = () => (card.kind === 'script' ? bare(card.text) : card.text); // what is read aloud has no signs
+  const words = card.kind !== 'script' && isRich(card.text) ? rich(card.text, 'card-text') : make('p', 'card-text', text());
   words.translate = false; // written by the AI or the user, so the language of the site does not touch it
   const kind = make('small', '', card.kind === 'script' ? `Script, ${lengthOf(card.text)}` : NAMES[card.kind]);
   const say = make('p', 'card-say');
@@ -81,12 +84,12 @@ function cardOf(card, last) {
   const top = make('div', 'card-top');
   top.append(kind, starOf(card, side));
   box.append(top);
-  if (card.title) box.append(Object.assign(make('h3', '', card.title), { translate: false }));
+  if (card.title) box.append(Object.assign(make('h3', '', bare(card.title)), { translate: false }));
   const hook = () => hookOf(card.text, last && !control ? send : null);
   const parts = card.kind === 'post' && postParts(card);
   if (parts) words.hidden = true;
   box.append(words, ...(parts ? [postOf(parts, copy)] : []), ...(card.kind === 'script' ? [hook()] : []), row, say);
-  const plain = () => [card.kind === 'script' ? '' : card.title, card.text].filter(Boolean).join('\n');
+  const plain = () => bare([card.kind === 'script' ? '' : card.title, card.text].filter(Boolean).join('\n'));
   if (card.kind === 'idea') {
     if (card.from) words.after(make('p', 'hint', card.from));
     row.append(key('Isulat ang script', 'to-script', () => send(`Isulat ang script para sa ideyang ito: ${[card.title, card.text].filter(Boolean).join('. ')}`)));
@@ -95,10 +98,11 @@ function cardOf(card, last) {
     row.append(
       key('Gawing video', 'primary to-video', (b) => toVideo(card, b, say)),
       key('Sa Google Flow', '', (b) => toVideo(card, b, say, true)),
-      key('Basahin sa camera', 'to-camera', () => { sessionStorage.setItem('script-to-read', card.text); location.href = 'record.html'; }),
+      key('Basahin sa camera', 'to-camera', () => { sessionStorage.setItem('script-to-read', bare(card.text)); location.href = 'record.html'; }),
     );
   }
   row.append(key(parts ? 'Kopyahin lahat' : 'Kopyahin', '', (b) => copy(plain(), b)));
+  if (card.kind === 'script' && last && !control) { const more = make('details', 'changes'); const list = make('div'); list.append(...CHANGES.map(([name, order]) => key(name, '', () => send(`${order} Ibigay ang buong script.`)))); more.append(make('summary', '', 'Baguhin ng AI'), list); say.before(more); }
   if (card.kind !== 'idea') {
     row.append(key('Ayusin', '', (b) => {
       const open = box.querySelector('textarea');
@@ -115,7 +119,7 @@ function cardOf(card, last) {
       const kept = saved.has(card) && saved.list().filter((c) => c.text !== card.text || c.title !== card.title);
       if (open.value.trim()) card.text = open.value.trim();
       if (kept) saved.put([{ kind: card.kind, title: card.title, text: card.text }, ...kept]);
-      words.textContent = card.text;
+      words.replaceChildren(...(card.kind !== 'script' && isRich(card.text) ? rich(card.text).childNodes : [text()]));
       if (card.kind === 'script') kind.textContent = `Script, ${lengthOf(card.text)}`;
       open.replaceWith(words);
       box.querySelector('.hook-strip')?.replaceWith(hook());
@@ -132,7 +136,7 @@ async function toVideo(card, button, say, flow = false) { // flow: the owner mak
   say.classList.remove('bad');
   say.textContent = 'Hinahati ang script sa mga eksena…';
   try {
-    const { scenes } = await ask('/api/script', { scenes: card.text });
+    const { scenes } = await ask('/api/script', { scenes: bare(card.text) });
     const graph = EXAMPLES[flow ? 'gflow' : 'ideya'][1]();
     graph.nodes.find((n) => n.type === 'idea').values.topic = (card.title || card.text).slice(0, 500);
     await store.write('chatPlan', { ...graph, scenes });
@@ -143,7 +147,9 @@ async function toVideo(card, button, say, flow = false) { // flow: the owner mak
 
 function turnOf(turn, last) {
   const box = make('div', `turn ${turn.who}`);
-  if (turn.text) { const words = make('p', 'words', turn.text); words.translate = turn.who === 'ai' && Boolean(turn.own); box.append(words); }
+  if (turn.text) { const words = turn.who === 'ai' && isRich(turn.text) ? rich(turn.text, 'words') : make('p', 'words', turn.text); words.translate = turn.who === 'ai' && Boolean(turn.own); box.append(words); }
+  if (turn.file) { const file = make('details', 'lakip'); const all = make('p', '', turn.file.text.slice(0, 1200)); all.translate = false; const name = make('b', '', turn.file.name); name.translate = false; const head = make('summary'); head.append(make('span', '', turn.file.video ? 'Sinabi sa video' : 'Teksto'), name); file.append(head, all); box.append(file); }
+  if (turn.all?.length > 1 && !control) { const row = make('div', 'versions'); const to = (i) => () => { turnTo(turn, i); keep(); show(); }; const [a, b] = [key('‹', '', to(turn.at - 1)), key('›', '', to(turn.at + 1))]; a.setAttribute('aria-label', 'Naunang sagot'); b.setAttribute('aria-label', 'Kasunod na sagot'); a.disabled = !turn.at; b.disabled = turn.at === turn.all.length - 1; row.append(a, make('span', '', `Sagot ${turn.at + 1} ng ${turn.all.length}`), b); box.prepend(row); }
   if (turn.names?.length) { const tags = make('p', 'wished'); tags.append(...turn.names.map((n) => make('span', '', n))); box.append(tags); }
   if (turn.cards?.length) {
     const cards = make('div', `cards ${turn.cards[0].kind}s`);
@@ -165,7 +171,7 @@ function again() {
   if (control || now?.turns.at(-1)?.who !== 'ai') return;
   const old = now.turns.pop();
   const back = now;
-  answer(old.trend ? trends : write()).then(() => { if (failed && back.turns.at(-1)?.who === 'me') { back.turns.push(old); keep(); if (now === back) show(true); } });
+  answer(old.trend ? trends : write()).then(() => { if (!failed && !old.trend && back.turns.at(-1)?.who === 'ai') { back.turns.push(withOlder(back.turns.pop(), old)); keep(); if (now === back) show(true); } if (failed && back.turns.at(-1)?.who === 'me') { back.turns.push(old); keep(); if (now === back) show(true); } });
 }
 // The last question back in the field, to change it.
 function rewrite() {
@@ -178,6 +184,7 @@ function rewrite() {
   keep();
   show();
   field.value = last.text;
+  attach(last.file || null);
   grow();
   field.focus();
 }
@@ -204,8 +211,10 @@ function show(jump = false) {
   }
   $('send').textContent = control ? 'Itigil' : 'Ipadala';
   $('send').classList.toggle('primary', !control);
+  $('talkTop').hidden = !turns.length || starred; if (!$('talkTop').hidden && document.activeElement !== $('talkName')) $('talkName').value = now.name;
   $('fresh').hidden = !turns.length;
   $('older').hidden = !chats.length && !saved.list().length;
+  { const keys = $('talkTop').hidden ? document.querySelector('.chat-keys') : $('talkTop'); if ($('fresh').parentElement !== keys) keys.append($('older'), $('fresh')); } // while a talk is open they stand beside its name
   side();
   // The start of the answer, not its end: a long script is read from the top.
   if (jump) $('talk').lastElementChild?.scrollIntoView({ block: control ? 'end' : 'start' });
@@ -232,7 +241,8 @@ async function answer(work) {
 function say(text) {
   starred = false;
   now ??= { id: `${Date.now()}`, at: Date.now(), name: text.replace(/\s+/g, ' ').slice(0, 60), turns: [] };
-  now.turns.push({ who: 'me', text, ...(wishes.words() && { wish: wishes.words(), names: wishes.names() }) });
+  now.turns.push({ who: 'me', text, ...(lakip && { file: lakip }), ...(wishes.words() && { wish: wishes.words(), names: wishes.names() }) });
+  attach(null);
   keep();
 }
 const write = () => {
@@ -267,8 +277,22 @@ const trends = async (signal) => {
 
 /* ---------- writing ---------- */
 
+/* something that goes along with the next question */
+let lakip = null;
+function attach(file) { lakip = file; $('lakip').hidden = !file; $('lakipName').textContent = file ? file.name : ''; $('lakipKind').textContent = file?.video ? 'Sinabi sa video' : 'Teksto'; $('lakipSay').textContent = ''; field.placeholder = file ? 'Ano ang gagawin dito?' : 'Isulat ang gusto mo'; }
+const cannot = (text) => { $('lakip').hidden = false; $('lakipName').textContent = ''; $('lakipKind').textContent = ''; $('lakipSay').textContent = text; };
+$('lakipOff').addEventListener('click', () => { attach(null); field.focus(); });
+$('plusFile').addEventListener('click', () => { $('plus').hidePopover(); $('textFile').click(); });
+$('textFile').addEventListener('change', async () => { const [file] = $('textFile').files; $('textFile').value = ''; if (!file) return; try { attach(await readFile(file)); field.focus(); } catch (error) { attach(null); cannot(error.message); } });
+async function fromVideo() { if ($('plus').matches(':popover-open')) $('plus').hidePopover(); const file = await lastVideo(); if (file) { attach(file); field.focus(); } else cannot('Wala pang captions ang huling video mo. Lagyan muna ng captions sa Editor.'); }
+for (const id of ['plusVideo', 'startVideo']) $(id).addEventListener('click', fromVideo);
+document.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
+document.addEventListener('drop', async (e) => { const [file] = e.dataTransfer?.files || []; if (!file) return; e.preventDefault(); try { attach(await readFile(file)); field.focus(); } catch (error) { attach(null); cannot(error.message); } });
+$('talkName').addEventListener('change', () => { const name = $('talkName').value.trim(); if (now && name) { now.name = name.slice(0, 60); keep(); } show(); });
+$('talkName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('talkName').blur(); } });
+$('talkSave').addEventListener('click', () => { if (now) saveText(now.name, asText(now)); });
 const wishes = createWishes($('wishes'));
-const field = $('say');
+// the field is above, with what goes along
 const grow = () => { field.style.height = 'auto'; field.style.height = `${Math.min(field.scrollHeight + 2, innerHeight * 0.34)}px`; };
 field.addEventListener('input', grow);
 field.addEventListener('keydown', (event) => {
@@ -279,8 +303,8 @@ field.addEventListener('keydown', (event) => {
 $('write').addEventListener('submit', (event) => {
   event.preventDefault();
   if (control) return void control.abort();
-  if (!field.value.trim()) return void field.focus();
-  const text = field.value;
+  if (!field.value.trim() && !lakip) return void field.focus();
+  const text = field.value.trim() || (lakip.video ? 'Gumawa ng title, caption at hashtags para sa video na ito.' : 'Ibuod ito, at bigyan mo ako ng 3 ideya ng video mula rito.');
   field.value = '';
   grow();
   send(text);
