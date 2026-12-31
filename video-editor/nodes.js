@@ -1358,7 +1358,11 @@ function daysField(node) {
 }
 async function writeScript(node, signal) {
   const old = results[node.id]; const holes = old?.scenes && !old.full && !isLong(node) && !/inayos mo/.test(old.note || '') && tooShort(node, old.scenes); // written before the length was watched
-  if (old?.scenes && old.sign === scriptSign(node) && !holes) return mark(node.id, 'done', 'Ginamit ulit ang naunang script');
+  if (old?.scenes && old.sign === scriptSign(node)) {
+    if (!holes) return mark(node.id, 'done', 'Ginamit ulit ang naunang script');
+    mark(node.id, 'now', 'Pinahahaba ang naunang script…'); let { scenes } = old; for (let k = 0; k < 2; k++) scenes = await fillUp(node, scenes, Number(node.values.seconds), signal); // the same story; without an answer of the AI it stays as it was
+    if (scenes === old.scenes) return mark(node.id, 'done', 'Ginamit ulit ang naunang script'); return keep(node.id, { ...old, scenes, full: true, note: `${scenes.length} eksena, ${countWords(scenes)} salita, mga ${guessSeconds(node, scenes)} segundo. Pinahaba ang naunang script` });
+  }
   mark(node.id, 'now', 'Isinusulat ang mga eksena…');
   let topic = topicOf(parentOf(graph, node.id));
   const { list } = mediaOf(node);

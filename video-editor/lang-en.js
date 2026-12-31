@@ -8760,4 +8760,6 @@ resulta|result
 tapos na video|finished video
 mapa|map
 mga linya|the wires
-linisin|clean up`);
+linisin|clean up
+Pinahahaba ang naunang script…|Making the earlier script longer…
+{0} eksena, {1} salita, mga {2} segundo. Pinahaba ang naunang script|{0} scenes, {1} words, about {2} seconds. The earlier script was made longer`);
