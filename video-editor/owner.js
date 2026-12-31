@@ -143,3 +143,11 @@ if (here) for (const form of document.querySelectorAll('#login, #passwordDialog 
   link.addEventListener('click', toProfile);
   form.append(link);
 }
+
+// Opened as an app, some phones count the bars of the system into the height of a page, and what stands at the bottom falls off the screen.
+// What is fixed to all four sides knows the real height; when the two are not the same, the pages use that one (--full).
+{
+  const real = document.createElement('i'); const told = document.createElement('i'); const looks = { position: 'fixed', left: '0', width: '0', visibility: 'hidden', pointerEvents: 'none' }; Object.assign(real.style, looks, { top: '0', bottom: '0' }); Object.assign(told.style, looks, { top: '0', height: '100dvh' });
+  const check = () => { const h = real.offsetHeight; if (h > 200 && Math.abs(told.offsetHeight - h) > 4) document.documentElement.style.setProperty('--full', `${h}px`); else document.documentElement.style.removeProperty('--full'); };
+  document.body.append(real, told); check(); new ResizeObserver(check).observe(real); addEventListener('resize', check); addEventListener('pageshow', check);
+}

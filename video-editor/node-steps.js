@@ -28,7 +28,7 @@ export function createSteps({ graph, order, states, brief, work, glimpse, stateN
   for (const name of ['pointerdown', 'wheel', 'touchstart', 'dblclick']) list.addEventListener(name, (e) => e.stopPropagation(), { passive: true }); // the board under it does not move
   const views = make('div', ''); views.id = 'viewAs'; views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'Paano ipapakita'); const [asList, asMap] = [['list', 'Listahan'], ['map', 'Mapa']].map(([id, name]) => key(name, () => { localStorage.setItem('nodes-view', id); show(id === 'list'); })); views.append(asList, asMap); $('space').append(views); views.addEventListener('pointerdown', (e) => e.stopPropagation());
   let on = false; const folded = new Set(); let drawnAt = 0; let waits = 0;
-  function show(yes) { on = yes; document.body.classList.toggle('as-list', on); list.hidden = !on; asList.setAttribute('aria-pressed', String(on)); asMap.setAttribute('aria-pressed', String(!on)); if (on) { drawnAt = 0; draw(); } }
+  function show(yes) { on = yes; document.body.classList.toggle('as-list', on); list.hidden = !on; asList.setAttribute('aria-pressed', String(on)); asMap.setAttribute('aria-pressed', String(!on)); if (on) { drawnAt = 0; draw(); } else $('space').append(views); }
   function row(node, n) {
     const state = states.get(node.id)?.kind || ''; const lack = !state && missing().find((m) => m.id === node.id && m.stops); const off = isOff(graph(), node); const li = make('li', `${TYPES[node.type].out || 'end'} ${state}${off ? ' off' : ''}${!off && !isReady(graph(), node) ? ' loose' : ''}${picked() === node.id ? ' picked' : ''}`); li.dataset.step = node.id;
     const b = key('', () => { open(node.id); if (matchMedia('(max-width:859px)').matches) list.querySelector(`[data-step="${node.id}"]`)?.scrollIntoView({ block: 'start' }); }, 'step-open'); const face = make('span', 'face'); face.append(sceneOf(node, false)); const words = make('span', 'step-words'); const done = work(node);
@@ -44,12 +44,12 @@ export function createSteps({ graph, order, states, brief, work, glimpse, stateN
   }
   function draw() {
     if (!on) return; if (running() && Date.now() - drawnAt < 400) { waits ||= setTimeout(() => { waits = 0; draw(); }, 420); return; } drawnAt = Date.now(); // while it works the states change many times a second
-    const at = list.scrollTop; const focus = list.contains(document.activeElement) ? document.activeElement.closest('[data-step]')?.dataset.step : ''; const nodes = order(); const out = [top(nodes)];
+    const at = list.scrollTop; const focus = list.contains(document.activeElement) ? document.activeElement.closest('[data-step]')?.dataset.step : ''; const nodes = order(); const out = [...(matchMedia('(max-width:859px)').matches ? [views] : []), top(nodes)]; if (out[0] !== views && views.parentElement !== $('space')) $('space').append(views); const held = views.contains(document.activeElement) && document.activeElement;
     PARTS.forEach(([name, about], p) => {
       const mine = nodes.filter((n) => partOf(n.type) === p); if (!mine.length) return; const part = make('section', `step-part part-${p + 1}`); const shut = folded.has(p) && !mine.some((n) => states.get(n.id)?.kind === 'now'); const done = mine.filter((n) => ['done', 'skip'].includes(states.get(n.id)?.kind)).length;
       const head = key('', () => { if (folded.has(p)) folded.delete(p); else folded.add(p); draw(); }, 'step-head'); head.setAttribute('aria-expanded', String(!shut)); const words = make('span'); words.append(make('strong', '', name), make('small', '', about)); head.append(make('b', '', String(p + 1)), words, make('em', '', done ? `${done} / ${mine.length}` : String(mine.length))); part.append(head); if (!shut) { const ol = make('ol'); ol.append(...mine.map((n) => row(n, nodes.indexOf(n) + 1))); part.append(ol); } out.push(part);
     });
-    if (!running()) out.push(key('Magdagdag ng hakbang', add, 'step-add')); list.replaceChildren(...out); list.scrollTop = at; if (focus) list.querySelector(`[data-step="${focus}"] .step-open`)?.focus({ preventScroll: true });
+    if (!running()) out.push(key('Magdagdag ng hakbang', add, 'step-add')); list.replaceChildren(...out); list.scrollTop = at; held?.focus?.({ preventScroll: true }); if (focus) list.querySelector(`[data-step="${focus}"] .step-open`)?.focus({ preventScroll: true });
     const now = list.querySelector('li.now'); if (now && now.dataset.step !== draw.last) { draw.last = now.dataset.step; now.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
   }
   const say = (id, text) => { const el = on && list.querySelector(`[data-step="${id}"] .step-brief`); if (el && text) el.textContent = text; };
