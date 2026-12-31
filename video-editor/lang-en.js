@@ -9043,7 +9043,6 @@ Mabigat na hinga|Heavy breathing
 Kalmot|Scratching
 Mahigit 1,400 sound effect, at whoosh sa bawat cut.|More than 1,400 sound effects, and a whoosh at every cut.
 Itago ang password|Hide the password
-Nakatago ang naka-save na password. Burahin at i-type ulit para makita.|A saved password stays hidden. Clear it and type it again to see it.
 Nasaktan|Hurt
 Napaurong|Staggering back
 Tumatanggap|Receiving
@@ -9054,7 +9053,7 @@ Test lang sa computer na ito|Only a test on this computer
 Pagpasok|Entry
 Device ng may-ari. Hindi itatanong ang password dito|The owner's device. The password is not asked here
 Hindi pa nakakapasok. Itatanong ang password pagsimula|Not in yet. The password is asked at the start
-Hindi naka-save sa listahan, console o video. Ang nai-type mo lang ang naipapakita ng mata|Never kept in the list, the console or a video. The eye shows only what you typed
+Hindi naka-save sa listahan, console o video. Kusang nagtatago pagkalipas ng 20 segundo|Never kept in the list, the console or a video. It hides by itself after 20 seconds
 Sarado ang storage, kaya walang makakapag-post|The storage is closed, so nothing can be posted
 Hindi pa nasusuri. I-type ang scan|Not checked yet. Type scan
 Kusang pag-post|Posting by itself
