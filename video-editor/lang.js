@@ -79,7 +79,7 @@
   }
 
   /* ---------- the page ---------- */
-  const KEEP = 'script,style,textarea,pre,code,[translate=no],[contenteditable=true],#readWords,#talk .words,#captions,[data-lane=captions]'; const NAMES = ['title', 'placeholder', 'aria-label', 'alt', 'label'];
+  const KEEP = 'script,style,textarea,pre,code,[translate=no],[contenteditable=true],#readWords,#captions,[data-lane=captions]'; const NAMES = ['title', 'placeholder', 'aria-label', 'alt', 'label'];
   function word(n) {
     const t = n.data; const was = first.get(n); if (was && was[1] === t) return; if (!/\p{L}/u.test(t)) return; const p = n.parentElement; if (!p || p.closest(KEEP)) return;
     const said = inside(t); if (said !== t) { first.set(n, [t, said]); n.data = said; }

@@ -1,4 +1,5 @@
 // The AI chat: asks for ideas, scripts and the words of a post, and hands a script to the pages that make a video of it.
+import { chatRows, createWishes, hookOf, postOf, postParts, saved, starOf } from './chat-more.js';
 import { EXAMPLES } from './graph.js';
 import { readMine } from './mine.js';
 import * as store from './store.js';
@@ -16,6 +17,7 @@ try { const saved = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(sav
 let now = chats[0] && Date.now() - chats[0].at < 12 * 3600e3 ? chats[0] : null;
 let control = null; // while the AI is writing
 let failed = null; // what to do again: { text, again }
+let starred = false; // the kept cards are shown instead of a chat
 
 function keep() {
   if (now?.turns.length) {
@@ -52,7 +54,7 @@ async function ask(path, body, signal) {
 
 /* ---------- the conversation ---------- */
 
-const wordsOf = (turn) => [turn.text, ...(turn.cards || []).map((c) => `[${c.kind}] ${c.title}\n${c.text}`)].filter(Boolean).join('\n\n');
+const wordsOf = (turn) => [turn.wish && turn.who === 'me' ? `${turn.text}\n(${turn.wish})`.slice(0, 4000) : turn.text, ...(turn.cards || []).map((c) => `[${c.kind}] ${c.title}\n${c.text}`)].filter(Boolean).join('\n\n');
 const lengthOf = (text) => {
   const seconds = Math.max(5, Math.round(text.split(/\s+/).filter(Boolean).length / 2.3 / 5) * 5);
   return seconds < 60 ? `mga ${seconds} segundo` : `mga ${Math.floor(seconds / 60)} minuto${seconds % 60 ? ` at ${seconds % 60} segundo` : ''}`;
@@ -68,16 +70,22 @@ async function copy(text, button) {
   setTimeout(() => { button.textContent = old; }, 1600);
 }
 
-function cardOf(card) {
+function cardOf(card, last) {
   const box = make('article', `card ${card.kind}`);
   const words = make('p', 'card-text', card.text);
+  words.translate = false; // written by the AI or the user, so the language of the site does not touch it
   const kind = make('small', '', card.kind === 'script' ? `Script, ${lengthOf(card.text)}` : NAMES[card.kind]);
   const say = make('p', 'card-say');
   say.setAttribute('role', 'status');
   const row = make('div', 'actions');
-  box.append(kind);
-  if (card.title) box.append(make('h3', '', card.title));
-  box.append(words, row, say);
+  const top = make('div', 'card-top');
+  top.append(kind, starOf(card, side));
+  box.append(top);
+  if (card.title) box.append(Object.assign(make('h3', '', card.title), { translate: false }));
+  const hook = () => hookOf(card.text, last && !control ? send : null);
+  const parts = card.kind === 'post' && postParts(card);
+  if (parts) words.hidden = true;
+  box.append(words, ...(parts ? [postOf(parts, copy)] : []), ...(card.kind === 'script' ? [hook()] : []), row, say);
   const plain = () => [card.kind === 'script' ? '' : card.title, card.text].filter(Boolean).join('\n');
   if (card.kind === 'idea') {
     if (card.from) words.after(make('p', 'hint', card.from));
@@ -89,7 +97,7 @@ function cardOf(card) {
       key('Basahin sa camera', 'to-camera', () => { sessionStorage.setItem('script-to-read', card.text); location.href = 'record.html'; }),
     );
   }
-  row.append(key('Kopyahin', '', (b) => copy(plain(), b)));
+  row.append(key(parts ? 'Kopyahin lahat' : 'Kopyahin', '', (b) => copy(plain(), b)));
   if (card.kind !== 'idea') {
     row.append(key('Ayusin', '', (b) => {
       const open = box.querySelector('textarea');
@@ -97,14 +105,19 @@ function cardOf(card) {
         const field = Object.assign(make('textarea'), { value: card.text, maxLength: 6000, rows: Math.min(16, Math.max(5, Math.ceil(card.text.length / 45))) });
         field.setAttribute('aria-label', card.title || NAMES[card.kind]);
         words.replaceWith(field);
+        box.querySelector('.post-parts')?.remove();
+        words.hidden = false;
         b.textContent = 'I-save';
         field.focus();
         return;
       }
+      const kept = saved.has(card) && saved.list().filter((c) => c.text !== card.text || c.title !== card.title);
       if (open.value.trim()) card.text = open.value.trim();
+      if (kept) saved.put([{ kind: card.kind, title: card.title, text: card.text }, ...kept]);
       words.textContent = card.text;
       if (card.kind === 'script') kind.textContent = `Script, ${lengthOf(card.text)}`;
       open.replaceWith(words);
+      box.querySelector('.hook-strip')?.replaceWith(hook());
       b.textContent = 'Ayusin';
       keep();
     }));
@@ -129,28 +142,59 @@ async function toVideo(card, button, say) {
 
 function turnOf(turn, last) {
   const box = make('div', `turn ${turn.who}`);
-  if (turn.text) box.append(make('p', 'words', turn.text));
+  if (turn.text) { const words = make('p', 'words', turn.text); words.translate = turn.who === 'ai' && Boolean(turn.own); box.append(words); }
+  if (turn.names?.length) { const tags = make('p', 'wished'); tags.append(...turn.names.map((n) => make('span', '', n))); box.append(tags); }
   if (turn.cards?.length) {
-    const cards = make('div', 'cards');
-    cards.append(...turn.cards.map(cardOf));
+    const cards = make('div', `cards ${turn.cards[0].kind}s`);
+    cards.append(...turn.cards.map((c) => cardOf(c, last)));
     box.append(cards);
   }
-  if (last && turn.next?.length && !control) {
+  if (last && !control && !starred) {
     const next = make('div', 'next');
-    next.append(...turn.next.map((n) => key(n, '', () => send(n))));
+    if (turn.who === 'ai') {
+      if (turn.cards?.some((c) => c.kind === 'script') && !turn.cards.some((c) => c.kind === 'post')) next.append(key('Title, caption at hashtags', '', () => send('Gumawa ng title, caption at hashtags para sa script na ito.')));
+      next.append(...(turn.next || []).map((n) => { const b = key(n, '', () => send(n)); b.translate = false; return b; }), key('Ibang sagot', 'again', again));
+    }
     box.append(next);
   }
   return box;
 }
+// The same question once more, for another answer.
+function again() {
+  if (control || now?.turns.at(-1)?.who !== 'ai') return;
+  const old = now.turns.pop();
+  const back = now;
+  answer(old.trend ? trends : write()).then(() => { if (failed && back.turns.at(-1)?.who === 'me') { back.turns.push(old); keep(); if (now === back) show(true); } });
+}
+// The last question back in the field, to change it.
+function rewrite() {
+  if (control) return;
+  while (now?.turns.length && now.turns.at(-1).who === 'ai') now.turns.pop();
+  const last = now?.turns.pop();
+  if (!last) return;
+  failed = null;
+  if (!now.turns.length) { chats = chats.filter((c) => c !== now); now = null; }
+  keep();
+  show();
+  field.value = last.text;
+  grow();
+  field.focus();
+}
 function show(jump = false) {
-  const turns = now?.turns || [];
+  const turns = starred ? [{ who: 'ai', own: true, text: saved.list().length ? 'Ito ang mga itinabi mo. Pindutin ang marka para alisin.' : 'Wala ka pang itinatabi. Pindutin ang marka sa itaas ng isang card para itabi ito.', cards: saved.list() }] : now?.turns || [];
   document.body.classList.toggle('talking', turns.length > 0);
   $('hello').hidden = turns.length > 0;
   $('talk').hidden = !turns.length;
   $('talk').replaceChildren(...turns.map((t, i) => turnOf(t, i === turns.length - 1)));
+  const mine = [...$('talk').querySelectorAll('.turn.me')].at(-1);
+  if (mine && !control && !starred) mine.append(key('Baguhin ang tanong', 'rewrite', rewrite));
   if (control) {
     const wait = make('div', 'turn ai');
-    wait.append(make('p', 'words waiting', 'Nagsusulat ang AI…'));
+    const words = make('p', 'words waiting', 'Nagsusulat ang AI…');
+    const ghost = make('div', 'ghost');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.append(make('i'), make('i'), make('i'), make('i'));
+    wait.append(words, ghost);
     $('talk').append(wait);
   } else if (failed) {
     const oops = make('div', 'turn ai');
@@ -160,7 +204,8 @@ function show(jump = false) {
   $('send').textContent = control ? 'Itigil' : 'Ipadala';
   $('send').classList.toggle('primary', !control);
   $('fresh').hidden = !turns.length;
-  $('older').hidden = !chats.length;
+  $('older').hidden = !chats.length && !saved.list().length;
+  side();
   // The start of the answer, not its end: a long script is read from the top.
   if (jump) $('talk').lastElementChild?.scrollIntoView({ block: control ? 'end' : 'start' });
 }
@@ -184,8 +229,9 @@ async function answer(work) {
   show(true);
 }
 function say(text) {
+  starred = false;
   now ??= { id: `${Date.now()}`, at: Date.now(), name: text.replace(/\s+/g, ' ').slice(0, 60), turns: [] };
-  now.turns.push({ who: 'me', text });
+  now.turns.push({ who: 'me', text, ...(wishes.words() && { wish: wishes.words(), names: wishes.names() }) });
   keep();
 }
 const write = () => {
@@ -207,18 +253,20 @@ function trending() {
   if (control) return;
   if (now?.turns.at(-1)?.who === 'me') now.turns.pop();
   say('Ano ang uso ngayon?');
-  answer(async (signal) => {
+  answer(trends);
+}
+const trends = async (signal) => {
     const { ideas } = await ask('/api/box', { action: 'trend', niche: String(readMine().niche || '').slice(0, 200), place: 'all', angle: '', to: 'tl' }, signal);
     return {
-      who: 'ai', text: 'Galing ito sa Google Trends at Google News ngayon. Pumili ng gagawan ng script.',
+      who: 'ai', own: true, trend: true, text: 'Galing ito sa Google Trends at Google News ngayon. Pumili ng gagawan ng script.',
       cards: ideas.map((i) => ({ kind: 'idea', title: '', text: `${i.topic} ${i.why}`.trim(), from: `Mula sa: ${i.from.title}${i.from.searches ? ` (${i.from.searches.toLocaleString('en')}+ na naghanap)` : ''}` })),
       next: [],
     };
-  });
-}
+};
 
 /* ---------- writing ---------- */
 
+const wishes = createWishes($('wishes'));
 const field = $('say');
 const grow = () => { field.style.height = 'auto'; field.style.height = `${Math.min(field.scrollHeight + 2, innerHeight * 0.34)}px`; };
 field.addEventListener('input', grow);
@@ -244,6 +292,7 @@ for (const b of document.querySelectorAll('[data-say]')) {
     field.setSelectionRange(field.value.length, field.value.length);
   });
 }
+for (const b of document.querySelectorAll('[data-try]')) b.addEventListener('click', () => { field.value = b.dataset.try; grow(); field.focus(); });
 $('trend').addEventListener('click', trending);
 
 /* ---------- earlier chats ---------- */
@@ -252,32 +301,32 @@ function open(chat) {
   control?.abort();
   control = null;
   failed = null;
+  starred = false;
   now = chat;
   show();
   scrollTo(0, 0);
 }
-$('fresh').addEventListener('click', () => { open(null); field.focus(); });
-$('older').addEventListener('click', () => {
-  const list = () => $('chatList').replaceChildren(...chats.map((chat) => {
-    const li = make('li');
-    const go = key('', chat === now ? 'here' : '', () => { $('chatsDialog').close(); open(chat); });
-    go.append(make('strong', '', chat.name), make('small', '', new Date(chat.at).toLocaleString('fil-PH', { dateStyle: 'medium', timeStyle: 'short' })));
-    const gone = key('Burahin', '', () => {
-      if (!confirm(`Burahin ang chat na "${chat.name}"?`)) return;
-      chats = chats.filter((c) => c !== chat);
-      if (chat === now) open(null);
-      keep();
-      list();
-      show();
-      if (!chats.length) $('chatsDialog').close();
-    });
-    gone.setAttribute('aria-label', `Burahin ang ${chat.name}`);
-    li.append(go, gone);
-    return li;
-  }));
-  list();
-  $('chatsDialog').showModal();
-});
+function gone(chat) {
+  if (!confirm(`Burahin ang chat na "${chat.name}"?`)) return;
+  chats = chats.filter((c) => c !== chat);
+  if (chat === now) open(null);
+  keep();
+  show();
+  if (!chats.length && $('chatsDialog').open) $('chatsDialog').close();
+}
+const pick = (chat) => { if ($('chatsDialog').open) $('chatsDialog').close(); open(chat); };
+// The same list twice: beside the talk on a wide screen, and in a window on a phone.
+function side() {
+  const at = { chats, now: starred ? null : now, open: pick, gone };
+  chatRows($('sideList'), $('sideFind').value, at);
+  chatRows($('chatList'), $('chatFind').value, at);
+  const many = saved.list().length;
+  for (const b of [$('sideStars'), $('chatStars')]) { b.querySelector('b').textContent = many || ''; b.setAttribute('aria-pressed', String(starred)); }
+}
+for (const id of ['sideFind', 'chatFind']) $(id).addEventListener('input', side);
+for (const id of ['sideStars', 'chatStars']) $(id).addEventListener('click', () => { open(null); starred = true; show(); if ($('chatsDialog').open) $('chatsDialog').close(); });
+for (const id of ['fresh', 'sideFresh']) $(id).addEventListener('click', () => { open(null); if (!touch) field.focus(); });
+$('older').addEventListener('click', () => { $('chatFind').value = ''; side(); $('chatsDialog').showModal(); });
 
 show();
 if (now) $('talk').lastElementChild?.scrollIntoView({ block: 'start' });

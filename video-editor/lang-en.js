@@ -3639,7 +3639,7 @@ Matigas na itim at puti|Hard black and white
 Asul na itim at puti|Blue black and white
 Neon na rosas na ilaw|Pink neon light
 Nagyeyelo|Freezing
-Nagtuturo|Pointing
+Nagtuturo|Teaching
 Gaya ng {0}|Like {0}
 Cut kada {0} segundo|A cut every {0} seconds
 {0} cut sa {1} segundo, isa kada {2} segundo|{0} cuts in {1} seconds, one every {2} seconds
@@ -5587,7 +5587,7 @@ Kalat ng tinta|Ink spread
 bata ang dating|young sounding
 buhay na buhay|full of life
 Natural, nagkukuwento|Natural, telling a story
-Nakakakilabot|Creepy
+Nakakakilabot|Chilling
 Mahinahong guro|Calm teacher
 Ginagawa ang boses ni {0}|Making the voice of {0}
 Ginagawa ang boses|Making the voices
@@ -7621,7 +7621,7 @@ Isulat ang unang linya|Write the first line
 Mabilis na check, libre|Quick check, free
 Marka ng AI|AI score
 Sinusukat ng AI ang hook…|The AI is testing the hook…
-Subukan ito|Try this one
+Subukan ito|Try this
 Subukan ang isa sa mga ito|Try one of these
 Ilagay sa script|Put into the script
 Gumagamit ng 1 tanong ang AI. Hula ang marka: ang totoong sagot ay ang bilang ng hindi nag-swipe sa YouTube page.|The AI uses 1 request. The score is a guess: the real answer is how many did not swipe, on the YouTube page.
@@ -8365,4 +8365,31 @@ Ibalik sa dati: {0}|Reset: {0}
 Wala ka pang binabago. Lalabas dito ang bawat hakbang, para makabalik ka kahit kailan.|You have not changed anything yet. Every step appears here, so you can go back at any time.
 Pindutin ang hakbang na gusto mong balikan. Nandoon pa rin ang mga sumunod hangga’t wala kang binabago.|Tap the step you want to go back to. The later ones stay until you change something.
 Inayos na ang ilaw at kulay. Pindutin ang Hatiin para ihambing.|Light and color are fixed. Tap Split to compare.
-Pumili ng hati, tapos magdagdag ng mga larawan.|Choose a layout, then add photos.`);
+Pumili ng hati, tapos magdagdag ng mga larawan.|Choose a layout, then add photos.
+Mga itinabi|Kept
+Hanapin sa mga chat|Search your chats
+Lima agad, pipili ka|Five at once, you choose
+Handa nang gawing video|Ready to become a video
+Mula sa Google Trends at News|From Google Trends and News
+Pang-YouTube, TikTok at Reels|For YouTube, TikTok and Reels
+Sampung unang linya|Ten opening lines
+Isang video bawat araw|One video a day
+Batang naligaw sa palengke|A child lost in the market
+Huling text ng Tatay|Father's last text
+Limang gastos na hindi napapansin|Five costs nobody notices
+Tono|Mood
+Madrama|Dramatic
+Nakaka-inspire|Inspiring
+Pangbenta|Selling
+Itabi ito|Keep this
+Alisin sa naka-save|Remove from kept
+Lakas ng unang linya|Strength of the first line
+Ibang sagot|Another answer
+Baguhin ang tanong|Change the question
+Title, caption at hashtags|Title, caption and hashtags
+Sa linggong ito|This week
+Mas luma|Older
+Walang ganyang chat|No such chat
+Wala pang chat|No chats yet
+Ito ang mga itinabi mo. Pindutin ang marka para alisin.|These are the cards you kept. Tap the mark to remove one.
+Wala ka pang itinatabi. Pindutin ang marka sa itaas ng isang card para itabi ito.|Nothing kept yet. Tap the mark at the top of a card to keep it.`);

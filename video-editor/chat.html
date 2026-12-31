@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="navy.css">
   <link rel="stylesheet" href="smart.css">
+  <link rel="stylesheet" href="chat-desk.css">
 </head>
 <body class="chat">
   <header>
@@ -42,29 +43,44 @@
     </nav>
   </header>
   <main>
+    <aside id="chatSide" aria-label="Mga dating chat">
+      <button id="sideFresh" class="primary" type="button">Bagong chat</button>
+      <button id="sideStars" class="stars" type="button"><span>Mga itinabi</span><b></b></button>
+      <input id="sideFind" type="search" placeholder="Hanapin sa mga chat" aria-label="Hanapin sa mga chat">
+      <ul id="sideList" class="chat-rows"></ul>
+    </aside>
     <section id="hello">
       <span class="bot" data-bot="seo"></span>
       <h2>Anong video ang gagawin natin?</h2>
       <p>Sabihin mo lang ang nasa isip mo. Isusulat ng AI ang ideya, script, title at plano, tapos puwede mo itong gawing video.</p>
       <div class="starts">
-        <button data-say="Bigyan mo ako ng 5 ideya ng video tungkol sa " type="button">Mga ideya ng video</button>
-        <button data-say="Isulat ang 30 segundong script tungkol sa " type="button">Script na babasahin</button>
-        <button id="trend" type="button">Uso ngayon</button>
-        <button data-say="Gumawa ng title, caption at hashtags para sa video tungkol sa " type="button">Title at hashtags</button>
-        <button data-say="Bigyan mo ako ng 10 hook na pampahinto sa pag-scroll tungkol sa " type="button">Mga hook</button>
-        <button data-say="Gumawa ng plano ng video sa loob ng 7 araw tungkol sa " type="button">Plano sa 7 araw</button>
+        <button data-say="Bigyan mo ako ng 5 ideya ng video tungkol sa " type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900V15h7v-1.100A6 6 0 0 0 12 3z"/></svg><span><strong>Mga ideya ng video</strong><small>Lima agad, pipili ka</small></span></button>
+        <button data-say="Isulat ang 30 segundong script tungkol sa " type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3"/></svg><span><strong>Script na babasahin</strong><small>Handa nang gawing video</small></span></button>
+        <button id="trend" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg><span><strong>Uso ngayon</strong><small>Mula sa Google Trends at News</small></span></button>
+        <button data-say="Gumawa ng title, caption at hashtags para sa video tungkol sa " type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/></svg><span><strong>Title at hashtags</strong><small>Pang-YouTube, TikTok at Reels</small></span></button>
+        <button data-say="Bigyan mo ako ng 10 hook na pampahinto sa pag-scroll tungkol sa " type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 13h6l-1 9 8-12h-6z"/></svg><span><strong>Mga hook</strong><small>Sampung unang linya</small></span></button>
+        <button data-say="Gumawa ng plano ng video sa loob ng 7 araw tungkol sa " type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6"/></svg><span><strong>Plano sa 7 araw</strong><small>Isang video bawat araw</small></span></button>
+      </div>
+      <div class="tries"><h3>Subukan ito</h3>
+        <button data-try="Isulat ang script tungkol sa batang naligaw sa palengke. Dapat may malinaw na wakas." type="button">Batang naligaw sa palengke</button>
+        <button data-try="Isulat ang script tungkol sa huling text ng Tatay bago siya umuwi. Dapat may malinaw na wakas." type="button">Huling text ng Tatay</button>
+        <button data-try="Isulat ang script tungkol sa limang gastos na hindi napapansin araw-araw." type="button">Limang gastos na hindi napapansin</button>
       </div>
     </section>
     <div id="talk" aria-live="polite" hidden></div>
     <form id="write">
-      <div class="chat-keys"><button id="fresh" type="button" hidden>Bagong chat</button><button id="older" type="button" hidden>Mga dating chat</button></div>
       <label for="say">Mensahe</label>
-      <div class="write-row"><textarea id="say" rows="1" maxlength="4000" placeholder="Isulat dito"></textarea><button id="send" class="primary">Ipadala</button></div>
+      <div class="write-box">
+        <textarea id="say" rows="1" maxlength="3800" placeholder="Isulat ang gusto mo"></textarea>
+        <div class="write-row"><div class="chat-keys"><button id="fresh" type="button" aria-label="Bagong chat" title="Bagong chat" hidden></button><button id="older" type="button" aria-label="Mga dating chat" title="Mga dating chat" hidden></button></div><div id="wishes"></div><button id="send" class="primary">Ipadala</button></div>
+      </div>
     </form>
     <dialog id="chatsDialog" aria-labelledby="chatsTitle">
       <h2 id="chatsTitle">Mga dating chat</h2>
       <p class="hint">Nasa device na ito lang ang mga ito.</p>
-      <ul id="chatList"></ul>
+      <button id="chatStars" class="stars" type="button"><span>Mga itinabi</span><b></b></button>
+      <input id="chatFind" type="search" placeholder="Hanapin sa mga chat" aria-label="Hanapin sa mga chat">
+      <ul id="chatList" class="chat-rows"></ul>
       <form method="dialog"><button>Isara</button></form>
     </dialog>
     <dialog id="passwordDialog" aria-labelledby="passwordTitle">
