@@ -6,7 +6,9 @@ const mix = (a, b, k) => a + (b - a) * k; const soft = (a, b, x) => { const k = 
 const dice = (x, y, s = 0) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 974634777); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const wrap = (v, n) => ((v % n) + n) % n;
 // Smooth noise that repeats after n steps: 0 to 1.
-function noise(x, y, n, s = 0) { const [i, j] = [floor(x), floor(y)]; const [u, v] = [x - i, y - j]; const [a, b] = [u * u * (3 - 2 * u), v * v * (3 - 2 * v)]; const at = (p, q) => dice(wrap(i + p, n), wrap(j + q, n), s); return mix(mix(at(0, 0), at(1, 0), a), mix(at(0, 1), at(1, 1), a), b); }
+function noise(x, y, n, s = 0) { // called millions of times: no arrays, no functions inside
+  const i = floor(x); const j = floor(y); const u = x - i; const v = y - j; const a = u * u * (3 - 2 * u); const b = v * v * (3 - 2 * v); const l = wrap(i, n); const r = wrap(i + 1, n); const t = wrap(j, n); const d = wrap(j + 1, n); const p = dice(l, t, s); const q = dice(l, d, s); const top = p + (dice(r, t, s) - p) * a; return top + (q + (dice(r, d, s) - q) * a - top) * b;
+}
 export function cloudy(x, y, n = 8, times = 4, s = 0) { let sum = 0; let part = 0.5; let all = 0; for (let i = 0; i < times; i++) { sum += noise(x * n, y * n, n, s + i) * part; all += part; part *= 0.5; n *= 2; } return sum / all; }
 
 /* ---------- surfaces: colour and, in the last channel, how high each point lies ---------- */
@@ -36,8 +38,14 @@ const SPAN = { wood: 2.4, cloth: 1.3, wicker: 1.2, '': 3, grass: 5, sand: 4, asp
 const ROUGH = { wood: 0.42, cloth: 0.98, tile: 0.36, asphalt: 0.86, plank: 0.7, '': 0.66, stone: 0.78 }; const DEEP = { wood: 0.16, cloth: 0.22, '': 0.12, plaster: 0.35, grass: 0.8, sand: 0.4, tile: 0.35 };
 export const paints = Object.keys(MADE_OF);
 export function pixelsOf(name, side = SIDE) { const f = MADE_OF[name] || MADE_OF['']; const out = new Uint8Array(side * side * 4); for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) { const c = f((x + 0.5) / side, (y + 0.5) / side); for (let i = 0; i < 4; i++) out[(y * side + x) * 4 + i] = max(0, min(255, c[i] * 255)); } return out; }
+// The surfaces are computed in a helper beside the page (nature-paint.js), once; where that does not work, here when they are needed.
+const painted = new Map(); let helper = null;
+export const paintsReady = () => helper ??= new Promise((done) => {
+  if (typeof Worker === 'undefined' || typeof document === 'undefined') { done(); return; } let left = paints.length; const late = setTimeout(done, 8000);
+  try { const w = new Worker(new URL('./nature-paint.js', import.meta.url), { type: 'module' }); const end = () => { clearTimeout(late); w.terminate(); done(); }; w.onmessage = ({ data: [name, pixels] }) => { painted.set(name, pixels); if (!(left -= 1)) end(); }; w.onerror = (e) => { e.preventDefault?.(); console.warn('Paint helper', e.message || ''); end(); }; w.postMessage(paints); } catch (error) { console.warn('Paint helper', error); clearTimeout(late); done(); }
+});
 const maps = new Map(); const mats = new Map();
-function mapOf(given, plain = false) { const name = plain ? `lite ${given}` : given; if (!maps.has(name)) { const t = new T.DataTexture(maps.get(given)?.image.data || pixelsOf(given), SIDE, SIDE, T.RGBAFormat); Object.assign(t, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, magFilter: T.LinearFilter, minFilter: plain ? T.LinearMipmapNearestFilter : T.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: plain ? 1 : 4, needsUpdate: true }); maps.set(name, t); } return maps.get(name); }
+function mapOf(given, plain = false) { const name = plain ? `lite ${given}` : given; if (!maps.has(name)) { const t = new T.DataTexture(maps.get(given)?.image.data || painted.get(given) || pixelsOf(given), SIDE, SIDE, T.RGBAFormat); Object.assign(t, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, magFilter: T.LinearFilter, minFilter: plain ? T.LinearMipmapNearestFilter : T.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: plain ? 1 : 4, needsUpdate: true }); maps.set(name, t); } return maps.get(name); }
 // The surface lies on a shape from its three sides, so that no shape needs a pattern of its own; a second, larger look at it hides that it repeats.
 const LAY = `
 vec3 w3 = pow(abs(vNor3), vec3(5.)); w3 /= w3.x + w3.y + w3.z; vec3 q3 = vPos3 / span3;

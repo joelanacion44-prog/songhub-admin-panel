@@ -26,7 +26,10 @@ const PARTS = /^(project|settings|voice|backdrop|font|logo|music|src:[\w-]{1,80}
 const sizeOf = (value) => (value instanceof Blob ? value.size : JSON.stringify(value)?.length || 0);
 const plainName = (project) => (project.sources?.[0]?.name || 'Project').replace(/\.[^.]*$/, '').slice(0, 60) || 'Project';
 const lengthOf = (project) => project.clips.reduce((n, c) => n + (c.out - c.in) / c.speed, 0);
-export const list = async () => (await run('list', 'readonly', (s) => s.getAll())).sort((a, b) => b.at - a.at);
+const all = async () => (await run('list', 'readonly', (s) => s.getAll())).sort((a, b) => b.at - a.at);
+export const list = async () => (await all()).filter((e) => !e.gone);
+export const BIN_DAYS = 7; // so long a project that was thrown away can be taken back
+export const bin = async () => (await all()).filter((e) => e.gone).sort((a, b) => b.gone - a.gone);
 const get = (id) => run('list', 'readonly', (s) => s.get(id));
 
 async function put(id, parts, { name, thumb, project }) {
@@ -37,7 +40,7 @@ async function put(id, parts, { name, thumb, project }) {
     if (key.startsWith('src:') && old?.sizes[key] === sizes[key]) continue; // a video in a project never changes
     await run('files', 'readwrite', (s) => s.put(value, `${id}/${key}`));
   }
-  const entry = { id, name: project.name || old?.name || name, thumb: thumb || old?.thumb || '', at: Date.now(), seconds: lengthOf(project), clips: project.clips.length, sizes };
+  const entry = { id, name: project.name || old?.name || name, thumb: thumb || old?.thumb || '', at: Date.now(), seconds: lengthOf(project), clips: project.clips.length, sizes, ...(old?.star && { star: true }), ...(old?.folder && { folder: old.folder }) };
   await run('list', 'readwrite', (s) => s.put(entry));
   for (const key of Object.keys(old?.sizes || {})) if (!(key in sizes)) await run('files', 'readwrite', (s) => s.delete(`${id}/${key}`));
   return entry;
@@ -87,6 +90,31 @@ export async function rename(id, name) {
   if (project) await run('files', 'readwrite', (s) => s.put({ ...project, name: next }, `${id}/project`));
   if (await store.read('id') === id) { const open_ = await store.read('project'); if (open_) await store.write('project', { ...open_, name: next }); }
 }
+// What the owner sets apart: a star, a folder.
+export async function sort(id, { star, folder }) {
+  const entry = await get(id);
+  if (!entry) return;
+  if (star !== undefined) entry.star = Boolean(star);
+  if (folder !== undefined) entry.folder = String(folder).trim().slice(0, 30);
+  await run('list', 'readwrite', (s) => s.put(entry));
+}
+// The pieces of the video in their order, to watch it as it was filmed: [{ file, image, from, to, speed }].
+export async function pieces(id) {
+  const project = await run('files', 'readonly', (s) => s.get(`${id}/project`));
+  if (!project) throw new Error('Wala na ang project na iyon.');
+  const files = new Map();
+  for (const { src } of project.clips) if (!files.has(src)) files.set(src, await run('files', 'readonly', (s) => s.get(`${id}/src:${src}`)));
+  return project.clips.map((c) => ({ file: files.get(c.src), image: c.kind === 'image', from: c.in, to: c.out, speed: c.speed || 1 })).filter((c) => c.file instanceof Blob);
+}
+// Thrown away, but kept for some days. The editor lets go of it at once.
+export async function discard(id) {
+  const entry = await get(id);
+  if (!entry) return;
+  await run('list', 'readwrite', (s) => s.put({ ...entry, gone: Date.now() }));
+  if (await store.read('id') === id) await store.erase();
+}
+export async function recover(id) { const entry = await get(id); if (entry) { delete entry.gone; await run('list', 'readwrite', (s) => s.put(entry)); } }
+export async function sweep() { for (const e of await bin()) if (Date.now() - e.gone > BIN_DAYS * 864e5) await remove(e.id); }
 export async function copy(id) {
   const [entry, parts] = [await get(id), await partsOf(id)];
   const name = `${entry.name.slice(0, 52)} (kopya)`;

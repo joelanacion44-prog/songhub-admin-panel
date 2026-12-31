@@ -1,3 +1,4 @@
+import { turn as breathe } from './breath.js';
 import { duckPoints, fadesOf, lengthOf, startOf, totalOf } from './timeline.js';
 import { isOn } from './overlays.js';
 import { songFades, songOf, startSong } from './song.js';
@@ -7,15 +8,9 @@ import { openDisk } from './disk.js';
 const RATE = 48000;
 const MAX_SECONDS = 20 * 60; // the sound of the whole video is kept in memory
 const BIG = { bytes: 60e6, seconds: 5 * 60 }; // of such a file only the sound that is used is read
-const BREATH = 40; // ms of work before the page may do something else
+const BREATH = 16; // ms of work before the page may do something else
 
 export class Unsupported extends Error {}
-
-const breathe = () => new Promise((resolve) => { // not a timer: those are slow in a tab that is not shown
-  const { port1, port2 } = new MessageChannel();
-  port1.onmessage = () => { port1.close(); resolve(); };
-  port2.postMessage(0);
-});
 
 // The sound between two moments of a large file, or null when there is none.
 async function soundBetween(mb, context, input, from, to) {

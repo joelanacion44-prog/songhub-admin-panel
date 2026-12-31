@@ -117,3 +117,4 @@
 }
 @media (max-width:699px) and (max-height:560px) { #inspector { height:84%; } }
 @media (prefers-reduced-motion:reduce) { #inspector,.node.now .node-art > img,.node.now .waves i,.hud-steps .now { animation:none; } #world.glides { transition:none; } }
+.node.card .glimpse.empty { visibility:hidden; }

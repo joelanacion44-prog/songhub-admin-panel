@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="new-project.css">
   <link rel="stylesheet" href="navy.css">
   <link rel="stylesheet" href="smart.css">
+  <link rel="stylesheet" href="projects.css">
 </head>
 <body class="projects">
   <header>
@@ -43,17 +44,24 @@
     </nav>
   </header>
   <main>
-    <div class="shelf-head">
-      <h2>Mga project mo</h2>
-      <p>Kusang naitatabi rito ang ine-edit mo kapag nagsimula ka ng bago. Nasa device na ito lang ang mga file.</p>
+    <div class="lib-head">
+      <div><h2>Mga project mo</h2><p>Kusang naitatabi rito ang ine-edit mo. Nasa device na ito lang ang mga file.</p></div>
       <div class="actions"><button id="new" class="primary" type="button">Bagong project</button><button id="import" type="button">Magbukas ng file ng project</button></div>
       <input id="file" type="file" accept=".videoproject,application/octet-stream" hidden>
-      <p id="note" role="status"></p>
-      <label id="findPart" hidden>Hanapin <input id="find" type="search" autocomplete="off"></label>
+    </div>
+    <p id="note" role="status"></p>
+    <section id="lead" aria-label="Huling ginawa" hidden></section>
+    <div id="tools" hidden>
+      <div id="folders" role="group" aria-label="Piliin ang ipapakita"></div>
+      <div class="lib-find"><label id="findPart">Hanapin <input id="find" type="search" autocomplete="off" placeholder="Hanapin ang project"></label><select id="order" aria-label="Ayos ng listahan"><option value="at">Pinakabago</option><option value="name">Pangalan</option><option value="seconds">Pinakamahaba</option><option value="size">Pinakamalaki</option></select></div>
     </div>
     <p id="none" hidden>Wala pang project. Pindutin ang Bagong project para magsimula.</p>
+    <p id="nothing" hidden>Walang project na ganyan.</p>
     <ul id="list"></ul>
-    <p id="room"></p>
+    <details id="binPart" hidden><summary>Basurahan <b id="binMany"></b></summary><p class="hint">Mabubura nang tuluyan pagkalipas ng 7 araw.</p><ul id="bin"></ul></details>
+    <div id="room" hidden><span id="roomSay"></span><i><b id="roomBar"></b></i></div>
+    <dialog id="peek" aria-labelledby="peekName"><h2 id="peekName"></h2><div id="peekView"></div><p class="hint">Hilaw na kuha ito. Nasa Editor ang captions, effects at musika.</p><div class="actions"><button id="peekOpen" class="primary" type="button">Buksan sa Editor</button><button id="peekShut" type="button">Isara</button></div></dialog>
+    <dialog id="askBox" aria-labelledby="askTitle"><form method="dialog"><h2 id="askTitle"></h2><label id="askLabel"><span></span><input id="askField" maxlength="60" autocomplete="off" list="folderNames"></label><datalist id="folderNames"></datalist><div class="actions"><button class="primary" value="ok">I-save</button><button value="" formnovalidate>Huwag na</button></div></form></dialog>
   </main>
   <script type="module" src="owner.js"></script>
   <script type="module" src="projects-page.js"></script>

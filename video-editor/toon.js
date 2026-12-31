@@ -1,5 +1,6 @@
 // Animated 2D scenes made on this device: no key, no queue, no cost. The words of a scene choose the place, the person and the things.
-import { drawBloke, drawHost, readyBloke } from './bloke.js';
+import { aheadBloke, drawBloke, drawHost, readyBloke } from './bloke.js';
+import { pacer } from './breath.js';
 import { drawAir, drawFront } from './air.js';
 import { ambienceOf } from './ambience.js';
 import { LIT, lookFor } from './style-engine.js';
@@ -74,12 +75,17 @@ export function drawToon(ctx, w, h, t, seconds, plan) {
   if (plan.front) drawFront(ctx, w, h, t, plan.front);
 }
 
+// Asks for that picture beforehand, so that the page does not stand still for it.
+export const aheadToon = async (w, h, t, seconds, plan) => { if (STYLES[plan.style] && !plan.host) await aheadBloke(w, h, t, clamp(t / seconds), plan); };
+
 // Makes the clip of a scene. onFrame(canvas, part) sees every picture; stopped() ends it early with null.
 // quiet: without the sound of the place.
 export const makeToon = async (plan, shape, seconds, onFrame, stopped, quiet = false) => {
   await readyScene(plan);
   const sound = quiet ? null : await ambienceOf(plan, seconds).catch((error) => { console.warn('No sound', error); return null; });
-  return filmOf((ctx, width, height, time) => drawToon(ctx, width, height, time, seconds, plan), shape, seconds, onFrame, stopped, sound);
+  const draw = (ctx, width, height, time) => drawToon(ctx, width, height, time, seconds, plan);
+  if (STYLES[plan.style] && !plan.host) draw.ahead = (width, height, time) => aheadToon(width, height, time, seconds, plan); // the chip works while the page goes on
+  return filmOf(draw, shape, seconds, onFrame, stopped, sound);
 };
 // Works over every finished frame of the films that begin from now on; null: nothing. See thrill.js.
 let lens = null;
@@ -121,17 +127,20 @@ async function filmAt(scale, draw, shape, seconds, onFrame, stopped, sound = nul
     if (voice) { await voice.add(sound); voice.close(); }
     const frames = Math.round(seconds * FPS);
     let began = 0;
+    const rest = pacer();
+    let shown = 0;
+    let next = null; // the picture after this one, already asked for
     for (let i = 0; i < frames; i++) {
       if (i === 3) began = performance.now(); // the first ones load things
       if (scale > 1 && i === 15 && (performance.now() - began) / 12 > LONGEST_FRAME) throw new Slow();
       if (stopped()) { await output.cancel(); return null; }
+      if (draw.ahead) await (next || draw.ahead(width, height, i / FPS));
       await draw(ctx, width, height, i / FPS);
+      if (draw.ahead && i + 1 < frames) { next = draw.ahead(width, height, (i + 1) / FPS); next.catch(() => {}); }
       over?.(ctx, width, height, i / FPS);
       await video.add(i / FPS, 1 / FPS);
-      if (i % 5 === 0) {
-        onFrame(canvas, i / frames);
-        await new Promise((resolve) => { setTimeout(resolve); }); // lets the page breathe
-      }
+      if (performance.now() - shown > (document.hidden ? 1000 : 120)) { onFrame(canvas, i / frames); shown = performance.now(); }
+      await rest(); // the page answers in between
     }
     await output.finalize();
   } catch (error) {

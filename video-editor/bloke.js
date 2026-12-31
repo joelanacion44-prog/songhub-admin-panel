@@ -1,5 +1,6 @@
 // "3D bloke": a scene in a real 3D world of blocks, drawn in ink and three steps of light, filmed in several shots the way short story videos are:
 // a crane from above, a walk up to the person, somebody seen from the back, the thing from close by, the face. The camera never stands still.
+import { drawn, turn } from './breath.js';
 import { placeFor } from './camera.js';
 import { ALIKE, DOINGS, SPEED } from './doings.js';
 import { bring, keyOf } from './art.js';
@@ -7,7 +8,7 @@ import { extra, lookOf, somebody } from './bloke-folk.js';
 import { beast, beastIn, spotOf } from './bloke-beasts.js';
 import { cloudsOf } from './bloke-pixel.js';
 import { allowNature, board, chance, forget, inkMat, Kit, loadThree, nature, setLook, T } from './bloke-kit.js';
-import { heaven, lighten, paintSky, wind } from './nature.js';
+import { heaven, lighten, paintSky, wind, paintsReady } from './nature.js';
 import { buildPlace, CROWDED, isIndoors, makeProp, propFor } from './bloke-world.js';
 import { DRAWN, lookFor } from './style-engine.js';
 import { through } from './bloke-lens.js';
@@ -51,12 +52,14 @@ const UNSEEN = /\b(wala|walang|nawala|nawawala|naglaho|hindi (?:niya )?(?:makita
 const NOTES = /\b(kumanta|umawit|kanta|awit|sing|sang|singing|song)\w*/i;
 
 let view = null; // one renderer for everything on the page
+let uses = 0; // how often it was taken, so that a picture that waits is known to be the last one
 let broken = false;
 // A computer without a good graphics card gets fewer dots and shadows that are renewed less often; the first pictures show how fast it is.
 const pace = { seen: 0, spent: 0, slow: false, turn: 0 };
 function renderer(w, h) {
+  uses += 1;
   if (!view) {
-    view = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    view = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' }); // the picture is fetched a little later, see aheadBloke()
     view.outputColorSpace = T.SRGBColorSpace; view.localClippingEnabled = true;
     view.shadowMap.enabled = true; view.shadowMap.type = T.PCFShadowMap; view.shadowMap.autoUpdate = false;
     view.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); worlds.clear(); view = null; });
@@ -213,7 +216,7 @@ function worldOf(plan) {
 
 export async function readyBloke(plan) {
   try {
-    await Promise.all([loadThree(), document.fonts?.load('900 60px Archivo').catch(() => {}), bring([keyOf('📱')].filter(Boolean))]);
+    await Promise.all([loadThree(), paintsReady(), document.fonts?.load('900 60px Archivo').catch(() => {}), bring([keyOf('📱')].filter(Boolean))]);
     const probe = document.createElement('canvas').getContext('webgl2'); broken = !probe; probe?.getExtension('WEBGL_lose_context')?.loseContext();
   } catch (error) { console.warn('No 3D here', error); broken = true; }
   if (broken && !plan.back3dTried) { plan.back3dTried = true; await readyKomiks(plan); }
@@ -245,8 +248,27 @@ function filming(shot, world, side) {
 
 // A world of cubes with a herd, a giant or an animal is filmed from far and high, not as a talk between people.
 const roams = (world) => world.pixel && Boolean(world.herd.length || world.giant || world.animal);
+// The next picture is asked of the graphics chip and waited for without holding up the page. drawBloke() with the same values then only has to fetch it.
+let asked = null; // { plan, t, w, h, cut, side, spent }
+export async function aheadBloke(w, h, t, part, plan) {
+  if (!T || broken) return; asked = null; let world = worldOf(plan);
+  if (!world.warm) { // the first picture of a place: its materials are made ready beside the page, not all in one go
+    world.warm = true; await turn(); const cam = (world.cam ??= new T.PerspectiveCamera(40, w / h, 0.1, 200)); await renderer(w, h).compileAsync(world.scene, cam).catch((error) => console.warn('Warm', error)); if (!view) return; world = worldOf(plan);
+  }
+  const began = performance.now(); const made = paint3d(w, h, t, part, plan); const mine = uses; await drawn(view.getContext()); if (view && uses === mine) asked = { mine, plan, t, w, h, ...made, spent: performance.now() - began };
+}
 export function drawBloke(ctx, w, h, t, part, plan) {
   if (!T || broken) { drawKomiks(ctx, w, h, t, part, plan); return; }
+  const ready = asked && asked.plan === plan && asked.t === t && asked.w === w && asked.h === h && asked.mine === uses ? asked : null; asked = null; const began = performance.now(); const { cut, side } = ready || paint3d(w, h, t, part, plan); const world = worldOf(plan);
+  ctx.imageSmoothingQuality = 'low'; // the better one takes as long as the drawing itself
+  ctx.drawImage(view.domElement, 0, 0, w, h);
+  if (!pace.slow && !cut && pace.seen < 8 && ++pace.seen > 2) {
+    if (!ready) { const raw = view.getContext(); raw.readPixels(0, 0, 1, 1, raw.RGBA, raw.UNSIGNED_BYTE, new Uint8Array(4)); } // waits until it is really drawn
+    pace.spent += ready ? ready.spent : performance.now() - began; if (pace.seen === 8 && pace.spent / 6 > 55) { if (nature() && !pace.lite) { pace.lite = true; pace.seen = 0; pace.spent = 0; } else pace.slow = true; } // first the land gets lighter, and only then the picture smaller
+  }
+  if (!world.pixel && !world.eng) ctx.drawImage(lightOf(w, h, side, plan.time === 'night'), 0, 0);
+}
+function paint3d(w, h, t, part, plan) {
   const seconds = part > 0.001 ? t / part : 5;
   plan.shots ??= {};
   const shots = (plan.shots[Math.round(seconds * 20)] ??= plan.host || roams(worldOf(plan)) ? shotsOf(plan, seconds) : (plan.tail && seconds > plan.tail + 1.5 ? (list) => closing(list, seconds) : (list) => list)(directed({ say: plan.say, n: plan.n, act: plan.act, angle: plan.angle, pair: Boolean(plan.pair), grand: isGrand(plan.spot), things: worldOf(plan).beside !== null || Boolean(amountIn(plan.say || '')) }, plan.tail && seconds > plan.tail + 1.5 ? seconds - plan.tail : seconds)));
@@ -318,20 +340,14 @@ export function drawBloke(ctx, w, h, t, part, plan) {
   cam.lookAt(film.see[0] + ax, film.see[1] - (lies ? 0 : down) - low, film.see[2] + az);
   cam.rotateZ(placed ? placed.roll || 0 : shot.view ? 0 : side * 0.02 * (1 - run));
   if (hero.userData.paper) { hero.userData.face(cam); other?.userData.face?.(cam); for (const p of crowd) p.userData.face?.(cam); for (const p of world.life.passers || []) p.userData.face?.(cam); mirrored(world, beside, cam); }
-  const began = performance.now(); if (world.real && !world.paper && beside?.userData.glass) reflect(world, beside);
+  if (world.real && !world.paper && beside?.userData.glass) reflect(world, beside);
   const fine = pace.slow ? 0.7 : 1;
   const gl = renderer(Math.round(w * fine), Math.round(h * fine));
   inkMat().uniforms.wide.value = (wide ? 0.8 : 1.15) * (pixel ? 0.6 : plan.style === 'craft' ? 1.25 : 1); inkMat().uniforms.color.value.set(world.line);
   const cut = world.last !== shot; world.last = shot; if (cut && pace.slow) world.lens = false;
   gl.shadowMap.needsUpdate = !pace.slow || cut || pace.turn++ % 4 === 0;
   if (world.lens) through(gl, scene, cam, { focus: Math.max(1.6, cam.position.distanceTo(new T.Vector3(film.thing ? 0 : hero.position.x, 1.8, film.thing ? 2.3 : hero.position.z))), soft: { face: 1, insert: 1, mid: 0.75, wide: 0.35 }[shot.kind] ?? 0.5, glow: world.eng.glow }); else gl.render(scene, cam);
-  ctx.imageSmoothingQuality = 'low'; // the better one takes as long as the drawing itself
-  ctx.drawImage(gl.domElement, 0, 0, w, h);
-  if (!pace.slow && !cut && pace.seen < 8 && ++pace.seen > 2) {
-    const raw = gl.getContext(); raw.readPixels(0, 0, 1, 1, raw.RGBA, raw.UNSIGNED_BYTE, new Uint8Array(4)); // waits until it is really drawn
-    pace.spent += performance.now() - began; if (pace.seen === 8 && pace.spent / 6 > 55) { if (nature() && !pace.lite) { pace.lite = true; pace.seen = 0; pace.spent = 0; } else pace.slow = true; } // first the land gets lighter, and only then the picture smaller
-  }
-  if (!pixel && !world.eng) ctx.drawImage(lightOf(w, h, side, plan.time === 'night'), 0, 0);
+  return { cut, side };
 }
 
 // Only the place, for the ink cartoon and for thumbnails; null without 3D. Kept for a while, because every scene there asks again.

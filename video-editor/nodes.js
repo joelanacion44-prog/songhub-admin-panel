@@ -1,4 +1,5 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
+import { posterOf } from './poster.js';
 import { toSrt } from './captions.js';
 import { addPack, ancestors, arrange, CHANNELS, CHECK, childrenOf, connect, DAILY, EXAMPLES, filmNode, gatesOf, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, between, canRest, insert, isOff, wired, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, tieEnd, wholeOffice } from './graph.js';
 import { flowProblem, loadFlows, parseFlow } from './flow.js';
@@ -61,7 +62,7 @@ import { phoneButton } from './phone.js';
 import * as store from './store.js';
 import { onBench, upload } from './studio.js';
 import { makeCover } from './coverart.js';
-import { drawToon, makeToon, planScene, readyScene, setClear, setEngine, setLens } from './toon.js';
+import { aheadToon, drawToon, makeToon, planScene, readyScene, setClear, setEngine, setLens } from './toon.js';
 import { choiceOf, LIT, lookFor } from './style-engine.js';
 import { withoutSlop } from './original.js';
 import { levelsOf } from './acting.js';
@@ -93,9 +94,16 @@ let stop = null; // stops the run
 let held = ''; // the node whose output waits for an input
 
 const saveGraph = () => { try { localStorage.setItem(KEY, JSON.stringify(graph)); } catch { status('Hindi ma-save ang mga node sa browser na ito.', true); } };
-const saveResults = () => {
+// All films are written each time, so what is asked for while the disk is busy is written once, together, after it.
+let writing = null; let writeNext = null;
+const saveNow = () => {
   results = Object.fromEntries(Object.entries(results).filter(([id]) => nodeOf(graph, id)));
   return store.write('nodes', results).catch(() => status('Hindi ma-save ang mga resulta sa browser na ito.', true));
+};
+const saveResults = () => {
+  if (writing) return writeNext ??= writing.then(() => { writeNext = null; return saveResults(); });
+  writing = saveNow().then(() => { writing = null; });
+  return writing;
 };
 const remember = () => { past = [...past, JSON.stringify(graph)].slice(-40); $('undo').disabled = false; };
 const free = () => { if (stop) status('Tumatakbo pa. Itigil muna bago baguhin ang mga node.', true); return !stop; };
@@ -547,8 +555,7 @@ const workOf = (node) => states.get(node.id)?.say || results[node.id]?.note || '
 // The result as a small picture on the card; the whole of it is in the panel.
 function glimpse(node) {
   const r = results[node.id]; if (!r || states.get(node.id)?.kind === 'now') return []; const film = r.video || r.preview || r.clips?.[0]?.video;
-  if (r.picture) return [Object.assign(make('img', '', 'glimpse'), { src: linkOf(r.picture), alt: '', draggable: false })];
-  return film ? [Object.assign(make('video', '', 'glimpse'), { src: `${linkOf(film)}#t=0.6`, muted: true, playsInline: true, preload: 'metadata' })] : [];
+  const from = r.picture || film; return from instanceof Blob ? [posterOf(from)] : [];
 }
 function pickFiles(node, main = false) {
   const chosen = files.get(node.id) || []; const input = Object.assign(make('input'), { type: 'file', accept: 'video/*,image/*', multiple: true, hidden: true });
@@ -745,7 +752,7 @@ function sample(node) {
     for (const [n, i] of chosen.entries()) {
       const scene = { ...all[i], draw: { ...all[i].draw, ...(place && { place }), ...(time && { time }), ...(weather && { weather }), ...(things.length && { show: things }), ...((place || time) && { fixed: true }) } }; const plan = planScene(scene, i, all.length + (own ? 0 : 1), story, who, style); const angle = angleOf(node.values.angle, i, all.length); plan.angle = angle; plan.engine = lit ? lookFor(choiceOf(node.values, dark), plan) : null;
       const view = plan.show.length && n === 1 ? ['insert', 'insert'] : [['full', 'wide'], ['side', 'mid'], ['mid', 'mid']][n]; plan.shots = new Proxy({}, { get: () => [{ view: view[0], kind: view[1], n: n * 2, from: 0, to: 4 }], set: () => true });
-      await readyScene(plan); const f = Object.assign(make('canvas'), { width: fw, height: fh }); const x = f.getContext('2d'); drawToon(x, fw, fh, 1.75, 4, plan);
+      await readyScene(plan); const f = Object.assign(make('canvas'), { width: fw, height: fh }); const x = f.getContext('2d'); await aheadToon(fw, fh, 1.75, 4, plan); drawToon(x, fw, fh, 1.75, 4, plan);
       for (const one of [!LIT.includes(style) && bendOf(angle), !lit && lightOver(light)]) if (one) one(x, fw, fh, 1.75);
       c.save(); c.beginPath(); c.roundRect(n * (fw + 8), 0, fw, fh, 14); c.clip(); c.drawImage(f, n * (fw + 8), 0); c.restore(); if (canvas.isConnected) canvas.getContext('2d').drawImage(big, 0, 0); await new Promise((ok) => { setTimeout(ok, 60); });
     }
@@ -1261,7 +1268,7 @@ function showWork(id, say, picture, part = 0) {
   if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
   canvas.getContext('2d').drawImage(picture, 0, 0, width, height);
 }
-const keep = async (id, result) => { results[id] = result; if (result.video) import('./edit-told.js').then((m) => m.tellEdit(result.video, result.name || 'Nodes', 'Nodes')); mark(id, 'done', result.note || 'Tapos na'); await saveResults(); };
+const keep = async (id, result) => { results[id] = result; if (result.video) import('./edit-told.js').then((m) => m.tellEdit(result.video, result.name || 'Nodes', 'Nodes')); mark(id, 'done', result.note || 'Tapos na'); saveResults(); }; // the work goes on while the disk writes; start() waits for it at the end
 const old = (node, part) => (results[node.id]?.[part] && results[node.id].sign === signOf(graph, node) ? results[node.id][part] : null);
 
 // What is behind a script: the words of the user, or the idea that was chosen from the trends.
@@ -2810,6 +2817,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
   if (!problem && !graph.only) for (const n of ready) if (n.type === 'prompt' && results[n.id]) results[n.id].used = true; // the next run may have a new one
   if (!problem && ready.some((n) => n.type === 'prompt')) await saveResults();
   await returnStory(kept);
+  await saveResults();
   lock?.release().catch(() => {});
   stop = null;
   teller.end(problem);

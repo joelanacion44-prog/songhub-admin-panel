@@ -176,7 +176,7 @@ Kasya|Fit
 Gamit|Tools
 Itsura|Look
 Magdagdag ng clip|Add a clip
-Pangalan ng project|Project name
+Pangalan ng project|Name of the project
 Utusan ang AI|Ask the AI
 Ano ang gusto mong baguhin?|What do you want to change?
 Pagandahin ang kulay ng buong video|Improve the colour of the whole video
@@ -4667,7 +4667,7 @@ Gagayahin ang kulay, liwanag at disenyo ng ibang larawan. Hindi kinokopya ang ta
 Kapag ginamit ang AI, isang maliit na kopya ng larawan ang ipinapadala para makita niya. Sa device mo ginagawa ang edit.|When AI is used, a small copy of the picture is sent so that it can see it. The editing is done on your device.
 Ano ang gusto mong mangyari?|What do you want to happen?
 Walang nagawa|Nothing was done
-Ibalik|Undo
+Ibalik|Take back
 {0} ang ginawa ni {1}|{0} things done by {1}
 Hindi mapahiran ang larawan habang nasa collage o ibang sukat.|The picture cannot be brushed while it is in a collage or another size.
 May bahaging hindi mabura dahil malaki ito sa larawan.|One part could not be erased because it is large in the picture.
@@ -8467,4 +8467,30 @@ Nakuha na ang clip.|The clip is in.
 Kumpleto na ang mga clip. Pindutin ang Palitan sa eksenang gusto mong baguhin.|All clips are there. Press Change at the scene you want to replace.
 Nakopya ang utos ng clip {0}. I-paste sa Google Flow, piliin ang {1} at {2} segundo.|The prompt of clip {0} is copied. Paste it into Google Flow and choose {1} and {2} seconds.
 Nakopya ang lahat ng utos. Isa-isa itong ilagay sa Flow.|All prompts are copied. Put them into Flow one by one.
-Hindi makopya. Pindutin nang matagal ang utos para kopyahin.|It cannot be copied. Press and hold the prompt to copy it.`);
+Hindi makopya. Pindutin nang matagal ang utos para kopyahin.|It cannot be copied. Press and hold the prompt to copy it.
+Kusang naitatabi rito ang ine-edit mo. Nasa device na ito lang ang mga file.|What you edit is kept here by itself. The files are only on this device.
+Huling ginawa|Last made
+Nakabukas sa Editor|Open in the Editor
+Ituloy ang edit|Go on editing
+Hanapin ang project|Search your projects
+Ayos ng listahan|Order of the list
+Pinakamahaba|Longest
+Pinakamalaki|Largest
+Walang project na ganyan.|No such project.
+Basurahan|Trash
+Basurahan {0}|Trash {0}
+Mabubura nang tuluyan pagkalipas ng 7 araw.|Deleted for good after 7 days.
+Hilaw na kuha ito. Nasa Editor ang captions, effects at musika.|This is the raw footage. The captions, effects and music are in the Editor.
+Paborito|Favorites
+Gawing paborito|Make a favorite
+Alisin sa paborito|Remove from favorites
+Ilagay sa folder|Put in a folder
+Ilipat ng folder|Move to another folder
+Folder ng project|Folder of the project
+Pangalan ng folder (blangko kung wala)|Name of the folder (empty for none)
+{0}, {1} araw pa|{0}, {1} more days
+Burahin na|Delete now
+Nasa Basurahan na ang “{0}”. Puwede pang ibalik sa loob ng 7 araw.|“{0}” is in the trash. You can take it back within 7 days.
+Naibalik ang “{0}”.|“{0}” is back.
+Walang video sa project na ito.|There is no video in this project.
+File ng project lang (.videoproject) ang puwedeng i-drop dito.|Only a project file (.videoproject) can be dropped here.`);

@@ -1,3 +1,4 @@
+import { pacer } from './breath.js';
 // Makes a new video file that plays a part of another one backwards, with its sound backwards too when that is asked for.
 const FPS = 30;
 const LONGEST_SIDE = 1920;
@@ -57,6 +58,7 @@ export async function reverseVideo(file, from, to, { onProgress, cancelled = () 
     const piece = Math.max(4, Math.min(20, Math.floor(40e6 / (width * height))));
     const sink = new mb.CanvasSink(track, { width, height, fit: 'fill', poolSize: 0 });
     let written = 0;
+    const rest = pacer();
     for (let end = total; end > 0; end -= piece) {
       const start = Math.max(0, end - piece);
       const times = Array.from({ length: end - start }, (_, i) => Math.max(first, Math.min(to - 0.001, from + (start + i) / FPS)));
@@ -69,6 +71,7 @@ export async function reverseVideo(file, from, to, { onProgress, cancelled = () 
         if (frame) ctx.drawImage(frame.canvas, 0, 0, width, height);
         await video.add(written / FPS, 1 / FPS);
         written++;
+        await rest();
       }
       onProgress(written / total);
     }

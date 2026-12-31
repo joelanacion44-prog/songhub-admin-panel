@@ -1,3 +1,4 @@
+import { pacer } from './breath.js';
 // Reads the pictures of a part of a video one by one, lets something be done with each, and writes them as a new video with the same sound.
 const FPS = 30;
 export const even = (n) => Math.max(2, Math.round(n / 2) * 2);
@@ -69,11 +70,13 @@ export async function writeVideo({ width, height, seconds, name, sound = null, r
   try {
     if (audio) { await audio.add(sound); audio.close(); }
     const total = Math.max(1, Math.round(seconds * FPS));
+    const rest = pacer(); let told = 0;
     for (let i = 0; i < total; i++) {
       if (stopped()) { await output.cancel(); return null; }
       await paint(ctx, i, i / FPS);
       await video.add(i / FPS, 1 / FPS);
-      if (i % 4 === 0) { onPart(i / total); await new Promise((ok) => { setTimeout(ok); }); }
+      if (performance.now() - told > 120) { onPart(i / total); told = performance.now(); }
+      await rest();
     }
     await output.finalize();
   } finally { if (!['finalized', 'canceled'].includes(output.state)) await output.cancel().catch(() => {}); }
