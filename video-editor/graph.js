@@ -210,8 +210,19 @@ export const nextOf = (graph, id) => {
 // Everything that decides what comes out of a node, to know if an earlier result can be used again.
 export const signOf = (graph, node) => JSON.stringify([node, ...ancestors(graph, node.id)].map((n) => [n.type, n.type === 'idea' ? { topic: n.values.topic } : n.type === 'prompt' ? { ...n.values, use: undefined, fresh: undefined } : n.type === 'script' && !n.values.content ? { ...n.values, content: undefined } : n.type === 'calendar' ? {} : n.type === 'toon' ? { ...n.values, first: undefined, jolt: undefined } : n.values])); // the first shot and the jolts are laid over the scenes later, so the scenes stay
 
-// Places the nodes by how far they are from the start. size(id): { w, h }; wide: from left to right, otherwise from top to bottom.
-export function arrange(graph, size, wide) {
+// In which rows columns of these widths and heights are seen the largest, in a room of so many points: the number of columns of every row. Fewer rows when it makes no difference.
+export const ROWS = 84; export const LARGEST = 1.2; // on a large screen the nodes are larger too
+export function rowsFor(sizes, room, gap = 88) {
+  const all = sizes.length; let best = { scale: 0, rows: [all] };
+  for (let most = all; most >= 1; most--) {
+    const rows = []; for (let i = 0; i < all; i += most) rows.push(Math.min(most, all - i)); let i = 0; let wide = 0; let high = -ROWS;
+    for (const n of rows) { const row = sizes.slice(i, i + n); i += n; wide = Math.max(wide, row.reduce((sum, s) => sum + s.w + gap, -gap)); high += Math.max(...row.map((s) => s.h)) + ROWS; }
+    const scale = Math.min(LARGEST, room.w / (wide + (rows.length > 1 ? 96 : 0)), room.h / high); /* at the sides the wire to the next row */ if (scale > best.scale + 0.02) best = { scale, rows };
+  }
+  return best.rows;
+}
+// Places the nodes by how far they are from the start. size(id): { w, h }; wide: from left to right, otherwise from top to bottom. room: { w, h }, what is seen of the board: a long line goes on in a new row, so that the whole of it is seen.
+export function arrange(graph, size, wide, room = null) {
   graph = wired(graph);
   const gap = { along: wide ? 88 : 62, across: wide ? 26 : 22 };
   const ranks = [];
@@ -221,6 +232,11 @@ export function arrange(graph, size, wide) {
     [...lines, ...ends].forEach(visit);
   };
   graph.nodes.filter((n) => !parentOf(graph, n.id)).forEach(visit);
+  if (wide && room) {
+    const columns = ranks.filter(Boolean); const sizes = columns.map((rank) => ({ w: Math.max(...rank.map((n) => size(n.id).w)), h: rank.reduce((sum, n) => sum + size(n.id).h + gap.across, -gap.across) })); let i = 0; let top = 0;
+    for (const many of rowsFor(sizes, room, gap.along)) { let x = 0; let high = 0; for (let k = 0; k < many; k++, i++) { let y = top; for (const n of columns[i]) { Object.assign(n, { x, y }); y += size(n.id).h + gap.across; } x += sizes[i].w + gap.along; high = Math.max(high, sizes[i].h); } top += high + ROWS; }
+    return;
+  }
   let along = 0;
   for (const rank of ranks) {
     let across = 0;

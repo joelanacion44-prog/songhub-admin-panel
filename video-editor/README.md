@@ -156,6 +156,7 @@ Website para i-edit ang maiikling video:
 - **13 kilos sa araw-araw** (`chores.js`, `chore-things.js`, `chore-things-2d.js`): gitara, video game, dilig, pinta, tahi, sipilyo, suklay, bilang ng pera, kumpuni, tapon ng basura, talumpati, selfie, abot
 - **6 lugar pa** (`city-places.js`): bangko, korte, library, salon, zoo, swimming pool
 - **Tuloy-tuloy na kuwento** (`continuity.js`): ang lugar at oras ay nananatili hanggang may magbago sa kuwento
+- **Mapa sa mga hilera** (`rowsFor` sa `graph.js`): ang mahabang workflow ay tumutuloy sa susunod na hilera para kita ang kabuuan
 - **Storyboard** (`node-board.js`): bawat eksena bago gawin ang video, puwedeng baguhin ang kilos, lugar, oras at tauhan
 - **Basa sa kuwento** (`story-sense.js`): takot, mag-isa, kung sino ang dumating; ang hawak ay laging nasa ilalim ng mukha
 - **Iisang itsura** (`term.css`, class na `term` mula sa `lang.js`): hacker style sa buong site; ang dating kulay ay nasa Settings

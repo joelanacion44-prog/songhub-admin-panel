@@ -1,7 +1,7 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
 import { posterOf } from './poster.js';
 import { toSrt } from './captions.js';
-import { addPack, ancestors, arrange, CHANNELS, CHECK, childrenOf, connect, DAILY, EXAMPLES, filmNode, gatesOf, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, between, canRest, insert, isOff, wired, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, titlesOf, withTitle, tieEnd, wholeOffice } from './graph.js';
+import { LARGEST, addPack, ancestors, arrange, CHANNELS, CHECK, childrenOf, connect, DAILY, EXAMPLES, filmNode, gatesOf, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, between, canRest, insert, isOff, wired, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, titlesOf, withTitle, tieEnd, wholeOffice } from './graph.js';
 import { flowProblem, loadFlows, parseFlow } from './flow.js';
 import { nameOfStep, runFlow } from './flow-run.js';
 import { wireAll, wireIn } from './guide.js';
@@ -143,12 +143,12 @@ const sizeOf = (id) => ({ w: cardOf(id).offsetWidth, h: cardOf(id).offsetHeight 
 // smallest: how small the nodes may become; what does not fit is then reached by moving the board.
 function fit(smallest = 0.25) {
   const boxes = graph.nodes.map((n) => ({ ...n, ...sizeOf(n.id) }));
-  const left = Math.min(...boxes.map((b) => b.x));
+  const folded = graph.wide && graph.wires.some((w) => { const [a, b] = [nodeOf(graph, w.from), nodeOf(graph, w.to)]; return a && b && b.x < a.x; }) ? 48 : 0; const left = Math.min(...boxes.map((b) => b.x)) - folded;
   const top = Math.min(...boxes.map((b) => b.y));
-  const w = Math.max(...boxes.map((b) => b.x + b.w)) - left;
+  const w = Math.max(...boxes.map((b) => b.x + b.w)) + folded - left;
   const h = Math.max(...boxes.map((b) => b.y + b.h)) - top;
-  const [bw, bh] = [$('space').clientWidth, $('space').clientHeight];
-  const scale = Math.min(1, Math.max(smallest, Math.min((bw - 64) / w, (bh - 100) / h)));
+  const [bw, bh] = [$('space').clientWidth - (graph.wide ? 50 : 0), $('space').clientHeight]; // at the right stand the keys for near and far
+  const scale = Math.min(graph.wide ? LARGEST : 1, Math.max(smallest, Math.min((bw - 64) / w, (bh - 100) / h)));
   eye.scale = scale;
   eye.x = w * scale <= bw - 64 ? (bw - w * scale) / 2 - left * scale : 32 - left * scale;
   eye.y = h * scale <= bh - 100 ? Math.max(74, (bh - 40 - h * scale) / 2) - top * scale : Math.max(76, ($('hudLine')?.offsetHeight || 0) + 30) - top * scale; // under the line about the board
@@ -173,7 +173,10 @@ const point = (id, side) => {
   if (graph.wide) return { x: n.x + (side === 'out' ? w : 0), y: n.y + 42 };
   return { x: n.x + w / 2, y: n.y + (side === 'out' ? h : 0) };
 };
+// A wire to the next row runs like the line of a circuit: out, down into the lane between the rows, back, and in from the left.
+const lane = (a, b) => (graph.wide && b.x < a.x + 12 ? (b.y > a.y + 60 ? Math.max(b.y - 42 - 36, a.y + 18) : Math.min(a.y, b.y) - 42 - 30) : null);
 function curve(a, b) {
+  const y = lane(a, b); if (y !== null) { const [r, x1, x2, up] = [12, a.x + 34, b.x - 40, y < a.y ? -1 : 1]; const into = b.y > y ? 1 : -1; return `M${a.x} ${a.y}H${x1 - r}Q${x1} ${a.y} ${x1} ${a.y + r * up}V${y - r * up}Q${x1} ${y} ${x1 - r} ${y}H${x2 + r}Q${x2} ${y} ${x2} ${y + r * into}V${b.y - r * into}Q${x2} ${b.y} ${x2 + r} ${b.y}H${b.x}`; }
   const bend = Math.max(40, Math.abs(graph.wide ? b.x - a.x : b.y - a.y) / 2);
   return graph.wide ? `M${a.x} ${a.y}C${a.x + bend} ${a.y} ${b.x - bend} ${b.y} ${b.x} ${b.y}` : `M${a.x} ${a.y}C${a.x} ${a.y + bend} ${b.x} ${b.y - bend} ${b.x} ${b.y}`;
 }
@@ -220,7 +223,7 @@ function drawWires(loose) { // loose: { from, x, y }, a wire that is being pulle
   quiet = false;
   for (const button of $('world').querySelectorAll('.snip')) {
     const [a, b] = [point(button.dataset.from, 'out'), point(button.dataset.to, 'in')];
-    Object.assign(button.style, { left: `${(a.x + b.x) / 2}px`, top: `${(a.y + b.y) / 2}px` });
+    const y = lane(a, b); Object.assign(button.style, { left: `${(a.x + b.x) / 2}px`, top: `${y ?? (a.y + b.y) / 2}px` });
   }
 }
 // A node that grew, because its result is in it now, pushes the ones below it down.
@@ -231,6 +234,10 @@ function settle() {
       const more = sizeOf(n.id).h - (heights.get(n.id) ?? sizeOf(n.id).h);
       if (more) for (const next of graph.nodes) if (ancestors(wired(graph), next.id).includes(n)) next.y += more;
     }
+  }
+  if (graph.wide) { // a row that got higher pushes the rows below it down, all of it together
+    const rows = new Map(); for (const n of graph.nodes) { const row = rows.get(n.y) || [0, 0]; const now = sizeOf(n.id).h; rows.set(n.y, [Math.max(row[0], heights.get(n.id) ?? now), Math.max(row[1], now)]); }
+    for (const [y, [was, now]] of [...rows].sort((a, b) => b[0] - a[0])) if (now !== was) for (const n of graph.nodes) if (n.y >= y + was + 40) n.y += now - was;
   }
   heights = new Map(graph.nodes.map((n) => [n.id, sizeOf(n.id).h]));
   const done = [];
@@ -987,10 +994,10 @@ function tidy() {
   heights.clear(); localStorage.setItem('nodes-compact', '1');
   graph.wide = isWide();
   render();
-  arrange(graph, sizeOf, graph.wide);
+  arrange(graph, sizeOf, graph.wide, { w: $('space').clientWidth - 114, h: $('space').clientHeight - 130 });
   saveGraph();
   render();
-  fit(graph.wide ? 0.85 : 0.72);
+  fit(graph.wide ? 0.74 : 0.72);
 }
 let place = null; // where the new node goes
 function openAdd(at = null, gap = null) { // gap: { from, to }, the place between nodes that are tied already
@@ -2591,7 +2598,7 @@ function closeTray() {
   $('tray').hidden = true;
   $('trayOffice').removeAttribute('src');
   $('trayOffice').contentWindow.location.replace('about:blank');
-  fit(graph.wide ? 0.85 : 0.72);
+  fit(graph.wide ? 0.74 : 0.72);
 }
 $('mini').addEventListener('click', () => {
   $('trayOffice').contentWindow.location.replace('office.html');
@@ -3051,7 +3058,7 @@ const guardLines = () => { const word = sessionStorage.getItem(PASSWORD); const 
 desk = createConsole({ looks: () => { const n = graph.nodes.find((x) => x.type === 'toon' && !x.values.show && !isOff(graph, x)); if (!n) return false; compareStyles(n); return true; }, board: () => { const n = graph.nodes.find(boardable); if (!n) return false; storyboard(n); return true; }, guard: guardLines, mend: mendFailed, only: () => Boolean(graph.only), score: () => { const f = graph.nodes.map((n) => results[n.id]?.flop?.to || results[n.id]?.looked?.score || 0); return Math.max(0, ...f); }, usual: (type) => times.of([type]), nodes: () => order, missing, time: timeSay, running: () => Boolean(stop), press: (id) => $(id).click(), view: (id) => document.querySelectorAll('#viewAs button')[id === 'map' ? 1 : 0].click(), open: (id) => openNode(id, true), redraw: () => { steps.place(); steps.draw(); hud?.drawn(); },
   turn: (node, on) => { if (!canRest(node.type)) return false; if (Boolean(node.off) === on) switchNode(node); return Boolean(node.off) !== on; }, change: (node, name, value) => { remember(); node.values[name] = value; if (node.type === 'styleedit') ownStyle(node, name); states.delete(node.id); saveGraph(); render(); }, trial: (node) => (canTry(node) ? (tryNode(node), true) : false), add: (words) => { if (!free()) return; openAdd(); if (words) { $('kindFind').value = words; $('kindFind').dispatchEvent(new Event('input')); } },
   wish: (words) => { $('wish').click(); $('wishText').value = words; $('wishText').dispatchEvent(new Event('input')); }, result: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null) });
-steps = createSteps({ data: dataLine, failed: () => (stop ? 0 : failedNodes().length), mend: mendFailed, desk, graph: () => graph, order: () => order, states, brief: summaryOf, work: workOf, glimpse, stateName, missing, time: timeSay, finished: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null), open: (id) => openNode(id, true), viewed: () => hud?.looked(), docked: () => { if (!stop && graph.nodes.length && graph.nodes.every((n) => cardOf(n.id))) fit(graph.wide ? 0.85 : 0.72); }, add: () => { if (free()) openAdd(); }, rest: (node) => switchNode(node), tie: () => { if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; } changed(); tidy(); }, pick: (node) => pickFiles(node, true), running: () => Boolean(stop), picked: () => picked });
+steps = createSteps({ data: dataLine, failed: () => (stop ? 0 : failedNodes().length), mend: mendFailed, desk, graph: () => graph, order: () => order, states, brief: summaryOf, work: workOf, glimpse, stateName, missing, time: timeSay, finished: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null), open: (id) => openNode(id, true), viewed: () => hud?.looked(), docked: () => { if (!stop && graph.nodes.length && graph.nodes.every((n) => cardOf(n.id))) fit(graph.wide ? 0.74 : 0.72); }, add: () => { if (free()) openAdd(); }, rest: (node) => switchNode(node), tie: () => { if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; } changed(); tidy(); }, pick: (node) => pickFiles(node, true), running: () => Boolean(stop), picked: () => picked });
 // What the Node Scanner looks at besides the nodes. Every line is really asked; nothing is guessed.
 const askedServer = async () => { const word = sessionStorage.getItem(PASSWORD); const sent = Date.now(); const r = await fetch('/api/script', { method: 'POST', headers: { 'content-type': 'application/json', ...(word && { 'x-editor-password': encodeURIComponent(word) }) }, body: '{}' }); return { status: r.status, ms: Date.now() - sent, word }; }; // an empty question: it uses nothing of the free AI
 const scanner = createScanner({ can: () => !stop && !missing().some((m) => m.stops), run: () => $('run').click(), open: (id) => { goTo(id); openNode(id, true); },
@@ -3086,8 +3093,10 @@ hud = createHud({ missing, time: timeSay,
 $('wishClose').addEventListener('click', () => $('wishDialog').close());
 dispatchEvent(new Event('nodes-ready')); // the opening screen goes (boot.js)
 await document.fonts.ready;
-if (!saved || tied || saved.wide !== isWide() || !localStorage.getItem('nodes-compact')) tidy(); // older boards have places for the tall cards of before
-else { render(); fit(graph.wide ? 0.85 : 0.72); }
+// Once: a long line of before, which was only seen in part, goes into rows. It can be undone, and what the owner placed is not touched again.
+const inLine = saved && isWide() && saved.wide && !localStorage.getItem('nodes-rows') && saved.nodes.length > 3 && new Set(saved.nodes.map((n) => Math.round(n.y / 40))).size <= 2; localStorage.setItem('nodes-rows', '1'); if (inLine) remember();
+if (!saved || tied || inLine || saved.wide !== isWide() || !localStorage.getItem('nodes-compact')) tidy(); // older boards have places for the tall cards of before
+else { render(); fit(graph.wide ? 0.74 : 0.72); }
 if (tied) status('Inayos ko ang pila: Manager check, tapos Scheduler, tapos ang YouTube at iba pang app. Puwede itong i-undo.');
 
 /* ---------- a plan from a chat app ---------- */

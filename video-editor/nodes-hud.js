@@ -3,7 +3,7 @@
 import { looseOf } from './guide.js';
 import { ACCENT, faceOf as robotFace, robotCursor } from './live-hud.js';
 import { graphFrom } from './node-wish.js';
-import { isReady, nodeOf, problems, TYPES } from './graph.js';
+import { ancestors, isReady, nodeOf, problems, TYPES, wired } from './graph.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -45,7 +45,7 @@ export function createHud({ missing, time = () => '', graph, eye, cardOf, states
   function tell() {
     const g = graph(); if (!g) return; const on = running(); const all = g.nodes.filter((n) => isReady(g, n)); const kinds = [...states.values()].map((s) => s.kind);
     const done = all.filter((n) => ['done', 'skip', 'bad'].includes(states.get(n.id)?.kind)).length; next = null; act.hidden = true; strip.dataset.kind = 'ok';
-    const steps = [...g.nodes].sort((a, b) => (g.wide ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x)); while (bar.children.length > steps.length) bar.lastChild.remove(); while (bar.children.length < steps.length) bar.append(make('i')); steps.forEach((n, i) => { bar.children[i].className = states.get(n.id)?.kind || ''; bar.children[i].style.setProperty('--tone', KIND[TYPES[n.type].out || 'end']); });
+    const far = wired(g); const deep = new Map(g.nodes.map((n) => [n.id, ancestors(far, n.id).length])); const steps = [...g.nodes].sort((a, b) => deep.get(a.id) - deep.get(b.id) || (g.wide ? a.y - b.y : a.x - b.x)); /* the nodes may stand in rows */ while (bar.children.length > steps.length) bar.lastChild.remove(); while (bar.children.length < steps.length) bar.append(make('i')); steps.forEach((n, i) => { bar.children[i].className = states.get(n.id)?.kind || ''; bar.children[i].style.setProperty('--tone', KIND[TYPES[n.type].out || 'end']); });
     if (on) { began ||= Date.now(); const s = Math.round((Date.now() - began) / 1000); words.textContent = `Gumagawa: ${done} ng ${all.length} node, ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}${time() ? `. ${time()}` : ''}`; return; }
     began = 0; const ai = all.filter((n) => ASKS_AI.has(n.type)).length; const loose = looseOf(g).length; const wrong = problems(g);
     const base = `${g.nodes.length} node, ${ai ? `${ai} ang gagamit ng AI` : 'walang gagamit ng AI'}`;
@@ -61,7 +61,7 @@ export function createHud({ missing, time = () => '', graph, eye, cardOf, states
     chart.classList.toggle('idle', boxes.every((b) => b.x >= seen.x && b.y >= seen.y && b.x + b.w <= seen.x + seen.w && b.y + b.h <= seen.y + seen.h)); // all is in sight already
     const k = Math.min(360 / w, 216 / h); const dx = (360 - w * k) / 2 - left * k; const dy = (216 - h * k) / 2 - top * k; view = { k, dx, dy };
     const c = chart.getContext('2d'); c.clearRect(0, 0, 360, 216); c.strokeStyle = '#3fd0ff55'; c.lineWidth = 2;
-    for (const wire of g.wires) { const [a, b] = [nodeOf(g, wire.from), nodeOf(g, wire.to)]; if (!a || !b) continue; c.beginPath(); c.moveTo((a.x + 136) * k + dx, (a.y + 42) * k + dy); c.lineTo((b.x + 136) * k + dx, (b.y + 42) * k + dy); c.stroke(); }
+    for (const wire of g.wires) { const [a, b] = [nodeOf(g, wire.from), nodeOf(g, wire.to)]; if (!a || !b) continue; c.beginPath(); c.moveTo((a.x + 136) * k + dx, (a.y + 42) * k + dy); if (g.wide && b.x < a.x) { const y = (b.y - 36) * k + dy; c.lineTo((a.x + 136) * k + dx, y); c.lineTo((b.x + 136) * k + dx, y); } c.lineTo((b.x + 136) * k + dx, (b.y + 42) * k + dy); c.stroke(); }
     for (const b of boxes) { c.fillStyle = b.kind === 'bad' ? '#ff8f94' : b.tone; c.globalAlpha = b.kind === 'now' || !running() ? 1 : 0.55; c.beginPath(); c.roundRect(b.x * k + dx, b.y * k + dy, Math.max(4, b.w * k), Math.max(4, b.h * k), 3); c.fill(); }
     c.globalAlpha = 1; c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(Math.max(1.5, seen.x * k + dx), Math.max(1.5, seen.y * k + dy), Math.min(357, seen.w * k), Math.min(213, seen.h * k));
   }
