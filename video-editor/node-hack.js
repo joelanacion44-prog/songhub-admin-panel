@@ -1,4 +1,5 @@
 // The hacker look of the Nodes page: a console in the list that tells what really happens, with a line to type orders in, and the switch back to the usual look.
+import { against, clearRuns, keepRun, readRuns, runsPart } from './node-data.js';
 import { TYPES } from './graph.js';
 
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -6,7 +7,7 @@ const plain = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\
 const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // The orders, each with the words for it. A name of a node may follow the last five.
-export const ORDERS = [['run', ['simulan', 'run', 'start', 'gawin na', 'go']], ['stop', ['itigil', 'stop', 'tigil', 'hinto']], ['status', ['status', 'kulang', 'check', 'ano kulang', 'ano ang kulang']], ['list', ['nodes', 'ls', 'listahan', 'list']], ['map', ['mapa', 'map']], ['undo', ['undo', 'i undo', 'ibalik']], ['result', ['resulta', 'result', 'video']], ['clear', ['clear', 'linis', 'cls']], ['help', ['tulong', 'help']],
+export const ORDERS = [['run', ['simulan', 'run', 'start', 'gawin na', 'go']], ['stop', ['itigil', 'stop', 'tigil', 'hinto']], ['status', ['status', 'kulang', 'check', 'ano kulang', 'ano ang kulang']], ['list', ['nodes', 'ls', 'listahan', 'list']], ['map', ['mapa', 'map']], ['undo', ['undo', 'i undo', 'ibalik']], ['result', ['resulta', 'result', 'video']], ['clear', ['clear', 'linis', 'cls']], ['help', ['tulong', 'help']], ['past', ['kasaysayan', 'history', 'mga takbo', 'log']],
   ['open', ['buksan', 'bukas', 'open']], ['off', ['patayin', 'patay', 'off', 'i off']], ['on', ['buhayin', 'on', 'i on']], ['try', ['subukan', 'try']], ['add', ['magdagdag', 'dagdag', 'add', 'maglagay']]];
 const NAMED = new Set(['open', 'off', 'on', 'try', 'add']);
 // Which node is meant: its number in the list, its name, or the beginning of a word of its name.
@@ -85,9 +86,11 @@ export function createConsole(api) {
     run: () => (api.running() ? note('Tumatakbo na') : api.press('run')), stop: () => (api.running() ? api.press('run') : note('Walang tumatakbo')), status, undo: () => api.press('undo'), map: () => api.view('map'), clear: () => lines.replaceChildren(),
     list: () => api.nodes().forEach((n, i) => line(n.off ? 'skip' : 'note', String(i + 1).padStart(2, '0'), TYPES[n.type].name)),
     result: () => { const show = api.result(); if (show) show(); else note('Wala pang tapos na video'); },
-    help: () => [['simulan', 'patakbuhin lahat'], ['itigil', 'ihinto'], ['status', 'ano ang kulang'], ['nodes', 'listahan na may numero'], ['buksan 3', 'settings ng node'], ['patayin 4', 'huwag gamitin'], ['buhayin 4', 'gamitin ulit'], ['subukan 5', 'isang node lang'], ['magdagdag boses', 'bagong node'], ['resulta', 'tapos na video'], ['mapa', 'mga linya'], ['clear', 'linisin']].forEach(([a, b]) => line('note', a, b)),
+    past: () => pastRuns(),
+    help: () => [['simulan', 'patakbuhin lahat'], ['itigil', 'ihinto'], ['status', 'ano ang kulang'], ['nodes', 'listahan na may numero'], ['buksan 3', 'settings ng node'], ['patayin 4', 'huwag gamitin'], ['buhayin 4', 'gamitin ulit'], ['subukan 5', 'isang node lang'], ['magdagdag boses', 'bagong node'], ['resulta', 'tapos na video'], ['kasaysayan', 'mga nagdaang takbo'], ['mapa', 'mga linya'], ['clear', 'linisin']].forEach(([a, b]) => line('note', a, b)),
     open: (n) => api.open(n.id), on: (n) => (api.turn(n, true) ? line('ok', TYPES[n.type].name, 'Gagamitin') : note('Hindi ito mapapalitan')), off: (n) => (api.turn(n, false) ? line('skip', TYPES[n.type].name, 'Hindi gagamitin') : note('Hindi ito mapapatay')), try: (n) => { if (!api.trial(n)) note('Hindi ito masusubukan nang mag-isa'); }, add: (_, rest) => api.add(rest), wish: (_, rest) => api.wish(rest),
   };
+  function pastRuns() { if (box.classList.contains('docked') && !box.classList.contains('open')) fold.click(); report.replaceChildren(...runsPart(readRuns(), { nameOf: (t) => TYPES[t]?.name || t, shut: () => { report.hidden = true; }, wipe: () => { clearRuns(); pastRuns(); } })); report.hidden = false; }
   // Shows what can be chosen in a node, or changes it.
   function change({ node, name, value, label, own, unknown }) {
     const type = TYPES[node.type]; if (!name) { if (unknown) note('Walang ganyang pagpipilian sa node na ito'); const list = type.fields.filter((f) => Array.isArray(f[2]) || f[2]?.max); if (!list.length) return api.open(node.id); for (const [n, l, kind] of list.slice(0, 6)) line('note', l, Array.isArray(kind) ? kind.find(([v]) => v === node.values[n])?.[1] || '' : `${node.values[n]}${kind.unit || ''}`); return undefined; }
@@ -135,7 +138,8 @@ export function createConsole(api) {
       if (last.id !== id || !last.row?.isConnected) { last.row = line(kind === 'done' ? 'ok' : kind, TYPES[type].name, text); last.id = id; } else { const k = kind === 'done' ? 'ok' : kind; last.row.className = k; last.row.querySelector('b').textContent = { ok: 'OK', bad: 'ERR', skip: 'SKIP', now: 'RUN' }[k]; if (last.row.lastChild.textContent !== text) last.row.lastChild.textContent = text; }
       last.at = Date.now(); last.row.style.setProperty('--part', kind === 'now' ? part : 0); if (kind !== 'now') last.id = '';
     },
-    end(problem) { if (!began) return; reckon(Date.now() - began); clearInterval(beat); clearInterval(spin); for (const el of document.querySelectorAll('[data-spin]')) delete el.dataset.spin; watch.hidden = true; setTimeout(look); line(problem ? 'bad' : 'ok', '', problem || 'Tapos na lahat'); began = 0; lines.scrollTop = lines.scrollHeight; },
+    past: pastRuns,
+    end(problem) { if (!began) return; const long = (Date.now() - began) / 1000; reckon(Date.now() - began); let better = null; if (!api.only?.() && long > 2) { const steps = new Map(); for (const s of spent) steps.set(s.type, (steps.get(s.type) || 0) + Math.round((s.long + (s.from ? Date.now() - s.from : 0)) / 1000)); const run = { at: Date.now(), long: Math.round(long), ok: !problem && !spent.some((s) => s.kind === 'bad'), why: problem || '', score: api.score?.() || 0, sign: api.nodes().map((n) => n.type).sort().join(), steps: [...steps] }; better = against(run, readRuns()); keepRun(run); } clearInterval(beat); clearInterval(spin); for (const el of document.querySelectorAll('[data-spin]')) delete el.dataset.spin; watch.hidden = true; setTimeout(look); line(problem ? 'bad' : 'ok', '', problem || 'Tapos na lahat'); if (better && Math.abs(better.gain) >= 3) { const t = clock(Math.abs(better.gain)); note(better.gain > 0 ? `Mas mabilis nang ${t} kaysa huling takbo` : `Mas matagal nang ${t} kaysa huling takbo${better.type ? `, dahil sa ${TYPES[better.type].name}` : ''}`); } began = 0; lines.scrollTop = lines.scrollHeight; },
   };
 }
 

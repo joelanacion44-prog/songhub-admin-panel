@@ -139,6 +139,7 @@ Website para i-edit ang maiikling video:
 - **Hanapin at Handa sa post sa Live editor** (`live-more.js`, `live-more.css`): isang hanapan sa lahat ng panel at 806 na gamit (Ctrl K), pangalan ng project sa itaas, at pitong tsek bago i-post (`lacksOf`)
 - **Galaw ng bagay** (`moveOf`, `outOf` sa `held.js`): kinukuha, inilalapag, iniaabot at nahuhulog sa oras ng salita; `small-things.js` ang mga gamit araw-araw
 - **Pagbukas at oras ng Nodes** (`boot.js`, `reckon` sa `node-hack.js`)
+- **Data ng node at mga nagdaang takbo** (`node-data.js`): ang tunay na pumapasok at lumalabas, at 30 huling takbo sa device lang
 - **Kilos ng damdamin** (`feelings-move.js`): yakap, palakpak, tango, iling, galit, kibit-balikat, patingkayad, yuko, inat, nginig, lingon
 - **Mahigpit na Fix my flop** (`flop-scan.js`, `flopFix`): inaayos, ine-export, at pinapanood ulit hanggang tatlong ikot; hindi ipino-post ang may malubha
 - **Ngayon ng opisina** (`hall-term.css`, `pulse` sa `hall-board.js`)

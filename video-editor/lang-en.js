@@ -614,7 +614,7 @@ Kunin ang sinasabi sa linya|Take what is said at the playhead
 Lugar|Place
 Ayon sa kuwento|By the story
 Oras|Time
-Tauhan|Character
+Tauhan|Characters
 Kilos|Action
 Saan ilalagay|Where to put it
 Ayon sa salita|By the words
@@ -690,7 +690,7 @@ Gaano katagal ang tahimik|How long the silence is
 Iiwang hinga sa magkabilang dulo|Breath to leave at both ends
 Gaano karami ang hahanapin|How much to look for
 Mas kaunti, sobrang tahimik lang|Less, only real silence
-Karaniwan|Normal
+Karaniwan|Usual
 Mas marami, kahit may ingay sa likod|More, even with background noise
 Hanapin din ang itim at nakatigil na larawan|Also look for black and frozen pictures
 Hanapin ang dead air|Find the dead air
@@ -1125,7 +1125,7 @@ Mundo|World
 May GPS|With GPS
 Ilagay muna ang password.|Enter the password first.
 Abisuhan ang phone kapag may bagong device na nagbukas ng site|Tell my phone when a new device opens the site
-Burahin ang listahan|Delete the list
+Burahin ang listahan|Clear the list
 Galing sa internet address ang lungsod, kaya puwedeng mali ito, lalo na kapag mobile data o VPN ang gamit. Ang GPS lang ang eksakto, at makukuha lang iyon kapag pumayag ang nasa device. Pagkatapos ng tatlong maling password, hinihingi ang GPS bago makasubok ulit; kapag tumanggi, 10 minutong naghihintay. Itinatago ang listahan nang 30 araw. Kung may totoong umaatake, ibigay ang oras at IP address sa|The city comes from the internet address, so it can be wrong, especially with mobile data or a VPN. Only GPS is exact, and it is only given when the person on the device agrees. After three wrong passwords GPS is asked for before another try; whoever refuses waits 10 minutes. The list is kept for 30 days. If somebody really attacks you, give the time and IP address to the
 o PNP Anti-Cybercrime Group.|or the PNP Anti-Cybercrime Group.
 Kusang tutunog at magvi-vibrate ang phone kapag may nanghuhula ng password o PIN, may pumasok na bagong device, o may dumating na phishing. Gumagana kahit nakasara ang site.|Your phone rings and vibrates when somebody guesses your password or PIN, a new device gets in, or phishing arrives. It works even when the site is closed.
@@ -3143,7 +3143,7 @@ Kunin ulit kung nasaan ang linya|Take the frame at the playhead again
 AI ang mag-isip|Let the AI think
 Kailangan ng captions para mabasa ng AI ang video. O isulat mo na lang ang pamagat.|Captions are needed for the AI to read the video. Or write the title yourself.
 May naisip na ang AI. Baguhin kung gusto mo.|The AI has an idea. Change it if you like.
-Salita|Word
+Salita|Words
 Pamagat, 2 hanggang 5 salita|Title, 2 to 5 words
 Maliit na tatak|Small label
 Tatlo ang mapagpipilian. Pindutin ang gusto mo, o baguhin ang salita.|There are three to choose from. Press the one you like, or change the words.
@@ -3593,7 +3593,7 @@ Galaw, tunog, salita at haba lang ang nasusukat. Hindi ang kuwento.|Only movemen
 May mga tunog|With sounds
 Saan kukunin ang larawan?|Where to take the picture from?
 Salita sa screen|Words on the screen
-Kapit sa manonood|Viewer hold
+Kapit sa manonood|Holding viewers
 Paikliin ang video|Shorten the video
 Magpe-play ang unang 3 segundo na parang sa feed, tapos may tatlong tanong. Ito ang mas totoo kaysa sa score.|The first 3 seconds play as in a feed, then there are three questions. This is truer than the score.
 Malakas na simula|Strong start
@@ -7768,7 +7768,7 @@ Storage ng site|Site storage
 Memory ng page|Page memory
 {0} gumagawa, {1} naghihintay|{0} working, {1} waiting
 Problema|Problems
-Eksena|Scene
+Eksena|Scenes
 Daloy ng video|Video progress
 Mga natapos na video|Finished videos
 Kailangan ka rito|You are needed here
@@ -8822,4 +8822,39 @@ Takbo ng opisina|Office activity
 ngayon|now
 Naghihintay ng utos|Waiting for an order
 Mas nauna|Earlier
-{0} gawain sa huling 24 na oras|{0} tasks in the last 24 hours`);
+{0} gawain sa huling 24 na oras|{0} tasks in the last 24 hours
+May boses|With voice
+Clip|Clips
+Silip|Preview
+Pagpipilian|Choices
+Title at caption|Title and caption
+{0} letra|{0} letters
+{0} salita|{0} words
+Litrato|Photo
+Pinigil, hinihintay ka|Held, waiting for you
+Tingnan ang laman|See what is inside
+Pumapasok|Comes in
+Lumalabas|Goes out
+Takbo|Run
+Dito nagsisimula, kaya walang pumapasok.|It starts here, so nothing comes in.
+Wala pang dumarating. Patakbuhin muna ang nauna.|Nothing yet. Run the one before first.
+Ito ang dulo. Wala pang nagagawa.|This is the end. Nothing made yet.
+Wala pang nagagawa ang node na ito.|This node has not made anything yet.
+Lagay|State
+Sabi|Says
+Huling takbo|Last run
+Karaniwan: {0}|Usual: {0}
+Mga nagdaang takbo|Past runs
+Gaano katagal, at alin ang hindi natuloy|How long, and which failed
+Wala pang nakatala. Lalabas dito ang bawat takbo mula ngayon.|Nothing yet. Every run from now on is listed here.
+{0} sa {1} ang natapos|{0} of {1} finished
+Kapit sa manonood: {0}|Holding viewers: {0}
+Mas mabilis nang {0} kaysa huling takbo|{0} faster than the last run
+Mas matagal nang {0} kaysa huling takbo|{0} longer than the last run
+Mas matagal nang {0} kaysa huling takbo, dahil sa {1}|{0} longer than the last run, because of {1}
+kasaysayan|history
+mga nagdaang takbo|past runs
+Ano ang ipapakita|What to show
+Buksan muna ang Hacker style sa Higit pa.|Turn on Hacker style in More first.
+Binago ng|Changed by
+Tapos na. Nasa edit mismo ang ginawa nito, at makikita sa Export.|Done. What it did is in the edit itself, and shows in the Export.`);

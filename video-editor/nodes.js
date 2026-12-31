@@ -63,6 +63,7 @@ import { phoneButton } from './phone.js';
 import * as store from './store.js';
 import { onBench, upload } from './studio.js';
 import { flopCard } from './flop-card.js';
+import { clockOf, dataPart, filesOf, rowsOf } from './node-data.js';
 import { createTimes, inMinutes, uploadKit } from './node-finish.js';
 import { createConsole } from './node-hack.js';
 import { makeCover } from './coverart.js';
@@ -695,8 +696,21 @@ function panelFor(node) {
   const grow = Object.assign(make('button', '', 'grow'), { type: 'button' }); const says = () => { const big = $('inspector').classList.contains('high'); grow.setAttribute('aria-label', big ? 'Liitan ang settings' : 'Palakihin ang settings'); grow.setAttribute('aria-expanded', String(big)); }; says();
   grow.addEventListener('pointerdown', (e) => { const y = e.clientY; let moved = false; follow(e, (now) => { const d = now.clientY - y; if (Math.abs(d) < 24 || moved) return; moved = true; if (d > 0 && !$('inspector').classList.contains('high')) closeNode(); else { $('inspector').classList.toggle('high', d < 0); says(); } }, () => { if (moved) { grow.dataset.dragged = '1'; setTimeout(() => { delete grow.dataset.dragged; }, 50); } }); }); // pulled up or down by a finger
   grow.addEventListener('click', () => { if (grow.dataset.dragged) return; $('inspector').classList.toggle('high'); says(); });
-  sheet.append(grow, header, io, ...actsFor(node), inside, steps); return [sheet];
+  // Settings, or what really goes in and out.
+  const tabs = make('div', '', 'sheet-tabs'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Ano ang ipapakita'); for (const [name, data] of [['Settings', false], ['Data', true]]) { const b = Object.assign(make('button', name), { type: 'button' }); b.dataset.tab = data ? 'data' : 'settings'; b.setAttribute('aria-pressed', String(dataOpen === data)); b.addEventListener('click', () => { if (dataOpen === data) return; dataOpen = data; drawPanel(); $('inspector').querySelector(`[data-tab=${data ? 'data' : 'settings'}]`)?.focus({ preventScroll: true }); }); tabs.append(b); }
+  if (dataOpen) inside.replaceChildren(dataFor(node));
+  sheet.append(grow, header, io, tabs, ...(dataOpen ? [] : actsFor(node)), inside, steps); return [sheet];
 }
+let dataOpen = false;
+const givenBy = (node) => (['files', 'idea', 'prompt'].includes(node.type) ? [...filesOf(files.get(node.id)), ...(node.values.topic ? [{ key: 'Paksa', text: node.values.topic, own: true }] : []), ...rowsOf(results[node.id])] : rowsOf(results[node.id]));
+function dataFor(node) {
+  const before = graph.wires.filter((w) => w.to === node.id).map((w) => nodeOf(graph, w.from)).filter(Boolean); const usual = times.of([node.type]); const took = spentOn.get(node.id); const state = states.get(node.id);
+  const facts = [{ key: 'Lagay', text: stateName(node) }, ...(workOf(node) ? [{ key: 'Sabi', text: workOf(node) }] : []), ...(took ? [{ key: 'Huling takbo', text: clockOf(took) }] : []), ...(usual ? [{ key: 'Karaniwan', text: clockOf(usual) }] : [])];
+  // The steps of an edit change one project and keep nothing of their own: then what they began with is shown, and who changed it.
+  const from = (n) => { let at = n; const by = []; for (let k = 0; k < 40 && at; k++) { const rows = givenBy(at); if (rows.length) return { name: TYPES[at.type].name, rows: by.length ? [...rows, { key: 'Binago ng', text: by.reverse().map((t) => TYPES[t].name).join(', ') }] : rows }; by.push(at.type); at = parentOf(graph, at.id); } return { name: TYPES[n.type].name, rows: [] }; };
+  return dataPart({ before: before.map(from), after: givenBy(node), facts: state || usual || took || results[node.id] ? facts : [], starts: !TYPES[node.type].takes || (TYPES[node.type].may && !before.length), ends: !TYPES[node.type].out, done: state?.kind === 'done' && TYPES[node.type].out === 'edit' });
+}
+const spentOn = new Map(); // how long each node worked in the last run
 /* ---------- what can be done with one node ---------- */
 
 // Only this node and what it needs: to see it before the whole video is made. What was made before it is used again.
@@ -1017,6 +1031,7 @@ function addNode(type, from) {
 }
 $('addDialog').addEventListener('close', () => { if ($('addDialog').returnValue !== 'added' && held) hold(''); });
 $('add').addEventListener('click', () => openAdd());
+$('pastRuns').addEventListener('click', () => { $('moreTools').hidePopover?.(); if (!desk?.shown()) return status('Buksan muna ang Hacker style sa Higit pa.'); closeNode(); steps.place(); desk.past(); return desk.el.scrollIntoView({ block: 'nearest' }); });
 $('tidy').addEventListener('click', () => { remember(); tidy(); });
 $('whole').addEventListener('click', () => {
   if (!free()) return;
@@ -1246,7 +1261,7 @@ function timeSay() {
 }
 function mark(id, kind, say = '') {
   states.set(id, { kind, say });
-  const { type } = nodeOf(graph, id); times.mark(id, type, kind); desk?.tell(id, type, kind, say);
+  const { type } = nodeOf(graph, id); if (kind !== 'now' && times.spent(id) > 0.4) spentOn.set(id, times.spent(id)); times.mark(id, type, kind); desk?.tell(id, type, kind, say);
   // The live editor tells the office about its nine bots by itself.
   if (kind === 'now') { if (type !== 'live') teller.work(type, say); showTray(type, say); }
   if (kind === 'done' && type !== 'live') { tellDesk(BOT_OF[type], id, say); teller.done(type, say); }
@@ -2934,7 +2949,7 @@ if (saved) for (const [id, list] of await store.read('nodeMedia').catch(() => nu
 let site = null; let siteAsked = false;
 function askSite() { if (siteAsked || sessionStorage.getItem('editor-cloud') || !sessionStorage.getItem(PASSWORD) || !graph.nodes.some((n) => TYPES[n.type].posts)) return; siteAsked = true; askBox({ action: 'accounts' }).then((got) => { site = { on: Object.keys(got || {}).filter((k) => got[k]?.can?.includes?.('post') || (got[k] && !got[k].can)) }; }, (error) => { site = /lalagyan|storage/i.test(error.message) ? { shut: true, on: [] } : null; }).then(() => { steps?.draw(); hud?.drawn(); }); }
 const missing = () => missingOf(graph, { chosen: (id) => files.get(id)?.length || 0, site });
-desk = createConsole({ usual: (type) => times.of([type]), nodes: () => order, missing, time: timeSay, running: () => Boolean(stop), press: (id) => $(id).click(), view: (id) => document.querySelectorAll('#viewAs button')[id === 'map' ? 1 : 0].click(), open: (id) => openNode(id, true), redraw: () => { steps.place(); steps.draw(); hud?.drawn(); },
+desk = createConsole({ only: () => Boolean(graph.only), score: () => { const f = graph.nodes.map((n) => results[n.id]?.flop?.to || results[n.id]?.looked?.score || 0); return Math.max(0, ...f); }, usual: (type) => times.of([type]), nodes: () => order, missing, time: timeSay, running: () => Boolean(stop), press: (id) => $(id).click(), view: (id) => document.querySelectorAll('#viewAs button')[id === 'map' ? 1 : 0].click(), open: (id) => openNode(id, true), redraw: () => { steps.place(); steps.draw(); hud?.drawn(); },
   turn: (node, on) => { if (!canRest(node.type)) return false; if (Boolean(node.off) === on) switchNode(node); return Boolean(node.off) !== on; }, change: (node, name, value) => { remember(); node.values[name] = value; if (node.type === 'styleedit') ownStyle(node, name); states.delete(node.id); saveGraph(); render(); }, trial: (node) => (canTry(node) ? (tryNode(node), true) : false), add: (words) => { if (!free()) return; openAdd(); if (words) { $('kindFind').value = words; $('kindFind').dispatchEvent(new Event('input')); } },
   wish: (words) => { $('wish').click(); $('wishText').value = words; $('wishText').dispatchEvent(new Event('input')); }, result: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null) });
 steps = createSteps({ desk, graph: () => graph, order: () => order, states, brief: summaryOf, work: workOf, glimpse, stateName, missing, time: timeSay, finished: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null), open: (id) => openNode(id, true), viewed: () => hud?.looked(), docked: () => { if (!stop && graph.nodes.length && graph.nodes.every((n) => cardOf(n.id))) fit(graph.wide ? 0.85 : 0.72); }, add: () => { if (free()) openAdd(); }, rest: (node) => switchNode(node), tie: () => { if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; } changed(); tidy(); }, pick: (node) => pickFiles(node, true), running: () => Boolean(stop), picked: () => picked });
