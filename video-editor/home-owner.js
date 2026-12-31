@@ -8,6 +8,7 @@ const $ = (id) => document.getElementById(id);
 const tell = (id, text = '', bad = false) => { $(id).textContent = text; $(id).classList.toggle('bad', bad); };
 // The panel is made here and not in the page, so that nobody else has it, not even hidden.
 const PANEL = `
+<h2 class="owner-title">Mga user mo</h2>
 <section class="add-user" aria-labelledby="addTitle2">
     <h2 id="addTitle2">Magdagdag ng user</h2>
     <form id="addForm">
@@ -51,7 +52,7 @@ $('addMore').addEventListener('click', () => { $('addForm').reset(); own = false
 /* ---------- who is here now ---------- */
 
 function draw() {
-  const live = new Map(now.map((p) => [p.id, p])); const list = people.filter((p) => p.state !== 'wait').sort((a, b) => live.has(b.id) - live.has(a.id) || (b.devices[0]?.at || 0) - (a.devices[0]?.at || 0)); const wait = people.filter((p) => p.state === 'wait').length;
+  const live = new Map(now.map((p) => [p.id, p])); const list = people.filter((p) => p.state !== 'wait').sort((a, b) => live.has(b.id) - live.has(a.id) || (b.devices[0]?.at || 0) - (a.devices[0]?.at || 0)); const wait = people.filter((p) => p.state === 'wait').length; dispatchEvent(new CustomEvent('home-people', { detail: { wait, users: list.length, online: now.length } }));
   $('nowCount').textContent = `${now.length} online, ${list.length} account`; $('nowWait').hidden = !wait; $('nowWait').textContent = `${wait} ang naghihintay ng pagpayag mo`;
   map.set(pinsOf(list.flatMap((p) => { const here = live.get(p.id)?.devices; return (here || p.devices.slice(0, 1)).map((d) => ({ ...d, id: p.id, name: p.name, tone: here ? 'live' : d.gps ? 'gps' : 'user', what: `${p.name}, ${d.model || d.who}${here ? `, nasa ${PAGES[d.page] || 'site'}` : ''}` })); })));
   map.people(list.map((p) => ({ id: p.id, name: p.name, live: live.has(p.id), at: p.at })));

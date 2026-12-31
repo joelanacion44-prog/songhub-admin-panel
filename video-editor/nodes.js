@@ -2918,11 +2918,18 @@ async function takeIdea() {
   if (!given?.topic || (Object.values(results).some((r) => r.video) && !confirm('Papalitan nito ang mga node at ang mga natapos na video rito. Ituloy?'))) return;
   remember(); const next = mine(EXAMPLES.komiks[1]()); next.nodes.find((n) => n.type === 'idea').values.topic = String(given.topic).slice(0, 900); next.nodes.find((n) => n.type === 'script').values.seconds = '30'; startOver(next); status('Handa na ang kasunod na video. Basahin o baguhin ang ideya, tapos pindutin ang Simulan.');
 }
+// From the pictures on the home page: a story in that style.
+async function takeStyle() {
+  const id = location.hash.match(/^#style=(\w{4,8})$/)?.[1]; if (!id || stop) return; history.replaceState(null, '', location.pathname);
+  const style = id === 'flat' ? '' : id; if (!PICTURED.some(([s]) => s === style) || !mayReplace()) return;
+  remember(); const next = mine(EXAMPLES[['bloke', 'komiks'].includes(style) ? style : 'piksel'][1]()); const toon = next.nodes.find((n) => n.type === 'toon'); toon.values.style = style; toon.values.show = ''; startOver(next); const idea = graph.nodes.find((n) => n.type === 'idea'); if (idea) openNode(idea.id, true); status('Handa na ang style. Isulat ang ideya mo, tapos pindutin ang Simulan.');
+}
 let claude = null; // looks for orders of Claude
-addEventListener('hashchange', () => { takeIdea(); takePlan(); takeChat(); autoFromLink(); });
+addEventListener('hashchange', () => { takeStyle(); takeIdea(); takePlan(); takeChat(); autoFromLink(); });
 await takePlan();
 await takeChat();
 await takeIdea();
+await takeStyle();
 autoFromLink();
 
 /* ---------- everything at once, from the page of the bots ---------- */

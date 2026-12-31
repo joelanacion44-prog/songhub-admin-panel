@@ -12,13 +12,14 @@ const busy = (id, work) => $(id).addEventListener($(id).tagName === 'FORM' ? 'su
   b.disabled = false;
 });
 function side(create) {
-  $('newForm').hidden = !create; $('inForm').hidden = create;
+  const short = !$('joinOther').hidden; $('newForm').hidden = short || !create; $('inForm').hidden = short || create; // with Google one button is enough at first
   $('tabNew').setAttribute('aria-selected', create); $('tabIn').setAttribute('aria-selected', !create);
 }
+$('joinOther').addEventListener('click', () => { $('joinOther').hidden = true; const create = $('tabNew').getAttribute('aria-selected') === 'true'; side(create); $(create ? 'newName' : 'inName').focus(); });
 $('tabNew').addEventListener('click', () => { tell(); side(true); });
 $('tabIn').addEventListener('click', () => { tell(); side(false); });
-for (const b of document.querySelectorAll('[data-join]')) b.addEventListener('click', () => { side(b.dataset.join === 'new'); $('account').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' }); $(b.dataset.join === 'new' ? 'newName' : 'inName').focus({ preventScroll: true }); });
-busy('newForm', async () => { const id = await sendNew(); side(false); $('inName').value = id; tell(SENT); });
+for (const b of document.querySelectorAll('[data-join]')) b.addEventListener('click', () => { side(b.dataset.join === 'new'); $('account').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' }); ($('joinOther').hidden ? $(b.dataset.join === 'new' ? 'newName' : 'inName') : $('joinGoogle').querySelector('button')).focus({ preventScroll: true }); });
+busy('newForm', async () => { const id = await sendNew(); side(false); $('inName').value = id; $('joinOther').hidden = true; side(false); tell(SENT); });
 async function inside(until) { remember(until); await show(true); tell(); }
 async function face() { const got = await faceIn($('inStay').checked); await inside(got.until); }
 $('inFace').hidden = !canFace;
@@ -34,14 +35,15 @@ async function enter(agree = false) {
 busy('inForm', () => enter());
 busy('meOut', async () => { await askBox({ action: 'ownerOut' }); remember(0); sessionStorage.removeItem('editor-password'); location.reload(); });
 
+const greeting = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'Magandang gabi' : h < 12 ? 'Magandang umaga' : 'Magandang hapon'; };
 async function show(fresh = false) {
   const state = await role(fresh);
   const known = Boolean(state.inside || state.person);
   $('join').hidden = known; $('me').hidden = !known;
   for (const b of document.querySelectorAll('[data-join]')) b.hidden = known;
-  if (!known) { if (state.google && !$('joinGoogle').children.length) { $('joinGoogle').append(googleButton('Magpatuloy gamit ang Google', tell, { remember: () => $('inStay').checked }), Object.assign(document.createElement('p'), { textContent: 'o kaya' })); $('joinGoogle').hidden = false; } return; }
-  $('meName').textContent = `Kumusta, ${state.inside ? state.name || 'May-ari' : state.person}`;
-  $('meSay').textContent = state.inside ? 'Ikaw ang may-ari. Gumawa ng account para sa iba, at tingnan kung sino ang online.' : 'Naka-sign in ka na. Pumili ng gagamitin.';
+  if (!known) { if (state.google && !$('joinGoogle').children.length) { $('joinGoogle').append(googleButton('Magpatuloy gamit ang Google', tell, { remember: () => $('inStay').checked }), Object.assign(document.createElement('p'), { textContent: 'o kaya' })); $('joinGoogle').hidden = false; $('joinOther').hidden = false; side($('tabNew').getAttribute('aria-selected') === 'true'); } return; }
+  $('meName').textContent = `${greeting()}, ${state.inside ? state.name || 'May-ari' : state.person}`;
+  $('meSay').textContent = state.inside ? 'Ito ang lagay ng site mo ngayon.' : 'Ano ang gagawin mo ngayon?';
   $('meProfile').textContent = state.inside ? 'Profile' : 'Profile ko';
   if (state.inside) (await import('./home-owner.js')).start();
 }

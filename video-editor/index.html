@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="new-project.css">
   <link rel="stylesheet" href="navy.css">
   <link rel="stylesheet" href="account.css">
+  <link rel="stylesheet" href="home.css">
   <link rel="stylesheet" href="smart.css">
 </head>
 <body>
@@ -76,6 +77,28 @@
         </a>
       </div>
     </div>
+    <section id="me" class="today" aria-labelledby="meName" hidden>
+      <div class="today-head"><div><h2 id="meName"></h2><p id="meSay"></p></div><div class="actions"><a id="meProfile" class="button" href="profile.html">Profile</a><button id="meOut" type="button">Mag-sign out</button></div></div>
+      <div id="tiles" class="tiles" hidden></div>
+    </section>
+    <section id="recent" class="recent" aria-labelledby="recentTitle" hidden>
+      <div class="row-head"><h2 id="recentTitle">Ituloy ang gawa mo</h2><a href="projects.html">Lahat ng project</a></div>
+      <ul id="recentList"></ul>
+    </section>
+    <div class="doors">
+      <h2>Wala pang video?</h2>
+      <button class="door" data-story type="button"><span class="bot" data-bot="gen"></span><span><strong>Gumawa gamit ang AI</strong>Paksa lang ang ibibigay mo. AI ang gagawa ng script at mga larawan.</span></button>
+      <a class="door" href="record.html"><span class="bot" data-bot="broll"></span><span><strong>Mag-record</strong>Camera o screen, may gumagapang na script.</span></a>
+      <a class="door" href="live.html#copyStyle"><span class="bot" data-bot="repurpose"></span><span><strong>Copy style</strong>Pumili ng video na gusto mong gayahin ang edit.</span></a>
+    </div>
+    <section class="made" aria-labelledby="madeTitle">
+      <div class="row-head"><div><h2 id="madeTitle">Ganito ang lumalabas</h2><p>Siyam na style, iginuhit mismo ng site na ito.</p></div></div>
+      <ul id="madeList"></ul>
+    </section>
+    <section class="tools" aria-labelledby="toolsTitle">
+      <h2 id="toolsTitle">Mga gamit</h2>
+      <div id="toolList"></div>
+    </section>
     <section id="account" aria-labelledby="accountTitle">
       <div id="join" class="join">
         <div class="join-say">
@@ -86,6 +109,7 @@
         <div class="join-card">
           <div class="join-tabs" role="tablist" aria-label="Account"><button id="tabNew" type="button" role="tab" aria-selected="true" aria-controls="newForm">Gumawa ng account</button><button id="tabIn" type="button" role="tab" aria-selected="false" aria-controls="inForm">Mag-sign in</button></div>
           <div id="joinGoogle" class="g-way" hidden></div>
+          <button id="joinOther" type="button" hidden>Gumamit ng User ID at password</button>
           <form id="newForm"><div class="fields"></div><button class="primary" type="submit">Gumawa ng account</button></form>
           <form id="inForm" hidden>
             <label>User ID <input id="inName" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="60" required></label>
@@ -99,18 +123,8 @@
           <p id="joinNote" role="status"></p>
         </div>
       </div>
-      <div id="me" class="me" hidden>
-        <div><h2 id="meName"></h2><p id="meSay"></p></div>
-        <div class="actions"><a class="button" href="live.html">Live editor</a><a class="button" href="chat.html">AI chat</a><a class="button" href="photo.html">Photo</a><a id="meProfile" class="button" href="profile.html">Profile</a><button id="meOut" type="button">Mag-sign out</button></div>
-      </div>
     </section>
-    <div class="doors">
-      <h2>Wala pang video?</h2>
-      <button class="door" data-story type="button"><span class="bot" data-bot="gen"></span><span><strong>Gumawa gamit ang AI</strong>Paksa lang ang ibibigay mo. AI ang gagawa ng script at mga larawan.</span></button>
-      <a class="door" href="record.html"><span class="bot" data-bot="broll"></span><span><strong>Mag-record</strong>Camera o screen, may gumagapang na script.</span></a>
-      <a class="door" href="live.html#copyStyle"><span class="bot" data-bot="repurpose"></span><span><strong>Copy style</strong>Pumili ng video na gusto mong gayahin ang edit.</span></a>
-      <p class="hint">Nananatili sa device mo ang video kapag ikaw ang nag-edit. Audio, text at ilang larawan lang ang ipinapadala kapag gumamit ka ng AI. Para sa seguridad, itinatala nang 30 araw ang oras, device, internet address at lungsod ng bawat bagong bumubukas ng site.</p>
-    </div>
+    <div class="foot"><p class="hint">Nananatili sa device mo ang video kapag ikaw ang nag-edit. Audio, text at ilang larawan lang ang ipinapadala kapag gumamit ka ng AI. Para sa seguridad, itinatala nang 30 araw ang oras, device, internet address at lungsod ng bawat bagong bumubukas ng site.</p></div>
   </section>
 
   <dialog id="addMenu" aria-labelledby="addMenuTitle">
@@ -811,6 +825,7 @@
   </dialog>
   <script type="module" src="owner.js"></script>
   <script type="module" src="home-account.js"></script>
+  <script type="module" src="home.js"></script>
   <script type="module" src="crew.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="alarm.js"></script>

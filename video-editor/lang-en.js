@@ -1141,7 +1141,7 @@ Kailangan ng internet ang phone.|The phone needs internet.
 Mga kandado ng Facebook at YouTube|Locks for Facebook and YouTube
 Kailangan ang mga ito bago mag-connect, mag-post, sumagot o magtanggal ng account dito sa site.|These are needed before connecting, posting, answering or removing an account on this site.
 Laging kailangan|Always needed
-Tinitingnan…|Checking…
+Tinitingnan…|Looking…
 Ayusin|Set up
 Nakalimutan ko ang PIN o pattern|I forgot the PIN or pattern
 Para sa mismong Facebook at Google account mo, buksan din ang 2-step nila:|For your Facebook and Google accounts themselves, turn on their 2-step too:
@@ -8254,4 +8254,39 @@ Mga user, device at mapa|Users, devices and map
 Views at Flop report|Views and Flop report
 Mga post sa isang buwan|The posts of a month
 Mga account at AI key|Accounts and AI keys
-Nakikita ng may-ari ng site ang pangalan mo, device, internet address, lungsod, oras ng pag-sign in, kung online ka, at ang pangalan, haba at maliit na larawan ng mga natapos mong edit. Ang mga video, account, post at settings ng may-ari ay hindi mo mabubuksan. Ang screen mo ay makikita lang kapag pumayag ka. Kusa itong nabubura pagkalipas ng 30 araw.|The owner of the site sees your name, device, internet address, city, the time of signing in, whether you are online, and the name, length and a small picture of what you finished. You cannot open the videos, accounts, posts and settings of the owner. Your screen is seen only when you agree. It is deleted by itself after 30 days.`);
+Nakikita ng may-ari ng site ang pangalan mo, device, internet address, lungsod, oras ng pag-sign in, kung online ka, at ang pangalan, haba at maliit na larawan ng mga natapos mong edit. Ang mga video, account, post at settings ng may-ari ay hindi mo mabubuksan. Ang screen mo ay makikita lang kapag pumayag ka. Kusa itong nabubura pagkalipas ng 30 araw.|The owner of the site sees your name, device, internet address, city, the time of signing in, whether you are online, and the name, length and a small picture of what you finished. You cannot open the videos, accounts, posts and settings of the owner. Your screen is seen only when you agree. It is deleted by itself after 30 days.
+Magandang umaga, {0}|Good morning, {0}
+Magandang hapon, {0}|Good afternoon, {0}
+Magandang gabi, {0}|Good evening, {0}
+Ito ang lagay ng site mo ngayon.|This is how your site stands now.
+Ano ang gagawin mo ngayon?|What will you make today?
+Ituloy ang gawa mo|Go on with your work
+Lahat ng project|All projects
+Ganito ang lumalabas|This is what comes out
+Siyam na style, iginuhit mismo ng site na ito.|Nine styles, drawn by this site itself.
+Gumamit ng User ID at password|Use a User ID and password
+Mga user mo|Your users
+Handa na ang style. Isulat ang ideya mo, tapos pindutin ang Simulan.|The style is ready. Write your idea, then press Start.
+Sunod na automation|Next automation
+Naka-schedule na post|Scheduled posts
+{0} post|{0} posts
+Una: {0}, {1}|First: {0}, {1}
+Libreng AI|Free AI
+{0} tanong|{0} questions
+sa {0} bawat araw|of {0} a day
+Pindutin para tingnan|Press to look
+Pindutin para buksan|Press to open
+I-on para kusang gumawa|Switch on to work by itself
+Hindi mabasa|Cannot be read
+{0} user|{0} users
+Kailangan ang pagpayag mo|Needs your yes
+{0} online ngayon|{0} online now
+Obby at laro|Obby and games
+Kuwento sa baryo|Village stories
+Makapal na guhit|Bold lines
+Parang animated film|Like an animated film
+Malambot na kulay|Soft colours
+Simple at malinis|Simple and clean
+Gawin ang ganito|Make one like this
+Mula ideya hanggang post, kusa|From idea to post, by itself
+Utusan ang 24 na bot|Give the 24 bots orders`);
