@@ -112,7 +112,7 @@ export function createCast({ INK, line, shape, oval, inked, pictureOf }) {
     shape(ctx, () => ctx.rect(-20, -272, 42, 44), tone, 8); clothes(ctx, l, body); shape(ctx, body, null, 9);
     if (!skirt && !['jacket', 'coat', 'hoodie', 'barong'].includes(l.clothes)) line(ctx, [[-58, -112], [0, -100], [58, -112]], 6);
     ctx.save(); ctx.translate(4 + sway * 0.6, -334 + sin(t * 2.6) * 2); ctx.rotate((does ? does.nod : feel === 'sad' ? 0.08 : 0) + sin(t * 1.7 + seed) * 0.02); head(ctx, p.away ? p : { ...p, backed: true }, does?.shut ? 'plain' : feel, does?.shut ? 3.04 : t, talks); ctx.restore();
-    if (does && ['read', 'carry'].includes(act)) things.held(ctx, act, does, h2, h1); arm([54, -222], e2, h2); if (does && !['read', 'carry'].includes(act)) { things.held(ctx, act, does, h2, h1); if (act !== 'pray') oval(ctx, ...h2, 15, 15, skin, 7); } if (hold && pictureOf(hold)) { inked(ctx, hold, h2[0] + 10, h2[1] - 44, 124, sway * 0.02); oval(ctx, ...h2, 15, 15, skin, 7); }
+    if (does && ['read', 'carry'].includes(act)) things.held(ctx, act, does, h2, h1); arm([54, -222], e2, h2); if (p.palm) p.palm(ctx.getTransform().transformPoint({ x: h2[0], y: h2[1] })); if (does && !['read', 'carry'].includes(act)) { things.held(ctx, act, does, h2, h1); if (act !== 'pray') oval(ctx, ...h2, 15, 15, skin, 7); } if (hold && pictureOf(hold)) { inked(ctx, hold, h2[0] + 10, h2[1] - 44, 124, sway * 0.02); oval(ctx, ...h2, 15, 15, skin, 7); }
     ctx.restore(); ctx.restore(); if (does) things.before(ctx, act, does, t);
     ctx.restore();
   }

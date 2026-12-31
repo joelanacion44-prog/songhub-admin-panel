@@ -3,7 +3,7 @@
 import { drawn, turn } from './breath.js';
 import { placeFor } from './camera.js';
 import { ALIKE, DOINGS, SPEED } from './doings.js';
-import { bring, keyOf } from './art.js';
+import { bring, keyOf, namedThing, thingOf } from './art.js';
 import { extra, lookOf, somebody } from './bloke-folk.js';
 import { beast, beastIn, spotOf } from './bloke-beasts.js';
 import { cloudsOf } from './bloke-pixel.js';
@@ -16,7 +16,8 @@ import { cardFor, closing, directed, isGrand, standFor } from './shots.js';
 import { along, pathFor } from './camera-path.js';
 import { secondSpeaks, speechOf } from './acting.js';
 import { paperFolk } from './paper-folk.js';
-import { sideTable } from './real-things.js';
+import { REAL, realOf, sideTable } from './real-things.js';
+import { howOf, intoHand, isHeld, namedInHand, topsOf } from './held.js';
 import { looked } from './stage.js';
 import { dress } from './folk.js';
 import { lookFrom } from './scene-words.js';
@@ -24,10 +25,14 @@ import { amountIn, drawKomiks, feelingOf, lightOf, readyKomiks, shotsOf } from '
 
 const { sin, cos, min, max, PI } = Math;
 const ease = (p) => { const x = min(1, max(0, p)); return x * x * (3 - 2 * x); };
-const inside_ = (world) => world.inside; const deed_ = (world) => world.deed;
+const inside_ = (world) => world.inside;
 // The thing itself from close by, where it stands, with the place behind it.
 function besideView(it, side) {
   const { size, wall, floor, span = 1, above = 0.35 } = it.userData; const { x, y, z } = it.position; const mid = y + size * (floor && !wall ? 0.6 : 0.45); const far = max(3, size * 1.5 + 1.2, span * 1.75 + 1.3); /* the whole of it is seen, also in a narrow picture */ const a = it.rotation.y + side * 0.32; const spot = (k) => [x + sin(a) * far * k, max(0.5, mid + above), z + cos(a) * far * k]; return { from: spot(1.14), to: spot(1), see: [x, mid, z], real: true };
+}
+// What somebody has in the hand, from close by.
+function heldView(it, side, paper) {
+  const [x0, y, z] = it.userData.middle; const x = paper && side < 0 ? -x0 : x0; const far = max(2.7, it.userData.reach * 1.45 + 1.5); return { from: [x + side * 0.9, y + 0.5, z + far * 1.12], to: [x + side * 0.55, y + 0.35, z + far], see: [x * 0.82, y + 0.06, z], real: true };
 }
 // The people of the 3D looks are filmed once more from the front, for the glass of a mirror.
 let pool = null;
@@ -145,26 +150,39 @@ function build(plan) {
   // The thing of the line: beside the person, and once more on a stand for the shot from close by.
   const amount = amountIn(say);
   const items = plan.items?.filter((k) => plan.show.length || !/[⭐❤💡🌟]/u.test(k)) || []; // these are guesses for a line without a thing
+  if (real && !herd.length) { // things that only the 3D world has, and what the line itself puts in a hand
+    const has = (k) => items.some((q) => q.replace(/\uFE0F/g, '') === k.replace(/\uFE0F/g, '')); const only = plan.show.filter((k) => realOf(k) && !keyOf(k) && !has(k)); if (only.length) { if (!plan.show.some((k) => keyOf(k))) items.length = 0; items.unshift(...only); }
+    const word = namedInHand(say, (w) => { const g = namedThing(w); return g && (realOf(g) || keyOf(g)) ? g : thingOf(w); }); if (word && !/[\u{1F400}-\u{1F43F}\u{1F980}-\u{1F9AE}\u{1F440}-\u{1F450}\u{1F464}-\u{1F487}\u{1F600}-\u{1F64F}\u270A-\u270D\u{1F590}\u{1F3E0}-\u{1F3F0}\u{1F680}-\u{1F6A9}]/u.test(word)) { /* no animal, hand, person, house or car */ const at = items.findIndex((q) => q.replace(/\uFE0F/g, '') === word.replace(/\uFE0F/g, '')); if (at >= 0) items.splice(at, 1); items.unshift(word); }
+  }
   let name = animal ? `beast:${animal.kind}` : propFor(say, items, real);
   if (real && !pixel && isThere(name, plan.at, inside)) name = '';
   if (plan.host || (Object.hasOwn(DOINGS, plan.act) && !plan.show.length && !animal)) name = '';
   if (amount && !plan.host && !herd.length && (!name || !['phone', 'jeep', 'trike', 'fridge', 'store', 'hut', 'house', 'car', 'truck'].includes(name) || /\b(gcash|cellphone|phone|app|online|balanse|panalo|nanalo|jackpot)\b/i.test(say))) name = /\b(gcash|cellphone|phone|app|online|bangko|bank|load|balanse|panalo|nanalo|jackpot|milyon)\b/i.test(say) ? 'phone' : 'paper';
-  const make = () => makeProp(name, { amount, gold: feel === 'happy' || /milyon|jackpot|panalo|nanalo/i.test(say), key: items[0], night });
+  // What is in the hand: the first thing of the line that a person can carry, unless the line says where it is.
+  const sized = (n) => (n.startsWith('real:') ? REAL[n.slice(5)] : { size: ['store', 'house', 'hut', 'jeep', 'trike', 'car', 'truck', 'fridge', 'tv'].includes(n) ? 9 : 2 }); const mayHold = (n, key) => Boolean(n) && real && !n.startsWith('beast:') && isHeld({ key, say, act: plan.act, ...sized(n) });
+  const others = plan.host || herd.length ? [] : items.map((key) => [propFor('', [key], real), key]).filter(([n]) => n && n !== name && !(real && !pixel && isThere(n, plan.at, inside)));
+  const inHand = mayHold(name, items[0]) ? 0 : 1 + others.findIndex(([n, key]) => mayHold(n, key)) || -1; let held = null; // 0: the thing of the line, 1 and more: one of the others
+  let tops = null; const onFloor = /\b(sahig|lupa|damo|kalsada|nahulog|nalaglag|on the (?:floor|ground))\b/i.test(say);
+  // A thing that is not large becomes as large as it is in life, and gets a place: on a table, a bed or a shelf of the room, on the ground, or on a stand of its own.
+  const lifelike = (it, key) => { if (it.userData.real) return it; const k = 0.95 / it.userData.size; const g = new T.Group(); it.scale.setScalar(k); g.add(it); g.userData = { ...it.userData, size: 0.95, span: 0.95, real: key || 'thing', floor: false, wall: 0, wide: false }; return g; };
+  const settle = (it, x, z) => { const turned = (p) => Math.atan2(-p[0] * 0.7, 7 - p[2]); it.scale.setScalar(0.85); scene.add(it); if (onFloor) { it.position.set(x * 0.8, 0, z + 0.3); it.rotation.y = turned([x, 0, z]); return null; } tops ??= inside || ['eatery', 'market', 'store'].includes(plan.at) ? topsOf(ground) : []; const free = tops.shift(); if (free) { it.position.set(...free); it.rotation.y = turned(free); return null; } const table = sideTable(1.15, !inside && !['street', 'city', 'terminal', 'rooftop'].includes(plan.at)); it.position.set(x, 1.15, z); it.rotation.y = turned([x, 0, z]); table.position.set(x, 0, z); scene.add(table); it.userData.table = table; return table; };
+  const give = (it, key) => { held = lifelike(it, key); held.userData.how = howOf(key); if (paper) hero.userData.holds = held.userData.how; intoHand(hero, held, 0, '', true); hero.updateMatrixWorld(true); const box = new T.Box3().setFromObject(held); const c = box.getCenter(new T.Vector3()); held.userData.middle = [c.x, c.y, c.z]; held.userData.reach = box.getSize(new T.Vector3()).length(); return held; };
+  const make = () => makeProp(name, { amount, gold: feel === 'happy' || /milyon|jackpot|panalo|nanalo/i.test(say), key: items[0], night, held: inHand === 0 });
   let beside = null; let close = null;
   if (name) {
-    beside = make(); close = make();
+    beside = make(); if (real && !animal && beside.userData.size <= 3 && !beside.userData.real) { beside = lifelike(beside, name); if (inHand) settle(beside, 1.75, 0.15); } close = inHand === 0 || beside.userData.real ? new T.Group() : make(); close.userData.size ??= 1;
     const big = beside.userData.size; const at = beside.userData;
-    if (at.real) { // it stands where such a thing stands, as large as it is
-      const table = !at.floor && deed !== 'hold' ? sideTable() : null; const x = at.wide ? 2.5 : at.wall ? 1.9 : 1.75; const z = at.wall ? (inside ? -5.3 : -2.6) : at.wide ? -2.2 : at.floor ? -0.75 : 0.15; beside.position.set(x, at.wall || (table ? 1.15 : 0), z); beside.rotation.y = at.wall ? 0 : -0.42; if (table) { beside.scale.setScalar(0.85); table.position.set(x, 0, z); scene.add(table); at.table = table; } close.visible = false; scene.add(beside);
+    if (inHand === 0) { beside = give(beside, items[0] || name); close.visible = false; } else if (at.real && !at.floor && !at.wall) { if (!beside.parent) settle(beside, 1.75, 0.15); close.visible = false; } else if (at.real) { // it stands where such a thing stands, as large as it is
+      const x = at.wide ? 2.5 : at.wall ? 1.9 : 1.75; const z = at.wall ? (inside ? -5.3 : -2.6) : at.wide ? -2.2 : at.floor ? -0.75 : 0.15; beside.position.set(x, at.wall || 0, z); beside.rotation.y = at.wall ? 0 : -0.42; close.visible = false; scene.add(beside);
     } else {
     if (big > 3) beside.position.set(big > 5 ? 4.4 : 3.4, 0, big > 5 ? -4.6 : -2.6); else { beside.scale.setScalar(0.72); beside.position.set(1.75, 0.9, -0.2); if (animal) { beside.position.set(big > 2.2 ? 2.5 : 1.7, 0, big > 2.2 ? -1.2 : 0.1); beside.scale.setScalar(1); beside.rotation.y = -0.9; } else { const k = new Kit(); k.box(1.75, 0, -0.2, 1.3, 0.9, 1.1, '#c98d55', 'plank'); const crate = k.done(); scene.add(crate); beside.userData.crate = crate; } }
     close.scale.setScalar(2.1 / big); scene.add(beside, close); }
   }
   // The other things of the line, and those the owner asked for: around the person, small ones on a table.
   const around = []; const seen = new Set([name]);
-  if (!plan.host && !herd.length) for (const key of items) {
-    const n = propFor('', [key], real); if (!n || (real && !pixel && isThere(n, plan.at, inside)) || seen.has(n) || around.length > 2) continue; seen.add(n);
-    const it = makeProp(n, { key, night }); if (it.userData.real) { const u = it.userData; const left = around.length % 2 === 0; const x = (left ? -1 : 1) * (u.wide ? 2.7 : u.wall ? 2.2 : 2.05); const z = u.wall ? (inside ? -5.25 : -2.8) : u.wide ? -2.6 : u.floor ? -1.3 : -0.5; it.position.set(x, u.wall || (u.floor ? 0 : 1.15), z); it.rotation.y = u.wall ? 0 : left ? 0.4 : -0.4; if (!u.floor) { u.crate = sideTable(); u.crate.position.set(x, 0, z); scene.add(u.crate); } scene.add(it); around.push(it); continue; } const size = it.userData.size; const i = around.length;
+  for (const [i0, [n, key]] of others.entries()) {
+    if (seen.has(n) || around.length > 2) continue; seen.add(n); const mine = inHand === i0 + 1;
+    let it = makeProp(n, { key, night, held: mine }); if (mine) { around.push(give(it, key)); continue; } if (real && it.userData.size <= 3) it = lifelike(it, key); if (it.userData.real) { const u = it.userData; const left = around.length % 2 === 0; const x = (left ? -1 : 1) * (u.wide ? 2.7 : u.wall ? 2.2 : 2.05); const z = u.wall ? (inside ? -5.25 : -2.8) : u.wide ? -2.6 : u.floor ? -1.3 : -0.5; it.position.set(x, u.wall || (u.floor ? 0 : 1.15), z); it.rotation.y = u.wall ? 0 : left ? 0.4 : -0.4; if (!u.floor && !u.wall) settle(it, x, z); scene.add(it); around.push(it); continue; } const size = it.userData.size; const i = around.length;
     if (size > 3) { it.position.set(i % 2 ? 5.2 : -4.8, 0, -4.4 - i); it.rotation.y = i % 2 ? -0.5 : 0.5; if (inside) it.scale.setScalar(0.6); } else {
       const [x, z] = [0, 0]; // where it stands depends on the shape of the picture
       const k = new Kit(); k.box(x, 0.68, z, 1.36, 0.14, 1.1, '#b9824f', 'plank'); for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(x + a * 0.56, 0, z + b * 0.42, 0.12, 0.68, 0.12, '#7a4c38'); it.userData.crate = k.done(); scene.add(it.userData.crate);
@@ -180,11 +198,11 @@ function build(plan) {
   if (plan.at === 'sea') bit(26, 0.24, 0.24, (c) => { c.strokeStyle = '#eaffff'; c.lineWidth = 7; c.beginPath(); c.arc(32, 32, 25, 0, 7); c.stroke(); }, (m, i, t) => m.position.set((chance(i * 3) - 0.5) * 10 + sin(t * 2 + i) * 0.2, (t * (0.6 + chance(i)) + chance(i * 5) * 8) % 8, -4 + chance(i * 7) * 5));
   // What goes on behind them: somebody passes, a jeepney drives by, clouds move, flames are never still.
   const life = [ground.userData.live]; if (real) {
-    for (const one of [beside, ...around]) if (one?.userData.live) life.push(one.userData.live); if (!inside) life.push((t) => { sky.rotation.y = t * 0.006; });
+    for (const one of [beside, ...around]) if (one?.userData.live && !(one === held && /[⚽🏀]/u.test(one.userData.real))) life.push(one.userData.live); if (!inside) life.push((t) => { sky.rotation.y = t * 0.006; });
     if (['street', 'city', 'terminal'].includes(plan.at) || ['street', 'city', 'terminal'].includes(plan.spot)) { const car = makeProp(['jeep', 'trike', 'car'][seed % 3]); const way = seed % 2 ? 1 : -1; car.rotation.y = way > 0 ? 0 : PI; scene.add(car); life.push((t) => { const p = ((t * 0.2 + (seed % 7) / 7) % 1.5); car.visible = p < 1; car.position.set(way * (-17 + 34 * p), Math.abs(sin(t * 13)) * 0.03, -6.4); }); }
     if (['street', 'city', 'terminal', 'market', 'village', 'school', 'vigan', 'luneta', 'intramuros', 'paoay', 'edsa'].includes(plan.spot) && !herd.length) for (const n of [0, 1]) { const who = ['woman', 'student', 'man', 'grandmother'][(seed + n) % 4]; const p = paper ? draws(looked(dress(who, seed + n * 57, n), lookFrom(who, Math.imul(seed + n * 177 + 9, 2654435761) >>> 0)), 'plain', n, true) : extra(seed + n * 3, 'plain', 'walk'); scene.add(p); const way = (seed + n) % 2 ? 1 : -1; let drawn = -1; life.push((t) => { const x = ((t * 1.3 + n * 6 + (seed % 5)) % 15) - 7.5; p.position.set(way * x, 0, inside ? -4.4 : -4.6 - n * 0.9); if (p.userData.paper) p.userData.flip = way < 0; else p.rotation.y = way * 1.35; const now = Math.floor(t * 12); if (now !== drawn) { drawn = now; p.userData.move(t + n, 'walk', false); } }); life.passers = [...(life.passers || []), p]; }
   }
-  return { scene, hero, other, pair, life, crowd, giant, beside, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball', 'obby', 'lobby'].includes(plan.at), inside, danger, feel, deed, eng, film, line: { craft: '#fff4e2', stick: '#1d1b26' }[plan.style] || '#191531', paper, real, blocky: toy || pixel || plan.style === 'bloke', unseen: UNSEEN.test(say), lens: Boolean(eng) && !pixel && plan.style !== 'stick' && !pace.slow, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
+  return { scene, hero, other, pair, life, crowd, giant, beside, held, close, around, bits, clouds, herd, runs, animal, pixel, open: ['farm', 'forest', 'mountain', 'beach', 'sky', 'space', 'sea', 'basketball', 'obby', 'lobby'].includes(plan.at), inside, danger, feel, deed, eng, film, line: { craft: '#fff4e2', stick: '#1d1b26' }[plan.style] || '#191531', paper, real, blocky: toy || pixel || plan.style === 'bloke', unseen: UNSEEN.test(say), lens: Boolean(eng) && !pixel && plan.style !== 'stick' && !pace.slow, big: beside?.userData.size > 3, tall: { boy: 0.66, girl: 0.66, student: 0.36 }[plan.person.who] || 0 };
 }
 // What the place already has is not put before it once more as a small copy, and no house stands in a room.
 const HAS = { store: ['store', 'street', 'city', 'market', 'terminal', 'basketball', 'village'], house: ['street', 'city', 'market', 'village', 'terminal', 'basketball', 'store', 'vigan'], hut: ['village', 'farm'], tv: ['home'], fridge: ['kitchen', 'eatery'], pot: ['kitchen', 'eatery'] };
@@ -280,7 +298,7 @@ function paint3d(w, h, t, part, plan) {
   const run = (t - shot.from) / max(0.3, shot.to - shot.from);
   const side = shot.n % 2 ? -1 : 1;
   const chosen = !shot.view && plan.angle && shot.kind !== 'insert' && !(plan.angle === 'likod' && giant); const placed = chosen ? placeFor(plan.angle, min(1, max(0, run)), side, world.inside) : null;
-  const thing = shot.kind === 'insert' && beside?.userData.real ? beside : null; const film = thing ? besideView(thing, side) : shot.view && !shot.still && isGrand(plan.spot) && ['wide', 'full', 'high'].includes(shot.view) ? cardFor(plan.spot, side) : shot.view && shot.kind !== 'insert' ? pixel && world.open && ['wide', 'high'].includes(shot.view) ? filming({ kind: 'wide', n: 0 }, world, side) : standFor(shot.view, side, world.inside) : placed ? { from: placed.eye, to: placed.eye, see: placed.see, back: placed.back } : filming(shot.kind === 'insert' && !close ? { ...shot, kind: 'mid' } : shot, world, side);
+  const inHand = world.held; const thing = shot.kind === 'insert' ? (beside?.userData.real ? beside : inHand) : null; const film = thing ? thing === inHand ? heldView(thing, side, Boolean(hero.userData.paper)) : besideView(thing, side) : shot.view && !shot.still && isGrand(plan.spot) && ['wide', 'full', 'high'].includes(shot.view) ? cardFor(plan.spot, side) : shot.view && shot.kind !== 'insert' ? pixel && world.open && ['wide', 'high'].includes(shot.view) ? filming({ kind: 'wide', n: 0 }, world, side) : standFor(shot.view, side, world.inside) : placed ? { from: placed.eye, to: placed.eye, see: placed.see, back: placed.back } : filming(shot.kind === 'insert' && !close ? { ...shot, kind: 'mid' } : shot, world, side);
   if (film.card && h > w) { const nearer = (v) => [v[0] * 0.4, v[1], v[2]]; film.from = nearer(film.from); film.to = nearer(film.to); } // a narrow picture: the person stays in it, below the famous place
   const act = world.deed;
 
@@ -288,7 +306,7 @@ function paint3d(w, h, t, part, plan) {
   if (hero.userData.paper) { hero.userData.away = Boolean(film.back); hero.userData.flip = side < 0; hero.userData.size = ({ wide: 0.6, high: 0.75, full: 0.8 }[shot.view] || 1) * min(1.4, max(0.55, h / 1280)); for (const [i, p] of crowd.entries()) p.userData.flip = i % 2 === 1; if (other) other.userData.flip = true; }
   // Everybody moves; who is seen from the back looks into the world.
   const goes = thing || film.thing || film.back && act !== 'walk' && act !== 'run' ? 0 : SPEED[act] || 0; const does = !film.back && !film.thing && !thing && (goes || Object.hasOwn(DOINGS, act)); const lies = does && ['sleep', 'fall'].includes(act);
-  hero.rotation.y = film.back ? PI : film.thing ? 0.1 : 0; const clear = Boolean(thing) && act !== 'hold' && !hero.userData.paper && beside?.userData.real !== '🪞'; hero.visible = !clear; hero.position.set(film.thing ? side * -1.5 : 0, 0, film.thing ? -0.6 : 0);
+  hero.rotation.y = film.back ? PI : film.thing ? 0.1 : 0; const clear = Boolean(thing) && thing !== inHand && !hero.userData.paper && beside?.userData.real !== '🪞'; hero.visible = !clear; hero.position.set(film.thing ? side * -1.5 : 0, 0, film.thing ? -0.6 : 0);
   // Who does something is turned a little aside, so that it can be seen; who goes somewhere crosses the picture, and the camera goes along.
   const yaw = does ? lies ? 0 : { walk: 0.75, run: 0.9, carry: 0.7, sweep: 0.35, dig: 0.95, knock: 0.9, pray: 0.7, sit: 0.42, sit_down: 0.6, stand_up: 0.6, read: 0.35, eat: 0.3, write: 0.35, type: 0.75, cook: 0.35, wash: 0.5, hide: 0.3, phone: 0.2, drink: 0.25, call: -0.25 }[act] || 0 : 0; if (yaw) hero.rotation.y = side * yaw * (shot.kind === 'face' ? 0.45 : 1);
   wind.value = t; if ((pace.slow || pace.lite) && !world.thin) { world.thin = true; lighten(world.scene); for (const it of [beside, ...world.around]) it?.traverse((o) => { if (o.isLight) o.visible = false; }); }
@@ -296,6 +314,7 @@ function paint3d(w, h, t, part, plan) {
   if (!plan.host) hero.userData.mouth = speech.on && !theirs ? speech.open : 0;
   hero.userData.move(t, film.thing ? (Object.hasOwn(DOINGS, act) ? ALIKE[act] : act) : film.back ? (['cheer', 'point', 'walk', 'run'].includes(act) ? act : '') : act, !film.back && (plan.host ? !does || Math.floor(t / 1.6) % 2 === 0 : speech.on && !theirs && !(act === 'together' && Math.floor(t / 1.7) % 2)), 0);
   const far = goes ? (film.card ? 0.22 : 1) * min(goes * hero.scale.x, 6.4 / max(0.5, shot.to - shot.from)) * (t - (shot.from + shot.to) / 2) : 0; if (goes) { const way = film.back ? PI : hero.rotation.y; hero.position.x = sin(way) * far + (film.card && h > w ? 0.8 : 0); hero.position.z = cos(way) * far; if (inside_(world) || plan.spot === 'obby') { hero.position.x = max(-3, min(3, hero.position.x)); hero.position.z = max(-2.6, min(2.6, hero.position.z)); } }
+  if (inHand) { intoHand(hero, inHand, t, act, thing === inHand); inHand.visible = !(film.back && hero.userData.paper); }
   if (other && world.pair) { // the second one does something too: behind the first when both go somewhere, otherwise beside, turned to them
     const chases = goes && SPEED[plan.mate]; other.userData.near = Boolean(them); other.userData.mouth = 0; if (chases) { const way = hero.rotation.y; other.position.set(hero.position.x - sin(way) * 2, 0, hero.position.z - cos(way) * 2 - 0.25); other.rotation.y = way; if (other.userData.paper) other.userData.flip = hero.userData.flip; } else { const x = beside && beside.position.x > 0 ? -1.75 : 1.85; other.position.set(x + (goes ? 0 : hero.position.x), 0, -0.3); other.rotation.y = x > 0 ? -0.7 : 0.7; if (other.userData.paper) other.userData.flip = x > 0; } other.visible = !(shot.kind === 'face' && !them) && !film.thing; other.userData.mouth = theirs && speech.on ? speech.open : 0; other.userData.move(t + 0.23, plan.mate || 'think', theirs && speech.on); hero.visible = !them && !clear;
   } else if (other) { other.userData.mouth = speech.on ? speech.open : 0; other.userData.move(t + 1.3, 'talk', speech.on && Math.floor(t / 1.7) % 2 === 1); hero.visible = !them && !clear; }
@@ -310,7 +329,7 @@ function paint3d(w, h, t, part, plan) {
   if (clouds) clouds.position.x = t * 0.5;
   for (const p of [beside, close]) p?.userData.beast?.userData.move(t, runs && p === beside ? 0.4 : 0);
   if (giant) giant.userData.move(t * 0.5, '', !giant.userData.asleep);
-  if (beside?.userData.real) { const glass = beside.userData.glass; if (glass && hero.userData.paper) { const { twin } = hero.userData; if (twin.parent !== beside) beside.add(twin); } else if (deed_(world) === 'hold' && !beside.userData.floor) { if (world.blocky) beside.position.set(0.72, 1.66 - world.tall * 0.6, 0.98); else beside.position.set(0.5, 1.5 - world.tall * 0.6, 0.6); beside.scale.setScalar(0.6); /* a hand that is a block would hide it */ } } else if (beside) { beside.visible = !film.thing && !(film.back && !world.big); if (beside.userData.crate) beside.userData.crate.visible = beside.visible; if (animal) beside.rotation.y = -0.9 + sin(t * 0.9) * 0.15; else if (!world.big) {
+  if (beside?.userData.real) { const glass = beside.userData.glass; if (glass && hero.userData.paper) { const { twin } = hero.userData; if (twin.parent !== beside) beside.add(twin); } } else if (beside) { beside.visible = !film.thing && !(film.back && !world.big); if (beside.userData.crate) beside.userData.crate.visible = beside.visible; if (animal) beside.rotation.y = -0.9 + sin(t * 0.9) * 0.15; else if (!world.big) {
     beside.rotation.y = sin(t * 1.4) * 0.25;
     if (act === 'hold') { beside.position.set(0, 1.42 - world.tall * 0.8, 1.05); beside.scale.setScalar(0.42); if (beside.userData.crate) beside.userData.crate.visible = false; }
   } else beside.rotation.y = -0.35; }

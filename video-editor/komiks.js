@@ -233,7 +233,7 @@ function person(ctx, p, { x, y, s = 1, flip = false, act = 'talk', feel = 'plain
   line(ctx, [[44, -222], e2, h2], 14);
   if (does && !['read', 'carry'].includes(act)) things.held(ctx, act, does, h2, h1);
   if (hold && pictureOf(hold)) inked(ctx, hold, h2[0] + 10, h2[1] - 44, 116, sway * 0.02);
-  oval(ctx, ...h2, 17, 17, INK, 0);
+  oval(ctx, ...h2, 17, 17, INK, 0); if (p.palm) p.palm(ctx.getTransform().transformPoint({ x: h2[0], y: h2[1] }));
   ctx.restore(); ctx.restore(); if (does) things.before(ctx, act, does, t);
   ctx.restore();
 }

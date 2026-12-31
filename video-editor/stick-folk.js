@@ -52,6 +52,6 @@ export function drawStickman(c, p, { flip = false, act = 'talk', feel = 'plain',
   shape(c, () => { c.moveTo(-10, -246); c.quadraticCurveTo(-60 - go * 60, -238 + wave, -74 - go * 92, -196 + wave * 1.6 + (1 - go) * 34); c.lineTo(-52 - go * 84, -176 + wave * 1.4 + (1 - go) * 34); c.quadraticCurveTo(-40, -212 + wave * 0.6, 4, -222); c.closePath(); }, tint, 8); shape(c, () => c.roundRect(-32, -254, 66, 28, 14), tint, 8);
   c.save(); c.translate(sway * 0.6, -334 + sin(t * 2.6) * 2); c.rotate((does ? does.nod : feel === 'sad' ? 0.1 : 0) + sin(t * 1.7 + seed) * 0.025); oval(c, 0, 0, 86, 84, SHEET, 12);
   if (p.away) { hair(c, l, true); if (l.hair !== 'bald') oval(c, 0, -14, 84, 72, ['grey', 'white'].includes(l.hair_colour) ? '#b9b6c4' : INK, 0); } else { hair(c, l, false); face(c, p, does?.shut ? 'plain' : feel, does?.shut ? 3.05 : t, talks || act === 'laugh', tint); } c.restore();
-  if (does && ['read', 'carry'].includes(act)) things.held(c, act, does, h2, h1); limb(c, neck, e2, h2); if (does && !['read', 'carry'].includes(act)) things.held(c, act, does, h2, h1); oval(c, ...h2, 12, 12, INK, 0);
+  if (does && ['read', 'carry'].includes(act)) things.held(c, act, does, h2, h1); limb(c, neck, e2, h2); if (does && !['read', 'carry'].includes(act)) things.held(c, act, does, h2, h1); oval(c, ...h2, 12, 12, INK, 0); if (p.palm) p.palm(c.getTransform().transformPoint({ x: h2[0], y: h2[1] }));
   c.restore(); c.restore(); if (does) things.before(c, act, does, t); c.restore();
 }

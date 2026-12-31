@@ -97,8 +97,8 @@ function paper(amount) {
   return g;
 }
 export const makeProp = (...given) => inNature(() => propOf(...given));
-function propOf(name, { amount = '', gold = false, key = '', night = false } = {}) {
-  if (name.startsWith('real:')) return makeReal(name.slice(5), night);
+function propOf(name, { amount = '', gold = false, key = '', night = false, held = false } = {}) {
+  if (name.startsWith('real:')) return makeReal(name.slice(5), night, held);
   const group = new T.Group();
   let size = 2.2;
   if (name.startsWith('beast:')) { const b = beast(name.slice(6)); group.add(b); group.userData.beast = b; size = b.userData.size; } else if (name === 'phone') group.add(phone(amount, gold, key)); else if (name === 'paper') group.add(paper(amount)); else if (name.startsWith('picture:')) group.add(cutOut(name.slice(8))); else {
