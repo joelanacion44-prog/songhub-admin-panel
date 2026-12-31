@@ -298,3 +298,7 @@ const back = {
   '#facebook-hindi': ['Hindi natuloy ang login sa Facebook. Tingnan ang App ID, App secret at redirect URI.', true],
 }[location.hash];
 if (back) { tell('accountsNote', ...back); $(location.hash.startsWith('#facebook') ? 'metaPart' : 'accounts').scrollIntoView(); }
+
+// The look of the site: that of a terminal, or the colours of before.
+const skins = document.querySelectorAll('[data-skin]'); const wears = () => { const now = document.documentElement.classList.contains('term') ? 'hacker' : 'dati'; for (const b of skins) b.setAttribute('aria-pressed', String(b.dataset.skin === now)); };
+for (const b of skins) b.addEventListener('click', () => { const old = b.dataset.skin === 'dati'; try { if (old) localStorage.setItem('skin', 'dati'); else localStorage.removeItem('skin'); } catch { /* only until the page is closed */ } document.documentElement.classList.toggle('term', !old); wears(); }); wears();

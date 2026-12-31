@@ -1,6 +1,6 @@
 /* The control room: the look of the Live editor with its nine robot editors. Comes last. */
-.live { background:linear-gradient(180deg,#0b1c42,transparent 420px) no-repeat var(--bg); }
-.live .quick [aria-current=page] { background:var(--glow); color:#04101f; }
+.live { background:linear-gradient(180deg,var(--n0b1c42,#0b1c42),transparent 420px) no-repeat var(--bg); }
+.live .quick [aria-current=page] { background:var(--glow); color:var(--n04101f,#04101f); }
 
 /* ---------- the first page ---------- */
 .live .begin-head { align-items:center; }
@@ -14,16 +14,16 @@
 @media (max-width:859px) { .live .begin-head { grid-template-columns:minmax(0,1fr) 38%; } .live .begin-head > .begin-files { grid-column:1/-1; } .begin-bot { align-self:end; } .live .begin-head h2 { font-size:clamp(28px,8.4vw,44px); } .begin-say { min-width:0; } .hud.flat { display:none; } .live #beginCrew { margin-right:-20%; } }
 
 /* ---------- the robots at work ---------- */
-.robo { color:#04101f; } .robo .aim { position:absolute; left:-32px; top:-32px; width:64px; height:64px; fill:none; stroke:var(--tone); stroke-width:2.4; stroke-linecap:round; }
+.robo { color:var(--n04101f,#04101f); } .robo .aim { position:absolute; left:-32px; top:-32px; width:64px; height:64px; fill:none; stroke:var(--tone); stroke-width:2.4; stroke-linecap:round; }
 .robo-body { position:absolute; left:-2px; top:-32px; width:116px; } .robo-body img { display:block; width:116px; height:auto; filter:drop-shadow(0 5px 9px #000a); }
-.live .cursor.robo span { left:26px; top:64px; padding:3px 10px; border-radius:6px; background:var(--tone); color:#04101f; font-size:13px; font-weight:750; }
+.live .cursor.robo span { left:26px; top:64px; padding:3px 10px; border-radius:6px; background:var(--tone); color:var(--n04101f,#04101f); font-size:13px; font-weight:750; }
 .robo.flip .robo-body { transform:scaleX(-1); transform-origin:2px 0; } .live .cursor.robo.flip span { left:auto; right:26px; }
 .robo.low .robo-body { top:-32px; } .live .cursor.robo.low span { top:-30px; }
 @media (prefers-reduced-motion:no-preference) { .robo.on .aim { animation:turn 5s linear infinite; } .robo.on .robo-body img { animation:hover 2.4s ease-in-out infinite alternate; } .robo.press .aim { animation:lock .3s ease-out; } .robo.press .robo-body img { animation:tap .3s ease-out; } }
 @keyframes hover { to { translate:0 5px; } } @keyframes lock { from { transform:scale(1.9); opacity:.2; } } @keyframes tap { 45% { translate:-7px -5px; } }
 @media (max-width:859px) { .robo-body,.robo-body img { width:84px; } .robo-body { top:-23px; } .live .cursor.robo span { top:46px; } .robo .aim { left:-24px; top:-24px; width:48px; height:48px; } }
 .live #crew { background:var(--deep); } #crew .bot img { display:block; width:100%; height:auto; border-radius:8px; background:var(--lift); }
-.live #crew [data-state=work] { background:var(--tone); color:#04101f; } .live #crew [data-state=work] small { color:#04101f; }
+.live #crew [data-state=work] { background:var(--tone); color:var(--n04101f,#04101f); } .live #crew [data-state=work] small { color:var(--n04101f,#04101f); }
 
 /* ---------- the instruments under the picture ---------- */
 #scopes { display:none; }
@@ -34,11 +34,11 @@
 }
 @media (min-width:860px) {
   .live #stage:not([hidden]) { grid-template-columns:auto minmax(300px,28%) minmax(0,1fr); } .live #stage.broad:not([hidden]) { grid-template-columns:auto minmax(340px,42%) minmax(0,1fr); }
-  .live #notes { background:linear-gradient(180deg,#0e1f45,var(--panel) 260px); } .live #tabs { background:var(--deep); }
+  .live #notes { background:linear-gradient(180deg,var(--n0e1f45,#0e1f45),var(--panel) 260px); } .live #tabs { background:var(--deep); }
   .live #tabs [aria-selected=true] { background:linear-gradient(90deg,#3fd0ff30,#3fd0ff0d); }
 }
 .live .lane:is(.voice,.music) .lane-head .lane-name { overflow:visible; }
-.live .smart-card { background:#0f1f45; box-shadow:inset 0 0 0 1px var(--edge); }
+.live .smart-card { background:var(--n0f1f45,#0f1f45); box-shadow:inset 0 0 0 1px var(--edge); }
 
 /* ---------- the deck of robots ---------- */
 #deck { margin:14px 0 12px; max-width:860px; } .live #notes #deck h3 { margin:0 0 10px; font-size:19px; font-weight:800; }

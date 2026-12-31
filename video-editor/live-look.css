@@ -1,11 +1,11 @@
 /* The look of the Live editor's controls: one kind of button, switch, menu and card, the player, the rail of panels and the faces of the tools. Comes after live.css. */
-.live { --bg:#060d1e; --deep:#050a18; --panel:#0a1530; --lift:#132449; --raise:#1c3365; --hover:#264280; --edge:#182c58; --line:#345394; --muted:#a6b9da; --glow:#3fd0ff; }
+.live { --bg:var(--n060d1e,#060d1e); --deep:var(--n050a18,#050a18); --panel:var(--n0a1530,#0a1530); --lift:var(--n132449,#132449); --raise:var(--n1c3365,#1c3365); --hover:var(--n264280,#264280); --edge:var(--n182c58,#182c58); --line:var(--n345394,#345394); --muted:var(--na6b9da,#a6b9da); --glow:#3fd0ff; }
 
 /* ---------- buttons ---------- */
 .live :is(main,dialog) :is(button,.button):not([role=tab],.recent-pic,.track-line button) { --push:1px; }
 .live :is(#leave,.menu,.begin-files .button,.begin-files button,.starts button,.actions button,.actions .button,#notes .panel-head button,.inspect-head button,.group-ways button,.media-ways button,.learn button,.pair button,#kitStar,#kitOptions button,#kitTools button,#voiceList button,#styleList button,#faults button,#cleaner button,#reader > button,#readSearch button,#readBar button,#scriptTools > button,#narrator > button,#mixer button,#again,#exportStop,dialog button,dialog .button):not(.primary) { border-radius:12px; background:var(--raise); box-shadow:inset 0 1px 0 var(--shine),0 var(--rise) 0 var(--edge); transition:background-color .14s,box-shadow .14s,translate .07s; }
 .live :is(#leave,.menu,.actions button,.actions .button,#notes .panel-head button,.inspect-head button,.group-ways button,.media-ways button,.pair button,#kitStar,#kitOptions button,#kitTools button,#again,dialog button,dialog .button):not(.primary):hover:not(:disabled) { background:var(--hover);  }
-.live .primary { border-radius:12px; background:var(--accent); box-shadow:inset 0 1px 0 var(--shine),0 var(--rise) 0 var(--edge); transition:background-color .14s,translate .07s; } .live .primary:hover:not(:disabled) { background:#ff955f; }
+.live .primary { border-radius:12px; background:var(--accent); box-shadow:inset 0 1px 0 var(--shine),0 var(--rise) 0 var(--edge); transition:background-color .14s,translate .07s; } .live .primary:hover:not(:disabled) { background:var(--nff955f,#ff955f); }
 .live .primary:disabled { background:var(--raise); color:var(--muted); opacity:1; box-shadow:none; }
 .live :is([aria-pressed=true]):is(#kitTools button,#mixer button,.actions button) { background:#3fd0ff24; box-shadow:inset 0 0 0 2px var(--glow); color:var(--text); }
 
@@ -23,7 +23,7 @@
 .live main :is(select,textarea,input:not([type=range],[type=checkbox],[type=radio],[type=file],[type=color])) { border:1px solid var(--line); border-radius:10px; background-color:var(--deep); transition:border-color .14s; }
 .live main :is(select,textarea,input:not([type=range],[type=checkbox],[type=radio])):focus-visible { border-color:var(--glow); outline:2px solid var(--glow); outline-offset:0; }
 .live main select:not(#guide) { padding-right:34px; appearance:none; background-image:var(--k-open); background-position:right 13px center; background-repeat:no-repeat; background-size:12px 8px; }
-.live .check input { width:42px; height:24px; appearance:none; border-radius:12px; background:radial-gradient(circle at 12px 50%,#cfd7df 0 8.5px,transparent 9.5px) var(--raise); box-shadow:inset 0 0 0 1px #ffffff1f; cursor:pointer; transition:background-color .15s; } .live .check input:checked { background:radial-gradient(circle at 30px 50%,#06281d 0 8.5px,transparent 9.5px) var(--glow); } .live .check { cursor:pointer; }
+.live .check input { width:42px; height:24px; appearance:none; border-radius:12px; background:radial-gradient(circle at 12px 50%,var(--ncfd7df,#cfd7df) 0 8.5px,transparent 9.5px) var(--raise); box-shadow:inset 0 0 0 1px #ffffff1f; cursor:pointer; transition:background-color .15s; } .live .check input:checked { background:radial-gradient(circle at 30px 50%,#06281d 0 8.5px,transparent 9.5px) var(--glow); } .live .check { cursor:pointer; }
 .live #notes details { border-radius:12px; background:var(--deep); box-shadow:inset 0 0 0 1px var(--edge); padding:0 14px; } .live #notes details[open] { padding-bottom:14px; }
 .live #notes summary { display:flex; align-items:center; min-height:48px; list-style:none; } .live #notes summary::-webkit-details-marker { display:none; } .live #notes summary::before { content:none; } .live #notes summary::after { content:''; width:12px; height:8px; margin-left:auto; background:var(--k-open) 50%/contain no-repeat; transition:rotate .16s; } .live #notes details[open] > summary::after { rotate:180deg; }
 
@@ -34,14 +34,14 @@
 .crewing #seek { pointer-events:none; }
 .live #transport { display:grid; grid-template-columns:40px 40px minmax(0,1fr) 40px 40px; gap:0; padding:2px 8px 8px; border-top:0; }
 #playKeys { grid-column:3; grid-row:1; display:flex; align-items:center; justify-content:center; gap:2px; } #guideRow { grid-column:1; grid-row:1; } .live #viewTools { display:contents; } #before { grid-column:2; grid-row:1; } #phoneView { grid-column:4; grid-row:1; } #full { grid-column:5; grid-row:1; }
-.live #transport #play { width:46px; min-height:46px; background:var(--accent); box-shadow:none; } .live #transport #play:hover { background:#ff955f; }
+.live #transport #play { width:46px; min-height:46px; background:var(--accent); box-shadow:none; } .live #transport #play:hover { background:var(--nff955f,#ff955f); }
 .live :is(#clipBack,#clipNext) { display:flex; align-items:center; justify-content:center; line-height:0; flex:none; width:40px; min-height:42px; padding:0; border-radius:10px; background:none; box-shadow:none; font-size:0; } .live #playKeys :is(#clipBack,#clipNext)::before { width:20px; height:20px; margin:0; } #clipBack { --i:var(--k-back); } #clipNext { --i:var(--k-next); } .live :is(#clipBack,#clipNext):hover { background:var(--lift); } .crewing :is(#clipBack,#clipNext) { visibility:hidden; }
 .live #viewTools button:not([hidden]) { display:flex; align-items:center; justify-content:center; width:40px; min-height:42px; border-radius:10px; line-height:0; } .live #viewTools button::before { display:block; flex:none; margin:0 !important; font-size:22px; vertical-align:0; }
 .live #guideRow { position:relative; width:40px; height:42px; border-radius:10px; } #guideRow::before { content:''; position:absolute; inset:10px 9px; background:var(--text); mask:var(--k-guide) 50%/contain no-repeat; -webkit-mask:var(--k-guide) 50%/contain no-repeat; } #guideRow:hover { background:var(--lift); } #guideRow:focus-within { outline:3px solid var(--glow); } #guideRow:has(option:not([value=""]):checked)::before { background:var(--glow); }
 .live #guideRow #guide { position:absolute; inset:0; width:100%; max-width:none; height:100%; opacity:0; cursor:pointer; }
 
 /* ---------- what the page says ---------- */
-.live:not(.crewing) #notes #now { position:fixed; right:16px; bottom:16px; z-index:20; max-width:min(440px,calc(100vw - 32px)); margin:0; padding:12px 16px; border-radius:12px; background:var(--text); box-shadow:0 10px 30px #000a; color:#181130; font-size:15px; pointer-events:none; opacity:0; visibility:hidden; transform:translateY(8px); transition:opacity .18s,transform .18s,visibility .18s; }
+.live:not(.crewing) #notes #now { position:fixed; right:16px; bottom:16px; z-index:20; max-width:min(440px,calc(100vw - 32px)); margin:0; padding:12px 16px; border-radius:12px; background:var(--text); box-shadow:0 10px 30px #000a; color:var(--n181130,#181130); font-size:15px; pointer-events:none; opacity:0; visibility:hidden; transform:translateY(8px); transition:opacity .18s,transform .18s,visibility .18s; }
 .live.telling:not(.crewing) #notes #now { opacity:1; visibility:visible; transform:none; }
 @media (max-width:859px) { .live:not(.crewing) #notes #now { left:12px; right:12px; bottom:calc(80px + env(safe-area-inset-bottom)); max-width:none; } }
 
@@ -76,7 +76,7 @@
 .live #finish > #export { min-height:56px; font-size:17px; }
 
 /* ---------- the first page ---------- */
-.live .begin-files { border:1.5px dashed #56636f; background:var(--panel); } .live .begin-files:hover { border-color:var(--accent); } .live #pick { min-height:64px; font-size:19px; } .live .copy { background:var(--panel); border-color:var(--edge); }
+.live .begin-files { border:1.5px dashed var(--n56636f,#56636f); background:var(--panel); } .live .begin-files:hover { border-color:var(--accent); } .live #pick { min-height:64px; font-size:19px; } .live .copy { background:var(--panel); border-color:var(--edge); }
 .live #recipes button { border-radius:16px; } .live #go { border-radius:12px; }
 @media (prefers-reduced-motion:reduce) { .live *,.live *::before,.live *::after { transition:none !important; } }
 

@@ -9065,4 +9065,7 @@ Iginuguhit: {0} sa {1}|Drawing: {0} of {1}
 {0} eksena, {1}. Pindutin ang larawan para baguhin.|{0} scenes, {1}. Press a picture to change it.
 Baguhin ang eksena {0}|Change scene {0}
 Wala pang script. Patakbuhin muna ang Script|No script yet. Run the Script first
-makita ang lahat ng eksena bago gawin|see every scene before it is made`);
+makita ang lahat ng eksena bago gawin|see every scene before it is made
+Itsura ng site|Look of the site
+Para sa device na ito lang. Laging hacker style ang Nodes at Mga bot.|For this device only. Nodes and the bot office always have the hacker style.
+Dating kulay|Colours of before`);
