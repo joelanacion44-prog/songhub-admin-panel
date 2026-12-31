@@ -1,5 +1,5 @@
 // Auto pilot: makes a graph for the node worker by itself, as often as the owner chose in the settings.
-import { get, put } from '@vercel/blob';
+import { loadPlain, savePlain } from './_store.js';
 import { chain, readGraph, TYPES } from '../graph.js';
 import { trends } from './_trend.js';
 
@@ -35,10 +35,9 @@ export function readPilot(given) {
   };
 }
 export async function loadPilot() {
-  const found = await get(FILE, { access: 'private', useCache: false });
-  return readPilot(found?.stream ? await new Response(found.stream).json().catch(() => null) : null);
+  return readPilot(await loadPlain(FILE));
 }
-export const savePilot = (pilot) => put(FILE, JSON.stringify(pilot), { access: 'private', allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 60 });
+export const savePilot = (pilot) => savePlain(FILE, pilot);
 // The worker looks once an hour, so half an hour is given away; otherwise every day would start an hour later.
 export const isDue = (pilot, now = Date.now()) => pilot.on && now - pilot.last > (24 / pilot.perDay - 0.5) * HOUR;
 

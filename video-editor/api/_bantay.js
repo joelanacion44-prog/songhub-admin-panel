@@ -114,8 +114,8 @@ const wantsReach = (x) => x.level !== undefined && (!x.reach || ((x.reach.title 
 
 // Reads everything, judges every video of the last month, and repairs at most one video, so that it stays short. force: the owner asked for it.
 export async function bantayRound(request, makeVideo, force = false) {
-  const before = shape((await load(FILE)).data); const now = Date.now(); if (!force && (before.mode === 'off' || now - before.last < 50 * 60e3)) return before;
-  const wrong = (error) => change(FILE, (data) => { const why = error instanceof Problem ? error.message : 'Hindi sumagot ang YouTube. Subukan ulit mamaya.'; const next = { ...shape(data), trouble: why }; return data?.trouble === why ? { result: next } : { data: next, result: next }; });
+  const before = shape((await load(FILE)).data); const now = Date.now(); if (!force && (before.mode === 'off' || now - before.last < 170 * 60e3)) return before;
+  const wrong = (error) => (before.trouble === (error instanceof Problem ? error.message : 'Hindi sumagot ang YouTube. Subukan ulit mamaya.') ? before : change(FILE, (data) => { const why = error instanceof Problem ? error.message : 'Hindi sumagot ang YouTube. Subukan ulit mamaya.'; const next = { ...shape(data), trouble: why }; return data?.trouble === why ? { result: next } : { data: next, result: next }; }));
   let door; let base; try { door = await youtubeDoor(); base = await channelOf(door.token); } catch (error) { console.warn('Bantay door', error.message?.slice(0, 160)); return wrong(error); }
   if (!base.videos.length && base.channel.videos > 0) return wrong(new Problem('Hindi ibinigay ng YouTube ang listahan ng mga video mo. Subukan ulit mamaya.')); // an empty answer is no empty channel
   const old = before.channel === base.channel.id ? before : { ...before, videos: {}, lessons: [], since: 0 }; const from = dayOf(now - 60 * DAY); const to = dayOf(now);

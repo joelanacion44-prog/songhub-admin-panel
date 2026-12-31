@@ -12,6 +12,7 @@ export async function addDue(entry) {
 export const dueNow = async () => listOf((await load(FILE)).data);
 // Each entry is taken out before it is tried, so that nothing is posted twice.
 export async function dueRound(sign, now = Date.now()) {
+  if (!(await dueNow()).some((e) => e.at <= now)) return; // nothing is ripe, so nothing is changed
   const mine = await change(FILE, (data) => { const list = listOf(data); const ripe = list.filter((e) => e.at <= now).slice(0, 3); return ripe.length ? { data: { ...data, list: list.filter((e) => !ripe.includes(e)) }, result: ripe } : { result: [] }; });
   for (const e of mine || []) try {
     if (e.kind === 'comment') { const { state, why } = await commentYoutube(e.video, e.text, (e.tries || 0) > 5); if (state === 'wait') await addDue({ ...e, tries: (e.tries || 0) + 1, at: now + 30 * 60e3 }); else if (state === 'bad') await event('job', `Lumabas na ang video sa YouTube, pero walang unang comment: ${why}`, 'warn'); continue; }

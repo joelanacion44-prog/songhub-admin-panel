@@ -1,5 +1,5 @@
 // Automations: graphs of the node page that the cloud makes again and again, at the days and hours that the owner chose.
-import { get, put } from '@vercel/blob';
+import { loadPlain, savePlain } from './_store.js';
 import { canSpeak } from './_speech.js';
 import { childrenOf, isReady, readGraph, speaksGoogle, tieEnd, TYPES } from '../graph.js';
 import { trends } from './_trend.js';
@@ -41,11 +41,10 @@ export function autoProblem(auto, speaks = false) {
   return '';
 }
 export async function loadAutos() {
-  const found = await get(FILE, { access: 'private', useCache: false });
-  const saved = found?.stream ? await new Response(found.stream).json().catch(() => null) : null;
+  const saved = await loadPlain(FILE);
   return (Array.isArray(saved?.list) ? saved.list : []).map(readAuto).filter(Boolean).slice(0, MOST);
 }
-export const saveAutos = (list) => put(FILE, JSON.stringify({ list }), { access: 'private', allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 60 });
+export const saveAutos = (list) => savePlain(FILE, { list });
 
 // The times it has to run, from the days before now to the week after, in milliseconds.
 function slots(auto, now) {

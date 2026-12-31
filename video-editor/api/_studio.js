@@ -101,13 +101,13 @@ async function kept(key, fresh, make) {
 
 /* ---------- the last days, hour by hour ---------- */
 
-// The reports are days late, but the counters of the videos are not. They are written down when they have moved, at most once in fifty minutes.
+// The reports are days late, but the counters of the videos are not. They are written down when they have moved, at most once in three hours.
 const PULSE = 'settings/pulse.json';
 const MARKS = [100, 500, 1000, 5000, 10e3, 50e3, 100e3, 300e3, 1e6, 10e6];
 export const crossed = (before, after) => MARKS.filter((m) => before < m && after >= m).at(-1) || 0;
 export async function pulse(base = null) {
   const old = (await load(PULSE)).data; const last = old?.at?.at(-1); const now = Date.now();
-  if (last && now - last.t < 50 * 60e3) return old.at;
+  if (last && now - last.t < 170 * 60e3) return old.at;
   if (!base) { const door = await youtubeDoor().catch(() => null); if (!door) return []; base = await channelOf(door.token); }
   const videos = base.videos.filter((v) => v.privacy !== 'private').sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 60); const point = { t: now, all: base.channel.views || 0, subs: base.channel.subs || 0, v: Object.fromEntries(videos.map((v) => [v.id, v.views])) };
   if (last && old.id === base.channel.id && now - last.t < 6 * 3600e3 && Object.entries(point.v).every(([id, n]) => last.v[id] === n)) return old.at; // nothing moved: nothing is written

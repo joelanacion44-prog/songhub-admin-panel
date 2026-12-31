@@ -26,7 +26,7 @@ export const isClaude = (ip) => { const [a, b, c] = String(ip || '').split('.').
 
 export async function rules(fresh = false) {
   if (!process.env.BLOB_READ_WRITE_TOKEN) return EMPTY;
-  if (!kept || fresh || Date.now() - kept.at > 20e3) {
+  if (!kept || fresh || Date.now() - kept.at > 60e3) {
     try { kept = { data: shape((await load(FILE)).data), at: Date.now() }; } catch (error) { console.error('Blocks unknown', error.message); if (!kept) return EMPTY; }
   }
   return kept.data;

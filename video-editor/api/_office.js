@@ -1,5 +1,5 @@
 // The office that works by itself: once a day some bots do their round in the cloud, and what they found waits on the page of the office.
-import { get, put } from '@vercel/blob';
+import { loadPlain, savePlain } from './_store.js';
 import { isDueNow, nextRun } from './_auto.js';
 import { ask } from './_gateway.js';
 import { numbers, Problem } from './_social.js';
@@ -24,10 +24,9 @@ export function readOffice(given) {
   };
 }
 export async function loadOffice() {
-  const found = await get(FILE, { access: 'private', useCache: false });
-  return readOffice(found?.stream ? await new Response(found.stream).json().catch(() => null) : null);
+  return readOffice(await loadPlain(FILE));
 }
-export const saveOffice = (office) => put(FILE, JSON.stringify(office), { access: 'private', allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 60 });
+export const saveOffice = (office) => savePlain(FILE, office);
 const plan = (office) => ({ on: office.on, days: EVERY, hours: [office.hour], last: office.last });
 export const officeIsDue = (office, now) => isDueNow(plan(office), now);
 export const nextRound = (office, now) => nextRun(plan(office), now);

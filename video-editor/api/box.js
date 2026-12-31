@@ -1,6 +1,7 @@
 // The inbox of the unattended editor. Videos wait in private storage until the cloud worker (auto/worker.mjs) edits them.
 // Everything about a job is in the names of its files: job/<id>/in|out|state/<name>. Files delete themselves after a week.
 import { del, get, issueSignedToken, list, presignUrl, put } from '@vercel/blob';
+import { forget as lose, keep, recall } from './_keep.js';
 import { randomBytes } from 'node:crypto';
 import { MOOD_NAMES } from '../music.js';
 import { ancestors, filmNode, gatesOf, goesAlone, readGraph, speaksGoogle, splitPost, TYPES } from '../graph.js';
@@ -61,8 +62,15 @@ async function sign(operation, pathname, options = {}) {
   return (await presignUrl(token, { operation, pathname, access: 'private', validUntil, ...options })).presignedUrl;
 }
 
-async function jobs() {
-  const { blobs } = await list({ prefix: 'job/', limit: 1000 });
+// The list of the files is remembered. What this server writes makes it new; a file that a phone or the cloud computer puts there itself does not, so after an upload address was given away it is asked for more often.
+const LINE = 'jobs'; const MOVING = 'jobs-moving';
+const moved = () => lose(LINE); const moving = () => keep(MOVING, { at: Date.now() }, 3 * 3600);
+async function files(fresh) {
+  const had = !fresh && await recall(LINE); if (had && Date.now() - had.at < (await recall(MOVING) ? 10 * 60e3 : 6 * HOUR)) return had.blobs;
+  const { blobs } = await list({ prefix: 'job/', limit: 1000 }); await keep(LINE, { at: Date.now(), blobs: blobs.map(({ pathname, size }) => ({ pathname, size })) }, 6 * 3600); return blobs;
+}
+async function jobs(fresh = false) {
+  const blobs = await files(fresh);
   const found = new Map();
   const steps = [];
   for (const blob of blobs) {
@@ -84,7 +92,7 @@ async function jobs() {
   for (const [, job, step] of steps.sort((a, b) => a[0] - b[0])) job.step = step; // the last one counts
   return [...found.values()].sort((a, b) => a.sent - b.sent);
 }
-const mark = (id, name) => put(`job/${id}/state/${name}`, '1', { access: 'private', allowOverwrite: true, contentType: 'text/plain', ttlDays: DAYS });
+const mark = async (id, name) => { const made = await put(`job/${id}/state/${name}`, '1', { access: 'private', allowOverwrite: true, contentType: 'text/plain', ttlDays: DAYS }); await moved(); return made; };
 const slug = (name) => name.normalize('NFKD').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'video';
 const kindOf = (name) => name.match(/\.(mp4|mov|webm|m4v|mkv)$/i)?.[1].toLowerCase() || 'mp4';
 const pictureOf = (name) => name.match(/\.(jpe?g|png|webp)$/i)?.[1].toLowerCase().replace('jpeg', 'jpg'); // the nodes also take photos
@@ -194,7 +202,7 @@ const officeShown = (office, safe) => ({ ...office, next: nextRound(office), rep
 async function queue(topic, graph, results = {}) {
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-nodes`;
   await put(`job/${id}/in/${slug(topic)}${GRAPH}`, JSON.stringify({ graph, results }), { access: 'private', contentType: 'application/json', ttlDays: DAYS });
-  return id;
+  await moved(); return id;
 }
 // A stronger version of a weak video, made like those of the auto pilot, but never posted by itself.
 async function strongerVideo(topic, { english = false, post = false } = {}) {
@@ -230,7 +238,7 @@ const actions = {
     if (music && !MUSIC.includes(music)) return fail(400, 'Hindi tama ang musika.');
     if (!ID.test(id)) return fail(400, 'Hindi tama ang wika.');
     const url = await sign('put', `job/${id}/in/${slug(name.replace(/\.[^.]*$/, ''))}.${kindOf(name)}`, { maximumSizeInBytes: MAX_BYTES, allowedContentTypes: ['video/*'], ttlDays: DAYS });
-    return Response.json({ id, url });
+    await moving(); return Response.json({ id, url });
   },
 
   // Phone: a graph of the node page. The page sends the videos first and the graph last; without the graph there is no job.
@@ -241,27 +249,27 @@ const actions = {
     if ((await jobs()).filter(waiting).length >= MAX_WAITING) return fail(429, 'May 10 video pang naghihintay. Hintayin munang matapos ang ilan.');
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-nodes`;
     const videos = await Promise.all(files.map((f, i) => sign('put', `job/${id}/in/${f.node}-${String(i).padStart(2, '0')}.${pictureOf(f.name) || kindOf(f.name)}`, { maximumSizeInBytes: MAX_BYTES, allowedContentTypes: [pictureOf(f.name) ? 'image/*' : 'video/*'], ttlDays: DAYS })));
-    return Response.json({ id, videos, plan: await sign('put', `job/${id}/in/${slug(topic)}${GRAPH}`, { maximumSizeInBytes: 30 * 1024 * 1024, allowedContentTypes: ['application/json'], ttlDays: DAYS }) });
+    await moving(); return Response.json({ id, videos, plan: await sign('put', `job/${id}/in/${slug(topic)}${GRAPH}`, { maximumSizeInBytes: 30 * 1024 * 1024, allowedContentTypes: ['application/json'], ttlDays: DAYS }) });
   },
   // Worker: which node it is at, so that the office can show it.
   async at({ id, step }) {
     if (!ID.test(id) || !id.endsWith('-nodes') || !Object.hasOwn(TYPES, step)) return fail(400, 'Hindi tama ang hakbang.');
-    await mark(id, `at-${step}-${Date.now()}`);
+    if (!await keep(`at:${id}`, step, 6 * 3600)) await mark(id, `at-${step}-${Date.now()}`); // only for looking at, so it is not worth a file
     return Response.json({});
   },
 
   // Phone: the videos and their results.
-  async list() {
-    const [found, woke] = await Promise.all([jobs(), load(WOKE).catch(() => null)]);
+  async list({ fresh } = {}) {
+    const [found, woke, last] = await Promise.all([jobs(fresh === true), load(WOKE).catch(() => null), recall('woke')]);
     const all = found.filter((j) => j.in || j.out.length).reverse();
     return Response.json({
-      woke: Number(woke?.data?.at) || 0,
+      woke: Math.max(Number(last) || 0, Number(woke?.data?.at) || 0),
       days: DAYS,
       jobs: await Promise.all(all.map(async (j) => ({
         id: j.id,
         sent: j.sent,
         name: j.in?.name.replace(GRAPH, '') || 'video',
-        ...(j.id.endsWith('-nodes') && { nodes: true, step: j.step }),
+        ...(j.id.endsWith('-nodes') && { nodes: true, step: (waiting(j) && await recall(`at:${j.id}`)) || j.step }),
         status: j.done ? 'done' : j.failed ? 'failed' : Date.now() - Math.max(0, ...j.tries) < HOUR ? 'working' : 'waiting',
         note: j.failed,
         began: waiting(j) ? Math.max(0, ...j.tries) : 0,
@@ -296,6 +304,7 @@ const actions = {
     const { blobs } = await list({ prefix: `job/${id}/state/`, limit: 100 });
     const old = blobs.filter((b) => /^(failed|try|at)-/.test(b.pathname.split('/').pop()));
     if (old.length) await del(old.map((b) => b.url || b.pathname));
+    await moved();
     return Response.json({});
   },
 
@@ -303,12 +312,14 @@ const actions = {
     if (!ID.test(id)) return fail(400, 'Hindi tama ang video.');
     const { blobs } = await list({ prefix: `job/${id}/`, limit: 100 });
     if (blobs.length) await del(blobs.map((b) => b.url));
+    await moved();
     return Response.json({});
   },
 
   // Worker: takes the oldest waiting video. One that was started over an hour ago without a result is tried again, three times at most.
   async take(_, request) {
-    await save(WOKE, { at: Date.now() }).catch((error) => console.warn('Woke', error.message));
+    // Every hour in the memory, once a day in the storage.
+    const slept = Date.now() - (Number((await load(WOKE).catch(() => null))?.data?.at) || 0); if (!await keep('woke', Date.now(), 3 * 24 * 3600) || slept > 24 * HOUR) await save(WOKE, { at: Date.now() }).catch((error) => console.warn('Woke', error.message));
     await pulse().catch((error) => console.warn('Pulse', error.message));
     later(bantayRound(request, strongerVideo).catch((error) => console.error('Bantay', error.message))); // beside the work, so that no video waits for it
     await coverRound().catch((error) => console.error('Thumbnail round', error));
@@ -317,10 +328,11 @@ const actions = {
     await pilotJob(request).catch((error) => console.error('Auto pilot', error));
     await autoJobs(request).catch((error) => console.error('Automation', error));
     await officeRound(request).catch((error) => console.error('Office round', error));
-    for (const job of (await jobs()).filter(waiting)) {
+    const open = (await jobs()).some(waiting) || await recall(MOVING); // the files are only counted anew when there may be work
+    if (open) for (const job of (await jobs(true)).filter(waiting)) {
       if (Date.now() - Math.max(0, ...job.tries) < HOUR) continue;
       if (job.tries.length >= 3) { await mark(job.id, 'failed-hindi-natuloy'); continue; }
-      await mark(job.id, `try-${Date.now()}`);
+      await mark(job.id, `try-${Date.now()}`); await moving();
       const own = await giveBrand(sign).catch((error) => console.error('Brand', error)); // a video without it is better than none
       const brand = own?.auto ? own : undefined;
       if (job.id.endsWith('-nodes')) {
@@ -344,7 +356,7 @@ const actions = {
 
   // Worker: reports the end. The sent copy is deleted, because the original is on the phone and space is limited.
   async finish({ id, note, exports = [], held = [] }) {
-    const job = ID.test(id) && (await jobs()).find((j) => j.id === id);
+    const job = ID.test(id) && (await jobs(true)).find((j) => j.id === id);
     if (!job) return fail(404, 'Wala na ang video na ito.');
     if (note !== undefined) {
       if (!NOTES.includes(note)) return fail(400, 'Hindi tama ang dahilan.');
@@ -357,6 +369,7 @@ const actions = {
     if (id.endsWith('-nodes') && !job.done && Array.isArray(exports)) await postAll(job, exports, Array.isArray(held) ? held : []).catch((error) => console.error('Posting', error));
     const sent = id.endsWith('-nodes') ? job.parts : [job.in].filter(Boolean); // a graph is small and keeps the name in the list
     if (sent.length) await del(sent.map((f) => f.path));
+    await moved();
     return Response.json({});
   },
 };

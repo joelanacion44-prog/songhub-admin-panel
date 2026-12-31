@@ -24,13 +24,14 @@ export function placeOf(request) {
 const inWords = (p) => [p.city, p.country].filter(Boolean).join(' ') || 'hindi matukoy na lugar';
 
 const told = new Map(); // what this copy of the server wrote down last
-let full = '';
+const full = { open: '', all: '' }; // the day on which no more is written down
 // kind: open (a page was opened), wrong (wrong password), in (got in on a new device). Never throws: the work goes on.
 export async function seen(request, kind, page = '', more = 1) {
   const now = Date.now();
   const place = placeOf(request);
   const key = `${kind}${place.ip}${place.who}`;
-  if (kind === 'open' && (full === today() || now - (told.get(key) || 0) < 30 * 60e3 || now - (told.get('open') || 0) < 3e3)) return;
+  const sort = kind === 'open' ? 'open' : 'all'; if (full[sort] === today()) return;
+  if (kind === 'open' && ( now - (told.get(key) || 0) < 30 * 60e3 || now - (told.get('open') || 0) < 3e3)) return;
   if (told.size > 500) told.clear();
   told.set(key, now);
   if (kind === 'open') told.set('open', now);
@@ -38,7 +39,7 @@ export async function seen(request, kind, page = '', more = 1) {
     const news = await change(FILE, (data) => {
       const s = shape(data);
       const writes = s.day === today() ? s.writes : 0;
-      if (writes >= WRITES[kind === 'open' ? 'open' : 'all']) { if (kind === 'open') full = today(); return { result: null }; }
+      if (writes >= WRITES[sort]) { full[sort] = today(); return { result: null }; }
       const known = s.seen.some((e) => e.ip === place.ip && e.who === place.who);
       const same = s.seen.find((e) => e.kind === kind && e.ip === place.ip && e.who === place.who && now - e.at < DAY);
       const made = { ...same, ...place, kind, page, first: same?.first || now, at: now, n: (same?.n || 0) + more };

@@ -241,8 +241,8 @@ async function saveRules(next) {
 $('rules').addEventListener('submit', (e) => { e.preventDefault(); $('channel').blur(); saveRules({ channel: $('channel').value }); });
 $('paused').addEventListener('change', () => saveRules({ paused: $('paused').checked }));
 
-async function refresh() {
-  const got = await box('list');
+async function refresh(fresh = false) {
+  const got = await box('list', { fresh });
   line = { ...line, days: 7, woke: 0, ...got };
   show(true);
   askBox({ action: 'claudeList' }).then(showGiven, () => {});
@@ -285,7 +285,7 @@ async function sendAll(files) {
       });
       rows[i].className = 'ok';
     }
-    await refresh();
+    await refresh(true); // what was sent just now
     $('sendList').hidden = true;
     part('videos');
     status('Naipadala na. Puwede mo nang patayin ang cellphone. Balikan ito mamaya.');
@@ -301,7 +301,7 @@ async function sendAll(files) {
 
 $('refresh').addEventListener('click', async () => {
   $('refresh').disabled = true;
-  try { await refresh(); status(''); } catch (error) { status(error.message, true); }
+  try { await refresh(true); status(''); } catch (error) { status(error.message, true); }
   $('refresh').disabled = false;
 });
 // Shows new results without a tap.
