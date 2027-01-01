@@ -76,7 +76,7 @@ export async function prepare(plan) {
   await loadArt();
   const own = (plan.chosen || []).map((n) => keyOf(ICONS[n] || n)).filter(Boolean);
   const named = plan.show.map(keyOf).filter(Boolean);
-  let list = own.length ? own : named.length || plan.kept ? named : guess(plan.text).map(keyOf);
+  let list = own.length ? own : named.length || plan.kept ? named : guess(plan.text.replace(/\bpuno(?:ng)? (?:ng|na)\b/gi, ' ')).map(keyOf).filter((k) => !/[🚗🚙🚕🚌]/u.test(k) || /\b(?:kotse|sasakyan|taxi|bus|car|drive|drayber|daan|trapiko)\b/i.test(plan.text));
   if (!list.length && !plan.kept) list = (plan.things || []).map((n) => keyOf(ICONS[n] || '')).filter(Boolean);
   plan.items = [...new Set(list)].filter((k) => !(k === '🌈' && plan.weather === 'rainbow')).slice(0, 4); // that one is in the sky
   if (plan.at === 'farm' && !(await crops(plan))) plan.crop = keyOf('🌾');

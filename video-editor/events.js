@@ -3,7 +3,7 @@ const w = (s) => new RegExp(`\\b(?:${s})\\b`, 'i');
 const EVENTS = [
   ['fire', w('nasunog|nasusunog|nagliyab|nagliliyab|natupok|may sunog|sumiklab ang (?:apoy|sunog)|on fire|burn(?:ed|t|ing) down|caught fire'), w('(?:nasunog|sunog) (?:\\S+ )?(?:ang|na) (?:\\S+ )?(?:kanin|ulam|pagkain|niluto\\w*|balat|tinapay|sinaing|isda|calories)|burn(?:ed|t) (?:the )?(?:rice|food|toast)')],
   ['flood', w('bumaha|binaha|nagbaha|baha|lumubog sa baha|flood(?:s|ed|ing)?'), w('bumaha ng|flooded with')],
-  ['ghost', w('multo(?:ng)?|white lady|kaluluwa(?:ng)?|aswang|ghosts?'), w('walang (?:multo|aswang|kaluluwa)|hindi (?:\\S+ )?multo|parang multo|takot sa multo|no ghosts?|like a ghost|kaluluwa (?:ko|niya|mo)')],
+  ['ghost', w('multo(?:ng)?|white lady|kaluluwa(?:ng)?|aswang|ghosts?|(?:wala|walang)(?: itong| siyang)? mukha|no face|faceless'), w('walang (?:multo|aswang|kaluluwa)|hindi (?:\\S+ )?multo|parang multo|takot sa multo|no ghosts?|like a ghost|kaluluwa (?:ko|niya|mo)')],
   ['funeral', w('inilibing|ililibing|nilibing|libing|lamay|ibinurol|kabaong|funeral|coffin|buried'), w('kabaong na walang')],
   ['baby', w('isinilang|ipinanganak|nanganak|bagong silang|sanggol|newborn|gave birth|baby (?:boy|girl)'), w('(?:ako|siya|sila) ay (?:ipinanganak|isinilang)|ipinanganak (?:siya|ako|akong|siyang)|was born')],
   ['arrest', w('(?:nahuli|hinuli|inaresto|dinakip|nadakip|pinosasan)(?: \\S+){0,3} (?:ng|ng mga) pulis|(?:inaresto|dinakip|pinosasan) (?:siya|sila|ako)|(?:was |were |got )?arrested'), null],

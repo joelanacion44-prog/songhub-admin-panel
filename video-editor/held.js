@@ -28,8 +28,8 @@ export function isHeld({ key = '', say = '', act = '', size = 1, floor = false }
   const taken = say.search(TAKEN); const placed = say.search(PLACED); return taken >= 0 ? placed < 0 || taken < placed : placed < 0;
 }
 // The words after "hawak", "dala", "kinuha": what somebody has, when the pictures of the scene do not say it. find(word) gives a picture or nothing.
-export function namedInHand(say, find) {
-  const at = say.search(TAKEN); if (at < 0) return ''; const after = say.slice(at).split(/[.,!?;:"”]/)[0].split(/\s+/).slice(1, 8);
+export function namedInHand(said, find) {
+  const say = said.replace(/\bpuno (?:ng|na)\b/gi, 'ng'); const at = say.search(TAKEN); if (at < 0) return ''; const after = say.slice(at).split(/[.,!?;:"”]/)[0].split(/\s+/).slice(1, 8);
   for (const w of after) { const word = w.toLowerCase().replace(/[^\p{L}-]/gu, ''); if (word.length < 3 || /^(ang|mga|niya|nila|nito|kanyang|kaniyang|isang|yung|yong|ito|iyon|the|his|her|kay|para|habang|papunta|pauwi|sa|ng|ni|si|lola|lolo|nanay|tatay|bata|ate|kuya)$/.test(word) || /^\p{Lu}/u.test(w)) continue; const got = find(word); if (got) return got; }
   return '';
 }

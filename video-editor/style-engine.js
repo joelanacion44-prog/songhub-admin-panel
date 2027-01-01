@@ -28,11 +28,12 @@ export function turned(colour, degrees) {
   return hex([r * (c + k) + g * (k - s) + b * (k + s), r * (k + s) + g * (c + k) + b * (k - s), r * (k - s) + g * (k + s) + b * (c + k)]);
 }
 const FEAR = /\b(multo|aswang|kapre|patay|bangkay|dugo|sementeryo|kaluluwa|nilibing|inilibing|sumpa|halimaw|engkanto|katatakutan|ghost|dead|haunted|horror)\b/i;
+const OFF = /\b(?:namatay|nawala|pumutok) ang (?:mga )?(?:ilaw|kuryente)|\bbrown-?out\b|\bwalang (?:ilaw|kuryente)|\blights? went out\b/i;
 const FIRE = /\b(sunog|nasusunog|sumabog|giyera|demonyo|lindol|fire|explosion|war)\b/i;
 // Which light belongs to a scene. choice: { look: 'auto' or a name, light: what was chosen as Ilaw, dark: a story of fear }.
 export function pick({ look = 'auto', light = '', dark = false } = {}, { time = 'day', weather = '', say = '', seed = 0 } = {}) {
   if (Object.hasOwn(LOOKS, look)) return look; if (Object.hasOwn(LOOKS, light)) return light;
-  if (FIRE.test(say)) return 'pula'; const fear = dark || FEAR.test(say);
+  if (FIRE.test(say)) return 'pula'; if (OFF.test(say)) return 'dilim'; const fear = dark || FEAR.test(say);
   if (['rain', 'storm'].includes(weather) && time !== 'night') return fear ? 'multo' : 'ulan';
   if (time === 'night') return fear ? 'dilim' : 'gabi'; if (time === 'sunset') return fear ? 'sine' : seed % 2 ? 'dapithapon' : 'ginto';
   return fear ? 'sine' : seed % 2 ? 'umaga' : 'araw';

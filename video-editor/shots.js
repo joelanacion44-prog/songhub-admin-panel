@@ -25,7 +25,7 @@ export function cutsFor(say, seconds, every = 1.55) {
 // [{ from, to, view, kind, n }]. kind: the older name, for what only knows those. things: whether there is a thing to show from close by.
 export function directed({ say = '', n = 0, act = 'talk', angle = '', things = false, pair = false, grand = false }, seconds) {
   const cuts = cutsFor(say, seconds); let order = (pair ? PAIRS[n % PAIRS.length] : ORDERS[n % ORDERS.length]).filter((v) => (v !== 'insert' || things) && !(v === 'back' && TABLED.includes(act)));
-  if (LYING.includes(act) && !pair) order = ['wide', 'mid', 'face', ...(things ? ['insert'] : [])]; const lead = FIRST[angle]; if (lead && order.includes(lead)) order = [lead, ...order.filter((v) => v !== lead)];
+  if (LYING.includes(act)) order = ['wide', 'mid', 'face', ...(things ? ['insert'] : [])]; const lead = FIRST[angle]; if (lead && order.includes(lead)) order = [lead, ...order.filter((v) => v !== lead)];
   if (['sit_down', 'stand_up', 'fall', 'walk', 'run', 'knock', 'hug', 'bow', 'sneak', 'stretch', 'clap', 'open', 'peek', 'shout'].includes(act) && ['face', 'insert'].includes(order[0])) order = [order[1], order[0], ...order.slice(2)]; // first it has to be seen
   if (grand && cuts.length > 1 && n % 2 === 0 && !lead) order = ['wide', ...order.filter((v) => v !== 'wide')]; // a famous place is shown first
   if (things && cuts.length > 1 && !order.slice(0, cuts.length).includes('insert')) order[1] = 'insert'; if (STRONG.includes(act) && cuts.length > 1 && !order.slice(0, cuts.length).includes('face')) order[order[cuts.length - 1] === 'insert' ? max(0, cuts.length - 2) : cuts.length - 1] = 'face';
