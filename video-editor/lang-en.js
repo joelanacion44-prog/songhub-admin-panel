@@ -9303,4 +9303,8 @@ Sige, magsisimula na.|All right, starting now.
 {0}. Ano ang gagawin ko?|{0}. What shall I do?
 {0} May kusang magpo-post dito, kaya pindutin ang Simulan.|{0} Something here posts by itself, so press Start.
 {0} Tungkol saan ang video?|{0} What is the video about?
-Hindi kaya ng browser na ito ang mikropono.|This browser cannot use the microphone.`);
+Hindi kaya ng browser na ito ang mikropono.|This browser cannot use the microphone.
+Isa pa|Make another
+Mag-utos o magtanong…|Order or ask…
+Nasa Downloads na ng device mo ang video.|The video is in the Downloads of your device.
+Tapos na ang video mo. Panoorin, i-save, o gumawa ng isa pa.|Your video is done. Watch it, save it, or make another.`);
