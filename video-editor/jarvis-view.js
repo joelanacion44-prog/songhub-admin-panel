@@ -25,6 +25,8 @@ export const busyShare = (tasks, now, span = 4000) => Math.min(100, Math.round((
 
 // The places of the nodes on the radar: a spiral from the first in the middle to the last at the edge, all equally far from each other, also when the board is one long line. Pure.
 export const spread = (list) => list.map((_, i) => { const r = Math.sqrt((i + 0.6) / list.length) * 0.84; const a = i * 2.39996 - Math.PI / 2; return { x: Math.cos(a) * r, y: Math.sin(a) * r, turn: (((i * 2.39996) / (2 * Math.PI)) % 1) }; });
+// The nodes as an arch round Jarvis, from his right hand over his head to his left one, in the order of the work; many of them stand in two or three rows. Pure.
+export const arch = (list) => { const rows = list.length > 30 ? 3 : list.length > 11 ? 2 : 1; return list.map((n, i) => { const a = Math.PI * (1.13 - (list.length > 1 ? i / (list.length - 1) : 0.5) * 1.26); const far = 1 - (i % rows) * 0.17; return { id: n.id, x: Math.cos(a) * far, y: 0.25 - Math.sin(a) * 1.12 * far }; }); };
 // api: { graph, order, states, off(node), say(node), running, lack(), open(id), hear(wav): text, command(text): what is answered, time(), result(): is there a video, film(): { video, name } of it or null, told(text): writes an answer in the console, act({ act, what }): does what the AI chose, show(): the finished video, usual(): the choices of the settings, keeps(): would something be lost, start(): presses Start, alone(): does something post by itself,
 // begin(plan): makes the nodes and starts, edit(words): the window of the order, console: element }
 export function createJarvis(api) {
@@ -55,8 +57,7 @@ export function createJarvis(api) {
   const note = (text, seconds = 7) => { notice = [text, Date.now() + seconds * 1000]; put(says, text); };
   function rebuild() {
     const g = api.graph(); const sign = JSON.stringify([g.nodes.map((n) => [n.id, n.x, n.y]), g.wires]); if (sign === signs) return; signs = sign;
-    const list = g.nodes; const [xs, ys] = [list.map((n) => n.x), list.map((n) => n.y)]; const [l, t, w, h] = [Math.min(...xs), Math.min(...ys), Math.max(1, Math.max(...xs) - Math.min(...xs)), Math.max(1, Math.max(...ys) - Math.min(...ys))]; const long = h > w * 1.4; // a board for a phone runs downwards: here it lies down
-    scene?.setNet(list.map((n) => { const [a, b] = [((n.x - l) / w) * 2 - 1, ((n.y - t) / h) * 2 - 1]; return { id: n.id, kind: kindOf(n), x: long ? b : a, y: (long ? a : b) * 0.82 + Math.sin(n.x * 0.7 + n.y) * 0.16 }; }), g.wires.map((x) => [x.from, x.to]));
+    scene?.setNet(arch(api.order()).map((p) => ({ ...p, kind: kindOf(nodeOf(g, p.id)) })), g.wires.map((x) => [x.from, x.to]));
     radar?.stop(); radar?.el.remove(); const at = spread(api.order()); spots = api.order().map((n, i) => ({ ...at[i], id: n.id, kind: 'off' })); radar = createRadar(spots, { size: 196, pick: (id) => api.open(id), name: (id) => nameOf(nodeOf(api.graph(), id)), quiet: true }); radarSay.before(radar.el);
   }
   function tell() {
