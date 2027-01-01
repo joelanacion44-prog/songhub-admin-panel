@@ -7,3 +7,8 @@ export function sexOf(name, title = '') {
   if (n.length < 4) return ''; if (/(?:a|lyn|line|elle|ette|een|ine|beth|mae)$/.test(n)) return 'woman'; return /(?:o|ito|ron|son|ard|ert|ando|ric|don|ben|nard|us)$/.test(n) ? 'man' : '';
 }
 export const TITLED = Object.keys(TITLES);
+// Names that only children have, and stories that are about a child without saying so: two signs of school and toys, and none of work and a family of one's own.
+const BOYS = 'totoy toto utoy junjun buboy buknoy bunso tonton atoy'.split(' '); const GIRLS = 'nene neneng ineng ining tintin ningning bebang'.split(' ');
+export const kidOf = (name) => { const n = name.toLowerCase(); return BOYS.includes(n) ? 'boy' : GIRLS.includes(n) ? 'girl' : ''; };
+const SMALL = [/\b(?:kaklase|classmates?)\b/i, /\b(?:eskwela|paaralan|eskwelahan|school|homework|takdang-aralin)\b/i, /\b(?:laruan|laruang|toys?|teddy bear|manika)\b/i, /\b(?:pinagalitan siya ng (?:nanay|tatay|guro)|was scolded by)\b/i, /\b(?:bisikleta|bicycle|bike)\b/i, /\b(?:nanay|tatay|guro|titser) niya\b|\b(?:his|her) (?:mother|father|mom|dad|teacher)\b/i, /\b(?:naglaro|naglalaro|played with)\b/i]; const BIG = /\b(?:asawa|anak niya|mga anak|trabaho|sahod|opisina|amo|boss|nagmaneho|drayber|negosyo|kasal|nagpakasal|wife|husband|his son|her son|his daughter|her daughter|job|salary|office|married|years? later|taon)\b/i;
+export const childish = (says, sex) => { const all = says.join(' '); if (BIG.test(all) || SMALL.filter((r) => r.test(all)).length < 2) return ''; return sex === 'woman' ? 'girl' : sex === 'man' ? 'boy' : /\b(?:she|her)\b/i.test(all) ? 'girl' : 'boy'; };
