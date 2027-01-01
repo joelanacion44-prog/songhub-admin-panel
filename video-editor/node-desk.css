@@ -37,3 +37,6 @@
 .step-time { color:#8fe6ff !important; font-weight:650; } #stepList .step-result { justify-self:start; min-height:50px; margin:0; padding:0 22px; border-radius:15px; background:#6ddba6; color:#0a101c; font-weight:800; }
 .up-fields > div > div { flex-wrap:wrap; gap:0 10px !important; } .up-fields :is(strong,small) { white-space:nowrap; } #outcomeDialog h2 { padding-right:90px; } #outcomeDialog > form { position:absolute; right:16px; top:14px; margin:0 !important; } #outcomeDialog > form button { min-height:44px; margin:0; padding:0 17px; border-radius:13px; background:#ffffff17; box-shadow:none; }
 #outcomeList .up-kit .button { display:inline-flex; align-items:center; justify-content:center; }
+
+/* what lies under the list or under Jarvis is not drawn */
+.as-list #world,.as-jarvis #world { visibility:hidden; } :is(.as-list,.as-jarvis) #world * { animation-play-state:paused !important; }

@@ -2,6 +2,7 @@
 import { askBox } from './publish.js';
 import { invitation, make, newPassword, PAGES, pinsOf } from './pins.js';
 import { createMap } from './live-map.js';
+import { whenNear } from './pace.js';
 import { userCard } from './user-card.js';
 
 const $ = (id) => document.getElementById(id);
@@ -54,15 +55,15 @@ $('addMore').addEventListener('click', () => { $('addForm').reset(); own = false
 function draw() {
   const live = new Map(now.map((p) => [p.id, p])); const list = people.filter((p) => p.state !== 'wait').sort((a, b) => live.has(b.id) - live.has(a.id) || (b.devices[0]?.at || 0) - (a.devices[0]?.at || 0)); const wait = people.filter((p) => p.state === 'wait').length; dispatchEvent(new CustomEvent('home-people', { detail: { wait, users: list.length, online: now.length } }));
   $('nowCount').textContent = `${now.length} online, ${list.length} account`; $('nowWait').hidden = !wait; $('nowWait').textContent = `${wait} ang naghihintay ng pagpayag mo`;
-  map.set(pinsOf(list.flatMap((p) => { const here = live.get(p.id)?.devices; return (here || p.devices.slice(0, 1)).map((d) => ({ ...d, id: p.id, name: p.name, tone: here ? 'live' : d.gps ? 'gps' : 'user', what: `${p.name}, ${d.model || d.who}${here ? `, nasa ${PAGES[d.page] || 'site'}` : ''}` })); })));
-  map.people(list.map((p) => ({ id: p.id, name: p.name, live: live.has(p.id), at: p.at })));
+  map?.set(pinsOf(list.flatMap((p) => { const here = live.get(p.id)?.devices; return (here || p.devices.slice(0, 1)).map((d) => ({ ...d, id: p.id, name: p.name, tone: here ? 'live' : d.gps ? 'gps' : 'user', what: `${p.name}, ${d.model || d.who}${here ? `, nasa ${PAGES[d.page] || 'site'}` : ''}` })); })));
+  map?.people(list.map((p) => ({ id: p.id, name: p.name, live: live.has(p.id), at: p.at })));
   if ($('nowList').contains(document.activeElement) && drawn === people && document.activeElement.closest('details')) return; // somebody is reading there
   drawn = people; const opened = new Set([...$('nowList').querySelectorAll('details[open]')].map((d) => d.closest('li').dataset.id));
-  $('nowList').replaceChildren(...(list.length ? list.map((p) => userCard(p, { live: live.get(p.id), open: opened.has(p.id), tell: (text, bad) => tell('nowNote', text, bad), changed: (next) => { people = next; draw(); }, toMap: () => { const pin = map.pinOf(p.id); if (pin) map.focus(pin); $('homeMap').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } })) : [make('li', 'Wala pang account. Gumawa ng una sa itaas.', 'none')]));
+  $('nowList').replaceChildren(...(list.length ? list.map((p) => userCard(p, { live: live.get(p.id), open: opened.has(p.id), tell: (text, bad) => tell('nowNote', text, bad), changed: (next) => { people = next; draw(); }, toMap: () => { const pin = map?.pinOf(p.id); if (pin) map.focus(pin); $('homeMap').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } })) : [make('li', 'Wala pang account. Gumawa ng una sa itaas.', 'none')]));
 }
 async function poll() { if (document.hidden || stopped || !$('homeMap').clientWidth) return; try { now = (await askBox({ action: 'nowList' })).now; draw(); if (failed) tell('nowNote'); failed = false; } catch (error) { failed = true; tell('nowNote', error.message, true); if (/may-ari/.test(error.message)) stopped = true; } }
 export async function start() {
-  map = createMap($('homeMap'), (id) => { const li = $('nowList').querySelector(`[data-id="${CSS.escape(id)}"]`); li?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); li?.classList.add('found'); setTimeout(() => li?.classList.remove('found'), 1600); }); map.view('town');
+  whenNear($('homeMap'), () => { map = createMap($('homeMap'), (id) => { const li = $('nowList').querySelector(`[data-id="${CSS.escape(id)}"]`); li?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); li?.classList.add('found'); setTimeout(() => li?.classList.remove('found'), 1600); }); map.view('town'); drawn = null; draw(); }); // two worlds in 3D cost much: only for who scrolls to them
   try { people = (await askBox({ action: 'people' })).people; draw(); } catch (error) { tell('nowNote', error.message, true); return; }
   await poll(); setInterval(poll, 12e3); setInterval(() => { if (!document.hidden && !stopped) askBox({ action: 'people' }).then((r) => { people = r.people; draw(); }).catch(() => {}); }, 5 * 60e3);
 }

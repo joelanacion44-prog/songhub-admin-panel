@@ -1,5 +1,6 @@
 // The 3D map of the Control page: the earth, and the Philippines in relief. Everything is drawn from the outlines in worldmap.js; no map service is asked,
 // so nobody outside hears which places are looked at.
+import { next as nextPicture } from './pace.js';
 import * as THREE from './vendor/three.js';
 import { PHILIPPINES, WORLD } from './worldmap.js';
 
@@ -70,7 +71,7 @@ export function createGlobe(home, choose) {
   }
   let size = ''; let before = 0; let slow = 0; let frames = 0; let paused = false;
   function loop(now) {
-    requestAnimationFrame(loop); if (document.hidden || paused || !home.clientWidth || now - before < (slow > 20 ? 70 : 30)) return; const gap = now - before; slow = Math.max(0, Math.min(60, slow + (gap > 80 && gap < 1000 ? 1 : -0.5))); if (slow === 20) renderer.setPixelRatio(1); const dt = Math.min(0.1, (now - before) / 1000); before = now;
+    nextPicture(loop, slow > 20 ? 70 : 33, home); if (document.hidden || paused || !home.clientWidth || now - before < (slow > 20 ? 70 : 30)) return; const gap = now - before; slow = Math.max(0, Math.min(60, slow + (gap > 80 && gap < 1000 ? 1 : -0.5))); if (slow === 20) renderer.setPixelRatio(1); const dt = Math.min(0.1, (now - before) / 1000); before = now;
     const is = `${home.clientWidth}x${home.clientHeight}`; if (is !== size) { size = is; renderer.setSize(home.clientWidth, home.clientHeight, false); camera.aspect = home.clientWidth / home.clientHeight; camera.updateProjectionMatrix(); dirty = true; }
     const s = mode === 'world' ? turn : tilt; if (idle && !calm.matches && mode === 'world') { s.ty += dt * 0.09; dirty = true; }
     const near = Math.abs(s.tx - s.x) + Math.abs(s.ty - s.y) + Math.abs(s.tf - s.far); if (near > 0.0006) { const k = 1 - Math.exp(-dt * 7); s.x += (s.tx - s.x) * k; s.y += (s.ty - s.y) * k; s.far += (s.tf - s.far) * k; dirty = true; }

@@ -101,3 +101,10 @@
   }
   const s = document.createElement('script'); s.src = 'lang-en.js'; s.addEventListener('error', show); document.head.append(s);
 })();
+// The files of the site stay on the device (sw.js), so that a page opens at once. A new version is looked for in quiet, and is shown at once only while nobody has touched the page yet; otherwise when the next page opens.
+(() => {
+  let test = false; try { test = localStorage.getItem('sw-test') === '1'; } catch { /* no storage */ } if (!('serviceWorker' in navigator) || window.top !== window || !/^https?:$/.test(location.protocol) || (navigator.webdriver && !test)) return;
+  let touched = false; for (const name of ['pointerdown', 'keydown', 'input']) addEventListener(name, () => { touched = true; }, { capture: true, once: true, passive: true });
+  navigator.serviceWorker.addEventListener('message', ({ data }) => { if (!data?.fresh || touched || location.hash.length > 1) return; try { const last = Number(sessionStorage.getItem('fresh-at')) || 0; if (Date.now() - last < 30000) return; sessionStorage.setItem('fresh-at', String(Date.now())); } catch { return; } location.reload(); });
+  addEventListener('load', () => { setTimeout(async () => { try { await navigator.serviceWorker.register('sw.js', { type: 'module' }); const work = await navigator.serviceWorker.ready; const here = location.origin + location.pathname; const files = performance.getEntriesByType('resource').map((r) => r.name.split('#')[0]).filter((u) => u.startsWith(location.origin) && !u.includes('/api/')); work.active?.postMessage({ check: [here, ...files] }); } catch (error) { console.warn(error); } }, 2500); });
+})();

@@ -1,5 +1,6 @@
 // The town of the users in 3D. Without GPS it is only a picture: every account has a house, with light, smoke and somebody in front when it is online.
 // For somebody who shares the exact place, the real buildings and roads around it are drawn from OpenStreetMap, only after the owner asks for it.
+import { next as nextPicture } from './pace.js';
 import * as THREE from './vendor/three.js';
 
 const WALLS = ['#f4e3c1', '#cfe8ff', '#ffd9c7', '#d9f2d0', '#f6d1e4', '#e6dcff', '#fff1a8']; const ROOFS = ['#d9503f', '#2f7fd0', '#3d9a63', '#b5653a', '#7c56c4', '#d98a1f'];
@@ -89,7 +90,7 @@ export function createTown(home, open) {
 
   let before = 0; let size = ''; const v = new THREE.Vector3(); let slow = 0;
   function loop(now) {
-    requestAnimationFrame(loop); if (layer.hidden || document.hidden || !home.clientWidth || now - before < (slow > 20 ? 60 : 30)) return; const box_ = home.getBoundingClientRect(); if (box_.bottom < 0 || box_.top > innerHeight) return;
+    nextPicture(loop, slow > 20 ? 60 : 33, home); if (layer.hidden || document.hidden || !home.clientWidth || now - before < (slow > 20 ? 60 : 30)) return; const box_ = home.getBoundingClientRect(); if (box_.bottom < 0 || box_.top > innerHeight) return;
     const gap = now - before; before = now; const dt = Math.min(0.1, gap / 1000); slow = Math.max(0, Math.min(60, slow + (gap > 75 && gap < 1000 ? 1 : -0.5))); if (slow === 20) renderer.setPixelRatio(1); // an old computer: fewer dots, fewer pictures
     const is = `${home.clientWidth}x${home.clientHeight}`; if (is !== size) { size = is; renderer.setSize(home.clientWidth, home.clientHeight, false); camera.aspect = home.clientWidth / home.clientHeight; camera.updateProjectionMatrix(); }
     const t = calm.matches ? 3 : now / 1000; if (idle && !calm.matches) eye.ta += dt * 0.05; const k = 1 - Math.exp(-dt * 6); eye.a += (eye.ta - eye.a) * k; eye.up += (eye.tu - eye.up) * k; eye.far += (eye.tf - eye.far) * k; eye.x += (eye.tx - eye.x) * k; eye.z += (eye.tz - eye.z) * k;

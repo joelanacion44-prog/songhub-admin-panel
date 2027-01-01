@@ -1,5 +1,6 @@
 // The tab "Eksena" of the Live editor: drawn and 3D scenes on top of the video while the voice goes on. One that the owner describes, many at once
 // where the captions name something that can be drawn, and somebody in a corner who seems to tell the video. All of it is made on this device.
+import { next as nextPicture } from './pace.js';
 import { loadArt } from './art.js';
 import { ACTS, PEOPLE, PLACES, TIMES } from './scene-words.js';
 import { filmAll, filmScene, layerOf, LONGEST, partsFor, plansFor, putHost, sentencesOf, slim, WAYS } from './scene-jobs.js';
@@ -43,7 +44,7 @@ export function createScenes({ editor, clock, work, tell, snapshot, signal, put,
     if (key === planned) { plan = next; since = performance.now(); last = 0; }
   }
   function loop(now) {
-    requestAnimationFrame(loop);
+    nextPicture(loop, plan ? Math.max(gap, 33) : 200, $('scenePicture'));
     if (!plan || !seen() || signal() || now - last < gap || (stillness.matches && last)) return;
     last = now;
     const c = $('scenePicture');

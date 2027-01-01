@@ -1,3 +1,4 @@
+import { next as nextPicture } from './pace.js';
 import {
   beside, groupWords, setText, setRange, encodeWav, splitPoints, splitScript, sentences, textOf, toSrt,
 } from './captions.js';
@@ -387,8 +388,8 @@ for (const name of ['input', 'change', 'pointerdown', 'pointerup']) document.add
 document.addEventListener('pointermove', (e) => { if (e.buttons) wake(); }, true);
 let painted = 0;
 function draw(now) {
-  requestAnimationFrame(draw);
-  if (!clips.length || stopFast) return; // leave the processor to a running fast export
+  if (!clips.length || stopFast) { nextPicture(draw, 200); return; }
+  requestAnimationFrame(draw); // leave the processor to a running fast export
   player.tick();
   if (now - painted < (player.playing || recorder ? PREVIEW : now > awake ? STILL : calm ? 80 : PREVIEW)) return;
   painted = now;

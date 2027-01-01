@@ -1,5 +1,6 @@
 // The control room of the Live editor: the nine robot editors (their pictures are our own 3D model), what each can do at once, and instruments that measure
 // the picture and the sound of the video while it is edited.
+import { next as nextPicture } from './pace.js';
 export const ACCENT = { plan: '#58b0ff', cut: '#ff7566', caption: '#a094ff', motion: '#ffab4d', camera: '#f2d94a', back: '#4fe09c', colour: '#ff80c0', sfx: '#4fdcee', music: '#d88cff' };
 const face = (id) => `art/robot-f-${id}-1.webp`;
 const body = (id) => `art/robot-c-${id}-1.webp`;
@@ -95,7 +96,7 @@ export function createScopes(home, picture, meters, names) {
   }
   // A few times in a second, less on a slow device, and not at all when nobody sees it.
   function loop(time) {
-    requestAnimationFrame(loop);
+    nextPicture(loop, Math.max(gap, 130), home);
     if (time - at < gap || !wide.matches || document.hidden || !home.clientHeight) return;
     at = time; const began = performance.now();
     try { read(); hear(); } catch { /* the picture is not there yet */ }

@@ -1,5 +1,6 @@
 // The live editor: the video, its timeline and nine cursors that show what the bots are changing. The project itself is in the real editor,
 // which runs out of sight (studio.js); this page draws what is in it and passes on what is asked.
+import { next as nextPicture } from './pace.js';
 import { hush } from './kit-face.js';
 import { BARE, bareOf, createKitPanel } from './kit-panel.js';
 import { createMedia, place as placeMedia } from './live-media.js';
@@ -202,7 +203,7 @@ let hovered = null;
 setInterval(() => {
   if ($('begin').hidden || document.hidden || calm.matches || !robotSheet.complete) return;
   for (const r of new Set([recipe, hovered])) if (cards.has(r)) drawRecipe(cards.get(r), r, (performance.now() / 1000) % 5);
-}, 80);
+}, matchMedia('(hover:none)').matches ? 140 : 80);
 renderRecipes();
 
 // The AI only looks at six small pictures, and only with the password; everything else is measured on this device.
@@ -561,7 +562,7 @@ let seenAt = 0;
 let small = false; // this device needs a smaller preview
 const write = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 function mirror(now) {
-  requestAnimationFrame(mirror);
+  if (!ed) { nextPicture(mirror, 200); seenAt = now; return; } if (running || ed.player.playing || ed.canvas.exporting) requestAnimationFrame(mirror); else nextPicture(mirror, 33);
   pace += (Math.min(250, now - seenAt) - pace) * 0.03;
   seenAt = now;
   // A slow device: a smaller picture while something moves, the sharp one again when it stands still.
