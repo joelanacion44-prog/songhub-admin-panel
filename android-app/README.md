@@ -6,6 +6,7 @@ Ang buong Eksena (`../video-editor`) sa loob ng isang APK. Ang mga page, script,
 - `bridge.js` – unang script ng bawat page sa app: pag-save sa Gallery, share, copy, pagpigil sa pagtulog ng screen, mga file na ibinahagi ng ibang app
 - `Site.java` – sumasagot sa mga page mula sa app; `Files.java` – mga file papunta sa Gallery o ibang app; `MainActivity.java` – ang screen, mga pahintot, pagpili ng file, at sign-in
 - **Native na screen** (`Shell.java`): Home na may Jarvis (`JarvisView.java`), Mga video (`Videos.java`, `Player.java`) at Lahat ng gamit; nasa ibabaw ng mga page, na tuloy lang sa ilalim
+- **AI chat** (`ChatPage.java`, `Chats.java`, `Server.java`): native; walang internet, sumasagot ang `Offline.java` (mga handang kuwento at pattern, hindi AI) at naghihintay ang tanong; ipinapasa ito ng `AskJob.java` sa AI pagbalik ng internet kahit sarado ang app. `Net.java` ang nakakaalam kung online
 - `WorkService.java` at `StageView.java` – tuloy ang paggawa ng video kahit nasa ibang app, may notification kung nasaan na
 - Ang mga test (`gradle testDebugUnitTest`) ay gumuguhit ng mga native na screen sa `app/build/screens`
 - Google at Facebook: bumubukas sa tab ng browser at bumabalik sa app dahil sa `../video-editor/.well-known/assetlinks.json`

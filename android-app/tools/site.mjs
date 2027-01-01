@@ -10,6 +10,9 @@ const NOT = new Set(['api', 'node_modules', 'README.md', 'package.json', 'packag
 for (const name of await readdir(from)) if (!NOT.has(name) && !name.startsWith('.')) await cp(path.join(from, name), path.join(www, name), { recursive: true });
 await cp(path.join(here, 'bridge.js'), path.join(www, 'app-bridge.js'));
 
+// An empty page, over which the native part hands something to the pages.
+await writeFile(path.join(www, 'app-hand.html'), '<!DOCTYPE html>\n<html lang="tl">\n<head>\n  <meta charset="utf-8"><title>Eksena</title><style>body{margin:0;background:#02060d}</style>\n</head>\n<body></body>\n</html>\n');
+
 const css = new Set();
 for (const name of await readdir(www)) {
   if (!name.endsWith('.html')) continue; const file = path.join(www, name); const text = await readFile(file, 'utf8'); if (!/<head[^>]*>/i.test(text)) throw new Error(`no head: ${name}`);

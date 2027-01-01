@@ -68,6 +68,12 @@ public final class MainActivity extends Activity {
     private StageView web;
     private Shell shell;
     private Player player;
+    private ChatPage chat;
+    private Chats chats;
+    private Net net;
+    private final Net.Ear netEar = this::netNow;
+    private JSONObject hand = null; // a script on its way to the Nodes or the camera
+    static final String CHAT = "app.eksena.studio.CHAT";
     private Words words;
     private String page = ""; // what is open in the pages: nodes.html#utos
     private String doing = "";
@@ -88,10 +94,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        root = new FrameLayout(this); root.setBackgroundColor(0xff02060d); setContentView(root); site = new Site(getAssets()); files = new Files(getApplicationContext()); words = new Words(this);
+        root = new FrameLayout(this); root.setBackgroundColor(0xff02060d); setContentView(root); site = new Site(getAssets()); files = new Files(getApplicationContext()); words = new Words(this); chats = Chats.of(this); net = Net.of(this);
         PackageInfo engine = WebViewCompat.getCurrentWebViewPackage(this);
         if (engine == null || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) { oldEngine(); return; }
-        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG); open(); home("home"); if (state == null) take(getIntent());
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG); open(); home("home"); net.hear(netEar); netNow(net.online()); if (state == null) take(getIntent());
     }
 
     /* ---------- the native screens lie over the pages ---------- */
@@ -108,16 +114,16 @@ public final class MainActivity extends Activity {
     private void send(Uri uri) { Intent i = new Intent(Intent.ACTION_SEND).setType("video/*").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newUri(getContentResolver(), "Eksena", uri)); startActivity(Intent.createChooser(i, null)); }
     private void closePlayer() { if (player == null) return; player.end(); root.removeView(player); player = null; }
     private void home(String tab) { hideKeys(); opened(); if (shell == null) { shell = new Shell(this, words, new Hands()); root.addView(shell, Look.fill()); } shell.setVisibility(View.VISIBLE); shell.bringToFront(); shell.state(page, awake > 0, doing); shell.show(tab); if (web != null && awake == 0) web.setVisibility(View.INVISIBLE); }
-    private void hideShell() { hideKeys(); if (web == null) return; web.setVisibility(View.VISIBLE); shell.setVisibility(View.GONE); web.requestFocus(); }
+    private void hideShell() { closeChat(); hideKeys(); if (web == null) return; web.setVisibility(View.VISIBLE); shell.setVisibility(View.GONE); web.requestFocus(); }
     private boolean atHome() { return shell != null && shell.getVisibility() == View.VISIBLE; }
     private void hideKeys() { View f = getCurrentFocus(); if (f != null) { getSystemService(InputMethodManager.class).hideSoftInputFromWindow(f.getWindowToken(), 0); f.clearFocus(); } }
     // The same page as the one that is open is only shown again; another one is opened after asking when a video is being made.
-    private void go(String path) { if (path.split("#")[0].equals(page.split("#")[0]) && !page.isEmpty() && !path.contains("#")) { hideShell(); return; } free(() -> load(path)); }
+    private void go(String path) { if (path.equals("chat.html")) { chat(null); return; } if (path.split("#")[0].equals(page.split("#")[0]) && !page.isEmpty() && !path.contains("#")) { hideShell(); return; } free(() -> load(path)); }
     private void free(Runnable then) { if (awake == 0) { then.run(); return; } new AlertDialog.Builder(this).setMessage(words.say("May ginagawa pang video. Titigil iyon kapag nagbukas ka ng iba.", "A video is still being made. It stops when you open something else.")).setPositiveButton(words.say("Hintayin", "Wait for it"), (d, w) -> hideShell()).setNegativeButton(words.say("Itigil at buksan", "Stop and open"), (d, w) -> { rest(); then.run(); }).show(); }
     private void load(String path) { boolean same = path.contains("#") && path.split("#")[0].equals(page.split("#")[0]); page = path; web.loadUrl(Site.ORIGIN + "/" + path); hideShell(); if (!same) opening(); }
     // While a page is read from the app there is Jarvis and its name, and not an empty screen.
     private LinearLayout loader;
-    private void opening() { opened(); Look look = new Look(this); LinearLayout l = look.row(LinearLayout.VERTICAL); l.setGravity(Gravity.CENTER); l.setBackgroundColor(Look.NIGHT); l.setClickable(true); JarvisView j = new JarvisView(this); j.busy(true); l.addView(j, Look.line(ViewGroup.LayoutParams.MATCH_PARENT, look.px(200))); TextView t = look.text(words.say("Binubuksan ang ", "Opening ") + Shell.nameOf(page, words.english()) + "…", 19, Look.WHITE, look.bold); t.setGravity(Gravity.CENTER); t.setPadding(0, look.px(16), 0, 0); l.addView(t); loader = l; root.addView(l, Look.fill()); }
+    private void opening() { opened(); Look look = new Look(this); LinearLayout l = look.row(LinearLayout.VERTICAL); l.setGravity(Gravity.CENTER); l.setBackgroundColor(Look.NIGHT); l.setClickable(true); JarvisView j = new JarvisView(this); j.busy(true); l.addView(j, Look.line(ViewGroup.LayoutParams.MATCH_PARENT, look.px(200))); TextView t = look.text(words.say("Binubuksan ang ", "Opening ") + (page.equals("app-hand.html") ? hand != null && "camera".equals(hand.optString("what")) ? words.say("camera", "camera") : "Nodes" : Shell.nameOf(page, words.english())) + "…", 19, Look.WHITE, look.bold); t.setGravity(Gravity.CENTER); t.setPadding(0, look.px(16), 0, 0); l.addView(t); loader = l; root.addView(l, Look.fill()); }
     private void opened() { if (loader != null) { root.removeView(loader); loader = null; } }
     // Nothing is being made any more.
     private void rest() { awake = 0; doing = ""; getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); if (web != null) web.keep(false); WorkService.stop(this); if (shell != null) shell.state(page, false, ""); }
@@ -126,6 +132,23 @@ public final class MainActivity extends Activity {
         if (was > 0 && awake == 0) { rest(); if (!seen) WorkService.ended(this, words.say("Tapos na. Buksan ang Eksena para makita.", "It is done. Open Eksena to see it.")); } if (shell != null) shell.state(page, awake > 0, doing); if (atHome() && awake > 0) web.setVisibility(View.VISIBLE);
     }
     private boolean askedNotes = false;
+
+    /* ---------- the AI chat, and with or without internet ---------- */
+
+    private void netNow(boolean online) { if (web != null) web.setNetworkAvailable(online); if (shell != null) shell.net(online); if (chat != null) chat.net(online); if (online) chats.flush(null); }
+    private void chat(String id) { hideKeys(); home("home"); if (chat == null) { chat = new ChatPage(this, words, chats, net.online(), new Talk()); root.addView(chat, Look.fill()); } chat.bringToFront(); if (id != null) chat.open(id); if (chats.waiting() > 0 && net.online()) chats.flush(null); }
+    private void closeChat() { if (chat == null) return; hideKeys(); chat.end(); root.removeView(chat); chat = null; }
+    private final class Talk implements ChatPage.Host {
+        @Override public void close() { closeChat(); }
+        @Override public void copy(String text) { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Eksena", text)); if (Build.VERSION.SDK_INT < 33) Toast.makeText(MainActivity.this, words.say("Nakopya na", "Copied"), Toast.LENGTH_SHORT).show(); }
+        @Override public void share(String text) { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)); }
+        @Override public void video(String title, String script) { if (!net.online()) { Toast.makeText(MainActivity.this, words.say("Kailangan ng internet para hatiin ang script sa mga eksena. Naka-save ito rito, balikan mo mamaya.", "The script needs internet to become scenes. It is kept here, come back later."), Toast.LENGTH_LONG).show(); return; } free(() -> give("video", title, script)); }
+        @Override public void camera(String script) { free(() -> give("camera", "", script)); }
+        @Override public void signIn() { closeChat(); go("profile.html"); }
+        @Override public void web() { closeChat(); free(() -> load("chat.html")); }
+    }
+    // A script goes to the pages over an empty page of the app, where bridge.js puts it where the Nodes and the camera look for it.
+    private void give(String what, String title, String script) { try { hand = new JSONObject().put("what", what).put("title", title).put("script", script); } catch (JSONException e) { return; } closeChat(); load("app-hand.html"); }
 
 
     private void oldEngine() {
@@ -150,10 +173,11 @@ public final class MainActivity extends Activity {
         @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl(); if (!request.isForMainFrame()) return false;
             if (Site.isOurs(uri) && ("/".equals(uri.getPath()) || "/index.html".equals(uri.getPath())) && uri.getFragment() == null && uri.getQuery() == null && !request.isRedirect()) { home("home"); return true; } // the logo of a page
+            if (Site.isOurs(uri) && "/chat.html".equals(uri.getPath()) && !request.isRedirect()) { chat(null); return true; }
             if (Site.isOurs(uri)) { if (!request.isRedirect()) return false; view.loadUrl(uri.toString()); return true; } // the server sends back to a page: it is taken out of the app, which only happens for a new start
             outside(uri, isSignIn(uri)); return true;
         }
-        @Override public void onPageCommitVisible(WebView view, String url) { opened(); }
+        @Override public void onPageCommitVisible(WebView view, String url) { if (!url.contains("/app-hand.html")) opened(); }
         @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) { Uri u = Uri.parse(url); if (awake > 0) rest(); if (Site.isOurs(u) && u.getPath() != null) { page = u.getPath().substring(1); if (page.isEmpty()) page = "index.html"; } }
         @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) { if (request.isForMainFrame() && Site.isOurs(request.getUrl())) { Toast.makeText(MainActivity.this, "Walang internet. Subukan ulit mamaya.", Toast.LENGTH_LONG).show(); page = ""; home("home"); } }
         // The part of Android that draws the pages has died, mostly because the memory was full. It is opened again, but not for ever.
@@ -177,7 +201,7 @@ public final class MainActivity extends Activity {
     /* ---------- what comes in from other apps ---------- */
 
     @SuppressWarnings("deprecation") private boolean take(Intent intent) {
-        if (intent == null || web == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false; String action = intent.getAction(); Uri data = intent.getData();
+        if (intent == null || web == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false; String action = intent.getAction(); Uri data = intent.getData(); if (CHAT.equals(action)) { chat(intent.getStringExtra("chat")); return true; }
         if (Intent.ACTION_VIEW.equals(action) && data != null && Site.isOurs(data) && ("/oauth/youtube".equals(data.getPath()) || "/oauth/facebook".equals(data.getPath()))) { page = "profile.html"; web.loadUrl(data.toString()); hideShell(); return true; }
         List<Uri> list = new ArrayList<>(); if (Intent.ACTION_SEND.equals(action)) { Uri one = intent.getParcelableExtra(Intent.EXTRA_STREAM); if (one != null) list.add(one); } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) { ArrayList<Uri> many = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM); if (many != null) list.addAll(many); }
         list.removeIf((u) -> u == null || !"content".equals(u.getScheme()) || (getPackageName() + ".files").equals(u.getAuthority())); if (list.isEmpty()) return false; free(() -> { given = list; load("office.html"); }); return true;
@@ -197,6 +221,9 @@ public final class MainActivity extends Activity {
             case "given": { List<Uri> list = given; JSONArray out = new JSONArray(); try { for (int i = 0; i < list.size(); i++) { String type = getContentResolver().getType(list.get(i)); out.put(new JSONObject().put("at", i).put("name", nameOf(list.get(i), i, type)).put("type", type == null ? "" : type)); } } catch (JSONException e) { /* an empty list */ } answer(reply, id, out, null); return; }
             case "doing": doing = o.optString("text"); if (awake > 0) { if (!doing.isEmpty() && WorkService.runs()) WorkService.tell(this, doing); if (shell != null) shell.state(page, true, doing); } answer(reply, id, true, null); return;
             case "lang": if (words.set(o.optBoolean("english")) && shell != null) shell.draw(); answer(reply, id, true, null); return;
+            case "hand": { JSONObject h = hand; hand = null; answer(reply, id, h, null); return; }
+            case "wrong": home("home"); chat(null); new AlertDialog.Builder(this).setMessage(o.optString("text")).setPositiveButton("OK", null).show(); answer(reply, id, true, null); return;
+            case "talks": if (!chats.imported()) chats.take(o.optJSONArray("chats"), o.optJSONArray("stars")); chats.niche(o.optString("niche")); answer(reply, id, chats.device(), null); return;
             case "wish": { String w = wish; wish = ""; answer(reply, id, w, null); return; }
             case "home": home("home"); answer(reply, id, true, null); return;
             case "taken": given = new ArrayList<>(); answer(reply, id, true, null); return;
@@ -255,10 +282,10 @@ public final class MainActivity extends Activity {
     /* ---------- the back key, and the life of the app ---------- */
 
     private static final String CLOSE = "(() => { const d = [...document.querySelectorAll('dialog[open]')].pop(); if (!d) return false; if (d.dispatchEvent(new Event('cancel', { cancelable: true })) && d.open) d.close(); return true; })()";
-    @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (player != null) { closePlayer(); return; } if (film != null && filmEnd != null) { filmEnd.onCustomViewHidden(); return; } if (web == null) { super.onBackPressed(); return; } if (atHome()) { if (!shell.tab().equals("home")) shell.show("home"); else moveTaskToBack(true); return; } boolean[] told = { false }; if (loader != null) { home("home"); return; } root.postDelayed(() -> { if (!told[0] && !atHome()) { told[0] = true; home("home"); } }, 700); /* a page that hangs does not hold the person */ web.evaluateJavascript(CLOSE, (closed) -> { if (told[0]) return; told[0] = true; if ("true".equals(closed)) return; home("home"); }); }
+    @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (player != null) { closePlayer(); return; } if (chat != null) { if (!chat.back()) closeChat(); return; } if (film != null && filmEnd != null) { filmEnd.onCustomViewHidden(); return; } if (web == null) { super.onBackPressed(); return; } if (atHome()) { if (!shell.tab().equals("home")) shell.show("home"); else moveTaskToBack(true); return; } boolean[] told = { false }; if (loader != null) { home("home"); return; } root.postDelayed(() -> { if (!told[0] && !atHome()) { told[0] = true; home("home"); } }, 700); /* a page that hangs does not hold the person */ web.evaluateJavascript(CLOSE, (closed) -> { if (told[0]) return; told[0] = true; if ("true".equals(closed)) return; home("home"); }); }
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); }
-    @Override protected void onStart() { super.onStart(); seen = true; WorkService.seen(this); if (atHome() && shell != null) shell.refresh(); }
+    @Override protected void onStart() { super.onStart(); seen = true; WorkService.seen(this); if (chats != null) chats.open = chat == null ? null : chats.open; if (atHome() && shell != null) shell.refresh(); }
     @Override protected void onStop() { super.onStop(); seen = false; }
     @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); } // the page is not paused: a video that is being made goes on as long as Android allows
-    @Override protected void onDestroy() { closePlayer(); WorkService.stop(this); if (shell != null) shell.close(); if (web != null) { root.removeAllViews(); web.destroy(); web = null; } work.shutdown(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (net != null) net.leave(netEar); if (chat != null) chat.end(); closePlayer(); WorkService.stop(this); if (shell != null) shell.close(); if (web != null) { root.removeAllViews(); web.destroy(); web = null; } work.shutdown(); super.onDestroy(); }
 }

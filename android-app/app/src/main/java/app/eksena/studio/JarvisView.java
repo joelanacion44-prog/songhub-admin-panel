@@ -14,7 +14,7 @@ import android.view.View;
 
 /** Jarvis, drawn by Android itself: a helmet of light in turning rings, who blinks and looks at the finger. He draws thirty times a second, and not at all when he is not seen. */
 final class JarvisView extends View {
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF box = new RectF(); private boolean busy = false; private float lookX = 0, lookY = 0, toX = 0, toY = 0; private long touched = -9000; float fixed = -1;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF box = new RectF(); private boolean busy = false; private float lookX = 0, lookY = 0, toX = 0, toY = 0; private long touched = -9000, drawn = 0, pause = 33; float fixed = -1;
     JarvisView(Context context) { super(context); setContentDescription("Jarvis"); }
     void busy(boolean yes) { busy = yes; invalidate(); }
     @Override public boolean onTouchEvent(MotionEvent e) { toX = Math.max(-1, Math.min(1, e.getX() / getWidth() * 2 - 1)); toY = Math.max(-1, Math.min(1, e.getY() / getHeight() * 2 - 1)); touched = SystemClock.uptimeMillis(); if (e.getActionMasked() == MotionEvent.ACTION_UP) performClick(); return true; }
@@ -36,7 +36,7 @@ final class JarvisView extends View {
         float blink = t % 4.3f; float open = blink < 0.16f ? Math.max(0.12f, Math.abs(blink / 0.08f - 1)) : 1; float ex = fx + lookX * s * 0.07f, ey = fy - s * 0.03f + lookY * s * 0.06f;
         for (int side = -1; side <= 1; side += 2) { paint.setStyle(Paint.Style.FILL); paint.setColor(0xffffffff); paint.setShader(new RadialGradient(ex + side * s * 0.17f, ey, s * 0.15f, 0x9939cfff, 0, Shader.TileMode.CLAMP)); c.drawCircle(ex + side * s * 0.17f, ey, s * 0.15f, paint); paint.setShader(null); paint.setColor(0xffe6fbff); box.set(ex + side * s * 0.17f - s * 0.05f, ey - s * 0.085f * open, ex + side * s * 0.17f + s * 0.05f, ey + s * 0.085f * open); c.drawRoundRect(box, s * 0.05f, s * 0.05f, paint); }
         for (int i = -4; i <= 4; i++) { float h = s * (0.008f + (busy ? 0.03f * (float) Math.abs(Math.sin(t * 8 + i)) : 0.004f * (4 - Math.abs(i)))); paint.setColor(0xcc7fe6ff); c.drawRect(fx + i * s * 0.026f - s * 0.007f, fy + s * 0.17f - h, fx + i * s * 0.026f + s * 0.007f, fy + s * 0.17f + h, paint); }
-        if (fixed < 0 && !still && isShown()) postInvalidateDelayed(33);
+        if (fixed < 0 && !still && isShown()) { long late = drawn == 0 ? 0 : now - drawn - pause; if (late > 60) pause = Math.min(1000, pause * 2); else if (late < 25 && pause > 33) pause = Math.max(33, pause * 3 / 4); drawn = now; postInvalidateDelayed(pause); } // a phone that has much to do gets fewer pictures of him
     }
-    @Override protected void onVisibilityChanged(View v, int visibility) { super.onVisibilityChanged(v, visibility); if (visibility == VISIBLE) postInvalidateDelayed(33); }
+    @Override protected void onVisibilityChanged(View v, int visibility) { super.onVisibilityChanged(v, visibility); drawn = 0; if (visibility == VISIBLE) postInvalidateDelayed(33); }
 }

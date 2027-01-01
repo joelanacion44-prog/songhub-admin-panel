@@ -24,7 +24,7 @@ public class AppTest {
     private WebResourceResponse get(String path) { return site.answer(Uri.parse(Site.ORIGIN + path), "GET"); }
 
     @Test public void everyPageIsInTheApp() throws Exception {
-        String[] names = context.getAssets().list("www"); int pages = 0; for (String n : names) { if (!n.endsWith(".html")) continue; pages++; WebResourceResponse r = get("/" + n + "?x=1#y"); assertNotNull(n, r); assertEquals("text/html", r.getMimeType()); assertEquals("utf-8", r.getEncoding()); assertTrue(n, new String(all(r.getData()), "UTF-8").contains("/app-bridge.js")); } assertEquals(18, pages);
+        String[] names = context.getAssets().list("www"); int pages = 0; for (String n : names) { if (!n.endsWith(".html")) continue; pages++; WebResourceResponse r = get("/" + n + "?x=1#y"); assertNotNull(n, r); assertEquals("text/html", r.getMimeType()); assertEquals("utf-8", r.getEncoding()); assertTrue(n, new String(all(r.getData()), "UTF-8").contains("/app-bridge.js")); } assertEquals(19, pages); // with app-hand.html
         assertArrayEquals(all(get("/").getData()), all(get("/index.html").getData())); assertEquals("text/javascript", get("/app-bridge.js").getMimeType()); assertEquals("text/javascript", get("/vendor/three.js").getMimeType()); assertEquals("text/css", get("/jarvis.css").getMimeType()); assertEquals("image/png", get("/logo-512.png").getMimeType()); assertEquals("application/json", get("/art/things-1.json").getMimeType());
         assertTrue(get("/settings.html").getResponseHeaders().get("content-security-policy").contains("script-src 'self'")); assertNull(get("/nodes.html").getResponseHeaders().get("content-security-policy"));
     }

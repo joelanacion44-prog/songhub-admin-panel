@@ -44,5 +44,17 @@
     const takeWish = () => { if (location.hash !== '#utos' || sessionStorage.getItem('jarvis-wish')) return; call('wish').then((words) => { if (!words) return; sessionStorage.setItem('jarvis-wish', words); const go = () => { history.replaceState(null, '', `${location.pathname}#utos`); dispatchEvent(new HashChangeEvent('hashchange')); }; if (document.readyState === 'complete') go(); else addEventListener('load', () => setTimeout(go, 300)); }).catch(() => {}); };
     if (/\/nodes(\.html)?$/.test(location.pathname)) { takeWish(); addEventListener('hashchange', takeWish); }
   }
+  /* ---------- a script from the native chat ---------- */
+  if (/\/app-hand\.html$/.test(location.pathname)) call('hand').then(async (got) => {
+    if (!got) { await call('home'); return; } if (got.what === 'camera') { sessionStorage.setItem('script-to-read', got.script); location.replace('/record.html'); return; }
+    if (!sessionStorage.getItem('editor-password')) sessionStorage.setItem('editor-password', '@owner'); const r = await fetch('/api/script', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem('editor-password')) }, body: JSON.stringify({ scenes: got.script }) }).catch(() => { throw new Error(say('Hindi maabot ang server. I-check ang internet.', 'The server cannot be reached. Check the internet.')); });
+    const back = await r.json().catch(() => ({})); if (!r.ok || !back.scenes) throw new Error(back.error || `Server ${r.status}`); const [{ EXAMPLES }, { write }] = await Promise.all([import('/graph.js'), import('/store.js')]); const graph = EXAMPLES.ideya[1](); graph.nodes.find((n) => n.type === 'idea').values.topic = (got.title || got.script).slice(0, 500); await write('chatPlan', { ...graph, scenes: back.scenes }); location.replace('/nodes.html#chat');
+  }).catch((error) => { console.warn(error); call('wrong', { text: error.message }).catch(() => {}); });
+  // The talks and the usual subject of the pages, for the native chat.
+  if (window.top === window) { const list = (key) => { try { const v = JSON.parse(localStorage.getItem(key)); return Array.isArray(v) ? v : []; } catch { return []; } }; let niche = ''; try { niche = String(JSON.parse(localStorage.getItem('editor-settings'))?.niche || ''); } catch { /* none */ } call('talks', { chats: list('editor-chats'), stars: list('chat-saved'), niche }).then((until) => { if (Number(until) > Date.now()) localStorage.setItem('editor-device', String(until)); }).catch(() => {}); }
+
+  /* ---------- without internet ---------- */
+  let offBar = null; const netNow = () => { document.documentElement.classList.toggle('app-offline', !navigator.onLine); if (navigator.onLine) { offBar?.remove(); offBar = null; return; } if (offBar || window.top !== window || !document.body || /app-hand/.test(location.pathname)) return; offBar = document.createElement('div'); offBar.setAttribute('role', 'status'); offBar.textContent = say('Offline. Kailangan ng internet ang AI, account at pag-post.', 'Offline. AI, accounts and posting need internet.'); for (const [k, v] of Object.entries({ padding: '8px 14px', background: '#ffc45a', color: '#2a1c00', font: '700 14px/1.35 Rajdhani,system-ui,sans-serif', 'text-align': 'center' })) offBar.style.setProperty(k, v); document.body.prepend(offBar); };
+  addEventListener('online', netNow); addEventListener('offline', netNow); if (document.readyState === 'loading') addEventListener('DOMContentLoaded', netNow); else netNow();
   window.eksenaApp = { call };
 })();
