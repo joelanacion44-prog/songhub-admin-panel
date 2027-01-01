@@ -3,6 +3,7 @@
 // Everything shown is real: what the browser does not tell is said to be unknown. The microphone listens only after it is pressed, and Jarvis answers in words on the screen, never aloud.
 import { encodeWav } from './captions.js';
 import { nodeOf, TYPES } from './graph.js';
+import { answerTo } from './jarvis-mind.js';
 import { ACCENT, faceOf } from './live-hud.js';
 import { createRadar, placed } from './node-radar.js';
 import { NAMES, robotOf } from './nodes-hud.js';
@@ -20,7 +21,7 @@ export function crewOf(nodes, kindOf) {
 // How much of the last seconds the page was so busy that nothing else could happen, 0 to 100. tasks: [[start, length]] in ms. Pure.
 export const busyShare = (tasks, now, span = 4000) => Math.min(100, Math.round((tasks.reduce((sum, [from, long]) => sum + Math.max(0, Math.min(now, from + long) - Math.max(now - span, from)), 0) / span) * 100));
 
-// api: { graph, order, states, off(node), say(node), running, lack(), open(id), hear(wav): text, command(text): what is answered, time(), console: element }
+// api: { graph, order, states, off(node), say(node), running, lack(), open(id), hear(wav): text, command(text): what is answered, time(), result(): is there a video, console: element }
 export function createJarvis(api) {
   const box = make('section', 'jv'); box.id = 'jarvis'; box.setAttribute('aria-label', 'Jarvis command center'); box.hidden = true;
   for (const name of ['pointerdown', 'wheel', 'touchstart', 'dblclick']) box.addEventListener(name, (e) => e.stopPropagation(), { passive: true });
@@ -43,8 +44,8 @@ export function createJarvis(api) {
   function gauge(id, text, part, kind = '') { const [value, bar, row] = rows.get(id); put(value, text); bar.style.setProperty('--part', String(Math.max(0, Math.min(1, part)))); row.dataset.kind = kind; }
 
   /* ---------- what the nodes tell ---------- */
-  const kindOf = (n) => { const k = api.states.get(n.id)?.kind; return api.off(n) ? 'off' : k === 'skip' ? 'done' : k || 'wait'; }; const nameOf = (n) => TYPES[n.type].name.split(' (')[0];
-  let on = false; let scene = null; let radar = null; let signs = ''; let beat = 0; let spots = []; let heard = null; let notice = ['', 0];
+  const kindOf = (n) => { const k = api.states.get(n.id)?.kind; return api.off(n) ? 'off' : k === 'skip' ? 'done' : k || 'wait'; }; const sayOf = (n) => { const w = api.console.querySelector('.console-watch'); return (w && !w.hidden && kindOf(n) === 'now' && w.querySelector('strong').textContent === TYPES[n.type].name && w.querySelector('p').textContent) || api.say(n); }; /* the newest words are there */ const nameOf = (n) => TYPES[n.type].name.split(' (')[0];
+  let on = false; let scene = null; let radar = null; let signs = ''; let beat = 0; let spots = []; let heard = null; let was = ''; let notice = ['', 0];
   const note = (text, seconds = 7) => { notice = [text, Date.now() + seconds * 1000]; put(says, text); };
   function rebuild() {
     const g = api.graph(); const sign = JSON.stringify([g.nodes.map((n) => [n.id, n.x, n.y]), g.wires]); if (sign === signs) return; signs = sign;
@@ -55,14 +56,26 @@ export function createJarvis(api) {
   function tell() {
     const g = api.graph(); if (!g || !on) return; rebuild(); const list = api.order(); const running = api.running(); const kinds = new Map(list.map((n) => [n.id, kindOf(n)])); const lack = api.lack(); scene?.setKinds(kinds);
     for (const s of spots) { const k = kinds.get(s.id); s.kind = k === 'bad' || lack.some((m) => m.id === s.id && m.stops) ? 'bad' : k === 'now' || lack.some((m) => m.id === s.id) ? 'warn' : k === 'off' ? 'off' : 'ok'; } const bad = spots.filter((s) => s.kind === 'bad').length; put(radarSay, bad ? `${bad} node ang kailangang ayusin` : `${spots.length} node, walang problema`);
-    const team = crewOf(list, kindOf); for (const c of team) { const { b, does, bar } = bots.get(c.id); b.dataset.kind = c.kind; b.dataset.node = c.node?.id || ''; b.disabled = !c.node; put(does, c.kind === 'off' ? 'Walang gawain' : c.kind === 'now' ? api.say(c.node) || nameOf(c.node) : c.kind === 'bad' ? `Hindi natuloy: ${nameOf(c.node)}` : c.kind === 'done' ? 'Tapos na' : nameOf(c.node)); bar.style.setProperty('--part', String(c.all ? c.done / c.all : 0)); }
+    const team = crewOf(list, kindOf); for (const c of team) { const { b, does, bar } = bots.get(c.id); b.dataset.kind = c.kind; b.dataset.node = c.node?.id || ''; b.disabled = !c.node; put(does, c.kind === 'off' ? 'Walang gawain' : c.kind === 'now' ? sayOf(c.node) || nameOf(c.node) : c.kind === 'bad' ? `Hindi natuloy: ${nameOf(c.node)}` : c.kind === 'done' ? 'Tapos na' : nameOf(c.node)); bar.style.setProperty('--part', String(c.all ? c.done / c.all : 0)); }
     const all = list.filter((n) => kinds.get(n.id) !== 'off'); const done = all.filter((n) => kinds.get(n.id) === 'done').length; const works = team.filter((c) => c.kind === 'now').length; gauge('tasks', `${done} / ${all.length}`, all.length ? done / all.length : 0); gauge('bots', works ? `${works} gumagawa` : `${team.filter((c) => c.all).length} nakahanda`, works ? 1 : team.filter((c) => c.all).length / team.length, works ? 'work' : '');
     const busy = busyShare(tasks, performance.now()); past.push(busy); past.shift(); gauge('cpu', PRESSURE[pressure] || `${busy}% sa page na ito`, pressure ? { nominal: 0.2, fair: 0.5, serious: 0.8, critical: 1 }[pressure] : busy / 100, busy > 75 || pressure === 'critical' ? 'hot' : '');
     const m = performance.memory; gauge('mem', m ? `${size(m.usedJSHeapSize)} / ${size(m.jsHeapSizeLimit)}` : 'Hindi sinasabi ng browser', m ? m.usedJSHeapSize / m.jsHeapSizeLimit : 0, m && m.usedJSHeapSize / m.jsHeapSizeLimit > 0.8 ? 'hot' : '');
     const c = spark.getContext('2d'); c.clearRect(0, 0, 480, 72); c.beginPath(); past.forEach((v, i) => c.lineTo((i / 59) * 480, 68 - (v / 100) * 62)); c.strokeStyle = '#39cfff'; c.lineWidth = 3; c.stroke(); c.lineTo(480, 72); c.lineTo(0, 72); c.fillStyle = '#39cfff22'; c.fill();
     const now = list.find((n) => kinds.get(n.id) === 'now'); box.dataset.mode = heard ? 'hear' : now ? 'work' : 'idle'; scene?.mood(heard ? 'hear' : running ? 'work' : bad ? 'bad' : 'idle');
-    const point = now || (lack[0]?.id && nodeOf(g, lack[0].id)); tag.dataset.id = point?.id || ''; if (point) put(tag, nameOf(point)); if (!point || !scene) tag.hidden = true;
-    if (Date.now() > notice[1]) put(says, running ? [now ? `${nameOf(now)}: ${api.say(now) || 'Gumagawa'}` : 'Gumagawa', api.time()].filter(Boolean).join('. ') : lack[0] ? `${lack[0].text}.` : done && done === all.length ? 'Tapos na ang lahat. Tingnan ang resulta.' : 'Handa na. Pindutin ang Simulan, o sabihin ang gusto mo.');
+    screenNow(now); if (was === 'work' && !running) scene?.act(bad || team.some((c) => c.kind === 'bad') ? 'no' : 'cheer'); was = running ? 'work' : ''; const point = now || (lack[0]?.id && nodeOf(g, lack[0].id)); tag.dataset.id = point?.id || ''; if (point) put(tag, nameOf(point)); if (!point || !scene) tag.hidden = true;
+    if (Date.now() > notice[1]) put(says, running ? [now ? `${nameOf(now)}: ${sayOf(now) || 'Gumagawa'}` : 'Gumagawa', api.time()].filter(Boolean).join('. ') : lack[0] ? `${lack[0].text}.` : done && done === all.length ? 'Tapos na ang lahat. Tingnan ang resulta.' : 'Handa na. Pindutin ang Simulan, o sabihin ang gusto mo.');
+  }
+
+  // The answer to a question, from what is really going on; the assistant shows it with the hands too.
+  function reply(ask) {
+    const list = api.order(); const used = list.filter((n) => kindOf(n) !== 'off'); const now = list.find((n) => kindOf(n) === 'now'); const running = api.running(); scene?.act(ask === 'hello' || ask === 'thanks' || ask === 'who' ? 'wave' : ask === 'trouble' && !running ? 'think' : 'nod');
+    const answer = answerTo(ask, { running, now: now && nameOf(now), say: now && sayOf(now), left: api.time(), lack: api.lack().map((m) => m.text), bad: list.filter((n) => kindOf(n) === 'bad').map(nameOf), done: used.filter((n) => kindOf(n) === 'done').length, all: used.length, bots: crewOf(list, kindOf).filter((c) => c.all).length, result: api.result(), clock: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) }); note(answer, 9); return answer;
+  }
+  // The screen that floats beside the assistant: the picture that is being made now, and how far it is.
+  const view = make('canvas'); Object.assign(view, { width: 270, height: 540 }); let viewed = '';
+  function screenNow(now) {
+    const film = live.querySelector('.console-watch canvas'); const has = Boolean(now && film && !film.hidden && film.width > 20 && !live.querySelector('.console-watch').hidden); scene?.screen(has ? view : null); if (!has) return; const text = live.querySelector('.console-watch b')?.textContent || ''; const c = view.getContext('2d'); viewed = text;
+    c.fillStyle = '#04192b'; c.fillRect(0, 0, 270, 540); const k = Math.min(254 / film.width, 452 / film.height); const [w, h] = [film.width * k, film.height * k]; c.drawImage(film, 135 - w / 2, 8 + (452 - h) / 2, w, h); c.fillStyle = '#123852'; c.fillRect(8, 522, 254, 8); c.fillStyle = '#ffc45a'; c.fillRect(8, 522, 254 * Math.min(1, (parseInt(viewed, 10) || 0) / 100), 8); c.fillStyle = '#e9fbff'; c.font = '700 40px Rajdhani, sans-serif'; c.textAlign = 'center'; c.fillText(viewed || '…', 135, 506); c.strokeStyle = '#8fe6ff'; c.lineWidth = 5; c.strokeRect(2, 2, 266, 536);
   }
 
   /* ---------- the microphone ---------- */
@@ -71,13 +84,13 @@ export function createJarvis(api) {
     if (heard) return heard.stop(); if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return note('Hindi kaya ng browser na ito ang mikropono. I-type na lang ang utos.');
     let stream; heard = { stop() {} }; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { noiseSuppression: true, echoCancellation: true } }); } catch { heard = null; return note('Hindi mabuksan ang mikropono. Payagan ito sa browser.'); }
     const ctx = new AudioContext(); const ear = ctx.createAnalyser(); ear.fftSize = 512; ear.smoothingTimeConstant = 0.6; ctx.createMediaStreamSource(stream).connect(ear); const bins = new Uint8Array(ear.frequencyBinCount); const recorder = new MediaRecorder(stream); const parts = []; recorder.addEventListener('dataavailable', (e) => parts.push(e.data)); const began = Date.now(); let spoke = 0; let over = false;
-    const end = () => { if (over) return; over = true; recorder.stop(); }; heard = { stop: end }; put(mic, 'Tapos na'); mic.setAttribute('aria-pressed', 'true'); note('Nakikinig. Sabihin ang utos.', MOST + 2); play('tap'); tell();
+    const end = () => { if (over) return; over = true; recorder.stop(); }; heard = { stop: end }; box.scrollTo({ top: 0, behavior: 'smooth' }); put(mic, 'Tapos na'); mic.setAttribute('aria-pressed', 'true'); note('Nakikinig. Sabihin ang utos.', MOST + 2); play('tap'); tell();
     const look = () => { if (over) return; waveAt = requestAnimationFrame(look); ear.getByteFrequencyData(bins); let sum = 0; line.clearRect(0, 0, 440, 44); for (let i = 0; i < 55; i++) { const v = bins[2 + Math.floor(Math.abs(i - 27) * 2.4)] / 255; sum += v; const h = Math.max(2, v * 42); line.fillStyle = v > 0.55 ? '#ffc45a' : '#39cfff'; line.fillRect(i * 8 + 2, 22 - h / 2, 4, h); } const loud = sum / 55; scene?.voice(Math.min(1, loud * 1.9)); if (loud > 0.2) spoke = Date.now(); if (Date.now() - began > MOST * 1000 || (spoke && Date.now() - spoke > 1300)) end(); }; look(); // it stops by itself after the last word
     const ended = new Promise((ok) => { recorder.addEventListener('stop', ok, { once: true }); }); recorder.start(); const guard = setTimeout(end, (MOST + 1) * 1000);
     try {
       await ended; stream.getTracks().forEach((x) => x.stop()); cancelAnimationFrame(waveAt); still(); scene?.voice(0); put(mic, 'Iniintindi…'); mic.disabled = true; if (!spoke) return note('Wala akong narinig. Lumapit nang kaunti at subukan ulit.');
       const sound = await ctx.decodeAudioData(await new Blob(parts, { type: recorder.mimeType }).arrayBuffer()); const off = new OfflineAudioContext(1, Math.ceil(sound.duration * RATE), RATE); const from = off.createBufferSource(); from.buffer = sound; from.connect(off.destination); from.start(); const text = (await api.hear(new Blob([encodeWav((await off.startRendering()).getChannelData(0), RATE)], { type: 'audio/wav' }))).replace(/[.!?,]+$/, '').trim();
-      if (!text) return note('Hindi ko naintindihan. Subukan ulit, o i-type ang utos.'); note(api.command(text), 9);
+      if (!text) return note('Hindi ko naintindihan. Subukan ulit, o i-type ang utos.'); const answer = api.command(text); if (/^Hindi/.test(answer)) scene?.act('no'); else if (/^Narinig/.test(answer)) scene?.act('nod'); note(answer, 9);
     } catch (error) { console.warn(error); note(error.message || 'Hindi ko naintindihan. Subukan ulit.'); } finally { clearTimeout(guard); stream.getTracks().forEach((x) => x.stop()); ctx.close(); heard = null; mic.disabled = false; put(mic, 'Magsalita'); mic.setAttribute('aria-pressed', 'false'); tell(); }
   }
 
@@ -85,5 +98,5 @@ export function createJarvis(api) {
   const sides = () => (matchMedia('(min-width:1000px)').matches ? 318 : 0); let opening = null;
   const open = () => { opening ||= import('./jarvis-stage.js').then(({ createStage }) => { scene = createStage(canvas, { pick: (id) => api.open(id) }); scene.each((list, screen) => { const s = tag.dataset.id && list.find((x) => x.id === tag.dataset.id); tag.hidden = !s; if (!s) return; const [x, y] = screen(s); const edge = sides() + 60; tag.style.setProperty('transform', `translate(${Math.round(Math.max(edge, Math.min(canvas.clientWidth - edge, x)))}px,${Math.round(canvas.offsetTop + Math.max(14, y - 42))}px) translateX(-50%)`); }); signs = ''; new ResizeObserver(() => { if (on) scene.fit(sides()); }).observe(canvas); scene.fit(sides()); tell(); scene.show(on); box.classList.add('ready'); }).catch((error) => { console.warn(error); plain.hidden = false; canvas.hidden = true; }); return opening; }; // without 3D the rings of the page stand in its place
   function show(yes) { on = yes; box.hidden = !yes; clearInterval(beat); if (!yes) { heard?.stop(); scene?.show(false); radar?.stop(); radar?.el.remove(); radar = null; signs = ''; return; } live.append(api.console); beat = setInterval(tell, 500); tell(); open().then(() => scene?.show(on)); }
-  return { el: box, show, isOn: () => on, tell, listen, stage: () => scene };
+  return { el: box, reply, show, isOn: () => on, tell, listen, stage: () => scene };
 }

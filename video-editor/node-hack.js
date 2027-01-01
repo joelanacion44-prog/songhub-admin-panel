@@ -1,4 +1,5 @@
 // The hacker look of the Nodes page: a console in the list that tells what really happens, with a line to type orders in, and the switch back to the usual look.
+import { meanOf } from './jarvis-mind.js';
 import { levelNow, NAMES, nextLevel, play, setOff, startSounds } from './node-sound.js';
 import { against, clearRuns, keepRun, readRuns, runsPart } from './node-data.js';
 import { TYPES } from './graph.js';
@@ -98,10 +99,10 @@ export function createConsole(api) {
     if (String(node.values[name]) === value) return line('ok', type.name, label, own); api.change(node, name, value); return line('ok', type.name, label, own);
   }
   form.addEventListener('submit', (e) => { e.preventDefault(); order(field.value.trim(), true); });
-  function order(text, own) {
-    text = text.trim(); if (!text) return; past.push(text); used = true; back = past.length; field.value = ''; line('in', '', text, own); const { order: what, node, rest, set } = readOrder(text, api.nodes());
+  function order(text, own) { // gives the answer, for who spoke instead of typing
+    text = text.trim(); if (!text) return ''; const meant = readOrder(text, api.nodes()).order && !['wish', 'open'].includes(readOrder(text, api.nodes()).order) ? {} : meanOf(text, (name) => Boolean(nodeFor(name, api.nodes()))); if (meant.ask) { const answer = api.reply(meant.ask); past.push(text); used = true; back = past.length; field.value = ''; line('in', '', text, own); line('note', 'Jarvis', answer); lines.scrollTop = lines.scrollHeight; keysNow = ''; keys(); return answer; } const heard = text; if (meant.order) text = meant.order; past.push(text); used = true; back = past.length; field.value = ''; line('in', '', text, own); const { order: what, node, rest, set } = readOrder(text, api.nodes());
     if (!what) note('Hindi ko kilala ang utos na iyan. I-type ang tulong'); else if (['open', 'off', 'on', 'try'].includes(what) && !node) note('Aling node? Isulat ang numero o pangalan'); else if (api.running() && ['on', 'off', 'try', 'add', 'wish', 'undo', 'set', 'mend'].includes(what)) note('Hintayin munang matapos, o i-type ang itigil'); else if (what === 'set') change(set); else DO[what](node, rest);
-    lines.scrollTop = lines.scrollHeight; keysNow = ''; keys();
+    lines.scrollTop = lines.scrollHeight; keysNow = ''; keys(); return what ? `Narinig ko: ${heard}` : 'Hindi ko naintindihan. Itanong: ano ang kaya mo?';
   }
   field.addEventListener('keydown', (e) => { if (!['ArrowUp', 'ArrowDown'].includes(e.key) || !past.length) return; e.preventDefault(); back = Math.min(past.length, Math.max(0, back + (e.key === 'ArrowUp' ? -1 : 1))); field.value = past[back] || ''; });
   const toggle = make('button'); toggle.type = 'button'; toggle.id = 'lookSwitch'; const named = () => { toggle.replaceChildren(make('strong', '', JARVIS ? 'Jarvis style' : 'Hacker style'), make('small', '', isHack() ? 'Naka-on. Pindutin para sa karaniwang itsura' : 'Naka-off. Pindutin para i-on')); toggle.setAttribute('aria-pressed', String(isHack())); }; named(); toggle.addEventListener('click', () => { localStorage.setItem(LOOK, isHack() ? 'plain' : 'hack'); setLook(isHack()); named(); api.redraw(); }); document.querySelector('#moreTools .more-list').append(toggle);

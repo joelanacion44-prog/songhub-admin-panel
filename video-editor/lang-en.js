@@ -9236,4 +9236,23 @@ May kusang magpo-post dito. Pindutin ang Enter para tuloy.|Something here posts 
 Narinig ko: {0}|I heard: {0}
 Hindi ko kilala ang utos na: {0}|I do not know the order: {0}
 Jarvis style|Jarvis style
-Para sa device na ito lang.|For this device only.`);
+Para sa device na ito lang.|For this device only.
+Narito ako. Gumagawa ako ng video ngayon.|I am here. I am making a video now.
+Walang anuman. Sabihin lang kung may ipapagawa ka.|You are welcome. Just say when you need something.
+Ako si Jarvis, ang katulong mo sa paggawa ng video.|I am Jarvis, your helper for making videos.
+{0} na.|It is {0}.
+Sabihin mo: simulan, itigil, buksan ang thumbnail, ayusin ang mali, o gawa ka ng video tungkol sa gusto mo.|Say: start, stop, open the thumbnail, fix the problem, or make a video about what you want.
+{0} node ang gagamitin, at {1} bot ang may gawain.|{0} nodes will be used, and {1} bots have a task.
+Hindi ko pa alam. Unang beses ko itong gagawin sa device na ito.|I do not know yet. It is the first time I make this on this device.
+Kapag sinimulan: {0}.|Once started: {0}.
+Malalaman ko ang tagal pagkatapos ng unang takbo.|I will know how long it takes after the first run.
+Naghahanda ako.|I am getting ready.
+Tapos na ang video. Naghihintay ako ng utos.|The video is done. I am waiting for an order.
+Wala pa akong ginagawa. Pindutin ang Simulan.|I am not doing anything yet. Press Start.
+Hindi natuloy: {0}. Sabihin mong ayusin.|Did not finish: {0}. Tell me to fix it.
+Walang problema. Tuloy ang gawa.|No problem. The work goes on.
+Walang problema. Puwede nang simulan.|No problem. It can be started.
+{0} sa {1} node ang tapos na.|{0} of {1} nodes are done.
+Oo, tapos na ang video. Sabihin mong ipakita ang video.|Yes, the video is done. Tell me to show the video.
+Hindi pa. Wala pang nasisimulan.|Not yet. Nothing has been started.
+Hindi ko naintindihan. Itanong: ano ang kaya mo?|I did not understand. Ask: what can you do?`);
