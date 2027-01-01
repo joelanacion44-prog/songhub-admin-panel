@@ -33,6 +33,10 @@ html.term.jarvis body { background-image:radial-gradient(90vw 70vh at 50% -12%,#
 @media (max-width:859px) { .as-jarvis.with-panel .jv { visibility:hidden; } .jarvis .hack .nodebar > button,.jarvis .hack .nodebar > button:not(#run) { font-size:13px; } .jarvis .hack .nodebar #run { font-size:14.5px; } }
 @media (prefers-reduced-motion:reduce) { .jarvis #boot::after,.jv *,.jv { animation:none !important; } }
 
+/* the plan of a video that was asked for */
+.jv-plan { grid-column:1/-1; display:grid; gap:10px; justify-items:center; } .jv-plan[hidden],.hack .jv .jv-watch[hidden] { display:none; } .hack .jv-plan strong { color:#ffd68a; font:700 21px/1.15 Rajdhani,sans-serif; text-align:center; text-wrap:balance; display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; } .jv-set { display:grid; grid-template-columns:repeat(auto-fit,minmax(96px,1fr)); gap:8px; width:100%; } .jv-set label { display:grid; gap:3px; margin:0; color:#a9cfe1; font-size:12.5px; } .hack .jv-set select { width:100%; min-height:44px; margin:0; padding-left:10px; border:0; border-radius:5px; background-color:#0f3b59; box-shadow:none; color:#e9fbff; font-size:14px; }
+.jv-acts { display:flex; gap:8px; width:100%; } .hack .jv .jv-acts button { flex:1; min-height:46px; margin:0; padding:0 8px; border-radius:6px; background:#0f3b59; box-shadow:none; color:#c6f0ff; font:700 16px/1 Rajdhani,sans-serif; } .hack .jv .jv-acts .jv-go,.hack .jv .jv-watch { background:linear-gradient(#8be6ff,#30bdf2); color:#03131f; } .hack .jv .jv-acts .jv-go { flex:1.5; } .hack .jv .jv-watch { grid-column:1/-1; min-height:48px; margin:0; border-radius:6px; font:700 17px/1 Rajdhani,sans-serif; }
+
 /* ---------- Jarvis on the home page ---------- */
 .jh { display:none; } .term.jarvis .front { display:none; } .term.jarvis .poster { background:radial-gradient(70% 90% at 72% 42%,#0d3a5c,#051525 66%,#030b16); }
 .term.jarvis .jh { position:relative; order:-1; display:block; height:min(390px,46dvh); margin:0 -16px; background:url(hud-core.svg) 50% 42%/150px no-repeat,url(hud-inner.svg) 50% 42%/180px no-repeat,url(hud-outer.svg) 50% 42%/250px no-repeat; } .term.jarvis .jh.ready { background:none; } .jh > canvas { position:absolute; inset:0 0 88px; display:block; width:100%; height:calc(100% - 88px); } .jh canvas.on-node { cursor:pointer; }
@@ -47,3 +51,4 @@ html.term.jarvis body { background-image:radial-gradient(90vw 70vh at 50% -12%,#
 /* the face of Jarvis in the AI chat */
 .term.jarvis.term body.chat #hello .bot { width:96px; border-radius:50%; background:url(art/jarvis-face.webp) 50%/cover; box-shadow:0 0 0 2px #39cfff,0 0 34px #39cfff59; }
 .term.jarvis.term body.chat #hello .bot { height:96px; } .term.jarvis body.chat #hello .bot > * { display:none; }
+.hack .jv-set select { padding:0 24px 0 9px; font-size:13px; letter-spacing:-.04em; background-position-x:calc(100% - 7px); } @media (min-width:1000px) { .jv.planning .jv-stage { top:58px; bottom:272px; } }

@@ -932,7 +932,7 @@ Mag-upload, sila na ang bahala|Upload, they do the rest
 Ie-edit ng 9 na bot sa Live editor, lalabas ang tapos na video sa Nodes para ma-download, at kusang ipo-post.|The 9 bots edit it in the Live editor, the finished video appears in Nodes for download, and it is posted by itself.
 May utos ka ba? (puwedeng blangko)|Any orders? (may be empty)
 Dagdag na patayong Short|An upright Short as well
-Huwag na|No, thanks
+Huwag na|Never mind
 Saan gagawin?|Where should it be done?
 Dito, para mapanood ko|Here, so I can watch
 Sa 24/7, kahit patay ang phone|In 24/7, even with the phone off
@@ -9275,4 +9275,15 @@ Nasa Nodes ang sagot diyan. Bubuksan ko.|The answer is in the Nodes. I will open
 Mag-sign in muna para marinig kita. Puwede ring i-type ang utos.|Sign in first so that I can hear you. You can also type the order.
 Sandali, iniisip ko.|One moment, I am thinking.
 Sandali, sinasagot ko pa ang nauna.|One moment, I am still answering the last one.
-Ano ang ipapagawa natin, Boss?|What shall we have done, Boss?`);
+Ano ang ipapagawa natin, Boss?|What shall we have done, Boss?
+Panoorin ang video|Watch the video
+Sige, gagawin ko na. Panoorin mo lang ako.|All right, I am making it now. Just watch me.
+Ang sarili mong video|Your own video
+AI ang pipili ng paksa|The AI chooses the subject
+Simulan ({0})|Start ({0})
+Sige, hindi ko itutuloy.|All right, I will not go on.
+Tungkol saan ang video?|What is the video about?
+Ihahanda ko ang mga node. Pipiliin mo ang video pagkatapos.|I will prepare the nodes. You choose the video after that.
+Ito ang plano ko. Magsisimula ako nang kusa, o baguhin mo muna.|This is my plan. I will start by myself, or change it first.
+Ito ang plano ko. Papalitan nito ang video na nandito, kaya ikaw ang magsimula.|This is my plan. It replaces the video that is here, so you start it.
+Binago ko na. Sabihin mong simulan kapag tama na.|I changed it. Tell me to start when it is right.`);
