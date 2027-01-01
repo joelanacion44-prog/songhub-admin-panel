@@ -1,4 +1,5 @@
 // The hacker look of the Nodes page: a console in the list that tells what really happens, with a line to type orders in, and the switch back to the usual look.
+import { tint } from './jarvis-themes.js';
 import { meanOf, wantsVideo } from './jarvis-mind.js';
 import { levelNow, NAMES, nextLevel, play, setOff, startSounds } from './node-sound.js';
 import { against, clearRuns, keepRun, readRuns, runsPart } from './node-data.js';
@@ -154,6 +155,6 @@ function fall(canvas, busy) {
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(canvas);
   setInterval(() => {
     if (!seen || document.hidden || busy() || !isHack()) return; const w = canvas.clientWidth; const h = canvas.clientHeight; if (!w) return; if (canvas.width !== w || canvas.height !== h) { Object.assign(canvas, { width: w, height: h }); drops = Array.from({ length: Math.ceil(w / 13) }, () => Math.random() * -9); }
-    c.fillStyle = JARVIS ? 'rgba(3,11,22,.28)' : 'rgba(3,6,5,.28)'; c.fillRect(0, 0, w, h); c.font = '12px monospace'; drops.forEach((y, i) => { c.fillStyle = y % 1 > 0.8 ? (JARVIS ? '#c9f2ff' : '#c9ffe0') : JARVIS ? '#1f86b5' : '#23a862'; c.fillText(SIGNS[Math.floor(Math.random() * SIGNS.length)], i * 13, y * 13); drops[i] = y * 13 > h ? Math.random() * -6 : y + 1; });
+    c.fillStyle = JARVIS ? 'rgba(3,11,22,.28)' : 'rgba(3,6,5,.28)'; c.fillRect(0, 0, w, h); c.font = '12px monospace'; drops.forEach((y, i) => { c.fillStyle = y % 1 > 0.8 ? (JARVIS ? '#dff6ff' : '#c9ffe0') : JARVIS ? tint('#1f86b5') : '#23a862'; c.fillText(SIGNS[Math.floor(Math.random() * SIGNS.length)], i * 13, y * 13); drops[i] = y * 13 > h ? Math.random() * -6 : y + 1; });
   }, 125);
 }

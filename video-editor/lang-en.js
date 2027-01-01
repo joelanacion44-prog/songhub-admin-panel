@@ -9307,4 +9307,14 @@ Hindi kaya ng browser na ito ang mikropono.|This browser cannot use the micropho
 Isa pa|Make another
 Mag-utos o magtanong…|Order or ask…
 Nasa Downloads na ng device mo ang video.|The video is in the Downloads of your device.
-Tapos na ang video mo. Panoorin, i-save, o gumawa ng isa pa.|Your video is done. Watch it, save it, or make another.`);
+Tapos na ang video mo. Panoorin, i-save, o gumawa ng isa pa.|Your video is done. Watch it, save it, or make another.
+Tema|Theme
+Mga tema ni Jarvis|Themes of Jarvis
+Tema: {0}|Theme: {0}
+Electric blue at ginto|Electric blue and gold
+Malalim na asul at cyan|Deep blue and cyan
+Turkesa at magenta|Turquoise and magenta
+Itim, pilak at ginto|Black, silver and gold
+Berde at kahel na HUD|Green and orange HUD
+Lila at electric blue|Purple and electric blue
+Indigo at nagbabagang kahel|Indigo and glowing orange`);

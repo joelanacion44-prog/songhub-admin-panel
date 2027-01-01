@@ -1,8 +1,9 @@
 // The Node Scanner: a radar with every node where it stands on the board, and a list of what was really checked: the nodes, the AI server, the accounts, the room on the device.
+import { tint } from './jarvis-themes.js';
 import { play } from './node-sound.js';
 
 const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
-const TONES = { ok: globalThis.document?.documentElement?.classList.contains('jarvis') ? '#37cfff' : '#3dff8f', warn: '#ffcf5c', bad: '#ff7a7a', off: '#6f8a7d' }; const SKY = globalThis.document?.documentElement?.classList.contains('jarvis') ? { deep: '#03101d', line: '#14486a', tick: '#2a7fae', beam: '57,207,255', tip: '#c6f3ff' } : { deep: '#04100a', line: '#1d4a33', tick: '#2f7a54', beam: '61,255,143', tip: '#b9ffd9' }; const TURN = 2600; const { PI, cos, sin, hypot, atan2 } = Math;
+const TONES = { get ok() { return globalThis.document?.documentElement?.classList.contains('jarvis') ? tint('#37cfff') : '#3dff8f'; }, warn: '#ffcf5c', bad: '#ff7a7a', off: '#6f8a7d' }; const SKY = globalThis.document?.documentElement?.classList.contains('jarvis') ? { get deep() { return tint('#03101d'); }, get line() { return tint('#14486a'); }, get tick() { return tint('#2a7fae'); }, get beam() { const c = tint('#39cfff'); return [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).join(','); }, tip: '#e8fbff' } : { deep: '#04100a', line: '#1d4a33', tick: '#2f7a54', beam: '61,255,143', tip: '#b9ffd9' }; const TURN = 2600; const { PI, cos, sin, hypot, atan2 } = Math;
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 // Where each node lies on the round screen: the middle of the board is the middle, the farthest lies near the edge. No two on one spot. Pure, for the tests.
 export function placed(nodes) {

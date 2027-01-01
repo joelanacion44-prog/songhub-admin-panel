@@ -2,6 +2,7 @@
 // and carries the idea for a video to the Nodes. It is fetched when the page is at rest, and stops drawing when it is not seen.
 import { canThink, readingTime, think } from './jarvis-brain.js';
 import { createEar, wordsOf } from './jarvis-ear.js';
+import { ACCENT } from './live-hud.js';
 import { answerTo, meanOf, PLACES, placeOf } from './jarvis-mind.js';
 
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -43,7 +44,7 @@ export function startHome(role) {
     scene?.setNet(net.map(([id, x, y]) => ({ id, x, y, kind: 'wait' })), net.slice(1).flatMap(([id], i) => (net[i][1] < 0 === net[i + 1][1] < 0 ? [[net[i][0], id]] : [])).concat([[net[0][0], net[net.length / 2][0]], [net[net.length / 2 - 1][0], net[net.length - 1][0]], [net[2][0], net[net.length / 2 + 1][0]]]));
   }
   async function build() {
-    if (scene || navigator.connection?.saveData) return; try { const { createStage } = await import('./jarvis-stage.js'); scene = createStage(canvas, { pick: (id) => leave(PLACES[id][0]), rests: true }); } catch (error) { console.warn(error); return; } // the rings stay in its place
+    if (scene || navigator.connection?.saveData) return; try { const { createStage } = await import('./jarvis-stage.js'); scene = createStage(canvas, { crew: Object.values(ACCENT), pick: (id) => leave(PLACES[id][0]), rests: true }); } catch (error) { console.warn(error); return; } // the rings stay in its place
     scene.each((spots, screen) => { for (const a of links.children) { const s = spots.find((p) => p.id === a.dataset.id); if (!s) continue; const [x, y] = screen(s); a.style.setProperty('transform', `translate(${Math.round(x)}px,${Math.round(y)}px) translate(${a.classList.contains('to-left') ? '-100%' : '0'},-50%)`); } }); new ResizeObserver(() => { if (canvas.clientWidth) scene.fit(0); }).observe(canvas); scene.fit(0); pages(); scene.show(seen); box.classList.add('ready'); setTimeout(() => scene.act('wave'), 1500);
   }
   pages(); role().then((state) => { if (Boolean(state.inside) !== owner) { owner = Boolean(state.inside); pages(); } }).catch(() => {});

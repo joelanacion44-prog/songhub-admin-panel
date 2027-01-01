@@ -7,25 +7,26 @@ export const light = (T, o) => ({ transparent: true, depthWrite: false, blending
 // Tools for shapes of light: add(parent, shape, look, place, size), glow(colour, strength), arc(radius, thickness, length), bake(group): everything in it that does not move by itself becomes one shape for each look.
 export function lightKit(T) {
   const kept = new Map(); const add = (parent, shape, look, [x, y, z] = [0, 0, 0], [a, b, c] = [1, 1, 1]) => { const m = new T.Mesh(shape, look); m.position.set(x, y, z); m.scale.set(a, b, c); parent.add(m); return m; };
-  const glow = (color, opacity = 1) => { const key = `${color}${opacity}`; if (!kept.has(key)) kept.set(key, new T.MeshBasicMaterial(light(T, { color, opacity, side: T.DoubleSide, toneMapped: false }))); return kept.get(key); };
+  const glow = (color, opacity = 1) => { const key = `${color}${opacity}`; if (!kept.has(key)) { const m = new T.MeshBasicMaterial(light(T, { color, opacity, side: T.DoubleSide, toneMapped: false })); m.userData.hex = color; kept.set(key, m); } return kept.get(key); };
   const arc = (r, tube, long = 2 * PI, sides = 72) => new T.TorusGeometry(r, tube, 8, sides, long);
   function bake(group, alive = []) {
     const sets = new Map(); const gone = []; const walk = (o, matrix) => { for (const c of o.children) { if (alive.includes(c)) continue; c.updateMatrix(); const m = matrix.clone().multiply(c.matrix); if (c.isMesh) { const g = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone()).applyMatrix4(m); if (!sets.has(c.material)) sets.set(c.material, []); sets.get(c.material).push(g); } walk(c, m); if (o === group) gone.push(c); } };
     walk(group, new T.Matrix4()); for (const c of gone) group.remove(c); for (const [look, list] of sets) { const m = new T.Mesh(join(T, list), look); m.frustumCulled = false; group.add(m); list.forEach((g) => g.dispose()); } return group;
   }
-  return { add, glow, arc, bake };
+  const recolour = (tint) => { for (const m of kept.values()) m.color.set(tint(m.userData.hex)); };
+  return { add, glow, arc, bake, recolour };
 }
 
 // low and size: where its middle hangs in the room and how large it is; bright: how strong its light is in a lit room. clock: { value: seconds }, shared with the light of the place. calm(): no growing.
 export function createBody(T, { clock, low = 0, size = 1, bright = 1, calm = () => false }) {
-  const { add, glow, arc, bake } = lightKit(T);
+  const { add, glow, arc, bake, recolour } = lightKit(T); const skins = []; const lamp = { value: new T.Color('#1a7fcc') }; const energy = { value: 0 }; const shine_ = { value: new T.Color('#39cfff') };
   // The skin of a hologram: a robot of lit plates that lets light through at its edges, with very fine lines that run upward; it fades out towards the bottom.
-  const skin = (tone, { rim = 1, body = 0.92, fade = -9, base = 0.12, shine = 0.5 } = {}) => new T.ShaderMaterial({ transparent: true, uniforms: { t: clock, low: { value: low }, size: { value: size }, tone: { value: new T.Color(tone) }, rim: { value: rim }, body: { value: body }, fade: { value: fade }, base: { value: base }, shine: { value: shine } },
+  const skin = (tone, { rim = 1, body = 0.92, fade = -9, base = 0.12, shine = 0.5 } = {}) => { const m = new T.ShaderMaterial({ transparent: true, uniforms: { t: clock, lamp, energy, low: { value: low }, size: { value: size }, tone: { value: new T.Color(tone) }, rim: { value: rim }, body: { value: body }, fade: { value: fade }, base: { value: base }, shine: { value: shine } },
     vertexShader: 'varying vec3 n; varying vec3 p; varying float y; uniform float low; uniform float size; void main() { n = normalize(normalMatrix * normal); vec4 w = modelMatrix * vec4(position, 1.); y = (w.y - low) / size; vec4 v = viewMatrix * w; p = v.xyz; gl_Position = projectionMatrix * v; }',
-    fragmentShader: `uniform float t; uniform vec3 tone; uniform float rim; uniform float body; uniform float fade; uniform float base; uniform float shine; varying vec3 n; varying vec3 p; varying float y;
-      void main() { vec3 N = normalize(n); vec3 E = normalize(-p); if (dot(N, E) < 0.) N = -N; vec3 L = normalize(vec3(-.45, .8, .6)); float f = pow(1. - max(0., dot(N, E)), 2.4); float d = max(0., dot(N, L)); float under = max(0., -N.y) * .28; float s = pow(max(0., dot(N, normalize(L + E))), 46.);
-        float line = .95 + .05 * sin(y * 210. - t * 3.); float scan = smoothstep(.035, 0., abs(fract(y * .22 - t * .11) - .5)); vec3 c = (tone * (base + d * .5 + f * 1.15 * rim + scan * .35) + vec3(.1, .5, .8) * under + vec3(.75, .95, 1.) * s * shine) * line * ${bright.toFixed(2)};
-        float a = min(1., body + f) * smoothstep(fade, fade + .6, y); if (a < .1) discard; gl_FragColor = vec4(pow(c, vec3(.74)), a); }` });
+    fragmentShader: `uniform float t; uniform vec3 tone; uniform float rim; uniform float body; uniform float fade; uniform float base; uniform float shine; uniform vec3 lamp; uniform float energy; varying vec3 n; varying vec3 p; varying float y;
+      void main() { vec3 N = normalize(n); vec3 E = normalize(-p); if (dot(N, E) < 0.) N = -N; vec3 L = normalize(vec3(-.45, .8, .6)); float f = pow(1. - max(0., dot(N, E)), 2.4); float d = max(0., dot(N, L)); float under = max(0., -N.y * .8 + N.z * .2) * (.3 + energy * 1.5) * (1. + .15 * sin(t * 9.) * energy); float s = pow(max(0., dot(N, normalize(L + E))), 46.);
+        float line = .95 + .05 * sin(y * 210. - t * 3.); float scan = smoothstep(.035, 0., abs(fract(y * .22 - t * .11) - .5)); vec3 c = (tone * (base + d * .5 + f * 1.15 * rim + scan * .35) + lamp * under + vec3(.75, .95, 1.) * s * shine) * line * ${bright.toFixed(2)};
+        float a = min(1., body + f) * smoothstep(fade, fade + .6, y); if (a < .1) discard; gl_FragColor = vec4(pow(c, vec3(.74)), a); }` }); skins.push([m, tone]); return m; };
   const suit = skin('#1668a6', { fade: -1.55, base: 0.1 }); const plate = skin('#bfe8ff', { fade: -1.55, base: 0.16, shine: 0.7, rim: 0.7 }); const shell = skin('#58bdf6', { base: 0.14, shine: 0.9 }); const glass = skin('#08395f', { rim: 0.9, body: 0.985, base: 0.015, shine: 1.3 }); const gold = skin('#ffbe55', { base: 0.3, shine: 0.9, fade: -1.55 });
   const white = glow('#dff8ff'); const blue = glow('#39cfff', 0.9); const body = new T.Group(); const head = new T.Group(); head.position.y = 0.72; body.add(head);
   // A ball with squarer sides, as the parts of a helmet are; chin: how much narrower it is below.
@@ -39,7 +40,7 @@ export function createBody(T, { clock, low = 0, size = 1, bright = 1, calm = () 
     const fin = add(head, new T.ConeGeometry(0.1, 0.62, 20), plate, [side * 0.9, 0.35, -0.16], [0.42, 1, 1]); fin.rotation.set(-0.42, 0, -side * 0.13); add(head, knob, blue, [side * 0.938, 0.62, -0.285], [0.026, 0.05, 0.026]).rotation.x = -0.42; }
   const halo = add(head, arc(1.16, 0.01, PI * 1.5), glow('#39cfff', 0.7)); halo.rotation.x = PI / 2.25; const halo2 = add(head, arc(1.27, 0.007, PI * 0.9), glow('#ffc45a', 0.8)); halo2.rotation.x = PI / 2.25;
   const face = new T.Group(); face.position.z = 0.85; head.add(face); const SPOT = 0.23; const lit = new T.MeshBasicMaterial({ color: '#d9f9ff', toneMapped: false }); const eyes = [-SPOT, SPOT].map((x) => add(face, new T.CapsuleGeometry(0.073, 0.085, 8, 20), lit, [x, 0.03, 0], [1, 1, 0.3])); const smiles = [-SPOT, SPOT].map((x) => { const m = add(face, new T.TorusGeometry(0.095, 0.03, 10, 26, PI * 0.86), lit, [x, 0, 0], [1, 1, 0.5]); m.rotation.z = PI * 0.07; m.visible = false; return m; });
-  const eyeGlow = [-SPOT, SPOT].map((x) => add(face, new T.CircleGeometry(0.21, 30), new T.ShaderMaterial(light(T, { uniforms: {}, vertexShader: 'varying vec2 u; void main() { u = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 u; void main() { float d = max(0., 1. - length(u) * 2.); gl_FragColor = vec4(.2, .8, 1., d * d * .75); }' })), [x, 0.03, 0.02]));
+  const eyeGlow = [-SPOT, SPOT].map((x) => add(face, new T.CircleGeometry(0.21, 30), new T.ShaderMaterial(light(T, { uniforms: { tone: shine_ }, vertexShader: 'varying vec2 u; void main() { u = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 tone; varying vec2 u; void main() { float d = max(0., 1. - length(u) * 2.); gl_FragColor = vec4(tone, d * d * .75); }' })), [x, 0.03, 0.02]));
   const mouth = Array.from({ length: 9 }, (_, i) => add(face, new T.PlaneGeometry(0.018, 0.12), glow('#7fe6ff', 0.95), [(i - 4) * 0.033, -0.19, -0.01 - abs(i - 4) * 0.006]));
 
   /* the body: neck, trunk, breast plates, belly, shoulders */
@@ -63,7 +64,7 @@ export function createBody(T, { clock, low = 0, size = 1, bright = 1, calm = () 
 
   let gesture = ''; let since = -9; let born = -1; let blink = 2.4; const LONG = { wave: 2.2, nod: 0.9, no: 1, cheer: 2.4, think: 2.2 }; const rest = [[1.16, -1.12, 0.32, 2.72], [1.16, -1.12, 0.32, 2.72]]; // how far out, how high, how near, how turned
   // mode: idle, work, hear, think or bad; eye: where it looks, each way from -1 to 1; loud: the voice, 0 to 1; busy: how fast the heart turns; shown: it points at a screen on its left hand; happy: it smiles with the eyes.
-  function step(t, dt, { mode = 'idle', eye, loud = 0, busy = 0, shown = false, happy = false }) {
+  function step(t, dt, { mode = 'idle', eye, loud = 0, busy = 0, shown = false, happy = false, flash = 0 }) {
     body.position.y = sin(t * 1.15) * 0.06 * size + low; body.rotation.y = eye.x * 0.16; head.rotation.set(-eye.y * 0.22 + (mode === 'hear' ? 0.05 : 0), eye.x * 0.3, sin(t * 0.6) * 0.03 + (mode === 'hear' ? 0.11 : 0)); halo.rotation.z = t * 0.5; halo2.rotation.z = -t * 0.8;
     if (t > blink + 0.17) blink = t + 2 + rnd(t) * 3.4; const shut = t > blink ? max(0.08, abs((t - blink) / 0.085 - 1)) : 1; const big = mode === 'hear' ? 1.16 : mode === 'bad' ? 0.72 : 1; eyes.forEach((e, i) => { const x = (i ? SPOT : -SPOT) + eye.x * 0.07; const y = 0.03 + eye.y * 0.055; const smile = happy || ['wave', 'cheer'].includes(t - since < (LONG[gesture] || 0) ? gesture : ''); e.visible = !smile; smiles[i].visible = smile; smiles[i].position.set(x, y - 0.035, 0); e.position.set(x, y, 0); e.rotation.z = mode === 'bad' ? (i ? -0.3 : 0.3) : 0; e.scale.y = shut * big; eyeGlow[i].position.set(x, y, 0.02); eyeGlow[i].scale.y = smile ? 0.45 : max(0.3, shut); if (smile) eyeGlow[i].position.y = y + 0.05; });
     mouth.forEach((m, i) => { const at = 1 - abs(i - 4) / 5.5; m.scale.y = 0.14 + at * (loud * 2.3 * (0.6 + 0.4 * sin(t * 17 + i * 2.1)) + (mode === 'work' ? 0.2 + 0.16 * sin(t * 6 - i * 0.9) : 0.04)); });
@@ -74,8 +75,9 @@ export function createBody(T, { clock, low = 0, size = 1, bright = 1, calm = () 
     for (const i of [0, 1]) reach(i);
     if (doing === 'nod') head.rotation.x += sin(g * 7) * 0.16; if (doing === 'no') head.rotation.y += sin(g * 13) * 0.24; if (doing === 'think' || mode === 'think') head.rotation.z += 0.1;
     if (born < 0) born = t; const grown = calm() ? 1 : 1 - (1 - min(1, (t - born) / 1.3)) ** 3; body.scale.setScalar(max(0.02, grown) * size);
-    chestRing.rotation.z = t * (0.5 + busy * 1.6);
+    energy.value += (min(1, busy * 0.35 + loud * 0.9 + flash) - energy.value) * min(1, dt * 7); chestRing.rotation.z = t * (0.5 + busy * 1.6);
     return grown;
   }
-  return { group: body, step, act(name) { gesture = name; since = clock.value; }, quiet: () => clock.value > since + 14, born: () => born };
+  const paint = (tint) => { recolour(tint); for (const [m, tone] of skins) m.uniforms.tone.value.set(tint(tone)); lamp.value.set(tint('#1a7fcc')); shine_.value.set(tint('#39cfff')); };
+  return { group: body, paint, step, act(name) { gesture = name; since = clock.value; }, quiet: () => clock.value > since + 14, born: () => born };
 }

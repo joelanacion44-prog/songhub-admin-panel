@@ -1,5 +1,6 @@
 // The light of the 3D office: lines in the floor, a net of all bots, windows that float, a scan, a shield, portals, a robot made of light, thoughts and dust.
 import { createBody } from './jarvis-body.js';
+import { tint as themed } from './jarvis-themes.js';
 import { CORE, GROUPS, PORTALS, ROOM, TABLES } from './hall-plan.js';
 
 const { cos, max, min, PI, random, sin, sqrt } = Math;
@@ -42,7 +43,7 @@ c+=mix(lc,vec3(1.),.35)*exp(-abs(w.z-scan)*4.)*.7;c+=lc*step(scan-2.6,w.z)*step(
 
   /* ---------- Jarvis, who leads them, in the look of that name ---------- */
 
-  const leader = look.name === 'Jarvis' ? createBody(T, { clock: time, low: 3.05, size: 1.42, bright: 1.35 }) : null; const seenAt = { x: 0, y: 0 }; if (leader) { leader.group.position.x = CORE.x; leader.group.position.z = CORE.z; leader.group.traverse((m) => { if (m.isMesh) m.renderOrder = 6; }); scene.add(leader.group); }
+  const leader = look.name === 'Jarvis' ? createBody(T, { clock: time, low: 3.05, size: 1.42, bright: 1.35 }) : null; const seenAt = { x: 0, y: 0 }; if (leader) { leader.paint(themed); leader.group.position.x = CORE.x; leader.group.position.z = CORE.z; leader.group.traverse((m) => { if (m.isMesh) m.renderOrder = 6; }); scene.add(leader.group); }
 
   /* ---------- the walls of a hacker: signs that fall ---------- */
 
