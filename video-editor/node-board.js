@@ -1,10 +1,11 @@
 // The storyboard: every scene of the script as it will look, before a film is made. In each one the deed, the place, the hour and the person can be changed.
 import { PLACE_DEEDS } from './rides.js';
+import { BEASTS } from './story-beasts.js';
 import { ACTS, PEOPLE, PLACES, TIMES } from './scene-words.js';
 
 const HAPPENS = { fire: 'Sunog', flood: 'Baha', ghost: 'Multo', funeral: 'Libing', baby: 'Sanggol', arrest: 'Hinuli', rainbath: 'Ligo sa ulan', crash: 'Banggaan', wedding: 'Kasal', treasure: 'Kayamanan', quake: 'Lindol', bolt: 'Kidlat' };
 // What was read in a line, for the tags under its picture: [sign, name, value].
-export function readOf(plan) { if (!plan) return []; const out = [[plan.guess ? 'guess' : 'act', 'Kilos', ACTS[plan.naps ? 'sleep' : plan.act] || plan.act]]; if (PLACES[plan.spot]) out.push(['', 'Lugar', PLACES[plan.spot]]); if (plan.pair && plan.other) out.push(['', 'Kasama', PEOPLE[plan.other.who] || '']); if (plan.show?.length) out.push(['', 'Gamit', plan.show.slice(0, 3).join(' ')]); if (HAPPENS[plan.event]) out.push(['event', 'Pangyayari', HAPPENS[plan.event]]); if (plan.fireworks) out.push(['event', 'Pangyayari', 'Fireworks']); return out; }
+export function readOf(plan) { if (!plan) return []; const out = [...(plan.star ? [['', 'Bida', BEASTS[plan.star.kind]]] : []), [plan.guess ? 'guess' : 'act', 'Kilos', ACTS[plan.naps ? 'sleep' : plan.act] || plan.act]]; if (PLACES[plan.spot]) out.push(['', 'Lugar', PLACES[plan.spot]]); if (plan.pair && plan.other) out.push(['', 'Kasama', PEOPLE[plan.other.who] || '']); if (plan.show?.length) out.push(['', 'Gamit', plan.show.slice(0, 3).join(' ')]); if (HAPPENS[plan.event]) out.push(['event', 'Pangyayari', HAPPENS[plan.event]]); if (plan.fireworks) out.push(['event', 'Pangyayari', 'Fireworks']); return out; }
 const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`; const two = (n) => String(n).padStart(2, '0');
 // scenes; size: [w, h] of a picture; secondsOf(scene); picture(scenes, i, canvas): draws it; gives the plan; change(scenes): keeps them. motion(scenes, i): { long, words, sound, draw(ctx, t) }, the scene as it moves. film(scenes, i, tell(part), stopped()): the same scene made beforehand, for a device that cannot draw it in time.

@@ -9164,4 +9164,17 @@ Zoo|Zoo
 Swimming pool|Swimming pool
 Ruta ng kuwento|Route of the story
 {0} mahabang tunog ang inalis|{0} long sounds removed
-Stickman: itim na guhit, malambot na kulay|Stickman: black lines, soft colours`);
+Stickman: itim na guhit, malambot na kulay|Stickman: black lines, soft colours
+Manok|Chicken
+Emu|Emu
+Ibon|Bird
+Aso|Dog
+Pusa|Cat
+Kalabaw|Carabao
+Baka|Cow
+Daga|Mouse
+Leon|Lion
+Kuneho|Rabbit
+Pagong|Turtle
+Buwaya|Crocodile
+Oso|Bear`);

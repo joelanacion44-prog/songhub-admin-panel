@@ -12,6 +12,7 @@ import { ALIKE, doingIn, DOINGS } from './doings.js';
 import { keyOf } from './art.js';
 import { drawStage, PLACES as STAGES, looked, planStage, prepare, toOld } from './stage.js';
 import { cleanLook, lookFrom } from './scene-words.js';
+import { ANIMAL_ACTS, namesBeast, suffers } from './story-beasts.js';
 import { dress } from './folk.js';
 import { clamp } from './things.js';
 
@@ -83,6 +84,8 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
   if (stage.guess && LIT.includes(style) && ['gym', 'cinema', 'plane', 'jail', 'desert'].includes(stage.spot) && ['talk', 'point', 'hold', 'think', 'cheer'].includes(stage.act) && !stage.pair && !stage.show.length) [stage.act] = PLACE_DEEDS[stage.spot]; // the likeliest deed of such a place
   // Nobody jumps for joy by himself: who is glad stands and smiles. Only a line that tells of a jump, or the owner, makes somebody jump.
   if (!scene.draw?.own && !set.layout) { if (stage.act === 'cheer' || stage.act === 'jump' && doingIn(say.toLowerCase()) !== 'jump') { stage.act = 'talk'; stage.feeling ??= 'happy'; } if (['cheer', 'jump'].includes(stage.mate)) stage.mate = 'talk'; }
+  if (!scene.star && !scene.draw?.own && LIT.includes(style) && /\b(?:binuhat|buhat|kinarga|karga|niyakap|yakap|inakay|carried|picked up)\b/i.test(say) && namesBeast(say)) { stage.lifts = true; stage.pair = stage.meet = false; stage.show = []; stage.act = 'take'; } // the animal itself is in the arms
+  if (scene.star && LIT.includes(style) && !scene.draw?.own && !set.layout) { stage.star = scene.star; stage.act = scene.star.act || (stage.act === 'together' ? 'nod' : stage.act === 'carry' ? 'walk' : ANIMAL_ACTS.includes(stage.act) ? stage.act : 'look'); if (stage.act === 'stagger') stage.act = 'scold'; stage.pair = Boolean(scene.star.with && !scene.star.with.many); stage.meet = stage.pair; stage.mate = stage.pair ? suffers(stage.act) : ''; stage.show = []; stage.wheels = ''; stage.event = ''; stage.guess = false; }
   return {
     ...stage, act: LIT.includes(style) ? stage.act : ALIKE[stage.act] || stage.act, engine: LIT.includes(style) ? lookFor(engine, { ...stage, say, seed }) : null, say, style, seed, chosen: set.things || [],
     things: set.things?.length ? set.things : things, place: set.place || scene.draw?.place ? toOld(stage.at, stage.time) : place, paper: COLORS[(seed + i) % COLORS.length],
