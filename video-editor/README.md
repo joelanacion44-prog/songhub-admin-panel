@@ -168,6 +168,7 @@ Website para i-edit ang maiikling video:
 - **English na kuwento** (`english-cast.js`): kung sino ang gumagawa sa bawat linya, kanino, at ano
 - **Takbo ng buhay** (`life.js`): lumalaki, nagkakatrabaho at tumatanda ang tauhan ayon sa kuwento, pero iisa ang mukha
 - **Damdamin** (`mood.js`): natatakot, nalulungkot, nagagalit o natutuwa ang tauhan ayon sa linya, at nananatili iyon nang ilang eksena
+- **Mga sasakyang dumarating** (`arrive.js`, `arrive-things.js`): kotse, ambulansya, bumbero, pulis, bus, taxi, van, trak, dyip, tricycle; at bata na buhat
 - **Storyboard** (`node-board.js`): bawat eksena bago gawin ang video, puwedeng baguhin ang kilos, lugar, oras at tauhan
 - **Basa sa kuwento** (`story-sense.js`): takot, mag-isa, kung sino ang dumating; ang hawak ay laging nasa ilalim ng mukha
 - **Iisang itsura** (`term.css`, class na `term` mula sa `lang.js`): hacker style sa buong site; ang dating kulay ay nasa Settings

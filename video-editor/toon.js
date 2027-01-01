@@ -15,6 +15,7 @@ import { cleanLook, lookFrom } from './scene-words.js';
 import { ANIMAL_ACTS, namesBeast, suffers } from './story-beasts.js';
 import { dress } from './folk.js';
 import { grown } from './life.js';
+import { childIn } from './arrive.js';
 import { clamp } from './things.js';
 
 const FPS = 30;
@@ -85,6 +86,7 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
   if (stage.guess && LIT.includes(style) && ['gym', 'cinema', 'plane', 'jail', 'desert'].includes(stage.spot) && ['talk', 'point', 'hold', 'think', 'cheer'].includes(stage.act) && !stage.pair && !stage.show.length) [stage.act] = PLACE_DEEDS[stage.spot]; // the likeliest deed of such a place
   // Nobody jumps for joy by himself: who is glad stands and smiles. Only a line that tells of a jump, or the owner, makes somebody jump.
   if (!scene.draw?.own && !set.layout) { if (stage.act === 'cheer' || stage.act === 'jump' && doingIn(say.toLowerCase()) !== 'jump') { stage.act = 'talk'; stage.feeling ??= 'happy'; } if (['cheer', 'jump'].includes(stage.mate)) stage.mate = 'talk'; }
+  const small = LIT.includes(style) && !scene.draw?.own && !set.layout && !scene.star ? childIn(say) : ''; if (small) { stage.lifts = 'child'; stage.cargo = looked(dress(small, seed + 57, small === 'girl'), faceOf(small, 301)); stage.pair = stage.meet = false; stage.show = []; stage.act = 'take'; stage.guess = false; } // a child in the arms, not a box
   if (scene.cast?.kept && !scene.draw?.own && CARRIED.includes(stage.act)) stage.show = []; // on the motorcycle nothing old is held
   // How it feels: what the line says, or what is still left from the lines before. Who is somebody else than the one of the story only feels what this line says.
   const mood = LIT.includes(style) && !scene.draw?.own && !set.layout && !scene.star ? scene.cast?.mood : null; if (mood?.feel && (part !== 'acts' || mood.told)) { const face = FACE_OF[stage.act]; const free = !face || ['happy', 'plain', ...(mood.feel === 'happy' ? [] : ['doubt'])].includes(face); if (mood.feel === 'happy' ? !face : free && !['laugh', 'dance', 'sing', 'guitar', 'selfie'].includes(stage.act)) stage.feeling ??= mood.feel; }

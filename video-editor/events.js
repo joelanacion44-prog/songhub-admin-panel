@@ -1,4 +1,8 @@
 // What happens around the people of a line: a house on fire, a flood, a ghost, a funeral, somebody who is arrested, a child that is born. Only what the line itself says, and nothing that the owner chose is changed. No page and no 3D; event-things.js draws them.
+import { arrivalIn } from './arrive.js';
+import { isVehicle } from './rides.js';
+
+const INDOORS = new Set(['home', 'kitchen', 'school', 'office', 'hospital', 'bedroom', 'hallway', 'mansion', 'church', 'police', 'store', 'eatery', 'mall', 'cinema', 'bathroom', 'jail', 'gym', 'bank', 'court', 'library', 'salon', 'airport', 'lab', 'haunted']);
 const w = (s) => new RegExp(`\\b(?:${s})\\b`, 'i');
 const EVENTS = [
   ['fire', w('nasunog|nasusunog|nagliyab|nagliliyab|natupok|may sunog|sumiklab ang (?:apoy|sunog)|on fire|burn(?:ed|t|ing) down|caught fire'), w('(?:nasunog|sunog) (?:\\S+ )?(?:ang|na) (?:\\S+ )?(?:kanin|ulam|pagkain|niluto\\w*|balat|tinapay|sinaing|isda|calories)|burn(?:ed|t) (?:the )?(?:rice|food|toast)')],
@@ -17,7 +21,8 @@ export const eventOf = (say) => EVENTS.find(([, yes, no]) => yes.test(say) && !(
 const CALM = new Set(['', 'talk', 'point', 'think', 'hold', 'walk', 'cheer', 'work', 'look', 'swim', 'open', 'drive', 'motor', 'ride']); const isInside = (at) => ['home', 'kitchen', 'school', 'office', 'hospital'].includes(at);
 // Changes the scene for what happens in it. cop(): a police officer for the scene.
 export function happens(stage, say, { fixed = false, cop } = {}) {
-  const event = eventOf(say); if (!event) return ''; stage.event = event; const calm = CALM.has(stage.act); const act = (to) => { if (calm) stage.act = to; };
+  const event = eventOf(say) || (arrivalIn(say) ? 'arrive' : ''); if (!event) return '';
+  if (event === 'arrive') { stage.arrives = arrivalIn(say); stage.event = event; stage.show = stage.show.filter((e) => !isVehicle(e)); if (['drive', 'motor', 'ride', 'walk', 'talk', 'point', 'hold', 'think', 'work', 'stand_up', ''].includes(stage.act)) stage.act = 'look'; stage.wheels = ''; if (!fixed && (INDOORS.has(stage.spot) || INDOORS.has(stage.at))) { const sick = stage.spot === 'hospital' || stage.arrives.kind === 'ambulance' && stage.at === 'hospital'; stage.at = stage.spot = sick ? 'street' : 'village'; } return event; } stage.event = event; const calm = CALM.has(stage.act); const act = (to) => { if (calm) stage.act = to; };
   if (event === 'fire') { act('surprised'); stage.feeling ??= 'shock'; stage.show = stage.show.filter((e) => !/🔥|🏠|🏡/u.test(e)); if (!fixed && isInside(stage.at)) stage.at = stage.spot = 'village'; }
   if (event === 'flood') { act('walk'); stage.feeling ??= 'shock'; stage.show = stage.show.filter((e) => !/🌊|💧|🏠/u.test(e)); if (!fixed && isInside(stage.at)) stage.at = stage.spot = 'village'; }
   if (event === 'ghost') { act('tremble'); stage.feeling ??= 'shock'; stage.show = stage.show.filter((e) => !/👻/u.test(e)); if (!fixed) stage.time = 'night'; }

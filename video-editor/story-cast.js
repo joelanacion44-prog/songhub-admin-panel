@@ -11,7 +11,7 @@ const KIN = [
   ['anak|bunso|panganay|child', (l, s) => (/\bbinata\b/i.test(s) ? 'man' : /\bdalaga\b/i.test(s) ? 'woman' : /^grand/.test(l) ? 'man' : 'boy')], ['apo|grandson|grandchild', () => 'boy'], ['granddaughter', () => 'girl'],
   ['misis|nobya|girlfriend|wife', () => 'woman'], ['mister|nobyo|boyfriend|husband', () => 'man'], ['asawa|kasintahan|sinta', (l) => ({ grandfather: 'grandmother', grandmother: 'grandfather' }[l] || (isShe(l) ? 'man' : 'woman'))],
   ['kuya|brother', (l) => aged(l, 'man', 'boy')], ['ate|sister', (l) => aged(l, 'woman', 'girl')], ['kapatid|kaibigan|kaibigang|matalik na kaibigan|kaklase|katrabaho|kasama|friend|classmate', (l) => ({ grandfather: 'grandfather', grandmother: 'grandmother', boy: 'boy', student: 'student', girl: 'girl' }[l] || (isShe(l) ? 'woman' : 'man'))],
-  ['lola|matandang babae|grandmother|grandma|old woman', () => 'grandmother'], ['lolo|matandang lalaki|grandfather|grandpa|old man', () => 'grandfather'], ['guro|titser|teacher', () => 'teacher'], ['doktor|doktora|nars|doctor|nurse', () => 'doctor'], ['boss|amo|may-ari|landlord', () => 'man'], ['kapitbahay|tindera|neighbou?r', () => 'woman'],
+  ['lola|matandang babae|grandmother|grandma|old woman', () => 'grandmother'], ['lolo|matandang lalaki|grandfather|grandpa|old man', () => 'grandfather'], ['bumbero|firefighter|fireman', () => 'worker'], ['guro|titser|teacher', () => 'teacher'], ['doktor|doktora|nars|doctor|nurse', () => 'doctor'], ['boss|amo|may-ari|landlord', () => 'man'], ['kapitbahay|tindera|neighbou?r', () => 'woman'],
   ['batang babae|little girl', () => 'girl'], ['batang lalaki|bata|little boy', () => 'boy'], ['babae|babaeng|woman', () => 'woman'], ['lalaki|lalaking|estranghero|man|stranger', () => 'man'],
 ].map(([words, who]) => [w(words), who]);
 // Who a story can be about, as its first lines say it.
@@ -23,6 +23,7 @@ const OLD = w('matanda|matandang|uugod-ugod|ulyanin|elderly|old'); const HIS = /
 const SAYS = /(?:sabi|sagot|tanong|wika|bulong|sigaw|iyak|tugon|said|asked|answered|whispered)\s+(?:ng|ni|sa kanya ng|the|his|her)\s+(?:\S+\s+){0,2}?$/iu;
 const TOUCH = /\b(?:humawak|tumapik|kumalabit|kinalabit|hinawakan siya|tinapik|may kumapit|touched|tapped|grabbed)\b(?: \S+){0,3}? (?:sa|ang|niya|siya|his|her|him)\b/i;
 const GETS = /\b(?:binigyan|inabutan|pinahiram|niregaluhan|pinabaunan) siya\b|\b(?:gave|handed) (?:him|her)\b/i; const GIVES = /\b(?:ibinigay|binigay|iniabot|inabot|ibinalik|binigyan|nagbigay|ipinasa)\b|\b(?:gives?|gave|handed)\b/i;
+const OF_A_CHILD = /^\S+\s+(?:ng|ni)\s+(?:bata|batang|estudyante|sanggol)\b/iu;
 const first = (list, text, skip) => { let best = null; for (const [words, who] of list) for (const m of text.matchAll(words)) if (!skip?.(text.slice(0, m.index), text.slice(m.index)) && (!best || m.index < best.at || m.index === best.at && m[0].length > best.word.length)) best = { at: m.index, who, word: m[0] }; return best; };
 // Who the story is about, or nothing when the first lines do not say it.
 const MINE = /^\S*\s+(?:niya|nila|niyang|nilang|nito|ni\s)/iu; // "ng nanay niya": somebody of the one the story is about
@@ -42,7 +43,7 @@ function namesOf(says, role, story) {
 }
 function othersIn(say, lead, story, names) {
   const t = say.replace(CALLED, (m) => ' '.repeat(m.length)); const all = []; const add = (who, id, at, long, word) => { const before = t.slice(0, at); all.push({ who, id, at, long, word, speaks: SAYS.test(before), ...partOf(t, before, at) }); };
-  for (const [n, [words, who]] of KIN.entries()) for (const m of t.matchAll(words)) { const is = who(lead || 'man', story); add(is, sameAs(lead, is, m[0]) ? '' : kinId(n), m.index, m[0].length, m[0]); }
+  for (const [n, [words, who]] of KIN.entries()) for (const m of t.matchAll(words)) { const is = OF_A_CHILD.test(t.slice(m.index)) ? who('boy', story) : who(lead || 'man', story); /* the mother of the child is no grandmother */ add(is, sameAs(lead, is, m[0]) ? '' : kinId(n), m.index, m[0].length, m[0]); }
   for (const m of t.matchAll(NAMED)) { const one = names.all.get(m[2]); if (one) { const at = m.index + m[0].search(/\s/) + 1; add(one.who, one.id, at, m.index + m[0].length - at, m[2]); } }
   const clean = all.filter((a) => !all.some((b) => b !== a && b.at <= a.at && b.at + b.long >= a.at + a.long && b.long > a.long)).filter((a) => a.id).sort((a, b) => a.at - b.at); return clean.find((a) => a.speaks) || clean.find((a) => a.part) || clean[0] || null;
 }
