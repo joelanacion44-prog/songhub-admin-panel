@@ -1,0 +1,89 @@
+// Jarvis: the third way to see the Nodes, as a command center. The assistant of light and the net of nodes stand in the middle (jarvis-stage.js); round them float the panels:
+// the state of the device, the nine robots and what each does now, the radar of the nodes, the console with the video that is being made, and a microphone for orders.
+// Everything shown is real: what the browser does not tell is said to be unknown. The microphone listens only after it is pressed, and Jarvis answers in words on the screen, never aloud.
+import { encodeWav } from './captions.js';
+import { nodeOf, TYPES } from './graph.js';
+import { ACCENT, faceOf } from './live-hud.js';
+import { createRadar, placed } from './node-radar.js';
+import { NAMES, robotOf } from './nodes-hud.js';
+import { play } from './node-sound.js';
+
+const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
+const key = (text, act, className = '') => { const b = Object.assign(make('button', className, text), { type: 'button' }); b.addEventListener('click', act); return b; };
+const put = (el, text) => { if (el.textContent !== text) el.textContent = text; }; const MOST = 8; const RATE = 16000;
+const size = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`);
+
+// What each robot has on the board: { id, all, done, kind, node }. Pure, for the tests. kindOf(node): 'off' | 'wait' | 'now' | 'done' | 'bad'.
+export function crewOf(nodes, kindOf) {
+  return Object.keys(NAMES).map((id) => { const mine = nodes.filter((n) => robotOf(n.type) === id && kindOf(n) !== 'off'); const now = mine.find((n) => kindOf(n) === 'now'); const bad = mine.find((n) => kindOf(n) === 'bad'); const done = mine.filter((n) => kindOf(n) === 'done').length; return { id, all: mine.length, done, kind: now ? 'now' : bad ? 'bad' : !mine.length ? 'off' : done === mine.length ? 'done' : 'wait', node: now || bad || mine.find((n) => kindOf(n) === 'wait') || mine.at(-1) || null }; });
+}
+// How much of the last seconds the page was so busy that nothing else could happen, 0 to 100. tasks: [[start, length]] in ms. Pure.
+export const busyShare = (tasks, now, span = 4000) => Math.min(100, Math.round((tasks.reduce((sum, [from, long]) => sum + Math.max(0, Math.min(now, from + long) - Math.max(now - span, from)), 0) / span) * 100));
+
+// api: { graph, order, states, off(node), say(node), running, lack(), open(id), hear(wav): text, command(text): what is answered, time(), console: element }
+export function createJarvis(api) {
+  const box = make('section', 'jv'); box.id = 'jarvis'; box.setAttribute('aria-label', 'Jarvis command center'); box.hidden = true;
+  for (const name of ['pointerdown', 'wheel', 'touchstart', 'dblclick']) box.addEventListener(name, (e) => e.stopPropagation(), { passive: true });
+  const stage = make('div', 'jv-stage'); const canvas = make('canvas'); canvas.setAttribute('aria-hidden', 'true'); const tag = key('', () => tag.dataset.id && api.open(tag.dataset.id), 'jv-tag'); tag.hidden = true; const plain = make('div', 'jv-plain'); plain.hidden = true; stage.append(canvas, plain, tag);
+  const panel = (name, className) => { const p = make('section', `jv-panel ${className}`); const h = make('h3', '', name); p.append(h); return p; };
+  /* the assistant */
+  const talk = make('div', 'jv-talk'); const says = make('p'); says.setAttribute('role', 'status'); const wave = make('canvas', 'jv-wave'); Object.assign(wave, { width: 440, height: 44 }); wave.setAttribute('aria-hidden', 'true'); const mic = key('Magsalita', () => listen(), 'jv-mic'); mic.setAttribute('aria-pressed', 'false'); talk.append(says, wave, mic);
+  /* the device */
+  const system = panel('System', 'jv-system'); const rows = new Map(); for (const [id, name] of [['cpu', 'Processor'], ['mem', 'Memory'], ['tasks', 'Mga gawain'], ['bots', 'Mga bot']]) { const row = make('div', 'jv-meter'); const value = make('b'); const bar = make('i'); const line = make('span', '', name); row.append(line, value, bar); rows.set(id, [value, bar, row]); system.append(row); }
+  const spark = make('canvas', 'jv-spark'); Object.assign(spark, { width: 480, height: 72 }); spark.setAttribute('aria-hidden', 'true'); rows.get('cpu')[2].after(spark);
+  /* the robots */
+  const crew = panel('Mga bot', 'jv-crew'); const crewList = make('ul'); crew.append(crewList); const bots = new Map(Object.keys(NAMES).map((id) => { const li = make('li'); const b = key('', () => b.dataset.node && api.open(b.dataset.node)); const words = make('span'); const [name, does] = [make('strong', '', NAMES[id]), make('small')]; words.append(name, does); const bar = make('i'); b.append(faceOf(id), words, bar); b.style.setProperty('--tone', ACCENT[id]); li.append(b); crewList.append(li); return [id, { b, does, bar }]; }));
+  const radarBox = panel('Radar', 'jv-radar'); const radarSay = make('p'); radarBox.append(radarSay); const live = panel('Live production', 'jv-live');
+  const left = make('div', 'jv-side jv-left'); left.append(system, crew); const right = make('div', 'jv-side jv-right'); right.append(live, radarBox); box.append(stage, left, right, talk);
+
+  /* ---------- what the device tells ---------- */
+  const tasks = []; try { new PerformanceObserver((list) => { for (const e of list.getEntries()) tasks.push([e.startTime, e.duration]); while (tasks.length > 120) tasks.shift(); }).observe({ type: 'longtask' }); } catch { /* this browser does not tell */ }
+  let pressure = ''; if ('PressureObserver' in globalThis) try { new globalThis.PressureObserver((list) => { pressure = list.at(-1)?.state || ''; }).observe('cpu', { sampleInterval: 2000 }).catch(() => {}); } catch { /* not allowed here */ }
+  const PRESSURE = { nominal: 'Magaan', fair: 'Katamtaman', serious: 'Mabigat', critical: 'Sagad' }; const past = Array(60).fill(0);
+  function gauge(id, text, part, kind = '') { const [value, bar, row] = rows.get(id); put(value, text); bar.style.setProperty('--part', String(Math.max(0, Math.min(1, part)))); row.dataset.kind = kind; }
+
+  /* ---------- what the nodes tell ---------- */
+  const kindOf = (n) => { const k = api.states.get(n.id)?.kind; return api.off(n) ? 'off' : k === 'skip' ? 'done' : k || 'wait'; }; const nameOf = (n) => TYPES[n.type].name.split(' (')[0];
+  let on = false; let scene = null; let radar = null; let signs = ''; let beat = 0; let spots = []; let heard = null; let notice = ['', 0];
+  const note = (text, seconds = 7) => { notice = [text, Date.now() + seconds * 1000]; put(says, text); };
+  function rebuild() {
+    const g = api.graph(); const sign = JSON.stringify([g.nodes.map((n) => [n.id, n.x, n.y]), g.wires]); if (sign === signs) return; signs = sign;
+    const list = g.nodes; const [xs, ys] = [list.map((n) => n.x), list.map((n) => n.y)]; const [l, t, w, h] = [Math.min(...xs), Math.min(...ys), Math.max(1, Math.max(...xs) - Math.min(...xs)), Math.max(1, Math.max(...ys) - Math.min(...ys))]; const long = h > w * 1.4; // a board for a phone runs downwards: here it lies down
+    scene?.setNet(list.map((n) => { const [a, b] = [((n.x - l) / w) * 2 - 1, ((n.y - t) / h) * 2 - 1]; return { id: n.id, kind: kindOf(n), x: long ? b : a, y: (long ? a : b) * 0.82 + Math.sin(n.x * 0.7 + n.y) * 0.16 }; }), g.wires.map((x) => [x.from, x.to]));
+    radar?.stop(); radar?.el.remove(); const at = placed(list); spots = list.map((n, i) => ({ ...at[i], id: n.id, kind: 'off' })); radar = createRadar(spots, { size: 196, pick: (id) => api.open(id), name: (id) => nameOf(nodeOf(api.graph(), id)), quiet: true }); radarSay.before(radar.el);
+  }
+  function tell() {
+    const g = api.graph(); if (!g || !on) return; rebuild(); const list = api.order(); const running = api.running(); const kinds = new Map(list.map((n) => [n.id, kindOf(n)])); const lack = api.lack(); scene?.setKinds(kinds);
+    for (const s of spots) { const k = kinds.get(s.id); s.kind = k === 'bad' || lack.some((m) => m.id === s.id && m.stops) ? 'bad' : k === 'now' || lack.some((m) => m.id === s.id) ? 'warn' : k === 'off' ? 'off' : 'ok'; } const bad = spots.filter((s) => s.kind === 'bad').length; put(radarSay, bad ? `${bad} node ang kailangang ayusin` : `${spots.length} node, walang problema`);
+    const team = crewOf(list, kindOf); for (const c of team) { const { b, does, bar } = bots.get(c.id); b.dataset.kind = c.kind; b.dataset.node = c.node?.id || ''; b.disabled = !c.node; put(does, c.kind === 'off' ? 'Walang gawain' : c.kind === 'now' ? api.say(c.node) || nameOf(c.node) : c.kind === 'bad' ? `Hindi natuloy: ${nameOf(c.node)}` : c.kind === 'done' ? 'Tapos na' : nameOf(c.node)); bar.style.setProperty('--part', String(c.all ? c.done / c.all : 0)); }
+    const all = list.filter((n) => kinds.get(n.id) !== 'off'); const done = all.filter((n) => kinds.get(n.id) === 'done').length; const works = team.filter((c) => c.kind === 'now').length; gauge('tasks', `${done} / ${all.length}`, all.length ? done / all.length : 0); gauge('bots', works ? `${works} gumagawa` : `${team.filter((c) => c.all).length} nakahanda`, works ? 1 : team.filter((c) => c.all).length / team.length, works ? 'work' : '');
+    const busy = busyShare(tasks, performance.now()); past.push(busy); past.shift(); gauge('cpu', PRESSURE[pressure] || `${busy}% sa page na ito`, pressure ? { nominal: 0.2, fair: 0.5, serious: 0.8, critical: 1 }[pressure] : busy / 100, busy > 75 || pressure === 'critical' ? 'hot' : '');
+    const m = performance.memory; gauge('mem', m ? `${size(m.usedJSHeapSize)} / ${size(m.jsHeapSizeLimit)}` : 'Hindi sinasabi ng browser', m ? m.usedJSHeapSize / m.jsHeapSizeLimit : 0, m && m.usedJSHeapSize / m.jsHeapSizeLimit > 0.8 ? 'hot' : '');
+    const c = spark.getContext('2d'); c.clearRect(0, 0, 480, 72); c.beginPath(); past.forEach((v, i) => c.lineTo((i / 59) * 480, 68 - (v / 100) * 62)); c.strokeStyle = '#39cfff'; c.lineWidth = 3; c.stroke(); c.lineTo(480, 72); c.lineTo(0, 72); c.fillStyle = '#39cfff22'; c.fill();
+    const now = list.find((n) => kinds.get(n.id) === 'now'); box.dataset.mode = heard ? 'hear' : now ? 'work' : 'idle'; scene?.mood(heard ? 'hear' : running ? 'work' : bad ? 'bad' : 'idle');
+    const point = now || (lack[0]?.id && nodeOf(g, lack[0].id)); tag.dataset.id = point?.id || ''; if (point) put(tag, nameOf(point)); if (!point || !scene) tag.hidden = true;
+    if (Date.now() > notice[1]) put(says, running ? [now ? `${nameOf(now)}: ${api.say(now) || 'Gumagawa'}` : 'Gumagawa', api.time()].filter(Boolean).join('. ') : lack[0] ? `${lack[0].text}.` : done && done === all.length ? 'Tapos na ang lahat. Tingnan ang resulta.' : 'Handa na. Pindutin ang Simulan, o sabihin ang gusto mo.');
+  }
+
+  /* ---------- the microphone ---------- */
+  const line = wave.getContext('2d'); let waveAt = 0; function still() { line.clearRect(0, 0, 440, 44); line.fillStyle = '#39cfff66'; for (let i = 0; i < 55; i++) line.fillRect(i * 8 + 2, 21, 4, 2); } still();
+  async function listen() {
+    if (heard) return heard.stop(); if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return note('Hindi kaya ng browser na ito ang mikropono. I-type na lang ang utos.');
+    let stream; heard = { stop() {} }; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { noiseSuppression: true, echoCancellation: true } }); } catch { heard = null; return note('Hindi mabuksan ang mikropono. Payagan ito sa browser.'); }
+    const ctx = new AudioContext(); const ear = ctx.createAnalyser(); ear.fftSize = 512; ear.smoothingTimeConstant = 0.6; ctx.createMediaStreamSource(stream).connect(ear); const bins = new Uint8Array(ear.frequencyBinCount); const recorder = new MediaRecorder(stream); const parts = []; recorder.addEventListener('dataavailable', (e) => parts.push(e.data)); const began = Date.now(); let spoke = 0; let over = false;
+    const end = () => { if (over) return; over = true; recorder.stop(); }; heard = { stop: end }; put(mic, 'Tapos na'); mic.setAttribute('aria-pressed', 'true'); note('Nakikinig. Sabihin ang utos.', MOST + 2); play('tap'); tell();
+    const look = () => { if (over) return; waveAt = requestAnimationFrame(look); ear.getByteFrequencyData(bins); let sum = 0; line.clearRect(0, 0, 440, 44); for (let i = 0; i < 55; i++) { const v = bins[2 + Math.floor(Math.abs(i - 27) * 2.4)] / 255; sum += v; const h = Math.max(2, v * 42); line.fillStyle = v > 0.55 ? '#ffc45a' : '#39cfff'; line.fillRect(i * 8 + 2, 22 - h / 2, 4, h); } const loud = sum / 55; scene?.voice(Math.min(1, loud * 1.9)); if (loud > 0.2) spoke = Date.now(); if (Date.now() - began > MOST * 1000 || (spoke && Date.now() - spoke > 1300)) end(); }; look(); // it stops by itself after the last word
+    const ended = new Promise((ok) => { recorder.addEventListener('stop', ok, { once: true }); }); recorder.start(); const guard = setTimeout(end, (MOST + 1) * 1000);
+    try {
+      await ended; stream.getTracks().forEach((x) => x.stop()); cancelAnimationFrame(waveAt); still(); scene?.voice(0); put(mic, 'Iniintindi…'); mic.disabled = true; if (!spoke) return note('Wala akong narinig. Lumapit nang kaunti at subukan ulit.');
+      const sound = await ctx.decodeAudioData(await new Blob(parts, { type: recorder.mimeType }).arrayBuffer()); const off = new OfflineAudioContext(1, Math.ceil(sound.duration * RATE), RATE); const from = off.createBufferSource(); from.buffer = sound; from.connect(off.destination); from.start(); const text = (await api.hear(new Blob([encodeWav((await off.startRendering()).getChannelData(0), RATE)], { type: 'audio/wav' }))).replace(/[.!?,]+$/, '').trim();
+      if (!text) return note('Hindi ko naintindihan. Subukan ulit, o i-type ang utos.'); note(api.command(text), 9);
+    } catch (error) { console.warn(error); note(error.message || 'Hindi ko naintindihan. Subukan ulit.'); } finally { clearTimeout(guard); stream.getTracks().forEach((x) => x.stop()); ctx.close(); heard = null; mic.disabled = false; put(mic, 'Magsalita'); mic.setAttribute('aria-pressed', 'false'); tell(); }
+  }
+
+  /* ---------- showing ---------- */
+  const sides = () => (matchMedia('(min-width:1000px)').matches ? 318 : 0); let opening = null;
+  const open = () => { opening ||= import('./jarvis-stage.js').then(({ createStage }) => { scene = createStage(canvas, { pick: (id) => api.open(id) }); scene.each((list, screen) => { const s = tag.dataset.id && list.find((x) => x.id === tag.dataset.id); tag.hidden = !s; if (!s) return; const [x, y] = screen(s); const edge = sides() + 60; tag.style.setProperty('transform', `translate(${Math.round(Math.max(edge, Math.min(canvas.clientWidth - edge, x)))}px,${Math.round(canvas.offsetTop + Math.max(14, y - 42))}px) translateX(-50%)`); }); signs = ''; new ResizeObserver(() => { if (on) scene.fit(sides()); }).observe(canvas); scene.fit(sides()); tell(); scene.show(on); box.classList.add('ready'); }).catch((error) => { console.warn(error); plain.hidden = false; canvas.hidden = true; }); return opening; }; // without 3D the rings of the page stand in its place
+  function show(yes) { on = yes; box.hidden = !yes; clearInterval(beat); if (!yes) { heard?.stop(); scene?.show(false); radar?.stop(); radar?.el.remove(); radar = null; signs = ''; return; } live.append(api.console); beat = setInterval(tell, 500); tell(); open().then(() => scene?.show(on)); }
+  return { el: box, show, isOn: () => on, tell, listen, stage: () => scene };
+}

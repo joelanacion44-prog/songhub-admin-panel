@@ -1,6 +1,6 @@
 // The language of the site. The pages are written in Tagalog; for English every text is exchanged when it appears, with the pairs of lang-en.js.
 // What people write or say themselves (captions, scripts, chats, titles in a box) is never touched, and neither are the hidden editors that other pages read.
-try { if (localStorage.getItem('skin') !== 'dati') document.documentElement.classList.add('term'); } catch { document.documentElement.classList.add('term'); } // the look, before anything is seen; term.css has it
+{ let skin = ''; try { skin = localStorage.getItem('skin') || ''; } catch { /* no storage */ } if (skin !== 'dati') document.documentElement.classList.add('term'); if (skin !== 'hacker') document.documentElement.classList.add('jarvis'); } // the look, before anything is seen: term.css has the shape of it, skins.css the colours and jarvis.css the hologram
 (() => {
   const KEY = 'site-lang'; let kept = ''; try { kept = localStorage.getItem(KEY) || ''; } catch { /* no storage */ }
   const lang = window.top !== window ? 'tl' : kept || (navigator.webdriver ? 'tl' : 'en'); // a machine that works with the pages reads the Tagalog

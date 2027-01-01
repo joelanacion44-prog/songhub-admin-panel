@@ -23,14 +23,14 @@ export function missingOf(graph, { chosen = () => 0, site = null } = {}) {
 }
 
 // graph(), order(), states, brief(node), work(node), look(node): { name, picture }, missing(), open(id), add(), rest(node), tie(), pick(node): elements, running().
-export function createSteps({ data = () => null, failed = () => 0, mend = () => {}, desk = null, graph, order, states, brief, work, glimpse, stateName, missing, time = () => '', finished = () => null, viewed = () => {}, docked = () => {}, open, add, rest, tie, pick, running, picked }) {
+export function createSteps({ jarvis = null, data = () => null, failed = () => 0, mend = () => {}, desk = null, graph, order, states, brief, work, glimpse, stateName, missing, time = () => '', finished = () => null, viewed = () => {}, docked = () => {}, open, add, rest, tie, pick, running, picked }) {
   const list = make('section', ''); list.id = 'stepList'; list.setAttribute('aria-label', 'Mga hakbang'); list.hidden = true; $('space').append(list);
   for (const name of ['pointerdown', 'wheel', 'touchstart', 'dblclick']) list.addEventListener(name, (e) => e.stopPropagation(), { passive: true }); // the board under it does not move
-  const views = make('div', ''); views.id = 'viewAs'; views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'Paano ipapakita'); const [asList, asMap] = [['list', 'Listahan'], ['map', 'Mapa']].map(([id, name]) => key(name, () => { localStorage.setItem('nodes-view', id); show(id === 'list'); })); views.append(asList, asMap); $('space').append(views); views.addEventListener('pointerdown', (e) => e.stopPropagation());
-  let on = false; const folded = new Set(); let drawnAt = 0; let waits = 0;
-  function show(yes) { on = yes; document.body.classList.toggle('as-list', on); list.hidden = !on; asList.setAttribute('aria-pressed', String(on)); asMap.setAttribute('aria-pressed', String(!on)); if (on) { drawnAt = 0; draw(); } else { $('space').append(views); viewed(); } place(); }
+  const views = make('div', ''); views.id = 'viewAs'; views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'Paano ipapakita'); const [asList, asMap] = [['list', 'Listahan'], ['map', 'Mapa']].map(([id, name]) => key(name, () => { localStorage.setItem('nodes-view', id); show(id === 'list'); })); const asJarvis = jarvis && key('Jarvis', () => { localStorage.setItem('nodes-view', 'jarvis'); show(false, true); }); views.append(asList, asMap, ...(asJarvis ? [asJarvis] : [])); $('space').append(views); views.addEventListener('pointerdown', (e) => e.stopPropagation());
+  let on = false; let holo = false; const folded = new Set(); let drawnAt = 0; let waits = 0;
+  function show(yes, command = false) { on = yes; if (holo !== command) { holo = command; if (!holo) jarvis.show(false); } document.body.classList.toggle('as-jarvis', holo); asJarvis?.setAttribute('aria-pressed', String(holo)); document.body.classList.toggle('as-list', on); list.hidden = !on; asList.setAttribute('aria-pressed', String(on)); asMap.setAttribute('aria-pressed', String(!on && !holo)); if (on) { drawnAt = 0; draw(); } else { $('space').append(views); viewed(); } place(); if (holo && !jarvis.isOn()) jarvis.show(true); }
   // On the map of a wide screen the console is a thin bar under the board.
-  function place() { if (!desk) return; const dock = !on && desk.shown() && matchMedia('(min-width:860px)').matches; desk.dock(dock); if (dock) { if (desk.el.parentElement !== $('space').closest('main')) { $('space').closest('.board-area').after(desk.el); docked(); } } else if (!on || !desk.shown()) desk.el.remove(); }
+  function place() { if (!desk) return; if (holo) { desk.dock(false); return; } const dock = !on && desk.shown() && matchMedia('(min-width:860px)').matches; desk.dock(dock); if (dock) { if (desk.el.parentElement !== $('space').closest('main')) { $('space').closest('.board-area').after(desk.el); docked(); } } else if (!on || !desk.shown()) desk.el.remove(); }
   addEventListener('resize', place);
   const waitSay = (type) => { const s = desk?.usual?.(type) || 0; return s > 2 ? `~${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.round(s % 60)).padStart(2, '0')}` : 'Nakapila'; }; // about how long it will take
   function row(node, n) {
@@ -60,6 +60,6 @@ export function createSteps({ data = () => null, failed = () => 0, mend = () => 
   }
   const say = (id, text) => { const el = on && list.querySelector(`[data-step="${id}"] .step-brief`); if (el && text) el.textContent = text; };
   // On a phone the list comes first. A machine that runs the page looks for the cards.
-  const chosen = localStorage.getItem('nodes-view'); show(chosen ? chosen === 'list' : !navigator.webdriver && matchMedia('(max-width:859px)').matches);
+  const chosen = localStorage.getItem('nodes-view'); const fresh = jarvis && !navigator.webdriver && !localStorage.getItem('jarvis-met') && document.documentElement.classList.contains('jarvis'); if (fresh) { localStorage.setItem('jarvis-met', '1'); localStorage.setItem('nodes-view', 'jarvis'); } show(!fresh && (chosen ? chosen === 'list' : !navigator.webdriver && matchMedia('(max-width:859px)').matches), Boolean(jarvis) && (fresh || chosen === 'jarvis')); /* everybody sees it first, and it stays until another is chosen */
   return { draw, place, say, isOn: () => on };
 }

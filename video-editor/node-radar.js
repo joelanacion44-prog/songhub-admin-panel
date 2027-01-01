@@ -2,7 +2,7 @@
 import { play } from './node-sound.js';
 
 const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
-const TONES = { ok: '#3dff8f', warn: '#ffcf5c', bad: '#ff7a7a', off: '#6f8a7d' }; const TURN = 2600; const { PI, cos, sin, hypot, atan2 } = Math;
+const TONES = { ok: globalThis.document?.documentElement?.classList.contains('jarvis') ? '#37cfff' : '#3dff8f', warn: '#ffcf5c', bad: '#ff7a7a', off: '#6f8a7d' }; const SKY = globalThis.document?.documentElement?.classList.contains('jarvis') ? { deep: '#03101d', line: '#14486a', tick: '#2a7fae', beam: '57,207,255', tip: '#c6f3ff' } : { deep: '#04100a', line: '#1d4a33', tick: '#2f7a54', beam: '61,255,143', tip: '#b9ffd9' }; const TURN = 2600; const { PI, cos, sin, hypot, atan2 } = Math;
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 // Where each node lies on the round screen: the middle of the board is the middle, the farthest lies near the edge. No two on one spot. Pure, for the tests.
 export function placed(nodes) {
@@ -11,16 +11,16 @@ export function placed(nodes) {
   return out;
 }
 // A round screen with a beam that goes about. spots: [{ id, x, y, turn, kind }]. Gives { el, seen(): how many the beam has passed, stop() }.
-export function createRadar(spots, { size = 260, once = () => {}, pick = null, name = () => '' } = {}) {
+export function createRadar(spots, { size = 260, once = () => {}, pick = null, name = () => '', quiet = false } = {}) {
   const el = make('div', 'radar'); const canvas = make('canvas'); canvas.setAttribute('aria-hidden', 'true'); el.append(canvas); const c = canvas.getContext('2d'); const k = Math.min(2, globalThis.devicePixelRatio || 1); Object.assign(canvas, { width: size * k, height: size * k }); canvas.style.setProperty('width', `${size}px`); canvas.style.setProperty('height', `${size}px`); const r = size / 2 - 3; const began = performance.now(); let frame = 0; let over = false; let told = 0;
   if (pick) for (const s of spots) { const b = make('button'); b.type = 'button'; b.setAttribute('aria-label', name(s.id)); b.style.setProperty('left', `${50 + (s.x * r * 100) / size}%`); b.style.setProperty('top', `${50 + (s.y * r * 100) / size}%`); b.addEventListener('click', () => pick(s.id)); el.append(b); }
-  function draw() {
-    const still = calm(); const t = performance.now() - began; const turn = still ? 1 : t / TURN; const at = turn % 1; c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, size, size); c.translate(size / 2, size / 2);
-    c.fillStyle = '#04100a'; c.beginPath(); c.arc(0, 0, r, 0, 2 * PI); c.fill(); c.strokeStyle = '#1d4a33'; c.lineWidth = 1; for (const f of [0.25, 0.5, 0.75, 1]) { c.beginPath(); c.arc(0, 0, r * f, 0, 2 * PI); c.stroke(); } for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(cos((i * PI) / 4) * r, sin((i * PI) / 4) * r); c.lineTo(-cos((i * PI) / 4) * r, -sin((i * PI) / 4) * r); c.stroke(); }
-    c.strokeStyle = '#2f7a54'; for (let i = 0; i < 72; i++) { const a = (i * PI) / 36; const n = i % 6 ? 4 : 9; c.beginPath(); c.moveTo(cos(a) * r, sin(a) * r); c.lineTo(cos(a) * (r - n), sin(a) * (r - n)); c.stroke(); }
-    if (!still) { const a = at * 2 * PI - PI / 2; for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(61,255,143,${0.2 * (1 - i / 26) ** 2})`; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r, a - ((i + 1) * PI) / 48, a - (i * PI) / 48); c.fill(); } c.strokeStyle = '#b9ffd9'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 0); c.lineTo(cos(a) * r, sin(a) * r); c.stroke(); }
+  let drawn = 0; function draw(now = 0) {
+    if (quiet && !over && (now - drawn < 40 || document.hidden)) { frame = requestAnimationFrame(draw); return; } drawn = now; const still = calm() && !quiet; /* one that stays is drawn 25 times a second */ const t = performance.now() - began; const turn = still ? 1 : t / TURN; const at = turn % 1; c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, size, size); c.translate(size / 2, size / 2);
+    c.fillStyle = SKY.deep; c.beginPath(); c.arc(0, 0, r, 0, 2 * PI); c.fill(); c.strokeStyle = SKY.line; c.lineWidth = 1; for (const f of [0.25, 0.5, 0.75, 1]) { c.beginPath(); c.arc(0, 0, r * f, 0, 2 * PI); c.stroke(); } for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(cos((i * PI) / 4) * r, sin((i * PI) / 4) * r); c.lineTo(-cos((i * PI) / 4) * r, -sin((i * PI) / 4) * r); c.stroke(); }
+    c.strokeStyle = SKY.tick; for (let i = 0; i < 72; i++) { const a = (i * PI) / 36; const n = i % 6 ? 4 : 9; c.beginPath(); c.moveTo(cos(a) * r, sin(a) * r); c.lineTo(cos(a) * (r - n), sin(a) * (r - n)); c.stroke(); }
+    if (!still) { const a = at * 2 * PI - PI / 2; for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(${SKY.beam},${0.2 * (1 - i / 26) ** 2})`; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r, a - ((i + 1) * PI) / 48, a - (i * PI) / 48); c.fill(); } c.strokeStyle = SKY.tip; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 0); c.lineTo(cos(a) * r, sin(a) * r); c.stroke(); }
     let n = 0; for (const s of spots) { const since = turn - s.turn; if (since < 0) continue; n += 1; const fresh = still ? 0 : Math.max(0, 1 - ((((at - s.turn) % 1) + 1) % 1) * 2.2); const [x, y] = [s.x * r, s.y * r]; c.fillStyle = TONES[s.kind]; c.globalAlpha = 0.65 + fresh * 0.35; c.beginPath(); c.arc(x, y, 4 + fresh * 2, 0, 2 * PI); c.fill(); if (fresh > 0 || s.kind === 'bad') { const w = s.kind === 'bad' && !fresh ? 0.35 : 1 - fresh; c.globalAlpha = s.kind === 'bad' ? 0.9 : fresh; c.strokeStyle = TONES[s.kind]; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 6 + w * 13, 0, 2 * PI); c.stroke(); } c.globalAlpha = 1; }
-    if (n !== told) { if (n > told && !still) play('ping'); told = n; once(n); } if (!over && !still) frame = requestAnimationFrame(draw);
+    if (n !== told) { if (n > told && !still && !quiet) play('ping'); told = n; once(n); } if (!over && !still) frame = requestAnimationFrame(draw);
   }
   frame = requestAnimationFrame(draw); return { el, seen: () => told, stop() { over = true; cancelAnimationFrame(frame); } };
 }

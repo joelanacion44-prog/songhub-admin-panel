@@ -2334,7 +2334,7 @@ Hinihintay ang AI video|Waiting for the AI video
 {0} ang eksena {1}|{0} scene {1}
 Ginagawa ang larawan {0}|Making picture {0}
 {0} ang eksena {1} sa {2}|{0} scene {1} of {2}
-Hindi natuloy: {0}|Failed: {0}
+Hindi natuloy: {0}|Did not finish: {0}
 gagamitin ang naunang larawan sa ibang anggulo|the earlier picture is used from another angle
 iguguhit na lang ng bot ang mga eksena|the bot draws the scenes instead
 Walang libreng AI larawan, kaya {0}: {1}|No free AI pictures, so {0}: {1}
@@ -5682,7 +5682,7 @@ Kulang o mahina ang boses. Kailangan ng mga 30 segundo na nagsasalita, walang mu
 Mag-upload muna ng boses.|Upload a voice first.
 Nakuha na ang boses mo, {0} segundo.|Got your voice, {0} seconds.
 Palitan ang boses|Change the voice
-Hindi mabuksan ang mikropono. Payagan ito sa browser.|The microphone cannot be opened. Allow it in the browser.
+Hindi mabuksan ang mikropono. Payagan ito sa browser.|The microphone does not open. Allow it in the browser.
 Recording ko|My recording
 Nagre-record. Magkuwento nang mga 30 segundo, tapos pindutin ang Itigil.|Recording. Tell a story for about 30 seconds, then press Stop.
 Tagalog ang script. Para magsalita ng Tagalog, kailangan ng libreng Google key.|The script is in Tagalog. A free Google key is needed to speak Tagalog.
@@ -9209,4 +9209,31 @@ Salita ng hook|Words of the hook
 Napili ang salita ng hook. Pindutin ang Simulan.|The words of the hook are chosen. Press Start.
 Kapag may script na, puwedeng mag-isip ang AI ng 4 na salita rito.|Once there is a script, the AI can think of 4 lines here.
 Panoorin ang unang 3 segundo|Watch the first 3 seconds
-Ang unang 3 segundo|The first 3 seconds`);
+Ang unang 3 segundo|The first 3 seconds
+Magsalita|Speak
+Iniintindi…|Listening back…
+Nakikinig. Sabihin ang utos.|Listening. Say your order.
+Processor|Processor
+Live production|Live production
+Jarvis command center|Jarvis command center
+Magaan|Light
+Mabigat|Heavy
+Sagad|At its limit
+Hindi sinasabi ng browser|Not told by the browser
+{0}% sa page na ito|{0}% on this page
+{0} nakahanda|{0} ready
+{0} node, walang problema|{0} nodes, no problems
+{0} node ang kailangang ayusin|{0} to fix
+Tapos na ang lahat. Tingnan ang resulta.|Everything is done. Look at the result.
+Handa na. Pindutin ang Simulan, o sabihin ang gusto mo.|Ready. Press Start, or say what you want.
+Hindi kaya ng browser na ito ang mikropono. I-type na lang ang utos.|This browser cannot use the microphone. Type the order instead.
+Wala akong narinig. Lumapit nang kaunti at subukan ulit.|I heard nothing. Come a little closer and try again.
+Hindi ko naintindihan. Subukan ulit, o i-type ang utos.|I did not understand. Try again, or type the order.
+Hindi ko naintindihan. Subukan ulit.|I did not understand. Try again.
+Kailangan ng password para maintindihan ang boses.|The password is needed to understand your voice.
+Narito ako. Ano ang gagawin ko?|I am here. What shall I do?
+May kusang magpo-post dito. Pindutin ang Enter para tuloy.|Something here posts by itself. Press Enter to go on.
+Narinig ko: {0}|I heard: {0}
+Hindi ko kilala ang utos na: {0}|I do not know the order: {0}
+Jarvis style|Jarvis style
+Para sa device na ito lang.|For this device only.`);

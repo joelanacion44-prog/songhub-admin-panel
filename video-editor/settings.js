@@ -300,5 +300,5 @@ const back = {
 if (back) { tell('accountsNote', ...back); $(location.hash.startsWith('#facebook') ? 'metaPart' : 'accounts').scrollIntoView(); }
 
 // The look of the site: that of a terminal, or the colours of before.
-const skins = document.querySelectorAll('[data-skin]'); const wears = () => { const now = document.documentElement.classList.contains('term') ? 'hacker' : 'dati'; for (const b of skins) b.setAttribute('aria-pressed', String(b.dataset.skin === now)); };
-for (const b of skins) b.addEventListener('click', () => { const old = b.dataset.skin === 'dati'; try { if (old) localStorage.setItem('skin', 'dati'); else localStorage.removeItem('skin'); } catch { /* only until the page is closed */ } document.documentElement.classList.toggle('term', !old); wears(); }); wears();
+const skins = document.querySelectorAll('[data-skin]'); const wears = () => { const now = !document.documentElement.classList.contains('term') ? 'dati' : document.documentElement.classList.contains('jarvis') ? 'jarvis' : 'hacker'; for (const b of skins) b.setAttribute('aria-pressed', String(b.dataset.skin === now)); };
+for (const b of skins) b.addEventListener('click', () => { const { skin } = b.dataset; try { if (skin === 'jarvis') localStorage.removeItem('skin'); else localStorage.setItem('skin', skin); } catch { /* only until the page is closed */ } document.documentElement.classList.toggle('term', skin !== 'dati'); document.documentElement.classList.toggle('jarvis', skin !== 'hacker'); wears(); }); wears();

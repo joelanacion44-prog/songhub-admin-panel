@@ -8,7 +8,7 @@ const plain = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\
 const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // The orders, each with the words for it. A name of a node may follow the last five.
-export const ORDERS = [['run', ['simulan', 'run', 'start', 'gawin na', 'go']], ['stop', ['itigil', 'stop', 'tigil', 'hinto']], ['status', ['status', 'kulang', 'check', 'ano kulang', 'ano ang kulang']], ['list', ['nodes', 'ls', 'listahan', 'list']], ['map', ['mapa', 'map']], ['undo', ['undo', 'i undo', 'ibalik']], ['result', ['resulta', 'result', 'video']], ['clear', ['clear', 'linis', 'cls']], ['help', ['tulong', 'help']], ['sound', ['tunog', 'sound', 'mute', 'sound effects']], ['mend', ['ayusin', 'fix', 'ayos', 'ulitin ang pumalya']], ['looks', ['mga style', 'styles', 'ihambing', 'istilo']], ['board', ['storyboard', 'eksena', 'board']], ['guard', ['seguridad', 'security', 'ligtas', 'lock']], ['scan', ['scan', 'i scan', 'radar', 'scanner']], ['many', ['pila', 'sunod sunod', 'marami', 'batch', 'queue']], ['past', ['kasaysayan', 'history', 'mga takbo', 'log']],
+export const ORDERS = [['run', ['simulan', 'run', 'start', 'gawin na', 'go']], ['stop', ['itigil', 'stop', 'tigil', 'hinto']], ['status', ['status', 'kulang', 'check', 'ano kulang', 'ano ang kulang']], ['list', ['nodes', 'ls', 'listahan', 'list']], ['map', ['mapa', 'map']], ['jarvis', ['jarvis', 'hologram', 'command center']], ['undo', ['undo', 'i undo', 'ibalik']], ['result', ['resulta', 'result', 'video']], ['clear', ['clear', 'linis', 'cls']], ['help', ['tulong', 'help']], ['sound', ['tunog', 'sound', 'mute', 'sound effects']], ['mend', ['ayusin', 'fix', 'ayos', 'ulitin ang pumalya']], ['looks', ['mga style', 'styles', 'ihambing', 'istilo']], ['board', ['storyboard', 'eksena', 'board']], ['guard', ['seguridad', 'security', 'ligtas', 'lock']], ['scan', ['scan', 'i scan', 'radar', 'scanner']], ['many', ['pila', 'sunod sunod', 'marami', 'batch', 'queue']], ['past', ['kasaysayan', 'history', 'mga takbo', 'log']],
   ['open', ['buksan', 'bukas', 'open']], ['off', ['patayin', 'patay', 'off', 'i off']], ['on', ['buhayin', 'on', 'i on']], ['try', ['subukan', 'try']], ['add', ['magdagdag', 'dagdag', 'add', 'maglagay']]];
 const NAMED = new Set(['open', 'off', 'on', 'try', 'add']);
 // Which node is meant: its number in the list, its name, or the beginning of a word of its name.
@@ -61,9 +61,9 @@ export function readOrder(text, nodes = []) {
 }
 
 const SPIN = [...'⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏']; const calm = Boolean(globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches);
-const LOOK = 'nodes-look';
+const LOOK = 'nodes-look'; const JARVIS = globalThis.document?.documentElement?.classList.contains('jarvis');
 export const isHack = () => { try { return localStorage.getItem(LOOK) !== 'plain'; } catch { return true; } };
-const setLook = (on) => { document.body.classList.toggle('hack', on); document.querySelector('meta[name="theme-color"]')?.setAttribute('content', on ? '#050a08' : '#0a0716'); };
+const setLook = (on) => { document.body.classList.toggle('hack', on); document.querySelector('meta[name="theme-color"]')?.setAttribute('content', on ? (JARVIS ? '#030b16' : '#050a08') : '#0a0716'); };
 setLook(isHack());
 
 // api: { nodes(), missing(), time(), running(), press(id), view(id), open(id), turn(node, on), trial(node), add(words), wish(words), result() }
@@ -84,7 +84,7 @@ export function createConsole(api) {
   function sync() { look(); if (began || api.running()) return; const now = JSON.stringify([api.nodes().length, api.missing().map((m) => m.text)]); if (now === known) return; known = now; if (used) { note(`${api.nodes().length} node ang nakahanda`); status(); } else hello(); }
   function hello() { lines.replaceChildren(); note(`${api.nodes().length} node ang nakahanda`); status(); }
   const DO = {
-    run: () => (api.running() ? note('Tumatakbo na') : api.press('run')), stop: () => (api.running() ? api.press('run') : note('Walang tumatakbo')), status, undo: () => api.press('undo'), map: () => api.view('map'), clear: () => lines.replaceChildren(),
+    run: () => (api.running() ? note('Tumatakbo na') : api.press('run')), stop: () => (api.running() ? api.press('run') : note('Walang tumatakbo')), status, undo: () => api.press('undo'), map: () => api.view('map'), jarvis: () => api.view('jarvis'), clear: () => lines.replaceChildren(),
     list: () => api.nodes().forEach((n, i) => line(n.off ? 'skip' : 'note', String(i + 1).padStart(2, '0'), TYPES[n.type].name)),
     result: () => { const show = api.result(); if (show) show(); else note('Wala pang tapos na video'); },
     sound: () => { setOff(levelNow() !== 'off'); soundName(); note(levelNow() === 'off' ? 'Patay na ang tunog' : 'Bukas na ang tunog'); }, mend: () => api.mend(), looks: () => { if (!api.looks()) line('note', 'Style', 'Walang node na Animation na iginuguhit'); }, board: () => { if (!api.board()) line('note', 'Storyboard', 'Wala pang script. Patakbuhin muna ang Script'); }, guard: () => { for (const [kind, name, text] of api.guard()) line(kind, name, text); }, scan: () => api.press('scanNodes'), many: () => api.press('manyRun'), past: () => pastRuns(),
@@ -104,7 +104,7 @@ export function createConsole(api) {
     lines.scrollTop = lines.scrollHeight; keysNow = ''; keys();
   }
   field.addEventListener('keydown', (e) => { if (!['ArrowUp', 'ArrowDown'].includes(e.key) || !past.length) return; e.preventDefault(); back = Math.min(past.length, Math.max(0, back + (e.key === 'ArrowUp' ? -1 : 1))); field.value = past[back] || ''; });
-  const toggle = make('button'); toggle.type = 'button'; toggle.id = 'lookSwitch'; const named = () => { toggle.replaceChildren(make('strong', '', 'Hacker style'), make('small', '', isHack() ? 'Naka-on. Pindutin para sa karaniwang itsura' : 'Naka-off. Pindutin para i-on')); toggle.setAttribute('aria-pressed', String(isHack())); }; named(); toggle.addEventListener('click', () => { localStorage.setItem(LOOK, isHack() ? 'plain' : 'hack'); setLook(isHack()); named(); api.redraw(); }); document.querySelector('#moreTools .more-list').append(toggle);
+  const toggle = make('button'); toggle.type = 'button'; toggle.id = 'lookSwitch'; const named = () => { toggle.replaceChildren(make('strong', '', JARVIS ? 'Jarvis style' : 'Hacker style'), make('small', '', isHack() ? 'Naka-on. Pindutin para sa karaniwang itsura' : 'Naka-off. Pindutin para i-on')); toggle.setAttribute('aria-pressed', String(isHack())); }; named(); toggle.addEventListener('click', () => { localStorage.setItem(LOOK, isHack() ? 'plain' : 'hack'); setLook(isHack()); named(); api.redraw(); }); document.querySelector('#moreTools .more-list').append(toggle);
   const sounds = make('button'); sounds.type = 'button'; sounds.id = 'soundSwitch'; const soundName = () => sounds.replaceChildren(make('strong', '', 'Sound effects'), make('small', '', `${NAMES[levelNow()]}. Pindutin para palitan ang lakas`)); soundName(); sounds.addEventListener('click', () => { nextLevel(); soundName(); }); document.querySelector('#moreTools .more-list').append(sounds);
   /* ---------- loading ---------- */
   // One bar that goes along from row to row: rows are drawn anew all the time, and a movement of the style sheet would begin again each time. Everything here follows the clock.
@@ -129,7 +129,7 @@ export function createConsole(api) {
     if (what.textContent !== TYPES[type].name) { what.textContent = TYPES[type].name; if (!picture) film.hidden = true; } if (say && doing.textContent !== say) doing.textContent = say; big.textContent = part > 0 ? `${Math.round(part * 100)}%` : ''; big.hidden = !(part > 0);
     if (!picture?.width || Date.now() - drawnAt < 220) return; drawnAt = Date.now(); film.hidden = false; const h = 220; const w = Math.round((h * picture.width) / picture.height); if (film.width !== w || film.height !== h) Object.assign(film, { width: w, height: h }); film.getContext('2d').drawImage(picture, 0, 0, w, h);
   }
-  return { el: box, usual: (type) => api.usual?.(type) || 0, loading: (id) => (isHack() && began && at.id === id ? load : null), dock(on) { box.classList.toggle('docked', on); if (on) folds(); else box.classList.remove('open'); }, sync, shown: isHack,
+  return { el: box, order: (text) => order(text, true), write(text) { field.value = text; keys(); }, usual: (type) => api.usual?.(type) || 0, loading: (id) => (isHack() && began && at.id === id ? load : null), dock(on) { box.classList.toggle('docked', on); if (on) folds(); else box.classList.remove('open'); }, sync, shown: isHack,
     begin() { play('start'); spent = []; report.hidden = true; began = Date.now(); used = true; last.id = ''; lines.replaceChildren(); note('Sinimulan'); if (pending) line('note', pending[0], pending[1], true).classList.add('batch'); pending = null; watch.hidden = false; film.hidden = true; drawnAt = 0; look(); beat = setInterval(tick, 1000); tick(); at = { id: '', type: '', part: 0, from: 0 }; clearInterval(spin); spin = setInterval(turn, calm ? 1000 : 110); },
     // One row for each node: it says what is done now and in the end how it went.
     tell(id, type, kind, say, part = 0, picture = null) {
@@ -152,6 +152,6 @@ function fall(canvas, busy) {
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(canvas);
   setInterval(() => {
     if (!seen || document.hidden || busy() || !isHack()) return; const w = canvas.clientWidth; const h = canvas.clientHeight; if (!w) return; if (canvas.width !== w || canvas.height !== h) { Object.assign(canvas, { width: w, height: h }); drops = Array.from({ length: Math.ceil(w / 13) }, () => Math.random() * -9); }
-    c.fillStyle = 'rgba(3,6,5,.28)'; c.fillRect(0, 0, w, h); c.font = '12px monospace'; drops.forEach((y, i) => { c.fillStyle = y % 1 > 0.8 ? '#c9ffe0' : '#23a862'; c.fillText(SIGNS[Math.floor(Math.random() * SIGNS.length)], i * 13, y * 13); drops[i] = y * 13 > h ? Math.random() * -6 : y + 1; });
+    c.fillStyle = JARVIS ? 'rgba(3,11,22,.28)' : 'rgba(3,6,5,.28)'; c.fillRect(0, 0, w, h); c.font = '12px monospace'; drops.forEach((y, i) => { c.fillStyle = y % 1 > 0.8 ? (JARVIS ? '#c9f2ff' : '#c9ffe0') : JARVIS ? '#1f86b5' : '#23a862'; c.fillText(SIGNS[Math.floor(Math.random() * SIGNS.length)], i * 13, y * 13); drops[i] = y * 13 > h ? Math.random() * -6 : y + 1; });
   }, 125);
 }
