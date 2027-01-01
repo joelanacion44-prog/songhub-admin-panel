@@ -1,0 +1,34 @@
+// What Eksena asks of Android when it runs as the app: saving to the Gallery, sharing, copying, a screen that stays on, and files shared from other apps. It is the first script of every page in the app; the site itself does not have it.
+(() => {
+  const native = window.EksenaNative; if (!native) return; const waiting = new Map(); let count = 0; const PART = 768 * 1024;
+  native.onmessage = ({ data }) => { const { id, error, value, tell } = JSON.parse(data); if (tell) { notice(tell); return; } const w = waiting.get(id); if (!w) return; waiting.delete(id); if (error) w[1](Object.assign(new Error(error), { name: error === 'AbortError' ? 'AbortError' : 'Error' })); else w[0](value); };
+  const call = (op, values = {}) => new Promise((...w) => { count += 1; waiting.set(count, w); native.postMessage(JSON.stringify({ id: count, op, ...values })); });
+  document.documentElement.classList.add('in-app');
+
+  let box = null; let hide = 0;
+  function notice(text, stays = false) { if (window.top !== window) { window.top.postMessage({ eksenaNotice: text, stays }, location.origin); return; } if (!box) { box = document.createElement('div'); box.setAttribute('role', 'status'); for (const [k, v] of Object.entries({ position: 'fixed', left: '50%', bottom: '92px', transform: 'translateX(-50%)', 'z-index': '2147483647', 'max-width': '86vw', padding: '12px 18px', 'border-radius': '10px', background: '#06283b', color: '#eafaff', font: '600 15px/1.4 system-ui,sans-serif', 'box-shadow': '0 6px 24px #000a', 'text-align': 'center' })) box.style.setProperty(k, v); } (document.querySelector('dialog[open]') || document.body || document.documentElement).append(box); box.textContent = text; clearTimeout(hide); if (!stays) hide = setTimeout(() => box.remove(), 3800); }
+  if (window.top === window) addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.eksenaNotice) notice(String(e.data.eksenaNotice), e.data.stays); });
+  const tagalog = () => { try { return localStorage.getItem('site-lang') !== 'en'; } catch { return true; } }; const say = (tl, en) => (tagalog() ? tl : en);
+
+  /* ---------- files go to Android in parts, so that a long video does not fill the memory ---------- */
+  const text64 = (blob) => new Promise((done, no) => { const r = new FileReader(); r.onload = () => done(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
+  async function send(blob, name, use) { const key = await call('open', { name, type: blob.type || '', size: blob.size, use }); try { for (let at = 0; at < blob.size; at += PART) { await call('part', { key, data: await text64(blob.slice(at, at + PART)) }); if (blob.size > PART * 12 && use === 'save') notice(`${say('Sine-save', 'Saving')}… ${Math.round((Math.min(blob.size, at + PART) / blob.size) * 100)}%`, true); } } catch (error) { await call('drop', { key }).catch(() => {}); throw error; } return key; }
+  let line = Promise.resolve(); // one after the other, also when ten pictures are saved together
+  function save(href, name) { const got = fetch(href).then((r) => r.blob()); got.catch(() => {}); line = line.then(async () => { const blob = await got; const key = await send(blob, name || 'eksena', 'save'); const place = await call('keep', { key }); notice(`${say('Naka-save na sa', 'Saved to')} ${place}`); }).catch((error) => { console.warn(error); notice(`${say('Hindi na-save.', 'It was not saved.')} ${error.message}`); }); return line; }
+  const ours = (a) => a.hasAttribute('download') && /^(blob|data):/.test(a.href); const click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function press() { if (ours(this) && !this.isConnected) save(this.href, this.download); else click.call(this); };
+  addEventListener('click', (e) => { const a = e.target.closest?.('a[download]'); if (!a || e.defaultPrevented || !ours(a)) return; e.preventDefault(); save(a.href, a.download); });
+
+  /* ---------- share, copy, screen on ---------- */
+  const put = (on, name, value) => { try { Object.defineProperty(on, name, { value, configurable: true, writable: true }); } catch (error) { console.warn(error); } };
+  put(navigator, 'canShare', (what = {}) => Boolean(what.files?.length || what.text || what.url || what.title));
+  put(navigator, 'share', async ({ files = [], text = '', title = '', url = '' } = {}) => { const keys = []; for (const f of files) keys.push(await send(f, f.name, 'share')); await call('share', { keys, title, text: [text, url].filter(Boolean).join('\n') }); });
+  if (navigator.clipboard) put(navigator.clipboard, 'writeText', (text) => call('copy', { text: String(text) }));
+  put(navigator, 'wakeLock', { async request() { await call('awake', { on: true }); const lock = new EventTarget(); lock.released = false; lock.type = 'screen'; lock.release = async () => { if (lock.released) return; lock.released = true; await call('awake', { on: false }); lock.dispatchEvent(new Event('release')); }; return lock; } });
+  // The files of the site are in the app already, so the keeper of files of the site is not needed.
+  if (navigator.serviceWorker) put(navigator.serviceWorker, 'register', () => new Promise(() => {}));
+
+  /* ---------- videos shared from the Gallery or another app ---------- */
+  if (window.top === window && /\/office(\.html)?$/.test(location.pathname)) call('given').then(async (list) => { if (!list?.length) return; notice(say('Kinukuha ang ibinahagi mo…', 'Getting what you shared…'), true); const files = []; for (const { at, name, type } of list) { const r = await fetch(`/__given/${at}`); if (!r.ok) throw new Error(String(r.status)); files.push(new File([await r.blob()], name, { type })); } const { write } = await import('/store.js'); await write('shared', files); await call('taken'); notice(say('Nakuha na.', 'Got it.')); if (location.hash === '#shared') dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#shared'; }).catch((error) => { console.warn(error); notice(say('Hindi makuha ang ibinahagi.', 'Could not get what was shared.')); });
+  window.eksenaApp = { call };
+})();

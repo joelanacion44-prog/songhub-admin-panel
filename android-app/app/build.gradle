@@ -1,0 +1,26 @@
+plugins { id 'com.android.application' }
+
+// The key that signs the app is never in this repository. key.properties (beside this folder's parent) says where it is: file, password, alias.
+def keyFile = rootProject.file('key.properties'); def key = new Properties(); if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
+
+android {
+    namespace 'app.eksena.studio'
+    compileSdk 35
+    defaultConfig { applicationId 'app.eksena.studio'; minSdk 26; targetSdk 34; versionCode 1; versionName '1.0' }
+    signingConfigs { if (keyFile.exists()) release { storeFile file(key.file); storePassword key.password; keyAlias key.alias; keyPassword key.password } }
+    buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'rules.pro'; if (keyFile.exists()) signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    buildFeatures { buildConfig true }
+    sourceSets { main { assets.srcDirs = [layout.buildDirectory.dir('site').get().asFile] } }
+    lint { abortOnError false }
+}
+
+// The whole of Eksena goes into the app: every page, script and picture of ../video-editor but the server part.
+def site = tasks.register('site', Exec) { workingDir rootDir; commandLine 'node', 'tools/site.mjs', layout.buildDirectory.dir('site').get().asFile.path; outputs.upToDateWhen { false } }
+tasks.named('preBuild') { dependsOn site }
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.browser:browser:1.8.0'
+    implementation 'androidx.core:core:1.13.1'
+}

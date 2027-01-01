@@ -1,0 +1,5 @@
+// The first is the copy of Maven Central that Google keeps; Maven Central itself limits how much one address may fetch.
+pluginManagement { repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }; mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }; mavenCentral() } }
+rootProject.name = 'Eksena'
+include ':app'

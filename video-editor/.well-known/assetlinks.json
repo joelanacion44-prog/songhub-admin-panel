@@ -1,0 +1,4 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": { "namespace": "android_app", "package_name": "app.eksena.studio", "sha256_cert_fingerprints": ["AD:41:3D:9F:07:60:58:21:4E:D7:7A:3E:7F:65:C5:3E:48:16:44:A1:4A:BD:F2:62:0B:2B:D5:03:EC:F4:79:DA"] }
+}]
