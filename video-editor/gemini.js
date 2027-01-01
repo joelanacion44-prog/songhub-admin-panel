@@ -2,6 +2,7 @@
 // Google allows only a few requests a day for free, so all lines of a video go in one request and are cut apart here.
 import { alignLines, cutSpans } from './align.js';
 import { encodeWav } from './captions.js';
+import { orderHeard, orderText, writtenInEnglish } from './spoken-order.js';
 import { TTS_VOICES } from './tts-voices.js';
 
 const KEY = 'gemini-key';
@@ -130,9 +131,13 @@ async function hearWords(sound, rate, english, signal) {
   } catch (error) { if (error.name === 'AbortError') throw error; console.warn(error); return null; }
 }
 
+// Whether the site can listen to the sound: it needs the password, and not more than four minutes.
+const canHear = (lines) => { try { return Boolean(sessionStorage.getItem('editor-password')) && lines.join(' ').length / 13 < 225; } catch { return false; } };
 const bytesOf = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 // manner: how to read it, in English words (delivery.js, tts-voices.js). voice: a name of GEMINI_VOICES, or the measured voice of the owner { pitch, google, style }. Reads the lines and gives { rate, parts: Float32Array[] }, one part for each line.
-export async function speakTagalog(lines, voice, signal, again = true, manner = '', english = false) {
+// english: what the caller believes; what the lines themselves say comes first, since a wrong language made Google translate the script and read the order aloud.
+export async function speakTagalog(lines, voice, signal, again = true, manner = '', asked = false) {
+  const english = writtenInEnglish(lines, asked);
   const key = geminiKey();
   if (!key) throw new Error('Ilagay muna ang libreng Google key.');
   const models = await speakersOf(key, signal);
@@ -140,13 +145,14 @@ export async function speakTagalog(lines, voice, signal, again = true, manner = 
   const name = own ? own.google || (own.pitch < 165 ? 'Orus' : 'Leda') : GEMINI_VOICES[voice] || 'Kore';
   // Short, in English, and with a clear mark where the script begins: a longer order in Filipino was sometimes read aloud.
   const how = [own?.style?.replace(/[.\s]+$/, ''), manner].filter(Boolean).join('; ') || 'natural, as if telling a story to a friend';
-  const text = `Synthesize speech in ${english ? 'English' : 'Filipino (Tagalog)'}. Voice: ${how}. Pause between paragraphs. Speak only the transcript.\n\n### TRANSCRIPT\n${lines.join('\n\n')}`;
-  const body = { contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: name } } } } };
-  let busy = null;
-  let unsure = false;
-  for (const model of models.slice(0, 5)) { // each model has its own free share
+  const bodyOf = (text) => ({ contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: name } } } } });
+  // When nobody will listen to the sound afterwards, only the script is sent: what is not there cannot be read aloud.
+  let bare = !canHear(lines); let spare = null; let busy = null;
+  let unsure = false; const tried = new Map();
+  for (const model of models.slice(0, 5).flatMap((m) => [m, m])) { // each model has its own free share; the second time only after a sound that nobody could check
+    if (tried.get(model) === (bare ? 'bare' : 'told') || (tried.has(model) && !bare)) continue; tried.set(model, bare ? 'bare' : 'told');
     let answer;
-    try { answer = await google(`models/${model}:generateContent`, key, body, signal); } catch (error) {
+    try { answer = await google(`models/${model}:generateContent`, key, bodyOf(bare ? lines.join('\n\n') : orderText(lines, how, english)), signal); } catch (error) {
       if (![404, 429, 500, 503].includes(error.status)) throw error;
       busy = busy?.status === 429 ? busy : error;
       continue;
@@ -160,19 +166,21 @@ export async function speakTagalog(lines, voice, signal, again = true, manner = 
       sound = (await context.decodeAudioData(bytes.buffer)).getChannelData(0);
       ({ sampleRate: rate } = context);
     }
-    const words = await hearWords(sound, rate, english, signal);
+    let words = bare && !canHear(lines) ? null : await hearWords(sound, rate, english, signal);
     const spans = words && alignLines(words, lines);
     if (spans) { if (spans.lead > 1) console.warn(`${spans.lead} words before the script were left out`); return { rate, parts: cutSpans(sound, rate, spans) }; }
+    const order = words ? orderHeard(words, lines) : 0; if (order) { console.warn(`The order was read aloud, ${order.toFixed(1)} s were left out`); sound = sound.slice(Math.round(order * rate)); words = words.filter((w) => w.start >= order - 0.1); }
     const plainly = { rate, parts: cutLines(sound, rate, lines.map((l) => l.length + 6)).map(([a, b]) => sound.slice(a, b)) };
-    if (!words) return plainly; // nobody could listen to it: cut by the rests
+    if (bare && !words) return plainly; if (!words) { spare = plainly; bare = true; continue; } // nobody could listen to it: once more with the script alone
     if (words.length <= lines.join(' ').split(/\s+/).length * 1.35) return plainly; // only heard badly: there are not more words than in the script
-    unsure = true; // something else was said; another model may do better
+    if (bare) return plainly; unsure = true; bare = true; // something else was said: once more with the script alone
   }
+  if (spare) throw new Error('Hindi ma-check ang boses ngayon. Subukan ulit mamaya, para siguradong script lang ang mababasa.');
   if (unsure) throw new Error('Hindi tama ang nabasa ng Google. Pindutin ulit, o paikliin ang script.');
   if (again && busy?.soon > 0 && busy.soon <= 65) {
     await new Promise((resolve) => { setTimeout(resolve, busy.soon * 1000 + 1000); });
     signal?.throwIfAborted();
-    return speakTagalog(lines, voice, signal, false, manner, english);
+    return speakTagalog(lines, voice, signal, false, manner, asked);
   }
   throw busy;
 }

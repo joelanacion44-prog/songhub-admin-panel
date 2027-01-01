@@ -785,7 +785,7 @@ function videoStyle(node) {
   }));
   const more = Object.assign(make('button', 'Iba pang style'), { type: 'button' }); more.addEventListener('click', () => openNode(toons[0].id)); box.append(make('span', 'Style ng video'), group);
   if (!MAIN_STYLES.some(([id]) => id === now)) { const [, , shows] = TYPES.toon.fields.find(([n]) => n === 'show'); const [, , looks] = TYPES.toon.fields.find(([n]) => n === 'style'); const p = make('p', 'Gamit ngayon: '); p.append(make('b', (show ? shows : looks).find(([id]) => id === (show || style))?.[1] || '')); box.append(p); }
-  box.append(more); return [box];
+  box.append(more); if (!graph.nodes.some((n) => n.type === 'hook3')) { const hook = Object.assign(make('button', 'Magdagdag ng 3s hook'), { type: 'button', disabled: Boolean(stop) }); hook.addEventListener('click', () => { if (free()) addNode('hook3'); }); box.append(hook); } return [box];
 }
 // What the chosen style looks like. Every picture is drawn once.
 // Three moments as they will really look: from the script when there is one, otherwise three everyday ones. Made when the node is seen, one after another, so that nothing stands still.
@@ -2195,7 +2195,7 @@ async function quickEdit(node, bench) {
   } catch (error) { return mark(node.id, 'skip', error.message); } // the video is short enough, or a voice over is on it
 }
 // The nodes that give a video its style, on the editor that is out of sight.
-const STYLED = ['smart', 'styleedit', 'podcast', 'vlog', 'director', 'best', 'camera', 'calm', 'jolt', 'loop', 'series', 'opening', 'cta', 'viral'];
+const STYLED = ['smart', 'styleedit', 'podcast', 'vlog', 'director', 'best', 'camera', 'calm', 'jolt', 'loop', 'series', 'opening', 'hook3', 'cta', 'viral'];
 async function styleWork(node, bench, signal) {
   const { ed } = bench;
   const { values } = node;
@@ -2231,6 +2231,13 @@ async function styleWork(node, bench, signal) {
     if (node.type === 'calm') {
       const { calmDown, trimEnds } = await import('./shorten.js'); did.push(...calmDown(ed)); if (values.ends) { const gone = await trimEnds(ed); if (gone) did.push(`${gone.toFixed(1)} segundong patay ang naalis`); } if (!did.length) return mark(node.id, 'skip', 'Hindi naman sobra ang galaw at tunog');
     }
+    if (node.type === 'hook3') {
+      const { putHook3 } = await import('./hook3.js'); const { writtenInEnglish } = await import('./spoken-order.js'); const before = ancestors(graph, node.id); const script = before.find((n) => n.type === 'script'); const told = script && (results[script.id]?.whole || results[script.id]); const said = (ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ') || (told?.scenes || []).map((s) => s.say).join(' ')).slice(0, 5000); const english = writtenInEnglish([said], script?.values.to === 'en');
+      let words = values.words.trim() || told?.hook || ''; if (!words && said.length > 20) try { tell('Iniisip ng AI ang hook'); const got = await patient(node, signal, () => askApi('post', { kind: 'cover', to: english ? 'en' : 'tl', about: said }, signal)); words = got.hooks?.[0] || got.text; } catch (error) { if (signal.aborted) throw error; console.warn(error); }
+      let face = ''; if (values.face) try { face = await firstShot(node, ed, before.find((n) => n.type === 'toon'), values.face, `${words} ${said.slice(0, 120)}`, signal); } catch (error) { if (signal.aborted) throw error; console.warn(error); }
+      const list = putHook3(ed, { words, way: values.way, said, english, face: Boolean(face) }); if (!list) return mark(node.id, 'skip', 'Nilaktawan: para ito sa video na 8 segundo pataas'); did.push(...list);
+    }
+    if (node.type === 'opening' && ed.overlays.some((o) => o.three)) return mark(node.id, 'skip', 'Nilaktawan: may 3s hook na');
     if (node.type === 'opening') {
       const { strongStart, wakeAll } = await import('./hook-start.js'); const script = ancestors(graph, node.id).find((n) => n.type === 'script'); let words = values.words.trim() || (script && (results[script.id]?.whole || results[script.id])?.hook) || '';
       const said = ed.captions.map((c) => c.map((w) => w.word).join(' ')).join(' ').slice(0, 5000);
@@ -2464,7 +2471,7 @@ async function addThrill(ed, source, node, signal) {
   if (list.length) ed.put({ sounds: [...ed.sounds, ...list].sort((a, b) => a.start - b.start) });
   const script = ancestors(graph, source.id).find((n) => n.type === 'script'); const hook = !piece?.n && !ed.texts.some((t) => t.by === 'hook') && script && (results[script.id]?.whole || results[script.id])?.hook;
   // A node for the hook further on makes the shot itself.
-  let shot = ''; if (source.values.first && !graph.nodes.some((n) => n.type === 'opening' && ancestors(graph, n.id).includes(source))) try { shot = await firstShot(node, ed, source, source.values.first, hook || '', signal); } catch (error) { if (signal.aborted) throw error; console.warn(error); }
+  let shot = ''; if (source.values.first && !graph.nodes.some((n) => ['opening', 'hook3'].includes(n.type) && ancestors(graph, n.id).includes(source))) try { shot = await firstShot(node, ed, source, source.values.first, hook || '', signal); } catch (error) { if (signal.aborted) throw error; console.warn(error); }
   if (source.values.jolt && darkStory(results[source.id]?.clips || [], ancestors(graph, source.id).find((n) => n.type === 'script')) && !ed.overlays.some((o) => o.by === 'jolt') && !graph.nodes.some((n) => n.type === 'jolt' && ancestors(graph, n.id).includes(source))) try { await midJolts(node, ed, source, {}, signal); } catch (error) { if (signal.aborted) throw error; console.warn(error); }
   if (shot) for (const t of ed.texts) if (t.by === 'hook') Object.assign(t, { y: 16, end: Math.min(t.end, 1.45) });
   if (hook) ed.put({ texts: [...ed.texts, { text: hook.toUpperCase(), kind: 'kinetic', start: 0, end: Math.min(shot ? 1.45 : 2.6, total), x: 50, y: shot ? 16 : 24, size: 12, color: '#ffe04a', by: 'hook' }] });

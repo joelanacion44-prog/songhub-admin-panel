@@ -163,6 +163,8 @@ Website para i-edit ang maiikling video:
 - **Sino ang gumagawa** (`story-cast.js`, `names.js`): kasarian mula sa pangalan, hanapbuhay, at kung ang bida o ang iba ang kumikilos sa pangungusap
 - **Hayop ang bida** (`story-beasts.js`, `bloke-stars.js`, `bloke-beasts.js`): 20 hayop na naglalakad, tumatahol, kumakagat at natutulog ayon sa kuwento
 - **Style ng video sa Automated prompt** (`videoStyle` sa `nodes.js`): 3D pixel, Cinematic block, Cinematic craft at Roblox; iisa ito at ang Style ng Animation node
+- **3s hook** (`hook3.js`): unang 3 segundo na may gulat na mukha, dalawang silip, malaking salita at bitin na tanong; walang dagdag na boses
+- **Boses ng Google** (`spoken-order.js`): ang wika ay galing sa mismong script, at inaalis ang utos kapag nabasa ito nang malakas
 - **Storyboard** (`node-board.js`): bawat eksena bago gawin ang video, puwedeng baguhin ang kilos, lugar, oras at tauhan
 - **Basa sa kuwento** (`story-sense.js`): takot, mag-isa, kung sino ang dumating; ang hawak ay laging nasa ilalim ng mukha
 - **Iisang itsura** (`term.css`, class na `term` mula sa `lang.js`): hacker style sa buong site; ang dating kulay ay nasa Settings

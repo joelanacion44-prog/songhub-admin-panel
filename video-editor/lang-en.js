@@ -9182,4 +9182,22 @@ Style ng video|Video style
 Iba pang style|More styles
 Gamit ngayon:|In use now:
 {0} na ang style ng video. Pindutin ang Simulan.|The video style is now {0}. Press Start.
-Cinematic craft|Cinematic craft`);
+Cinematic craft|Cinematic craft
+3s hook|3s hook
+Ang unang 3 segundo na magpapahinto sa nag-i-scroll: gulat na mukha, dalawang silip sa darating, malaking salita at tanong na bitin. Walang dagdag na boses|The first 3 seconds that stop the scroll: a startled face, two looks at what is coming, large words and an open question. No extra voice
+Malaking salita (blangko: AI ang pipili)|Large words (empty: the AI chooses)
+Paano ibibitin?|How to leave it open?
+Tanong: bakit kaya?|Question: but why?
+Babala: huwag kang kukurap|Warning: don't blink
+Sikreto: walang nakakaalam|Secret: nobody knew
+Hamon: kaya mo bang hulaan?|Challenge: can you guess?
+Abangan: panoorin hanggang dulo|Wait for it: watch till the end
+Unang saglit|First moment
+Silip lang sa mga eksena|Only looks at the scenes
+Magdagdag ng 3s hook|Add a 3s hook
+Nilaktawan: para ito sa video na 8 segundo pataas|Skipped: this is for videos of 8 seconds or longer
+Nilaktawan: may 3s hook na|Skipped: there is a 3s hook already
+malaking salita: {0}|large words: {0}
+bitin: {0}|left open: {0}
+{0} silip sa darating|{0} looks at what is coming
+Hindi ma-check ang boses ngayon. Subukan ulit mamaya, para siguradong script lang ang mababasa.|The voice cannot be checked now. Try again later, so that only the script is read.`);

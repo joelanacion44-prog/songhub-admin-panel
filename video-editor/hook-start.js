@@ -25,6 +25,9 @@ export function strikingOf({ clips, sounds = [], texts = [] }) {
 // shot: a shot of its own already stands in the first second (first-shot.js) and stays.
 export function strongStart(ed, { text = '', teaser = true, shot = ed.overlays.some((o) => o.first) } = {}) {
   const total = totalOf(ed.clips); const did = []; if (total < 5) return did;
+  if (ed.overlays.some((o) => o.three)) { // the 3s hook (hook3.js) stands there and stays; only its words may change
+    const words = shortHook(text); const now = ed.texts.find((t) => t.by === 'hook' && t.start < 0.1); if (!words || !now || now.text === words) return did; ed.put({ texts: ed.texts.map((t) => (t === now ? { ...t, text: words } : t)) }); return [`malaking salita mula sa unang saglit: ${words}`];
+  }
   const old = ed.texts.find((t) => t.by === 'hook'); const words = shortHook(text) || shortHook(old?.text);
   const ours = (x) => x.by === 'hook' && !(shot && x.first); let [texts, sounds, overlays] = [ed.texts.filter((t) => !ours(t)), ed.sounds.filter((s) => shot || !ours(s)), ed.overlays.filter((o) => !ours(o))];
   const put = (kind, at, loud) => { const s = soundOf(kind, 0, at, loudOf(kind) * loud, ed.newId); if (s) sounds.push({ ...s, by: 'hook' }); };
