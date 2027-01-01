@@ -264,9 +264,12 @@ function livesIn(at, seed) {
   }
 }
 const worlds = new Map(); // the last few scenes, by their plan
+// While the chip gets a scene ready nothing is thrown away: scenes share materials, and three.js would wait for ever for one that is gone. Afterwards all at once.
+let readying = 0; const bin = []; const throwAway = (scene) => { if (readying) bin.push(scene); else forget(scene); };
+const allReady = () => { readying--; if (!readying) for (const scene of bin.splice(0)) forget(scene); };
 function worldOf(plan) {
   if (!worlds.has(plan)) {
-    if (worlds.size > 2) { const [old, w] = worlds.entries().next().value; forget(w.scene); worlds.delete(old); }
+    if (worlds.size > 2) { const [old, w] = worlds.entries().next().value; worlds.delete(old); throwAway(w.scene); }
     worlds.set(plan, build(plan));
   }
   return worlds.get(plan);
@@ -311,7 +314,7 @@ let asked = null; // { plan, t, w, h, cut, side, spent }
 export async function aheadBloke(w, h, t, part, plan) {
   if (!T || broken) return; asked = null; let world = worldOf(plan);
   if (!world.warm) { // the first picture of a place: its materials are made ready beside the page, not all in one go
-    world.warm = true; await turn(); const cam = (world.cam ??= new T.PerspectiveCamera(40, w / h, 0.1, 200)); await renderer(w, h).compileAsync(world.scene, cam).catch((error) => console.warn('Warm', error)); if (!view) return; world = worldOf(plan);
+    world.warm = true; await turn(); const cam = (world.cam ??= new T.PerspectiveCamera(40, w / h, 0.1, 200)); readying++; await Promise.race([renderer(w, h).compileAsync(world.scene, cam).catch((error) => console.warn('Warm', error)), new Promise((ok) => { setTimeout(ok, 8000); })]); allReady(); if (!view) return; world = worldOf(plan);
   }
   const began = performance.now(); const made = paint3d(w, h, t, part, plan); const mine = uses; await drawn(view.getContext()); if (view && uses === mine) asked = { mine, plan, t, w, h, ...made, spent: performance.now() - began };
 }
@@ -428,7 +431,7 @@ export async function spotPicture(plan, w, h) {
   if (world.inside) world.scene.background = new T.Color('#6d6690'); // above the wall is the ceiling, not the sky
   const cam = new T.PerspectiveCamera(w > h ? 40 : 58, w / h, 0.1, 200); const v = plan.view || 0; const [vx, vy, vz, lx] = [[0.6, 2.7, 0, 0], [-1.1, 2.5, 0.2, 0.5], [1.7, 2.9, -0.4, -0.7], [-0.3, 3.3, 0.5, 0.2], [1.1, 2.2, -0.9, -0.2], [-1.8, 2.8, -0.3, 0.9], [0.2, 2.4, -1.3, 0.1]][v % 7]; cam.position.set(vx * (world.inside ? 0.8 : 1), vy, (world.inside ? 6.4 : 8.4) + vz); cam.lookAt(lx, 2.5, -4); // another side of the place in every video and every scene
   const gl = renderer(Math.round(w), Math.round(h)); inkMat().uniforms.wide.value = 0.9; inkMat().uniforms.color.value.set(world.line); gl.shadowMap.needsUpdate = true; if (world.lens) through(gl, world.scene, cam, { focus: 8, soft: 0.15, glow: world.eng.glow }); else gl.render(world.scene, cam);
-  const c = Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) }); c.getContext('2d').drawImage(gl.domElement, 0, 0, c.width, c.height); forget(world.scene);
+  const c = Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) }); c.getContext('2d').drawImage(gl.domElement, 0, 0, c.width, c.height); throwAway(world.scene);
   if (spots.size > 6) spots.delete(spots.keys().next().value); spots.set(key, c); return c;
 }
 
@@ -465,6 +468,6 @@ export async function blokeFace(plan, size = 1100) {
   const gl = renderer(size, h); inkMat().uniforms.wide.value = world.pixel ? 0.7 : 1.2; inkMat().uniforms.color.value.set(world.line); const film = (colour) => { scene.background = new T.Color(colour); gl.shadowMap.needsUpdate = true; gl.render(scene, cam); const c = Object.assign(document.createElement('canvas'), { width: size, height: h }).getContext('2d', { willReadFrequently: true }); c.drawImage(gl.domElement, 0, 0); return c; };
   const [black, white] = [film('#000000'), film('#ffffff')]; const a = black.getImageData(0, 0, size, h); const b = white.getImageData(0, 0, size, h).data; const d = a.data;
   for (let i = 0; i < d.length; i += 4) { const see = max(0, 255 - max(b[i] - d[i], b[i + 1] - d[i + 1], b[i + 2] - d[i + 2])); d[i + 3] = see; if (see > 0 && see < 255) for (let j = 0; j < 3; j++) d[i + j] = Math.min(255, (d[i + j] * 255) / see); }
-  black.putImageData(a, 0, 0); scene.background = null; forget(scene);
+  black.putImageData(a, 0, 0); scene.background = null; throwAway(scene);
   const v = new T.Vector3(0.03, 2.42 - world.tall, 0.3).project(cam); return { canvas: black.canvas, head: [((v.x + 1) / 2) * size, ((1 - v.y) / 2) * h], wide: size * 0.4 };
 }

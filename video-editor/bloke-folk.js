@@ -54,7 +54,7 @@ function faceSheet(feel, old) {
 
 export function lookOf(p, seed) { // colours for a person of the script
   const old = ['grandmother', 'grandfather'].includes(p.who);
-  return { who: p.who || 'man', top: p.top === '#ffffff' ? '#eef0ff' : p.top || TOPS[seed % TOPS.length], legs: p.legs || '#3b4a78', skin: p.skin || '#f0c49c', hair: p.look ? HAIRS[p.look.hair_colour][0] : old ? '#cfccdc' : HAIR[seed % HAIR.length], old, ...(p.look && { wear: p.look.wear, cut: p.look.hair, clothes: p.look.clothes }) };
+  return { she: Boolean(p.look?.she), who: p.who || 'man', top: p.top === '#ffffff' ? '#eef0ff' : p.top || TOPS[seed % TOPS.length], legs: p.legs || '#3b4a78', skin: p.skin || '#f0c49c', hair: p.look ? HAIRS[p.look.hair_colour][0] : old ? '#cfccdc' : HAIR[seed % HAIR.length], old, ...(p.look && { wear: p.look.wear, cut: p.look.hair, clothes: p.look.clothes }) };
 }
 // Gives a body its movements. neck: how high the head begins.
 export function comeAlive(root, joints, { feel, seed, neck, deed = '' }) {
@@ -84,7 +84,7 @@ const palm = (arm, y) => { const g = new T.Group(); g.position.set(0, y, 0.06); 
 export function somebody(look, feel, seed = 0, deed = '') {
   if (isPixel()) return pixelBody(look, feel, seed, deed); if (isToy()) return toyBody(look, feel, seed, deed); if (isFilm()) return filmBody(look, feel, seed, deed);
   const { who, top, legs, skin, hair, old, wear, cut } = look;
-  const female = ['woman', 'girl', 'teacher', 'grandmother'].includes(who);
+  const female = ['woman', 'girl', 'teacher', 'grandmother'].includes(who) || Boolean(look.she);
   const long = female && !old;
   const root = new T.Group();
   const part = (y, x, build) => { const k = new Kit(); build(k); const g = k.done(); g.position.set(x, y, 0); root.add(g); return g; };
@@ -160,7 +160,7 @@ function pixelFaces(feel, look) {
 const darker = (color, by = 0.82) => `#${new T.Color(color).multiplyScalar(by).getHexString()}`;
 function pixelBody(look, feel, seed, deed) {
   const { who, top, legs, skin, hair, old, wear, cut } = look;
-  const female = ['woman', 'girl', 'teacher', 'grandmother'].includes(who);
+  const female = ['woman', 'girl', 'teacher', 'grandmother'].includes(who) || Boolean(look.she);
   const army = who === 'soldier';
   const root = new T.Group();
   const part = (y, x, build) => { const k = new Kit({ lines: true }); build(k); const g = k.done(); g.position.set(x, y, 0); root.add(g); return g; };

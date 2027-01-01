@@ -97,7 +97,7 @@ export const CUTS = { woman: 'long', girl: 'pigtails', teacher: 'bun', grandmoth
 export const CLOTHES = { woman: 'shirt', girl: 'dress', grandmother: 'duster', grandfather: 'checkered', farmer: 'checkered', student: 'uniform', doctor: 'coat', worker: 'jacket', boy: 'striped', teacher: 'polo', cook: 'polo' };
 export const SKIRTS = new Set(['dress', 'duster']);
 export function filmBody(look, feel, seed = 0, deed = '') {
-  const { who, legs, skin, hair, old } = look; const girl = ['woman', 'girl', 'teacher', 'grandmother'].includes(who); const child = ['boy', 'girl'].includes(who);
+  const { who, legs, skin, hair, old } = look; const girl = ['woman', 'girl', 'teacher', 'grandmother'].includes(who) || Boolean(look.she); const child = ['boy', 'girl'].includes(who);
   const wear = look.wear || { grandfather: ['glasses', 'moustache'], grandmother: ['glasses'], teacher: ['glasses'] }[who] || []; const has = (x) => wear.includes(x);
   const cut = look.cut || (who === 'man' && seed % 3 === 1 ? 'side' : CUTS[who]) || 'short'; const wearing = look.clothes || CLOTHES[who] || (seed % 2 ? 'shirt' : 'striped'); const dress = SKIRTS.has(wearing); const top = look.top;
   const tone = mixed(skin, '#8a3a2a', 0.16); const sleeve = ['hoodie', 'jacket', 'coat', 'barong'].includes(wearing) ? 1 : 0; const shade = mixed(top, '#1a1430', 0.2); const pants = who === 'student' || wearing === 'uniform' ? '#2f3e6e' : legs;

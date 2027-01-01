@@ -14,6 +14,7 @@ import { drawStage, PLACES as STAGES, looked, planStage, prepare, toOld } from '
 import { cleanLook, lookFrom } from './scene-words.js';
 import { ANIMAL_ACTS, namesBeast, suffers } from './story-beasts.js';
 import { dress } from './folk.js';
+import { grown } from './life.js';
 import { clamp } from './things.js';
 
 const FPS = 30;
@@ -48,9 +49,9 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
   const seed = [...story].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
   const stage = planStage(scene, i, count, story, who, seed);
   const faceOf = (who_, more) => lookFrom(who_, (Math.imul((seed + more) ^ [...who_].reduce((n, c) => n * 31 + c.charCodeAt(0), 7), 2654435761) >>> 0)); // the same person looks the same in every scene
-  const apart = (look) => (look.colour === stage.person.look?.colour ? { ...look, colour: ['red', 'blue', 'green'].find((c) => c !== look.colour) } : look); // the two are told apart by their clothes
+  const first_ = scene.cast?.life ? faceOf(scene.cast.life.born, 0).colour : ''; const apart = (look) => (look.colour === (first_ || stage.person.look?.colour) ? { ...look, colour: ['red', 'blue', 'green'].find((c) => c !== look.colour) } : look); /* by the clothes the one of the story began in, so that nobody changes when that one grows up */ // the two are told apart by their clothes
   if (LIT.includes(style) && !scene.draw?.simple) { // everybody has a face, hair and clothes, and every scene a real place seen from a side of its own
-    for (const [key, more] of [['person', 0], ['other', 77]]) { const p = stage[key]; if (p && !p.look) stage[key] = looked(p, more ? apart(faceOf(p.who, more + (scene.cast?.key || 0) * 53)) : faceOf(p.who, more)); }
+    for (const [key, more] of [['person', 0], ['other', 77]]) { const p = stage[key]; const life = scene.cast?.life; const once = more ? life?.other : life; const face = (w) => faceOf(w, more ? more + (scene.cast?.key || 0) * 53 : 0); if (p && !p.look) { const look = once && p.who === once.who && (once.who !== once.born || once.look || once.old) ? grown(face(once.born), face(p.who), { ...once, old: /^grand/.test(p.who), who: p.who }) : face(p.who); stage[key] = looked(p, more ? apart(look) : look); } }
     stage.view ??= (seed + i * 3) % 7; if (stage.spot === 'plain' && !scene.set?.place && !scene.draw?.own) stage.spot = stage.at = ['village', 'home', 'street', 'school'][seed % 4];
   }
   if (way) stage.show = [...new Set([...stage.show.filter((e) => !/💻|🖥|⌨/u.test(e)), '💼'])]; // on the way home nobody types, there is only the bag

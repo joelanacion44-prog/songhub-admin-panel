@@ -30,7 +30,7 @@ export function createCast({ INK, line, shape, oval, inked, pictureOf }) {
     const top = () => { ctx.moveTo(-94, 0); ctx.bezierCurveTo(-112, -124, 112, -128, 95, 2); };
     if (['short', 'side'].includes(l.hair)) shape(ctx, () => { top(); ctx.quadraticCurveTo(86, -24, 80, -42); ctx.bezierCurveTo(46, -34, 10, -44, -18, l.hair === 'side' ? -66 : -52); ctx.bezierCurveTo(-40, -40, -66, -34, -78, -40); ctx.quadraticCurveTo(-86, -22, -94, 0); }, ink, 9);
     else if (l.hair === 'spiky') shape(ctx, () => { ctx.moveTo(-94, 2); for (const [x, y] of [[-116, -52], [-86, -58], [-92, -112], [-52, -92], [-32, -146], [2, -104], [44, -142], [50, -92], [98, -100], [84, -54], [114, -40], [95, 4]]) ctx.lineTo(x, y); ctx.lineTo(74, -40); ctx.lineTo(50, -24); ctx.lineTo(24, -46); ctx.lineTo(-8, -22); ctx.lineTo(-34, -46); ctx.lineTo(-62, -20); ctx.closePath(); }, ink, 9);
-    else if (l.hair === 'curly') { for (const [x, y, r] of [[-70, -58, 30], [-34, -78, 32], [8, -84, 33], [48, -76, 31], [78, -52, 27]]) oval(ctx, x, y, r, r * 0.86, ink, 7); } else if (FEMALE.has(who) || l.hair !== 'short') shape(ctx, () => { top(); ctx.bezierCurveTo(84, -28, 58, -52, 30, -66); ctx.bezierCurveTo(8, -34, -46, -18, -78, -20); ctx.quadraticCurveTo(-88, -12, -94, 0); }, ink, 9);
+    else if (l.hair === 'curly') { for (const [x, y, r] of [[-70, -58, 30], [-34, -78, 32], [8, -84, 33], [48, -76, 31], [78, -52, 27]]) oval(ctx, x, y, r, r * 0.86, ink, 7); } else if ((l.she || FEMALE.has(who)) || l.hair !== 'short') shape(ctx, () => { top(); ctx.bezierCurveTo(84, -28, 58, -52, 30, -66); ctx.bezierCurveTo(8, -34, -46, -18, -78, -20); ctx.quadraticCurveTo(-88, -12, -94, 0); }, ink, 9);
     Object.assign(ctx, { globalAlpha: 0.75 }); line(ctx, [[-52, -82], [-14, -100], [30, -92]], 7, shine); ctx.globalAlpha = 1; // light on the hair
   }
   function eyes(ctx, feel, t, who, l) {
@@ -43,10 +43,10 @@ export function createCast({ INK, line, shape, oval, inked, pictureOf }) {
         ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, rx - 2, ry - 2, 0, 0, 7); ctx.clip(); const k = feel === 'shock' ? 0.62 : 1; const [ix, iy] = [x + 3 + look + (feel === 'shock' ? sin(t * 30) * 1.4 : 0), y + (feel === 'sad' ? 5 : 2)];
         oval(ctx, ix, iy, 14.5 * k, 18 * k, iris, 0); oval(ctx, ix, iy + 1, 7.5 * k, 10 * k, '#120f18', 0); oval(ctx, ix + 5 * k, iy - 7 * k, 4.6, 5.6, '#fff', 0); oval(ctx, ix - 5 * k, iy + 7 * k, 2.4, 2.8, 'rgba(255,255,255,.8)', 0);
         ctx.fillStyle = 'rgba(40,30,70,.2)'; ctx.fillRect(x - rx, y - ry, rx * 2, 8); ctx.restore();
-        line(ctx, [[x - rx - 1, y - ry * 0.34], [x, y - ry * 1.68 - 2], [x + rx + 1, y - ry * 0.34]], 8); if (FEMALE.has(who)) for (const [a, b] of [[rx + 9, -ry * 0.75], [rx + 7, -ry * 0.35]]) line(ctx, [[x + side * (rx - 1), y - ry * 0.42], [x + side * a, y + b]], 5);
+        line(ctx, [[x - rx - 1, y - ry * 0.34], [x, y - ry * 1.68 - 2], [x + rx + 1, y - ry * 0.34]], 8); if ((l.she || FEMALE.has(who))) for (const [a, b] of [[rx + 9, -ry * 0.75], [rx + 7, -ry * 0.35]]) line(ctx, [[x + side * (rx - 1), y - ry * 0.42], [x + side * a, y + b]], 5);
         if (who?.startsWith('grand')) line(ctx, [[x - 14, y + ry + 7], [x, y + ry + 11], [x + 14, y + ry + 7]], 3.5, 'rgba(90,50,40,.55)');
       }
-      const lift = { sad: side * 13, angry: -side * 14, doubt: side > 0 ? -9 : 4 }[feel] || 0; const high = y - (feel === 'shock' ? 56 : 42); line(ctx, [[x - 19, high - lift / 2 + 3], [x, high - 4], [x + 19, high + lift / 2 + 3]], FEMALE.has(who) ? 6.5 : 9.5, dark(HAIRS[l.hair_colour]?.[0] || HAIRS.black[0], 0.85));
+      const lift = { sad: side * 13, angry: -side * 14, doubt: side > 0 ? -9 : 4 }[feel] || 0; const high = y - (feel === 'shock' ? 56 : 42); line(ctx, [[x - 19, high - lift / 2 + 3], [x, high - 4], [x + 19, high + lift / 2 + 3]], (l.she || FEMALE.has(who)) ? 6.5 : 9.5, dark(HAIRS[l.hair_colour]?.[0] || HAIRS.black[0], 0.85));
     }
   }
   function mouth(ctx, feel, t, talks, tone, given) {
