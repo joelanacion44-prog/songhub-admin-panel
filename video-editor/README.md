@@ -162,6 +162,7 @@ Website para i-edit ang maiikling video:
 - **Apat na style na pinaganda**: 3D piksel (kamera at bibig), Stickman (kulay ng mundo, puting gilid), Cinematic block (ngiti), Craft (`paper-looks.js`: matingkad na papel)
 - **Sino ang gumagawa** (`story-cast.js`, `names.js`): kasarian mula sa pangalan, hanapbuhay, at kung ang bida o ang iba ang kumikilos sa pangungusap
 - **Hayop ang bida** (`story-beasts.js`, `bloke-stars.js`, `bloke-beasts.js`): 20 hayop na naglalakad, tumatahol, kumakagat at natutulog ayon sa kuwento
+- **Style ng video sa Automated prompt** (`videoStyle` sa `nodes.js`): 3D pixel, Cinematic block, Cinematic craft at Roblox; iisa ito at ang Style ng Animation node
 - **Storyboard** (`node-board.js`): bawat eksena bago gawin ang video, puwedeng baguhin ang kilos, lugar, oras at tauhan
 - **Basa sa kuwento** (`story-sense.js`): takot, mag-isa, kung sino ang dumating; ang hawak ay laging nasa ilalim ng mukha
 - **Iisang itsura** (`term.css`, class na `term` mula sa `lang.js`): hacker style sa buong site; ang dating kulay ay nasa Settings

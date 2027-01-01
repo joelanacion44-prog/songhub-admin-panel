@@ -702,7 +702,7 @@ function panelFor(node) {
     }
     if (node.type === 'toon' && name === 'style' && !node.values.show) inside.append(stylePictures(field));
     box.append(field);
-    inside.append(box);
+    inside.append(box); if (node.type === 'prompt' && name === 'topic') inside.append(...videoStyle(node));
   }
   inside.append(...late);
   if (node.type === 'speech') inside.append(...speechKeys(node));
@@ -773,6 +773,19 @@ function stylePictures(field) {
     const b = Object.assign(make('button'), { type: 'button', disabled: field.disabled }); b.setAttribute('aria-pressed', String(field.value === id)); const picture = make('i'); picture.style.backgroundPositionX = `${(i / (PICTURED.length - 1)) * 100}%`; b.append(picture, make('span', name));
     b.addEventListener('click', () => { if (field.value === id) return; field.before_ = JSON.stringify(graph); field.value = id; field.dispatchEvent(new Event('input')); field.dispatchEvent(new Event('change')); }); return b;
   })); return group;
+}
+// The style of the video, to be chosen where the prompt is made. Nothing is kept here: it is the style of the Animation node further on, so the two can never differ.
+const MAIN_STYLES = [['piksel', '3D pixel'], ['block', 'Cinematic block'], ['craft', 'Cinematic craft'], ['roblox', 'Roblox']];
+function videoStyle(node) {
+  const toons = graph.nodes.filter((n) => n.type === 'toon' && ancestors(graph, n.id).includes(node)); if (!toons.length) return [];
+  const { show, style } = toons[0].values; const now = show ? '' : style; const box = make('div', '', 'video-style'); const group = make('div', '', 'styles'); group.setAttribute('role', 'group'); group.setAttribute('aria-label', 'Style ng video');
+  group.append(...MAIN_STYLES.map(([id, name]) => {
+    const b = Object.assign(make('button'), { type: 'button', disabled: Boolean(stop) }); b.dataset.style = id; b.setAttribute('aria-pressed', String(now === id)); const picture = make('i'); picture.style.backgroundPositionX = `${(PICTURED.findIndex(([s]) => s === id) / (PICTURED.length - 1)) * 100}%`; b.append(picture, make('span', name));
+    b.addEventListener('click', () => { if (now === id) return; if (!free()) return; remember(); for (const n of toons) { n.values.style = id; n.values.show = ''; states.delete(n.id); } const at = $('inspector').querySelector('.inside')?.scrollTop || 0; changed(); const inside = $('inspector').querySelector('.inside'); if (inside) inside.scrollTop = at; $('inspector').querySelector(`.video-style [data-style=${id}]`)?.focus({ preventScroll: true }); status(`${name} na ang style ng video. Pindutin ang Simulan.`); }); return b;
+  }));
+  const more = Object.assign(make('button', 'Iba pang style'), { type: 'button' }); more.addEventListener('click', () => openNode(toons[0].id)); box.append(make('span', 'Style ng video'), group);
+  if (!MAIN_STYLES.some(([id]) => id === now)) { const [, , shows] = TYPES.toon.fields.find(([n]) => n === 'show'); const [, , looks] = TYPES.toon.fields.find(([n]) => n === 'style'); const p = make('p', 'Gamit ngayon: '); p.append(make('b', (show ? shows : looks).find(([id]) => id === (show || style))?.[1] || '')); box.append(p); }
+  box.append(more); return [box];
 }
 // What the chosen style looks like. Every picture is drawn once.
 // Three moments as they will really look: from the script when there is one, otherwise three everyday ones. Made when the node is seen, one after another, so that nothing stands still.

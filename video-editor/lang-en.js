@@ -9177,4 +9177,9 @@ Leon|Lion
 Kuneho|Rabbit
 Pagong|Turtle
 Buwaya|Crocodile
-Oso|Bear`);
+Oso|Bear
+Style ng video|Video style
+Iba pang style|More styles
+Gamit ngayon:|In use now:
+{0} na ang style ng video. Pindutin ang Simulan.|The video style is now {0}. Press Start.
+Cinematic craft|Cinematic craft`);
