@@ -6,7 +6,7 @@ export const KINDS = ['idea', 'script', 'post', 'list'];
 const MOST = 8000; // letters of the conversation that go along; the free AI reads only so much in a minute
 const MOST_SCENES = 12; // as many as the node page takes
 const MOST_SAY = 300;
-const TAGALOG = /\b(ang|mga|ng|nang|hindi|ito|natin|kung|yung|mo|ako|ko|sa|na|para|tungkol|paano|ano)\b/i;
+export const TAGALOG = /\b(ang|mga|ng|nang|hindi|ito|natin|kung|yung|mo|ako|ko|sa|na|para|tungkol|paano|ano|ba|na|ka|siya|ikaw|gusto|bakit|pagod|sino|kailan|uso|ngayon)\b/i;
 const text = { type: 'string' };
 const object = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 const ANSWER = object({

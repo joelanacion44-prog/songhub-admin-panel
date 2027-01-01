@@ -1,5 +1,6 @@
 // Jarvis on the home page: the same assistant as in the Nodes, and round it the pages of the site as the points of its net. It opens the page that is asked for, in writing or by voice,
 // and carries the idea for a video to the Nodes. It is fetched when the page is at rest, and stops drawing when it is not seen.
+import { canThink, readingTime, think } from './jarvis-brain.js';
 import { createEar, wordsOf } from './jarvis-ear.js';
 import { answerTo, meanOf, PLACES, placeOf } from './jarvis-mind.js';
 
@@ -17,16 +18,24 @@ export function startHome(role) {
   const leave = (href) => { scene?.act('nod'); setTimeout(() => { location.href = href; }, 650); };
 
   function order(text) {
-    text = text.trim(); if (!text) return field.focus(); const { ask } = meanOf(text, () => false); const { place, idea } = placeOf(text);
+    text = text.trim(); if (!text) return field.focus(); const { ask } = meanOf(text, () => false); const { place, idea } = placeOf(text, canThink());
+    if (asking) return note('Sandali, sinasagot ko pa ang nauna.');
     if (idea) { if (!owner) { note('Bubuksan ko ang AI chat. Doon isulat ang ideya mo.'); return leave(PLACES.chat[0]); } try { sessionStorage.setItem('jarvis-wish', idea.replace(/^(?:(?:hey|hi|ok|okay|hoy)[ ,]+)?jarvis[ ,.!]*/i, '')); } catch { /* it is asked again there */ } note('Dadalhin ko sa Nodes ang ideya mo.'); return leave('nodes.html#utos'); }
     if (['hello', 'who', 'thanks', 'clock'].includes(ask)) { scene?.act('wave'); return note(answerTo(ask, { clock: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) })); }
     if (ask === 'can') { scene?.act('nod'); return note('Sabihin ang page na bubuksan, gaya ng Photo o Kalendaryo, o ang video na gusto mong gawin.', 14); }
     if (place) { const [href, name, mine] = PLACES[place]; if (mine && !owner) { scene?.act('no'); return note('Para sa may-ari ng site ang page na iyan. Mag-sign in muna.'); } note(`Bubuksan ko ang ${name}.`); return leave(href); }
+    if (canThink() && !ask) return wonder(text);
     if (ask && owner) { note('Nasa Nodes ang sagot diyan. Bubuksan ko.'); return leave('nodes.html'); }
     scene?.act('no'); return note('Hindi ko naintindihan. Itanong: ano ang kaya mo?');
   }
+  let asking = false;
+  function wonder(text) { // what the rules do not know is asked of the AI
+    asking = true; scene?.mood('think'); note('Sandali, iniisip ko.', 32);
+    return think(text, `Page: Home. ${new Date().toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}. The user is ${owner ? 'the owner of the site and may open every page' : 'a guest who may open only live, editor, chat, photo, record, projects, settings and profile'}. Videos are made in the Nodes; what goes on there is not seen from here.`).then((got) => { note(got.reply, readingTime(got.reply)); scene?.act('nod');
+      if (got.act === 'make') setTimeout(() => order(`gawa ka ng video: ${got.what}`), 1200); else if (Object.hasOwn(PLACES, got.act) && (owner || !PLACES[got.act][2])) setTimeout(() => leave(PLACES[got.act][0]), 1300); else if (owner && ['start', 'stop', 'fix', 'result', 'node'].includes(got.act)) setTimeout(() => leave('nodes.html'), 1300); }).catch((error) => { console.warn(error); scene?.act('no'); note(error.message); }).finally(() => { asking = false; scene?.mood('idle'); });
+  }
   form.addEventListener('submit', (e) => { e.preventDefault(); const text = field.value; field.value = ''; order(text); });
-  const ear = createEar({ mic, wave, note, voice: (v) => scene?.voice(v), async hear(wav) { const word = sessionStorage.getItem(PASSWORD); if (!word) throw new Error('Mag-sign in muna para marinig kita. Puwede ring i-type ang utos.'); return wordsOf(wav, word); }, heard: (text) => { field.value = ''; order(text); }, changed: () => { const on = ear.on(); wave.hidden = !on; field.hidden = on; go.hidden = on; scene?.mood(on ? 'hear' : 'idle'); } });
+  const ear = createEar({ mic, wave, note, voice: (v) => scene?.voice(v), async hear(wav) { const word = sessionStorage.getItem(PASSWORD); if (!word) throw new Error('Mag-sign in muna para marinig kita. Puwede ring i-type ang utos.'); return wordsOf(wav, word); }, heard: (text) => { field.value = ''; order(text); }, changed: () => { const on = ear.on(); wave.hidden = !on; field.hidden = on; go.hidden = on; scene?.mood(on ? 'hear' : asking ? 'think' : 'idle'); } });
   mic.addEventListener('click', () => { if (!ear.on() && !sessionStorage.getItem(PASSWORD)) return note('Mag-sign in muna para marinig kita. Puwede ring i-type ang utos.'); return ear.listen(); });
 
   function pages() { // the net: each point is a link that can be reached with the keyboard too

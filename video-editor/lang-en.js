@@ -3148,7 +3148,7 @@ Pamagat, 2 hanggang 5 salita|Title, 2 to 5 words
 Maliit na tatak|Small label
 Tatlo ang mapagpipilian. Pindutin ang gusto mo, o baguhin ang salita.|There are three to choose from. Press the one you like, or change the words.
 Ang huling project|The last project
-Matagal sumagot ang AI. Subukan ulit.|The AI took too long to answer. Try again.
+Matagal sumagot ang AI. Subukan ulit.|The AI takes too long to answer. Try again.
 Shot {0}: {1} segundo, {2}|Shot {0}: {1} seconds, {2}
 Nakopya at napili na ang istilo. Pumili ng video mo sa itaas, tapos simulan.{0}|The style was copied and chosen. Choose your video above, then start.{0}
 Ilagay ang password para mabasa rin ang estilo ng text.|Enter the password to read the text style too.
@@ -9272,4 +9272,6 @@ Sabihin ang page na bubuksan, gaya ng Photo o Kalendaryo, o ang video na gusto m
 Para sa may-ari ng site ang page na iyan. Mag-sign in muna.|That page is for the owner of the site. Sign in first.
 Bubuksan ko ang {0}.|I will open {0}.
 Nasa Nodes ang sagot diyan. Bubuksan ko.|The answer is in the Nodes. I will open them.
-Mag-sign in muna para marinig kita. Puwede ring i-type ang utos.|Sign in first so that I can hear you. You can also type the order.`);
+Mag-sign in muna para marinig kita. Puwede ring i-type ang utos.|Sign in first so that I can hear you. You can also type the order.
+Sandali, iniisip ko.|One moment, I am thinking.
+Sandali, sinasagot ko pa ang nauna.|One moment, I am still answering the last one.`);

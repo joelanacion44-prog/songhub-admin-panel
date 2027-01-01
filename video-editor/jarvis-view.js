@@ -1,6 +1,7 @@
 // Jarvis: the third way to see the Nodes, as a command center. The assistant of light and the net of nodes stand in the middle (jarvis-stage.js); round them float the panels:
 // the state of the device, the nine robots and what each does now, the radar of the nodes, the console with the video that is being made, and a microphone for orders.
 // Everything shown is real: what the browser does not tell is said to be unknown. The microphone listens only after it is pressed, and Jarvis answers in words on the screen, never aloud.
+import { canThink, readingTime, think } from './jarvis-brain.js';
 import { createEar } from './jarvis-ear.js';
 import { nodeOf, TYPES } from './graph.js';
 import { answerTo } from './jarvis-mind.js';
@@ -20,7 +21,7 @@ export function crewOf(nodes, kindOf) {
 // How much of the last seconds the page was so busy that nothing else could happen, 0 to 100. tasks: [[start, length]] in ms. Pure.
 export const busyShare = (tasks, now, span = 4000) => Math.min(100, Math.round((tasks.reduce((sum, [from, long]) => sum + Math.max(0, Math.min(now, from + long) - Math.max(now - span, from)), 0) / span) * 100));
 
-// api: { graph, order, states, off(node), say(node), running, lack(), open(id), hear(wav): text, command(text): what is answered, time(), result(): is there a video, console: element }
+// api: { graph, order, states, off(node), say(node), running, lack(), open(id), hear(wav): text, command(text): what is answered, time(), result(): is there a video, told(text): writes an answer in the console, act({ act, what }): does what the AI chose, console: element }
 export function createJarvis(api) {
   const box = make('section', 'jv'); box.id = 'jarvis'; box.setAttribute('aria-label', 'Jarvis command center'); box.hidden = true;
   for (const name of ['pointerdown', 'wheel', 'touchstart', 'dblclick']) box.addEventListener(name, (e) => e.stopPropagation(), { passive: true });
@@ -60,7 +61,7 @@ export function createJarvis(api) {
     const busy = busyShare(tasks, performance.now()); past.push(busy); past.shift(); gauge('cpu', PRESSURE[pressure] || `${busy}% sa page na ito`, pressure ? { nominal: 0.2, fair: 0.5, serious: 0.8, critical: 1 }[pressure] : busy / 100, busy > 75 || pressure === 'critical' ? 'hot' : '');
     const m = performance.memory; gauge('mem', m ? `${size(m.usedJSHeapSize)} / ${size(m.jsHeapSizeLimit)}` : 'Hindi sinasabi ng browser', m ? m.usedJSHeapSize / m.jsHeapSizeLimit : 0, m && m.usedJSHeapSize / m.jsHeapSizeLimit > 0.8 ? 'hot' : '');
     const c = spark.getContext('2d'); c.clearRect(0, 0, 480, 72); c.beginPath(); past.forEach((v, i) => c.lineTo((i / 59) * 480, 68 - (v / 100) * 62)); c.strokeStyle = '#39cfff'; c.lineWidth = 3; c.stroke(); c.lineTo(480, 72); c.lineTo(0, 72); c.fillStyle = '#39cfff22'; c.fill();
-    const now = list.find((n) => kinds.get(n.id) === 'now'); box.dataset.mode = ear.on() ? 'hear' : now ? 'work' : 'idle'; scene?.mood(ear.on() ? 'hear' : running ? 'work' : bad ? 'bad' : 'idle');
+    const now = list.find((n) => kinds.get(n.id) === 'now'); box.dataset.mode = ear.on() ? 'hear' : now ? 'work' : 'idle'; scene?.mood(ear.on() ? 'hear' : asking ? 'think' : running ? 'work' : bad ? 'bad' : 'idle');
     screenNow(now); if (was === 'work' && !running) scene?.act(bad || team.some((c) => c.kind === 'bad') ? 'no' : 'cheer'); was = running ? 'work' : ''; const point = now || (lack[0]?.id && nodeOf(g, lack[0].id)); tag.dataset.id = point?.id || ''; if (point) put(tag, nameOf(point)); if (!point || !scene) tag.hidden = true;
     if (Date.now() > notice[1]) put(says, running ? [now ? `${nameOf(now)}: ${sayOf(now) || 'Gumagawa'}` : 'Gumagawa', api.time()].filter(Boolean).join('. ') : lack[0] ? `${lack[0].text}.` : done && done === all.length ? 'Tapos na ang lahat. Tingnan ang resulta.' : 'Handa na. Pindutin ang Simulan, o sabihin ang gusto mo.');
   }
@@ -70,6 +71,12 @@ export function createJarvis(api) {
     const list = api.order(); const used = list.filter((n) => kindOf(n) !== 'off'); const now = list.find((n) => kindOf(n) === 'now'); const running = api.running(); scene?.act(ask === 'hello' || ask === 'thanks' || ask === 'who' ? 'wave' : ask === 'trouble' && !running ? 'think' : 'nod');
     const answer = answerTo(ask, { running, now: now && nameOf(now), say: now && sayOf(now), left: api.time(), lack: api.lack().map((m) => m.text), bad: list.filter((n) => kindOf(n) === 'bad').map(nameOf), done: used.filter((n) => kindOf(n) === 'done').length, all: used.length, bots: crewOf(list, kindOf).filter((c) => c.all).length, result: api.result(), clock: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) }); note(answer, 9); return answer;
   }
+  // What nobody here knows is asked of the AI, once at a time. False when it cannot be asked: then the page does what it always did.
+  let asking = false; const facts = () => { const list = api.order(); const used = list.filter((n) => kindOf(n) !== 'off'); const now = list.find((n) => kindOf(n) === 'now'); return [`Page: Nodes. ${new Date().toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.`, api.running() ? `A video is being made now${now ? `, at ${nameOf(now)}: ${sayOf(now)}` : ''}. Time left: ${api.time() || 'not known'}.` : 'Nothing is running.', `Nodes, in order: ${used.map((n) => `${nameOf(n)} (${{ wait: 'waiting', now: 'working', done: 'done', bad: 'failed' }[kindOf(n)]})`).join(', ')}.`, `Missing: ${api.lack().map((m) => m.text).slice(0, 3).join('; ') || 'nothing'}.`, `Finished video here: ${api.result() ? 'yes' : 'no'}.`].join(' ').slice(0, 1200); };
+  function wonder(text) {
+    if (!canThink()) return false; if (asking) { note('Sandali, sinasagot ko pa ang nauna.'); return true; } asking = true; note('Sandali, iniisip ko.', 32); tell();
+    think(text, facts()).then((got) => { note(got.reply, readingTime(got.reply)); api.told(got.reply); scene?.act('nod'); if (got.act !== 'none') setTimeout(() => api.act(got), 1400); }).catch((error) => { console.warn(error); scene?.act('no'); note(error.message); api.told(error.message); }).finally(() => { asking = false; tell(); }); return true;
+  }
   // The screen that floats beside the assistant: the picture that is being made now, and how far it is.
   const view = make('canvas'); Object.assign(view, { width: 270, height: 540 }); let viewed = '';
   function screenNow(now) {
@@ -78,12 +85,12 @@ export function createJarvis(api) {
   }
 
   /* ---------- the microphone ---------- */
-  const ear = createEar({ mic, wave, note, voice: (v) => scene?.voice(v), hear: (wav) => api.hear(wav), changed: () => tell(), heard(text) { const answer = api.command(text); if (/^Hindi/.test(answer)) scene?.act('no'); else if (/^Narinig/.test(answer)) scene?.act('nod'); note(answer, 9); } });
+  const ear = createEar({ mic, wave, note, voice: (v) => scene?.voice(v), hear: (wav) => api.hear(wav), changed: () => tell(), heard(text) { const answer = api.command(text); if (/^Hindi/.test(answer)) scene?.act('no'); else if (/^Narinig/.test(answer)) scene?.act('nod'); note(answer, asking ? 32 : 9); } });
   const listen = () => { if (!ear.on()) box.scrollTo({ top: 0, behavior: 'smooth' }); return ear.listen(); };
 
   /* ---------- showing ---------- */
   const sides = () => (matchMedia('(min-width:1000px)').matches ? 318 : 0); let opening = null;
   const open = () => { opening ||= import('./jarvis-stage.js').then(({ createStage }) => { scene = createStage(canvas, { pick: (id) => api.open(id) }); scene.each((list, screen) => { const s = tag.dataset.id && list.find((x) => x.id === tag.dataset.id); tag.hidden = !s; if (!s) return; const [x, y] = screen(s); const edge = sides() + 60; tag.style.setProperty('transform', `translate(${Math.round(Math.max(edge, Math.min(canvas.clientWidth - edge, x)))}px,${Math.round(canvas.offsetTop + Math.max(14, y - 42))}px) translateX(-50%)`); }); signs = ''; new ResizeObserver(() => { if (on) scene.fit(sides()); }).observe(canvas); scene.fit(sides()); tell(); scene.show(on); box.classList.add('ready'); }).catch((error) => { console.warn(error); plain.hidden = false; canvas.hidden = true; }); return opening; }; // without 3D the rings of the page stand in its place
   function show(yes) { on = yes; box.hidden = !yes; clearInterval(beat); if (!yes) { ear.stop(); scene?.show(false); radar?.stop(); radar?.el.remove(); radar = null; signs = ''; return; } live.append(api.console); beat = setInterval(tell, 500); tell(); open().then(() => scene?.show(on)); }
-  return { el: box, reply, show, isOn: () => on, tell, listen, stage: () => scene };
+  return { el: box, reply, wonder, show, isOn: () => on, tell, listen, stage: () => scene };
 }

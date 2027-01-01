@@ -1,4 +1,5 @@
 import { chat, scenesOf } from './_chat.js';
+import { jarvis } from './_jarvis.js';
 import { ask } from './_gateway.js';
 import { denied, fail } from './_shared.js';
 import { metered } from './_meter.js';
@@ -13,6 +14,7 @@ async function answer(request) {
   if (refusal) return refusal;
 
   const { topic, to, seconds, ...more } = await request.json().catch(() => ({})) ?? {};
+  if (more.jarvis !== undefined) return jarvis(request, more);
   if (more.turns !== undefined) return chat(request, more);
   if (more.scenes !== undefined) return scenesOf(request, more.scenes);
   if (typeof topic !== 'string' || !topic.trim() || topic.length > 500 || !Object.hasOwn(LANGUAGES, to) || !LENGTHS.includes(seconds)) {

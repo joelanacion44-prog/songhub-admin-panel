@@ -1,5 +1,5 @@
 // The hacker look of the Nodes page: a console in the list that tells what really happens, with a line to type orders in, and the switch back to the usual look.
-import { meanOf } from './jarvis-mind.js';
+import { meanOf, wantsVideo } from './jarvis-mind.js';
 import { levelNow, NAMES, nextLevel, play, setOff, startSounds } from './node-sound.js';
 import { against, clearRuns, keepRun, readRuns, runsPart } from './node-data.js';
 import { TYPES } from './graph.js';
@@ -101,6 +101,7 @@ export function createConsole(api) {
   form.addEventListener('submit', (e) => { e.preventDefault(); order(field.value.trim(), true); });
   function order(text, own) { // gives the answer, for who spoke instead of typing
     text = text.trim(); if (!text) return ''; const meant = readOrder(text, api.nodes()).order && !['wish', 'open'].includes(readOrder(text, api.nodes()).order) ? {} : meanOf(text, (name) => Boolean(nodeFor(name, api.nodes()))); if (meant.ask) { const answer = api.reply(meant.ask); past.push(text); used = true; back = past.length; field.value = ''; line('in', '', text, own); line('note', 'Jarvis', answer); lines.scrollTop = lines.scrollHeight; keysNow = ''; keys(); return answer; } const heard = text; if (meant.order) text = meant.order; past.push(text); used = true; back = past.length; field.value = ''; line('in', '', text, own); const { order: what, node, rest, set } = readOrder(text, api.nodes());
+    if ((!what || (what === 'wish' && !wantsVideo(text))) && api.wonder(heard)) { lines.scrollTop = lines.scrollHeight; keysNow = ''; keys(); return 'Sandali, iniisip ko.'; }
     if (!what) note('Hindi ko kilala ang utos na iyan. I-type ang tulong'); else if (['open', 'off', 'on', 'try'].includes(what) && !node) note('Aling node? Isulat ang numero o pangalan'); else if (api.running() && ['on', 'off', 'try', 'add', 'wish', 'undo', 'set', 'mend'].includes(what)) note('Hintayin munang matapos, o i-type ang itigil'); else if (what === 'set') change(set); else DO[what](node, rest);
     lines.scrollTop = lines.scrollHeight; keysNow = ''; keys(); return what ? `Narinig ko: ${heard}` : 'Hindi ko naintindihan. Itanong: ano ang kaya mo?';
   }
@@ -130,7 +131,7 @@ export function createConsole(api) {
     if (what.textContent !== TYPES[type].name) { what.textContent = TYPES[type].name; if (!picture) film.hidden = true; } if (say && doing.textContent !== say) doing.textContent = say; big.textContent = part > 0 ? `${Math.round(part * 100)}%` : ''; big.hidden = !(part > 0);
     if (!picture?.width || Date.now() - drawnAt < 220) return; drawnAt = Date.now(); film.hidden = false; const h = 220; const w = Math.round((h * picture.width) / picture.height); if (film.width !== w || film.height !== h) Object.assign(film, { width: w, height: h }); film.getContext('2d').drawImage(picture, 0, 0, w, h);
   }
-  return { el: box, order: (text) => order(text, true), write(text) { field.value = text; keys(); }, usual: (type) => api.usual?.(type) || 0, loading: (id) => (isHack() && began && at.id === id ? load : null), dock(on) { box.classList.toggle('docked', on); if (on) folds(); else box.classList.remove('open'); }, sync, shown: isHack,
+  return { el: box, order: (text) => order(text, true), write(text) { field.value = text; keys(); }, told(who, text) { line('note', who, text); lines.scrollTop = lines.scrollHeight; }, usual: (type) => api.usual?.(type) || 0, loading: (id) => (isHack() && began && at.id === id ? load : null), dock(on) { box.classList.toggle('docked', on); if (on) folds(); else box.classList.remove('open'); }, sync, shown: isHack,
     begin() { play('start'); spent = []; report.hidden = true; began = Date.now(); used = true; last.id = ''; lines.replaceChildren(); note('Sinimulan'); if (pending) line('note', pending[0], pending[1], true).classList.add('batch'); pending = null; watch.hidden = false; film.hidden = true; drawnAt = 0; look(); beat = setInterval(tick, 1000); tick(); at = { id: '', type: '', part: 0, from: 0 }; clearInterval(spin); spin = setInterval(turn, calm ? 1000 : 110); },
     // One row for each node: it says what is done now and in the end how it went.
     tell(id, type, kind, say, part = 0, picture = null) {
