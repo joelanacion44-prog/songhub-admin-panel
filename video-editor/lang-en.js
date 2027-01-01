@@ -8722,7 +8722,7 @@ Nilaktawan: may sariling wakas ang kuwento, at mukhang sira kapag biglang bumali
 {0} tunog ang hininaan sa ilalim ng boses|{0} sounds were softened under the voice
 Hacker style|Hacker style
 Naka-on. Pindutin para sa karaniwang itsura|On. Press for the usual look
-Naka-off. Pindutin para i-on|Off. Press to turn it on
+Naka-off. Pindutin para i-on|Off. Press to switch on
 I-type: tulong|Type: help
 Utos|Command
 {0} node ang nakahanda|{0} nodes are ready
@@ -9287,4 +9287,20 @@ Ihahanda ko ang mga node. Pipiliin mo ang video pagkatapos.|I will prepare the n
 Ito ang plano ko. Magsisimula ako nang kusa, o baguhin mo muna.|This is my plan. I will start by myself, or change it first.
 Ito ang plano ko. Papalitan nito ang video na nandito, kaya ikaw ang magsimula.|This is my plan. It replaces the video that is here, so you start it.
 Binago ko na. Sabihin mong simulan kapag tama na.|I changed it. Tell me to start when it is right.
-Buong kuwento: may gusto, may hadlang, may wakas|Whole story: a wish, an obstacle, an ending`);
+Buong kuwento: may gusto, may hadlang, may wakas|Whole story: a wish, an obstacle, an ending
+Palakpak, pitik o sipol|Clap, snap or whistle
+Nakikinig. Dalawang palakpak o pitik, o isang sipol|Listening. Two claps or snaps, or one whistle
+Nakapahinga habang gumagawa|Resting while it works
+Pindutin ang screen para makinig|Touch the screen so that it listens
+Narinig ko ang palakpak.|I heard the clap.
+Narinig ko ang pitik.|I heard the snap.
+Narinig ko ang sipol.|I heard the whistle.
+Narinig ko ang palakpak. Magsisimula na.|I heard the clap. Starting now.
+Narinig ko ang pitik. Magsisimula na.|I heard the snap. Starting now.
+Narinig ko ang sipol. Magsisimula na.|I heard the whistle. Starting now.
+Sige, magsisimula na.|All right, starting now.
+{0} Tapos na ang video na ito. Ano ang susunod?|{0} This video is done. What is next?
+{0}. Ano ang gagawin ko?|{0}. What shall I do?
+{0} May kusang magpo-post dito, kaya pindutin ang Simulan.|{0} Something here posts by itself, so press Start.
+{0} Tungkol saan ang video?|{0} What is the video about?
+Hindi kaya ng browser na ito ang mikropono.|This browser cannot use the microphone.`);

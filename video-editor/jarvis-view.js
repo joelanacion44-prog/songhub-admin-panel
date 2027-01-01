@@ -2,12 +2,13 @@
 // the state of the device, the nine robots and what each does now, the radar of the nodes, the console with the video that is being made, and a microphone for orders.
 // Everything shown is real: what the browser does not tell is said to be unknown. The microphone listens only after it is pressed, and Jarvis answers in words on the screen, never aloud.
 import { canThink, readingTime, think } from './jarvis-brain.js';
+import { clapsOn, createClaps } from './jarvis-claps.js';
 import { createEar } from './jarvis-ear.js';
 import { nodeOf, TYPES } from './graph.js';
 import { answerTo } from './jarvis-mind.js';
 import { changeOf, isNo, isYes, LOOKS, planOf, TIMES } from './jarvis-plan.js';
 import { ACCENT, faceOf } from './live-hud.js';
-import { createRadar, placed } from './node-radar.js';
+import { createRadar } from './node-radar.js';
 import { NAMES, robotOf } from './nodes-hud.js';
 
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -22,7 +23,9 @@ export function crewOf(nodes, kindOf) {
 // How much of the last seconds the page was so busy that nothing else could happen, 0 to 100. tasks: [[start, length]] in ms. Pure.
 export const busyShare = (tasks, now, span = 4000) => Math.min(100, Math.round((tasks.reduce((sum, [from, long]) => sum + Math.max(0, Math.min(now, from + long) - Math.max(now - span, from)), 0) / span) * 100));
 
-// api: { graph, order, states, off(node), say(node), running, lack(), open(id), hear(wav): text, command(text): what is answered, time(), result(): is there a video, told(text): writes an answer in the console, act({ act, what }): does what the AI chose, show(): the finished video, usual(): the choices of the settings, keeps(): would something be lost,
+// The places of the nodes on the radar: a spiral from the first in the middle to the last at the edge, all equally far from each other, also when the board is one long line. Pure.
+export const spread = (list) => list.map((_, i) => { const r = Math.sqrt((i + 0.6) / list.length) * 0.84; const a = i * 2.39996 - Math.PI / 2; return { x: Math.cos(a) * r, y: Math.sin(a) * r, turn: (((i * 2.39996) / (2 * Math.PI)) % 1) }; });
+// api: { graph, order, states, off(node), say(node), running, lack(), open(id), hear(wav): text, command(text): what is answered, time(), result(): is there a video, told(text): writes an answer in the console, act({ act, what }): does what the AI chose, show(): the finished video, usual(): the choices of the settings, keeps(): would something be lost, start(): presses Start, alone(): does something post by itself,
 // begin(plan): makes the nodes and starts, edit(words): the window of the order, console: element }
 export function createJarvis(api) {
   const box = make('section', 'jv'); box.id = 'jarvis'; box.setAttribute('aria-label', 'Jarvis command center'); box.hidden = true;
@@ -30,7 +33,7 @@ export function createJarvis(api) {
   const stage = make('div', 'jv-stage'); const canvas = make('canvas'); canvas.setAttribute('aria-hidden', 'true'); const tag = key('', () => tag.dataset.id && api.open(tag.dataset.id), 'jv-tag'); tag.hidden = true; const plain = make('div', 'jv-plain'); plain.hidden = true; stage.append(canvas, plain, tag);
   const panel = (name, className) => { const p = make('section', `jv-panel ${className}`); const h = make('h3', '', name); p.append(h); return p; };
   /* the assistant */
-  const talk = make('div', 'jv-talk'); const says = make('p'); says.setAttribute('role', 'status'); const wave = make('canvas', 'jv-wave'); Object.assign(wave, { width: 440, height: 44 }); wave.setAttribute('aria-hidden', 'true'); const mic = key('Magsalita', () => listen(), 'jv-mic'); mic.setAttribute('aria-pressed', 'false'); const card = make('div', 'jv-plan'); card.hidden = true; const watch = key('Panoorin ang video', () => api.show(), 'primary jv-watch'); watch.hidden = true; talk.append(says, card, watch, wave, mic);
+  const talk = make('div', 'jv-talk'); const says = make('p'); says.setAttribute('role', 'status'); const wave = make('canvas', 'jv-wave'); Object.assign(wave, { width: 440, height: 44 }); wave.setAttribute('aria-hidden', 'true'); const mic = key('Magsalita', () => listen(), 'jv-mic'); mic.setAttribute('aria-pressed', 'false'); const card = make('div', 'jv-plan'); card.hidden = true; const watch = key('Panoorin ang video', () => api.show(), 'primary jv-watch'); watch.hidden = true; const clapKey = key('', () => claps.toggle(), 'jv-claps'); const clapName = make('b', '', 'Palakpak, pitik o sipol'); const clapSay = make('small'); clapKey.append(make('i'), clapName, clapSay); talk.append(says, card, watch, wave, mic, clapKey);
   /* the device */
   const system = panel('System', 'jv-system'); const rows = new Map(); for (const [id, name] of [['cpu', 'Processor'], ['mem', 'Memory'], ['tasks', 'Mga gawain'], ['bots', 'Mga bot']]) { const row = make('div', 'jv-meter'); const value = make('b'); const bar = make('i'); const line = make('span', '', name); row.append(line, value, bar); rows.set(id, [value, bar, row]); system.append(row); }
   const spark = make('canvas', 'jv-spark'); Object.assign(spark, { width: 480, height: 72 }); spark.setAttribute('aria-hidden', 'true'); rows.get('cpu')[2].after(spark);
@@ -47,13 +50,13 @@ export function createJarvis(api) {
 
   /* ---------- what the nodes tell ---------- */
   const kindOf = (n) => { const k = api.states.get(n.id)?.kind; return api.off(n) ? 'off' : k === 'skip' ? 'done' : k || 'wait'; }; const sayOf = (n) => { const w = api.console.querySelector('.console-watch'); return (w && !w.hidden && kindOf(n) === 'now' && w.querySelector('strong').textContent === TYPES[n.type].name && w.querySelector('p').textContent) || api.say(n); }; /* the newest words are there */ const nameOf = (n) => TYPES[n.type].name.split(' (')[0];
-  let on = false; let scene = null; let radar = null; let signs = ''; let beat = 0; let spots = []; let was = ''; let notice = ['', 0];
+  let on = false; let resting = false; let scene = null; let radar = null; let signs = ''; let beat = 0; let spots = []; let was = ''; let notice = ['', 0];
   const note = (text, seconds = 7) => { notice = [text, Date.now() + seconds * 1000]; put(says, text); };
   function rebuild() {
     const g = api.graph(); const sign = JSON.stringify([g.nodes.map((n) => [n.id, n.x, n.y]), g.wires]); if (sign === signs) return; signs = sign;
     const list = g.nodes; const [xs, ys] = [list.map((n) => n.x), list.map((n) => n.y)]; const [l, t, w, h] = [Math.min(...xs), Math.min(...ys), Math.max(1, Math.max(...xs) - Math.min(...xs)), Math.max(1, Math.max(...ys) - Math.min(...ys))]; const long = h > w * 1.4; // a board for a phone runs downwards: here it lies down
     scene?.setNet(list.map((n) => { const [a, b] = [((n.x - l) / w) * 2 - 1, ((n.y - t) / h) * 2 - 1]; return { id: n.id, kind: kindOf(n), x: long ? b : a, y: (long ? a : b) * 0.82 + Math.sin(n.x * 0.7 + n.y) * 0.16 }; }), g.wires.map((x) => [x.from, x.to]));
-    radar?.stop(); radar?.el.remove(); const at = placed(list); spots = list.map((n, i) => ({ ...at[i], id: n.id, kind: 'off' })); radar = createRadar(spots, { size: 196, pick: (id) => api.open(id), name: (id) => nameOf(nodeOf(api.graph(), id)), quiet: true }); radarSay.before(radar.el);
+    radar?.stop(); radar?.el.remove(); const at = spread(api.order()); spots = api.order().map((n, i) => ({ ...at[i], id: n.id, kind: 'off' })); radar = createRadar(spots, { size: 196, pick: (id) => api.open(id), name: (id) => nameOf(nodeOf(api.graph(), id)), quiet: true }); radarSay.before(radar.el);
   }
   function tell() {
     const g = api.graph(); if (!g || !on) return; rebuild(); const list = api.order(); const running = api.running(); const kinds = new Map(list.map((n) => [n.id, kindOf(n)])); const lack = api.lack(); scene?.setKinds(kinds);
@@ -64,7 +67,7 @@ export function createJarvis(api) {
     const m = performance.memory; gauge('mem', m ? `${size(m.usedJSHeapSize)} / ${size(m.jsHeapSizeLimit)}` : 'Hindi sinasabi ng browser', m ? m.usedJSHeapSize / m.jsHeapSizeLimit : 0, m && m.usedJSHeapSize / m.jsHeapSizeLimit > 0.8 ? 'hot' : '');
     const c = spark.getContext('2d'); c.clearRect(0, 0, 480, 72); c.beginPath(); past.forEach((v, i) => c.lineTo((i / 59) * 480, 68 - (v / 100) * 62)); c.strokeStyle = '#39cfff'; c.lineWidth = 3; c.stroke(); c.lineTo(480, 72); c.lineTo(0, 72); c.fillStyle = '#39cfff22'; c.fill();
     const now = list.find((n) => kinds.get(n.id) === 'now'); box.dataset.mode = ear.on() ? 'hear' : now ? 'work' : 'idle'; scene?.mood(ear.on() ? 'hear' : asking ? 'think' : running ? 'work' : bad ? 'bad' : 'idle');
-    screenNow(now); if (was === 'work' && !running) scene?.act(bad || team.some((c) => c.kind === 'bad') ? 'no' : 'cheer'); was = running ? 'work' : ''; const point = now || (lack[0]?.id && nodeOf(g, lack[0].id)); tag.dataset.id = point?.id || ''; if (point) put(tag, nameOf(point)); if (!point || !scene) tag.hidden = true;
+    if (running !== resting) { resting = running; if (running && soon) calm(); claps.want(on && !running); clapsTold(); } screenNow(now); if (was === 'work' && !running) scene?.act(bad || team.some((c) => c.kind === 'bad') ? 'no' : 'cheer'); was = running ? 'work' : ''; const point = now || (lack[0]?.id && nodeOf(g, lack[0].id)); tag.dataset.id = point?.id || ''; if (point) put(tag, nameOf(point)); if (!point || !scene) tag.hidden = true;
     watch.hidden = running || Boolean(draft) || !api.result(); if (Date.now() > notice[1] && !draft) put(says, running ? [now ? `${nameOf(now)}: ${sayOf(now) || 'Gumagawa'}` : 'Gumagawa', api.time()].filter(Boolean).join('. ') : lack[0] ? `${lack[0].text}.` : done && done === all.length ? 'Tapos na ang lahat. Tingnan ang resulta.' : 'Handa na. Pindutin ang Simulan, o sabihin ang gusto mo.');
   }
 
@@ -113,9 +116,21 @@ export function createJarvis(api) {
   const ear = createEar({ mic, wave, note, voice: (v) => scene?.voice(v), hear: (wav) => api.hear(wav), changed: () => tell(), heard(text) { const answer = api.command(text); if (/^Hindi/.test(answer)) scene?.act('no'); else if (/^Narinig/.test(answer)) scene?.act('nod'); if (!draft) note(answer, asking ? 32 : 9); } });
   const listen = () => { if (!ear.on()) box.scrollTo({ top: 0, behavior: 'smooth' }); return ear.listen(); };
 
+  /* ---------- claps, snaps and a whistle ---------- */
+  const HEARD = { clap: 'Narinig ko ang palakpak.', snap: 'Narinig ko ang pitik.', whistle: 'Narinig ko ang sipol.' }; let soon = 0;
+  const calm = () => { clearInterval(soon); soon = 0; if (!draft) { card.hidden = true; card.replaceChildren(); box.classList.remove('planning'); } };
+  const claps = createClaps({ busy: () => !on || api.running() || ear.on() || asking || soon > 0 || Boolean(document.querySelector('dialog[open]')), failed: (text) => note(text), changed: () => clapsTold(), heard: (kind) => signal(kind) });
+  function clapsTold() { const set = clapsOn(); clapKey.setAttribute('aria-pressed', String(set)); clapKey.dataset.live = String(claps.live()); put(clapSay, !set ? 'Naka-off. Pindutin para i-on' : claps.live() ? 'Nakikinig. Dalawang palakpak o pitik, o isang sipol' : api.running() ? 'Nakapahinga habang gumagawa' : 'Pindutin ang screen para makinig'); }
+  function signal(kind) { // the same as pressing Start, with three seconds to change one's mind; what cannot be started yet is asked for
+    scene?.act('wave'); box.scrollTo({ top: 0, behavior: 'smooth' }); if (draft && !asksAbout) { note(HEARD[kind]); startPlan(); return; } const list = api.order().filter((n) => kindOf(n) !== 'off'); const lack = api.lack().find((m) => m.stops); const over = list.length > 0 && list.every((n) => kindOf(n) === 'done');
+    if (draft || lack || over) { note(`${HEARD[kind]} ${over && !lack ? 'Tapos na ang video na ito. Ano ang susunod?' : lack ? `${lack.text}. Ano ang gagawin ko?` : 'Tungkol saan ang video?'}`, 10); setTimeout(() => { if (on && !ear.on() && !api.running()) listen(); }, 900); return; }
+    if (api.alone()) { note(`${HEARD[kind]} May kusang magpo-post dito, kaya pindutin ang Simulan.`, 10); return; }
+    let left = 3; const go = key('', () => { calm(); note('Sige, magsisimula na.', 6); api.start(); }, 'primary jv-go'); const acts = make('div', 'jv-acts'); acts.append(go, key('Huwag na', () => { calm(); note('Sige, hindi ko itutuloy.'); })); card.replaceChildren(acts); card.hidden = false; note(`${HEARD[kind]} Magsisimula na.`, 6); const tick = () => { go.textContent = `Simulan (${left})`; if (left-- <= 0) go.click(); }; tick(); soon = setInterval(tick, 1000);
+  }
+
   /* ---------- showing ---------- */
   const sides = () => (matchMedia('(min-width:1000px)').matches ? 318 : 0); let opening = null;
   const open = () => { opening ||= import('./jarvis-stage.js').then(({ createStage }) => { scene = createStage(canvas, { pick: (id) => api.open(id) }); scene.each((list, screen) => { const s = tag.dataset.id && list.find((x) => x.id === tag.dataset.id); tag.hidden = !s; if (!s) return; const [x, y] = screen(s); const edge = sides() + 60; tag.style.setProperty('transform', `translate(${Math.round(Math.max(edge, Math.min(canvas.clientWidth - edge, x)))}px,${Math.round(canvas.offsetTop + Math.max(14, y - 42))}px) translateX(-50%)`); }); signs = ''; new ResizeObserver(() => { if (on) scene.fit(sides()); }).observe(canvas); scene.fit(sides()); tell(); scene.show(on); box.classList.add('ready'); }).catch((error) => { console.warn(error); plain.hidden = false; canvas.hidden = true; }); return opening; }; // without 3D the rings of the page stand in its place
-  function show(yes) { on = yes; box.hidden = !yes; clearInterval(beat); if (!yes) { ear.stop(); if (draft) dropPlan(); scene?.show(false); radar?.stop(); radar?.el.remove(); radar = null; signs = ''; return; } live.append(api.console); beat = setInterval(tell, 500); tell(); open().then(() => scene?.show(on)); }
+  function show(yes) { on = yes; box.hidden = !yes; clearInterval(beat); claps.want(yes && !api.running()); clapsTold(); if (!yes) { ear.stop(); if (soon) calm(); if (draft) dropPlan(); scene?.show(false); radar?.stop(); radar?.el.remove(); radar = null; signs = ''; return; } live.append(api.console); beat = setInterval(tell, 500); tell(); open().then(() => scene?.show(on)); }
   return { el: box, reply, wonder, plan, early, show, isOn: () => on, tell, listen, stage: () => scene };
 }
