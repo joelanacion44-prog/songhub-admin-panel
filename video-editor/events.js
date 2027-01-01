@@ -11,7 +11,7 @@ const EVENTS = [
   ['funeral', w('inilibing|ililibing|nilibing|libing|lamay|ibinurol|kabaong|funeral|coffin|buried'), w('kabaong na walang')],
   ['baby', w('isinilang|ipinanganak|nanganak|bagong silang|sanggol|newborn|gave birth|baby (?:boy|girl)'), w('(?:ako|siya|sila) ay (?:ipinanganak|isinilang)|ipinanganak (?:siya|ako|akong|siyang)|was born')],
   ['arrest', w('(?:nahuli|hinuli|inaresto|dinakip|nadakip|pinosasan)(?: \\S+){0,3} (?:ng|ng mga) pulis|(?:inaresto|dinakip|pinosasan) (?:siya|sila|ako)|(?:was |were |got )?arrested'), null],
-  ['crash', w('nabangga|nabunggo|bumangga|nabundol|naaksidente|nagkabanggaan|nagbanggaan|crash(?:ed|es)?|car accident'), w('nabangga (?:\\S+ )?(?:sa|ang) (?:pinto|mesa|pader|balikat)')],
+  ['crash', w('nabangga|nabunggo|bumangga|nabundol|naaksidente|nagkabanggaan|nagbanggaan|crash(?:ed|es)?(?! of (?:waves|thunder|the waves))|car accident'), w('nabangga (?:\\S+ )?(?:sa|ang) (?:pinto|mesa|pader|balikat)|waves? crash\\w*|crash\\w* (?:waves|thunder|on the shore)|crash of')],
   ['wedding', w('nagpakasal|ikinasal|ikakasal|kinasal|araw ng kasal|kasal nila|got married|wedding|married (?:him|her)'), w('(?:hindi|ayaw|gusto|bago) (?:\\S+ ){0,3}(?:magpakasal|kasal|ikinasal)')],
   ['treasure', w('kayamanan|baul ng ginto|gintong nakabaon|treasure|chest of gold'), w('kayamanan (?:ang|ay)|ang tunay na kayamanan|true treasure')],
   ['quake', w('lumindol|lumilindol|lindol|earthquake'), null], ['bolt', w('kinidlatan|kumidlat|tinamaan ng kidlat|kidlat|lightning'), w('parang kidlat|kasimbilis ng kidlat|like lightning')],

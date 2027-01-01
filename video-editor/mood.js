@@ -10,7 +10,7 @@ const LATER = w('kinabukasan|makalipas|pagkaraan|lumipas|mula noon|the next (?:d
 const quiet = (say) => say.replace(/\b(?:hindi|walang|huwag|wag|never|not|no|without)\s+(?:na\s+|siya\s+|siyang\s+)*(natakot|takot|malungkot|galit|masaya|umiyak|scared|afraid|sad|angry|happy|cried)\b/giu, ' ').replace(/\b(?:gusto|nais|pangarap|sana|wanted|wished|dreamed|hoped)\b[^.,;]*/giu, ' ');
 // Gives for each line { feel, told }: feel is 'shock', 'fear', 'sad', 'angry', 'happy' or ''; told: the line itself says it.
 export function moodsOf(says) {
-  const fear = says.filter((s) => FEAR.test(quiet(s))).length; const eerie = isEerie(says.join(' ')) || fear >= 3 && !says.some((s) => /lindol|sunog|earthquake|fire/i.test(s)); let last = ''; let left = 0;
+  const fear = says.filter((s) => FEAR.test(quiet(s))).length; const eerie = isEerie(says.join(' ')) && fear >= Math.max(2, says.length * 0.16) || fear >= Math.max(3, says.length * 0.22) && !says.some((s) => /lindol|sunog|earthquake|fire/i.test(s)); let last = ''; let left = 0;
   return says.map((say, i) => {
     const s = quiet(String(say)); const end = i === says.length - 1; let feel = FEAR.test(s) ? 'shock' : ANGER.test(s) ? 'angry' : GRIEF.test(s) ? 'sad' : JOY.test(s) ? 'happy' : ''; const joy = JOY.test(s); const told = Boolean(feel);
     if (joy && feel === 'sad') feel = s.search(JOY) > s.search(GRIEF) ? 'happy' : 'sad'; if (eerie && ['happy', 'sad'].includes(feel) && i > 1 && !(end && feel === 'happy')) feel = 'fear'; // in a story of fear a smile is no comfort

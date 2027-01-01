@@ -4,7 +4,7 @@ import { T } from './bloke-kit.js';
 
 const { sin, abs, max, PI } = Math;
 // How high the face is, in the measure of the 3D people (their eyes are at 2.45): larger than in life, because it is the star.
-const FACE = { mouse: 0.9, bird: 1.1, chicken: 1.25, duck: 1.2, rabbit: 1.3, turtle: 0.95, cat: 1.4, dog: 1.55, snake: 1.35, fish: 1.1, monkey: 1.55, pig: 1.4, goat: 1.75, crocodile: 0.95, lion: 1.75, bear: 1.9, emu: 2.5, cow: 1.9, carabao: 1.9, horse: 2.4 };
+const FACE = { mouse: 0.9, bird: 1.1, chicken: 1.25, duck: 1.2, rabbit: 1.3, turtle: 0.95, cat: 1.4, dog: 1.55, snake: 1.35, fish: 0.95, monkey: 1.55, pig: 1.4, goat: 1.75, crocodile: 0.95, lion: 1.75, bear: 1.9, emu: 2.5, cow: 1.9, carabao: 1.9, horse: 2.4 };
 export function star(kind, seed = 0, feel = 'plain', shrink = 1) {
   const it = beast(kind, seed); const root = new T.Group(); const pivot = new T.Group(); root.add(pivot); pivot.add(it); it.rotation.y = -PI / 2; const size = (FACE[kind] || 1.5) / (it.userData.face || 0.9) * shrink; it.scale.setScalar(size); const { top, body } = it.userData.parts || {}; const low = ['sad', 'shock'].includes(feel);
   Object.assign(root.userData, { star: true, eye: [0, 0, 0], faceAt: (FACE[kind] || 1.5) * shrink,

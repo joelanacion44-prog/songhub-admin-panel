@@ -30,6 +30,11 @@ export { beastIn } from './beast-words.js';
 export function beast(kind, seed = 0) {
   const b = KINDS[kind];
   const root = new T.Group();
+  if (b.fish && !isPixel()) { // round, with fins and a tail that beats
+    const k = new Kit(); k.ball(0, 0.62, 0, 0.5, b.coat, { scale: [1.45, 0.92, 0.62] }).ball(0.1, 0.48, 0, 0.42, b.belly, { scale: [1.4, 0.72, 0.64], ink: false }).ball(0.72, 0.56, 0, 0.1, '#f2a0a0', { scale: [0.6, 0.7, 1.5] }).ball(-0.05, 1.1, 0, 0.26, '#f4b53a', { scale: [1.3, 0.8, 0.22] }); for (const s of [-1, 1]) { k.ball(0.44, 0.74, s * 0.25, 0.13, '#ffffff', { scale: [1, 1, 0.5], ink: false }).ball(0.48, 0.74, s * 0.3, 0.075, '#191531', { scale: [1, 1, 0.5], ink: false }).ball(0.51, 0.78, s * 0.335, 0.025, '#ffffff', { ink: false }).ball(0.08, 0.5, s * 0.34, 0.2, '#f4b53a', { scale: [1.1, 0.7, 0.3] }); for (let i = 0; i < 3; i++) k.ball(-0.12 - i * 0.2, 0.68, s * (0.31 - i * 0.035), 0.05, '#8fd0ff', { scale: [1, 1.5, 0.4], ink: false }); }
+    const body = k.done(); const f = new Kit(); f.ball(-0.24, 0.2, 0, 0.24, '#f4b53a', { scale: [1, 1.1, 0.24] }).ball(-0.24, -0.2, 0, 0.24, '#f4b53a', { scale: [1, 1.1, 0.24] }); const tail = f.done(); tail.position.set(-0.64, 0.62, 0); root.add(body, tail);
+    root.userData.move = (t, speed = 0) => { tail.rotation.y = sin(t * (7 + speed * 6) + seed) * 0.6; body.rotation.y = sin(t * (7 + speed * 6) + seed + 1) * 0.08; root.rotation.x = sin(t * 3 + seed) * 0.06; }; root.userData.size = 1.9; root.userData.face = 0.9; return root;
+  }
   if (b.fish) {
     const k = new Kit(); k.box(0, 0.2, 0, 1.3, 0.8, 0.4, b.coat, '', { round: 0.1 }).box(0, 0.16, 0, 1, 0.24, 0.42, b.belly).box(-0.2, 0.98, 0, 0.5, 0.24, 0.1, b.coat).box(0.7, 0.4, 0, 0.24, 0.4, 0.34, b.coat);
     for (const s of [-1, 1]) k.box(0.44, 0.64, s * 0.2, 0.2, 0.2, 0.06, '#fff').box(0.48, 0.66, s * 0.22, 0.1, 0.12, 0.06, '#191531', '', { ink: false });

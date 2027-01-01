@@ -179,7 +179,7 @@ function build(plan) {
   if (GIANT.test(say) && !inside && !paper) { giant = somebody({ who: 'farmer', top: '#3f8f4f', legs: '#5a4636', skin: '#e8a08c', hair: '#3f9f3f', old: false }, danger ? 'angry' : feel === 'plain' ? 'happy' : feel, 1); giant.scale.setScalar(8.5); giant.position.set(1, -11, -30); giant.userData.asleep = ASLEEP.test(say); scene.add(giant); }
 
   // The thing of the line: beside the person, and once more on a stand for the shot from close by.
-  const amount = amountIn(say);
+  const found = amountIn(say); const amount = found && /^\d{1,2}$/.test(found) && !/\b(?:piso|pisong|pesos?|php|pera|bayad|presyo|halaga|utang|sahod|dollars?|bucks|cents?)\b|[₱$]/i.test(say) ? '' : found; // "number 3" is no money
   const items = plan.star ? [] : plan.items?.filter((e) => !(animal && /[\u{1F400}-\u{1F43F}\u{1F980}-\u{1F9AE}]/u.test(e))).filter((k) => !(inside && isVehicle(k) && !/\b(?:laruan\w*|toy)\b/i.test(say)) && !(plan.event && !plan.show.length) && !(inSky(k) || /[✈🚁🚢⛵🚤🛶🚆🚂🚇🏦🏥🏫🏢🏬🏭🏛🏟🏰⛪🏨🏪🏊]/u.test(k)) && (plan.show.length || !/[⭐❤💡🌟🛡]/u.test(k)) && !(plan.fireworks && /[🎆🎇🧨✨]/u.test(k))) || []; // these are guesses for a line without a thing
   if (real && !herd.length && !plan.star) { // things that only the 3D world has, and what the line itself puts in a hand
     const has = (k) => items.some((q) => q.replace(/\uFE0F/g, '') === k.replace(/\uFE0F/g, '')); const only = plan.show.filter((k) => realOf(k) && !keyOf(k) && !has(k)); if (only.length) { if (!plan.show.some((k) => keyOf(k))) items.length = 0; items.unshift(...only); }

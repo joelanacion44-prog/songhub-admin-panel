@@ -48,7 +48,7 @@ export function planStage({ say = '', picture = '', draw = null, set = {}, cast 
   const role = d.who || '';
   const one = chosen || (role && role !== 'nobody' ? role : lead);
   const layout = { side: 'point', arc: 'think', hero: 'view', finish: 'cheer' }[set.layout];
-  let act = layout || (d.own && d.act) || (['', 'talk', 'work', 'hold', 'walk', 'point', 'think', 'sad'].includes(d.act || '') && doingIn(say.toLowerCase())) || d.act || doingIn(text) || first(DOES, text) || ['talk', 'point', 'hold'][i % 3];
+  let act = layout || ((d.own || d.sure) && d.act) || (['', 'talk', 'work', 'hold', 'walk', 'point', 'think', 'sad'].includes(d.act || '') && doingIn(say.toLowerCase())) || d.act || doingIn(text) || first(DOES, text) || ['talk', 'point', 'hold'][i % 3];
   if (!layout && !chosen && (role === 'nobody' || (!draw && /\b(close-?up|overhead view|wide view)\b/.test(text) && i % 2 === 1))) act = 'view';
   if (act === 'work' && at === 'sky' && !d.own) act = 'point';
   const female = /\b(woman|mother|she|her|girl|babae|nanay|lola|ate)\b/i.test(story);

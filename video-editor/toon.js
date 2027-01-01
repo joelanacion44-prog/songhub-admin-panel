@@ -16,6 +16,7 @@ import { ANIMAL_ACTS, namesBeast, suffers } from './story-beasts.js';
 import { dress } from './folk.js';
 import { grown } from './life.js';
 import { childIn } from './arrive.js';
+import { beatOf } from './two-beats.js';
 import { clamp } from './things.js';
 
 const FPS = 30;
@@ -42,6 +43,9 @@ export const PLACE_NAMES = { ...STAGES, night: 'Gabi sa lungsod' };
 export const LAYOUT_NAMES = { side: 'Nagtuturo', arc: 'Nag-iisip', hero: 'Malaking bagay', finish: 'Masaya, may confetti' };
 export const THING_NAMES = { coin: 'Barya', bill: 'Pera', bank: 'Alkansya', chart: 'Paglago', house: 'Bahay', book: 'Libro', phone: 'Cellphone', laptop: 'Laptop', food: 'Pagkain', heart: 'Puso', clock: 'Orasan', car: 'Kotse', fish: 'Isda', boat: 'Bangka', tree: 'Puno', star: 'Bituin', trophy: 'Tropeo', bulb: 'Ideya', gift: 'Regalo', plane: 'Eroplano', note: 'Musika', weight: 'Ehersisyo', camera: 'Camera', bag: 'Pamimili', drop: 'Tubig', shield: 'Ligtas' };
 export function planScene(scene, i, count, story = scene.picture || '', who = '', style = '') {
+  if (scene.then) { // two sentences, two deeds, in the same place
+    const { then, whole, ...one } = scene; if (!LIT.includes(style)) return planScene({ ...one, say: whole }, i, count, story, who, style); const plan = planScene(one, i, count, story, who, style); const d = one.draw || {}; const next = { ...then, draw: { ...then.draw, ...(d.fixed && { place: d.place, time: d.time, fixed: true }), ...(d.weather && { weather: d.weather }) } }; plan.then = planScene(next, i, count, story, who, style); plan.then.n = plan.n + 5; return plan;
+  }
   const { say = '', picture = '', motion = '', set = {} } = scene; const way = commutes(say) && !set.things?.length && !scene.draw?.own;
   const text = way ? picture.replace(/laptop|computer|work|office|desk/gi, '') : `${say} ${picture}`;
   const things = [...new Set(WORDS.filter(([re]) => re.test(text)).map(([, thing]) => thing))].slice(0, i ? 3 : 2); // the title is above the first scene
@@ -91,7 +95,7 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
   if (event === 'arrest' && scene.cast?.part === 'acts' && scene.cast.other) { const who = scene.cast.other; stage.person = looked(dress(who, seed + 41, ['woman', 'girl', 'grandmother'].includes(who)), apart(faceOf(who, 77 + (scene.cast.key || 0) * 53))); } // "the boss was arrested": he is taken away, not the one of the story
   // How it feels: what the line says, or what is still left from the lines before. Who is somebody else than the one of the story only feels what this line says.
   const mood = LIT.includes(style) && !scene.draw?.own && !set.layout && !scene.star ? scene.cast?.mood : null; if (mood?.feel && (part !== 'acts' || mood.told)) { const face = FACE_OF[stage.act]; const free = !face || ['happy', 'plain', ...(mood.feel === 'happy' ? [] : ['doubt'])].includes(face); if (mood.feel === 'happy' ? !face : free && !['laugh', 'dance', 'sing', 'guitar', 'selfie'].includes(stage.act)) stage.feeling ??= mood.feel; }
-  if (!scene.star && !scene.draw?.own && LIT.includes(style) && /\b(?:binuhat|buhat|kinarga|karga|niyakap|yakap|inakay|carried|picked up)\b/i.test(say) && namesBeast(say)) { stage.lifts = true; stage.pair = stage.meet = false; stage.show = []; stage.act = 'take'; } // the animal itself is in the arms
+  if (!scene.star && !scene.draw?.own && LIT.includes(style) && /\b(?:binuhat|buhat|kinarga|karga|niyakap|yakap|inakay|hawak|hinawakan|carried|picked up|grabbed|held|holding|clutch(?:ed|ing))\b/i.test(say) && namesBeast(say)) { stage.lifts = true; stage.pair = stage.meet = false; stage.show = []; stage.act = 'take'; } // the animal itself is in the arms
   if (scene.star && LIT.includes(style) && !scene.draw?.own && !set.layout) { stage.star = scene.star; stage.act = scene.star.act || (stage.act === 'together' ? 'nod' : stage.act === 'carry' ? 'walk' : ANIMAL_ACTS.includes(stage.act) ? stage.act : 'look'); if (stage.act === 'stagger') stage.act = 'scold'; stage.pair = Boolean(scene.star.with && !scene.star.with.many); stage.meet = stage.pair; stage.mate = stage.pair ? suffers(stage.act) : ''; stage.show = []; stage.wheels = ''; stage.event = ''; stage.guess = false; }
   return {
     ...stage, act: LIT.includes(style) ? stage.act : ALIKE[stage.act] || stage.act, engine: LIT.includes(style) ? lookFor(engine, { ...stage, say, seed }) : null, say, style, seed, chosen: set.things || [],
@@ -110,13 +114,15 @@ const STYLES = Object.fromEntries(LIT.map((style) => [style, drawBloke]));
 
 // Gets the pictures of a scene; before that a scene is drawn without its things.
 export async function readyScene(plan) {
+  if (plan.then) await readyScene(plan.then);
   await prepare(plan); if (LIT.includes(plan.style) && Object.hasOwn(DOINGS, plan.act) && !plan.show?.length && !plan.chosen.length) plan.items = []; // a doing brings its own things; guessed ones would only be in the way
   if (LIT.includes(plan.style)) await readyBloke(plan);
   if (plan.style && plan.items?.length && !plan.chosen.length) plan.things = plan.items.slice(0, 3).filter(keyOf);
   return plan;
 }
 // The picture of a scene at time t, of so many seconds.
-export function drawToon(ctx, w, h, t, seconds, plan) {
+export function drawToon(ctx, w, h, t_, seconds_, whole) {
+  const [plan, t, seconds] = beatOf(whole, t_, seconds_);
   if (plan.host) { drawHost(ctx, w, h, t, plan); return; }
   if (STYLES[plan.style]) STYLES[plan.style](ctx, w, h, t, clamp(t / seconds), plan); else drawStage(ctx, w, h, t, seconds, plan);
   if (plan.air) drawAir(ctx, w, h, t, plan.air, plan.time === 'night');
@@ -124,7 +130,7 @@ export function drawToon(ctx, w, h, t, seconds, plan) {
 }
 
 // Asks for that picture beforehand, so that the page does not stand still for it.
-export const aheadToon = async (w, h, t, seconds, plan) => { if (STYLES[plan.style] && !plan.host) await aheadBloke(w, h, t, clamp(t / seconds), plan); };
+export const aheadToon = async (w, h, t_, seconds_, whole) => { const [plan, t, seconds] = beatOf(whole, t_, seconds_); if (STYLES[plan.style] && !plan.host) await aheadBloke(w, h, t, clamp(t / seconds), plan); };
 
 // Makes the clip of a scene. onFrame(canvas, part) sees every picture; stopped() ends it early with null.
 // quiet: without the sound of the place.

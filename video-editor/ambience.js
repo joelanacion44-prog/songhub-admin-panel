@@ -1,4 +1,5 @@
 // The sound of a drawn scene: short sounds of what happens in it. Nothing goes on under the whole scene and nothing is longer than a second: the owner does not want long sounds. All of it is made on the device, so nothing is fetched and nothing has to be paid.
+import { halvesOf } from './two-beats.js';
 import { heardAt } from './doings.js';
 import { moveOf } from './held.js';
 import { RATE as SFX, SOUND_KINDS, synth } from './sfx.js';
@@ -80,7 +81,7 @@ const EVENTS = {
 
 // The whole sound of a scene as one buffer, or null when nothing would be heard.
 export async function ambienceOf(plan, seconds) {
-  const { events } = soundsOf(plan, seconds);
+  const events = halvesOf(plan, seconds).flatMap(([half, from, long]) => soundsOf(half, long).events.map(([at, name]) => [at + from, name])); // the sounds of both halves, each in its time
   if (!events.length) return null;
   const c = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
   const out = c.createGain();
