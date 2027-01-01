@@ -90,8 +90,8 @@ function surface(name) {
 }
 // Paper: short fibres, light and dark.
 function fibres(c) { for (let i = 0; i < 900; i++) { const [x, y, a] = [chance(i * 2.3) * TILE, chance(i * 5.9) * TILE, chance(i * 9.1) * 6.3]; const l = 4 + chance(i * 1.7) * 13; c.strokeStyle = i % 2 ? `rgba(60,40,30,${0.05 + chance(i) * 0.09})` : 'rgba(255,255,255,.34)'; c.lineWidth = 0.8 + chance(i * 3) * 1.1; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); } }
-// A pencil world: everything is white paper with a breath of its colour, only strong red and yellow stay.
-const pale = (mat) => { mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 c = diffuseColor.rgb; float hi = max(c.r, max(c.g, c.b)); float lo = min(c.r, min(c.g, c.b)); float strong = smoothstep(.5, .75, hi - lo) * step(c.b, c.r * .3) * step(c.b, c.g + .02); vec3 grey = vec3(dot(c, vec3(.3, .59, .11))); vec3 sheet = mix(vec3(.97, .965, .94), mix(grey, c, .8), .2); sheet *= .8 + .2 * smoothstep(0., .5, grey.r); diffuseColor.rgb = mix(sheet, c, strong * .9); }'); }; mat.customProgramCacheKey = () => 'pale'; return mat; };
+// A world of water colours on white paper: everything has its own colour, only soft; strong red and yellow stay as they are.
+const pale = (mat) => { mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 c = diffuseColor.rgb; float hi = max(c.r, max(c.g, c.b)); float lo = min(c.r, min(c.g, c.b)); float strong = smoothstep(.5, .75, hi - lo) * step(c.b, c.r * .3) * step(c.b, c.g + .02); vec3 grey = vec3(dot(c, vec3(.3, .59, .11))); vec3 sheet = mix(vec3(.97, .965, .94), mix(grey, c, 1.25), .58 + .36 * (1. - smoothstep(.02, .3, grey.r))); sheet *= .86 + .14 * smoothstep(0., .5, grey.r); diffuseColor.rgb = mix(sheet, c, strong * .9); }'); }; mat.customProgramCacheKey = () => 'pale'; return mat; };
 // Three steps of light instead of a soft fall: that is what makes it look drawn.
 let steps = null;
 function ramp() {

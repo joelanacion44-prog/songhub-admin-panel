@@ -144,12 +144,13 @@ function pixelFaces(feel, look) {
         else { const tall = feel === 'shock' ? 4 : 3; dot(x, 9 - tall, 4, tall, '#fff'); dot(s ? 9 : 5, 9 - tall + (feel === 'shock' ? 1 : 0), 2, feel === 'shock' ? 2 : tall, s === 1 && look.old ? '#4a6a8a' : ['#3a6ad8', '#4a2f24', '#2f8f5b'][look.eyes % 3]); if (feel === 'doubt' || feel === 'angry') dot(x, 6, 4, 1, look.skinDark); }
         const y = { shock: 3, sad: 4, angry: 5, happy: 4 }[feel] || 4;
         dot(x, y, 4, 1, look.brow); if (feel === 'angry') dot(in1, y + 1, 2, 1, look.brow); if (feel === 'sad' || feel === 'shock') dot(in1, y - 1, 2, 1, look.brow);
-        if (look.old) { dot(x - 1, 5, 6, 1, '#4b4668'); dot(x - 1, 9, 6, 1, '#4b4668'); dot(s ? 14 : 2, 5, 1, 5, '#4b4668'); }
+        if (look.old && !look.glasses) { dot(x - 1, 5, 6, 1, '#4b4668'); dot(x - 1, 9, 6, 1, '#4b4668'); dot(s ? 14 : 2, 5, 1, 5, '#4b4668'); }
       }
       dot(7, 9, 2, 1, look.skinDark);
       const o = [0, 1, 2, 3][col];
-      const red = '#9c3a3a';
-      if (feel === 'sad' && !o) { dot(5, 12, 6, 1, red); dot(4, 13, 1, 1, red); dot(11, 13, 1, 1, red); } else if (feel === 'happy') { dot(4, 11, 8, 1, o ? INK : red); if (!o) { dot(3, 10, 1, 1, red); dot(12, 10, 1, 1, red); } else { dot(5, 12, 6, 1, '#fff'); if (o > 1) dot(5, 13, 6, o - 1, '#c4404a'); } } else { dot(5, 12, 6, 1, o ? INK : red); if (o) dot(5, 13, 6, Math.min(2, o), o > 1 ? '#7c1f2a' : INK); }
+      const red = look.lip;
+      if (feel === 'sad' && !o) { dot(5, 12, 6, 1, red); dot(4, 13, 1, 1, red); dot(11, 13, 1, 1, red); } else if (feel === 'happy') { dot(4, 11, 8, 1, o ? INK : red); if (!o) { dot(3, 10, 1, 1, red); dot(12, 10, 1, 1, red); } else { dot(5, 12, 6, 1, '#fff'); if (o > 1) dot(5, 13, 6, o - 1, '#c4404a'); } } else if (feel === 'plain' && !o) { dot(5, 12, 6, 1, red); dot(4, 11, 1, 1, red); dot(11, 11, 1, 1, red); } else { dot(5, 12, 6, 1, o ? INK : red); if (o) dot(5, 13, 6, Math.min(2, o), o > 1 ? '#7c1f2a' : INK); }
+      if (feel === 'happy') { dot(1, 10, 2, 1, look.blush); dot(13, 10, 2, 1, look.blush); }
       if (feel === 'sad') dot(13, 9 + col, 1, 2, '#58b8ff');
       if (look.beard) { dot(2, 11, 2, 4, look.brow); dot(12, 11, 2, 4, look.brow); dot(4, 14, 8, 2, look.brow); }
       c.restore();
@@ -197,7 +198,7 @@ function pixelBody(look, feel, seed, deed) {
   if (wear?.includes('glasses')) { const k = new Kit({ lines: true }); const rim = (x, y, w, h) => k.box(x * P, y * P, 4.5 * P, w * P, h * P, 0.5 * P, '#241f30', '', { ink: false }); for (const s of [-1, 1]) { rim(s * 2, 5.1, 3, 0.45); rim(s * 2, 2.7, 3, 0.45); rim(s * 0.7, 2.7, 0.45, 2.8); rim(s * 3.3, 2.7, 0.45, 2.8); k.box(s * 4.3 * P, 4.4 * P, 1.6 * P, 0.5 * P, 0.5 * P, 6 * P, '#241f30', '', { ink: false }); } rim(0, 4.3, 1.2, 0.45); head.add(k.done()); }
   if (wear?.includes('moustache')) { const k = new Kit({ lines: true }); k.box(0, 2.1 * P, 4.3 * P, 4 * P, 0.8 * P, 0.6 * P, hair, '', { ink: false }); head.add(k.done()); }
   head.children[0].receiveShadow = false;
-  const faceOf_ = (f) => board(8 * P, 8 * P, CELL * 4, CELL * 2, pixelFaces(f, { old, skinDark: darker(skin), brow: old ? '#b9b4c4' : hair, eyes: seed, beard: who === 'grandfather' }), { clear: true, dotsPer: 32 / (8 * P) * 2 }); const face = faceOf_(feel);
+  const faceOf_ = (f) => board(8 * P, 8 * P, CELL * 4, CELL * 2, pixelFaces(f, { old, skinDark: darker(skin), lip: `#${new T.Color(skin).lerp(new T.Color('#5e0f1c'), 0.72).getHexString()}`, blush: `#${new T.Color(skin).lerp(new T.Color('#ff6a6a'), 0.45).getHexString()}`, glasses: wear?.includes('glasses'), brow: old ? '#b9b4c4' : hair, eyes: seed, beard: who === 'grandfather' }), { clear: true, dotsPer: 32 / (8 * P) * 2 }); const face = faceOf_(feel);
   face.material.map.repeat.set(0.25, 0.5); face.position.set(0, 4 * P, 4.06 * P); face.receiveShadow = false; head.add(face);
   if (['boy', 'girl'].includes(who)) { root.scale.setScalar(0.72); head.scale.setScalar(1.2); }
   if (who === 'student') root.scale.setScalar(0.86);

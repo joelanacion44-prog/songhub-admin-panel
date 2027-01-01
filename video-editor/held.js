@@ -36,7 +36,7 @@ export function namedInHand(say, find) {
 export const howOf = (key) => HOW[plain(key)] || SMALL[plain(key)]?.how || {};
 
 // Puts it in the hand of a person of any style, after the person has moved. steady: for a shot from close by the hand is still.
-const CALM = new Set(['', 'talk', 'think', 'sad', 'walk', 'sit', 'sit_down', 'stand_up', 'point', 'hold', 'cry', 'run']);
+const CALM = new Set(['', 'talk', 'think', 'sad', 'walk', 'sit', 'sit_down', 'stand_up', 'point', 'hold', 'cry', 'run', 'tremble']);
 const ease = (p) => { const x = min(1, max(0, p)); return x * x * (3 - 2 * x); };
 // How far it is out of the hand at a time: 0 in the hand, 1 where it was or comes. when: the second of the word.
 export function outOf(move, t, when) { if (!move) return 0; const p = (t - when) / (move.kind === 'drop' ? 0.62 : 0.55); return move.kind === 'pick' ? 1 - ease(p) : move.kind === 'drop' ? min(1, max(0, p)) : ease(p); }

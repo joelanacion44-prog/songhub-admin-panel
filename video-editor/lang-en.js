@@ -9163,4 +9163,5 @@ Salon|Salon
 Zoo|Zoo
 Swimming pool|Swimming pool
 Ruta ng kuwento|Route of the story
-{0} mahabang tunog ang inalis|{0} long sounds removed`);
+{0} mahabang tunog ang inalis|{0} long sounds removed
+Stickman: itim na guhit, malambot na kulay|Stickman: black lines, soft colours`);

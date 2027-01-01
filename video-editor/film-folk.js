@@ -35,12 +35,12 @@ const at = (parent, x, y, z, build) => { const g = new T.Group(); g.position.set
 
 const CELL = 256;
 const mouths = (feel, skin, girl) => (c) => {
-  const lip = mixed(skin, '#8a2f3a', girl ? 0.7 : 0.45);
+  const lip = isToy() ? mixed(skin, '#8a2f3a', girl ? 0.7 : 0.45) : mixed(skin, girl ? '#7a1830' : '#571420', 0.74); // seen on every skin
   for (let i = 0; i < 4; i++) {
-    c.save(); c.translate(i * CELL + 128, 118); Object.assign(c, { lineCap: 'round', lineJoin: 'round', strokeStyle: lip, lineWidth: 9 });
+    c.save(); c.translate(i * CELL + 128, 118); Object.assign(c, { lineCap: 'round', lineJoin: 'round', strokeStyle: lip, lineWidth: isToy() ? 9 : 11 });
     for (const s of [-1, 1]) { const g = c.createRadialGradient(s * 88, -22, 2, s * 88, -22, 36); g.addColorStop(0, `rgba(240,92,92,${girl ? 0.42 : 0.24})`); g.addColorStop(1, 'rgba(240,92,92,0)'); c.fillStyle = g; c.fillRect(s * 88 - 38, -60, 76, 76); }
     const o = [0, 12, 26, 42][i]; const w = { happy: 48, shock: 25, sad: 32, angry: 34 }[feel] || 32;
-    if (!o) { c.beginPath(); if (feel === 'happy') { c.moveTo(-w, -6); c.quadraticCurveTo(0, 42, w, -6); } else if (feel === 'sad') { c.moveTo(-w, 22); c.quadraticCurveTo(0, -8, w, 22); } else if (feel === 'angry') { c.moveTo(-w, 10); c.lineTo(w, 6); } else { c.moveTo(-w * 0.8, 6); c.quadraticCurveTo(0, 16, w * 0.9, 2); } c.stroke(); c.restore(); continue; }
+    if (!o) { c.beginPath(); if (feel === 'happy') { c.moveTo(-w, -6); c.quadraticCurveTo(0, 42, w, -6); } else if (feel === 'sad') { c.moveTo(-w, 22); c.quadraticCurveTo(0, -8, w, 22); } else if (feel === 'angry') { c.moveTo(-w, 10); c.lineTo(w, 6); } else if (feel === 'plain' && !isToy()) { c.moveTo(-w * 1.05, 0); c.quadraticCurveTo(0, 27, w * 1.05, -2); } else { c.moveTo(-w * 0.8, 6); c.quadraticCurveTo(0, 16, w * 0.9, 2); } c.stroke(); c.restore(); continue; }
     c.beginPath(); if (feel === 'happy') { c.moveTo(-w, -8); c.quadraticCurveTo(0, 4, w, -8); c.quadraticCurveTo(w * 0.75, o * 1.5 + 6, 0, o * 1.5 + 6); c.quadraticCurveTo(-w * 0.75, o * 1.5 + 6, -w, -8); } else if (feel === 'sad') { c.moveTo(-w, o * 0.9 + 4); c.quadraticCurveTo(-w * 0.6, -14, 0, -14); c.quadraticCurveTo(w * 0.6, -14, w, o * 0.9 + 4); c.quadraticCurveTo(0, o * 0.7, -w, o * 0.9 + 4); } else c.ellipse(0, 8, w * (feel === 'shock' ? 1 : 0.9), o * (feel === 'shock' ? 1 : 0.72), 0, 0, 7);
     c.closePath(); const inside = new Path2D(); inside.rect(-120, -120, 240, 240); c.fillStyle = '#5a1424'; c.fill(); c.stroke(); c.save(); c.clip(); c.fillStyle = '#fffaf2'; c.beginPath(); c.roundRect(-w * 0.8, -40, w * 1.6, feel === 'happy' ? 46 : 32, 8); c.fill(); c.fillStyle = '#e4606e'; c.beginPath(); c.ellipse(0, o * 1.35 + 14, w * 0.7, o * 0.62, 0, 0, 7); c.fill(); c.restore(); c.restore();
   }

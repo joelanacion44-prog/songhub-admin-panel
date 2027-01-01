@@ -15,7 +15,7 @@ export function paperFolk(p, { feel = 'plain', seed = 0, engine = null, small = 
   const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.35, side: T.DoubleSide, fog: true, toneMapped: false })); mesh.castShadow = !small; const root = new T.Group(); const base = new T.Group(); base.add(mesh); root.add(base); const twin = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.35, side: T.DoubleSide, color: '#d6e6ee' })); twin.visible = false;
   const worn = [wear(T, mesh.material, style, side), wear(T, twin.material, style, side)].filter(Boolean);
   const child = ['boy', 'girl', 'student'].includes(p.who); let part = ''; let last = ''; const flow = flowing();
-  if (engine) mesh.material.color.lerpColors(new T.Color('#ffffff'), new T.Color(engine.body[0]).lerp(new T.Color(engine.body[1]), 0.6), Math.min(1, engine.body[2] * (night ? 2.6 : 1.6))); // the light of the place on the whole drawing: it costs nothing; the mirror shows the same
+  if (engine) mesh.material.color.lerpColors(new T.Color('#ffffff'), new T.Color(engine.body[0]).lerp(new T.Color(engine.body[1]), 0.6), Math.min(1, engine.body[2] * (night ? 2.6 : 1.6) * (style === 'craft' ? 0.55 : 1))); // the light of the place on the whole drawing: it costs nothing; the mirror shows the same
   twin.material.color.copy(mesh.material.color).multiplyScalar(0.9);
   Object.assign(root.userData, { paper: true, sheet: mesh, eye: [0, 0, 0], away: false, flip: false, near: false, twin,
     move(time, deed, talks) {

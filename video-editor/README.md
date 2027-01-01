@@ -159,6 +159,7 @@ Website para i-edit ang maiikling video:
 - **Mapa sa mga hilera** (`rowsFor` sa `graph.js`): ang mahabang workflow ay tumutuloy sa susunod na hilera para kita ang kabuuan
 - **Maiikling tunog lang** (`tooLong` sa `ending.js`): walang tunog na lampas mga isang segundo at walang tuloy-tuloy na tunog ng lugar, maliban sa pinili mo mismo; hindi na rin kusang tumatalon ang tauhan sa tuwa
 - **Tauhan at gamit ng kuwento** (`story-cast.js`): natatandaan kung sino ang bida, sino ang kasama, at ano ang hawak mula eksena hanggang eksena
+- **Apat na style na pinaganda**: 3D piksel (kamera at bibig), Stickman (kulay ng mundo, puting gilid), Cinematic block (ngiti), Craft (`paper-looks.js`: matingkad na papel)
 - **Storyboard** (`node-board.js`): bawat eksena bago gawin ang video, puwedeng baguhin ang kilos, lugar, oras at tauhan
 - **Basa sa kuwento** (`story-sense.js`): takot, mag-isa, kung sino ang dumating; ang hawak ay laging nasa ilalim ng mukha
 - **Iisang itsura** (`term.css`, class na `term` mula sa `lang.js`): hacker style sa buong site; ang dating kulay ay nasa Settings
