@@ -33,7 +33,8 @@ export function createCrew(T, { tones, kit, floor = -1.6, size = 0.2, tintOf = (
   const [m, q, e, v, s, base, part, tone] = [new T.Matrix4(), new T.Quaternion(), new T.Euler(), new T.Vector3(), new T.Vector3(), new T.Matrix4(), new T.Matrix4(), new T.Color()]; const set = (mesh, i, x, y, z, rx, ry, rz, k = 1) => { part.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), s.setScalar(k)); mesh.setMatrixAt(i, m.multiplyMatrices(base, part)); };
   const STATE = { now: '#ffc45a', done: '#59f5c0', bad: '#ff6b6b', wait: '#39cfff', off: '#36536a' }; const ink = {}; const paint = () => { for (const [k, c] of Object.entries(STATE)) ink[k] = new T.Color(k === 'wait' || k === 'now' ? tintOf(c) : c); skin.uniforms.lamp.value.set(tintOf('#39cfff')); dark.uniforms.lamp.value.set(tintOf('#39cfff')); }; paint(); let kinds = Array(COUNT).fill('wait');
   const placeOf = (b) => [cos(b.a) * b.r, sin(b.a) * b.r];
-  function step(t, dt) {
+  let pace = 1; let own = 0; function step(_, dt_) {
+    const dt = dt_ * pace; own += dt; const t = own;
     minds.step(t, dt, kinds); minds.bots.forEach((b) => {
       const [x, z] = placeOf(b); const go = b.walk; const swing = sin(b.step) * 0.62 * go; const bob = abs(cos(b.step)) * 0.055 * go; const works = b.act === 'work'; const talks = b.act === 'talk'; base.compose(v.set(x, floor + bob * size, z), q.setFromEuler(e.set(0, PI / 2 - b.face, 0)), s.setScalar(size)); const nod = talks ? sin(t * 5 + b.i * 2) * 0.07 : works ? 0.12 : sin(t * 1.3 + b.i) * 0.03;
       for (const mesh of [body, visor, eyes]) set(mesh, b.i, 0, 0, 0, go * 0.07 + nod * 0.6, 0, sin(b.step) * 0.035 * go); set(legs, b.i * 2, -0.16, 0.62, 0, swing, 0, 0); set(legs, b.i * 2 + 1, 0.16, 0.62, 0, -swing, 0, 0); const type = works ? 1 : 0; const say = talks ? sin(t * 4 + b.i) * 0.5 - 0.6 : 0;
@@ -42,5 +43,5 @@ export function createCrew(T, { tones, kit, floor = -1.6, size = 0.2, tintOf = (
     }); base.identity(); for (let i = 0; i < 18; i++) { const p = minds.packets[Math.floor(i / 3)]; const at = p ? p.at - (i % 3) * 0.05 : -1; if (at <= 0) { set(balls, i, 0, -50, 0, 0, 0, 0, 0.0001); continue; } const [ax, az] = placeOf(minds.bots[p.from]); const [bx, bz] = placeOf(minds.bots[p.to]); const far = hypot(ax - bx, az - bz); set(balls, i, ax + (bx - ax) * at, floor + 0.42 + sin(at * PI) * min(0.7, 0.15 + far * 0.2), az + (bz - az) * at, 0, 0, 0, max(0.1, 0.34 - (i % 3) * 0.09)); balls.setColorAt(i, colours[p.from]); }
     for (const mesh of [body, visor, eyes, legs, arms, signs, rings, screens, balls]) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
   }
-  return { group, step, paint, kinds(list) { kinds = list; }, minds };
+  return { group, step, pace(k) { pace = k; }, paint, kinds(list) { kinds = list; }, minds };
 }

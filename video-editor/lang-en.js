@@ -2041,7 +2041,7 @@ walang tunog|no sound
 may tunog na ulit|sound is back
 nakatago, pati sa export|hidden, also in the export
 makikita na ulit|visible again
-Lakas: {0}|Volume: {0}
+Lakas: {0}|Strength: {0}
 Patayin ang tunog|Mute
 Itago|Hide
 {0}. Mababawi ito sa I-undo.|{0}. You can undo this.
@@ -9317,4 +9317,25 @@ Turkesa at magenta|Turquoise and magenta
 Itim, pilak at ginto|Black, silver and gold
 Berde at kahel na HUD|Green and orange HUD
 Lila at electric blue|Purple and electric blue
-Indigo at nagbabagang kahel|Indigo and glowing orange`);
+Indigo at nagbabagang kahel|Indigo and glowing orange
+Mga handang ayos ng effect|Ready sets of effects
+{0} sa {1} ang naka-on|{0} of {1} are on
+Pinatay muna para hindi mag-lag: {0}. Buksan dito kung gusto mo pa rin.|Switched off for now so that nothing lags: {0}. Switch it on here if you still want it.
+Ito ang VFX Library.|This is the VFX Library.
+Naka-off na: {0}|Now off: {0}
+Balanse|Balanced
+Maliliit na bot|Small bots
+Umiikot na mundo sa likod ni Jarvis|A turning world behind Jarvis
+Mga bilog at sukatan na parang target|Circles and scales, like a target
+Sinag mula sa sahig at kutitap ng hologram|A beam from the floor and the flicker of a hologram
+Mga daan ng ilaw sa sahig|Paths of light on the floor
+Salaming panel at mga lumulutang na salamin|Glass panels and floating panes
+Liwanag ng mga node at linya|The light of the nodes and lines
+Alon ng ilaw kapag may nangyari|A wave of light when something happens
+Liwanag at bilis ng reactor|Light and speed of the reactor
+Mga tuldok ng ilaw na umaakyat|Points of light that rise
+Mga buntot ng ilaw sa paligid|Tails of light around him
+Ilaw sa katawan na sumusunod sa boses at gawa|Light on his body that follows voice and work
+Naglalakad at nagtatrabaho sa paligid|They walk and work around him
+Galaw ng tanawin sa mouse o pagtagilid ng phone|The view moves with the mouse or the tilt of the phone
+Mga guhit ng screen sa panel at kay Jarvis|Lines of a screen on the panels and on Jarvis`);

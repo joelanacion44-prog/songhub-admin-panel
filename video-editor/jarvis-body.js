@@ -19,13 +19,13 @@ export function lightKit(T) {
 
 // low and size: where its middle hangs in the room and how large it is; bright: how strong its light is in a lit room. clock: { value: seconds }, shared with the light of the place. calm(): no growing.
 export function createBody(T, { clock, low = 0, size = 1, bright = 1, calm = () => false }) {
-  const { add, glow, arc, bake, recolour } = lightKit(T); const skins = []; const lamp = { value: new T.Color('#1a7fcc') }; const energy = { value: 0 }; const shine_ = { value: new T.Color('#39cfff') };
+  const { add, glow, arc, bake, recolour } = lightKit(T); const skins = []; const lamp = { value: new T.Color('#1a7fcc') }; const energy = { value: 0 }; const proj = { value: 0.5 }; const lines = { value: 1 }; const react = { value: 0.8 }; const shine_ = { value: new T.Color('#39cfff') };
   // The skin of a hologram: a robot of lit plates that lets light through at its edges, with very fine lines that run upward; it fades out towards the bottom.
-  const skin = (tone, { rim = 1, body = 0.92, fade = -9, base = 0.12, shine = 0.5 } = {}) => { const m = new T.ShaderMaterial({ transparent: true, uniforms: { t: clock, lamp, energy, low: { value: low }, size: { value: size }, tone: { value: new T.Color(tone) }, rim: { value: rim }, body: { value: body }, fade: { value: fade }, base: { value: base }, shine: { value: shine } },
-    vertexShader: 'varying vec3 n; varying vec3 p; varying float y; uniform float low; uniform float size; void main() { n = normalize(normalMatrix * normal); vec4 w = modelMatrix * vec4(position, 1.); y = (w.y - low) / size; vec4 v = viewMatrix * w; p = v.xyz; gl_Position = projectionMatrix * v; }',
-    fragmentShader: `uniform float t; uniform vec3 tone; uniform float rim; uniform float body; uniform float fade; uniform float base; uniform float shine; uniform vec3 lamp; uniform float energy; varying vec3 n; varying vec3 p; varying float y;
+  const skin = (tone, { rim = 1, body = 0.92, fade = -9, base = 0.12, shine = 0.5 } = {}) => { const m = new T.ShaderMaterial({ transparent: true, uniforms: { t: clock, lamp, energy, proj, lines, low: { value: low }, size: { value: size }, tone: { value: new T.Color(tone) }, rim: { value: rim }, body: { value: body }, fade: { value: fade }, base: { value: base }, shine: { value: shine } },
+    vertexShader: 'varying vec3 n; varying vec3 p; varying float y; uniform float low; uniform float size; uniform float t; uniform float proj; void main() { n = normalize(normalMatrix * normal); vec4 w = modelMatrix * vec4(position, 1.); y = (w.y - low) / size; w.x += step(1. - proj * .028, sin(floor(y * 13.) * 5.3 + floor(t * 9.) * 2.1)) * .07 * proj * size; vec4 v = viewMatrix * w; p = v.xyz; gl_Position = projectionMatrix * v; }',
+    fragmentShader: `uniform float t; uniform vec3 tone; uniform float rim; uniform float body; uniform float fade; uniform float base; uniform float shine; uniform vec3 lamp; uniform float energy; uniform float proj; uniform float lines; varying vec3 n; varying vec3 p; varying float y;
       void main() { vec3 N = normalize(n); vec3 E = normalize(-p); if (dot(N, E) < 0.) N = -N; vec3 L = normalize(vec3(-.45, .8, .6)); float f = pow(1. - max(0., dot(N, E)), 2.4); float d = max(0., dot(N, L)); float under = max(0., -N.y * .8 + N.z * .2) * (.3 + energy * 1.5) * (1. + .15 * sin(t * 9.) * energy); float s = pow(max(0., dot(N, normalize(L + E))), 46.);
-        float line = .95 + .05 * sin(y * 210. - t * 3.); float scan = smoothstep(.035, 0., abs(fract(y * .22 - t * .11) - .5)); vec3 c = (tone * (base + d * .5 + f * 1.15 * rim + scan * .35) + lamp * under + vec3(.75, .95, 1.) * s * shine) * line * ${bright.toFixed(2)};
+        float line = 1. - lines * .13 * (.5 + .5 * sin(y * 210. - t * 3.)) - proj * .16 * step(.9, sin(t * 31.) * sin(t * 13.7)); float scan = smoothstep(.035, 0., abs(fract(y * .22 - t * .11) - .5)); vec3 c = (tone * (base + d * .5 + f * 1.15 * rim + scan * .35) + lamp * under + vec3(.75, .95, 1.) * s * shine) * line * ${bright.toFixed(2)};
         float a = min(1., body + f) * smoothstep(fade, fade + .6, y); if (a < .1) discard; gl_FragColor = vec4(pow(c, vec3(.74)), a); }` }); skins.push([m, tone]); return m; };
   const suit = skin('#1668a6', { fade: -1.55, base: 0.1 }); const plate = skin('#bfe8ff', { fade: -1.55, base: 0.16, shine: 0.7, rim: 0.7 }); const shell = skin('#58bdf6', { base: 0.14, shine: 0.9 }); const glass = skin('#08395f', { rim: 0.9, body: 0.985, base: 0.015, shine: 1.3 }); const gold = skin('#ffbe55', { base: 0.3, shine: 0.9, fade: -1.55 });
   const white = glow('#dff8ff'); const blue = glow('#39cfff', 0.9); const body = new T.Group(); const head = new T.Group(); head.position.y = 0.72; body.add(head);
@@ -75,9 +75,9 @@ export function createBody(T, { clock, low = 0, size = 1, bright = 1, calm = () 
     for (const i of [0, 1]) reach(i);
     if (doing === 'nod') head.rotation.x += sin(g * 7) * 0.16; if (doing === 'no') head.rotation.y += sin(g * 13) * 0.24; if (doing === 'think' || mode === 'think') head.rotation.z += 0.1;
     if (born < 0) born = t; const grown = calm() ? 1 : 1 - (1 - min(1, (t - born) / 1.3)) ** 3; body.scale.setScalar(max(0.02, grown) * size);
-    energy.value += (min(1, busy * 0.35 + loud * 0.9 + flash) - energy.value) * min(1, dt * 7); chestRing.rotation.z = t * (0.5 + busy * 1.6);
+    energy.value += (min(1, busy * 0.35 + loud * 0.9 + flash) * react.value - energy.value) * min(1, dt * 7); chestRing.rotation.z = t * (0.5 + busy * 1.6);
     return grown;
   }
   const paint = (tint) => { recolour(tint); for (const [m, tone] of skins) m.uniforms.tone.value.set(tint(tone)); lamp.value.set(tint('#1a7fcc')); shine_.value.set(tint('#39cfff')); };
-  return { group: body, paint, step, act(name) { gesture = name; since = clock.value; }, quiet: () => clock.value > since + 14, born: () => born };
+  return { group: body, paint, looks(values) { proj.value = values.projection; lines.value = values.scan; react.value = values.light * 1.25; }, step, act(name) { gesture = name; since = clock.value; }, quiet: () => clock.value > since + 14, born: () => born };
 }
