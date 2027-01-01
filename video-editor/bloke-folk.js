@@ -31,7 +31,7 @@ function faceSheet(feel, old) {
           if (feel === 'angry' || feel === 'doubt') { c.fillStyle = 'rgba(25,21,49,.92)'; c.beginPath(); c.arc(x, -16, r, PI * 1.08, PI * 1.92); c.fill(); }
           c.lineWidth = 8;
         }
-        const inner = { sad: -11, angry: 13, shock: -4, doubt: s > 0 ? -7 : 5 }[feel] || 0; // how far the end near the nose goes down
+        const inner = { fear: -14, sad: -11, angry: 13, shock: -4, doubt: s > 0 ? -7 : 5 }[feel] || 0; // how far the end near the nose goes down
         const up = feel === 'shock' ? -70 : -56;
         path(x - s * 22, up + inner, x + s * 22, up - inner * 0.5);
         if (old) { c.lineWidth = 4; path(x - 18, 18, x, 25, x + 18, 18); c.lineWidth = 8; }
@@ -39,7 +39,7 @@ function faceSheet(feel, old) {
       // the mouth: shut, a little, half, wide
       const o = [0, 9, 19, 30][col];
       const [w, y] = [feel === 'happy' ? 38 : 24, 46];
-      if (!o) { if (feel === 'happy') path(-w, y - 8, 0, y + 20, w, y - 8); else if (feel === 'sad') path(-w, y + 12, 0, y - 10, w, y + 12); else path(-w * 0.7, y, w * 0.7, y); } else {
+      if (!o) { if (feel === 'happy') path(-w, y - 8, 0, y + 20, w, y - 8); else if (feel === 'sad') path(-w, y + 12, 0, y - 10, w, y + 12); else if (feel === 'fear') path(-w * 0.8, y + 8, 0, y - 5, w * 0.8, y + 8); else path(-w * 0.7, y, w * 0.7, y); } else {
         c.fillStyle = '#7c1f3a'; c.beginPath();
         if (feel === 'happy') { c.moveTo(-w, y - 10); c.lineTo(w, y - 10); c.quadraticCurveTo(w * 0.8, y + o * 1.5, 0, y + o * 1.5); c.quadraticCurveTo(-w * 0.8, y + o * 1.5, -w, y - 10); } else c.ellipse(0, y + o * 0.3, w * 0.82, o, 0, 0, 7);
         c.closePath(); c.fill(); c.stroke(); c.save(); c.clip(); c.fillStyle = '#fff'; c.fillRect(-w, y - 40, w * 2, feel === 'happy' ? 38 : 30 - o * 0.4); c.fillStyle = '#ee6b82'; c.beginPath(); c.ellipse(0, y + o * 1.25, w * 0.6, o * 0.55, 0, 0, 7); c.fill(); c.restore();
@@ -143,13 +143,13 @@ function pixelFaces(feel, look) {
         else if (row) dot(x, 8, 4, 1, INK);
         else { const tall = feel === 'shock' ? 4 : 3; dot(x, 9 - tall, 4, tall, '#fff'); dot(s ? 9 : 5, 9 - tall + (feel === 'shock' ? 1 : 0), 2, feel === 'shock' ? 2 : tall, s === 1 && look.old ? '#4a6a8a' : ['#3a6ad8', '#4a2f24', '#2f8f5b'][look.eyes % 3]); if (feel === 'doubt' || feel === 'angry') dot(x, 6, 4, 1, look.skinDark); }
         const y = { shock: 3, sad: 4, angry: 5, happy: 4 }[feel] || 4;
-        dot(x, y, 4, 1, look.brow); if (feel === 'angry') dot(in1, y + 1, 2, 1, look.brow); if (feel === 'sad' || feel === 'shock') dot(in1, y - 1, 2, 1, look.brow);
+        dot(x, y, 4, 1, look.brow); if (feel === 'angry') dot(in1, y + 1, 2, 1, look.brow); if (['sad', 'shock', 'fear'].includes(feel)) dot(in1, y - 1, 2, 1, look.brow);
         if (look.old && !look.glasses) { dot(x - 1, 5, 6, 1, '#4b4668'); dot(x - 1, 9, 6, 1, '#4b4668'); dot(s ? 14 : 2, 5, 1, 5, '#4b4668'); }
       }
       dot(7, 9, 2, 1, look.skinDark);
       const o = [0, 1, 2, 3][col];
       const red = look.lip;
-      if (feel === 'sad' && !o) { dot(5, 12, 6, 1, red); dot(4, 13, 1, 1, red); dot(11, 13, 1, 1, red); } else if (feel === 'happy') { dot(4, 11, 8, 1, o ? INK : red); if (!o) { dot(3, 10, 1, 1, red); dot(12, 10, 1, 1, red); } else { dot(5, 12, 6, 1, '#fff'); if (o > 1) dot(5, 13, 6, o - 1, '#c4404a'); } } else if (feel === 'plain' && !o) { dot(5, 12, 6, 1, red); dot(4, 11, 1, 1, red); dot(11, 11, 1, 1, red); } else { dot(5, 12, 6, 1, o ? INK : red); if (o) dot(5, 13, 6, Math.min(2, o), o > 1 ? '#7c1f2a' : INK); }
+      if (['sad', 'fear'].includes(feel) && !o) { dot(5, 12, 6, 1, red); dot(4, 13, 1, 1, red); dot(11, 13, 1, 1, red); } else if (feel === 'happy') { dot(4, 11, 8, 1, o ? INK : red); if (!o) { dot(3, 10, 1, 1, red); dot(12, 10, 1, 1, red); } else { dot(5, 12, 6, 1, '#fff'); if (o > 1) dot(5, 13, 6, o - 1, '#c4404a'); } } else if (feel === 'plain' && !o) { dot(5, 12, 6, 1, red); dot(4, 11, 1, 1, red); dot(11, 11, 1, 1, red); } else { dot(5, 12, 6, 1, o ? INK : red); if (o) dot(5, 13, 6, Math.min(2, o), o > 1 ? '#7c1f2a' : INK); }
       if (feel === 'happy') { dot(1, 10, 2, 1, look.blush); dot(13, 10, 2, 1, look.blush); }
       if (feel === 'sad') dot(13, 9 + col, 1, 2, '#58b8ff');
       if (look.beard) { dot(2, 11, 2, 4, look.brow); dot(12, 11, 2, 4, look.brow); dot(4, 14, 8, 2, look.brow); }

@@ -189,7 +189,7 @@ function headOf(ctx, person, feel, t, talks, seed) { // around 0,0; the head is 
       oval(ctx, x, ey, 9.5, 15, INK, 0); oval(ctx, x + 3, ey - 6, 3.4, 4, '#fff', 0);
       if (feel === 'doubt' || feel === 'angry') { ctx.fillStyle = '#fff'; ctx.fillRect(x - 15, ey - 22, 30, 16); line(ctx, [[x - 15, ey - 6], [x + 15, ey - 6]], 6); }
     }
-    const lift = { sad: side * 12, angry: -side * 13, shock: 0, doubt: side > 0 ? -8 : 3, happy: 0, plain: 0 }[feel];
+    const lift = { fear: side * 13, sad: side * 12, angry: -side * 13, shock: 0, doubt: side > 0 ? -8 : 3, happy: 0, plain: 0 }[feel];
     const high = feel === 'shock' ? -46 : -31;
     line(ctx, [[x - 16, ey + high - lift / 2], [x + 16, ey + high + lift / 2]], 7);
   }

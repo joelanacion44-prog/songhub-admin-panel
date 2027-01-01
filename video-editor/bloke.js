@@ -186,6 +186,7 @@ function build(plan) {
   }
   let name = plan.star ? '' : animal ? `beast:${animal.kind}` : propFor(say, items, real);
   if (real && !pixel && isThere(name, plan.at, inside)) name = '';
+  if (['house', 'hut'].includes(name) && ['haunted', 'mansion', 'home', 'village', 'farm'].includes(plan.spot)) name = ''; // the house is the place itself, not a toy of it
   if (plan.meet && !plan.show.length && !animal) name = ''; // somebody comes; nothing that the line does not say
   if (plan.host || (Object.hasOwn(DOINGS, plan.act) && !plan.show.length && !animal)) name = '';
   if (amount && !plan.star && !plan.host && !herd.length && (!name || !['phone', 'jeep', 'trike', 'fridge', 'store', 'hut', 'house', 'car', 'truck'].includes(name) || /\b(gcash|cellphone|phone|app|online|balanse|panalo|nanalo|jackpot)\b/i.test(say))) name = /\b(gcash|cellphone|phone|app|online|bangko|bank|load|balanse|panalo|nanalo|jackpot|milyon)\b/i.test(say) ? 'phone' : 'paper';

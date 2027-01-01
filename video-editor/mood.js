@@ -1,0 +1,20 @@
+// How the one of the story feels, from line to line. Fear stays for a while after the line that frightens, and grief too; a good turn ends them. Without this everybody smiled at a hand out of the dark. Tagalog and English. No page here.
+import { isEerie } from './story-sense.js';
+
+const w = (s) => new RegExp(`(?<![\\p{L}])(?:${s})(?![\\p{L}])`, 'iu');
+const FEAR = w('takot|natakot|nakakatakot|kinabahan|kabado|napasigaw|sumigaw|nanginig|nanginginig|nangatog|multo|aswang|halimaw|kumaluskos|kaluskos|lumangitngit|kumakatok|kumatok nang malakas|namatay ang (?:mga )?ilaw|nawalan ng kuryente|malamig na kamay|nasa likod (?:mo|ko|niya)|huwag (?:kang |mong )?(?:buksan|lumingon|lalabas|sasagot)|gumuho|guguho|lindol|lumindol|nasusunog|nasunog|sumabog|hinabol|hinahabol|dugo|duguan|bangkay|aksidente|nabangga|natapon|inilikas|lumikas|tumakas|nagbabala|babala|walang mukha|anino|scared|afraid|terrified|frightened|scream(?:s|ed)|trembl(?:es|ed)|ghost|monster|shadow|behind (?:you|me|him|her)|don[\'’]t (?:open|look|answer)|do not (?:open|look|answer)|collaps(?:es|ed)|earthquake|on fire|explod(?:es|ed)|chas(?:es|ed)|blood|dead body|accident|crash(?:es|ed)|warn(?:s|ed)|noise at night|strange noise|went dark|lights went out|froze|no face');
+const GRIEF = w('umiyak|umiiyak|naiyak|napaluha|luha|malungkot|nalungkot|lungkot|namatay(?! ang (?:mga )?ilaw)|pumanaw|yumao|nawalan|iniwan|naiwan|may sakit|nagkasakit|maysakit|natanggal sa trabaho|nabigo|bumagsak siya|pinagtawanan|kinutya|walang naniwala|walang pera|gutom|nagugutom|hiniwalayan|naghiwalay|mag-isa|nag-iisa|nagsisi|sa hiya|nawala|cried|cries|crying|wept|tears|sad|died|passed away|sick|lonely|alone|hungry|heartbroken|sigh(?:s|ed)|failed|laughed at|mocked|nobody believed|no one believed|lost (?:his|her|the|their|everything)|fired (?:me|him|her)|regret(?:s|ted)|surgery');
+const ANGER = w('galit|nagalit|nagagalit|sinigawan|pinagalitan|niloko|nagsinungaling|nag-?away|nagtalo|angry|furious|yelled at|scolded|betrayed|cheated|lied to');
+const JOY = w('ngumiti|nakangiti|masaya|natuwa|tuwa|tuwang-tuwa|nagpasalamat|salamat|niyakap|nagyakapan|gumaling|nakaligtas|nanalo|nagtagumpay|natupad|yumaman|tumawa|natawa|nagdiwang|libre|nang libre|magkaibigan|nagkita muli|smil(?:es|ed)|happy|happily|thank(?:s|ed)|hugged|hugs|embraced|recovered|healed|survived|won|succeeded|came true|laughed(?! at)|celebrated|for free|kindness|friends forever|rescued|saved (?:him|her|them|me)');
+const LATER = w('kinabukasan|makalipas|pagkaraan|lumipas|mula noon|the next (?:day|morning)|years? later|a week later|weeks? later|months? later|since then');
+const quiet = (say) => say.replace(/\b(?:hindi|walang|huwag|wag|never|not|no|without)\s+(?:na\s+|siya\s+|siyang\s+)*(natakot|takot|malungkot|galit|masaya|umiyak|scared|afraid|sad|angry|happy|cried)\b/giu, ' ').replace(/\b(?:gusto|nais|pangarap|sana|wanted|wished|dreamed|hoped)\b[^.,;]*/giu, ' ');
+// Gives for each line { feel, told }: feel is 'shock', 'fear', 'sad', 'angry', 'happy' or ''; told: the line itself says it.
+export function moodsOf(says) {
+  const fear = says.filter((s) => FEAR.test(quiet(s))).length; const eerie = isEerie(says.join(' ')) || fear >= 3 && !says.some((s) => /lindol|sunog|earthquake|fire/i.test(s)); let last = ''; let left = 0;
+  return says.map((say, i) => {
+    const s = quiet(String(say)); const end = i === says.length - 1; let feel = FEAR.test(s) ? 'shock' : ANGER.test(s) ? 'angry' : GRIEF.test(s) ? 'sad' : JOY.test(s) ? 'happy' : ''; const joy = JOY.test(s); const told = Boolean(feel);
+    if (joy && feel === 'sad') feel = s.search(JOY) > s.search(GRIEF) ? 'happy' : 'sad'; if (eerie && ['happy', 'sad'].includes(feel) && i > 1 && !(end && feel === 'happy')) feel = 'fear'; // in a story of fear a smile is no comfort
+    if (told) { last = feel; left = { shock: 2, sad: 1, angry: 1, happy: 1, fear: 2 }[feel]; return { feel, told }; }
+    if (LATER.test(s) && !eerie) { last = ''; left = 0; } if (left > 0) { left--; return { feel: last === 'shock' ? 'fear' : last, told: false }; } last = ''; return { feel: eerie && i > 0 ? 'fear' : '', told: false };
+  });
+}

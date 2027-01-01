@@ -23,10 +23,10 @@ function face(c, p, feel, t, talks, tint) {
   for (const [x, s] of [[-14, -1], [44, 1]]) {
     if (feel === 'happy' || blink) line(c, feel === 'happy' ? [[x - 13, 10], [x, -14], [x + 13, 10]] : [[x - 12, 4], [x + 12, 4]], 9);
     else if (feel === 'shock') { oval(c, x, 2, 23, 28, '#fff', 7); oval(c, x + 2 + sin(t * 30), 3, 7, 8, INK, 0); } else { oval(c, x + look, 4, 9, feel === 'angry' ? 11 : 15, INK, 0); oval(c, x + look + 3, -2, 3, 4, '#fff', 0); }
-    const lift = { sad: s * 11, angry: -s * 13, doubt: s > 0 ? -10 : 4 }[feel] || 0; const y = feel === 'shock' ? -46 : -30; line(c, [[x - 17, y - lift], [x + 17, y + lift]], 8);
+    const lift = { fear: s * 13, sad: s * 11, angry: -s * 13, doubt: s > 0 ? -10 : 4 }[feel] || 0; const y = feel === 'shock' ? -46 : -30; line(c, [[x - 17, y - lift], [x + 17, y + lift]], 8);
   }
   const open = p.mouth !== undefined ? (talks ? p.mouth : 0) : talks ? max(0, sin(t * 9.4) * 0.6 + sin(t * 14.3) * 0.4) : 0;
-  if (feel === 'shock' || open > 0.12) { oval(c, 17, 48, 12 + open * 5, feel === 'shock' && open < 0.3 ? 17 : 6 + open * 17, '#8e1f2c', 7); } else if (feel === 'sad' || feel === 'angry') line(c, [[-4, 54], [16, 40], [38, 54]], 8); else if (feel === 'doubt') line(c, [[0, 48], [36, 43]], 8); else line(c, [[-6, 46], [16, feel === 'happy' ? 76 : 62], [40, 46]], 8);
+  if (feel === 'shock' || open > 0.12) { oval(c, 17, 48, 12 + open * 5, feel === 'shock' && open < 0.3 ? 17 : 6 + open * 17, '#8e1f2c', 7); } else if (['sad', 'angry', 'fear'].includes(feel)) line(c, [[-4, 54], [16, 40], [38, 54]], 8); else if (feel === 'doubt') line(c, [[0, 48], [36, 43]], 8); else line(c, [[-6, 46], [16, feel === 'happy' ? 76 : 62], [40, 46]], 8);
   if (feel === 'sad') { const d = (t * 0.8) % 1; c.globalAlpha = 1 - d * 0.5; oval(c, 58, 26 + d * 52, 8, 12, '#4fb4f2', 4); c.globalAlpha = 1; }
   const w = l.wear || []; if (w.includes('glasses')) { for (const x of [-14, 44]) oval(c, x, 3, 28, 27, 'rgba(160,210,255,.22)', 7); line(c, [[-42, 0], [-80, -8]], 7); }
   if (w.includes('beard')) shape(c, () => { c.moveTo(-60, 46); c.quadraticCurveTo(14, 26, 78, 42); c.quadraticCurveTo(50, 116, 4, 112); c.quadraticCurveTo(-50, 104, -60, 46); }, '#2a2733', 5); if (w.includes('moustache')) { const m = [[-16, 40], [16, 22], [48, 40]]; line(c, m, 19); if (['grey', 'white'].includes(l.hair_colour)) line(c, m, 11, '#c9c6d2'); }

@@ -8,7 +8,7 @@ import { pacer } from './breath.js';
 import { drawAir, drawFront } from './air.js';
 import { ambienceOf } from './ambience.js';
 import { LIT, lookFor } from './style-engine.js';
-import { ALIKE, doingIn, DOINGS } from './doings.js';
+import { ALIKE, doingIn, DOINGS, FACE_OF } from './doings.js';
 import { keyOf } from './art.js';
 import { drawStage, PLACES as STAGES, looked, planStage, prepare, toOld } from './stage.js';
 import { cleanLook, lookFrom } from './scene-words.js';
@@ -68,7 +68,7 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
   }
   const cop = () => { const p = dress('man', seed + 91, false); return looked(p, cleanLook({ skin: 'tan', hair: 'short', clothes: 'polo', colour: 'blue', wear: ['cap'] }, 'man')); }; const event = LIT.includes(style) && !scene.draw?.own ? happens(stage, say, { fixed: Boolean(ownPlace), cop }) : '';
   // What the story says about the scene without a word in this line: fear, being alone, or somebody who comes.
-  const told = `${story} ${say}`; const eerie = isEerie(told); const warm = isWarm(say); const outside = !['home', 'kitchen', 'school', 'office', 'hospital'].includes(stage.at); stage.alone = isAlone(say, eerie && !warm, outside && stage.time === 'night'); if (eerie && !warm) { stage.tense = 'doubt'; if (stage.act === 'cheer' && !scene.draw?.own) stage.act = 'surprised'; }
+  const told = `${story} ${say}`; const eerie = isEerie(told); const warm = isWarm(say); const outside = !['home', 'kitchen', 'school', 'office', 'hospital'].includes(stage.at); stage.alone = isAlone(say, eerie && !warm, outside && stage.time === 'night'); if (eerie && !warm) { stage.tense = 'fear'; if (stage.act === 'cheer' && !scene.draw?.own) stage.act = 'surprised'; }
   // Who speaks in this line, or lays a hand on the shoulder, is there as well: story-cast.js remembers who it is.
   if (scene.cast?.comes && scene.cast.other && !stage.pair && !scene.draw?.own && !set.layout && !['view', ...CARRIED].includes(stage.act)) { stage.pair = stage.meet = true; stage.mate = scene.cast.act; if (scene.cast.mine) stage.act = scene.cast.mine; else if (['talk', 'hold', 'point', 'think', ''].includes(stage.act)) stage.act = 'look'; }
   // Who it is that does something: the boss laughs and the one of the story is sad; the child is ill and not the mother; the stranger knocks.
@@ -85,6 +85,9 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
   if (stage.guess && LIT.includes(style) && ['gym', 'cinema', 'plane', 'jail', 'desert'].includes(stage.spot) && ['talk', 'point', 'hold', 'think', 'cheer'].includes(stage.act) && !stage.pair && !stage.show.length) [stage.act] = PLACE_DEEDS[stage.spot]; // the likeliest deed of such a place
   // Nobody jumps for joy by himself: who is glad stands and smiles. Only a line that tells of a jump, or the owner, makes somebody jump.
   if (!scene.draw?.own && !set.layout) { if (stage.act === 'cheer' || stage.act === 'jump' && doingIn(say.toLowerCase()) !== 'jump') { stage.act = 'talk'; stage.feeling ??= 'happy'; } if (['cheer', 'jump'].includes(stage.mate)) stage.mate = 'talk'; }
+  if (scene.cast?.kept && !scene.draw?.own && CARRIED.includes(stage.act)) stage.show = []; // on the motorcycle nothing old is held
+  // How it feels: what the line says, or what is still left from the lines before. Who is somebody else than the one of the story only feels what this line says.
+  const mood = LIT.includes(style) && !scene.draw?.own && !set.layout && !scene.star ? scene.cast?.mood : null; if (mood?.feel && (part !== 'acts' || mood.told)) { const face = FACE_OF[stage.act]; const free = !face || ['happy', 'plain', ...(mood.feel === 'happy' ? [] : ['doubt'])].includes(face); if (mood.feel === 'happy' ? !face : free && !['laugh', 'dance', 'sing', 'guitar', 'selfie'].includes(stage.act)) stage.feeling ??= mood.feel; }
   if (!scene.star && !scene.draw?.own && LIT.includes(style) && /\b(?:binuhat|buhat|kinarga|karga|niyakap|yakap|inakay|carried|picked up)\b/i.test(say) && namesBeast(say)) { stage.lifts = true; stage.pair = stage.meet = false; stage.show = []; stage.act = 'take'; } // the animal itself is in the arms
   if (scene.star && LIT.includes(style) && !scene.draw?.own && !set.layout) { stage.star = scene.star; stage.act = scene.star.act || (stage.act === 'together' ? 'nod' : stage.act === 'carry' ? 'walk' : ANIMAL_ACTS.includes(stage.act) ? stage.act : 'look'); if (stage.act === 'stagger') stage.act = 'scold'; stage.pair = Boolean(scene.star.with && !scene.star.with.many); stage.meet = stage.pair; stage.mate = stage.pair ? suffers(stage.act) : ''; stage.show = []; stage.wheels = ''; stage.event = ''; stage.guess = false; }
   return {
