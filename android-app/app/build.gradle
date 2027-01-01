@@ -8,11 +8,12 @@ android {
     compileSdk 35
     defaultConfig { applicationId 'app.eksena.studio'; minSdk 26; targetSdk 34; versionCode 1; versionName '1.0' }
     signingConfigs { if (keyFile.exists()) release { storeFile file(key.file); storePassword key.password; keyAlias key.alias; keyPassword key.password } }
-    buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'rules.pro'; if (keyFile.exists()) signingConfig signingConfigs.release } }
+    buildTypes { release { minifyEnabled false; if (keyFile.exists()) signingConfig signingConfigs.release } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     buildFeatures { buildConfig true }
     sourceSets { main { assets.srcDirs = [layout.buildDirectory.dir('site').get().asFile] } }
     lint { abortOnError false }
+    testOptions { unitTests { includeAndroidResources = true; all { systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2' } } }
 }
 
 // The whole of Eksena goes into the app: every page, script and picture of ../video-editor but the server part.
@@ -23,4 +24,6 @@ dependencies {
     implementation 'androidx.webkit:webkit:1.12.1'
     implementation 'androidx.browser:browser:1.8.0'
     implementation 'androidx.core:core:1.13.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
 }

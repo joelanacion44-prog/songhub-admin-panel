@@ -26,7 +26,7 @@ final class Files {
     Files(Context context) { this.context = context; clear(new File(context.getCacheDir(), "shared")); }
 
     private static void clear(File f) { File[] list = f.listFiles(); if (list != null) for (File c : list) clear(c); f.delete(); }
-    static String clean(String name) { String s = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", " ").trim(); while (s.startsWith(".")) s = s.substring(1); if (s.length() > 120) s = s.substring(0, 60) + s.substring(s.length() - 60); return s.isEmpty() ? "eksena" : s; }
+    static String clean(String name) { String s = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", " ").replaceAll("\\.{2,}", ".").replaceAll("^[. ]+", "").trim(); if (s.length() > 120) s = s.substring(0, 60) + s.substring(s.length() - 60); return s.isEmpty() ? "eksena" : s; }
 
     String start(String name, String type, boolean share) throws IOException {
         Open o = new Open(); String key = "f" + (++count); name = clean(name); int semi = type.indexOf(';'); o.type = (semi < 0 ? type : type.substring(0, semi)).trim(); if (o.type.isEmpty()) o.type = "application/octet-stream";

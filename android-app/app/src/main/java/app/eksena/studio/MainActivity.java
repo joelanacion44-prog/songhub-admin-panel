@@ -14,6 +14,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.view.View;
@@ -71,13 +72,15 @@ public final class MainActivity extends Activity {
     private WebChromeClient.CustomViewCallback filmEnd;
     private volatile List<Uri> given = new ArrayList<>();
     private int awake = 0;
+    private int falls = 0;
+    private long fellAt = -60000;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         root = new FrameLayout(this); root.setBackgroundColor(0xff02060d); setContentView(root); site = new Site(getAssets()); files = new Files(getApplicationContext());
         PackageInfo engine = WebViewCompat.getCurrentWebViewPackage(this);
         if (engine == null || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) { oldEngine(); return; }
-        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG); open(); if (!take(getIntent())) web.loadUrl(Site.ORIGIN + "/");
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG); open(); if (state != null || !take(getIntent())) web.loadUrl(Site.ORIGIN + "/");
     }
 
     private void oldEngine() {
@@ -105,7 +108,12 @@ public final class MainActivity extends Activity {
             outside(uri, isSignIn(uri)); return true;
         }
         @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) { if (request.isForMainFrame() && Site.isOurs(request.getUrl())) { Toast.makeText(MainActivity.this, "Walang internet. Subukan ulit mamaya.", Toast.LENGTH_LONG).show(); view.loadUrl(Site.ORIGIN + "/"); } }
-        @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) { root.removeAllViews(); view.destroy(); web = null; awake = 0; open(); web.loadUrl(Site.ORIGIN + "/"); Toast.makeText(MainActivity.this, "Naubusan ng memory. Binuksan ulit ang Eksena.", Toast.LENGTH_LONG).show(); return true; }
+        // The part of Android that draws the pages has died, mostly because the memory was full. It is opened again, but not for ever.
+        @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            long now = SystemClock.elapsedRealtime(); falls = now - fellAt < 60000 ? falls + 1 : 1; fellAt = now; root.removeAllViews(); view.destroy(); web = null; film = null; picking = null; awake = 0; getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            if (falls < 3) { open(); web.loadUrl(Site.ORIGIN + "/"); Toast.makeText(MainActivity.this, "Naubusan ng memory. Binuksan ulit ang Eksena.", Toast.LENGTH_LONG).show(); return true; }
+            new AlertDialog.Builder(MainActivity.this).setTitle("Hindi mabuksan ang Eksena").setMessage("Paulit-ulit na tumigil ang Android System WebView. Isara ang ibang app, o i-update ang WebView sa Play Store.").setCancelable(false).setPositiveButton("Subukan ulit", (d, w) -> { falls = 0; open(); web.loadUrl(Site.ORIGIN + "/"); }).setNegativeButton("Isara", (d, w) -> finish()).show(); return true;
+        }
     }
     private static boolean isSignIn(Uri uri) { String h = String.valueOf(uri.getHost()); String p = String.valueOf(uri.getPath()); return h.equals("accounts.google.com") || (h.endsWith("facebook.com") && p.contains("/dialog/oauth")); }
     // Signing in happens in a tab of the browser that belongs to the app: Google does not allow it inside an app. All other links open where they belong.
