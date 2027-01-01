@@ -26,7 +26,7 @@ const WHERE = [
 ];
 const first = (rules, text) => rules.find(([, words]) => words.test(text))?.[0] || '';
 // 'night', 'sunset' or nothing.
-export const hasNight = (text) => (/\b(night|moonlit|gabi|gabing|hatinggabi|madaling-?araw)\b/i.test(text) ? 'night' : /\b(sunset|dusk|dapithapon|takipsilim)\b/i.test(text) ? 'sunset' : '');
+export const hasNight = (text) => (/\b(night|moonlit|gabi|gabing|kinagabihan|kagabi|hatinggabi|madaling-?araw)\b/i.test(text) ? 'night' : /\b(sunset|dusk|dapithapon|takipsilim)\b/i.test(text) ? 'sunset' : '');
 export const placeIn = (text) => first(WHERE, text.toLowerCase());
 const WHOM = [['grandmother', /\b(grandmother|old woman|elderly woman|lola)\b/], ['grandfather', /\b(grandfather|old man|elderly man|lolo)\b/], ['farmer', /\b(farmer|magsasaka)\b/], ['cook', /\b(chef|kusinero|kusinera)\b/], ['teacher', /\b(teacher|guro|titser)\b/], ['student', /\b(student|estudyante|mag-aaral)\b/], ['doctor', /\b(doctor|nurse|doktor|nars)\b/], ['worker', /\b(construction|engineer|karpintero|manggagawa)\b/],
   ['girl', /\b(girl|dalaginding)\b/], ['boy', /\b(boy|child|kid|bata|batang)\b/], ['woman', /\b(woman|mother|lady|she|her|babae|nanay|ate|ina|tita)\b/], ['man', /\b(man|father|he|his|lalaki|tatay|kuya|ama|tito)\b/]];
@@ -36,7 +36,7 @@ const DOES = [['cheer', /\b(celebrat\w*|cheer\w*|win\w*|happy|joy\w*|masaya|tagu
 // A real place that the line names wins over the general one it belongs to: "sa paanan ng Mayon" is not just any mountain.
 const known = (place, text, own) => { const named = Object.keys(REAL).find((id) => REAL[id].test(text)); const given = has(Object.keys(PLACES), place); return named && !own && (!given || given === NEAR[named] || ['mountain', 'city', 'street', 'beach', 'church', 'village', 'farm', 'river', 'sea'].includes(given)) ? named : given; };
 // Everything about the scene that does not need the pictures. text: say and picture.
-export function planStage({ say = '', picture = '', draw = null, set = {} }, i, count, story, who, seed) {
+export function planStage({ say = '', picture = '', draw = null, set = {}, cast = null }, i, count, story, who, seed) {
   const text = `${picture} ${say}`.toLowerCase();
   const d = draw || {};
   const wet = /\b(rain\w*|umuulan|ulan)\b/.test(text) || d.show?.some((e) => /🌧|☔|⛈/u.test(e));
@@ -52,7 +52,7 @@ export function planStage({ say = '', picture = '', draw = null, set = {} }, i, 
   if (!layout && !chosen && (role === 'nobody' || (!draw && /\b(close-?up|overhead view|wide view)\b/.test(text) && i % 2 === 1))) act = 'view';
   if (act === 'work' && at === 'sky' && !d.own) act = 'point';
   const female = /\b(woman|mother|she|her|girl|babae|nanay|lola|ate)\b/i.test(story);
-  return { at: NEAR[at] || at, spot: at, time, weather, act, n: i, seed, ...(d.look && { view: (seed + i * 3) % 7 }), text: `${picture} ${say}`, show: d.show || [], kept: Boolean(d.own), person: looked(dress(one, seed, female), d.look), ...(d.air && { air: d.air }), ...(d.front && { front: d.front }), ...(d.hear && { hear: d.hear }), ...(d.quiet && { quiet: true }), ...(d.feeling && { feeling: d.feeling }), ...((d.mate || act === 'hug' || act === 'punch' || act === 'push' && ONE.test(say.toLowerCase()) || act === 'shout' && ONE.test(say.toLowerCase()) || SCOLDS.test(say.toLowerCase()) && act === 'scold') && { pair: true, mate: act === 'hug' ? 'hug' : !d.mate && MATES[act] ? MATES[act] : d.mate ? d.mate.act || '' : 'sad' }), other: d.mate ? looked(dress(d.mate.who, seed + 13, !female), d.mate.look) : dress({ man: 'woman', woman: 'man', boy: 'grandmother', girl: 'grandmother', grandmother: 'girl', grandfather: 'boy' }[one] || 'woman', seed + 13, !female), colors: ROOMS[(seed + (INSIDE.has(at) ? 0 : i)) % ROOMS.length] };
+  return { at: NEAR[at] || at, spot: at, time, weather, act, n: i, seed, ...(d.look && { view: (seed + i * 3) % 7 }), text: `${picture} ${say}`, show: d.show || [], kept: Boolean(d.own), person: looked(dress(one, seed, female), d.look), ...(d.air && { air: d.air }), ...(d.front && { front: d.front }), ...(d.hear && { hear: d.hear }), ...(d.quiet && { quiet: true }), ...(d.feeling && { feeling: d.feeling }), ...((d.mate || act === 'hug' || act === 'punch' || act === 'push' && ONE.test(say.toLowerCase()) || act === 'shout' && ONE.test(say.toLowerCase()) || SCOLDS.test(say.toLowerCase()) && act === 'scold') && { pair: true, mate: act === 'hug' ? 'hug' : !d.mate && MATES[act] ? MATES[act] : d.mate ? d.mate.act || '' : 'sad' }), other: d.mate ? looked(dress(d.mate.who, seed + 13, !female), d.mate.look) : dress(cast?.other || { man: 'woman', woman: 'man', boy: 'grandmother', girl: 'grandmother', grandmother: 'girl', grandfather: 'boy' }[one] || 'woman', seed + 13, !female), colors: ROOMS[(seed + (INSIDE.has(at) ? 0 : i)) % ROOMS.length] };
 }
 const MATES = { punch: 'hurt', push: 'stagger', shout: 'ears' }; const ONE = /\b(itinulak|tinulak|sinigawan|sumigaw|shouted at|pushed)\b.*\b(si|kay|siya|ang (?:lalaki|babae|bata|kaibigan|kapatid|anak|nanay|tatay|kaaway)|sa (?:lalaki|babae|bata|kaibigan|kapatid|anak)|him|her|the (?:man|woman|boy|girl))\b/; // what the other one does because of it
 const SCOLDS = /\b(pinagalitan|sinigawan|scold\w*|yell(?:s|ed|ing) at)\b/; // somebody is scolded, so somebody stands there

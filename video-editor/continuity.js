@@ -1,6 +1,7 @@
 // The scenes of one story belong together: when a line names no place, the person is still where they were; when it names no hour, it is still that hour. Before, a line without a place got one by its number, and the story jumped from the street to a village to a home. No page here.
 import { doingIn } from './doings.js';
 import { hasNight, placeIn } from './stage.js';
+import { castOf } from './story-cast.js';
 
 const INSIDE = new Set(['home', 'kitchen', 'bedroom', 'bathroom', 'school', 'office', 'hospital', 'mansion', 'church', 'police', 'store', 'eatery', 'mall', 'cinema', 'gym', 'bank', 'court', 'library', 'salon', 'airport', 'jail', 'hallway', 'lab']);
 const HOUSE = ['home', 'bedroom', 'kitchen', 'bathroom', 'mansion'];
@@ -23,6 +24,6 @@ export function followed(scenes) {
 const kept = new WeakMap();
 // The scene i of a list with what follows from the ones before it. What a line or its owner says itself is never changed.
 export function inStory(scenes, i) {
-  if (!kept.has(scenes)) kept.set(scenes, followed(scenes)); const from = kept.get(scenes)[i]; const s = scenes[i]; if (!from || s.draw?.place && s.draw?.time) return s;
-  return { ...s, draw: { show: [], weather: '', who: '', act: '', ...s.draw, place: s.draw?.place || from.place, time: s.draw?.time || from.time } };
+  if (!kept.has(scenes)) kept.set(scenes, [followed(scenes), castOf(scenes)]); const [from, cast] = kept.get(scenes).map((all) => all[i]); const s = scenes[i]; if (!from) return { ...s, cast };
+  return { ...s, cast, draw: { weather: '', act: '', ...s.draw, show: s.draw?.show?.length ? s.draw.show : cast.show, who: s.draw?.who || cast.who, place: s.draw?.place || from.place, time: s.draw?.time || from.time } };
 }

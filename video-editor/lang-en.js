@@ -173,7 +173,7 @@ Punto|Keyframe
 Dikit|Snap
 Magdagdag|Add
 Kasya|Fit
-Gamit|Tools
+Gamit|Thing
 Itsura|Look
 Magdagdag ng clip|Add a clip
 Pangalan ng project|Name of the project
