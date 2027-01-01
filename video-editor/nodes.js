@@ -1489,7 +1489,7 @@ async function writeScript(node, signal) {
   if (isLong(node)) return writeLong(node, order, signal);
   const seconds = Number(node.values.seconds); const count = Math.round(seconds / 6);
   const { scenes: first, people, hook } = await patient(node, signal, () => askStory({ ...order, seconds, words: wordsNeeded(node, seconds, count) / count }, signal));
-  const firm = await mended(node, first, { ...order, seconds }, signal); let scenes = firm ? firm.scenes : first; for (let k = 0; k < 2; k++) scenes = await fillUp(node, scenes, seconds, signal); // too few words become holes between the scenes
+  const firm = await mended(node, first, { ...order, seconds }, signal); let scenes = firm ? firm.scenes : first; const enough = firm?.story && countWords(scenes) >= wordsNeeded(node, seconds, scenes.length) * 0.66; /* a whole story is not stretched: that is where lines lost their end */ for (let k = 0; k < 2 && !enough; k++) scenes = await fillUp(node, scenes, seconds, signal); // too few words become holes between the scenes
   const top = await strongLine(node, scenes, hook, signal); const tidy = withoutSlop(top.scenes);
   return keep(node.id, { sign: scriptSign(node), full: true, scenes: tidy.scenes, ...(top.hook && { hook: top.hook }), ...(people && { people }), note: `${scenes.length} eksena, ${countWords(scenes)} salita, mga ${guessSeconds(node, scenes)} segundo${top.note}${tidy.fixed ? `. Inayos ang ${tidy.fixed} gasgas o ulit` : ''}${firm ? `. Binasa ulit at inayos${firm.was > firm.now ? `: ${firm.was} mahinang bahagi, ngayon ${firm.now || 'wala na'}` : ''}` : ''}` });
 }

@@ -9286,4 +9286,5 @@ Tungkol saan ang video?|What is the video about?
 Ihahanda ko ang mga node. Pipiliin mo ang video pagkatapos.|I will prepare the nodes. You choose the video after that.
 Ito ang plano ko. Magsisimula ako nang kusa, o baguhin mo muna.|This is my plan. I will start by myself, or change it first.
 Ito ang plano ko. Papalitan nito ang video na nandito, kaya ikaw ang magsimula.|This is my plan. It replaces the video that is here, so you start it.
-Binago ko na. Sabihin mong simulan kapag tama na.|I changed it. Tell me to start when it is right.`);
+Binago ko na. Sabihin mong simulan kapag tama na.|I changed it. Tell me to start when it is right.
+Buong kuwento: may gusto, may hadlang, may wakas|Whole story: a wish, an obstacle, an ending`);
