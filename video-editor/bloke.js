@@ -82,7 +82,7 @@ const GIANT = /\b(higante|kapre|giant)\w*/i;
 const SOLDIER = /\b(sundalo|hukbo|heneral|kapitan|army|soldiers?|major|general|militar)\b/i;
 const MANY = /\b(lahat|mga tao|taumbayan|kapitbahay|sumigaw sila|everyone|people|crowd|neighbou?rs?)\b/i;
 const UNSEEN = /\b(wala|walang|nawala|nawawala|naglaho|hindi (?:niya )?(?:makita|nakita)|no|without|vanished|missing)\b[^.!?]{0,30}\b(?:repleksi\w*|reflection)|\b(?:repleksi\w*|reflection)\b[^.!?]{0,20}\b(?:nawala|naglaho|vanished|disappeared|is gone)\b/i; // the mirror stays empty when the line says so
-const NOTES = /\b(kumanta|umawit|kanta|awit|sing|sang|singing|song)\w*/i;
+const NOTES = /\b(?:(?:kumanta|umawit|kanta|awit)\w*|sing(?:s|ing|er)?|sang|songs?)\b/i;
 
 let view = null; // one renderer for everything on the page
 let uses = 0; // how often it was taken, so that a picture that waits is known to be the last one
@@ -179,7 +179,7 @@ function build(plan) {
 
   // The thing of the line: beside the person, and once more on a stand for the shot from close by.
   const amount = amountIn(say);
-  const items = plan.star ? [] : plan.items?.filter((k) => !(plan.event && !plan.show.length) && !(inSky(k) || /[✈🚁🚢⛵🚤🛶🚆🚂🚇🏦🏥🏫🏢🏬🏭🏛🏟🏰⛪🏨🏪🏊]/u.test(k)) && (plan.show.length || !/[⭐❤💡🌟🛡]/u.test(k)) && !(plan.fireworks && /[🎆🎇🧨✨]/u.test(k))) || []; // these are guesses for a line without a thing
+  const items = plan.star ? [] : plan.items?.filter((e) => !(animal && /[\u{1F400}-\u{1F43F}\u{1F980}-\u{1F9AE}]/u.test(e))).filter((k) => !(plan.event && !plan.show.length) && !(inSky(k) || /[✈🚁🚢⛵🚤🛶🚆🚂🚇🏦🏥🏫🏢🏬🏭🏛🏟🏰⛪🏨🏪🏊]/u.test(k)) && (plan.show.length || !/[⭐❤💡🌟🛡]/u.test(k)) && !(plan.fireworks && /[🎆🎇🧨✨]/u.test(k))) || []; // these are guesses for a line without a thing
   if (real && !herd.length && !plan.star) { // things that only the 3D world has, and what the line itself puts in a hand
     const has = (k) => items.some((q) => q.replace(/\uFE0F/g, '') === k.replace(/\uFE0F/g, '')); const only = plan.show.filter((k) => realOf(k) && !keyOf(k) && !has(k)); if (only.length) { if (!plan.show.some((k) => keyOf(k))) items.length = 0; items.unshift(...only); }
     const word = namedInHand(say, (w) => { const g = namedThing(w); return g && (realOf(g) || keyOf(g)) ? g : thingOf(w); }); if (word && !/[\u{1F400}-\u{1F43F}\u{1F980}-\u{1F9AE}\u{1F440}-\u{1F450}\u{1F464}-\u{1F487}\u{1F600}-\u{1F64F}\u270A-\u270D\u{1F590}\u{1F3E0}-\u{1F3F0}\u{1F680}-\u{1F6A9}]/u.test(word)) { /* no animal, hand, person, house or car */ const at = items.findIndex((q) => q.replace(/\uFE0F/g, '') === word.replace(/\uFE0F/g, '')); if (at >= 0) items.splice(at, 1); items.unshift(word); }

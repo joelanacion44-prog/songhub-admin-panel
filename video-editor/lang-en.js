@@ -9200,4 +9200,13 @@ Nilaktawan: may 3s hook na|Skipped: there is a 3s hook already
 malaking salita: {0}|large words: {0}
 bitin: {0}|left open: {0}
 {0} silip sa darating|{0} looks at what is coming
-Hindi ma-check ang boses ngayon. Subukan ulit mamaya, para siguradong script lang ang mababasa.|The voice cannot be checked now. Try again later, so that only the script is read.`);
+Hindi ma-check ang boses ngayon. Subukan ulit mamaya, para siguradong script lang ang mababasa.|The voice cannot be checked now. Try again later, so that only the script is read.
+Mag-isip ng 4 na salita ang AI|Let the AI think of 4 lines
+Mag-isip pa ng iba|Think of others
+Iniisip ng AI ang hook…|The AI is thinking of the hook…
+Walang naisip ang AI ngayon. Subukan ulit.|The AI found nothing now. Try again.
+Salita ng hook|Words of the hook
+Napili ang salita ng hook. Pindutin ang Simulan.|The words of the hook are chosen. Press Start.
+Kapag may script na, puwedeng mag-isip ang AI ng 4 na salita rito.|Once there is a script, the AI can think of 4 lines here.
+Panoorin ang unang 3 segundo|Watch the first 3 seconds
+Ang unang 3 segundo|The first 3 seconds`);

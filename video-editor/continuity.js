@@ -1,6 +1,8 @@
 // The scenes of one story belong together: when a line names no place, the person is still where they were; when it names no hour, it is still that hour. Before, a line without a place got one by its number, and the story jumped from the street to a village to a home. No page here.
 import { doingIn } from './doings.js';
 import { hasNight, placeIn } from './stage.js';
+import { castEnglish } from './english-cast.js';
+import { writtenInEnglish } from './spoken-order.js';
 import { beastsOf } from './story-beasts.js';
 import { castOf, jobOf, leadOf } from './story-cast.js';
 
@@ -24,9 +26,14 @@ export function followed(scenes) {
     return { place, time: hour, base: told[i] || wetPlace(say, base) };
   });
 }
+// A scene of an English story: who it is and what they do comes from the line itself, since the AI that writes the scenes gives a deed a new face now and then.
+function inEnglish(s, cast, from) {
+  const d = s.draw || {}; const where = { place: d.place || from.place, time: d.time || from.time }; if (cast.star) return { ...s, cast, star: cast.star, draw: { weather: '', act: '', ...d, show: [], who: d.who || '', ...where, place: d.place || from.base || from.place } };
+  return { ...s, cast, draw: { weather: '', act: '', ...d, ...(cast.deed && { act: cast.deed }), ...(cast.feeling && !d.feeling && { feeling: cast.feeling }), show: d.show?.length ? d.show : cast.show, who: d.who === 'nobody' ? d.who : cast.who || d.who || '', ...where } };
+}
 const kept = new WeakMap();
 // The scene i of a list with what follows from the ones before it. What a line or its owner says itself is never changed.
 export function inStory(scenes, i) {
-  if (!kept.has(scenes)) { const says = scenes.map((s) => String(s.say || '')); kept.set(scenes, [followed(scenes), castOf(scenes), beastsOf(says, Boolean(leadOf(says.slice(0, 1)))) || []]); } const [from, human, wild] = kept.get(scenes).map((all) => all[i]); const s = scenes[i]; const cast = wild ? { ...human, who: wild.who, other: '', part: '', comes: false, job: null } : human; if (!from) return { ...s, cast }; if (wild?.star) return { ...s, cast, star: wild.star, draw: { weather: '', act: '', ...s.draw, show: [], who: s.draw?.who || '', place: s.draw?.place || from.base || from.place, time: s.draw?.time || from.time } };
+  if (!kept.has(scenes)) { const says = scenes.map((s) => String(s.say || '')); const told = writtenInEnglish(says) ? castEnglish(says, scenes.map((s) => s.draw?.who || '')) : null; if (told) kept.set(scenes, [followed(scenes), castOf(scenes).map((c, k) => ({ ...c, ...told[k], show: told[k].part === 'acts' && c.kept ? [] : c.show })), []]); else kept.set(scenes, [followed(scenes), castOf(scenes), beastsOf(says, Boolean(leadOf(says.slice(0, 1)))) || []]); } const [from, human, wild] = kept.get(scenes).map((all) => all[i]); const s = scenes[i]; if (human.english && from) return inEnglish(s, human, from); const cast = wild ? { ...human, who: wild.who, other: '', part: '', comes: false, job: null } : human; if (!from) return { ...s, cast }; if (wild?.star) return { ...s, cast, star: wild.star, draw: { weather: '', act: '', ...s.draw, show: [], who: s.draw?.who || '', place: s.draw?.place || from.base || from.place, time: s.draw?.time || from.time } };
   return { ...s, cast, draw: { weather: '', act: '', ...s.draw, show: s.draw?.show?.length ? s.draw.show : cast.show, who: s.draw?.who || cast.who, place: s.draw?.place || from.place, time: s.draw?.time || from.time } };
 }

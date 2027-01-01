@@ -27,6 +27,7 @@ import { dropPexelsKey, filmsFor, pexelsKey, pexelsReady } from './people-film.j
 import { giveVoices, guessPerson, NARRATOR, readChosen, splitQuotes } from './speakers.js';
 import { orderFor, TTS_CHOICES } from './tts-voices.js';
 import { bufferOf, speakTagalog } from './gemini.js';
+import { shortHook } from './hook-start.js';
 import { DRAMAS } from './content.js';
 import { dayName, dayOf, fillPlan, finishIdea, freeDays, later, pickIdea, readPlan as readDays, writePlan as writeDays } from './idea-plan.js';
 import { firstOf } from './post-pack.js';
@@ -656,7 +657,7 @@ function panelFor(node) {
   const late = []; // comes under the fields
   if (node.type === 'files') { const chosen = files.get(node.id) || []; if (chosen.length) inside.append(make('p', chosen.map((f) => f.name).join(', '), 'line')); inside.append(...pickFiles(node)); }
   if (['idea', 'prompt'].includes(node.type)) late.push(ideaFiles(node));
-  if (node.type === 'prompt') late.unshift(...promptPart(node));
+  if (node.type === 'prompt') late.unshift(...promptPart(node)); if (node.type === 'hook3') late.push(...hookWords(node));
   if (node.type === 'script' && isLong(node)) late.push(make('p', longWords(node), 'long-note'));
   if (node.type === 'toon' && node.values.show === 'flow') late.push(make('p', 'Pindutin ang Simulan. Pagkatapos ng script at boses, lalabas ang utos ng bawat clip para i-paste sa Google Flow. Ilagay dito ang mga clip, at itutuloy ng mga node ang edit. Kailangan ang sarili mong Google account at nakabukas ang page.'));
   else if (node.type === 'toon' && node.values.show === 'tao') late.push(...peoplePart(node));
@@ -773,6 +774,18 @@ function stylePictures(field) {
     const b = Object.assign(make('button'), { type: 'button', disabled: field.disabled }); b.setAttribute('aria-pressed', String(field.value === id)); const picture = make('i'); picture.style.backgroundPositionX = `${(i / (PICTURED.length - 1)) * 100}%`; b.append(picture, make('span', name));
     b.addEventListener('click', () => { if (field.value === id) return; field.before_ = JSON.stringify(graph); field.value = id; field.dispatchEvent(new Event('input')); field.dispatchEvent(new Event('change')); }); return b;
   })); return group;
+}
+// The 3s hook: other words to choose from, and the first three seconds of the finished video as a viewer sees them.
+const hookIdeas = new Map();
+function hookWords(node) {
+  const before = ancestors(graph, node.id); const script = before.find((n) => n.type === 'script'); const told = script && (results[script.id]?.whole || results[script.id])?.scenes; const out = []; const box = make('div', '', 'hook-words'); const list = hookIdeas.get(node.id) || [];
+  if (told?.length) {
+    const ask = Object.assign(make('button', list.length ? 'Mag-isip pa ng iba' : 'Mag-isip ng 4 na salita ang AI'), { type: 'button', disabled: Boolean(stop) }); ask.addEventListener('click', async () => { if (!free()) return; ask.disabled = true; ask.textContent = 'Iniisip ng AI ang hook…'; try { const got = await askApi('post', { kind: 'cover', to: script.values.to === 'en' ? 'en' : 'tl', about: told.map((s) => s.say).join(' ').slice(0, 5000) }, new AbortController().signal); hookIdeas.set(node.id, [...new Set([...(got.hooks || []), got.text].filter((w) => shortHook(w)))].slice(0, 4)); if (!hookIdeas.get(node.id).length) status('Walang naisip ang AI ngayon. Subukan ulit.', true); } catch (error) { status(error.message, true); } render(); }); box.append(ask);
+    if (list.length) { const row = make('div', '', 'hook-chips'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Salita ng hook'); row.append(...list.map((w) => { const b = Object.assign(make('button', w), { type: 'button', disabled: Boolean(stop) }); b.translate = false; b.setAttribute('aria-pressed', String(node.values.words === w)); b.addEventListener('click', () => { if (!free()) return; remember(); node.values.words = w; states.delete(node.id); changed(); status('Napili ang salita ng hook. Pindutin ang Simulan.'); }); return b; })); box.append(row); }
+  } else box.append(make('p', 'Kapag may script na, puwedeng mag-isip ang AI ng 4 na salita rito.'));
+  const film = graph.nodes.find((n) => n.type === 'export' && ancestors(graph, n.id).includes(node) && results[n.id]?.video); if (film) {
+    const see = Object.assign(make('button', 'Panoorin ang unang 3 segundo'), { type: 'button' }); see.addEventListener('click', () => { const old = box.querySelector('video'); if (old) { old.pause(); old.currentTime = 0; old.play().catch(() => {}); return; } const v = Object.assign(make('video'), { src: URL.createObjectURL(results[film.id].video), playsInline: true, controls: false }); urls.push(v.src); v.setAttribute('aria-label', 'Ang unang 3 segundo'); v.addEventListener('timeupdate', () => { if (v.currentTime > 3.3) v.pause(); }); box.append(v); v.play().catch(() => {}); }); box.append(see);
+  } out.push(box); return out;
 }
 // The style of the video, to be chosen where the prompt is made. Nothing is kept here: it is the style of the Animation node further on, so the two can never differ.
 const MAIN_STYLES = [['piksel', '3D pixel'], ['block', 'Cinematic block'], ['craft', 'Cinematic craft'], ['roblox', 'Roblox']];
@@ -1798,7 +1811,7 @@ const drawSize = (node) => { const { clear } = node.values; if (clear === 'fast'
 // The films on the way to the last one are at most Full HD: only the one that is uploaded takes the time of 4K.
 const isLastFilm = (node) => !graph.nodes.some((n) => ['finish', 'flop'].includes(n.type) && isReady(graph, n) && ancestors(graph, n.id).includes(node));
 function sharpen(bench, node, full = isLastFilm(node)) { const want = wantSize(node); if (piece) return; const size = full ? want : Math.min(want, 1080); bench.ed.set({ exportSize: String(size), quality: size > 720 && !sessionStorage.getItem('editor-cloud') ? '12' : '8' }); }
-const DRAWN_AS = 'mga tauhan 39 '; // another one when the drawings have changed, so that films of the old look are made anew
+const DRAWN_AS = 'mga tauhan 40 '; // another one when the drawings have changed, so that films of the old look are made anew
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;

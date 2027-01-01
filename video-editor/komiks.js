@@ -152,7 +152,7 @@ export function feelingOf({ act, say = '', tense = '', kept: own = false, feelin
   if (feeling) return feeling; if (FACE_OF[act] && !(tense && ['happy', 'plain'].includes(FACE_OF[act]))) return FACE_OF[act];
   if (own && FEEL[act] && act !== 'together') return FEEL[act]; // what was chosen for the scene, not what a word suggests
   if (/\b(galit|nagalit|inis|bwisit|angry|mad)\b/i.test(say)) return 'angry';
-  if (/\b(umiyak|iyak|natalo|naubos|nawala|hiya|malungkot|namatay|cry|lost)\b/i.test(say)) return 'sad';
+  if (/\b(umiyak|iyak|natalo|naubos|nawala|hiya|malungkot|namatay|cr(?:y|ies|ied|ying)|(?<!\b(?:the|a|an|of|this|that|her|his|their|our)\s|['’]s\s|long-)lost)\b/i.test(say)) return 'sad';
   if (/\b(nanalo|panalo|masaya|yumaman|salamat|happy|won)\b/i.test(say)) return 'happy';
   if (/\b(nagulat|gulat|biglang|bigla|milyon|suddenly|million)\b/i.test(say)) return 'shock';
   return FEEL[act] || tense || 'plain'; // in a story with thrill nobody looks bored
