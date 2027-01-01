@@ -807,7 +807,7 @@ Gawin sa 24/7|Run in 24/7
 I-minimize|Minimize
 Simulan|Start
 Makita lahat|See all
-Buksan ang Nodes|Open Nodes
+Buksan ang Nodes|Open the Nodes
 Ang cloud ang magpapatakbo ng mga node na nasa board, sa araw at oras na pipiliin mo. Puwedeng patay ang phone at PC.|The cloud runs the nodes on the board, on the days and at the time you choose. Your phone and PC can be off.
 Mga automation mo|Your automations
 Anong araw?|Which days?
@@ -9255,4 +9255,21 @@ Walang problema. Puwede nang simulan.|No problem. It can be started.
 {0} sa {1} node ang tapos na.|{0} of {1} nodes are done.
 Oo, tapos na ang video. Sabihin mong ipakita ang video.|Yes, the video is done. Tell me to show the video.
 Hindi pa. Wala pang nasisimulan.|Not yet. Nothing has been started.
-Hindi ko naintindihan. Itanong: ano ang kaya mo?|I did not understand. Ask: what can you do?`);
+Hindi ko naintindihan. Itanong: ano ang kaya mo?|I did not understand. Ask: what can you do?
+Magandang umaga. Ano ang gagawin natin?|Good morning. What shall we make?
+Magandang tanghali. Ano ang gagawin natin?|Good afternoon. What shall we make?
+Magandang hapon. Ano ang gagawin natin?|Good afternoon. What shall we make?
+Magandang gabi. Ano ang gagawin natin?|Good evening. What shall we make?
+Ano ang gagawin natin?|What shall we make?
+Gawa ka ng video tungkol sa batang nawala sa palengke|Make a video about a child lost in the market
+Ano ang kaya mo?|What can you do?
+Utos kay Jarvis|Order for Jarvis
+Mga page sa paligid ni Jarvis|Pages around Jarvis
+Kalendaryo|Calendar
+Bubuksan ko ang AI chat. Doon isulat ang ideya mo.|I will open the AI chat. Write your idea there.
+Dadalhin ko sa Nodes ang ideya mo.|I will bring your idea to the Nodes.
+Sabihin ang page na bubuksan, gaya ng Photo o Kalendaryo, o ang video na gusto mong gawin.|Say the page to open, such as Photo or Calendar, or the video you want to make.
+Para sa may-ari ng site ang page na iyan. Mag-sign in muna.|That page is for the owner of the site. Sign in first.
+Bubuksan ko ang {0}.|I will open {0}.
+Nasa Nodes ang sagot diyan. Bubuksan ko.|The answer is in the Nodes. I will open them.
+Mag-sign in muna para marinig kita. Puwede ring i-type ang utos.|Sign in first so that I can hear you. You can also type the order.`);

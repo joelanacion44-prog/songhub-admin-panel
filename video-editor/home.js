@@ -53,6 +53,7 @@ function showRest(all) { // all: the owner may use everything; the others see on
 }
 showRest(false);
 if (window.top === window) {
+  if (document.documentElement.classList.contains('jarvis')) import('./jarvis-home.js').then((m) => m.startHome(role)).catch((error) => console.warn(error));
   recent().catch((error) => console.warn(error));
   role().then((state) => { owner = Boolean(state.inside); if (owner) { showRest(true); today(); if (told) people(told); } }).catch((error) => console.warn(error));
 }

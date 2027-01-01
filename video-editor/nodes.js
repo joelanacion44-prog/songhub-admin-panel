@@ -75,6 +75,7 @@ import { clockOf, dataPart, filesOf, metaOf, rowsOf } from './node-data.js';
 import { createTimes, inMinutes, uploadKit } from './node-finish.js';
 import { createConsole, readOrder } from './node-hack.js';
 import { meanOf } from './jarvis-mind.js';
+import { wordsOf as heardWords } from './jarvis-ear.js';
 import { createJarvis } from './jarvis-view.js';
 import { makeCover } from './coverart.js';
 import { inStory } from './continuity.js';
@@ -3095,7 +3096,7 @@ desk = createConsole({ reply: (ask) => jarvis.reply(ask), looks: () => { const n
   wish: (words) => { $('wish').click(); $('wishText').value = words; $('wishText').dispatchEvent(new Event('input')); }, result: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null) });
 // What is said to Jarvis is the same as what is typed in the console. A start that would post by itself waits for the finger, because a word can be heard wrongly.
 const jarvis = createJarvis({ console: desk.el, graph: () => graph, order: () => order, states, off: (n) => isOff(graph, n) || !isReady(graph, n), say: workOf, running: () => Boolean(stop), lack: () => missing(), time: () => timeSay(), open: (id) => openNode(id, true),
-  async hear(wav) { if (!await passwordReady()) throw new Error('Kailangan ng password para maintindihan ang boses.'); const r = await fetch('/api/transcribe', { method: 'POST', headers: { 'content-type': 'audio/wav', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD)) }, body: wav }).catch(() => { throw new Error('Hindi maabot ang server. I-check ang internet.'); }); const body = await r.json().catch(() => ({})); if (!r.ok) throw new Error(body.error || `Nagka-error ang server (${r.status}).`); return (body.words || []).map((w) => w.word).join(' '); },
+  async hear(wav) { if (!await passwordReady()) throw new Error('Kailangan ng password para maintindihan ang boses.'); return heardWords(wav, sessionStorage.getItem(PASSWORD)); },
   command(text) { const words = text.replace(/^(?:(?:hey|hi|ok|okay|hoy)[ ,]+)?(?:jarvis|jervis|garvis)[ ,.!]*/i, '').trim(); if (!words) return 'Narito ako. Ano ang gagawin ko?'; const meant = meanOf(words); const what = meant.ask ? '' : readOrder(meant.order || words, order).order; if (what === 'run' && graph.nodes.some((n) => goesAlone(graph, n) && !isOff(graph, n))) { desk.write(words); return 'May kusang magpo-post dito. Pindutin ang Enter para tuloy.'; } return desk.order(words); }, result: () => graph.nodes.some((n) => results[n.id]?.video) });
 $('space').append(jarvis.el);
 steps = createSteps({ jarvis, data: dataLine, failed: () => (stop ? 0 : failedNodes().length), mend: mendFailed, desk, graph: () => graph, order: () => order, states, brief: summaryOf, work: workOf, glimpse, stateName, missing, time: timeSay, finished: () => (graph.nodes.some((n) => results[n.id]?.video) ? showOutcome : null), open: (id) => openNode(id, true), viewed: () => hud?.looked(), docked: () => { if (!stop && graph.nodes.length && graph.nodes.every((n) => cardOf(n.id))) fit(graph.wide ? 0.74 : 0.72); }, add: () => { if (free()) openAdd(); }, rest: (node) => switchNode(node), tie: () => { if (!free()) return; remember(); const wired = wireAll(graph).length; tieNodes(); if (!wired) { past.pop(); status('Walang lugar para sa node na iyon. Alisin ito, o magdagdag ng simula gaya ng Ideya o Video ko.', true); return; } changed(); tidy(); }, pick: (node) => pickFiles(node, true), running: () => Boolean(stop), picked: () => picked });
@@ -3189,6 +3190,8 @@ async function takeIdea() {
   if (!given?.topic || (Object.values(results).some((r) => r.video) && !confirm('Papalitan nito ang mga node at ang mga natapos na video rito. Ituloy?'))) return;
   remember(); const next = mine(EXAMPLES.komiks[1]()); next.nodes.find((n) => n.type === 'idea').values.topic = String(given.topic).slice(0, 900); next.nodes.find((n) => n.type === 'script').values.seconds = '30'; startOver(next); status('Handa na ang kasunod na video. Basahin o baguhin ang ideya, tapos pindutin ang Simulan.');
 }
+// What was asked of Jarvis on the home page: the same as "Utusan ang AI" here, with the words already in it.
+function takeOrder() { if (location.hash !== '#utos' || stop) return; history.replaceState(null, '', location.pathname); let words = ''; try { words = sessionStorage.getItem('jarvis-wish') || ''; sessionStorage.removeItem('jarvis-wish'); } catch { /* nothing was kept */ } if (!words) return; $('wish').click(); $('wishText').value = words.slice(0, 400); $('wishText').dispatchEvent(new Event('input')); }
 // From the pictures on the home page: a story in that style.
 async function takeStyle() {
   const id = location.hash.match(/^#style=(\w{4,8})$/)?.[1]; if (!id || stop) return; history.replaceState(null, '', location.pathname);
@@ -3196,11 +3199,11 @@ async function takeStyle() {
   remember(); const next = mine(EXAMPLES[['bloke', 'komiks'].includes(style) ? style : 'piksel'][1]()); const toon = next.nodes.find((n) => n.type === 'toon'); toon.values.style = style; toon.values.show = ''; startOver(next); const idea = graph.nodes.find((n) => n.type === 'idea'); if (idea) openNode(idea.id, true); status('Handa na ang style. Isulat ang ideya mo, tapos pindutin ang Simulan.');
 }
 let claude = null; // looks for orders of Claude
-addEventListener('hashchange', () => { takeStyle(); takeIdea(); takePlan(); takeChat(); autoFromLink(); });
+addEventListener('hashchange', () => { takeOrder(); takeStyle(); takeIdea(); takePlan(); takeChat(); autoFromLink(); });
 await takePlan();
 await takeChat();
 await takeIdea();
-await takeStyle();
+await takeStyle(); takeOrder();
 autoFromLink();
 
 /* ---------- everything at once, from the page of the bots ---------- */
