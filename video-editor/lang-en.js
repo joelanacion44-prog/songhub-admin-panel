@@ -9338,4 +9338,101 @@ Mga buntot ng ilaw sa paligid|Tails of light around him
 Ilaw sa katawan na sumusunod sa boses at gawa|Light on his body that follows voice and work
 Naglalakad at nagtatrabaho sa paligid|They walk and work around him
 Galaw ng tanawin sa mouse o pagtagilid ng phone|The view moves with the mouse or the tilt of the phone
-Mga guhit ng screen sa panel at kay Jarvis|Lines of a screen on the panels and on Jarvis`);
+Mga guhit ng screen sa panel at kay Jarvis|Lines of a screen on the panels and on Jarvis
+Katawang gawa sa naaaninag na ilaw|A body of see-through light
+Tanaw mula sa itaas at gilid, parang maliit na modelo|Seen from above and the side, like a small model
+May lalim na ilaw sa loob ng katawan|Light with depth inside the body
+Mga linya lang ng hugis ang makikita|Only the lines of the shape
+Katawang gawa sa libo-libong tuldok|A body of thousands of points
+Umaalon na parang likidong metal|Ripples like liquid metal
+Kiniskis na bakal|Brushed metal
+Katawang salamin na may kislap sa gilid|A glass body with bright edges
+Makintab na chrome na may salamin ng paligid|Polished chrome that mirrors the room
+Madilim na katawan na may neon sa gilid|A dark body with neon edges
+Katawang gawa sa mga atom at dugtong|A body of atoms and bonds
+May mga plato, dugtong at turnilyo|Plates, seams and bolts
+Mababang camera at ilaw na parang pelikula|A low camera and light as in a film
+Mga patag na hugis na nag-iiba ang kulay|Flat facets in changing colours
+Mas malayo ang pagitan ng harap at likod|More distance between front and back
+Kidlat mula itaas hanggang sahig|Lightning from above to the floor
+Gumagapang na plasma sa likod|Plasma that creeps behind him
+Pagsabog ng ilaw kapag may natapos|A burst of light when something is done
+Bilog na alon na lumalawak mula sa dibdib|A ring that spreads from his chest
+Nagiging alikabok ng ilaw, tapos bumabalik|He turns to dust of light and comes back
+Nabubuo mula sa nagkalat na tuldok|He is built from scattered points
+Biglang hiwa at urong ng larawan|Sudden slices and jumps of the picture
+Pula at asul na gilid na parang lente|Red and blue edges, as from a lens
+Kislap ng lente mula sa dibdib|A lens flare from his chest
+Dalawang spotlight na may alikabok|Two spotlights with dust in them
+Sinag mula sa itaas|Rays from above
+Mga laser na gumagala mula sa sahig|Lasers that sweep from the floor
+Mga alon sa sahig mula sa gitna|Waves over the floor from the middle
+Punit sa hangin na may ibang mundo sa loob|A tear in the air with another world inside
+Linyang nag-i-scan kay Jarvis|A line that scans Jarvis
+Umiikot ang buong hologram|The whole hologram turns
+Umaalon ang katawan na parang mahinang signal|The body bends like a weak signal
+Lumilitaw mula paa hanggang ulo|He appears from the feet to the head
+Naghihiwalay ang mga piraso, tapos nabubuo ulit|The pieces come apart and join again
+Plano ng inhinyero sa likod|An engineer's drawing behind him
+Mga guhit ng lupa na parang mapa|Height lines, like a map
+Mga linya sa ibabaw ng katawan|Lines over his body
+Lumilitaw ang mga panel na parang hologram|The panels appear like holograms
+Mga lumulutang na salamin na may data|Floating panes with data
+Mga bilog na umiikot sa katawan|Rings that turn round his body
+Bolang gawa sa tuldok sa paligid niya|A ball of points around him
+Radar na umiikot sa sahig|A radar that turns on the floor
+Panangga na may mga heksagon|A shield of hexagons
+Salaming panel|Glass panels
+Utak na gawa sa ilaw sa paligid ng ulo|A brain of light around his head
+Sabay-sabay na tibok ng mga node|The nodes beat together
+Mga dugtong mula ulo papunta sa paligid|Links from his head to the room
+Mga singsing na umiikot sa core|Rings that turn round the core
+Alon ng utak sa tabi ng ulo|Brainwaves beside his head
+Mga tuldok na pumapasok sa ulo|Points that flow into his head
+Magkapares na tuldok na sabay gumagalaw|Pairs of points that move as one
+Mga molecule na lumulutang at umiikot|Molecules that float and turn
+Mga daloy ng data paitaas|Streams of data that rise
+Nagigising ang core at umaakyat ang ilaw|The core wakes and its light climbs
+Mga ilaw na unti-unting nagsasabay|Lights that slowly fall into step
+Mapa ng magkakaugnay na kaalaman|A map of linked knowledge
+Humihingang mga bilog sa likod ng ulo|Breathing circles behind his head
+Mga bit na kumikislap nang paalon|Bits that blink in waves
+Bumabagsak na mga digital na titik|Digital signs that fall
+Pinong alikabok sa ilaw|Fine dust in the light
+Mga talsik mula sa core|Sparks from the core
+Ulap ng ilaw sa ibaba|A mist of light below
+Usok na umaakyat mula sa core|Smoke that rises from the core
+Mga parisukat na tumatalon sa linya|Squares that jump along lines
+Mga baga na dahan-dahang umaakyat|Embers that slowly rise
+Ulap ng kalawakan sa likod|Clouds of space behind him
+Mga bituin na kumikislap|Stars that twinkle
+Maliliit na kuryente sa hangin|Small currents in the air
+Mga pixel na bumabagsak na parang niyebe|Pixels that fall like snow
+Sinag na kumakalat mula sa likod niya|Rays that spread from behind him
+Malambot na liwanag sa paligid|A soft light around him
+Ipo-ipo ng enerhiya sa likod|A whirl of energy behind him
+Bilog na lagusan sa likod|A round gate behind him
+Lumilipad ang camera sa paligid ni Jarvis|The camera flies round Jarvis
+Lumalapit at lumalayo ang camera kapag may nagbago|The camera moves in and out when something changes
+Umiikot ang mga salamin sa paligid niya|The panes turn round him
+Nag-iiba ang hugis ng mga panel kapag may nagbago|The panels change shape when something changes
+Mga salitang gumagalaw sa likod|Words that move behind him
+Mga bar ng data sa paligid ng sahig|Bars of data round the floor
+Mga marka na sumusunod sa kamay at ulo|Marks that follow his hands and head
+Kuwadro sa ulo at sa node na gumagawa|Frames on his head and on the node at work
+Yanig ng camera kapag may pagsabog o kidlat|The camera shakes with bursts and lightning
+Malinaw si Jarvis, malabo ang paligid|Jarvis is sharp, the rest is soft
+May anino ng galaw ang mabilis na kilos|Fast moves leave a trace
+Lumilipat ang linaw sa tinitingnan niya|The sharp spot goes where he looks
+Umiikot papasok ang tanawin kapag nagbago ang tema|The scene turns in when the theme changes
+Dahan-dahang paglabas kapag binuksan|A slow reveal when it is opened
+Hanapin ang effect|Find an effect
+Mga uri ng effect|Kinds of effects
+Walang ganitong effect.|No such effect.
+Enerhiya|Energy
+AI at Quantum|AI and Quantum
+Hangin at kalawakan|Air and space
+Galaw at camera|Motion and camera
+Likido|Liquid
+Pinalitan: {0}. Hanggang {1} dagdag na effect ang sabay, para hindi mag-lag.|Replaced: {0}. Up to {1} added effects at once, so that nothing lags.
+Pinatay muna para hindi mag-lag: {0}|Switched off for now so that nothing lags: {0}`);

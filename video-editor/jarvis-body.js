@@ -18,15 +18,39 @@ export function lightKit(T) {
 }
 
 // low and size: where its middle hangs in the room and how large it is; bright: how strong its light is in a lit room. clock: { value: seconds }, shared with the light of the place. calm(): no growing.
+// What he can be made of: each text changes c (the colour) and a (how much lets no light through); tone is the colour of the part, k the strength, f the edge, d the light from above, s the shine, q the place on his body.
+const ENV = 'vec3 env(vec3 r) { float h = r.y * .5 + .5; vec3 sky = mix(vec3(.05, .16, .3), vec3(.75, .93, 1.), smoothstep(.5, 1., h)); vec3 low = mix(vec3(.01, .015, .03), vec3(.2, .36, .5), smoothstep(.5, .0, h)); vec3 c = mix(low, sky, smoothstep(.47, .53, h)); c += vec3(1.) * smoothstep(.06, 0., abs(r.y - .32 - r.x * .12)) * .9 + lamp * smoothstep(.1, 0., abs(r.x + .45)) * 1.2; return c; } float hh(vec2 v) { return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453); }';
+export const MADE = {
+  holo3d: 'float l = .55 + .45 * sin(y * 95. - t * 5.); c = mix(c, tone * (.1 + f * 1.9) + lamp * l * .3 + tone * s, k); a = mix(a, (.2 + f * .75) * (.75 + l * .25), k);',
+  volume: 'float deep = pow(max(0., dot(N, E)), 1.4); float cut = .6 + .4 * sin(p.z * 26. + y * 9. - t * 1.6) * sin(p.x * 9. + t * .7); c = mix(c, tone * deep * cut * 1.15 + lamp * deep * .5 + tone * f * .25, k); a = mix(a, .28 + deep * .6, k);',
+  wire3d: 'c = mix(c, tone * .05 + lamp * f * .12, k);', point3d: 'c = mix(c, tone * .035 + lamp * f * .07, k);', molecule3d: 'c = mix(c, tone * .045 + lamp * f * .1, k);',
+  liquid: 'vec3 M = normalize(N + vec3(sin(q.y * 9. + t * 1.9 + q.x * 5.), cos(q.x * 8. - t * 1.5 + q.y * 4.), 0.) * .3 * k); vec3 R = reflect(-E, M); c = mix(c, env(R) * mix(vec3(1.), tone, .72) * 1.05 + pow(max(0., dot(M, normalize(L + E))), 70.) * 1.2, k);',
+  metal: 'float g = hh(vec2(floor(q.y * 260.), 3.)); vec3 M = normalize(N + vec3(0., (g - .5) * .2, 0.)); vec3 R = reflect(-E, M); c = mix(c, mix(vec3(dot(tone, vec3(.33))), tone, .55) * (env(R) * .95 + .12 + d * .35) * (.86 + g * .24), k);',
+  glass3d: 'vec3 R = reflect(-E, N); c = mix(c, env(R) * (.4 + f * 1.1) + tone * (.22 + f * 1.1) + s * 1.8, k); a = mix(a, .3 + f * .7 + s, k);',
+  chrome: 'vec3 R = reflect(-E, N); c = mix(c, env(R) * mix(vec3(1.), tone, .1) * 1.3, k);',
+  neon: 'float b = smoothstep(.07, .0, abs(fract(q.y * 2.6) - .5)) * .8; c = mix(c, tone * .025 + mix(tone, lamp * 2., .45) * (pow(f, .8) * 2.1 + b * (.4 + f)), k);',
+  robot: 'vec2 e = abs(fract(q.xy * vec2(4.2, 4.6) + vec2(.5, floor(q.x * 4.2 + .5) * .31)) - .5); float seam = smoothstep(.455, .485, max(e.x, e.y)); float bolt = smoothstep(.055, .035, length(e - .38)); float plate = .82 + hh(floor(q.xy * vec2(4.2, 4.6) + .5)) * .3; c = mix(c, (mix(vec3(dot(tone, vec3(.33))), tone, .7) * (.22 + d * .75) * plate + s * .5 + f * tone * .25) * (1. - seam * .72) + bolt * .22, k);',
+  abstract: 'vec3 F = normalize(cross(dFdx(p), dFdy(p))); if (F.z < 0.) F = -F; F = floor(F * 3.5 + .5) / 3.5; float h = F.x * .33 + F.y * .27 + t * .06; c = mix(c, (.5 + .5 * cos(6.283 * (h + vec3(.55, .3, .0)))) * (.3 + .8 * max(0., dot(F, L))) + tone * .12 + f * .2, k);',
+};
 export function createBody(T, { clock, low = 0, size = 1, bright = 1, calm = () => false }) {
-  const { add, glow, arc, bake, recolour } = lightKit(T); const skins = []; const lamp = { value: new T.Color('#1a7fcc') }; const energy = { value: 0 }; const proj = { value: 0.5 }; const lines = { value: 1 }; const react = { value: 0.8 }; const shine_ = { value: new T.Color('#39cfff') };
+  const { add, glow, arc, bake, recolour } = lightKit(T); const skins = []; const lamp = { value: new T.Color('#1a7fcc') }; const energy = { value: 0 }; const proj = { value: 0.5 }; const lines = { value: 1 }; const react = { value: 0.8 }; const made = { look: { value: 0 }, gone: { value: 0 }, upward: { value: 1 }, broke: { value: 0 }, bend: { value: 0 } }; let lookNow = ''; let bends = false; const shine_ = { value: new T.Color('#39cfff') };
   // The skin of a hologram: a robot of lit plates that lets light through at its edges, with very fine lines that run upward; it fades out towards the bottom.
-  const skin = (tone, { rim = 1, body = 0.92, fade = -9, base = 0.12, shine = 0.5 } = {}) => { const m = new T.ShaderMaterial({ transparent: true, uniforms: { t: clock, lamp, energy, proj, lines, low: { value: low }, size: { value: size }, tone: { value: new T.Color(tone) }, rim: { value: rim }, body: { value: body }, fade: { value: fade }, base: { value: base }, shine: { value: shine } },
-    vertexShader: 'varying vec3 n; varying vec3 p; varying float y; uniform float low; uniform float size; uniform float t; uniform float proj; void main() { n = normalize(normalMatrix * normal); vec4 w = modelMatrix * vec4(position, 1.); y = (w.y - low) / size; w.x += step(1. - proj * .028, sin(floor(y * 13.) * 5.3 + floor(t * 9.) * 2.1)) * .07 * proj * size; vec4 v = viewMatrix * w; p = v.xyz; gl_Position = projectionMatrix * v; }',
-    fragmentShader: `uniform float t; uniform vec3 tone; uniform float rim; uniform float body; uniform float fade; uniform float base; uniform float shine; uniform vec3 lamp; uniform float energy; uniform float proj; uniform float lines; varying vec3 n; varying vec3 p; varying float y;
+  const skin = (tone, { rim = 1, body = 0.92, fade = -9, base = 0.12, shine = 0.5 } = {}) => { const m = new T.ShaderMaterial({ transparent: true, defines: { FX: 0, LOOK: 0 }, uniforms: { t: clock, k: made.look, gone: made.gone, upward: made.upward, broke: made.broke, bend: made.bend, lamp, energy, proj, lines, low: { value: low }, size: { value: size }, tone: { value: new T.Color(tone) }, rim: { value: rim }, body: { value: body }, fade: { value: fade }, base: { value: base }, shine: { value: shine } },
+    vertexShader: 'varying vec3 n; varying vec3 p; varying float y; varying vec3 q; uniform float low; uniform float size; uniform float t; uniform float proj; uniform float broke; uniform float bend; void main() { n = normalize(normalMatrix * normal); q = position; vec4 w = modelMatrix * vec4(position, 1.);\n#if FX > 0\n float id = floor(float(gl_VertexID) / 72.); vec3 way = fract(sin(vec3(id * 12.9, id * 78.2, id * 37.7)) * 43758.5) - .5; w.xyz += way * broke * 2.6 * size; w.x += sin(w.y * 5. / size + t * 3.1) * bend * .13 * size; w.z += cos(w.y * 7. / size - t * 2.3) * bend * .1 * size;\n#endif\n y = (w.y - low) / size; w.x += step(1. - proj * .028, sin(floor(y * 13.) * 5.3 + floor(t * 9.) * 2.1)) * .07 * proj * size; vec4 v = viewMatrix * w; p = v.xyz; gl_Position = projectionMatrix * v; }',
+    fragmentShader: `uniform float k; uniform float gone; uniform float upward; varying vec3 q; uniform float t; uniform vec3 tone; uniform float rim; uniform float body; uniform float fade; uniform float base; uniform float shine; uniform vec3 lamp; uniform float energy; uniform float proj; uniform float lines; varying vec3 n; varying vec3 p; varying float y;
+      ${ENV}
       void main() { vec3 N = normalize(n); vec3 E = normalize(-p); if (dot(N, E) < 0.) N = -N; vec3 L = normalize(vec3(-.45, .8, .6)); float f = pow(1. - max(0., dot(N, E)), 2.4); float d = max(0., dot(N, L)); float under = max(0., -N.y * .8 + N.z * .2) * (.3 + energy * 1.5) * (1. + .15 * sin(t * 9.) * energy); float s = pow(max(0., dot(N, normalize(L + E))), 46.);
         float line = 1. - lines * .13 * (.5 + .5 * sin(y * 210. - t * 3.)) - proj * .16 * step(.9, sin(t * 31.) * sin(t * 13.7)); float scan = smoothstep(.035, 0., abs(fract(y * .22 - t * .11) - .5)); vec3 c = (tone * (base + d * .5 + f * 1.15 * rim + scan * .35) + lamp * under + vec3(.75, .95, 1.) * s * shine) * line * ${bright.toFixed(2)};
-        float a = min(1., body + f) * smoothstep(fade, fade + .6, y); if (a < .1) discard; gl_FragColor = vec4(pow(c, vec3(.74)), a); }` }); skins.push([m, tone]); return m; };
+        float a = min(1., body + f);
+#if LOOK > 0
+      /*LOOK*/
+      c *= line;
+#endif
+      a *= smoothstep(fade, fade + .6, y);
+#if FX > 0
+      float edge = (gone * 4.2 - 2.1) - y * upward + (hh(floor(p.xy * 34.)) - .5) * .5; if (gone > .001) { if (edge > 0.) discard; c += lamp * 2.2 * smoothstep(-.22, 0., edge); }
+#endif
+      if (a < .1) discard; gl_FragColor = vec4(pow(c, vec3(.74)), a); }` }); skins.push([m, tone]); return m; };
   const suit = skin('#1668a6', { fade: -1.55, base: 0.1 }); const plate = skin('#bfe8ff', { fade: -1.55, base: 0.16, shine: 0.7, rim: 0.7 }); const shell = skin('#58bdf6', { base: 0.14, shine: 0.9 }); const glass = skin('#08395f', { rim: 0.9, body: 0.985, base: 0.015, shine: 1.3 }); const gold = skin('#ffbe55', { base: 0.3, shine: 0.9, fade: -1.55 });
   const white = glow('#dff8ff'); const blue = glow('#39cfff', 0.9); const body = new T.Group(); const head = new T.Group(); head.position.y = 0.72; body.add(head);
   // A ball with squarer sides, as the parts of a helmet are; chin: how much narrower it is below.
@@ -79,5 +103,8 @@ export function createBody(T, { clock, low = 0, size = 1, bright = 1, calm = () 
     return grown;
   }
   const paint = (tint) => { recolour(tint); for (const [m, tone] of skins) m.uniforms.tone.value.set(tint(tone)); lamp.value.set(tint('#1a7fcc')); shine_.value.set(tint('#39cfff')); };
-  return { group: body, paint, looks(values) { proj.value = values.projection; lines.value = values.scan; react.value = values.light * 1.25; }, step, act(name) { gesture = name; since = clock.value; }, quiet: () => clock.value > since + 14, born: () => born };
+  // Another look: id of MADE or '', and how strong; fx: whether he can bend, break up or fade away now. Only what is asked for is in the program of the graphics chip.
+  const looked = {}; function wear(id, much = 1, fx = false) { made.look.value = much; if (id === lookNow && fx === bends) return; lookNow = id; bends = fx; for (const [m] of skins) { m.userData.plain ??= m.fragmentShader; m.fragmentShader = m.userData.plain.replace('/*LOOK*/', MADE[id] || ''); m.defines.LOOK = MADE[id] ? 1 : 0; m.defines.FX = fx ? 1 : 0; m.needsUpdate = true; } looked.id = id; }
+  const parts = []; body.traverse((o) => { if (o.isMesh && skins.some(([m]) => m === o.material)) parts.push(o); }); const lights = []; body.traverse((o) => { if (o.isMesh && !parts.includes(o) && o.parent !== face) lights.push(o); }); lights.push(face);
+  return { group: body, parts, lights, head, hands, made, wear, space: { low, size }, paint, looks(values) { proj.value = values.projection; lines.value = values.scan; react.value = values.light * 1.25; }, step, act(name) { gesture = name; since = clock.value; }, quiet: () => clock.value > since + 14, born: () => born };
 }
