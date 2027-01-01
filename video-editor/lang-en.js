@@ -9274,4 +9274,5 @@ Bubuksan ko ang {0}.|I will open {0}.
 Nasa Nodes ang sagot diyan. Bubuksan ko.|The answer is in the Nodes. I will open them.
 Mag-sign in muna para marinig kita. Puwede ring i-type ang utos.|Sign in first so that I can hear you. You can also type the order.
 Sandali, iniisip ko.|One moment, I am thinking.
-Sandali, sinasagot ko pa ang nauna.|One moment, I am still answering the last one.`);
+Sandali, sinasagot ko pa ang nauna.|One moment, I am still answering the last one.
+Ano ang ipapagawa natin, Boss?|What shall we have done, Boss?`);

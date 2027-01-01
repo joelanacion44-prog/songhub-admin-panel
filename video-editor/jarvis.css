@@ -43,3 +43,7 @@ html.term.jarvis body { background-image:radial-gradient(90vw 70vh at 50% -12%,#
  .jh.ready .jh-net { display:block; } .jh-net a { position:absolute; left:0; top:0; display:flex; align-items:center; min-height:40px; padding:0 20px; color:#d9f6ff; font:650 18px/1 Rajdhani,sans-serif; text-decoration:none; white-space:nowrap; text-shadow:0 0 12px #03101c,0 0 5px #03101c; will-change:transform; } .jh-net a:hover,.jh-net a:focus-visible { color:#ffd68a; } }
 @media (max-width:859px) { .term.jarvis .intro { gap:18px; padding-bottom:22px; } .term.jarvis .demo { margin-bottom:14px; font-size:30px; } .term.jarvis .lead { display:none; } }
 .jh-bar p { justify-self:center; padding:5px 12px 6px; border-radius:8px; background:#03101cd9; } .term.jarvis #jh input:focus-visible { outline:0; box-shadow:none; }
+
+/* the face of Jarvis in the AI chat */
+.term.jarvis.term body.chat #hello .bot { width:96px; border-radius:50%; background:url(art/jarvis-face.webp) 50%/cover; box-shadow:0 0 0 2px #39cfff,0 0 34px #39cfff59; }
+.term.jarvis.term body.chat #hello .bot { height:96px; } .term.jarvis body.chat #hello .bot > * { display:none; }

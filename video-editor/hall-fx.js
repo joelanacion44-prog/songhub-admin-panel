@@ -1,4 +1,5 @@
 // The light of the 3D office: lines in the floor, a net of all bots, windows that float, a scan, a shield, portals, a robot made of light, thoughts and dust.
+import { createBody } from './jarvis-body.js';
 import { CORE, GROUPS, PORTALS, ROOM, TABLES } from './hall-plan.js';
 
 const { cos, max, min, PI, random, sin, sqrt } = Math;
@@ -39,6 +40,10 @@ c+=mix(lc,vec3(1.),.35)*exp(-abs(w.z-scan)*4.)*.7;c+=lc*step(scan-2.6,w.z)*step(
   const ghost = new T.Group(); ghost.position.set(CORE.x, 0.42, CORE.z); ghost.scale.setScalar(1.55); scene.add(ghost); const ghostly = { tone: { value: new T.Color('#38d2ff') }, much: { value: 0 } }; const holo = new T.ShaderMaterial({ ...see, side: T.FrontSide, uniforms: { t: time, ...ghostly }, vertexShader: 'varying vec3 n,e;varying float y;uniform float t,much;void main(){vec4 w=modelMatrix*vec4(position,1.);w.x+=step(.985,sin(w.y*31.+t*7.))*.07;y=w.y;vec4 p=viewMatrix*w;n=normalize(normalMatrix*normal);e=normalize(-p.xyz);gl_Position=projectionMatrix*p;}', fragmentShader: 'varying vec3 n,e;varying float y;uniform float t,much;uniform vec3 tone;void main(){float f=pow(1.-abs(dot(n,e)),1.6);float s=.72+.28*sin(y*95.-t*9.);float a=(.3+f*1.25)*s*much;a*=.92+.08*sin(t*37.);gl_FragColor=vec4(mix(tone,vec3(.85,1.,1.),f*.5)*a,a);}' });
   const limb = (name, at, turn = 0) => { const m = new T.Mesh(parts[name].geometry, holo); m.position.set(...at); m.rotation.z = turn; m.renderOrder = 6; m.frustumCulled = false; ghost.add(m); return m; }; const ghostHead = limb('head', [0, 1.125, 0]); limb('body', [0, 0.42, 0]); const arms = [limb('upper', [0.215, 0.755, 0], 0.25), limb('upper', [-0.215, 0.755, 0], -0.25), limb('fore', [0.262, 0.56, 0], 0.12), limb('fore', [-0.262, 0.56, 0], -0.12)]; for (const x of [0.095, -0.095]) { limb('thigh', [x, 0.44, 0]); limb('shin', [x, 0.24, 0]); } const eyes = new T.Mesh(parts.ears.geometry, holo); ghostHead.add(eyes); void arms; let shownAs = null;
 
+  /* ---------- Jarvis, who leads them, in the look of that name ---------- */
+
+  const leader = look.name === 'Jarvis' ? createBody(T, { clock: time, low: 3.05, size: 1.42, bright: 2.1 }) : null; const seenAt = { x: 0, y: 0 }; if (leader) { leader.group.position.x = CORE.x; leader.group.position.z = CORE.z; leader.group.traverse((m) => { if (m.isMesh) m.renderOrder = 6; }); scene.add(leader.group); }
+
   /* ---------- the walls of a hacker: signs that fall ---------- */
 
   const falls = ['matrix', 'mist', 'static'].includes(look.air); if (falls) {
@@ -56,9 +61,12 @@ c+=mix(lc,vec3(1.),.35)*exp(-abs(w.z-scan)*4.)*.7;c+=lc*step(scan-2.6,w.z)*step(
 
   return {
     crumble, net, gates, get ghost() { return ghostly.much.value; },
-    scan() { scanning = 0; beam.visible = true; }, shield(seconds = 5, bad = false) { shielded = max(shielded, seconds); guard.bad.value = bad ? 1 : 0; }, project(b) { shownAs = b; if (b) ghostly.tone.value.copy(own[b.i]); },
+    leader, scan() { scanning = 0; beam.visible = true; }, shield(seconds = 5, bad = false) { shielded = max(shielded, seconds); guard.bad.value = bad ? 1 : 0; }, project(b) { if (leader) b = null; shownAs = b; if (b) ghostly.tone.value.copy(own[b.i]); },
     // now: the clock of the mind; less: fewer lights on a slow device.
-    step(t, dt, { now, pulse, less, still }) {
+    step(t, dt, { now, pulse, less, still, eye = null, away = false }) {
+      if (leader) { // he looks at who speaks, else at who looks at him
+        leader.group.visible = !away; if (!away) { const talks = bots.find((b) => b.talk > now) || bots.find((b) => b.state === 'working' && (t * 0.2 + b.seed) % 1 < 0.3); const turn = eye ? Math.atan2(eye.x - CORE.x, eye.z - CORE.z) : 0; let side = 0; if (talks) { side = Math.atan2(talks.x - CORE.x, talks.z - CORE.z) - turn; side = Math.atan2(sin(side), cos(side)); } const goal = talks ? [max(-1, min(1, side / 1.1)), -0.55] : [sin(t * 0.43) * 0.35, sin(t * 0.31) * 0.15 - 0.1]; seenAt.x += (goal[0] - seenAt.x) * min(1, dt * 3.5); seenAt.y += (goal[1] - seenAt.y) * min(1, dt * 3.5); const work = bots.some((b) => b.state === 'working'); leader.step(t, dt, { mode: work ? 'work' : 'idle', eye: seenAt, busy: work ? 1 : 0, loud: 0 }); leader.group.rotation.y += turn * 0.85; }
+      }
       flow.pulse.value = pulse; const busy = TABLES.map((x) => (GROUPS[x.group].bots.some((id) => bots.some((b) => b.id === id && b.state === 'working')) ? 1 : 0)); busy.forEach((v, i) => { power[i] += (v - power[i]) * min(1, dt * 3); });
       if (scanning >= 0) { scanning += dt / 3.4; const z = ROOM.b + (scanning < 0.5 ? scanning * 2 : 2 - scanning * 2) * deep; beam.position.z = z; flow.scan.value = z; if (scanning > 1) { scanning = -1; beam.visible = false; flow.scan.value = -99; } }
       shielded = max(0, shielded - dt); guard.much.value += ((shielded > 0 ? 1 : 0) - guard.much.value) * min(1, dt * 2.6); dome.visible = guard.much.value > 0.01;
