@@ -20,15 +20,29 @@
   addEventListener('click', (e) => { const a = e.target.closest?.('a[download]'); if (!a || e.defaultPrevented || !ours(a)) return; e.preventDefault(); save(a.href, a.download); });
 
   /* ---------- share, copy, screen on ---------- */
+  let awake = 0; // how many works ask for a screen that stays on: then a video is being made
   const put = (on, name, value) => { try { Object.defineProperty(on, name, { value, configurable: true, writable: true }); } catch (error) { console.warn(error); } };
   put(navigator, 'canShare', (what = {}) => Boolean(what.files?.length || what.text || what.url || what.title));
   put(navigator, 'share', async ({ files = [], text = '', title = '', url = '' } = {}) => { const keys = []; for (const f of files) keys.push(await send(f, f.name, 'share')); await call('share', { keys, title, text: [text, url].filter(Boolean).join('\n') }); });
   if (navigator.clipboard) put(navigator.clipboard, 'writeText', (text) => call('copy', { text: String(text) }));
-  put(navigator, 'wakeLock', { async request() { await call('awake', { on: true }); const lock = new EventTarget(); lock.released = false; lock.type = 'screen'; lock.release = async () => { if (lock.released) return; lock.released = true; await call('awake', { on: false }); lock.dispatchEvent(new Event('release')); }; return lock; } });
+  put(navigator, 'wakeLock', { async request() { awake += 1; await call('awake', { on: true }); const lock = new EventTarget(); lock.released = false; lock.type = 'screen'; lock.release = async () => { if (lock.released) return; lock.released = true; awake -= 1; await call('awake', { on: false }); lock.dispatchEvent(new Event('release')); }; return lock; } });
   // The files of the site are in the app already, so the keeper of files of the site is not needed.
   if (navigator.serviceWorker) put(navigator.serviceWorker, 'register', () => new Promise(() => {}));
 
   /* ---------- videos shared from the Gallery or another app ---------- */
   if (window.top === window && /\/office(\.html)?$/.test(location.pathname)) call('given').then(async (list) => { if (!list?.length) return; notice(say('Kinukuha ang ibinahagi mo…', 'Getting what you shared…'), true); const files = []; for (const { at, name, type } of list) { const r = await fetch(`/__given/${at}`); if (!r.ok) throw new Error(String(r.status)); files.push(new File([await r.blob()], name, { type })); } const { write } = await import('/store.js'); await write('shared', files); await call('taken'); notice(say('Nakuha na.', 'Got it.')); if (location.hash === '#shared') dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#shared'; }).catch((error) => { console.warn(error); notice(say('Hindi makuha ang ibinahagi.', 'Could not get what was shared.')); });
+  /* ---------- what the native part wants to know, and what it hands over ---------- */
+  // How far the work is, for the notification and the native Home.
+  function progress() {
+    const cards = [...document.querySelectorAll('.node.card:not(.resting,.loose,.skip)')]; if (cards.length) { const now = cards.find((c) => c.classList.contains('now')); const name = now?.querySelector('.title .open')?.textContent.trim(); const done = cards.filter((c) => c.classList.contains('done')).length; return `${done} ${say('sa', 'of')} ${cards.length}${name ? `: ${name}` : ''}`; }
+    const bar = [...document.querySelectorAll('progress')].find((p) => p.getClientRects().length && p.value > 0); return bar ? `${Math.round((bar.value / (bar.max || 1)) * 100)}%` : '';
+  }
+  if (window.top === window) {
+    const tellLang = () => { call('lang', { english: !tagalog() }).catch(() => {}); }; tellLang(); addEventListener('load', () => setTimeout(tellLang, 1500));
+    let told = ''; setInterval(() => { if (!awake) { told = ''; return; } const text = progress(); if (text && text !== told) { told = text; call('doing', { text }).catch(() => {}); } }, 2500);
+    // A wish from the native Home: it is put where the Nodes look for it, and they are told to look, also when they were open already.
+    const takeWish = () => { if (location.hash !== '#utos' || sessionStorage.getItem('jarvis-wish')) return; call('wish').then((words) => { if (!words) return; sessionStorage.setItem('jarvis-wish', words); const go = () => { history.replaceState(null, '', `${location.pathname}#utos`); dispatchEvent(new HashChangeEvent('hashchange')); }; if (document.readyState === 'complete') go(); else addEventListener('load', () => setTimeout(go, 300)); }).catch(() => {}); };
+    if (/\/nodes(\.html)?$/.test(location.pathname)) { takeWish(); addEventListener('hashchange', takeWish); }
+  }
   window.eksenaApp = { call };
 })();
