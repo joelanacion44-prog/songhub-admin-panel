@@ -52,7 +52,7 @@ import { endWell, TAIL, withTail } from './ending.js';
 import { workOn } from './team.js';
 import { joinLines, sound, toWav } from './voiceover.js';
 import { groupWords, splitScript } from './captions.js';
-import { characters, heroOf, pack, unpack } from './characters.js';
+import { characters, childNamed, heroOf, pack, toldOf, unpack, voicesOf } from './characters.js';
 import { changeVoice } from './voicefx.js';
 import { deliver, levelOf, mannerOf, pace, PRESETS } from './delivery.js';
 import { speakLines } from './tts.js';
@@ -463,12 +463,12 @@ function elevenField(node) {
   s.addEventListener('change', () => { remember(); node.values.eleven = s.value; states.delete(node.id); saveGraph(); render(); }); return box;
 }
 // The character that the owner made. What is chosen is kept as a whole, so that the cloud can draw it.
-function heroField(node) {
-  const box = make('div', '', 'cast hero'); const all = characters(); const now = unpack(node.values.mine); const l = make('label', 'Sarili mong tauhan'); const s = Object.assign(make('select'), { disabled: Boolean(stop) }); s.dataset.field = 'mine';
-  s.append(new Option(all.length ? 'Kusa: kapag nasa simula ng kuwento ang pangalan' : 'Wala pa', ''), ...all.map((c) => new Option(c.name, c.id)), ...(now && !all.some((c) => c.id === now.id) ? [new Option(now.name, now.id)] : [])); s.value = now?.id || ''; l.append(s); box.append(l);
+function heroField(node, name) {
+  const second = name === 'mate'; const box = make('div', '', 'cast hero'); const lead = second && unpack(node.values.mine); const all = characters().filter((c) => c.id !== lead?.id); const now = unpack(node.values[name]); const l = make('label', second ? 'Pangalawang tauhan' : 'Sarili mong tauhan'); const s = Object.assign(make('select'), { disabled: Boolean(stop) }); s.dataset.field = name;
+  s.append(new Option(!all.length ? 'Wala pa' : second ? 'Kusa: kapag nabanggit ang pangalan' : 'Kusa: kapag nasa simula ng kuwento ang pangalan', ''), ...all.map((c) => new Option(c.name, c.id)), ...(now && !all.some((c) => c.id === now.id) ? [new Option(now.name, now.id)] : [])); s.value = now?.id || ''; l.append(s); box.append(l);
   const seen = all.find((c) => c.id === now?.id); if (seen?.face) box.append(Object.assign(make('img'), { src: seen.face, alt: seen.name, width: 84, height: 112 }));
-  box.append(Object.assign(make('a', all.length ? 'Baguhin o gumawa ng tauhan' : 'Gumawa ng tauhan', 'button'), { href: 'characters.html' }));
-  s.addEventListener('change', () => { remember(); const c = all.find((x) => x.id === s.value); node.values.mine = c ? pack(c) : s.value && now ? pack(now) : ''; states.delete(node.id); saveGraph(); render(); status(c ? `Si ${c.name} na ang bida ng video. Pindutin ang Simulan.` : 'Ayon na sa kuwento ang tauhan.'); }); return box;
+  if (second && now) box.append(make('p', 'Lalabas siya kapag nabanggit ang pangalan niya, o kapag may kasama ang bida na kagaya niya, hal. babae sa babae.')); if (!second) box.append(Object.assign(make('a', all.length ? 'Baguhin o gumawa ng tauhan' : 'Gumawa ng tauhan', 'button'), { href: 'characters.html' }));
+  s.addEventListener('change', () => { remember(); const c = all.find((x) => x.id === s.value); node.values[name] = c ? pack(c) : s.value && now ? pack(now) : ''; if (!second && c && unpack(node.values.mate)?.id === c.id) node.values.mate = ''; states.delete(node.id); saveGraph(); render(); status(!c ? 'Ayon na sa kuwento ang tauhan.' : second ? `Kasama na si ${c.name} sa kuwento. Pindutin ang Simulan.` : `Si ${c.name} na ang bida ng video. Pindutin ang Simulan.`); }); return box;
 }
 function castField(node) {
   const { people = [], voices = {} } = results[node.id] || {}; const box = make('div', '', 'cast');
@@ -705,7 +705,7 @@ function panelFor(node) {
     if (node.type === 'styleedit' && node.values.style !== 'custom' && CUSTOM.some(([n]) => n === name)) continue;
     if (node.type === 'toon' && node.values.show && (name === 'style' ? !Object.hasOwn(DRAMAS, node.values.style) : false)) continue;
     if (kind === 'cast') { inside.append(castField(node)); continue; }
-    if (kind === 'tauhan') { if (!node.values.show) inside.append(heroField(node)); continue; }
+    if (kind === 'tauhan') { if (!node.values.show) inside.append(heroField(node, name)); continue; }
     if (node.type === 'toon' && name === 'who' && node.values.mine && !node.values.show) continue;
     if (kind === 'eleven') { if (node.values.who === 'eleven') inside.append(elevenField(node)); continue; }
     if (node.type === 'narrator' && ((['speed', 'hard'].includes(name) && node.values.pace !== 'set') || (name === 'mood' && node.values.who === 'eleven'))) continue;
@@ -1413,7 +1413,8 @@ const old = (node, part) => (results[node.id]?.[part] && results[node.id].sign =
 // What is behind a script: the words of the user, or the idea that was chosen from the trends.
 const topicOf = (node) => (['trend', 'calendar', 'research', 'prompt'].includes(node.type) ? results[node.id]?.topic || '' : node.values.topic.trim());
 const dramaOf = (node) => { const style = graph.nodes.find((n) => n.type === 'toon' && Object.hasOwn(DRAMAS, n.values.style) && ancestors(graph, n.id).includes(node))?.values.style; return style || ''; };
-const scriptSign = (node) => signOf(graph, node) + dramaOf(node) + (mediaOf(node).list.length ? `media ${keyOf(mediaOf(node).list)}` : '') + ancestors(graph, node.id).filter((n) => ['trend', 'calendar', 'research', 'prompt'].includes(n.type)).map(topicOf).join('|') + (talks(node) ? 'talk' : '') + (wantsPeople(node) ? 'tao' : '') + (wantsFaces(node) ? 'mukha' : '');
+const heroesFor = (node) => { const toon = graph.nodes.find((n) => n.type === 'toon' && !n.values.show && (n.values.mine || n.values.mate) && ancestors(graph, n.id).includes(node)); return toon ? toldOf(toon.values) : ''; }; // who the story has to be about
+const scriptSign = (node) => signOf(graph, node) + dramaOf(node) + heroesFor(node) + (mediaOf(node).list.length ? `media ${keyOf(mediaOf(node).list)}` : '') + ancestors(graph, node.id).filter((n) => ['trend', 'calendar', 'research', 'prompt'].includes(n.type)).map(topicOf).join('|') + (talks(node) ? 'talk' : '') + (wantsPeople(node) ? 'tao' : '') + (wantsFaces(node) ? 'mukha' : '');
 const wantsFaces = (node) => graph.nodes.some((n) => n.type === 'toon' && ancestors(graph, n.id).includes(node) && (['ai', 'aivideo', 'flow'].includes(n.values.show) || (!n.values.show && Object.hasOwn(DRAMAS, n.values.style)))); // then the writer describes everybody
 const wantsPeople = (node) => graph.nodes.some((n) => n.type === 'toon' && n.values.show === 'tao' && ancestors(graph, n.id).includes(node)); // then the writer says what to look for
 // Words for each second at the speed of the narrator; without a voice it is read by the eye.
@@ -1498,14 +1499,14 @@ async function writeScript(node, signal) {
     if (scenes === old.scenes) return mark(node.id, 'done', 'Ginamit ulit ang naunang script'); return keep(node.id, { ...old, scenes, full: true, note: `${scenes.length} eksena, ${countWords(scenes)} salita, mga ${guessSeconds(node, scenes)} segundo. Pinahaba ang naunang script` });
   }
   mark(node.id, 'now', 'Isinusulat ang mga eksena…');
-  let topic = topicOf(parentOf(graph, node.id));
+  let topic = topicOf(parentOf(graph, node.id)); const heroes = heroesFor(node); if (heroes) topic = `${topic.slice(0, 480)}\n${heroes}`;
   const { list } = mediaOf(node);
   if (list.length) {
     showWork(node.id, 'Tinitingnan ang mga upload mo…');
     try {
       const { seen, kind } = await askApi('pick', { ask: 'see', image: await sheetFor(list), count: list.length }, signal);
       const about = seen.map((s, i) => (s ? `${i + 1}. ${s}` : '')).filter(Boolean).join('; ');
-      if (about) topic = `${topic.slice(0, 480)}\nThe scenes show these pictures of the owner in this order, so let the words fit them: ${about}${kind ? `. The mood: ${kind}` : ''}`.slice(0, 900);
+      if (about) topic = `${topic.slice(0, heroes ? 720 : 480)}\nThe scenes show these pictures of the owner in this order, so let the words fit them: ${about}${kind ? `. The mood: ${kind}` : ''}`.slice(0, 900);
     } catch (error) { if (signal.aborted) throw error; console.warn(error); } // the script is good without it
     showWork(node.id, 'Isinusulat ang mga eksena…');
   }
@@ -1649,7 +1650,7 @@ async function makeTts(node, signal) { // the Narrator node too
 async function makeCast(node, signal) {
   const { values } = node; const given = results[parentOf(graph, node.id).id]?.scenes; const before = results[node.id] || {};
   if (!given?.length) throw new Error('Walang script para sa mga tauhan. Ikabit ito sa Script.');
-  const hard = hardAfter(node); const sign = JSON.stringify([values, levelOf(hard), given.map((s) => s.say)]);
+  const hard = hardAfter(node); const voiced = characters().filter((c) => c.voice).map((c) => [c.name, c.voice]); const sign = JSON.stringify([values, levelOf(hard), given.map((s) => s.say), ...(voiced.length ? [voiced] : [])]);
   if (before.scenes?.every((s) => s.audio) && (before.sign === sign || sessionStorage.getItem('editor-cloud'))) return mark(node.id, 'done', before.note);
   mark(node.id, 'now', 'Tinitingnan kung sino ang nagsasalita…');
   // Who says what. In a long video the people of the parts before keep their names and voices.
@@ -1663,7 +1664,7 @@ async function makeCast(node, signal) {
     }
     for (const { by } of lines.flat()) if (by !== NARRATOR && !people.some((p) => p.name === by)) people.push(guessPerson(by));
   }
-  const kept = piece?.n ? before.voices || {} : {}; const voices = giveVoices(lines, people, { narrator: values.narrator, chosen: { ...kept, ...readChosen(values.people) }, most: Number(values.most) }); voices[NARRATOR] = values.narrator;
+  const kept = piece?.n ? before.voices || {} : {}; const own = voicesOf(people.map((p) => p.name)); const voices = giveVoices(lines, people, { narrator: values.narrator, chosen: { ...kept, ...own, ...readChosen(values.people) }, most: Number(values.most) }); voices[NARRATOR] = values.narrator;
   // The same voice for two people is one request.
   const flat = lines.flatMap((parts, scene) => parts.map((p) => ({ ...p, scene, voice: voices[p.by] }))); const groups = [...new Set(flat.map((p) => (p.by === NARRATOR ? NARRATOR : p.voice)))]; const sounds = {};
   for (const [g, id] of groups.entries()) {
@@ -1675,7 +1676,7 @@ async function makeCast(node, signal) {
       const { rate, parts } = await patient(node, signal, () => speakTagalog(mine.map((p) => p.text), voice, signal, true, manner, values.language === 'en'));
       made = parts.map((p) => toWav(bufferOf(p, rate).getChannelData(0)));
     }
-    sounds[key] = made; await Promise.all(mine.map(async (p, i) => { const child = values.kids && p.by !== NARRATOR && people.find((q) => q.name === p.by)?.age === 'bata'; p.audio = child ? toWav((await changeVoice(await sound(made[i]), 'bata')).getChannelData(0)) : made[i]; }));
+    sounds[key] = made; await Promise.all(mine.map(async (p, i) => { const child = values.kids && p.by !== NARRATOR && (people.find((q) => q.name === p.by)?.age === 'bata' || childNamed(p.by)); p.audio = child ? toWav((await changeVoice(await sound(made[i]), 'bata')).getChannelData(0)) : made[i]; }));
     results[node.id] = { ...results[node.id], words, lines, people, voices, sounds: { ...before.sounds, ...sounds } }; // what is read stays when a later one fails
   }
   const scenes = [];

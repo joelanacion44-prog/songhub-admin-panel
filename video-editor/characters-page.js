@@ -1,5 +1,6 @@
 // The page "Mga tauhan": make a stick figure or a 3D person, see him walk, run and talk, and keep him for the stories.
-import { characters, cleanCharacter, dropCharacter, keepCharacter, newId, pack, PANTS, PERSONS, surprise } from './characters.js';
+import { TTS_CHOICES, TTS_VOICES } from './tts-voices.js';
+import { asText, characters, cleanCharacter, fromText, dropCharacter, keepCharacter, newId, pack, PANTS, PERSONS, surprise } from './characters.js';
 import { CLOTH, HAIRS, SKINS } from './komiks-cast.js';
 import { cleanLook } from './scene-words.js';
 import { loadArt } from './art.js';
@@ -55,29 +56,39 @@ for (const [key, label, list, colours] of PARTS) {
 $('acts').append(...ACTS.map(([id, name]) => { const b = Object.assign(make('button', name), { type: 'button', value: id }); b.addEventListener('click', () => { act = id; marks(); redraw(); }); return b; }));
 $('style').append(...STYLES.map(([id, name]) => new Option(name, id))); $('style').value = style;
 $('style').addEventListener('change', () => { style = $('style').value; try { localStorage.setItem('character-style', style); } catch { /* until the page is closed */ } redraw(); });
+$('voice').append(new Option('Kusa, ayon sa edad at kasarian', ''), ...TTS_CHOICES.filter(([id]) => TTS_VOICES.some(([v]) => v === id)).map(([id, name]) => new Option(name, id))); $('voice').addEventListener('change', () => { now.voice = $('voice').value; dirty = true; });
 $('name').addEventListener('input', () => { now.name = $('name').value; dirty = true; });
 
 /* ---------- the library ---------- */
 async function portrait(c) { // a small picture for the list, in the style that is chosen now
   const p = planOf(c, 'talk'); await readyScene(p); const big = Object.assign(make('canvas'), { width: 360, height: 480 }); await aheadToon(360, 480, 1, 6, p); drawToon(big.getContext('2d'), 360, 480, 1, 6, p); const small = Object.assign(make('canvas'), { width: 180, height: 240 }); small.getContext('2d').drawImage(big, 0, 0, 180, 240); return small.toDataURL('image/webp', 0.8);
 }
-function load(c, asNew = false) { const { face, ...one } = structuredClone(c); void face; now = asNew ? { ...one, id: newId(), name: `${one.name} 2`.slice(0, 24) } : one; kept = !asNew; dirty = asNew; $('name').value = now.name; marks(); redraw(); }
+function load(c, asNew = false) { const { face, ...one } = structuredClone(c); void face; now = asNew ? { ...one, id: newId(), name: `${one.name} 2`.slice(0, 24) } : one; kept = !asNew; dirty = asNew; $('name').value = now.name; $('voice').value = now.voice || ''; marks(); redraw(); }
 function show() {
   const all = characters(); $('none').hidden = all.length > 0;
   $('list').replaceChildren(...all.map((c) => {
     const li = make('li'); const open = Object.assign(make('button', '', 'face'), { type: 'button' }); if (c.face) open.append(Object.assign(make('img'), { src: c.face, alt: '', width: 120, height: 160 })); const name = make('strong', c.name); name.translate = false; open.append(name, make('small', PERSONS[c.who])); open.setAttribute('aria-current', String(kept && now.id === c.id));
     open.addEventListener('click', () => { load(c); show(); $('maker').scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }); tell(''); });
-    const drop = Object.assign(make('button', '×', 'drop'), { type: 'button' }); drop.setAttribute('aria-label', `Burahin si ${c.name}`); drop.addEventListener('click', () => { $('sureTitle').textContent = `Burahin si ${c.name}?`; $('sure').returnValue = ''; $('sure').onclose = () => { if ($('sure').returnValue !== 'yes') return; dropCharacter(c.id); if (now.id === c.id) { kept = false; now.id = newId(); marks(); } show(); tell(`Binura si ${c.name}.`); }; $('sure').showModal(); });
+    const drop = Object.assign(make('button', '×', 'drop'), { type: 'button' }); drop.setAttribute('aria-label', `Burahin si ${c.name}`); drop.addEventListener('click', () => { $('sureTitle').textContent = `Burahin si ${c.name}?`; $('sure').returnValue = ''; $('sure').onclose = () => { if ($('sure').returnValue !== 'yes') return; dropCharacter(c.id); told(); if (now.id === c.id) { kept = false; now.id = newId(); marks(); } show(); tell(`Binura si ${c.name}.`); }; $('sure').showModal(); });
     li.append(open, drop); return li;
-  }), ...(all.length ? [(() => { const li = make('li'); const b = Object.assign(make('button', 'Gumawa ng bago', 'face more'), { type: 'button' }); b.addEventListener('click', () => { now = { id: newId(), name: '', ...surprise() }; kept = false; dirty = false; $('name').value = ''; marks(); redraw(); show(); $('maker').scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }); }); li.append(b); return li; })()] : []));
+  }), ...(all.length ? [(() => { const li = make('li'); const b = Object.assign(make('button', 'Gumawa ng bago', 'face more'), { type: 'button' }); b.addEventListener('click', () => { now = { id: newId(), name: '', ...surprise() }; kept = false; dirty = false; $('name').value = $('voice').value = ''; marks(); redraw(); show(); $('maker').scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }); }); li.append(b); return li; })()] : []));
 }
 async function keep() {
   now.name = $('name').value.trim(); if (!now.name) { tell('Bigyan muna siya ng pangalan.', true); $('name').focus(); return null; }
-  $('save').disabled = true; try { await loadArt(); let face = ''; try { face = await portrait(now); } catch (error) { console.warn(error); } const c = keepCharacter({ ...cleanCharacter(now), face }); now.name = c.name; kept = true; dirty = false; marks(); show(); tell(`Naka-save na si ${c.name}. Lalabas siya kapag nasa simula ng kuwento ang pangalan niya, o kapag pinili mo siya sa Nodes.`); return c; } catch (error) { tell(error.message, true); return null; } finally { $('save').disabled = false; }
+  $('save').disabled = true; try { await loadArt(); let face = ''; try { face = await portrait(now); } catch (error) { console.warn(error); } const c = keepCharacter({ ...cleanCharacter(now), face }); now.name = c.name; kept = true; dirty = false; marks(); show(); tell(`Naka-save na si ${c.name}. Lalabas siya kapag nasa simula ng kuwento ang pangalan niya, o kapag pinili mo siya sa Nodes.`); return c; } catch (error) { tell(error.message, true); return null; } finally { $('save').disabled = false; told(); }
 }
 $('form').addEventListener('submit', (e) => { e.preventDefault(); keep(); });
 $('use').addEventListener('click', async () => { if ((kept && !dirty) || await keep()) location.href = `nodes.html#tauhan=${now.id}`; });
 $('copy').addEventListener('click', () => { load(now, true); show(); tell('Kopya ito. Baguhin, tapos i-save.'); });
+/* ---------- to another device, or from the app to the website ---------- */
+$('carry').addEventListener('click', () => { $('carryText').value = ''; $('carrySay').textContent = ''; $('carryOut').disabled = !characters().length; $('carryBox').showModal(); });
+$('carryOut').addEventListener('click', async () => { const text = asText(); $('carryText').value = text; try { await navigator.clipboard.writeText(text); $('carrySay').textContent = `Nakopya ang ${characters().length} tauhan. Buksan ang Mga tauhan sa kabila, tapos i-paste.`; } catch { $('carryText').select(); $('carrySay').textContent = 'Kopyahin ang nasa kahon, tapos i-paste sa kabila.'; } });
+$('carryIn').addEventListener('click', async () => {
+  let list = fromText($('carryText').value); if (!list.length) { try { list = fromText(await navigator.clipboard.readText()); } catch { /* it has to be pasted by hand */ } } if (!list.length) { $('carrySay').textContent = 'I-paste muna sa kahon ang kinopya mo sa kabila.'; return; }
+  $('carryIn').disabled = true; let n = 0; try { await loadArt(); for (const c of list) { $('carrySay').textContent = `Iginuguhit si ${c.name}… ${n + 1} ng ${list.length}`; let face = ''; try { face = await portrait(c); } catch (error) { console.warn(error); } keepCharacter({ ...c, face }); n++; } $('carryBox').close(); tell(`Nailipat ang ${n} tauhan.`); } catch (error) { $('carrySay').textContent = error.message; } $('carryIn').disabled = false; show(); told();
+});
+const told = () => window.eksenaCharacters?.(); // the app lists them on its own screen
 $('random').addEventListener('click', () => { Object.assign(now, surprise()); dirty = true; marks(); redraw(); });
-marks(); show(); redraw(); requestAnimationFrame(loop);
+function asked() { const id = location.hash.match(/^#buksan=([a-z0-9]{4,20})$/)?.[1]; if (!id) return false; history.replaceState(null, '', location.pathname); const c = characters().find((x) => x.id === id); if (!c) return false; load(c); show(); return true; }
+if (!asked()) { marks(); show(); redraw(); } addEventListener('hashchange', asked); requestAnimationFrame(loop);
 addEventListener('storage', (e) => { if (e.key === 'my-characters') show(); });

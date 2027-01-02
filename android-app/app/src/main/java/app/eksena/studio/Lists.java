@@ -31,6 +31,9 @@ final class Lists {
     /** The sample of a skill by its place in the list: ten in a row, 132 by 190. */
     Bitmap skill(int n) { if (sheet == null) try (InputStream in = context.getAssets().open("skills.webp")) { sheet = BitmapFactory.decodeStream(in); } catch (IOException e) { return null; } return sheet == null ? null : Bitmap.createBitmap(sheet, n % 10 * 132, n / 10 * 190, 132, 190); }
 
+    private JSONArray people; private File peopleFile() { return new File(context.getFilesDir(), "characters.json"); }
+    void characters(JSONArray list) { people = list == null ? new JSONArray() : list; try (FileOutputStream o = new FileOutputStream(peopleFile())) { o.write(people.toString().getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { /* they are told again next time */ } }
+    List<JSONObject> characters() { if (people == null) try { people = new JSONArray(read(new java.io.FileInputStream(peopleFile()))); } catch (IOException | JSONException e) { people = new JSONArray(); } List<JSONObject> out = new ArrayList<>(); for (int i = 0; i < people.length(); i++) if (people.optJSONObject(i) != null) out.add(people.optJSONObject(i)); return out; }
     private File file() { return new File(context.getFilesDir(), "projects.json"); }
     void projects(JSONArray list) { projects = list == null ? new JSONArray() : list; try (FileOutputStream o = new FileOutputStream(file())) { o.write(projects.toString().getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { /* they are told again next time */ } }
     List<JSONObject> projects() { if (projects == null) try { projects = new JSONArray(read(new java.io.FileInputStream(file()))); } catch (IOException | JSONException e) { projects = new JSONArray(); } List<JSONObject> out = new ArrayList<>(); for (int i = 0; i < projects.length(); i++) out.add(projects.optJSONObject(i)); return out; }

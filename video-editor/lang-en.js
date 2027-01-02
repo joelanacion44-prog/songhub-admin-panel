@@ -9714,4 +9714,21 @@ Tunog bata|Sound like children
 Karaniwang boses|Usual voice
 Salamin sa mata|Glasses
 Tusok-tusok|Spiky
-Suot na damit|Clothes`);
+Suot na damit|Clothes
+Pangalawang tauhan|Second character
+Kusa: kapag nabanggit ang pangalan|Auto: when the name is mentioned
+Lalabas siya kapag nabanggit ang pangalan niya, o kapag may kasama ang bida na kagaya niya, hal. babae sa babae.|Appears when the name is mentioned, or when the lead is with somebody similar, e.g. a woman for a woman.
+Kasama na si {0} sa kuwento. Pindutin ang Simulan.|{0} is now in the story. Press Start.
+Ilipat sa app o website|Move to the app or website
+Ilipat ang mga tauhan|Move the characters
+Kopyahin dito, tapos i-paste sa Mga tauhan ng kabilang app, website o device.|Copy here, then paste it in Characters on the other app, website or device.
+I-paste at idagdag|Paste and add
+Nakopya ang {0} tauhan. Buksan ang Mga tauhan sa kabila, tapos i-paste.|{0} characters copied. Open Characters on the other side, then paste.
+Kopyahin ang nasa kahon, tapos i-paste sa kabila.|Copy what is in the box, then paste it on the other side.
+I-paste muna sa kahon ang kinopya mo sa kabila.|First paste into the box what you copied on the other side.
+Nailipat ang {0} tauhan.|{0} characters moved.
+Iginuguhit si {0}… {1} ng {2}|Drawing {0}… {1} of {2}
+Boses niya|Voice
+Para sa node na Boses ng bawat tauhan|For the node with a voice for every character
+Kusa, ayon sa edad at kasarian|Auto, by age and sex
+Ang mga tauhan bilang text|The characters as text`);

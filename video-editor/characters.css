@@ -12,3 +12,5 @@
 @media (max-width:859px) { #stageBox { position:sticky; top:0; z-index:4; margin:0 -16px; padding:8px 16px; background:#02060d; } #stage { height:min(34dvh,320px); } #styleBox { margin-top:8px; } }
 @media (min-width:860px) { .characters main { padding:28px 28px 60px; } #maker { grid-template-columns:minmax(320px,.8fr) minmax(0,1.2fr); gap:34px; align-items:start; } #stageBox { position:sticky; top:84px; } #stage { height:min(58vh,620px); } #acts { flex-wrap:wrap; margin-inline:0; padding-inline:0; } }
 @media (max-height:520px) and (max-width:859px) { #stageBox { position:static; } #stage { height:70dvh; } }
+#carry { margin-top:12px; min-height:44px; } #form label small { display:block; margin-top:6px; color:var(--muted); font-size:14.5px; font-weight:500; } #form #voice { display:block; width:100%; min-height:48px; margin-top:5px; }
+#carryBox { width:min(520px,calc(100vw - 32px)); } #carryBox p { color:var(--muted); } #carryBox #carrySay { min-height:1.3em; color:var(--tone); } #carryText { display:block; box-sizing:border-box; width:100%; font:500 14px/1.4 'JetBrains Mono',monospace; } #carryBox .actions { display:flex; flex-wrap:wrap; gap:9px; }

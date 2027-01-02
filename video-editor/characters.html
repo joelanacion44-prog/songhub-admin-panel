@@ -48,7 +48,7 @@
     </nav>
   </header>
   <main>
-    <div class="ch-head"><h2>Mga tauhan mo</h2><p>Gumawa ng sariling bida. Siya ang lalabas sa mga kuwento mo, sa kahit anong style.</p></div>
+    <div class="ch-head"><h2>Mga tauhan mo</h2><p>Gumawa ng sariling bida. Siya ang lalabas sa mga kuwento mo, sa kahit anong style.</p><button id="carry" type="button">Ilipat sa app o website</button></div>
     <p id="note" role="status"></p>
     <section id="library" aria-label="Mga naka-save na tauhan"><ul id="list"></ul><p id="none" hidden>Wala ka pang tauhan. Ayusin ang nasa ibaba, tapos i-save.</p></section>
     <section id="maker" aria-labelledby="makerTitle">
@@ -60,9 +60,11 @@
         <div class="ch-title"><h3 id="makerTitle">Bagong tauhan</h3><button id="random" type="button">Sorpresahin ako</button></div>
         <label>Pangalan <input id="name" maxlength="24" autocomplete="off" placeholder="Hal. Carlo"></label>
         <div id="parts"></div>
+        <label>Boses niya <select id="voice"></select><small>Para sa node na Boses ng bawat tauhan</small></label>
         <div class="actions"><button id="save" class="primary" type="submit">I-save ang tauhan</button><button id="use" type="button">Gamitin sa Nodes</button><button id="copy" type="button" hidden>Gawan ng kopya</button></div>
       </form>
     </section>
+    <dialog id="carryBox" aria-labelledby="carryTitle"><form method="dialog"><h2 id="carryTitle">Ilipat ang mga tauhan</h2><p>Kopyahin dito, tapos i-paste sa Mga tauhan ng kabilang app, website o device.</p><textarea id="carryText" rows="4" spellcheck="false" aria-label="Ang mga tauhan bilang text"></textarea><p id="carrySay" role="status"></p><div class="actions"><button id="carryOut" type="button">Kopyahin lahat</button><button id="carryIn" type="button" class="primary">I-paste at idagdag</button><button value="no">Isara</button></div></form></dialog>
     <dialog id="sure" aria-labelledby="sureTitle"><form method="dialog"><h2 id="sureTitle"></h2><p>Hindi na ito maibabalik. Ang mga video na tapos na ay hindi magbabago.</p><div class="actions"><button value="no">Huwag</button><button value="yes" class="primary">Burahin</button></div></form></dialog>
   </main>
   <script type="module" src="owner.js"></script>

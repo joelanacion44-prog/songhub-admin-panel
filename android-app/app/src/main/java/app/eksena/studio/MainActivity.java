@@ -288,6 +288,7 @@ public final class MainActivity extends Activity {
             case "talks": if (!chats.imported()) chats.take(o.optJSONArray("chats"), o.optJSONArray("stars")); chats.niche(o.optString("niche")); answer(reply, id, chats.device(), null); return;
             case "wish": { String w = wish; wish = ""; answer(reply, id, w, null); return; }
             case "projects": lists.projects(o.optJSONArray("list")); answer(reply, id, true, null); return;
+            case "characters": lists.characters(o.optJSONArray("list")); answer(reply, id, true, null); return;
             case "home": home("home"); answer(reply, id, true, null); return;
             case "taken": given = new ArrayList<>(); answer(reply, id, true, null); return;
             default: answer(reply, id, null, "Hindi kilala: " + op);
