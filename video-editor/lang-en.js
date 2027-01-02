@@ -1142,7 +1142,7 @@ Mga kandado ng Facebook at YouTube|Locks for Facebook and YouTube
 Kailangan ang mga ito bago mag-connect, mag-post, sumagot o magtanggal ng account dito sa site.|These are needed before connecting, posting, answering or removing an account on this site.
 Laging kailangan|Always needed
 Tinitingnan…|Looking…
-Ayusin|Fix
+Ayusin|Adjust
 Nakalimutan ko ang PIN o pattern|I forgot the PIN or pattern
 Para sa mismong Facebook at Google account mo, buksan din ang 2-step nila:|For your Facebook and Google accounts themselves, turn on their 2-step too:
 Google at YouTube|Google and YouTube
@@ -9579,7 +9579,7 @@ Maghanap ng skill|Find a skill
 Hanapin ang skill|Find the skill
 Hanapin ang skill, hal. phone, ulan, tsart|Find a skill, e.g. phone, rain, chart
 Walang ganyang skill. Subukan ang ibang salita.|There is no such skill. Try another word.
-Palakihin ang panel|Make the panel larger
+Palakihin ang panel|Make the panel bigger
 Paliitin ang panel|Make the panel smaller
 Isara ang panel|Close the panel
 Ilan sa 5|How many of 5
@@ -9644,4 +9644,5 @@ Pati ang sarili kong pindot|Also for my own taps
 Itsura, pindot at bakas ng mga cursor|Look, click and trail of the cursors
 Kani-kanila|Each its own
 May tunog kapag pumipindot|Sound when it clicks
-Bilis ng galaw|Speed of movement`);
+Bilis ng galaw|Speed of movement
+Ayos ng napili|Adjust the selection`);

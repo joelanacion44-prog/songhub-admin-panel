@@ -1,5 +1,6 @@
 // The language of the site. The pages are written in Tagalog; for English every text is exchanged when it appears, with the pairs of lang-en.js.
 // What people write or say themselves (captions, scripts, chats, titles in a box) is never touched, and neither are the hidden editors that other pages read.
+document.documentElement.dataset.page = location.pathname.split('/').pop().replace(/\.html$/, '') || 'index'; // every page has its colour (app-style.css)
 { let skin = ''; try { skin = localStorage.getItem('skin') || ''; } catch { /* no storage */ } if (skin !== 'dati') document.documentElement.classList.add('term'); if (skin !== 'hacker') document.documentElement.classList.add('jarvis'); let hue = []; try { hue = (localStorage.getItem('jarvis-hue') || '').split(' '); } catch { /* the first look */ } if (hue.length === 4 && hue.every((n) => n !== '' && Number(n) >= 0)) ['--jh', '--ja', '--js', '--jb'].forEach((name, i) => document.documentElement.style.setProperty(name, hue[i])); } // the look, before anything is seen: term.css has the shape of it, skins.css the colours and jarvis.css the hologram
 (() => {
   const KEY = 'site-lang'; let kept = ''; try { kept = localStorage.getItem(KEY) || ''; } catch { /* no storage */ }
