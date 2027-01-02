@@ -10330,4 +10330,40 @@ Magbigay ng totoong halimbawa na may bilang|Give a real example with numbers
 Huwag mangako ng siguradong kita|Never promise certain income
 Lagyan ng kaunting biro|Add a little humor
 Tapos na. Naka-save na sa {0}.{1}|Done. Saved to {0}.{1}
-Tapos na. Naka-save na sa {0}.|Done. Saved to {0}.`);
+Tapos na. Naka-save na sa {0}.|Done. Saved to {0}.
+Utusan ang mga cursor|Tell the cursors what to do
+Isulat kung ano, saan at kailan. Kilala nila ang lahat ng skill, at nasusundan nila ang kamay, ulo at mukha.|Write what, where and when. They know every skill, and can follow hands, heads and faces.
+Hal. lagyan mo ng apoy sa kamay ko|E.g. put fire on my hand
+Utos sa mga cursor|Order for the cursors
+Ilagay ito|Put it in
+Apoy sa kamay ko|Fire on my hand
+Kidlat sa ulo ko|Lightning on my head
+Ilagay mo ako sa phone|Put me in the phone
+Pakpak sa likod ko|Wings behind me
+Gawing itim at puti|Make it black and white
+Sundin ang mga utos na sinabi ko sa video|Follow the orders I said in the video
+Isulat muna ang utos, hal. lagyan mo ng apoy sa kamay ko.|Write the order first, e.g. put fire on my hand.
+Iniisip ng AI ang utos…|The AI is thinking about the order…
+Hindi ko nakilala ang skill. Ito ba: {0}?|I did not recognize the skill. Is it: {0}?
+Hindi ko nakilala ang skill. Banggitin ang pangalan nito, hal. apoy, phone, zoom, confetti.|I did not recognize the skill. Say its name, e.g. fire, phone, zoom, confetti.
+Wala akong narinig na bagong utos sa video. Sabihin nang malinaw, hal. “Lagyan mo ng apoy sa kamay ko.”|I heard no new order in the video. Say it clearly, e.g. “Put fire on my hand.”
+Nailagay: {0}.|Added: {0}.
+Hindi nailagay: {0}.|Not added: {0}.
+Hindi nailagay: {0}|Not added: {0}
+Nailagay: {0}. Hindi nailagay: {1}.|Added: {0}. Not added: {1}.
+Hinahanap ang kamay…|Looking for the hand…
+Hinahanap ang mukha…|Looking for the face…
+Sinusundan ang kamay, {0}%|Following the hand, {0}%
+Sinusundan ang mukha, {0}%|Following the face, {0}%
+Hindi makuha ang AI na humahanap ng kamay at mukha. Kailangan ng internet sa unang gamit.|The AI that finds hands and faces could not be loaded. The first use needs internet.
+Nailagay na. I-play para makita.|Added. Press play to see it.
+Naidagdag na: {0}. Susundin na ito ng mga bot at ng 9 cursor.|Added: {0}. The bots and the 9 cursors will follow it now.
+sa kamay|on the hand
+sa mga kamay|on both hands
+sa daliri|on the finger
+sa mata|on the eyes
+sa bibig|on the mouth
+sa ulo|on the head
+sa mukha|on the face
+sa katawan|on the body
+sa likod|behind`);

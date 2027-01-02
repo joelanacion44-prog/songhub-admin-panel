@@ -87,4 +87,7 @@ public class PlaceTest {
         JSONObject t = Teach.cursor(new JSONObject("{\"rules\":[[\"Maikli\",1]],\"edit\":{\"music\":\"epic\"}}"), "sticker", 0, 1); assertEquals(0, Teach.cursor(t, "sticker").optInt("on", 1)); assertEquals(3, Teach.many(t)); t = Teach.with(t, "rules", new ArrayList<>()); assertEquals("epic", t.getJSONObject("edit").getString("music")); assertEquals(0, Teach.cursor(Teach.cursor(t, "sticker", 1, 1), "sticker").length()); Teach.keep(activity, Teach.cursor(t, "sticker", 0, 1)); String js = Mine.script(activity); assertTrue(js, js.contains("'editor-teach'") && js.indexOf("sticker") > js.indexOf("'editor-teach'"));
         Place p = place("teach"); shot(p, "place-teach-nine", true); assertNotNull(says(p, "Pahinga")); find(p, EditText.class).setText("Benta, 50% off & libre"); did.clear(); for (TextView x : all(p)) if (x.getText().toString().equals("Gumawa")) x.performClick(); assertEquals("[open teach.html#gusto=Benta%2C%2050%25%20off%20%26%20libre]", did.toString());
     }
+    @Test public void aSkillKeepsItsPlace() throws Exception {
+        JSONObject t = Teach.with(new JSONObject("{\"skills\":[[\"kidlat\",\"kidlat\",\"head\"],[\"gabi\",\"gabiasul\"]]}"), "skills", Teach.list(new JSONObject("{\"skills\":[[\"kidlat\",\"kidlat\",\"head\"],[\"gabi\",\"gabiasul\"]]}"), "skills")); assertEquals("[[\"kidlat\",\"kidlat\",\"head\"],[\"gabi\",\"gabiasul\"]]", t.getJSONArray("skills").toString()); Teach.keep(activity, t); assertNotNull(says(place("teach"), "Kidlat, sa ulo"));
+    }
 }

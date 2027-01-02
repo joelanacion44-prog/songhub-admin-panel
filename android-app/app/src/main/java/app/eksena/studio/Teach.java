@@ -11,12 +11,14 @@ import org.json.JSONObject;
 
 /** What the owner has taught the bots, in the form of teach.js of the site: { lang, call, rules: [[text, on]], words: [[word, meaning]], acts: [[what I say, what you do]], skills: [[word, skill]] }. It lies with the usual choices (Mine), so the pages have the same. */
 final class Teach {
-    static final int RULES = 12, WORDS = 40, ACTS = 15, SKILLS = 24; private Teach() { }
+    static final int RULES = 12, WORDS = 40, ACTS = 15, SKILLS = 60; private Teach() { }
     static JSONObject of(Context c) { return read(Mine.get(c, "teach", "")); }
     static JSONObject read(String text) { try { return new JSONObject(text); } catch (JSONException e) { return new JSONObject(); } }
     static void keep(Context c, JSONObject t) { Mine.put(c, "teach", t.toString()); }
-    static List<String[]> list(JSONObject t, String name) { List<String[]> out = new ArrayList<>(); JSONArray a = t.optJSONArray(name); for (int i = 0; a != null && i < a.length(); i++) { JSONArray r = a.optJSONArray(i); if (r != null && !r.optString(0).trim().isEmpty() && !r.optString(1).trim().isEmpty()) out.add(new String[] { r.optString(0), r.optString(1) }); } return out; }
-    static JSONObject with(JSONObject t, String name, List<String[]> rows) { JSONArray a = new JSONArray(); for (String[] r : rows) { JSONArray x = new JSONArray().put(r[0]); if (name.equals("rules")) x.put(r[1].equals("0") ? 0 : 1); else x.put(r[1]); a.put(x); } return Chats.set(t, name, a); }
+    static List<String[]> list(JSONObject t, String name) { List<String[]> out = new ArrayList<>(); JSONArray a = t.optJSONArray(name); for (int i = 0; a != null && i < a.length(); i++) { JSONArray r = a.optJSONArray(i); if (r != null && !r.optString(0).trim().isEmpty() && !r.optString(1).trim().isEmpty()) out.add(r.optString(2).isEmpty() ? new String[] { r.optString(0), r.optString(1) } : new String[] { r.optString(0), r.optString(1), r.optString(2) }); } return out; }
+    static JSONObject with(JSONObject t, String name, List<String[]> rows) { JSONArray a = new JSONArray(); for (String[] r : rows) { JSONArray x = new JSONArray().put(r[0]); if (name.equals("rules")) x.put(r[1].equals("0") ? 0 : 1); else x.put(r[1]); if (r.length > 2) x.put(r[2]); /* where the skill goes: hand, head, … */ a.put(x); } return Chats.set(t, name, a); }
+    /** The name of a place on the person, as in PARTS of teach.js. */
+    static String part(String id, boolean english) { String[][] all = { { "hand", "sa kamay", "on the hand" }, { "hands", "sa mga kamay", "on both hands" }, { "finger", "sa daliri", "on the finger" }, { "eyes", "sa mata", "on the eyes" }, { "mouth", "sa bibig", "on the mouth" }, { "head", "sa ulo", "on the head" }, { "face", "sa mukha", "on the face" }, { "body", "sa katawan", "on the body" }, { "behind", "sa likod", "behind" } }; for (String[] p : all) if (p[0].equals(id)) return english ? p[2] : p[1]; return ""; }
     static String lang(JSONObject t) { String l = t.optString("lang", "auto"); return l.isEmpty() ? "auto" : l; }
     /** In which language Jarvis listens and answers by himself. */
     static boolean english(JSONObject t, boolean app) { String l = lang(t); return l.equals("en") || l.equals("auto") && app; }

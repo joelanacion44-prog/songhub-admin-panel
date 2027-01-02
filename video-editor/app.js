@@ -2776,6 +2776,10 @@ for (const [id, name] of Object.entries(SETTING_NAMES)) {
 $('revise').addEventListener('click', async () => {
   const wish = $('wish').value.trim();
   if (!wish) return status('Isulat muna kung ano ang gusto mong baguhin.', true);
+  if (clips.length && !busy) { // a plain order for a skill ("lagyan mo ng apoy sa kamay ko") needs no AI
+    const { clausesIn } = await import('./skill-say.js'); const told = clausesIn(wish);
+    if (told.length && told.every((c) => c.length && c.every((o) => o.sure))) { const before = { look: rememberLook(REVISE_FIELDS), snapshot }; const { obey, ordersIn } = await import('./skill-obey.js'); await working(async () => { const { did, missed } = await obey(window.studio, ordersIn(wish), { now: player.time, tell: status }); commit(); if (did.length) { beforeRevise = before; $('reviseUndo').hidden = false; $('wish').value = ''; } $('revised').replaceChildren(...[...did, ...missed.map((m) => `Hindi nailagay: ${m}`)].map((text) => Object.assign(document.createElement('li'), { textContent: text }))); status(did.length ? 'Nailagay na. I-play para makita.' : missed.join(', '), !did.length); }); return; }
+  }
   if (!await passwordReady()) return;
   const tools = window === window.parent && await toolsHere();
   if (tools) { // on the page itself the AI can use the 823 tools too
@@ -3727,7 +3731,7 @@ window.studio = {
   get projectName() { return projectName; },
   set projectName(name) { nameProject(name); scheduleSave(); },
   goBackwards,
-  chooseStyle, monoOf, makeCaptions, translateUnder, makePlan, makeThumbnail, captionColours, loadPerson, setupAudio, withPictures, setBackdrop,
+  api, chooseStyle, monoOf, makeCaptions, translateUnder, makePlan, makeThumbnail, captionColours, loadPerson, setupAudio, withPictures, setBackdrop,
   findPerson, followPerson, sceneAt, removeMusic, placeShot, watch, hear,
   moveKeys: (clip, name) => moveKeys(clip, MOVES[name] || MOVES.zoomIn),
   makeMusic: async (id) => { await setupAudio(); await paintedOnce(); await makeMusic(id); },

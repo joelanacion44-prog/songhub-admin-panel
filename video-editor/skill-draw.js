@@ -163,7 +163,7 @@ export const usesPicture = new Set(['pabalat', 'salamin', 'digital', 'palayo', '
 // t: the text of the timeline; time: of the video. Returns where it stands, to take hold of it.
 export function drawSkill(c, t, time) {
   neat = t.look === 'pro'; asked = t.tint || ''; SUN = t.tint || (neat ? '#f2b84b' : '#ffd400'); force = t.power ?? 1;
-  const { width: W, height: H } = c.canvas; const base = min(W, H); const one = base / 100; const since = time - t.start; const T = t.end - t.start; const left = t.end - time; const x = ((t.x ?? 50) / 100) * W; const y = (t.y / 100) * H; const out = smooth(left / 0.22) * (neat ? smooth(since / 0.2) : 1); const lines = t.text.split('\n').map((l) => l.trim()).filter(Boolean); if (!lines.length) lines.push('');
+  const { width: W, height: H } = c.canvas; const base = min(W, H); const one = base / 100; const since = time - t.start; const T = t.end - t.start; const left = t.end - time; const x = ((t.x ?? 50) / 100) * W; const y = (t.y / 100) * H; const out = smooth(left / 0.22) * (neat ? smooth(since / 0.2) : 1); const lines = t.text.split('\n').map((l) => l.trim()).filter(Boolean); if (!lines.length || t.quiet) lines.splice(0, 9, '');
   const g = { W, H, x, y, one, base, tint: t.tint, u: (one * t.size) / 12, t: since, T, k: smooth(since / min(0.5, T * 0.3)) * smooth(left / min(0.4, T * 0.25)), out, lines }; c.save(); c.textBaseline = 'middle'; c.lineCap = 'butt'; let at;
   if (HERE[t.fx]) { c.translate(x, y); c.rotate(((t.angle || 0) * PI) / 180); c.globalAlpha = out; at = HERE[t.fx](c, g); } else if (WHOLE[t.fx]) { g.P = usesPicture.has(t.fx) ? copy(c) : c.canvas; at = WHOLE[t.fx](c, g); } c.restore();
   return { x, y, wide: at?.[0] || 30 * one, high: at?.[1] || 30 * one };

@@ -25,11 +25,12 @@ export const teamOn = (t = readTeach()) => CURSORS.map(([id]) => id).filter((id)
 export const hasTeam = (t = readTeach()) => Object.keys(t.team).length > 0 || t.skills.length > 0;
 // What the cursors bring, by the Instructions. options: as for skillPlan.
 export function taughtPlan(captions, total, options = {}, t = readTeach()) {
-  const who = (options.who || CURSORS.map(([id]) => id)).filter((id) => t.team[id]?.on !== 0); if (!who.length) return []; return skillPlan(captions, total, { ...options, who, own: taughtSkills(captions, t), team: t.team }).map((o) => { const tint = t.team[o.by]?.tint; return tint ? { ...o, tint } : o; });
+  const who = (options.who || CURSORS.map(([id]) => id)).filter((id) => t.team[id]?.on !== 0); if (!who.length) return []; return skillPlan(captions, total, { ...options, who, own: taughtSkills(captions, t).filter((s) => !s.part), team: t.team }).map((o) => { const tint = t.team[o.by]?.tint; return tint ? { ...o, tint } : o; });
 }
 // For the Live editor, after its own nine: the style of the owner and the skills of the cursors. Gives what was done.
 export async function followTeach(ed, { tell = () => {}, signal } = {}) {
   const t = readTeach(); const did = []; const edit = taughtEdit(t); if (edit) { tell('Sinusunod ang Instructions mo'); const { applyEdit } = await import('./style-edit.js'); did.push(...await applyEdit(ed, edit.style, { parts: edit.parts, tell, signal })); }
+  if (ed.captions.length) { const { obey, saidNow } = await import('./skill-obey.js'); const list = saidNow(ed, t); if (list.length) { const { did: made, missed } = await obey(ed, list, { tell, signal }); did.push(...made, ...missed); } } // what was ordered in the video itself
   if (hasTeam(t) && ed.captions.length) { const there = ed.texts; const list = taughtPlan(ed.captions, totalOf(ed.clips), {}, t).filter((o) => !there.some((x) => x.start < o.end && x.end > o.start)).map(({ by, ...x }) => x); if (list.length) { ed.put({ texts: [...there, ...list] }); did.push(`${list.length} skill`); } } return did;
 }
 export const nameOfSkill = (id) => skillOf(id)?.[2] || id;
