@@ -47,6 +47,7 @@ final class FindPage extends FrameLayout {
         for (JSONObject o : lists.projects()) add(o.optString("name"), "Project", "project", "projects", Look.tone("projects"), () -> host.project(o));
         for (Videos.One v : videos) add(Videos.bare(v.name), "Video", Videos.bare(v.name).replace('-', ' '), "videos", Look.BLUE, () -> host.play(v));
         for (JSONObject o : lists.of("goals")) add(lists.text(o, "name"), "Editor", both(o, "name") + " " + both(o, "about"), "editor", Look.tone("editor"), () -> host.pick(false, Room.EDITOR, "goal:" + o.optString("id")));
+        for (JSONObject o : lists.of("templates")) add(lists.text(o, "name"), "Template", both(o, "name") + " " + both(o, "about") + " " + o.optString("group"), "all", Look.parse("#f2b84b"), () -> host.pick(false, Room.EDITOR, "tpl:" + o.optString("id")));
         for (JSONObject o : lists.of("starts")) add(lists.text(o, "name"), "Photo", both(o, "name") + " " + both(o, "about"), "photo", Look.tone("photo"), () -> host.pick(true, "/photo.html#simula=" + o.optString("id"), ""));
         for (JSONObject o : lists.of("rooms")) add(lists.text(o, "name"), "YouTube", both(o, "name"), "youtube", Look.tone("youtube"), () -> host.open("youtube.html#room=" + o.optString("id")));
         for (JSONObject o : lists.of("recipes")) add(lists.text(o, "name"), say("Ayos sa Nodes", "Recipe in Nodes"), both(o, "name"), "nodes", Look.tone("nodes"), () -> host.open("nodes.html#ayos=" + o.optString("id")));

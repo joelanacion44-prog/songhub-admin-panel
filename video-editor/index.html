@@ -15,7 +15,7 @@
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&family=JetBrains+Mono:wght@400..800&family=Rajdhani:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&family=JetBrains+Mono:wght@400..800&family=Rajdhani:wght@500;600;700&family=Playfair+Display:wght@600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="editor.css">
   <link rel="stylesheet" href="kit.css">
@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="skins.css">
   <link rel="stylesheet" href="jarvis.css">
   <link rel="stylesheet" href="editor-look.css">
+  <link rel="stylesheet" href="editor-templates.css">
   <link rel="stylesheet" href="live-cursor.css">
   <link rel="stylesheet" href="app-style.css">
 </head>
@@ -191,6 +192,7 @@
     <div class="controls">
       <div class="tabs" role="tablist" aria-label="Mga gamit">
         <button role="tab" id="tab-clips" aria-controls="panel-clips" aria-selected="true" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM9 6v12M15 6v12"/></svg>Clips</button>
+        <button role="tab" id="tab-template" aria-controls="panel-template" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z"/></svg>Template</button>
         <button role="tab" id="tab-skills" aria-controls="panel-skills" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.500l12 6.500-5.200 1.400L9.200 16.500zM17 14l.9 2.600 2.600.9-2.600.9L17 21l-.9-2.600-2.600-.9 2.600-.9z"/></svg>Skills</button>
         <button role="tab" id="tab-kit" aria-controls="panel-kit" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6"/></svg>Gamit</button>
         <button role="tab" id="tab-captions" aria-controls="panel-captions" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM7.500 11h4M13.500 11h3M7.500 15h2M11.500 15h5"/></svg>Captions</button>
@@ -412,6 +414,7 @@
         </fieldset>
       </div>
 
+      <div role="tabpanel" id="panel-template" aria-labelledby="tab-template" hidden></div>
       <div role="tabpanel" id="panel-skills" aria-labelledby="tab-skills" hidden></div>
       <div role="tabpanel" id="panel-kit" aria-labelledby="tab-kit" hidden>
         <div id="kit">

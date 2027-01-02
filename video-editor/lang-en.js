@@ -9731,4 +9731,299 @@ Iginuguhit si {0}… {1} ng {2}|Drawing {0}… {1} of {2}
 Boses niya|Voice
 Para sa node na Boses ng bawat tauhan|For the node with a voice for every character
 Kusa, ayon sa edad at kasarian|Auto, by age and sex
-Ang mga tauhan bilang text|The characters as text`);
+Ang mga tauhan bilang text|The characters as text
+Episode|Episode
+May malaking arrow|Big arrow
+Breaking news|Breaking news
+Gradyenteng title|Gradient title
+Pahid ng pintura|Paint stroke
+Guhit na patong|Stacked outlines
+Nahating title|Split title
+Hologram|Hologram
+Karatulang kahoy|Wooden sign
+Komiks na putok|Comic burst
+Malaking numero|Big number
+Karaoke|Karaoke
+Guhit sa ilalim|Underline
+Kumakaway|Waving
+Retro game|Retro game
+Glitch na salita|Glitch text
+Napupuno ng tubig|Filling with water
+Post sa social|Social post
+Kasabihan|Proverb
+Lihim na salita|Secret words
+Humahaba|Stretching
+Nahuhulog na letra|Falling letters
+Padulas|Slide
+Apat na lapit|Four zooms
+Salamin sa tubig|Water mirror
+Umaalong larawan|Wavy picture
+Mula sa piksel|From pixels
+Malabo hanggang malinaw|Blurry to clear
+Hiwa-hiwang pasok|Sliced entrance
+Paikid na pasok|Spin in
+Maliit na mundo|Small world
+Rewind|Rewind
+Patong na lalim|Layered depth
+Nasa social post|In a social post
+Video call|Video call
+CCTV|CCTV
+Puzzle|Puzzle
+Hugis puso|Heart shape
+Nasa tablet|On a tablet
+Corkboard|Corkboard
+Tatlong litrato|Three photos
+Bilog na profile|Round profile
+Pahina ng kuwento|Story page
+Elepante|Elephant
+Tigre|Tiger
+Dinosaur|Dinosaur
+Penguin|Penguin
+Pizza|Pizza
+Bomba|Bomb
+Utak|Brain
+Sorbetes|Ice cream
+Pusong may mukha|Heart with a face
+Tatlong singsing|Three rings
+Pahigang tsart|Horizontal chart
+Takbo ng panahon|Passing of time
+Mapa ng biyahe|Trip map
+Bagong presyo|New price
+Resibo|Receipt
+Top 5|Top 5
+Speedometer|Speedometer
+Botohan|Poll
+A + B = C|A + B = C
+Sunod-sunod na araw|Day streak
+Kulay pang-sine|Cinema color
+Cyber|Cyber
+Noir|Noir
+Thermal|Thermal
+Night vision|Night vision
+X-ray|X-ray
+May kulay, walang kulay|With and without color
+Nalalagas na dahon|Falling leaves
+Laser show|Laser show
+Shockwave|Shockwave
+Talsik ng pintura|Paint splash
+Retro na sahig|Retro floor
+Bilog na enerhiya|Energy ring
+Bilang ng subscriber|Subscriber count
+I-follow ang Page|Follow the Page
+Sumali|Join
+Magpareserba|Book now
+Pumili sa comment|Choose in the comments
+Suportahan|Support
+Panoorin ang buo|Watch the full video
+Swipe up|Swipe up
+Bigyan ng bituin|Give stars
+Huling screen|Last screen
+Milestone|Milestone
+Lower third|Lower third
+Lugar at petsa|Place and date
+Malinis na title|Clean title
+Title na may linya|Title with a line
+Title na pang-sine|Cinema title
+Title sa kahon|Boxed title
+Numero at paksa|Number and topic
+Episode, malinis|Episode, clean
+Bukas ng pangalan|Name opener
+Salita sa gilid|Side text
+Kabanata, pang-dokumentaryo|Chapter, documentary
+Headline ng diyaryo|Newspaper headline
+Highlight sa salita|Highlighted word
+Isa-isang salita|Word by word
+Patong na salita|Stacked words
+Kahulugan|Definition
+Quote, pang-dokumentaryo|Quote, documentary
+Palitan ang salita|Replace the word
+Malinis na tanong|Clean question
+Mahalagang punto|Key point
+Nagpapalit na salita|Changing word
+Hiwang palapit|Punch-in cut
+Hagod pataas|Tilt up
+Whip pan|Whip pan
+Dalawang hakbang na lapit|Two-step zoom
+Lapit sa isang punto|Zoom to a point
+Kahon na may malabong likod|Box with blurred background
+Hating screen na may punto|Split screen with points
+Phone, malinis|Phone, clean
+Browser, malinis|Browser, clean
+Letterbox na may salita|Letterbox with text
+Litrato sa ibabaw|Photo on top
+Listahan sa ibaba|List at the bottom
+Iwasan|Avoid
+Babala|Warning
+Lokasyon, malinis|Location, clean
+Order|Order
+Ideya, malinis|Idea, clean
+Bar chart, malinis|Bar chart, clean
+Line chart, malinis|Line chart, clean
+Hati-hati ng kabuuan|Share of the whole
+Malaking bilang|Big figure
+Paghahambing|Comparison
+Timeline, malinis|Timeline, clean
+Ruta sa mapa|Route on a map
+Mga hakbang, malinis|Steps, clean
+Checklist, malinis|Checklist, clean
+Porsyento, malinis|Percentage, clean
+Timer na bilog|Round timer
+Mainit na pelikula|Warm film
+Malamig na dokumentaryo|Cool documentary
+Itim at puti, malinis|Black and white, clean
+Malambot na pastel|Soft pastel
+Asul na gabi|Blue night
+Kupas na sine|Faded cinema
+Matingkad, natural|Vivid, natural
+Ilaw sa paksa|Light on the subject
+Padilimin, may salita|Dim, with text
+Malabong taas at baba|Blurred top and bottom
+Bilog na turo|Pointing circle
+Turo na may linya|Callout line
+Magnifier, malinis|Magnifier, clean
+Dumaang liwanag|Passing light
+Kahon ng pansin|Focus box
+Subscribe, malinis|Subscribe, clean
+Follow sa Page|Follow on the Page
+Like, comment, share|Like, comment, share
+Website o link|Website or link
+Kard ng produkto|Product card
+Susunod na video|Next video
+Sagot sa comment|Answer to a comment
+End screen, malinis|End screen, clean
+Propesyonal: malinis na letra, banayad na galaw|Professional: clean letters, gentle movement
+Masaya: makapal at tumatalbog|Merry: thick and bouncy
+YouTube|YouTube
+YouTube automation: para sa channel na walang mukha at tuloy-tuloy ang upload.|YouTube automation: for a faceless channel that uploads all the time.
+Facebook|Facebook
+Facebook automation: para sa Reels at Page.|Facebook automation: for Reels and Pages.
+Propesyonal|Professional
+Para sa kliyente, negosyo at sariling brand.|For clients, business and your own brand.
+Pang-sine na title, mga petsa, diyaryo at mabagal na kamera|Cinema title, dates, newspaper and a slow camera
+Kuwentong may narrator|Story with a narrator
+Kabanata, malinis na captions, at galaw sa bawat linya|Chapters, clean captions, and movement on every line
+Top 10 at listahan|Top 10 and lists
+Malaking numero, mabilis na hiwa, at tsart|Big numbers, quick cuts, and charts
+Kahulugan, hakbang at highlight, madaling sundan|Definitions, steps and highlights, easy to follow
+Negosyo at pera|Business and money
+Malalaking bilang, tsart, at seryosong kulay|Big figures, charts, and serious color
+Misteryo at kaso|Mystery and cases
+Madilim, may letterbox, at tahimik na tensiyon|Dark, with letterbox, and quiet tension
+Motibasyon|Motivation
+Malaking salita, itim at puti, at dahan-dahang lapit|Big words, black and white, and a slow push-in
+Balita at kaalaman|News and facts
+Headline, lower third at malinaw na datos|Headline, lower third and clear data
+Lumang kulay, litrato sa ibabaw, at timeline|Old color, photos on top, and a timeline
+Shorts na walang mukha|Faceless Shorts
+Patayo, tatlong salita, at hook sa unang segundo|Vertical, three words, and a hook in the first second
+Reels na kuwento|Story Reels
+Patayo, malapit na kuha, at follow sa dulo|Vertical, close shots, and a follow at the end
+Tips sa Reels|Tips in Reels
+Numero, checklist at i-save sa dulo|Numbers, a checklist, and save at the end
+Benta ng produkto|Product sale
+Kard ng produkto, presyo, at order|Product card, price, and order
+Anunsyo ng Page|Page announcement
+Headline, petsa at lugar, at link|Headline, date and place, and a link
+Quote at hugot|Quotes
+Serif na salita, malambot na kulay, at tahimik|Serif words, soft color, and quiet
+Balitang lokal|Local news
+Lugar at petsa, headline at pangalan|Place and date, headline and name
+Comment sa itaas, sagot mo sa ibaba|Comment on top, your answer below
+Paghahambing na malinaw ang pagbabago|A comparison that makes the change clear
+Nagsasalita sa camera|Talking to the camera
+Lower third, parang dalawang camera, at highlight|Lower third, like two cameras, and highlights
+Podcast clip|Podcast clip
+Malinis na captions, pangalan, at malabong gilid|Clean captions, names, and blurred edges
+Kompanya|Company
+Logo sa simula, datos, at maayos na paglipat|Logo first, data, and smooth transitions
+Bahay at lupa|Real estate
+Mabagal na kamera, lokasyon at presyo|Slow camera, location and price
+Mainit na kulay, lapit sa detalye, at presyo|Warm color, close to the details, and the price
+Travel film|Travel film
+Ruta sa mapa, letterbox, at malawak na kuha|Route on a map, letterbox, and wide shots
+Fashion|Fashion
+Manipis na frame, malaking salita, at malamig na tono|Thin frame, big words, and a cool tone
+Tutorial|Tutorial
+Mga hakbang, magnifier at turo na may linya|Steps, magnifier and callout lines
+Testimonya|Testimonial
+Quote, pangalan, at tapat na kulay|Quote, name, and honest color
+Tech review|Tech review
+Paghahambing, callout at malinis na frame|Comparison, callouts and a clean frame
+Kasal at okasyon|Weddings and events
+Serif na title, malambot na kulay, at mabagal na halo|Serif title, soft color, and slow blends
+Minimal|Minimal
+Isang title, isang font, walang sobra|One title, one font, nothing extra
+Hal. Ang simula ng lahat|E.g. How it all began
+Pangalan ng channel o Page|Name of the channel or Page
+Hal. Channel mo|E.g. Your channel
+Pangalan ng nagsasalita|Name of the speaker
+Hal. Juan Dela Cruz|E.g. Juan Dela Cruz
+Ano siya|Who they are
+Hal. May-ari ng negosyo|E.g. Business owner
+Hal. Maynila|E.g. Manila
+Hal. website-mo.com|E.g. your-website.com
+Hal. Kape ni Juan|E.g. Juan's Coffee
+Hal. ₱149|E.g. ₱149
+Propesyonal: dokumentaryo|Professional: documentary
+Mabagal na kamera, malinis na puting captions, seryosong kulay|Slow camera, clean white captions, serious color
+Propesyonal: nagsasalita|Professional: talking
+Parang dalawang camera, walang patlang, malinis na captions|Like two cameras, no gaps, clean captions
+Propesyonal: Reels at Shorts|Professional: Reels and Shorts
+Mabilis na hiwa, tatlong salita, walang sobrang effects|Quick cuts, three words, no extra effects
+Title|Title
+Kabanata|Chapter
+Headline|Headline
+Pinagmulan|Source
+Ang sinabi|What was said
+Sino ang may sabi|Who said it
+Ang papalitan|What is replaced
+Ang kapalit|The replacement
+Lagyan ng * ang salitang iha-highlight|Put * around the word to highlight
+Bilang|Number
+Pagbabago (hal. +24%)|Change (e.g. +24%)
+Papunta|To
+Ilang segundo|How many seconds
+Pangalan ng Page|Page name
+Una|First
+Ikalawa|Second
+Ikatlo|Third
+Pindutan|Button
+Ang comment|The comment
+Umaandar na balita|Running news
+Ano ang sinabi|What was said
+Dating presyo|Old price
+Sagot at bilang|Answer and number
+Nasa taas|On top
+Nasa baba|Below
+Pangalan ng channel|Channel name
+Bilang at salita|Number and words
+Template|Template
+{0} template|{0} templates
+Isang pindot: captions, kulay, kamera, musika, title at skill na bagay sa sinasabi.|One press: captions, color, camera, music, titles and skills that fit what is said.
+Kahit anong sukat|Any size
+16:9 pahiga|16:9 landscape
+9:16 patayo|9:16 vertical
+4:5 feed|4:5 feed
+Uri ng template|Kind of template
+Ano ang isasama|What to include
+Sukat ng video|Video size
+Mga title at skill|Titles and skills
+Ilagay ang template|Apply the template
+Gawing automatic sa Nodes|Automate in Nodes
+Sa Nodes, AI ang gagawa ng script, boses, video at post. Dito, ang video mo ang ie-edit.|In Nodes, the AI makes the script, voice, video and post. Here, your own video is edited.
+Kukunin sa captions ang mga oras at pamagat. I-paste sa description ng video.|Times and titles come from the captions. Paste them in the video description.
+Gumawa ng chapters|Make chapters
+Kailangan ng video na 40 segundo pataas at may sinasabi.|The video has to be 40 seconds or longer, with speech.
+Nakopya na. Baguhin ang pamagat kung gusto mo.|Copied. Change the titles if you like.
+Kopyahin ang nasa kahon.|Copy what is in the box.
+Pang-{0} ang template na ito. Hindi babaguhin ang sukat ng video mo; i-on ang "Sukat ng video" kung gusto mo.|This template is made for {0}. The size of your video stays; switch on "Video size" if you want it changed.
+Isinusulat ng AI ang sinasabi…|The AI is writing what is said…
+Itinigil. Pindutin ang Undo para ibalik ang dati.|Stopped. Press Undo to go back.
+Gumamit ng template|Use a template
+YouTube, Facebook at propesyonal na istilo|YouTube, Facebook and professional styles
+Gawing ganito rin ang {0} na nailagay na|Give the {0} already placed this style too
+Iisa na ang istilo ng {0} skill.|{0} skills now have one style.
+Kulay ng lahat|Color of all
+Alisin ang lahat ({0})|Remove all ({0})
+Natanggal ang lahat ng skill. Pindutin ang Ibalik ang dati kung nagkamali.|All skills were removed. Press Undo changes if that was a mistake.
+Iisa na ang kulay ng lahat ng skill.|All skills now have one color.`);

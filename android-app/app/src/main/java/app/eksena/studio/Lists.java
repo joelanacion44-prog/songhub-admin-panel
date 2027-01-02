@@ -29,7 +29,7 @@ final class Lists {
 
     Bitmap art(String name) { Bitmap b = art.get(name); if (b != null) return b; try (InputStream in = context.getAssets().open("www/art/" + name + ".webp")) { b = BitmapFactory.decodeStream(in); } catch (IOException e) { return null; } if (b != null) art.put(name, b); return b; }
     /** The sample of a skill by its place in the list: ten in a row, 132 by 190. */
-    Bitmap skill(int n) { if (sheet == null) try (InputStream in = context.getAssets().open("skills.webp")) { sheet = BitmapFactory.decodeStream(in); } catch (IOException e) { return null; } return sheet == null ? null : Bitmap.createBitmap(sheet, n % 10 * 132, n / 10 * 190, 132, 190); }
+    Bitmap skill(int n) { if (sheet == null) try (InputStream in = context.getAssets().open("skills.webp")) { BitmapFactory.Options o = new BitmapFactory.Options(); o.inPreferredConfig = Bitmap.Config.RGB_565; sheet = BitmapFactory.decodeStream(in, null, o); } catch (IOException e) { return null; } return sheet == null || n < 0 || (n / 10 + 1) * 190 > sheet.getHeight() ? null : Bitmap.createBitmap(sheet, n % 10 * 132, n / 10 * 190, 132, 190); }
 
     private JSONArray people; private File peopleFile() { return new File(context.getFilesDir(), "characters.json"); }
     void characters(JSONArray list) { people = list == null ? new JSONArray() : list; try (FileOutputStream o = new FileOutputStream(peopleFile())) { o.write(people.toString().getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { /* they are told again next time */ } }

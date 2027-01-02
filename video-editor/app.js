@@ -3565,7 +3565,7 @@ async function openEditor() {
 }
 // What was chosen in the app before the video: the first thing to do with it, or a skill of an AI cursor.
 async function takeAim() {
-  const [kind, id] = (sessionStorage.getItem('editor-aim') || '').split(':'); sessionStorage.removeItem('editor-aim'); if (!id || !clips.length) return;
+  const [kind, id] = (sessionStorage.getItem('editor-aim') || '').split(':'); sessionStorage.removeItem('editor-aim'); if (!id || !clips.length) return; if (kind === 'tpl') { document.dispatchEvent(new CustomEvent('template-wish', { detail: id })); return; }
   const m = await desk; if (kind === 'skill') document.dispatchEvent(new CustomEvent('skill-wish', { detail: id })); else m?.aimAt(id, show);
 }
 async function openDesk() {
@@ -3783,10 +3783,14 @@ if (window === window.parent) Promise.all([import('./editor-time.js'), import('.
       .catch((error) => { console.warn(error); loading = null; $('kitSay').textContent = 'Hindi mabuksan ang mga gamit. I-check ang internet, tapos pindutin ulit ang Gamit.'; return null; });
     return loading;
   };
-  let skills = null; // the nine AI cursors and their 180 skills
+  let skills = null; // the nine AI cursors and their 360 skills
   const openSkills = () => { skills ||= import('./editor-skills.js').then((m) => m.createSkills({ ed: window.studio, status, busy: () => busy || Boolean(kit?.busy()), home: $('panel-skills'), stage: document.querySelector('.stage'), password: () => $('password').value })).catch((error) => { console.warn(error); skills = null; status('Hindi mabuksan ang mga skill. I-check ang internet, tapos pindutin ulit ang Skills.', true); return null; }); skills.then((s) => s?.open()); };
   document.addEventListener('skill-wish', (e) => { openTab($('tab-skills')); openSkills(); skills?.then((s) => s?.wish(e.detail)); });
   new MutationObserver(() => { if (!$('panel-skills').hidden) openSkills(); }).observe($('panel-skills'), { attributes: true, attributeFilter: ['hidden'] });
+  let edits = null; // the thirty templates
+  const openEdits = () => { edits ||= import('./editor-templates.js').then((m) => m.createTemplates({ ed: window.studio, status, busy: () => busy || Boolean(kit?.busy()), home: $('panel-template') })).catch((error) => { console.warn(error); edits = null; status('Hindi mabuksan ang mga template. I-check ang internet, tapos pindutin ulit ang Template.', true); return null; }); return edits; };
+  document.addEventListener('template-wish', (e) => { openTab($('tab-template')); openEdits().then((t) => t?.wish(e.detail)); });
+  new MutationObserver(() => { if (!$('panel-template').hidden) openEdits().then((t) => t?.open()); }).observe($('panel-template'), { attributes: true, attributeFilter: ['hidden'] });
   const openKit = () => { if (kit) kit.refresh(); else toolsHere(); };
   $('tab-kit').addEventListener('click', openKit);
   new MutationObserver(() => { if (!$('panel-kit').hidden) openKit(); }).observe($('panel-kit'), { attributes: true, attributeFilter: ['hidden'] });
