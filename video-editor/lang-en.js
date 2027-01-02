@@ -375,7 +375,7 @@ Hilahin ang text sa preview para ilipat.|Drag the text in the preview to move it
 Logo o sticker|Logo or sticker
 Pumili ng larawan|Choose a picture
 Pinakamaganda ang PNG na walang background. Lalabas ito sa buong video.|A PNG without a background is best. It shows during the whole video.
-Puwesto|Position
+Puwesto|Place
 Kaliwang itaas|Top left
 Kanang itaas|Top right
 Kaliwang ibaba|Bottom left
@@ -559,7 +559,7 @@ Tapos|Done
 Pindutin sa timeline ang bawat bahagi. Hilahin ang isa para sabay-sabay silang lumipat.|Press each part in the timeline. Drag one and they all move together.
 Lahat mula sa linya|All from the playhead
 Alisin ang pili|Clear the selection
-Ilipat sa linya|Move to the playhead
+Ilipat sa linya|Move to the line
 Burahin ang napili|Delete the selection
 Mag-import|Import
 Hilahin ang file papunta sa timeline, o pindutin para makita ang mga pagpipilian.|Drag a file onto the timeline, or press it to see what you can do.
@@ -610,7 +610,7 @@ Istilo ng eksena|Scene style
 Komiks na kuwento|Comic story
 Gumawa ng 3D na eksena|Make a 3D scene
 Ano ang nangyayari|What happens
-Kunin ang sinasabi sa linya|Take what is said at the playhead
+Kunin ang sinasabi sa linya|Take what is said at the line
 Lugar|Place
 Ayon sa kuwento|By the story
 Oras|Time
@@ -4266,7 +4266,7 @@ Nasa board na ang mga node nito. I-save ulit pagkatapos mong baguhin.|Its nodes 
 Automation: {0}, sa {1}|Automation: {0}, on {1}
 Ang ideya ng araw na iyon sa Kalendaryo ang gagamitin. Kapag ubos na, kukuha ito ng bago sa uso.|The idea of that day in the Calendar is used. When it is empty, new ones come from the trends.
 Bagong prompt ang gagawin ng AI para sa bawat video.|The AI makes a new prompt for every video.
-I-save ang pagbabago|Save the changes
+I-save ang pagbabago|Save the change
 Kusang ipo-post ang bawat video sa {0}, nang hindi mo muna napapanood.|Every video is posted to {0} by itself, before you have watched it.
 Hindi ito magpo-post nang kusa. Hihintayin ka ng mga video sa 24/7 page.|This does not post by itself. The videos wait for you on the 24/7 page.
 Hindi kasama rito ang mga upload sa Ideya: iguguhit ang mga eksena. Para magamit ang mga upload, pindutin ang Simulan o ipadala sa 24/7.|Uploads in the Idea are not included: the scenes are drawn. To use your uploads, press Start or send it to 24/7.
@@ -5406,7 +5406,7 @@ Ano sa tingin mo? I-comment sa baba|What do you think? Comment below
 I-share sa kaibigan mo|Share it with a friend
 Nilagay sa {0}: {1}|Put at the {0}: {1}
 Pangalan: {0}|Name: {0}
-Lakas ng galaw|Strength of movement
+Lakas ng galaw|Strength of the move
 Lakas ng tunog sa cut|Volume of the cut sounds
 Gaya ng kinopya|As copied
 Paghahalo|Dissolve
@@ -9533,4 +9533,43 @@ Ulan ng barya|Rain of coins
 Guhit ng bilis|Speed lines
 Lumilipad na puso|Flying hearts
 Link sa baba|Link below
-May kasunod|To be continued`);
+May kasunod|To be continued
+Lalakad sila sa video mo at ilalagay ang bagay na skill sa bawat sinasabi.|They go through your video and put a fitting skill on what is said.
+I-edit ng {0} cursor|Let {0} cursors edit
+Buksan ang screen ng cursor|Open the screen of a cursor
+I-off ang ayaw mong isama sa pag-edit.|Switch off those that should not join the edit.
+{0} skill|{0} skills
+{0} nailagay|{0} placed
+Nailagay na: {0}|Placed: {0}
+Nailagay na|Placed
+Wala pa. Pumili ng skill sa itaas, o hayaan ang cursor na magtrabaho.|Nothing yet. Choose a skill above, or let the cursor work.
+Wala pang skill sa video na ito.|There are no skills in this video yet.
+Ilagay sa linya|Put at the line
+Ilagay sa dulo|Put at the end
+Bagong skill|New skill
+Ayos ng skill|Settings of the skill
+Siya na ang bahala|Let it work alone
+Babasahin niya ang captions at siya ang pipili ng lugar sa buong video.|It reads the captions and chooses the places in the whole video.
+Pagtrabahuhin si {0}|Let {0} work
+Kasama si {0} sa pag-edit|{0} joins the edit
+Pangalawang linya|Second line
+Bago pindutin|Before the press
+Pagkapindot|After the press
+Ano ito|What it is
+Maliit na salita|Small words
+Kaliwa (pangalan: paliwanag)|Left (name: explanation)
+Kanan (pangalan: paliwanag)|Right (name: explanation)
+Ano ang sabi niya?|What does it say?
+Salita sa ibabaw|Words on top
+Linya {0}|Line {0}
+Magdagdag ng hilera|Add a row
+Puwesto sa screen|Place on the screen
+Sariling kulay|Own colour
+Bumalik sa lahat ng cursor|Back to all cursors
+{0}: nailagay sa {1}.|{0}: put at {1}.
+Nabago ang {0}.|{0} was changed.
+Nailipat ang {0} sa {1}.|{0} was moved to {1}.
+Natanggal ang {0}.|{0} was removed.
+Gumawa muna ng captions para malaman ng cursor kung ano ang sinasabi.|Make captions first, so that the cursor knows what is said.
+Walang nakitang bagay na lugar sa sinasabi. Pumili ng skill at ilagay ito nang mano-mano.|No fitting place was found in what is said. Choose a skill and put it by hand.
+Nailagay na ang lahat ng bagay sa sinasabi. Puwede kang magdagdag nang mano-mano.|All that fits what is said is placed already. You can add more by hand.`);

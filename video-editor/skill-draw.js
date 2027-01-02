@@ -3,7 +3,8 @@
 import { fontOf } from './styles.js';
 import { drawVfx } from './vfx.js';
 
-const INK = '#0b0b12'; const SUN = '#ffd400'; const SKY = '#27d3f5'; const PINK = '#ff5fa8';
+const INK = '#0b0b12'; let SUN = '#ffd400'; let force = 1; // the main colour and how strong the camera moves, as they were chosen for the skill that is drawn now
+const SKY = '#27d3f5'; const PINK = '#ff5fa8';
 const { sin, cos, PI, min, max, floor, round, abs } = Math; const TAU = PI * 2;
 const clamp = (v) => min(1, max(0, v)); const smooth = (v) => { const x = clamp(v); return x * x * (3 - 2 * x); }; const mix = (a, b, k) => a + (b - a) * k;
 const pop = (v) => { const x = clamp(v) - 1; return v <= 0 ? 0 : 1 + 2.7 * x ** 3 + 1.7 * x ** 2; };
@@ -32,7 +33,7 @@ const ground = (c, k, a, b) => { const { width: W, height: H } = c.canvas; const
 function board(c, P, x, y, w, h, angle, { back = '#16202e', edge = 0 } = {}) { const N = 44; const far = w * 1.9; const at = (u) => { const z = sin(angle) * u; const k = far / (far + z); return [x + cos(angle) * u * k, k]; }; const front = cos(angle) >= 0; const kp = max(w / P.width, h / P.height); const sw = w / kp / N; const sx = (P.width - w / kp) / 2; const sy = (P.height - h / kp) / 2;
   for (let i = 0; i < N; i++) { const [a, ka] = at(-w / 2 + (w * i) / N); const [b, kb] = at(-w / 2 + (w * (i + 1)) / N); const k = (ka + kb) / 2; const l = min(a, b); const wide = abs(b - a) + 1; if (front) c.drawImage(P, sx + sw * i, sy, sw, h / kp, l, y - (h * k) / 2, wide, h * k); else if (back) { c.fillStyle = back; c.fillRect(l, y - (h * k) / 2, wide, h * k); } else c.drawImage(P, sx + sw * (N - 1 - i), sy, sw, h / kp, l, y - (h * k) / 2, wide, h * k); }
   if (edge) { const [l, kl] = at(-w / 2); const [r, kr] = at(w / 2); c.beginPath(); c.moveTo(l, y - (h * kl) / 2); c.lineTo(r, y - (h * kr) / 2); c.lineTo(r, y + (h * kr) / 2); c.lineTo(l, y + (h * kl) / 2); c.closePath(); c.lineWidth = edge; c.lineJoin = 'round'; c.strokeStyle = '#fff'; c.stroke(); } }
-const closer = (c, P, k, dx = 0, dy = 0, turn = 0) => { const { width: W, height: H } = P; c.save(); c.translate(W / 2 + dx, H / 2 + dy); c.rotate(turn); c.scale(k, k); c.drawImage(P, -W / 2, -H / 2); c.restore(); };
+const closer = (c, P, near_, dx = 0, dy = 0, turning = 0) => { const k = Math.max(0.05, 1 + (near_ - 1) * force); const turn = turning * force; const { width: W, height: H } = P; c.save(); c.translate(W / 2 + dx * force, H / 2 + dy * force); c.rotate(turn); c.scale(k, k); c.drawImage(P, -W / 2, -H / 2); c.restore(); };
 
 /* ---------- faces of the stickers ---------- */
 const eyes = (c, r, y = -0.16, apart = 0.3, size = 0.1) => { for (const s of [-1, 1]) { dot(c, s * apart * r, y * r, size * r, '#1c1420'); dot(c, s * apart * r + size * 0.3 * r, (y - size * 0.35) * r, size * 0.34 * r, '#fff'); } };
@@ -71,7 +72,7 @@ function call(c, g, sign, back, [before, after = before], ink = '#fff') { const 
 const pairs = (lines) => lines.map((l, i) => { const m = l.match(/^(.*?)[\s:]*(-?\d[\d.,]*)\s*(%?)\s*$/); return m ? [m[1].trim() || String(i + 1), Number(m[2].replace(/,/g, '')) || 0, m[3]] : [l, 0, '']; });
 const panel = (c, w, h, u, colour = '#101827f2') => { box(c, 0, 0, w, h, 4.5 * u); c.fillStyle = colour; c.fill(); };
 // A colour over the whole picture, and its name.
-function wash(c, g, colour, ink = '#fff') { const { W, H, k, u, t, lines } = g; c.save(); c.globalAlpha = k; c.globalCompositeOperation = 'saturation'; c.fillStyle = '#808080'; c.fillRect(0, 0, W, H); if (colour) { c.globalCompositeOperation = 'multiply'; c.fillStyle = colour; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'screen'; c.globalAlpha = k * 0.22; c.fillRect(0, 0, W, H); } c.restore(); c.translate(g.x, g.y); c.rotate(-0.05); c.scale(pop(t / 0.35), pop(t / 0.35)); c.globalAlpha = g.out; const { wide, size } = write(c, lines[0], 0, 0, 27 * u, { fill: ink, edge: ink === INK ? '#fff' : INK, thick: 0.34, room: W * 0.86 }); return [wide, size * 1.2]; }
+function wash(c, g, usual, ink = '#fff') { const colour = g.tint || usual; const { W, H, k, u, t, lines } = g; c.save(); c.globalAlpha = k; c.globalCompositeOperation = 'saturation'; c.fillStyle = '#808080'; c.fillRect(0, 0, W, H); if (colour) { c.globalCompositeOperation = 'multiply'; c.fillStyle = colour; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'screen'; c.globalAlpha = k * 0.22; c.fillRect(0, 0, W, H); } c.restore(); c.translate(g.x, g.y); c.rotate(-0.05); c.scale(pop(t / 0.35), pop(t / 0.35)); c.globalAlpha = g.out; const { wide, size } = write(c, lines[0], 0, 0, 27 * u, { fill: ink, edge: ink === INK ? '#fff' : INK, thick: 0.34, room: W * 0.86 }); return [wide, size * 1.2]; }
 const sticker = (face) => (c, g) => { const { u, t, lines } = g; const r = 18 * u; c.save(); const s = pop(t / 0.4); c.scale(s, s * (1 + 0.025 * sin(t * 5))); c.rotate(0.05 * sin(t * 2.4)); FACES[face](c, r); c.restore(); if (lines[0]) { c.save(); c.translate(15 * u, -32 * u); c.rotate(0.11); const q = pop((t - 0.35) / 0.3); c.scale(q, q); if (q > 0) write(c, lines[0], 0, 0, 12 * u, { fill: '#ff9dc4', thick: 0.34, room: 52 * u }); c.restore(); } return [46 * u, 60 * u]; };
 const near = (from, to, shape = smooth) => (c, g) => { closer(c, g.P, mix(from, to, shape(g.t / g.T))); };
 
@@ -152,8 +153,9 @@ export const usesPicture = new Set(['pabalat', 'salamin', 'digital', 'palayo', '
 
 // t: the text of the timeline; time: of the video. Returns where it stands, to take hold of it.
 export function drawSkill(c, t, time) {
+  SUN = t.tint || '#ffd400'; force = t.power ?? 1;
   const { width: W, height: H } = c.canvas; const base = min(W, H); const one = base / 100; const since = time - t.start; const T = t.end - t.start; const left = t.end - time; const x = ((t.x ?? 50) / 100) * W; const y = (t.y / 100) * H; const out = smooth(left / 0.22); const lines = t.text.split('\n').map((l) => l.trim()).filter(Boolean); if (!lines.length) lines.push('');
-  const g = { W, H, x, y, one, base, u: (one * t.size) / 12, t: since, T, k: smooth(since / min(0.5, T * 0.3)) * smooth(left / min(0.4, T * 0.25)), out, lines }; c.save(); c.textBaseline = 'middle'; c.lineCap = 'butt'; let at;
+  const g = { W, H, x, y, one, base, tint: t.tint, u: (one * t.size) / 12, t: since, T, k: smooth(since / min(0.5, T * 0.3)) * smooth(left / min(0.4, T * 0.25)), out, lines }; c.save(); c.textBaseline = 'middle'; c.lineCap = 'butt'; let at;
   if (HERE[t.fx]) { c.translate(x, y); c.rotate(((t.angle || 0) * PI) / 180); c.globalAlpha = out; at = HERE[t.fx](c, g); } else if (WHOLE[t.fx]) { g.P = usesPicture.has(t.fx) ? copy(c) : c.canvas; at = WHOLE[t.fx](c, g); } c.restore();
   return { x, y, wide: at?.[0] || 30 * one, high: at?.[1] || 30 * one };
 }

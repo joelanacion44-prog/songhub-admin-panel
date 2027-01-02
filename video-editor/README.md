@@ -342,4 +342,4 @@ Kapag may `SHORTS`, hanggang tatlong short clip ang ginagawa ng `auto/edit.mjs`.
 
 ## Ang 9 AI cursor at 80 skill ng Editor
 
-Nasa tab na Skills (`editor-skills.js`). Bawat skill ay text sa timeline na may `kind: 'skill'` (`skills.js` ang listahan at ang kusang plano mula sa captions, `skill-draw.js` ang mga guhit), kaya nase-save, naa-undo at nae-export gaya ng ibang text. Sa device lang ito ginagawa at walang AI request.
+Nasa tab na Skills (`editor-skills.js`). Bawat skill ay text sa timeline na may `kind: 'skill'` (`skills.js` ang listahan at ang kusang plano mula sa captions, `skill-draw.js` ang mga guhit), kaya nase-save, naa-undo at nae-export gaya ng ibang text. Sa device lang ito ginagawa at walang AI request. May sariling screen ang bawat cursor: halimbawang gumagalaw, listahan ng skill, mga kontrol na bagay sa trabaho niya, at listahan ng nailagay niya na puwedeng baguhin, ilipat o tanggalin.
