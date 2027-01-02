@@ -14,6 +14,10 @@ final class Icons {
         ALL.put("chat", "M4 5h16v11H11l-4 4v-4H4zM8 9h8M8 12h5");
         ALL.put("photo", "M4 5h16v14H4zM10 9l5 3-5 3z");
         ALL.put("projects", "M3 6h6l2 2h10v11H3z");
+        ALL.put("find", "M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.300 15.300L20.500 20.500");
+        ALL.put("clock", "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.500l3 2");
+        ALL.put("pen", "M4 20l1-4.500L15.500 5l3.500 3.500L8.500 19zM13.500 7l3.500 3.500");
+        ALL.put("check", "M5 12.500l4.500 4.500L19 7.500");
         ALL.put("characters", "M12 9a3.5 3.5 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM12 9v7M12 16l-4 6M12 16l4 6M5 10l7 2.500 7-2.500");
         ALL.put("record", "M3 8h4l2-3h6l2 3h4v11H3zM12 10a3.500 3.500 0 1 0 .1 0");
         ALL.put("night", "M19.500 14.500A8 8 0 1 1 9.500 4.500a6.500 6.500 0 0 0 10 10z");

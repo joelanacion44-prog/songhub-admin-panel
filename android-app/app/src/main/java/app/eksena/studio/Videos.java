@@ -29,6 +29,12 @@ final class Videos {
     }
     @SuppressWarnings("deprecation") Bitmap picture(One v) { try { return Build.VERSION.SDK_INT >= 29 ? context.getContentResolver().loadThumbnail(v.uri, new Size(360, 480), null) : ThumbnailUtils.createVideoThumbnail(v.path, MediaStore.Images.Thumbnails.MINI_KIND); } catch (Exception e) { return null; } }
     boolean remove(One v) { try { if (Build.VERSION.SDK_INT < 29 && v.path != null) new File(v.path).delete(); return context.getContentResolver().delete(v.uri, null, null) > 0; } catch (RuntimeException e) { return false; } }
+    static String bare(String name) { return name.replaceAll("\\.[A-Za-z0-9]{2,4}$", ""); }
+    /** Gives a video of the app another name; its end stays. */
+    boolean rename(One v, String name) {
+        String end = v.name.contains(".") ? v.name.substring(v.name.lastIndexOf('.')) : ".mp4"; String clean = name.replaceAll("[\\\\/:*?\"<>|\\n\\r]", " ").replaceAll("\\s+", " ").trim(); if (clean.isEmpty()) return false; if (clean.length() > 80) clean = clean.substring(0, 80).trim(); android.content.ContentValues c = new android.content.ContentValues(); c.put(MediaStore.Video.Media.DISPLAY_NAME, clean + end);
+        try { if (Build.VERSION.SDK_INT < 29 && v.path != null) { File to = new File(new File(v.path).getParentFile(), clean + end); if (to.exists() || !new File(v.path).renameTo(to)) return false; c.put(MediaStore.Video.Media.DATA, to.getPath()); } return context.getContentResolver().update(v.uri, c, null, null) > 0; } catch (RuntimeException e) { return false; }
+    }
     static String size(long bytes) { return bytes >= 1e9 ? String.format(java.util.Locale.US, "%.1f GB", bytes / 1e9) : String.format(java.util.Locale.US, "%.1f MB", bytes / 1e6); }
     static String length(long s) { return String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60); }
 }

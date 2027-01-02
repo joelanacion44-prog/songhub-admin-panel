@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="find" android:enabled="true" android:icon="@drawable/go_find" android:shortcutShortLabel="@string/go_find"><intent android:action="app.eksena.studio.GO" android:targetPackage="app.eksena.studio" android:targetClass="app.eksena.studio.MainActivity"><extra android:name="go" android:value="find" /></intent></shortcut>
+    <shortcut android:shortcutId="make" android:enabled="true" android:icon="@drawable/go_make" android:shortcutShortLabel="@string/go_make"><intent android:action="app.eksena.studio.GO" android:targetPackage="app.eksena.studio" android:targetClass="app.eksena.studio.MainActivity"><extra android:name="go" android:value="nodes" /></intent></shortcut>
+    <shortcut android:shortcutId="record" android:enabled="true" android:icon="@drawable/go_record" android:shortcutShortLabel="@string/go_record"><intent android:action="app.eksena.studio.GO" android:targetPackage="app.eksena.studio" android:targetClass="app.eksena.studio.MainActivity"><extra android:name="go" android:value="record" /></intent></shortcut>
+    <shortcut android:shortcutId="chat" android:enabled="true" android:icon="@drawable/go_chat" android:shortcutShortLabel="@string/go_chat"><intent android:action="app.eksena.studio.GO" android:targetPackage="app.eksena.studio" android:targetClass="app.eksena.studio.MainActivity"><extra android:name="go" android:value="chat" /></intent></shortcut>
+</shortcuts>
