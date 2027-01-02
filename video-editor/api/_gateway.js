@@ -1,5 +1,6 @@
 // One connection for Claude, pictures, videos and voices: Vercel AI Gateway.
 // On Vercel the token arrives with every request, so no extra key has to be saved.
+import { taught } from './_teach.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { mended } from './_mend.js';
 import { createGateway } from 'ai';
@@ -47,7 +48,8 @@ export const connections = () => ({
 // Asks Claude, or Groq while the account cannot use Claude yet.
 // Returns { by, data, why } or { error: Response }. Without a schema, data is text. A task has one text (user) or a conversation (messages).
 const shut = { until: 0, why: '' };
-export async function ask(request, task) {
+export async function ask(request, given) {
+  const task = given.teach ? { ...given, system: given.system + taught(given.teach, { lang: false }).text } : given; // what the user has taught the bots
   const apiKey = process.env.ANTHROPIC_API_KEY || tokenOf(request);
   let why = 'none';
   if (apiKey && Date.now() < shut.until) why = shut.why; // it has just said that it needs a card: that does not change in a minute, and asking costs two seconds

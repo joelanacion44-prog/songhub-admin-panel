@@ -25,5 +25,9 @@ final class Teach {
     static String plain(String s) { return " " + Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}+", "").replaceAll("[^\\p{L}\\p{N}]+", " ").trim() + " "; }
     /** What the owner wants to be done at these words, or null; the longest words that are said win. */
     static String act(JSONObject t, String said) { String s = plain(said), best = null; int most = 0; for (String[] r : list(t, "acts")) { String w = plain(r[0]); if (w.trim().length() > most && s.contains(w)) { most = w.trim().length(); best = r[1]; } } return best; }
-    static int many(JSONObject t) { return list(t, "rules").size() + list(t, "words").size() + list(t, "acts").size() + list(t, "skills").size(); }
+    /** What one of the nine cursors was told: { on, much, tint, fav, ban }. */
+    static JSONObject cursor(JSONObject t, String id) { JSONObject team = t.optJSONObject("team"), c = team == null ? null : team.optJSONObject(id); return c == null ? new JSONObject() : c; }
+    static JSONObject cursor(JSONObject t, String id, int on, int much) { JSONObject team = t.optJSONObject("team"), c = cursor(t, id); if (team == null) team = new JSONObject(); Chats.set(c, "on", on); Chats.set(c, "much", much); boolean usual = on == 1 && much == 1 && c.optString("tint").isEmpty() && (c.optJSONArray("fav") == null || c.optJSONArray("fav").length() == 0) && (c.optJSONArray("ban") == null || c.optJSONArray("ban").length() == 0); if (usual) team.remove(id); else Chats.set(team, id, c); return Chats.set(t, "team", team); }
+    private static int size(JSONObject t, String name) { JSONObject o = t.optJSONObject(name); return o == null ? 0 : o.length(); }
+    static int many(JSONObject t) { return size(t, "team") + size(t, "edit") + list(t, "rules").size() + list(t, "words").size() + list(t, "acts").size() + list(t, "skills").size(); }
 }

@@ -1,5 +1,5 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
-import { teachText } from './teach.js';
+import { teachText, withTeach } from './teach.js';
 import { posterOf } from './poster.js';
 import { toSrt } from './captions.js';
 import { LARGEST, addPack, ancestors, arrange, CHANNELS, CHECK, childrenOf, connect, DAILY, EXAMPLES, filmNode, gatesOf, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, between, canRest, insert, isOff, wired, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, titlesOf, withTitle, tieEnd, wholeOffice } from './graph.js';
@@ -1339,7 +1339,7 @@ function passwordReady() {
 async function askApi(path, values, signal) {
   let response;
   try {
-    response = await fetch(`/api/${path}`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD)) }, body: JSON.stringify(values) });
+    response = await fetch(`/api/${path}`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD)) }, body: JSON.stringify(withTeach(path, values)) });
   } catch (error) {
     if (signal.aborted) throw error;
     throw Object.assign(new Error('Hindi maabot ang server. I-check ang internet.'), { again: true });

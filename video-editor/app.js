@@ -1,3 +1,4 @@
+import { withTeach } from './teach.js';
 import { next as nextPicture } from './pace.js';
 import {
   beside, groupWords, setText, setRange, encodeWav, splitPoints, splitScript, sentences, textOf, toSrt,
@@ -163,7 +164,8 @@ tabs.forEach((tab, i) => {
 const saved = [...document.querySelectorAll('[data-save]')];
 function saveSettings() {
   const values = Object.fromEntries(saved.map((el) => [el.id, el.type === 'checkbox' ? el.checked : el.value]));
-  try { localStorage.setItem('editor-settings', JSON.stringify({ ...values, style })); } catch { /* storage full or blocked */ }
+  let rest = {}; try { rest = JSON.parse(localStorage.getItem('editor-settings')) || {}; } catch { /* the first time */ } // what other pages keep there stays: the name, the niche
+  try { localStorage.setItem('editor-settings', JSON.stringify({ ...rest, ...values, style })); } catch { /* storage full or blocked */ }
 }
 function fillSelect(id, options) {
   $(id).append(...options.map(([value, label]) => new Option(label, value)));
@@ -1570,7 +1572,8 @@ function askPassword() {
 }
 const passwordReady = async () => $('password').value !== '' || askPassword();
 
-async function api(path, type, body) {
+async function api(path, type, given) {
+  const body = path === 'edit' ? JSON.stringify(withTeach(path, JSON.parse(given))) : given;
   const response = await fetch(`/api/${path}`, {
     method: 'POST',
     headers: { 'content-type': type, 'x-editor-password': encodeURIComponent($('password').value), ...(path === 'picture' && pictureHeaders()) },

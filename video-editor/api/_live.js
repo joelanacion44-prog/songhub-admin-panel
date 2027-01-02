@@ -14,10 +14,10 @@ const MEANS = {
 };
 const good = (tools) => tools && typeof tools === 'object' && JSON.stringify(tools).length < 13000 && Object.entries(tools).every(([group, ids]) => Object.hasOwn(MEANS, group) && Array.isArray(ids) && ids.every((id) => typeof id === 'string' && /^[\w-]{1,30}(\([^()\n]{1,200}\))?$/.test(id)));
 
-export async function order(request, wish, now, tools) {
+export async function order(request, wish, now, tools, teach) {
   if (typeof wish !== 'string' || !wish.trim() || wish.length > 1000 || !now || typeof now !== 'object' || JSON.stringify(now).length > 12000 || !good(tools)) return fail(400, 'Isulat kung ano ang gusto mong baguhin (hanggang 1,000 letra).');
   const actions = LEFT.map((id) => [id, ACTIONS[id]]);
-  const { data, error } = await ask(request, {
+  const { data, error } = await ask(request, { teach,
     temperature: 0.2,
     limit: 2400,
     think: 'medium',

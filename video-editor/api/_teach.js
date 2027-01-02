@@ -1,6 +1,5 @@
 // What the user has taught the bots, as a part of the order to the AI. It can change how the AI speaks and what it makes, never what it may do or the form of its answer.
 import { cleanTeach } from '../teach.js';
-
 const SPEAK = { tl: 'Always answer in natural spoken Tagalog, also when the user writes English.', en: 'Always answer in English, also when the user writes Tagalog.', mix: 'Always answer in natural Taglish: Tagalog sentences in which everyday English words are fine, as Filipinos speak.', auto: '' };
 // given: the text that came with the request, or nothing. lang: false where the language is chosen by the request itself, as for a script.
 export function taught(given, { lang = true } = {}) {

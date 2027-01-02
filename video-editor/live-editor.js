@@ -1,5 +1,7 @@
 // The live editor: the video, its timeline and nine cursors that show what the bots are changing. The project itself is in the real editor,
 // which runs out of sight (studio.js); this page draws what is in it and passes on what is asked.
+import { withTeach } from './teach.js';
+import { followTeach } from './teach-edit.js';
 import { next as nextPicture } from './pace.js';
 import { hush } from './kit-face.js';
 import { BARE, bareOf, createKitPanel } from './kit-panel.js';
@@ -701,6 +703,7 @@ async function letThemWork() {
       fail: () => stop.abort(),
     }, stop.signal);
     silent = result.silent;
+    for (const words of await followTeach(ed, { tell: say, signal: stop.signal })) notes.push({ bot: 'plan', text: `Instructions mo: ${words}`, time: 0 });
     await lastLook();
     if ($('useBrand').checked && brand) await putBrand();
     result.after = ed.player.duration;
@@ -1382,7 +1385,7 @@ const redraw = () => { showLog(); renderTimeline(); };
 const three = createThree({ editor: () => ed, work: withStop, tell: say, snapshot, signal: () => running, changed: redraw, put: (src, time) => placeMedia(ed, src, 'clips', time), title: (values) => techJobs(ed, { tell: say, stopped: () => Boolean(running?.signal.aborted) }).title(null, values) });
 // The server with the password, for the tabs that write or search.
 async function askApi(path, body, signal) {
-  const response = await fetch(`/api/${path}`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD) || '') }, body: JSON.stringify(body) }).catch((error) => { throw error.name === 'AbortError' ? error : new Error('Hindi maabot ang server. I-check ang internet.'); });
+  const response = await fetch(`/api/${path}`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD) || '') }, body: JSON.stringify(withTeach(path, body)) }).catch((error) => { throw error.name === 'AbortError' ? error : new Error('Hindi maabot ang server. I-check ang internet.'); });
   if (response.status === 401) sessionStorage.removeItem(PASSWORD);
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `Hindi sumagot ang AI (${response.status}).`);
   return response.json();

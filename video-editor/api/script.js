@@ -3,6 +3,7 @@ import { jarvis } from './_jarvis.js';
 import { ask } from './_gateway.js';
 import { denied, fail } from './_shared.js';
 import { taught } from './_teach.js';
+import { makeTeach } from './_teachmake.js';
 import { metered } from './_meter.js';
 
 const LANGUAGES = { tl: 'natural, conversational Filipino (Taglish is fine)', en: 'natural, conversational English' };
@@ -15,6 +16,7 @@ async function answer(request) {
   if (refusal) return refusal;
 
   const { topic, to, seconds, ...more } = await request.json().catch(() => ({})) ?? {};
+  if (more.teachWish !== undefined) return makeTeach(request, more);
   if (more.jarvis !== undefined) return jarvis(request, more);
   if (more.turns !== undefined) return chat(request, more);
   if (more.scenes !== undefined) return scenesOf(request, more.scenes);

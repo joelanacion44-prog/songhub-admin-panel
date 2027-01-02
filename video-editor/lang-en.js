@@ -10261,4 +10261,71 @@ Nakilala ang “{0}”. Sasagot si Jarvis: “{1}”|Recognized “{0}”. Jarvi
 Nakilala ang “{0}”. Gagawa si Jarvis ng video: {1}|Recognized “{0}”. Jarvis makes a video: {1}
 Nakilala ang “{0}”. Bubuksan ni Jarvis ang {1}|Recognized “{0}”. Jarvis opens {1}
 Nakilala ang “{0}”. Sasagutin ito agad ni Jarvis|Recognized “{0}”. Jarvis answers this at once
-Nakilala ang “{0}”. Ipapasa ito ni Jarvis sa AI, kasama ang mga utos at salita mo|Recognized “{0}”. Jarvis passes this to the AI, with your orders and words`);
+Nakilala ang “{0}”. Ipapasa ito ni Jarvis sa AI, kasama ang mga utos at salita mo|Recognized “{0}”. Jarvis passes this to the AI, with your orders and words
+Gumawa ng instructions|Make instructions
+Isulat ang gusto mo. Gagawin ng AI ang mga utos, salita, skill at ayos ng 9 cursor, tapos ikaw ang pipili.|Write what you want. The AI makes the orders, words, skills and the settings of the 9 cursors, and you choose.
+Ano ang gusto mo?|What do you want?
+Mga halimbawa|Examples
+Ito ang nagawa|This was made
+Idagdag ang napili|Add the chosen ones
+Palitan ang luma|Replace the old ones
+Ang 9 AI cursor|The 9 AI cursors
+Sino ang kasama, gaano karami ang ilalagay, at anong kulay. Susundin ito sa Skills ng Editor at sa Live editor.|Who joins, how much each one adds, and in which color. Skills in the Editor and the Live editor follow this.
+Istilo ng buong video|Style of the whole video
+Ang walang pinili ay hindi gagalawin.|What has no choice stays as it is.
+Subukan sa Editor|Try it in the Editor
+Hal. Nakakatakot na kuwento sa Taglish, seryoso ang dating, kaunting title, pulang salita, walang sticker, suspense ang musika|E.g. Scary story in Taglish, serious tone, few titles, red words, no stickers, suspense music
+Sakto|Usual
+Gaano karami ang ilalagay ni {0}|How much {0} adds
+Kulay at mga skill, may pinili ka|Color and skills, with your choices
+Kulay at mga skill|Color and skills
+Kulay ni {0}|Color of {0}
+Pumili ng skill…|Choose a skill…
+Unahin ang mga ito|Use these first
+Huwag gamitin ang mga ito|Never use these
+Nakakatakot na kuwento, Taglish, kaunting title, pulang salita, walang sticker|Scary story, Taglish, few titles, red words, no stickers
+Benta ng produkto, mabilis, maraming salita, masayang musika|Product sales, fast, many words, happy music
+Tips sa pera, propesyonal, maikli ang sagot, asul na title|Money tips, professional, short answers, blue titles
+Balita, magalang na Tagalog, kaunting galaw ng kamera|News, polite Tagalog, few camera moves
+Travel vlog, masaya, mainit ang kulay, walang patlang|Travel vlog, happy, warm colors, no dead air
+Tatawagin kang|You will be called
+Skill sa video|Skill in the video
+Cursor {0}|Cursor {0}
+Magpahinga muna|Resting
+Ginawa ito ng device mo mula sa mga salita mo. Mag-sign in para AI ang gumawa nang mas detalyado.|Your device made this from your words. Sign in to have the AI make it in more detail.
+Ginawa ito ng device mo mula sa mga salita mo, dahil hindi makasagot ang AI ngayon: {0}|Your device made this from your words, because the AI cannot answer now: {0}
+Ginawa ito ng device mo mula sa mga salita mo, dahil hindi maabot ang AI.|Your device made this from your words, because the AI cannot be reached.
+Gumawa ulit|Make again
+Naituro mo na ang lahat ng ito.|You have taught all of this already.
+Pumili ng kahit isa.|Choose at least one.
+Naidagdag, pero {0} ang hindi na kasya. Mag-alis muna ng luma.|Added, but {0} did not fit. Remove some old ones first.
+Naidagdag na. Susundin na ito ng mga bot at ng 9 cursor.|Added. The bots and the 9 cursors will follow it now.
+Papalitan nito ang lahat ng itinuro mo dati. Ituloy?|This replaces everything you taught before. Continue?
+Instructions mo|Your Instructions
+Sinusunod ang Instructions mo|Following your Instructions
+Instructions mo: {0}|Your Instructions: {0}
+Sundin ang Instructions ko|Follow my Instructions
+Baguhin ang Instructions|Change the Instructions
+Wala pang Instructions para sa pag-edit. Pindutin ang Baguhin ang Instructions.|There are no Instructions for editing yet. Press Change the Instructions.
+Ituro kung paano mag-edit ang 9 cursor: sino ang kasama, gaano karami at anong kulay.|Teach how the 9 cursors edit: who joins, how much and in which color.
+Isang pindot: istilo ng buong video at ang mga cursor ayon sa itinuro mo.|One press: the style of the whole video and the cursors, as you taught them.
+Isang pindot: istilo ng buong video at ang mga cursor ayon sa itinuro mo. {0} cursor ang pinagpahinga mo.|One press: the style of the whole video and the cursors, as you taught them. {0} cursors are resting.
+Sinunod ang Instructions mo: {0}. I-play para makita.|Followed your Instructions: {0}. Press play to see it.
+Ipakita agad ang produkto at ang presyo|Show the product and the price at once
+Tapusin sa kung paano umorder|End with how to order
+Simulan sa pinakanakakatakot na sandali|Begin with the scariest moment
+Huwag ibunyag ang sikreto hanggang sa dulo|Do not reveal the secret until the end
+Isang kuwento lang sa bawat video, may simula, gitna at dulo|One story per video, with a beginning, middle and end
+Unahin ang sino, ano, saan at kailan|Who, what, where and when come first
+Huwag magdagdag ng hindi sigurado|Add nothing that is not certain
+Magbigay ng petsa at lugar kapag alam|Give the date and place when known
+Kalmado at malinaw ang tono|Calm and clear tone
+Hatiin sa malinaw na hakbang|Divide it into clear steps
+Isang bagay lang ang ituro sa bawat video|Teach only one thing per video
+Iwan ang pinakamalakas na linya sa simula|Put the strongest line at the beginning
+Ipakita agad ang tapos na luto|Show the finished dish at once
+Sabihin ang sukat ng bawat sangkap|Tell the amount of every ingredient
+Sabihin agad kung nasaan|Tell at once where it is
+Magbigay ng totoong halimbawa na may bilang|Give a real example with numbers
+Huwag mangako ng siguradong kita|Never promise certain income
+Lagyan ng kaunting biro|Add a little humor`);
