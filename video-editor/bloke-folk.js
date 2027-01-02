@@ -196,6 +196,28 @@ function pixelBody(look, feel, seed, deed) {
     }
   });
   if (wear?.includes('glasses')) { const k = new Kit({ lines: true }); const rim = (x, y, w, h) => k.box(x * P, y * P, 4.5 * P, w * P, h * P, 0.5 * P, '#241f30', '', { ink: false }); for (const s of [-1, 1]) { rim(s * 2, 5.1, 3, 0.45); rim(s * 2, 2.7, 3, 0.45); rim(s * 0.7, 2.7, 0.45, 2.8); rim(s * 3.3, 2.7, 0.45, 2.8); k.box(s * 4.3 * P, 4.4 * P, 1.6 * P, 0.5 * P, 0.5 * P, 6 * P, '#241f30', '', { ink: false }); } rim(0, 4.3, 1.2, 0.45); head.add(k.done()); }
+  if (look.clothes && !army) { // what somebody with a look of his own has on
+    const k = new Kit({ lines: true }); const flat = { ink: false }; const c = look.clothes; const light = `#${new T.Color(shirt).lerp(new T.Color('#ffffff'), 0.55).getHexString()}`; const low = darker(shirt, 0.72);
+    if (c === 'striped') for (const y of [2.4, 5.4, 8.4]) k.box(0, y * P, 0, 8.16 * P, 1.3 * P, 4.16 * P, light, '', flat);
+    if (c === 'checkered') { for (const y of [3, 7]) k.box(0, y * P, 0, 8.14 * P, 0.9 * P, 4.14 * P, low, '', flat); for (const x of [-2.4, 2.4]) k.box(x * P, 1.2 * P, 0, 0.9 * P, 10.7 * P, 4.18 * P, low, '', flat); }
+    if (c === 'hoodie') k.box(0, 10.4 * P, -0.9 * P, 8.8 * P, 2.4 * P, 4.6 * P, low).box(0, 2 * P, 2.1 * P, 5.4 * P, 3 * P, 0.5 * P, low, '', flat).box(-1 * P, 7.6 * P, 2.2 * P, 0.4 * P, 3 * P, 0.4 * P, '#ffffff', '', flat).box(1 * P, 7.6 * P, 2.2 * P, 0.4 * P, 3 * P, 0.4 * P, '#ffffff', '', flat);
+    if (c === 'jacket' || c === 'coat') k.box(0, 1.3 * P, 2.05 * P, 2.4 * P, 10.6 * P, 0.4 * P, c === 'coat' ? '#8fc4e8' : '#f4f0e8', '', flat).box(-2 * P, 1.3 * P, 2.1 * P, 0.7 * P, 10.6 * P, 0.5 * P, low, '', flat).box(2 * P, 1.3 * P, 2.1 * P, 0.7 * P, 10.6 * P, 0.5 * P, low, '', flat);
+    if (['polo', 'uniform', 'barong'].includes(c)) { k.box(0, 11 * P, 0, 5 * P, 1.1 * P, 4.5 * P, '#ffffff', '', flat); if (c === 'uniform') k.box(0, 5 * P, 2.1 * P, 1.2 * P, 6 * P, 0.4 * P, '#27408f', '', flat); else for (const y of [4, 6.4, 8.8]) k.box(0, y * P, 2.1 * P, 0.6 * P, 0.6 * P, 0.4 * P, c === 'barong' ? '#c8b27a' : '#ffffff', '', flat); }
+    if (c === 'duster') for (const [x, y] of [[-2.6, 3], [0.4, 5], [2.8, 2.4], [-1.6, 8], [2.4, 8.6]]) k.box(x * P, y * P, 2.05 * P, 1.2 * P, 1.2 * P, 0.4 * P, '#ffe27a', '', flat);
+    body.add(k.done());
+  }
+  if (wear?.length) {
+    const k = new Kit({ lines: true }); const flat = { ink: false };
+    if (wear.includes('straw_hat') && who !== 'farmer') k.box(0, 6.6 * P, 0, 14 * P, 1 * P, 14 * P, '#efd070', 'plank').box(0, 7.4 * P, 0, 9.4 * P, 3.4 * P, 9.4 * P, '#efd070', 'plank').box(0, 7.4 * P, 0, 9.6 * P, 1 * P, 9.6 * P, '#a5432f');
+    if (wear.includes('crown')) { k.box(0, 8.6 * P, 0, 8.8 * P, 1.6 * P, 8.8 * P, '#f4c542'); for (const [x, z] of [[-3.6, 3.6], [0, 3.6], [3.6, 3.6], [-3.6, -3.6], [3.6, -3.6], [-3.6, 0], [3.6, 0]]) k.box(x * P, 10 * P, z * P, 1.5 * P, 2 * P, 1.5 * P, '#f4c542', '', flat); }
+    if (wear.includes('headphones')) { k.box(0, 9 * P, 0, 10 * P, 1 * P, 1.6 * P, '#2a2f45'); for (const s of [-1, 1]) k.box(s * 4.8 * P, 3 * P, 0, 1.6 * P, 6.6 * P, 1.6 * P, '#2a2f45', '', flat).box(s * 5 * P, 2.2 * P, 0, 1.8 * P, 3.6 * P, 3.6 * P, '#18b39a'); }
+    if (wear.includes('headscarf')) k.box(0, 6.4 * P, -0.2 * P, 9.2 * P, 2.7 * P, 9 * P, '#d8486e').box(0, -0.6 * P, -4.3 * P, 8.8 * P, 8 * P, 1.2 * P, '#d8486e');
+    if (wear.includes('hood')) { k.box(0, 7 * P, -0.3 * P, 9.6 * P, 2.4 * P, 9.2 * P, darker(shirt)).box(0, -0.2 * P, -4.4 * P, 9.6 * P, 8 * P, 1.4 * P, darker(shirt)); for (const s of [-1, 1]) k.box(s * 4.6 * P, -0.2 * P, -0.8 * P, 0.9 * P, 8 * P, 7.6 * P, darker(shirt), '', flat); }
+    if (wear.includes('beard') && who !== 'grandfather') { k.box(0, -0.4 * P, 4 * P, 7 * P, 1.7 * P, 0.9 * P, hair, '', flat); for (const s of [-1, 1]) k.box(s * 3.7 * P, 0.2 * P, 3.6 * P, 1 * P, 3.6 * P, 1.4 * P, hair, '', flat); }
+    if (wear.includes('earrings')) for (const s of [-1, 1]) k.box(s * 4.3 * P, 1.6 * P, 0.6 * P, 0.7 * P, 1.1 * P, 0.7 * P, '#ffd257', '', flat);
+    if (wear.includes('eyepatch')) k.box(2 * P, 2.8 * P, 4.4 * P, 3 * P, 2.6 * P, 0.5 * P, '#1d1a24', '', flat).box(0, 5 * P, 4.3 * P, 8.2 * P, 0.6 * P, 0.4 * P, '#1d1a24', '', flat);
+    head.add(k.done());
+  }
   if (wear?.includes('moustache')) { const k = new Kit({ lines: true }); k.box(0, 2.1 * P, 4.3 * P, 4 * P, 0.8 * P, 0.6 * P, hair, '', { ink: false }); head.add(k.done()); }
   head.children[0].receiveShadow = false;
   const faceOf_ = (f) => board(8 * P, 8 * P, CELL * 4, CELL * 2, pixelFaces(f, { old, skinDark: darker(skin), lip: `#${new T.Color(skin).lerp(new T.Color('#5e0f1c'), 0.72).getHexString()}`, blush: `#${new T.Color(skin).lerp(new T.Color('#ff6a6a'), 0.45).getHexString()}`, glasses: wear?.includes('glasses'), brow: old ? '#b9b4c4' : hair, eyes: seed, beard: who === 'grandfather' }), { clear: true, dotsPer: 32 / (8 * P) * 2 }); const face = faceOf_(feel);

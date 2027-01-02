@@ -1,4 +1,5 @@
 // Which character a video has, in which language it speaks, and which words belong on its thumbnail. For the Live editor, which gets only the finished film.
+import { heroOf } from './characters.js';
 import { cutTitle, titleScore } from './yt-judge.js';
 import * as store from './store.js';
 
@@ -14,7 +15,7 @@ export async function castOf(said) {
   const noted = notedCast(said); if (noted) return noted;
   try {
     const results = await store.read('nodes'); const graph = JSON.parse(localStorage.getItem('editor-nodes') || 'null'); if (!results || !graph?.nodes) return null; const mine = plain(said); if (mine.length < 12) return null;
-    for (const node of graph.nodes.filter((n) => n.type === 'toon' && !n.values.show)) { const clips = results[node.id]?.clips; if (!clips?.length) continue; const hits = clips.filter((c) => { const words = plain(c.say).split(' ').slice(0, 6).join(' '); return words.length > 8 && mine.includes(words); }).length; if (hits < Math.max(1, clips.length * 0.4)) continue; const lead = clips.find((c) => c.draw?.place)?.draw || {}; return { style: ['komiks', 'bloke', 'piksel', 'roblox'].includes(node.values.style) ? node.values.style : 'komiks', actor: node.values.who || '', cast: clips.some((c) => c.picture) ? clips.map((c) => c.picture).join(' ') : clips.map((c) => c.say).join(' '), draw: lead }; }
+    for (const node of graph.nodes.filter((n) => n.type === 'toon' && !n.values.show)) { const clips = results[node.id]?.clips; if (!clips?.length) continue; const hits = clips.filter((c) => { const words = plain(c.say).split(' ').slice(0, 6).join(' '); return words.length > 8 && mine.includes(words); }).length; if (hits < Math.max(1, clips.length * 0.4)) continue; const lead = clips.find((c) => c.draw?.place)?.draw || {}; return { style: ['komiks', 'bloke', 'piksel', 'roblox'].includes(node.values.style) ? node.values.style : 'komiks', actor: heroOf(node.values, clips), cast: clips.some((c) => c.picture) ? clips.map((c) => c.picture).join(' ') : clips.map((c) => c.say).join(' '), draw: lead }; }
   } catch (error) { console.warn(error); } return null;
 }
 /* ---------- the same person in a film that nobody wrote down ---------- */

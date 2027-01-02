@@ -3,7 +3,7 @@ import { recent, TAGALOG } from './_chat.js';
 import { ask } from './_gateway.js';
 import { fail } from './_shared.js';
 
-export const PAGES = ['nodes', 'live', 'editor', 'office', 'chat', 'photo', 'box', 'record', 'projects', 'calendar', 'youtube', 'inbox', 'settings', 'profile', 'security', 'control'];
+export const PAGES = ['nodes', 'live', 'editor', 'office', 'chat', 'photo', 'box', 'record', 'projects', 'characters', 'calendar', 'youtube', 'inbox', 'settings', 'profile', 'security', 'control'];
 export const ACTS = ['none', 'start', 'stop', 'fix', 'result', 'make', 'node', ...PAGES];
 const SCHEMA = { type: 'object', properties: { reply: { type: 'string' }, act: { type: 'string', enum: ACTS }, what: { type: 'string' } }, required: ['reply', 'act', 'what'], additionalProperties: false };
 // What the page gets, whatever the model wrote. Pure, for the tests.

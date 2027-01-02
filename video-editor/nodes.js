@@ -52,6 +52,8 @@ import { endWell, TAIL, withTail } from './ending.js';
 import { workOn } from './team.js';
 import { joinLines, sound, toWav } from './voiceover.js';
 import { groupWords, splitScript } from './captions.js';
+import { characters, heroOf, pack, unpack } from './characters.js';
+import { changeVoice } from './voicefx.js';
 import { deliver, levelOf, mannerOf, pace, PRESETS } from './delivery.js';
 import { speakLines } from './tts.js';
 import { loadVoice } from './myvoice.js';
@@ -460,6 +462,14 @@ function elevenField(node) {
   elevenVoices().then((all) => { if (!all.length) { say.textContent = 'Walang boses sa My Voices mo. Magdagdag muna sa ElevenLabs.'; return; } s.replaceChildren(...(now && all.some((v) => v.id === now.id) ? [] : [new Option('Pumili ng boses', '')]), ...all.map((v) => new Option(v.about ? `${v.name} (${v.about})` : v.name, `${v.id}|${v.name.replace(/[|\n]/g, ' ')}`))); s.value = [...s.options].find((o) => now && o.value.startsWith(`${now.id}|`))?.value || ''; s.disabled = Boolean(stop); }).catch((error) => { say.textContent = error.message; say.className = 'bad'; });
   s.addEventListener('change', () => { remember(); node.values.eleven = s.value; states.delete(node.id); saveGraph(); render(); }); return box;
 }
+// The character that the owner made. What is chosen is kept as a whole, so that the cloud can draw it.
+function heroField(node) {
+  const box = make('div', '', 'cast hero'); const all = characters(); const now = unpack(node.values.mine); const l = make('label', 'Sarili mong tauhan'); const s = Object.assign(make('select'), { disabled: Boolean(stop) }); s.dataset.field = 'mine';
+  s.append(new Option(all.length ? 'Kusa: kapag nasa simula ng kuwento ang pangalan' : 'Wala pa', ''), ...all.map((c) => new Option(c.name, c.id)), ...(now && !all.some((c) => c.id === now.id) ? [new Option(now.name, now.id)] : [])); s.value = now?.id || ''; l.append(s); box.append(l);
+  const seen = all.find((c) => c.id === now?.id); if (seen?.face) box.append(Object.assign(make('img'), { src: seen.face, alt: seen.name, width: 84, height: 112 }));
+  box.append(Object.assign(make('a', all.length ? 'Baguhin o gumawa ng tauhan' : 'Gumawa ng tauhan', 'button'), { href: 'characters.html' }));
+  s.addEventListener('change', () => { remember(); const c = all.find((x) => x.id === s.value); node.values.mine = c ? pack(c) : s.value && now ? pack(now) : ''; states.delete(node.id); saveGraph(); render(); status(c ? `Si ${c.name} na ang bida ng video. Pindutin ang Simulan.` : 'Ayon na sa kuwento ang tauhan.'); }); return box;
+}
 function castField(node) {
   const { people = [], voices = {} } = results[node.id] || {}; const box = make('div', '', 'cast');
   if (!people.length) { box.append(make('p', 'Lalabas dito ang mga tauhan pagkatapos ng unang takbo. Mapapalitan mo ang boses ng bawat isa.')); return box; }
@@ -695,6 +705,8 @@ function panelFor(node) {
     if (node.type === 'styleedit' && node.values.style !== 'custom' && CUSTOM.some(([n]) => n === name)) continue;
     if (node.type === 'toon' && node.values.show && (name === 'style' ? !Object.hasOwn(DRAMAS, node.values.style) : false)) continue;
     if (kind === 'cast') { inside.append(castField(node)); continue; }
+    if (kind === 'tauhan') { if (!node.values.show) inside.append(heroField(node)); continue; }
+    if (node.type === 'toon' && name === 'who' && node.values.mine && !node.values.show) continue;
     if (kind === 'eleven') { if (node.values.who === 'eleven') inside.append(elevenField(node)); continue; }
     if (node.type === 'narrator' && ((['speed', 'hard'].includes(name) && node.values.pace !== 'set') || (name === 'mood' && node.values.who === 'eleven'))) continue;
     if (['idea', 'prompt'].includes(node.type) && name === 'use' && !files.get(node.id)?.length) continue;
@@ -821,7 +833,7 @@ function videoStyle(node) {
 const samples = new Map(); let drawing = Promise.resolve();
 const EVERYDAY = [{ say: 'Naglalakad siya.', draw: { place: 'village', time: 'day', who: 'woman', act: 'walk' } }, { say: 'Kumakain siya.', draw: { place: 'kitchen', time: 'day', who: 'man', act: 'eat' } }, { say: 'Kumakatok siya.', draw: { place: 'hallway', time: 'night', who: 'girl', act: 'knock' } }];
 function plannedFor(node, all, i, own, story, dark) { // a scene as this node will draw it
-  const { style, who, place, time, weather, props, engine: _, angle: turn } = node.values; const things = props.split(/[,\n]+/).filter((t) => t.trim()).map(thingOf).filter(Boolean); const mine = all[i].draw?.own; const told = inStory(all, i);
+  const { style, place, time, weather, props, engine: _, angle: turn } = node.values; const who = heroOf(node.values, own ? all : []); const things = props.split(/[,\n]+/).filter((t) => t.trim()).map(thingOf).filter(Boolean); const mine = all[i].draw?.own; const told = inStory(all, i);
   const scene = mine ? all[i] : { ...told, draw: { ...told.draw, ...(place && { place }), ...(time && { time }), ...(weather && { weather }), ...(things.length && { show: things }), ...((place || time) && { fixed: true }) } }; const plan = planScene(scene, i, all.length + (own ? 0 : 1), story, who, style); plan.angle = angleOf(turn, i, all.length); plan.engine = LIT.includes(style) && !node.values.show ? lookFor(choiceOf(node.values, dark), plan) : null; if (plan.then) plan.then.engine = plan.engine && lookFor(choiceOf(node.values, dark), plan.then); return plan;
 }
 const toldTo = (node) => { const script = ancestors(graph, node.id).find((n) => n.type === 'script'); return { script, told: (results[parentOf(graph, node.id)?.id]?.scenes || results[script?.id]?.scenes || []).filter((s) => s.say) }; };
@@ -1589,15 +1601,15 @@ async function makeSpeech(node, signal) {
 const TRY = { tl: 'Magandang araw! Ganito ang magiging tunog ko sa video mo.', en: 'Hello! This is how I will sound in your video.' };
 const tried = new Map();
 function ttsKeys(node) {
-  const { voice, mood, language, manner, eleven } = node.type === 'narrator' ? narratorOf(node.values) : node.values;
+  const { voice, mood, language, manner, eleven, age } = node.type === 'narrator' ? narratorOf(node.values) : node.values;
   const hear = Object.assign(make('button', 'Pakinggan ang boses'), { type: 'button', disabled: Boolean(stop) });
   hear.addEventListener('click', async () => {
     if (voice === 'eleven' ? !await elevenReady() : !await voiceReady(voice, true)) return; if (voice === 'eleven' && !eleven) return void status('Pumili muna ng boses sa ElevenLabs.', true);
     hear.disabled = true;
     hear.textContent = 'Ginagawa…';
     try {
-      const key = JSON.stringify([voice, eleven, mood, language, manner, voice === 'like' && Date.now()]);
-      if (!tried.has(key)) { const [made] = manner ? await narrate([TRY[language]], { voice, mood, language, manner, eleven }) : await speakLines([TRY[language]], { voice, mood, language }); tried.set(key, URL.createObjectURL(toWav(made.getChannelData(0)))); }
+      const key = JSON.stringify([voice, eleven, mood, language, manner, age, voice === 'like' && Date.now()]);
+      if (!tried.has(key)) { const [made] = manner ? await narrate([TRY[language]], { voice, mood, language, manner, eleven, age }) : await speakLines([TRY[language]], { voice, mood, language }); tried.set(key, URL.createObjectURL(toWav(made.getChannelData(0)))); }
       trial.src = tried.get(key);
       await trial.play();
     } catch (error) { console.warn(error); status(error.message, true); }
@@ -1610,9 +1622,9 @@ function ttsKeys(node) {
   return [row, make('p', `Libre ang AI Studio pero kaunti lang bawat araw. Isang request ang bawat boses sa isang takbo${node.type === 'tts' && node.values.second ? ', kaya dalawa ito' : ''}. ${node.type === 'tts' && node.values.second ? 'Lagyan ng A: at B: ang simula ng linya para pumili kung sino ang magsasalita.' : ''}`)];
 }
 // The lines as the narrator reads them, already as fast and as firm as he is.
-async function narrate(lines, { voice, mood, language, manner, eleven }, { signal, tell = () => {} } = {}) {
+async function narrate(lines, { voice, mood, language, manner, eleven, age }, { signal, tell = () => {} } = {}) {
   if (voice === 'eleven' && (!elevenKey() || !eleven)) throw new Error('Ikonekta ang ElevenLabs sa Narrator at pumili ng boses.'); const made = voice === 'eleven' ? await Promise.all((await elevenLines(lines, eleven, { signal, tell, language })).map(sound)) : voice === 'like' ? await Promise.all((await readLines(lines, 'like', { tagalog: language !== 'en', hard: manner.hard, signal })).map(sound)) : await speakLines(lines, { voice, mood, language }, { hard: manner.hard, signal, tell });
-  return Promise.all(made.map((b) => deliver(b, mannerOf(manner))));
+  return Promise.all(made.map(async (b) => { const said = await deliver(b, mannerOf(manner)); return age === 'bata' ? changeVoice(said, 'bata') : said; }));
 }
 const READING = 2; // another number makes the voices anew: the first ones could have the order to the voice in them
 async function makeTts(node, signal) { // the Narrator node too
@@ -1622,7 +1634,7 @@ async function makeTts(node, signal) { // the Narrator node too
   const given = own ? splitScript(own, 150).map((say) => ({ say, picture: say, motion: '' })) : results[parent.id]?.scenes;
   if (!given?.length) throw new Error('Walang babasahin ang Text to speech. Isulat ang sasabihin, o ikabit ito sa Script.');
   const hard = hardAfter(node);
-  const sign = JSON.stringify([READING, values.voice, values.second, values.mood, values.language, levelOf(hard), given.map((s) => s.say), ...(tells ? [values.manner, values.eleven || loadVoice()?.at] : [])]);
+  const sign = JSON.stringify([READING, values.voice, values.second, values.mood, values.language, levelOf(hard), given.map((s) => s.say), ...(tells ? [values.manner, values.eleven || loadVoice()?.at, ...(values.age ? [values.age] : [])] : [])]);
   if (results[node.id]?.scenes?.every((s) => s.audio) && (results[node.id].sign === sign || sessionStorage.getItem('editor-cloud'))) return mark(node.id, 'done', results[node.id].note);
   mark(node.id, 'now', 'Ginagawa ang boses…');
   const lines = own && values.second ? own.split(/\n+/).map((l) => l.trim()).filter(Boolean) : given.map((s) => s.say); // a conversation goes line by line
@@ -1663,7 +1675,7 @@ async function makeCast(node, signal) {
       const { rate, parts } = await patient(node, signal, () => speakTagalog(mine.map((p) => p.text), voice, signal, true, manner, values.language === 'en'));
       made = parts.map((p) => toWav(bufferOf(p, rate).getChannelData(0)));
     }
-    sounds[key] = made; mine.forEach((p, i) => { p.audio = made[i]; });
+    sounds[key] = made; await Promise.all(mine.map(async (p, i) => { const child = values.kids && p.by !== NARRATOR && people.find((q) => q.name === p.by)?.age === 'bata'; p.audio = child ? toWav((await changeVoice(await sound(made[i]), 'bata')).getChannelData(0)) : made[i]; }));
     results[node.id] = { ...results[node.id], words, lines, people, voices, sounds: { ...before.sounds, ...sounds } }; // what is read stays when a later one fails
   }
   const scenes = [];
@@ -1833,7 +1845,7 @@ const drawSize = (node) => { const { clear } = node.values; if (clear === 'fast'
 // The films on the way to the last one are at most Full HD: only the one that is uploaded takes the time of 4K.
 const isLastFilm = (node) => !graph.nodes.some((n) => ['finish', 'flop'].includes(n.type) && isReady(graph, n) && ancestors(graph, n.id).includes(node));
 function sharpen(bench, node, full = isLastFilm(node)) { const want = wantSize(node); if (piece) return; const size = full ? want : Math.min(want, 1080); bench.ed.set({ exportSize: String(size), quality: size > 720 && !sessionStorage.getItem('editor-cloud') ? '12' : '8' }); }
-const DRAWN_AS = 'mga tauhan 45 '; // another one when the drawings have changed, so that films of the old look are made anew
+const DRAWN_AS = 'mga tauhan 46 '; // another one when the drawings have changed, so that films of the old look are made anew
 async function makeScenes(node, signal) {
   const given = results[parentOf(graph, node.id).id].scenes;
   const script = ancestors(graph, node.id).find((n) => n.type === 'script'); const want = script ? Number(script.values.seconds) * (piece ? given.length / piece.all : 1) : 0;
@@ -1842,7 +1854,7 @@ async function makeScenes(node, signal) {
   // The words too: a new script from the same settings needs new pictures.
   const { list, mix } = mediaOf(node);
   const { show } = node.values;
-  const sign = `${DRAWN_AS}${drawSize(node)} ` + signOf(graph, node) + JSON.stringify(scenes) + (list.length ? `${mix} ${keyOf(list)}` : ''); // a sound is told apart by its take
+  const hero = heroOf(node.values, results[ancestors(graph, node.id).find((n) => n.type === 'script')?.id]?.scenes || given); const sign = `${DRAWN_AS}${hero.includes('|') ? `${hero} ` : ''}${drawSize(node)} ` + signOf(graph, node) + JSON.stringify(scenes) + (list.length ? `${mix} ${keyOf(list)}` : ''); // a sound is told apart by its take
   if (results[node.id]?.clips && results[node.id].sign === sign) return mark(node.id, 'done', 'Ginamit ulit ang naunang animation');
   const power = powerOf(node); const real3d = !show && LIT.includes(node.values.style); const lit = !show && LIT.includes(node.values.style) && choiceOf(node.values, darkStory(scenes, script)); setEngine(lit || null); const angleAt = (i) => angleOf(node.values.angle, (piece?.from || 0) + i, piece?.all || scenes.length);
   // Over every finished frame: the angle (in a 3D world the camera itself stands there), the light, and the thrill.
@@ -1906,12 +1918,12 @@ async function makeScenes(node, signal) {
   const clips = [];
   for (const [i, scene] of scenes.entries()) {
     lens(i);
-    const plan = mine[i] ? null : planScene(inStory(scenes, i), i, scenes.length, story, node.values.who, drama ? drama.draw : node.values.style === 'larawan' ? '' : node.values.style); if (plan) { plan.angle = angleAt(i); if (scene.last) plan.tail = TAIL; } if (plan && scene.audio) try { const heard = await sound(scene.audio); plan.levels = levelsOf(heard.getChannelData(0), heard.sampleRate); plan.spoken = scene.voiceSeconds || heard.duration; } catch (error) { console.warn('No lips', error); } if (plan && power === 1 && afraid) { if (plan.act === 'cheer') plan.act = 'surprised'; plan.tense = 'shock'; }
+    const plan = mine[i] ? null : planScene(inStory(scenes, i), i, scenes.length, story, hero, drama ? drama.draw : node.values.style === 'larawan' ? '' : node.values.style); if (plan) { plan.angle = angleAt(i); if (scene.last) plan.tail = TAIL; } if (plan && scene.audio) try { const heard = await sound(scene.audio); plan.levels = levelsOf(heard.getChannelData(0), heard.sampleRate); plan.spoken = scene.voiceSeconds || heard.duration; } catch (error) { console.warn('No lips', error); } if (plan && power === 1 && afraid) { if (plan.act === 'cheer') plan.act = 'surprised'; plan.tense = 'shock'; }
     const video = mine[i] || await makeToon(plan, node.values.shape, secondsFor(scene, 26), (picture, part) => showWork(node.id, `Eksena ${i + 1} sa ${scenes.length}, ${Math.round(part * 100)}%`, picture, (i + part) / scenes.length), () => signal.aborted);
     if (!video) throw new Error('Itinigil.');
     clips.push({ ...scene, video });
   }
-  if (!show && !piece?.n) noteCast(clips, { style: node.values.style, who: node.values.who });
+  if (!show && !piece?.n) noteCast(clips, { style: node.values.style, who: hero });
   const n = made ? made.out.filter(Boolean).length : 0;
   return keep(node.id, { sign, clips, ...(made && { stills: made.stills, faces: made.faces, ...(made.moves && { moves: made.moves }) }), note: `${clips.length} clip, iginuhit sa ${drawnAt()}p${list.length ? `, kasama ang ${list.length} upload mo` : ''}${made ? `. ${n} ang AI larawan${made.moved ? `, ${made.moved} ang pinagalaw` : ''}${made.why ? `. ${show && n === clips.length ? '' : 'Inulit o iginuhit ang iba: '}${made.why}` : ''}` : ''}${short}` });
 }
@@ -2490,14 +2502,14 @@ async function goLive(node, signal) {
 async function firstShot(node, ed, toon, want, words, signal) {
   if (piece?.n || totalOf(ed.clips) < 5) return ''; const { FIRSTS, filmFirst, kindFor, putFirst } = await import('./first-shot.js'); const made = toon && results[toon.id]?.clips; const [scene] = made || []; const kind = Object.hasOwn(FIRSTS, want) ? want : kindFor(`${words} ${scene ? scene.say : ed.captions.flat().slice(0, 14).map((w) => w.word).join(' ')}`); const old = ed.overlays.find((o) => o.first); if (old?.first === kind) return kind;
   let moment; let film = scene?.video; if (!film) { const { strikingOf } = await import('./hook-start.js'); const { src, kind: sort, in: from, speed } = strikingOf({ clips: ed.clips, sounds: ed.sounds, texts: ed.texts })?.clip || ed.clips[0]; film = ed.sources.get(src)?.file; if (sort !== 'image') moment = from + 0.4 * speed; }
-  const real = !toon || toon.values.show || mediaOf(toon).list.length; const blob = await filmFirst({ film, at: moment, ...(!real && scene && { scene, style: toon.values.style, who: toon.values.who, count: made.length, story: made.map((s) => s.picture).join(' ') }) }, { shape: ed.canvas.height > ed.canvas.width ? '9:16' : ed.canvas.width > ed.canvas.height ? '16:9' : '1:1', kind, onFrame: (picture, part) => showWork(node.id, `Ginagawa ang unang segundo, ${Math.round(part * 100)}%`, picture, part), stopped: () => signal.aborted }); signal.throwIfAborted(); if (!blob) return ''; await putFirst(ed, blob, kind); return kind;
+  const real = !toon || toon.values.show || mediaOf(toon).list.length; const blob = await filmFirst({ film, at: moment, ...(!real && scene && { scene, style: toon.values.style, who: heroOf(toon.values, made), count: made.length, story: made.map((s) => s.picture).join(' ') }) }, { shape: ed.canvas.height > ed.canvas.width ? '9:16' : ed.canvas.width > ed.canvas.height ? '16:9' : '1:1', kind, onFrame: (picture, part) => showWork(node.id, `Ginagawa ang unang segundo, ${Math.round(part * 100)}%`, picture, part), stopped: () => signal.aborted }); signal.throwIfAborted(); if (!blob) return ''; await putFirst(ed, blob, kind); return kind;
 }
 const darkStory = (scenes, script) => isDark(scenes.map((s) => s.say).join(' '), script?.values.content || '');
 // The second hook in the middle. toon: the node that made the scenes, or nothing for a video of one's own.
 async function midJolts(node, ed, toon, { kind = '', count = 2, at = 4.2 }, signal) {
   const total = totalOf(ed.clips); if (piece || total < 9) return []; const { putJolts, spotsFor } = await import('./jolt.js'); const made = toon && results[toon.id]?.clips; const real = !toon || toon.values.show || mediaOf(toon).list.length; const spots = spotsFor(total, total < 14 ? 1 : count, ed.captions.flat(), at); const W = ed.canvas.width; const H = ed.canvas.height;
   return putJolts(ed, { spots, kind, seed: made ? [...(made[0].say || '')].length : Math.round(total), shape: H > W ? '9:16' : W > H ? '16:9' : '1:1', stopped: () => signal.aborted, tell: (say) => showWork(node.id, say, null, 0.6), from: (t) => {
-    let k = ed.clips.findIndex((c, i) => t < startOf(ed.clips, i) + clipLength(c)); if (k < 0) k = 0; const c = ed.clips[k]; const scene = !real && made && made[Math.min(made.length - 1, Math.floor((t / total) * made.length))]; return { ...(scene && { scene, style: toon.values.style, who: toon.values.who, count: made.length, story: made.map((s) => s.picture).join(' ') }), film: ed.sources.get(c.src)?.file, at: c.kind === 'image' ? undefined : c.in + (t - startOf(ed.clips, k)) * c.speed };
+    let k = ed.clips.findIndex((c, i) => t < startOf(ed.clips, i) + clipLength(c)); if (k < 0) k = 0; const c = ed.clips[k]; const scene = !real && made && made[Math.min(made.length - 1, Math.floor((t / total) * made.length))]; return { ...(scene && { scene, style: toon.values.style, who: heroOf(toon.values, made), count: made.length, story: made.map((s) => s.picture).join(' ') }), film: ed.sources.get(c.src)?.file, at: c.kind === 'image' ? undefined : c.in + (t - startOf(ed.clips, k)) * c.speed };
   } });
 }
 async function addThrill(ed, source, node, signal) {
@@ -2547,7 +2559,7 @@ async function coverOf(node, { ed }, signal) {
   if (!topic && !said && !wish && !exact) throw new Error('Walang nagsasalita sa video. Isulat sa node kung ano ang nasa thumbnail.');
   const toon = before.find((n) => n.type === 'toon'); let frame = null; // flat drawings get a drawing of their own; the others show what is in the video
   const lead = scenes.find((s) => s.draw?.place) || {}; const own = { place: node.values.place, props: node.values.props.split(/[,\n]+/).map((t) => t.trim()).filter(Boolean).slice(0, 3) }; await loadArt().catch(() => {});
-  const setting = { place: own.place || lead.draw?.place || '', show: own.props.length ? own.props.map(thingOf).filter(Boolean) : [], chosen: Boolean(own.place || own.props.length), time: lead.draw?.time || '', weather: lead.draw?.weather || '', who: lead.draw?.who || '', engine: toon && !toon.values.show ? choiceOf(toon.values, darkStory(scenes)) : null, style: toon?.values.show ? '' : toon?.values.style || '', actor: toon?.values.who || '' };
+  const setting = { place: own.place || lead.draw?.place || '', show: own.props.length ? own.props.map(thingOf).filter(Boolean) : [], chosen: Boolean(own.place || own.props.length), time: lead.draw?.time || '', weather: lead.draw?.weather || '', who: lead.draw?.who || '', engine: toon && !toon.values.show ? choiceOf(toon.values, darkStory(scenes)) : null, style: toon?.values.show ? '' : toon?.values.style || '', actor: toon ? heroOf(toon.values, scenes) : '' };
   if (toon && results[toon.id]?.clips && (toon.values.show || LIT.includes(toon.values.style) || Object.hasOwn(DRAMAS, toon.values.style))) try { const still = toon.values.show !== 'tao' && Object.values(results[toon.id].stills || {}).flat().find((b) => b instanceof Blob); frame = still || await bestFrame(results[toon.id].clips); } catch (error) { console.warn(error); }
   return makeCover({
     frame, setting, exact, tag: node.values.tag.trim().slice(0, 24), people: Boolean(toon?.values.show), topic, said, wish, scenes, signal, how: node.values.how, to: before.find((n) => n.type === 'script')?.values.to || 'tl', size: [ed.canvas.width, ed.canvas.height],
@@ -3222,14 +3234,16 @@ async function takeStyle() {
   const style = id === 'flat' ? '' : id; if (!PICTURED.some(([s]) => s === style) || !mayReplace()) return;
   remember(); const next = mine(EXAMPLES[['bloke', 'komiks'].includes(style) ? style : 'piksel'][1]()); const toon = next.nodes.find((n) => n.type === 'toon'); toon.values.style = style; toon.values.show = ''; startOver(next); const idea = graph.nodes.find((n) => n.type === 'idea'); if (idea) openNode(idea.id, true); status('Handa na ang style. Isulat ang ideya mo, tapos pindutin ang Simulan.');
 }
+// From the page of the characters: #tauhan=<id> makes that one the lead of this video.
+function takeHero() { const id = location.hash.match(/^#tauhan=([a-z0-9]{4,20})$/)?.[1]; if (!id || stop) return; history.replaceState(null, '', location.pathname); const c = characters().find((x) => x.id === id); if (!c) return; let toons = graph.nodes.filter((n) => n.type === 'toon'); if (!toons.length) { $('example').value = 'kuwentista'; $('example').dispatchEvent(new Event('change')); toons = graph.nodes.filter((n) => n.type === 'toon'); if (!toons.length) return void status(`Magdagdag muna ng node na Animation, tapos piliin doon si ${c.name}.`, true); const idea = graph.nodes.find((n) => n.type === 'idea'); if (idea && !idea.values.topic) idea.values.topic = `Kuwento tungkol kay ${c.name}`; } remember(); for (const n of toons) { n.values.mine = pack(c); if (n.values.show) n.values.show = ''; if (!LIT.includes(n.values.style)) n.values.style = 'block'; states.delete(n.id); } changed(); openNode(toons[0].id); status(`Si ${c.name} na ang bida ng video. Pindutin ang Simulan.`); }
 // From the list of recipes in the app: #ayos=komiks.
 function takeRecipe() { const id = location.hash.match(/^#ayos=(\w{2,20})$/)?.[1]; if (!id || stop) return; history.replaceState(null, '', location.pathname); if (!Object.hasOwn(EXAMPLES, id)) return; $('example').value = id; $('example').dispatchEvent(new Event('change')); if (!DAILY.includes(id)) status(`Handa na: ${EXAMPLES[id][0]}. Pindutin ang Simulan.`); }
 let claude = null; // looks for orders of Claude
-addEventListener('hashchange', () => { takeOrder(); takeStyle(); takeRecipe(); takeIdea(); takePlan(); takeChat(); autoFromLink(); });
+addEventListener('hashchange', () => { takeOrder(); takeStyle(); takeRecipe(); takeHero(); takeIdea(); takePlan(); takeChat(); autoFromLink(); });
 await takePlan();
 await takeChat();
 await takeIdea();
-await takeStyle(); takeOrder(); takeRecipe();
+await takeStyle(); takeOrder(); takeRecipe(); takeHero();
 autoFromLink();
 
 /* ---------- everything at once, from the page of the bots ---------- */

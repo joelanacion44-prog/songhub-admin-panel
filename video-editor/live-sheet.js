@@ -8,7 +8,7 @@ export function createLiveSheet() {
   const up = key('Palakihin ang panel', 'M6 14.500l6-6 6 6', () => size(!body.classList.contains('tall')), 'up'); top.append(name, up, key('Isara ang panel', 'M6 6l12 12M18 6L6 18', () => close(), 'shut')); $('tabs').before(top);
   const on = () => body.classList.contains('lv-app');
   const draw = () => { const g = document.querySelector('#groups [aria-current]'); const edit = $('toEdit').getAttribute('aria-selected') === 'true'; name.textContent = edit ? 'Ayos ng napili' : g?.textContent.trim() || ''; const tone = g ? getComputedStyle(g).getPropertyValue('--tone').trim() : ''; for (const el of [top, $('tabs')]) el.style.setProperty('--tone', tone); };
-  function open() { if (!on()) return; draw(); if (!body.classList.contains('sheet')) { body.classList.add('sheet'); resized(); } }
+  function open() { if (!on()) return; draw(); body.classList.remove('telling'); if (!body.classList.contains('sheet')) { body.classList.add('sheet'); resized(); } }
   function close() { if (!on()) return; body.classList.remove('sheet'); document.activeElement?.blur?.(); size(false); }
   const fit = () => { const now = small.matches && body.classList.contains('working') && !body.classList.contains('crewing') && !$('stage').hidden; if (now === on()) return; body.classList.toggle('lv-app', now); if (now) scrollTo(0, 0); else body.classList.remove('sheet', 'tall'); resized(); };
   const eye = new MutationObserver(fit); eye.observe(body, { attributes: true, attributeFilter: ['class'] }); eye.observe($('stage'), { attributes: true, attributeFilter: ['hidden'] }); small.addEventListener('change', fit); fit();

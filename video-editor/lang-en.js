@@ -9645,4 +9645,73 @@ Itsura, pindot at bakas ng mga cursor|Look, click and trail of the cursors
 Kani-kanila|Each its own
 May tunog kapag pumipindot|Sound when it clicks
 Bilis ng galaw|Speed of movement
-Ayos ng napili|Adjust the selection`);
+Ayos ng napili|Adjust the selection
+Gumawa ng sariling stickman o 3D na bida ng mga kuwento mo|Make your own stickman or 3D lead for your stories
+Mga tauhan mo|Your characters
+Gumawa ng sariling bida. Siya ang lalabas sa mga kuwento mo, sa kahit anong style.|Make your own lead. This character appears in your stories, in any style.
+Wala ka pang tauhan. Ayusin ang nasa ibaba, tapos i-save.|You have no characters yet. Adjust the one below, then save.
+Iginuguhit…|Drawing…
+Bagong tauhan|New character
+Sorpresahin ako|Surprise me
+Hal. Carlo|E.g. Carlo
+I-save ang tauhan|Save character
+I-save ang binago|Save changes
+Gamitin sa Nodes|Use in Nodes
+Gawan ng kopya|Make a copy
+Hindi na ito maibabalik. Ang mga video na tapos na ay hindi magbabago.|This cannot be undone. Finished videos will not change.
+Binabago si {0}|Editing {0}
+Burahin si {0}?|Delete {0}?
+Binura si {0}.|{0} was deleted.
+Bigyan muna siya ng pangalan.|Give the character a name first.
+Naka-save na si {0}. Lalabas siya kapag nasa simula ng kuwento ang pangalan niya, o kapag pinili mo siya sa Nodes.|{0} is saved. The character appears when the name is at the start of the story, or when chosen in Nodes.
+Kopya ito. Baguhin, tapos i-save.|This is a copy. Change it, then save.
+Hanggang 4 ang suot. Inalis ang una.|Up to 4 accessories. The first was removed.
+Hindi maiguhit ang style na ito sa device mo. Pumili ng ibang style.|This style cannot be drawn on your device. Choose another style.
+Ang tauhan mo|Your character
+Ano ang ginagawa niya|What the character does
+Mga naka-save na tauhan|Saved characters
+Hanggang {0} tauhan lang. Magbura muna ng isa.|Only {0} characters. Delete one first.
+Puno na ang storage ng browser. Magbura ng ibang tauhan.|The browser storage is full. Delete another character.
+Sino siya|Who
+Balat|Skin
+Kulay ng pantalon|Trousers colour
+Mga suot|Accessories
+Lakad|Walk
+Upo|Sit
+Buhat|Carry
+Maputi|Fair
+Morena|Tan
+Kayumanggi|Brown
+Maitim|Dark
+Hati sa gilid|Side part
+Kulot|Curly
+Maalon|Wavy
+Dalawang tali|Pigtails
+Pusod|Bun
+Kalbo|Bald
+May guhit|Striped
+Uniporme|Uniform
+Bestida|Dress
+Sumbrero|Cap
+Salakot|Straw hat
+Bandana|Headscarf
+Talukbong|Hood
+Hikaw|Earrings
+Balbas|Beard
+Bigote|Moustache
+Takip sa mata|Eyepatch
+Abo|Grey
+Sarili mong tauhan|Your own character
+Kusa: kapag nasa simula ng kuwento ang pangalan|Auto: when the name is at the start of the story
+Baguhin o gumawa ng tauhan|Edit or make a character
+Gumawa ng tauhan|Make a character
+Si {0} na ang bida ng video. Pindutin ang Simulan.|{0} is now the lead of the video. Press Start.
+Ayon na sa kuwento ang tauhan.|The character now follows the story.
+Edad ng boses|Age of the voice
+Boses ng bata|Child voice
+Mga batang tauhan|Child characters
+Tunog bata|Sound like children
+Karaniwang boses|Usual voice
+Salamin sa mata|Glasses
+Tusok-tusok|Spiky
+Suot na damit|Clothes`);

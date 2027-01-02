@@ -2,7 +2,7 @@
 import { stretch } from './stretch.js';
 
 export const VOICE_EFFECTS = [
-  ['', 'Wala'], ['clean', 'Linisin ang ingay'], ['chipmunk', 'Chipmunk'], ['high', 'Mataas'], ['low', 'Mababa'],
+  ['', 'Wala'], ['clean', 'Linisin ang ingay'], ['chipmunk', 'Chipmunk'], ['high', 'Mataas'], ['bata', 'Boses ng bata'], ['low', 'Mababa'],
   ['monster', 'Halimaw'], ['robot', 'Robot'], ['phone', 'Telepono'], ['radio', 'Lumang radyo'], ['echo', 'Echo'], ['hall', 'Malaking kuwarto'],
 ];
 export const VOICES_MORE = [
@@ -13,7 +13,7 @@ export const VOICES_PRO = [
   ['podcast', 'Boses ng podcast'], ['lessS', 'Bawasan ang matinis na S'], ['warm', 'Malalim at mainit'], ['tune', 'Auto-tune'], ['whisper', 'Bulong'], ['tape', 'Lumang cassette'], ['stadium', 'Stadium'], ['nextdoor', 'Nasa kabilang kuwarto'],
 ];
 VOICE_EFFECTS.push(...VOICES_MORE, ...VOICES_PRO);
-const PITCH = { chipmunk: 1.6, high: 1.22, low: 0.84, monster: 0.62, trailer: 0.78, ghost: 0.9, alien: 1.32 };
+const PITCH = { chipmunk: 1.6, high: 1.22, bata: 1.34, low: 0.84, monster: 0.62, trailer: 0.78, ghost: 0.9, alien: 1.32 };
 
 // Reads the sound faster or slower, then stretches it back to its old length.
 export function shiftPitch(samples, pitch, rate) {

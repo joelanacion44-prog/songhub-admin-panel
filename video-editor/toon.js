@@ -10,6 +10,7 @@ import { ambienceOf } from './ambience.js';
 import { LIT, lookFor } from './style-engine.js';
 import { ALIKE, doingIn, DOINGS, FACE_OF } from './doings.js';
 import { keyOf } from './art.js';
+import { PANTS, unpack } from './characters.js';
 import { drawStage, PLACES as STAGES, looked, planStage, prepare, toOld } from './stage.js';
 import { cleanLook, lookFrom } from './scene-words.js';
 import { ANIMAL_ACTS, namesBeast, suffers } from './story-beasts.js';
@@ -42,10 +43,12 @@ const COLORS = [['#ffd968', '#f5c23f'], ['#8fd0ff', '#6fbcf2'], ['#ffb29c', '#ff
 export const PLACE_NAMES = { ...STAGES, night: 'Gabi sa lungsod' };
 export const LAYOUT_NAMES = { side: 'Nagtuturo', arc: 'Nag-iisip', hero: 'Malaking bagay', finish: 'Masaya, may confetti' };
 export const THING_NAMES = { coin: 'Barya', bill: 'Pera', bank: 'Alkansya', chart: 'Paglago', house: 'Bahay', book: 'Libro', phone: 'Cellphone', laptop: 'Laptop', food: 'Pagkain', heart: 'Puso', clock: 'Orasan', car: 'Kotse', fish: 'Isda', boat: 'Bangka', tree: 'Puno', star: 'Bituin', trophy: 'Tropeo', bulb: 'Ideya', gift: 'Regalo', plane: 'Eroplano', note: 'Musika', weight: 'Ehersisyo', camera: 'Camera', bag: 'Pamimili', drop: 'Tubig', shield: 'Ligtas' };
-export function planScene(scene, i, count, story = scene.picture || '', who = '', style = '') {
+export function planScene(scene, i, count, story = scene.picture || '', who_ = '', style = '') {
+  const mine = unpack(who_); let who = who_; // a character that the owner made (characters.js)
   if (scene.then) { // two sentences, two deeds, in the same place
     const { then, whole, ...one } = scene; if (!LIT.includes(style)) return planScene({ ...one, say: whole }, i, count, story, who, style); const plan = planScene(one, i, count, story, who, style); const d = one.draw || {}; const next = { ...then, draw: { ...then.draw, ...(d.fixed && { place: d.place, time: d.time, fixed: true }), ...(d.weather && { weather: d.weather }) } }; plan.then = planScene(next, i, count, story, who, style); plan.then.n = plan.n + 5; return plan;
   }
+  if (mine) who = scene.draw?.who === 'nobody' ? '' : mine.who;
   const { say = '', picture = '', motion = '', set = {} } = scene; const way = commutes(say) && !set.things?.length && !scene.draw?.own;
   const text = way ? picture.replace(/laptop|computer|work|office|desk/gi, '') : `${say} ${picture}`;
   const things = [...new Set(WORDS.filter(([re]) => re.test(text)).map(([, thing]) => thing))].slice(0, i ? 3 : 2); // the title is above the first scene
@@ -53,8 +56,9 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
   const place = PLACES.find(([re]) => re.test(picture))?.[1] || PLACES.find(([re]) => re.test(say))?.[1] || ['plain', 'city', 'room', 'field'][i % 4];
   const seed = [...story].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
   const stage = planStage(scene, i, count, story, who, seed);
+  if (mine && who && !(scene.draw?.own && scene.draw.look)) { stage.person = looked({ ...stage.person, legs: PANTS[mine.pants] }, mine.look); stage.view ??= (seed + i * 3) % 7; }
   const faceOf = (who_, more) => lookFrom(who_, (Math.imul((seed + more) ^ [...who_].reduce((n, c) => n * 31 + c.charCodeAt(0), 7), 2654435761) >>> 0)); // the same person looks the same in every scene
-  const first_ = scene.cast?.life ? faceOf(scene.cast.life.born, 0).colour : ''; const apart = (look) => (look.colour === (first_ || stage.person.look?.colour) ? { ...look, colour: ['red', 'blue', 'green'].find((c) => c !== look.colour) } : look); /* by the clothes the one of the story began in, so that nobody changes when that one grows up */ // the two are told apart by their clothes
+  const first_ = mine ? mine.look.colour : scene.cast?.life ? faceOf(scene.cast.life.born, 0).colour : ''; const apart = (look) => (look.colour === (first_ || stage.person.look?.colour) ? { ...look, colour: ['red', 'blue', 'green'].find((c) => c !== look.colour) } : look); /* by the clothes the one of the story began in, so that nobody changes when that one grows up */ // the two are told apart by their clothes
   if (LIT.includes(style) && !scene.draw?.simple) { // everybody has a face, hair and clothes, and every scene a real place seen from a side of its own
     for (const [key, more] of [['person', 0], ['other', 77]]) { const p = stage[key]; const life = scene.cast?.life; const once = more ? life?.other : life; const face = (w) => faceOf(w, more ? more + (scene.cast?.key || 0) * 53 : 0); if (p && !p.look) { const look = once && p.who === once.who && (once.who !== once.born || once.look || once.old) ? grown(face(once.born), face(p.who), { ...once, old: /^grand/.test(p.who), who: p.who }) : face(p.who); stage[key] = looked(p, more ? apart(look) : look); } }
     stage.view ??= (seed + i * 3) % 7; if (stage.spot === 'plain' && !scene.set?.place && !scene.draw?.own) stage.spot = stage.at = ['village', 'home', 'street', 'school'][seed % 4];
@@ -77,7 +81,8 @@ export function planScene(scene, i, count, story = scene.picture || '', who = ''
   // Who speaks in this line, or lays a hand on the shoulder, is there as well: story-cast.js remembers who it is.
   if (scene.cast?.comes && scene.cast.other && !stage.pair && !scene.draw?.own && !set.layout && !['view', ...CARRIED].includes(stage.act)) { stage.pair = stage.meet = true; stage.mate = scene.cast.act; if (scene.cast.mine) stage.act = scene.cast.mine; else if (['talk', 'hold', 'point', 'think', ''].includes(stage.act)) stage.act = 'look'; }
   // Who it is that does something: the boss laughs and the one of the story is sad; the child is ill and not the mother; the stranger knocks.
-  const part = event !== 'ghost' && !scene.draw?.own && !set.layout && !stage.pair && scene.cast?.other && (!scene.cast.who || stage.person.who === scene.cast.who) ? (scene.cast.part === 'acts' && (/\bpala\b/i.test(say) || comerOf(say)) ? '' : scene.cast.part) : ''; // "ang nanay niya pala": both are there
+  const part = event !== 'ghost' && !scene.draw?.own && !set.layout && !stage.pair && scene.cast?.other && (!scene.cast.who || mine || stage.person.who === scene.cast.who) ? (scene.cast.part === 'acts' && (/\bpala\b/i.test(say) || comerOf(say)) ? '' : scene.cast.part) : ''; // "ang nanay niya pala": both are there
+  if (scene.cast?.part === 'agent' && stage.pair && !scene.draw?.own && !set.layout && ['scold', 'shout', 'punch', 'push'].includes(stage.act) && stage.mate !== stage.act) [stage.act, stage.mate] = [{ scold: 'sad', shout: 'ears', punch: 'hurt', push: 'stagger' }[stage.act], stage.act]; // "pinagalitan siya ng boss": the boss scolds, not the one of the story
   if (part === 'agent') { stage.pair = stage.meet = true; stage.mate = stage.act; stage.act = { laugh: 'sad', scold: 'sad', punch: 'hurt', push: 'stagger', shout: 'ears', hug: 'hug', give: 'take' }[stage.act] || 'look'; }
   if (part === 'comes') { stage.pair = stage.meet = true; stage.mate = ['cry', 'wave', 'laugh', 'look'].includes(stage.act) ? stage.act : 'talk'; stage.act = 'surprised'; }
   if (part === 'acts' && !CARRIED.includes(stage.act)) { [stage.person, stage.other] = [stage.other, stage.person]; if (['sleep', 'fall'].includes(stage.act)) { stage.pair = stage.meet = true; stage.mate = 'sad'; } }
