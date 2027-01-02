@@ -8,7 +8,7 @@ const pathOf = (id) => TABS.find(([tab]) => tab === id)[2];
 /* ---------- the tools, in six groups: a dock on a phone, headings on a computer ---------- */
 
 export const PARTS = [
-  ['ai', 'AI', ['ai']], ['look', 'Itsura', ['adjust', 'filter', 'lab', 'fx']], ['clean', 'Linisin', ['touch', 'cut']], ['shape', 'Hugis', ['crop', 'size', 'grid']], ['add', 'Idagdag', ['text', 'sticker', 'draw']], ['all', 'Layers', ['layers', 'past']],
+  ['ai', 'AI', ['ai']], ['pick', 'Pumili', ['select']], ['look', 'Itsura', ['adjust', 'tune', 'filter', 'lab', 'fx']], ['clean', 'Retoke', ['touch', 'warp', 'cut']], ['shape', 'Hugis', ['crop', 'size', 'grid']], ['add', 'Idagdag', ['text', 'sticker', 'fill', 'draw']], ['all', 'Layers', ['layers', 'style', 'past']],
 ];
 export function createRail(go) {
   const last = {}; const tabs = $('tabs'); const dock = $('dock');

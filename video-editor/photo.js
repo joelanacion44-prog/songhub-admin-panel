@@ -6,7 +6,10 @@ import { createHelpers } from './photo-ai.js';
 import { createRail, createSplit, createStart } from './photo-more.js';
 import { createFind } from './photo-find.js';
 import { createOut } from './photo-out.js';
-import { createPanels } from './photo-panels.js';
+import { BLENDS, createPanels } from './photo-panels.js';
+import { createParts, createStack } from './photo-pro-panels.js';
+import { usualOf } from './photo-pro.js';
+import { createSelection } from './photo-select.js';
 import * as store from './store.js';
 import { loadFont } from './styles.js';
 
@@ -100,7 +103,7 @@ let comparing = false;
 let busy = false; // the five are working: nothing else may change the photo
 let hole = null; // what one of them is painting over, before it is filled
 
-const usedBy = (d) => [d.pic, d.mask, d.back, ...(d.grid?.cells || []).map((c) => c?.pic), ...d.layers.flatMap((l) => [l.pic, l.mask])].filter(Boolean);
+const usedBy = (d) => [d.pic, d.mask, d.back, ...(d.grid?.cells || []).map((c) => c?.pic), ...d.layers.flatMap((l) => [l.pic, l.mask, l.veil])].filter(Boolean);
 function tidy() {
   const weight = () => { const ids = new Set(past.flatMap(usedBy)); return [...ids].reduce((sum, id) => sum + (pics.has(id) ? pics.get(id).w * pics.get(id).h * 4 : 0), 0); };
   while (past.length > 60 || (past.length > 2 && at > 1 && weight() > (small ? 260e6 : 700e6))) { past.shift(); at--; }
@@ -180,7 +183,7 @@ const ctx = canvas.getContext('2d');
 let asked = 0;
 function render() { asked ||= requestAnimationFrame(paint); }
 // While the picture itself is worked on, it lies alone on the stage, so that a finger is where the pixel is.
-const alone = () => brush && brush.kind !== 'draw';
+const alone = () => brush && !['draw', 'select', 'veil'].includes(brush.kind);
 const shown = () => (alone() ? { ...doc, size: null, grid: null, layers: [], lab: [], fx: 'none', multi: 'none', edging: '', clip: { ...doc.clip, zoom: 1, x: 0, y: 0, angle: 0, fit: 'cover', mask: 'none' } } : doc);
 let paper = [1, 1]; // the size of what is on the stage, in its own pixels
 function paint() {
@@ -296,7 +299,12 @@ const pixel = ([x, y], pic) => [x * pic.w, y * pic.h];
 // The size of a brush in the pixels of the picture: a percentage of its shorter side, smaller when the view is larger.
 const brushSize = (pic) => (Math.min(pic.w, pic.h) * brush.size) / 100 / Math.sqrt(view.z);
 
-function beginBrush(p) {
+function beginBrush(p, e) {
+  if (brush.kind === 'select') { const h = app.selection.begin(p.map((v) => clamp(v, 0, 1)), { ...brush, mode: e?.shiftKey && !['rect', 'oval'].includes(brush.way) ? 'add' : e?.altKey ? 'sub' : brush.mode }, e?.shiftKey); return h && { kind: 'pick', h }; }
+  if (brush.kind === 'veil') {
+    const l = doc.layers.find((o) => o.id === brush.layer); if (!l) return null; const before = doc; const old = pics.get(app.parts.veilOf(l)); const c = surface(old.w, old.h); c.drawImage(old.canvas, 0, 0); const id = addPic(c.canvas, true); pics.get(id).small = c.canvas; doc = { ...doc, layers: doc.layers.map((o) => (o.id === l.id ? { ...o, veil: id } : o)) };
+    const job = maskStroke(c, { back: brush.way === 'show', size: brushSize(pics.get(id)) }); const from = pixel(p, pics.get(id)); job.move(from, from); update(pics.get(id)); return { kind: 'pixels', job, id, last: from, before };
+  }
   if (brush.kind === 'draw') {
     const s = { pen: brush.pen, color: brush.color, size: brush.size / 4 / Math.sqrt(view.z), pts: [p[0] * 100, p[1] * 100] };
     const old = doc.layers.at(-1)?.type === 'draw' ? doc.layers.at(-1) : null;
@@ -381,6 +389,7 @@ async function endBrush(h) {
   if (h.job.hole) { say('Binubura…'); await new Promise((r) => { setTimeout(r, 40); }); }
   const changed = h.job.end();
   if (!changed) { doc = h.before; render(); say('Masyadong malaki ang pinahiran. Unti-untiin ang pagbura.', true); return; }
+  if (h.own && app.selection.on && !doc.size && !doc.grid && doc.clip.zoom === 1) { const [now, old] = [pics.get(h.id), pics.get(h.before.pic)]; const keep2 = surface(now.w, now.h); keep2.drawImage(old.canvas, 0, 0); keep2.globalCompositeOperation = 'destination-out'; keep2.drawImage(app.selection.canvas, 0, 0, now.w, now.h); const c = now.canvas.getContext('2d'); const inner = surface(now.w, now.h); inner.drawImage(now.canvas, 0, 0); inner.globalCompositeOperation = 'destination-in'; inner.drawImage(app.selection.canvas, 0, 0, now.w, now.h); c.clearRect(0, 0, now.w, now.h); c.drawImage(keep2.canvas, 0, 0); c.globalCompositeOperation = 'lighter'; c.drawImage(inner.canvas, 0, 0); c.globalCompositeOperation = 'source-over'; } // only inside what is chosen
   update(pics.get(h.id));
   if (h.job.hole) say('');
   app.put();
@@ -395,7 +404,7 @@ $('board').addEventListener('pointerdown', (e) => {
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
   const p = place(e);
   if (fingers.size === 2) { // the first finger was not meant for the brush
-    if (held && ['ink', 'pixels'].includes(held.kind)) cancelBrush(held);
+    if (held?.kind === 'pick') held.h.cancel(); if (held && ['ink', 'pixels'].includes(held.kind)) cancelBrush(held);
     const l = app.layer();
     const cell = chosen.startsWith('cell:') ? Number(chosen.slice(5)) : -1;
     held = crop ? null : { kind: 'two', from: two(), view: { ...view }, layer: !brush && l && !l.lock ? l : null, cell: brush ? -1 : cell, was: cell >= 0 ? { ...cellOf(cell) } : null };
@@ -417,7 +426,7 @@ $('board').addEventListener('pointerdown', (e) => {
   }
   if (brush) {
     if (e.button === 1) { held = { kind: 'view', at: [e.clientX, e.clientY], view: { ...view } }; return; }
-    held = beginBrush(p);
+    held = beginBrush(p, e);
     render();
     return;
   }
@@ -460,6 +469,7 @@ $('board').addEventListener('pointermove', (e) => {
     return;
   }
   if (held.kind === 'ink' || held.kind === 'pixels') { for (const one of e.getCoalescedEvents?.() || [e]) moveBrush(place(one)); if (!e.getCoalescedEvents?.().length) moveBrush(p); return; }
+  if (held.kind === 'pick') { for (const one of e.getCoalescedEvents?.() || [e]) held.h.move(place(one).map((v) => clamp(v, 0, 1))); return; }
   if (held.kind === 'crop') { moveCrop(p); return; }
   if (held.kind === 'grip') {
     const [x, y] = [e.clientX - held.mid[0], e.clientY - held.mid[1]];
@@ -488,6 +498,7 @@ async function lift(e) {
   if (!h || h.busy) return;
   if (h.kind === 'two' && fingers.size) { if (h.moved && (h.layer || h.cell >= 0)) app.put(); held = null; return; }
   held = null;
+  if (h.kind === 'pick') { if (e.type === 'pointercancel') h.h.cancel(); else h.h.end(); return; }
   if (e.type === 'pointercancel' && ['ink', 'pixels'].includes(h.kind)) { cancelBrush(h); return; }
   if (h.kind === 'ink' || h.kind === 'pixels') {
     held = { ...h, busy: true };
@@ -513,7 +524,7 @@ $('board').addEventListener('wheel', (e) => {
 }, { passive: false });
 function showRing(e) {
   const ring = $('ring');
-  ring.hidden = !brush || brush.kind === 'wand' || e.target.closest?.('#zoom,#was');
+  ring.hidden = !brush || brush.kind === 'wand' || (brush.kind === 'select' && brush.way !== 'brush') || e.target.closest?.('#zoom,#was');
   if (ring.hidden) return;
   const s = $('board').getBoundingClientRect();
   const short = Math.min(...sheetSize) * view.z;
@@ -571,8 +582,9 @@ function keepCrop(quiet = false) { // quiet: no step of its own
     return addPic(out.canvas, pic.clear);
   };
   const { w, h } = pics.get(doc.pic);
+  app.selection.clear();
   startCrop();
-  app[quiet ? 'sketch' : 'put']({ pic: cut(doc.pic), mask: doc.mask && cut(doc.mask), layers: doc.size ? doc.layers : carried(doc.layers, w, h, g, rect) });
+  app[quiet ? 'sketch' : 'put']({ pic: cut(doc.pic), mask: doc.mask && cut(doc.mask), layers: doc.size ? doc.layers : carried(doc.layers, w, h, g, rect).map((l) => (l.veil ? { ...l, veil: cut(l.veil) } : l)) });
   return true;
 }
 
@@ -612,6 +624,7 @@ async function begin(d) {
   chosen = '';
   view = { z: 1, x: 0, y: 0 };
   crop = brush = null;
+  app.selection.clear();
   $('start').hidden = true;
   $('studio').hidden = $('acts').hidden = false;
   document.body.classList.add('open');
@@ -708,7 +721,7 @@ async function keepNow() {
       const pic = pics.get(id);
       if (!pic) continue;
       if (!pic.blob) {
-        const isMask = id === now.mask || now.layers.some((l) => l.mask === id);
+        const isMask = id === now.mask || now.layers.some((l) => l.mask === id || l.veil === id);
         pic.blob = await toBlob(pic.canvas, isMask || pic.clear ? 'image/png' : 'image/jpeg', 0.95);
       }
       list.push([id, pic.blob, pic.clear]);
@@ -833,7 +846,9 @@ function say(text, bad = false) {
 }
 const helpers = createHelpers(app, { sheet: $('sheet'), say });
 app.helpers = helpers;
+app.parts = createParts(app);
 const panels = createPanels($('panel'), app);
+const stack = createStack($('stack'), app, BLENDS);
 const rail = createRail((id) => go(id));
 const split = createSplit($('sheet'), $('half'), () => {
   const pic = pics.get(past[0].pic);
@@ -851,16 +866,23 @@ function go(id) {
   if (!$('say').textContent.endsWith('…')) say('');
   tab = id;
   if (id === 'crop' && !crop) { startCrop(); chosen = ''; layout(); }
+  if (id === 'select' && !brush) { brush = { kind: 'select', way: 'rect', mode: 'new', power: 24, size: 8 }; chosen = ''; }
   rail(id);
   $(`tab-${id}`).scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('panel').setAttribute('aria-labelledby', `tab-${id}`);
   $('panel').scrollTop = 0;
   refresh();
 }
+let paperWas = '';
+app.selection = createSelection($('sheet'), { paper: () => sizeOf(), picture: (w, h) => { const c = surface(w, h); drawPhoto(c, doc, find); return c; }, changed: () => { if (doc && tab === 'select') refresh(); } });
+app.sheetOf = (d) => { const [w, h] = sizeOf(); const k = Math.min(1, 1400 / Math.max(w, h)); const c = surface(Math.round(w * k), Math.round(h * k)); drawPhoto(c, d, find); return c.canvas; };
+app.editVeil = (id) => { const l = doc.layers.find((o) => o.id === id); if (!l) return; if (app.selection.on && !l.veil) { const veil = app.parts.veil(); app.selection.clear(); app.choose(id); app.setLayer({ veil }); say('Ang napili ang naging mask.'); return; } app.setBrush({ kind: 'veil', layer: id, way: 'hide', size: 12 }); };
+app.turnVeil = (l) => { const old = pics.get(app.parts.veilOf(l)); const c = surface(old.w, old.h); c.fillRect(0, 0, old.w, old.h); c.globalCompositeOperation = 'destination-out'; c.drawImage(old.canvas, 0, 0); const veil = addPic(c.canvas, true); pics.get(veil).small = c.canvas; app.put({ layers: doc.layers.map((o) => (o.id === l.id ? { ...o, veil } : o)) }); };
 function refresh() {
   $('undo').disabled = at < 1;
   $('redo').disabled = at >= past.length - 1;
-  panels.show(tab);
+  const sheetNow = doc && !crop ? sizeOf().join() : paperWas; if (sheetNow !== paperWas) { paperWas = sheetNow; if (app.selection.on) { paperWas = ''; app.selection.clear(); paperWas = sheetNow; } }
+  panels.show(tab); stack.show(); $('board').classList.toggle('no-ants', Boolean(crop || (alone() && doc?.size)));
   render();
 }
 $('undo').addEventListener('click', () => step(at - 1));
@@ -871,12 +893,20 @@ for (const name of ['pointerup', 'pointercancel', 'pointerleave']) $('was').addE
 $('was').addEventListener('contextmenu', (e) => e.preventDefault());
 $('was').addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); compare(true)(); } });
 $('was').addEventListener('keyup', compare(false));
+const NEW = (kind) => ({ type: 'adjust', kind, values: usualOf(kind) });
 document.addEventListener('keydown', (e) => {
   if (!doc || busy || $('saveBox').open) return;
   const writing = e.target.matches('textarea,select,input:not([type=range],[type=checkbox],[type=color])');
   if ((e.ctrlKey || e.metaKey) && !writing && ['z', 'y'].includes(e.key.toLowerCase())) { e.preventDefault(); step(at + (e.key.toLowerCase() === 'y' || e.shiftKey ? 1 : -1)); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); $('save').click(); return; }
-  const l = app.layer();
+  const l = app.layer(); const key = e.key.toLowerCase(); const sel = app.selection;
+  if (!writing && !document.querySelector('dialog[open]')) {
+    if (e.ctrlKey || e.metaKey) { const jobs = { d: () => sel.clear(), a: () => { go('select'); sel.all(); }, j: () => (sel.on ? app.parts.copy(false) : l && app.addLayer({ ...l, id: newId() })), i: () => (e.shiftKey ? sel.invert() : app.parts.layer(NEW('invert'))), l: () => app.parts.layer(NEW('levels')), u: () => app.parts.layer(NEW('huesat')), b: () => app.parts.layer(NEW('balance')), m: () => go('adjust') }; if (jobs[key]) { e.preventDefault(); jobs[key](); return; } } else if (!e.altKey) {
+      const way = (w) => () => { go('select'); app.setBrush({ kind: 'select', way: w, mode: 'new', power: 24, size: 8 }); }; const paint = (kind) => () => { go('touch'); app.setBrush({ kind, size: 7, power: 60 }); };
+      const keys = { v: () => go('layers'), m: way('rect'), l: way('lasso'), w: way('wand'), q: way('thing'), c: () => go('crop'), j: paint('heal'), s: paint('clone'), o: paint('lighter'), b: () => { go('draw'); app.setBrush({ kind: 'draw', pen: 'pen', color: '#ff3b5c', size: 6 }); }, e: () => { go('cut'); app.setBrush({ kind: 'rub', size: 6, power: 20 }); }, g: () => go('fill'), t: () => go('text'), u: () => go('sticker') }; if (keys[key]) { e.preventDefault(); keys[key](); return; }
+      if (brush && '[]'.includes(e.key)) { brush.size = clamp(brush.size * (e.key === ']' ? 1.2 : 1 / 1.2), 1, 60); refresh(); return; } if (sel.on && !l && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); app.parts.remove(); return; } if (e.key === 'Enter' && sel.corners > 2) { sel.closePoly(brush?.mode || 'new'); return; } if (e.key === 'Escape' && sel.on && !l) { sel.clear(); return; }
+    }
+  }
   if (writing || !l || e.target.matches('input')) return;
   const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (move) { e.preventDefault(); app.setLayer({ x: l.x + move[0], y: l.y + move[1] }); }

@@ -17,6 +17,8 @@ export const BRUSHES = [
   ['red', 'Alisin ang red-eye', 'Pindutin ang pulang bahagi ng mata.'],
   ['mosaic', 'Mosaic', 'Pahiran ang mukha, plaka o numero na itatago.'],
 ];
+// Liquify: the pixels themselves are moved.
+export const WARPS = [['push', 'Itulak', 'Hilahin ang bahagi para pumayat, tumaba o lumipat.'], ['pinch', 'Paliitin', 'Pindutin o pahiran ang gusto mong lumiit.'], ['bloat', 'Palakihin', 'Pindutin o pahiran ang gusto mong lumaki, gaya ng mata.'], ['twirl', 'Paikutin', 'Umiikot ang pinahiran.']];
 const FILTER = { lighter: () => 'brightness(1.45)', darker: () => 'brightness(.6)', blur: (r) => `blur(${r}px)`, rich: () => 'saturate(1.9)', gray: () => 'grayscale(1)', white: () => 'saturate(.35) brightness(1.18)' };
 export const PER_STAMP = { smooth: 0.4, blur: 0.5, mosaic: 1, sharp: 0.35, gray: 0.5, rich: 0.3, white: 0.25, lighter: 0.14, darker: 0.14 };
 
@@ -64,13 +66,14 @@ function soft(ctx, r, power, hard) {
 
 // Works on `ctx`, a copy of the picture at full size. size: the diameter in pixels; power: 0 to 1; from: where the clone brush takes its pixels.
 // It has move(from, to) and end(), which gives true when the picture changed.
-export function stroke(ctx, { kind, size, power, offset }) {
+export function stroke(ctx, { kind, size, power, offset, given }) {
   const { width, height } = ctx.canvas;
   const r = Math.max(2, size / 2);
   const whole = [Infinity, Infinity, -Infinity, -Infinity];
   const touch = (x, y) => { whole[0] = Math.min(whole[0], x - r); whole[1] = Math.min(whole[1], y - r); whole[2] = Math.max(whole[2], x + r); whole[3] = Math.max(whole[3], y + r); };
+  if (['push', 'pinch', 'bloat', 'twirl'].includes(kind)) return warp(ctx, kind, r, power);
   if (kind === 'heal') {
-    const hole = surface(width, height);
+    const hole = given || surface(width, height); if (given) { const { data } = hole.getImageData(0, 0, width, height); for (let y = 0; y < height; y += 2) for (let x = 0; x < width; x += 2) if (data[(y * width + x) * 4 + 3] > 20) touch(x, y); if (whole[0] === Infinity) return { end: () => false }; }
     Object.assign(hole, { lineWidth: size, lineCap: 'round', lineJoin: 'round', strokeStyle: '#ff3b5c', fillStyle: '#ff3b5c' });
     return {
       hole: hole.canvas,
@@ -133,6 +136,36 @@ export function stroke(ctx, { kind, size, power, offset }) {
     ctx.drawImage(dab.canvas, x - r, y - r);
   };
   return { move(a, b) { along(a, b, Math.max(1, r * 0.35), put); }, end: () => true };
+}
+
+// Moves pixels. Where each pixel comes from is kept in a coarse field, so that the picture is read only once and stays sharp.
+function warp(ctx, kind, r, power) {
+  const { width, height } = ctx.canvas; const from = surface(width, height); from.drawImage(ctx.canvas, 0, 0); const cell = Math.max(2, Math.ceil(Math.max(width, height) / 640)); const [gw, gh] = [Math.ceil(width / cell) + 2, Math.ceil(height / cell) + 2]; let [fx, fy] = [new Float32Array(gw * gh), new Float32Array(gw * gh)]; let most = 0;
+  const read = (f, gx, gy) => { const x = Math.min(gw - 2, Math.max(0, Math.floor(gx))); const y = Math.min(gh - 2, Math.max(0, Math.floor(gy))); const [u, v] = [Math.min(1, Math.max(0, gx - x)), Math.min(1, Math.max(0, gy - y))]; const i = y * gw + x; return (f[i] * (1 - u) + f[i + 1] * u) * (1 - v) + (f[i + gw] * (1 - u) + f[i + gw + 1] * u) * v; };
+  const dab = (x, y, mx, my) => {
+    const [x0, y0, x1, y1] = [Math.max(0, Math.floor((x - r) / cell)), Math.max(0, Math.floor((y - r) / cell)), Math.min(gw - 1, Math.ceil((x + r) / cell)), Math.min(gh - 1, Math.ceil((y + r) / cell))]; const out = [];
+    for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
+      const [dx, dy] = [gx * cell - x, gy * cell - y]; const d = Math.hypot(dx, dy) / r; if (d >= 1) continue; const k = (1 - d * d) ** 2; let [sx, sy] = [0, 0]; // where this place now takes its pixel from
+      if (kind === 'push') { sx = -mx * k * (0.35 + power * 0.65); sy = -my * k * (0.35 + power * 0.65); } else if (kind === 'twirl') { const a = k * power * 0.09; sx = dx * Math.cos(a) - dy * Math.sin(a) - dx; sy = dx * Math.sin(a) + dy * Math.cos(a) - dy; } else { const q = k * power * 0.05 * (kind === 'bloat' ? -1 : 1); sx = dx * q; sy = dy * q; }
+      const [qx, qy] = [gx + sx / cell, gy + sy / cell]; out.push(gy * gw + gx, sx + read(fx, qx, qy), sy + read(fy, qx, qy));
+    }
+    for (let i = 0; i < out.length; i += 3) { fx[out[i]] = out[i + 1]; fy[out[i]] = out[i + 2]; most = Math.max(most, Math.abs(out[i + 1]), Math.abs(out[i + 2])); }
+  };
+  const draw = (ax, ay, bx, by) => {
+    const [x, y] = [Math.max(0, Math.floor(ax - r)), Math.max(0, Math.floor(ay - r))]; const [w, h] = [Math.min(width, Math.ceil(bx + r)) - x, Math.min(height, Math.ceil(by + r)) - y]; if (w < 1 || h < 1) return; const pad = Math.ceil(most) + 2; const [u, v] = [Math.max(0, x - pad), Math.max(0, y - pad)]; const [sw, sh] = [Math.min(width, x + w + pad) - u, Math.min(height, y + h + pad) - v];
+    const src = from.getImageData(u, v, sw, sh).data; const out = ctx.createImageData(w, h); const to = out.data;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const [gx, gy] = [(x + i) / cell, (y + j) / cell]; const px = Math.min(sw - 1.001, Math.max(0, x + i + read(fx, gx, gy) - u)); const py = Math.min(sh - 1.001, Math.max(0, y + j + read(fy, gx, gy) - v)); const [qx, qy] = [px | 0, py | 0]; const [s, t] = [px - qx, py - qy]; const a = (qy * sw + qx) * 4; const right = qx < sw - 1 ? 4 : 0; const down = qy < sh - 1 ? sw * 4 : 0; const o = (j * w + i) * 4;
+      for (let c = 0; c < 4; c++) to[o + c] = (src[a + c] * (1 - s) + src[a + right + c] * s) * (1 - t) + (src[a + down + c] * (1 - s) + src[a + down + right + c] * s) * t;
+    }
+    ctx.putImageData(out, x, y);
+  };
+  return { move(a, b) { const step = Math.max(1, r * 0.2); let last = a; along(a, b, step, (x, y) => { dab(x, y, x - last[0], y - last[1]); last = [x, y]; }); draw(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])); }, end: () => true };
+}
+// The same change as a brush makes, for a chosen part. mask: a canvas of any size. Gives false when there is nothing around it to fill it with.
+export function onPart(ctx, kind, power, mask) {
+  const { width, height } = ctx.canvas; if (kind === 'heal') { const hole = surface(width, height); hole.drawImage(mask, 0, 0, width, height); const job = stroke(ctx, { kind, size: Math.min(width, height) * 0.02, power: 1, given: hole }); return job.end(); }
+  const piece = surface(width, height); piece.drawImage(changedWhole(ctx.canvas, kind, Math.min(width, height) / 100), 0, 0); piece.globalCompositeOperation = 'destination-in'; piece.drawImage(mask, 0, 0, width, height); ctx.save(); ctx.globalAlpha = power; ctx.drawImage(piece.canvas, 0, 0); ctx.restore(); return true;
 }
 
 // Rubs out of the mask of the cut-out, or brings back.

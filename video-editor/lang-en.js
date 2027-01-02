@@ -10026,4 +10026,174 @@ Iisa na ang istilo ng {0} skill.|{0} skills now have one style.
 Kulay ng lahat|Color of all
 Alisin ang lahat ({0})|Remove all ({0})
 Natanggal ang lahat ng skill. Pindutin ang Ibalik ang dati kung nagkamali.|All skills were removed. Press Undo changes if that was a mistake.
-Iisa na ang kulay ng lahat ng skill.|All skills now have one color.`);
+Iisa na ang kulay ng lahat ng skill.|All skills now have one color.
+Liwanag at contrast|Brightness and contrast
+Pinakamadilim na labas|Darkest output
+Pinakamaliwanag na labas|Brightest output
+Hue at saturation|Hue and saturation
+Madilim: cyan o pula|Shadows: cyan or red
+Madilim: magenta o berde|Shadows: magenta or green
+Madilim: dilaw o asul|Shadows: yellow or blue
+Gitna: cyan o pula|Midtones: cyan or red
+Gitna: magenta o berde|Midtones: magenta or green
+Gitna: dilaw o asul|Midtones: yellow or blue
+Maliwanag: cyan o pula|Highlights: cyan or red
+Maliwanag: magenta o berde|Highlights: magenta or green
+Maliwanag: dilaw o asul|Highlights: yellow or blue
+Kulay ng salamin|Filter color
+Pula mula sa pula|Red from red
+Pula mula sa berde|Red from green
+Pula mula sa asul|Red from blue
+Berde mula sa pula|Green from red
+Berde mula sa berde|Green from green
+Berde mula sa asul|Green from blue
+Asul mula sa pula|Blue from red
+Asul mula sa berde|Blue from green
+Asul mula sa asul|Blue from blue
+Kulay ng dilim|Color of the shadows
+Kulay ng gitna|Color of the middle
+Kulay ng liwanag|Color of the highlights
+Sa madidilim|In the shadows
+Sa maliliwanag|In the highlights
+Hangganan|Threshold level
+Ilang antas|Number of levels
+Palitan ang kulay|Replace color
+Kulay na papalitan|Color to replace
+Bagong kulay|New color
+Lawak|Range
+Shadows at highlights|Shadows and highlights
+Iangat ang dilim|Lift the shadows
+Ibaba ang liwanag|Lower the highlights
+Bilog na gradient|Radial gradient
+Paikot|Angle gradient
+Guhit-guhit|Stripes
+Tuldok|Dots
+Sinag|Rays
+Layo|Distance
+Lambot|Softness
+Anggulo ng ilaw|Light angle
+Bevel at emboss|Bevel and emboss
+Kintab|Gloss
+Malinis na anino|Clean shadow
+Dobleng kulay|Two colors
+Cinematic na teal at kahel|Cinematic teal and orange
+Magasin|Magazine
+Matapang na itim at puti|Bold black and white
+Gabing asul|Blue night
+Duotone na poster|Duotone poster
+Malamig at moderno|Cool and modern
+Kupas na moda|Faded fashion
+Tuwid na lasso|Polygonal lasso
+Kulay saanman|Color range
+Dagdagan|Add
+Bawasan|Subtract
+Pumili muna ng bahagi ng larawan.|Select a part of the picture first.
+Ginupit sa sariling layer. Hilahin para ilipat.|Cut to its own layer. Drag to move it.
+Nasa sariling layer na. Hilahin para ilipat.|It is on its own layer now. Drag to move it.
+Binubura at pinupunan…|Removing and filling…
+Masyadong malaki ang napili. Pumili ng mas maliit na bahagi.|The selection is too large. Select a smaller part.
+Pinturahan ang mask|Paint the mask
+Lagyan ng mask|Add a mask
+Baligtarin ang mask|Invert the mask
+Alisin ang mask|Remove the mask
+Sa napiling bahagi lang ito tatalab.|It will only work on the selected part.
+Hilahin sa larawan para pumili.|Drag on the picture to select.
+Iguhit ang paligid ng gusto mo.|Draw around what you want.
+Pindutin ang bawat kanto. Balikan ang una para isara.|Press each corner. Return to the first one to close it.
+Kahunan ang isang bagay. Hahanapin ng app ang gilid nito.|Draw a box around an object. The app finds its edges.
+Pindutin ang isang kulay. Pipiliin ang magkakadikit.|Press a color. Connected areas are selected.
+Pindutin ang isang kulay. Pipiliin ito sa buong larawan.|Press a color. It is selected in the whole picture.
+Pahiran ang gusto mong piliin.|Paint over what you want to select.
+Isara ang lasso|Close the lasso
+Piliin ang tao|Select the person
+Ayusin ang gilid|Refine the edge
+Lambot o laki ng pagbabago|Softness or amount
+Palambutin|Feather
+Gawin sa napili|Do with the selection
+Burahin at punan|Remove and fill
+Kopya sa bagong layer|Copy to a new layer
+Gupitin sa bagong layer|Cut to a new layer
+Ayusin ang ilaw|Adjust the light
+Punuin ng kulay|Fill with color
+Pakinisin|Smooth
+I-crop dito|Crop to this
+Kapag may napili, sa loob lang nito tatalab ang brush, kulay at epekto.|With a selection, the brush, color and effects only work inside it.
+Magdagdag pa ng adjustment|Add another adjustment
+Nasa sariling layer ang bawat isa. Hindi nagagalaw ang larawan, at mababago mo pa kahit kailan.|Each one is on its own layer. The picture itself stays untouched, and you can change it any time.
+Actions: ilang hakbang sa isang pindot|Actions: several steps in one press
+Inilagay ang {0}. Nasa Layers ang bawat hakbang.|Applied {0}. Each step is in Layers.
+Kulay sa gitna|Middle color
+Dagdagan ng kulay sa gitna|Add a middle color
+Kita ang nasa likod|Show what is behind
+Gitna, pahiga|Center, across
+Gitna, patayo|Center, up and down
+Kulay, gradient o pattern sa sariling layer. Palitan ang Halo sa larawan para humalo ito.|A color, gradient or pattern on its own layer. Change the blend mode to mix it in.
+Piliin ang layer na lalagyan ng istilo.|Choose the layer to style.
+Ang istilo ay para sa text, hugis, sticker at ginupit na larawan. Magdagdag muna ng isa.|Styles are for text, shapes, stickers and cut-out pictures. Add one first.
+Ilagay ang tao sa sariling layer|Put the person on a layer
+Alisin ang lahat ng istilo|Remove all styles
+Gamitin din sa ibang layer|Use on the other layers too
+Pare-pareho na ang istilo ng mga layer.|All layers now have the same style.
+Ginagalaw nito ang mismong larawan. Kaunti lang at maliliit na hagod para natural.|This moves the picture itself. Use small, short strokes to keep it natural.
+Pahiran kung saan itatago o ipapakita ang layer. Hindi nabubura ang laman nito.|Paint where to hide or show the layer. Its content is not erased.
+May mask|Has a mask
+Bagong adjustment|New adjustment
+Bagong fill|New fill
+Istilo ng layer|Layer style
+Mga title at graphics|Titles and graphics
+Epekto sa buong video|Effect on the whole video
+Nakopya ang istilo ng "{0}".|Copied the style of "{0}".
+Nakopya ang istilo ng "{0}". Hindi nabasa ang captions nito: {1}|Copied the style of "{0}". Its captions could not be read: {1}
+Magdagdag muna ng sarili mong video.|Add your own video first.
+{0} title o graphics na lumilitaw|{0} titles or graphics that appear
+Bilis ng putol|Cutting speed
+Gayahin sa video ko|Copy onto my video
+Burahin ang istilo|Delete the style
+Ang paraan ng pag-edit ang kokopyahin: bilis ng putol, kamera, transition, kulay, captions at mga title. Hindi kokopyahin ang laman ng video.|It copies the way of editing: cutting speed, camera, transitions, colors, captions and titles. The content of the video is not copied.
+Ibalik ang dati kong edit|Restore my earlier edit
+Mga istilong nakopya mo|Styles you copied
+I-save muna sa phone ang video na gusto mong gayahin, tapos piliin dito. Hanggang unang 60 segundo ang pinapanood.|First save the video you want to copy to your phone, then choose it here. Up to the first 60 seconds are watched.
+Pinapanood nang frame by frame: {0}%, mga {1} segundo pa|Watching frame by frame: {0}%, about {1} seconds left
+Gumawa muna ng captions, para malaman kung nasaan ang mga salita.|Make captions first, so that the words can be found.
+Mabilis na trabaho|Quick work
+Kopyahin ang ayos ng clip|Copy the look of the clip
+Nakopya ang kulay, epekto, hugis at galaw ng clip na ito|Copied the color, effect, shape and movement of this clip
+I-paste ang ayos|Paste the look
+Kulay, epekto at galaw|Color, effect and movement
+Kulay at epekto lang|Color and effect only
+Galaw lang|Movement only
+Kopyahin muna ang ayos ng isang clip, ang unang gamit dito.|First copy the look of a clip, the first tool here.
+Pareho na ang ayos ng lahat ng clip|All clips now look the same
+Nailagay ang kinopyang ayos|Pasted the copied look
+Ipantay ang kulay sa clip na ito|Match the colors to this clip
+Ipinapantay ang clip {0} sa {1}|Matching clip {0} of {1}
+Ipinantay ang kulay ng {0} clip|Matched the color of {0} clips
+Alisin ang “ah, um” at inulit na salita|Remove “ah, um” and repeated words
+Walang nakitang “ah, um” o inulit na salita sa captions.|No “ah, um” or repeated words were found in the captions.
+Inalis ang {0} salita, {1} segundo|Removed {0} words, {1} seconds
+Lapit sa bawat pangungusap|Zoom on every sentence
+Bahagya|Slight
+Masyadong maikli ang sinasabi para rito.|The speech is too short for this.
+Lumalapit at lumalayo sa bawat pangungusap|Moves closer and back with every sentence
+Bilisan ang tahimik na bahagi|Speed up the silent parts
+Pinapakinggan ang video|Listening to the video
+Walang mahabang tahimik na bahagi.|There are no long silent parts.
+Binilisan ang {0} tahimik na bahagi: {1} segundo naging {2}|Sped up {0} silent parts: {1} seconds became {2}
+Ipantay ang lakas ng mga clip|Even out the loudness of the clips
+Pinapakinggan ang mga clip|Listening to the clips
+Kailangan ng dalawang clip na may tunog.|Two clips with sound are needed.
+Ipinantay ang lakas ng {0} clip|Evened out the loudness of {0} clips
+Bigyan ng galaw ang mga larawan|Give the pictures movement
+Walang larawang walang galaw sa timeline.|There are no still pictures without movement on the timeline.
+Gumagalaw na ang {0} larawan, iba-iba ang direksiyon|{0} pictures now move, in different directions
+Itulak|Push
+Hilahin ang bahagi para pumayat, tumaba o lumipat.|Drag a part to make it thinner, fuller or to move it.
+Pindutin o pahiran ang gusto mong lumiit.|Press or paint what should become smaller.
+Pindutin o pahiran ang gusto mong lumaki, gaya ng mata.|Press or paint what should become larger, such as eyes.
+Paikutin|Twirl
+Umiikot ang pinahiran.|What you paint is twirled.
+814 na gamit|814 tools
+Gayahin ang ibang video|Copy another video
+Bilis ng putol, kamera, kulay at mga title|Cutting speed, camera, colors and titles
+Ang napili ang naging mask.|The selection became the mask.
+Mga layer|Layers`);

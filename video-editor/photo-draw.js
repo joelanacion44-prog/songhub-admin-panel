@@ -6,6 +6,7 @@ import { drawExtra } from './effects.js';
 import { drawMulti, GRIDS } from './multi.js';
 import { grade } from './photo-grade.js';
 import { drawLab } from './photo-lab.js';
+import { drawAdjust, drawFill, drawStyled } from './photo-pro.js';
 import { fontOf } from './styles.js';
 
 export const EMOJI_FONT = '"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif';
@@ -222,6 +223,16 @@ function drawStroke(ctx, s, width, height) {
 
 // Returns [x, y, width, height] of the layer in pixels, before it is turned, or null for a drawing, which covers everything.
 export function drawLayer(ctx, l, doc, find) {
+  const veil = l.veil ? find(l.veil)?.el : null;
+  if (l.type === 'adjust') { drawAdjust(ctx, l, veil); return null; }
+  if (!veil && l.type !== 'fill' && !(l.styles && Object.keys(l.styles).length)) return drawPlain(ctx, l, doc, find);
+  if (l.type === 'cover') { const c = surface(ctx.canvas.width, ctx.canvas.height); c.drawImage(ctx.canvas, 0, 0); const at = drawPlain(c, l, doc, find); if (veil) { c.globalCompositeOperation = 'destination-in'; c.drawImage(veil, 0, 0, c.canvas.width, c.canvas.height); } ctx.drawImage(c.canvas, 0, 0); return at; } // it works on what lies below it
+  let box = boxes.get(l.id) || null; const stamp = `${find(l.pic, l.mask)?.stamp || ''}${l.veil ? find(l.veil)?.stamp : ''}${l.font ? document.fonts?.check?.(fontOf(l.font, 20)) : ''}`;
+  drawStyled(ctx, l, stamp, veil, (c) => { if (l.type === 'fill') drawFill(c, l); else { box = drawPlain(c, { ...l, opacity: 100, blend: '' }, doc, find); if (boxes.size > 60) boxes.clear(); boxes.set(l.id, box && box.map((v, i) => v / (i % 2 ? c.canvas.height : c.canvas.width))); box = boxes.get(l.id); } });
+  return box && box.map((v, i) => v * (i % 2 ? height(ctx) : width(ctx)));
+}
+const boxes = new Map(); const width = (c) => c.canvas.width; const height = (c) => c.canvas.height;
+function drawPlain(ctx, l, doc, find) {
   const { width, height } = ctx.canvas;
   const [x, y] = [(l.x / 100) * width, (l.y / 100) * height];
   ctx.save();

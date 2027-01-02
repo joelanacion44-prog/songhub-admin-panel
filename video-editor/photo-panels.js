@@ -10,6 +10,7 @@ import { BRUSHES } from './photo-brush.js';
 import { drawWords, PENS, PLAIN_CLIP, SHAPES, surface } from './photo-draw.js';
 import { CHANNELS, curveOf, HUES } from './photo-grade.js';
 import { LAB, LAB_GROUPS, LAB_NAME, labStep } from './photo-lab.js';
+import { nameOfLayer, proViews } from './photo-pro-panels.js';
 import { runTool, TOOLS } from './photo-tools.js';
 import { SCENES } from './scenes.js';
 import { FONTS, loadFont } from './styles.js';
@@ -22,7 +23,8 @@ export const TABS = [
   ['touch', 'Retoke', 'M5 19l9-9M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 12l.6 1.400L21 14l-1.400.6L19 16l-.6-1.400L17 14l1.400-.6z'], ['cut', 'Likod', 'M12 5a3.500 3.500 0 1 0 .01 0M5 20c.5-4.500 3-6.500 7-6.500s6.500 2 7 6.500M3 3h2M8 3h2M14 3h2M19 3h2'],
   ['text', 'Text', 'M5 7V5h14v2M12 5v14M9 19h6'], ['sticker', 'Sticker', 'M12 4a8 8 0 1 0 0 16c0-4 4-8 8-8a8 8 0 0 0-8-8zM9 9.500v.01M14 9.500v.01'], ['draw', 'Guhit', 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'],
   ['fx', 'Epekto', 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.500 2.500M15.500 15.500L18 18M18 6l-2.500 2.500M8.500 15.500L6 18'], ['grid', 'Collage', 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z'],
-  ['size', 'Laki', 'M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6'], ['layers', 'Layers', 'M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4'], ['past', 'Mga hakbang', 'M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.500l3 2'],
+  ['size', 'Laki', 'M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6'], ['layers', 'Layers', 'M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4'], ['select', 'Pumili', 'M4 7V4h3M11 4h3M18 4h2v3M20 11v2M4 11v2M4 17v3h3M11 20h1M13 12l7 3-3 1-1 3z'], ['tune', 'Adjustment', 'M12 4a8 8 0 1 0 0 16zM12 4a8 8 0 0 1 0 16'], ['fill', 'Fill', 'M5 5h14v14H5zM5 19L19 5'], ['style', 'Layer style', 'M6 19c4 0 3-14 8-14M7 11h7M14 13l5 6M19 13l-5 6'], ['warp', 'Liquify', 'M4 8c4-5 6 5 10 0s6 0 6 0M4 16c4-5 6 5 10 0s6 0 6 0'],
+  ['past', 'Mga hakbang', 'M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.500l3 2'],
 ];
 const LIGHT = [['light', 'Liwanag', 50, 150], ['contrast', 'Contrast', 50, 160], ['shade', 'Madidilim na bahagi', -100, 100], ['shine', 'Maliliwanag na bahagi', -100, 100]];
 const COLOUR = [['color', 'Tingkad ng kulay', 0, 220], ['vivid', 'Buhay ng mahinang kulay', -100, 100], ['warm', 'Init o lamig', -100, 100], ['tint', 'Berde o rosas', -100, 100]];
@@ -48,7 +50,7 @@ const SIZES = [
   ['Kasya sa larawan', 0, 0], ['Facebook at Instagram post', 1080, 1080], ['Patayong post', 1080, 1350], ['Story, Reels, TikTok', 1080, 1920], ['YouTube thumbnail', 1280, 720], ['Facebook cover', 1640, 624], ['YouTube banner', 2560, 1440], ['Profile picture', 800, 800],
   ['ID, 2 × 2 in', 1200, 1200], ['ID, 1 × 1 in', 600, 600], ['Passport, 35 × 45 mm', 827, 1063], ['Poster, A4', 2480, 3508], ['A4 na pahiga', 3508, 2480], ['Full HD', 1920, 1080],
 ];
-const BLENDS = [['', 'Karaniwan'], ['multiply', 'Padilimin'], ['screen', 'Paliwanagin'], ['overlay', 'Overlay'], ['soft-light', 'Malambot'], ['color', 'Kulay lang'], ['difference', 'Baligtad']];
+export const BLENDS = [['', 'Karaniwan'], ['multiply', 'Padilimin'], ['screen', 'Paliwanagin'], ['overlay', 'Overlay'], ['soft-light', 'Malambot'], ['color', 'Kulay lang'], ['difference', 'Baligtad'], ['darken', 'Darken'], ['color-burn', 'Color burn'], ['lighten', 'Lighten'], ['color-dodge', 'Color dodge'], ['hard-light', 'Hard light'], ['exclusion', 'Exclusion'], ['hue', 'Hue'], ['saturation', 'Saturation'], ['luminosity', 'Luminosity']];
 const FRAMES = [['none', 'Buo'], ['rounded', 'Bilugang kanto'], ['circle', 'Bilog'], ['square', 'Parisukat'], ['heart', 'Puso'], ['star', 'Bituin'], ['hexagon', 'Heksagono'], ['diamond', 'Diyamante']];
 
 // for the search
@@ -430,7 +432,7 @@ export function createPanels(home, app) {
       return [list, ...(l ? [title(nameOf(l)), ...common(l)] : [note('Pindutin ang pangalan ng layer para baguhin ito.')])];
     },
   };
-  const nameOf = (l) => ({ text: l.text, graphic: l.text, emoji: `Sticker ${l.text}`, image: 'Larawan', draw: 'Guhit', shape: SHAPES.find(([id]) => id === l.shape)?.[1], cover: COVERS.find(([id]) => id === l.mode)?.[1] }[l.type] || 'Layer').replace(/\s+/g, ' ').slice(0, 40);
+  const nameOf = (l) => (['adjust', 'fill'].includes(l.type) || l.label) ? nameOfLayer(l, () => '') : ({ text: l.text, graphic: l.text, emoji: `Sticker ${l.text}`, image: 'Larawan', draw: 'Guhit', shape: SHAPES.find(([id]) => id === l.shape)?.[1], cover: COVERS.find(([id]) => id === l.mode)?.[1] }[l.type] || 'Layer').replace(/\s+/g, ' ').slice(0, 40);
 
   function styleSample(name) {
     const c = surface(150, 150);
@@ -444,16 +446,16 @@ export function createPanels(home, app) {
   // What every layer has.
   function common(l) {
     const live = (id) => (v) => app.setLayer({ [id]: v }, false);
-    const wide = !['text', 'graphic', 'draw'].includes(l.type);
+    const wide = !['text', 'graphic', 'draw', 'adjust', 'fill'].includes(l.type); const flat = ['draw', 'adjust', 'fill'].includes(l.type);
     return [
       wide && slider('Laki', l.size, [1, 200, 30], live('size')),
-      l.type !== 'draw' && slider('Ikot', l.angle || 0, [-180, 180], live('angle')),
+      !flat && slider('Ikot', l.angle || 0, [-180, 180], live('angle')),
       l.type !== 'cover' && slider('Linaw', l.opacity ?? 100, [0, 100, 100], live('opacity')),
       l.type !== 'cover' && select('Halo sa larawan', l.blend || '', BLENDS, (blend) => app.setLayer({ blend })),
       row(
-        l.type !== 'draw' && button('Kopyahin', () => app.addLayer({ ...l, id: app.newId(), x: Math.min(95, l.x + 5), y: Math.min(95, l.y + 5) })), ['image', 'emoji', 'shape'].includes(l.type) && button('Baligtarin', () => app.setLayer({ flip: !l.flip }), l.flip),
-        l.type !== 'draw' && button('Igitna', () => app.setLayer({ x: 50, y: 50 })), l.type !== 'cover' && l.type !== 'draw' && button('Sa likod ng tao', async () => { if (l.behind) { app.setLayer({ behind: false }); return; } let { mask } = doc(); if (!mask) { mask = await app.removePerson(); if (!mask) return; app.sketch({ mask, clip: { ...doc().clip, fill: 'image' }, back: doc().pic }); } app.choose(l.id); app.setLayer({ behind: true }); }, l.behind),
-        button('I-lock', () => app.setLayer({ lock: !l.lock }), l.lock), button('Alisin', () => app.removeLayer(l.id)),
+        !flat && button('Kopyahin', () => app.addLayer({ ...l, id: app.newId(), x: Math.min(95, l.x + 5), y: Math.min(95, l.y + 5) })), ['image', 'emoji', 'shape'].includes(l.type) && button('Baligtarin', () => app.setLayer({ flip: !l.flip }), l.flip),
+        !flat && button('Igitna', () => app.setLayer({ x: 50, y: 50 })), l.type !== 'cover' && !flat && button('Sa likod ng tao', async () => { if (l.behind) { app.setLayer({ behind: false }); return; } let { mask } = doc(); if (!mask) { mask = await app.removePerson(); if (!mask) return; app.sketch({ mask, clip: { ...doc().clip, fill: 'image' }, back: doc().pic }); } app.choose(l.id); app.setLayer({ behind: true }); }, l.behind),
+        !flat && l.type !== 'cover' && button('Istilo', () => { const { id } = l; app.go('style'); app.choose(id); }), !['adjust', 'fill'].includes(l.type) && button('Mask', () => app.editVeil(l.id)), button('I-lock', () => app.setLayer({ lock: !l.lock }), l.lock), button('Alisin', () => app.removeLayer(l.id)),
       ),
     ];
   }
@@ -470,6 +472,7 @@ export function createPanels(home, app) {
     return [...out, ...common(l)];
   }
 
+  app.nameOf = nameOf; const pro = proViews(app, { el, button, title, note, row, slider, colours, check, tiles, select, common }); Object.assign(VIEWS, { select: pro.select, tune: pro.tune, fill: pro.fill, style: pro.style, warp: pro.warp });
   let shown = '';
   return {
     show(tab) {
@@ -479,7 +482,7 @@ export function createPanels(home, app) {
       const top = home.scrollTop;
       const strips = [...home.querySelectorAll('.strip-row')].map((r) => r.scrollLeft);
       queue = [];
-      home.replaceChildren(...VIEWS[tab]().filter(Boolean));
+      const masked = app.brush?.kind === 'veil' && app.doc.layers.find((l) => l.id === app.brush.layer); home.replaceChildren(...(masked ? pro.veil(masked) : VIEWS[tab]()).filter(Boolean));
       if (tab === shown) { home.scrollTop = top; home.querySelectorAll('.strip-row').forEach((r, i) => { r.scrollLeft = strips[i] || 0; }); }
       shown = tab;
       if (typing) { const t = home.querySelector('textarea'); t?.focus({ preventScroll: true }); t?.setSelectionRange(...typing); }

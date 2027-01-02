@@ -1,4 +1,4 @@
-// The 806 tools on the Editor page itself, in the tab Gamit. It is loaded when that tab is opened for the first time.
+// The 814 tools on the Editor page itself, in the tab Gamit. It is loaded when that tab is opened for the first time.
 import { hush } from './kit-face.js';
 import { bareOf, createKitPanel } from './kit-panel.js';
 import { use } from './kit.js';
@@ -8,7 +8,7 @@ import { studyVideo } from './mimic.js';
 const $ = (id) => document.getElementById(id);
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-async function readWords(image) {
+export async function readWords(image) {
   const response = await fetch('/api/pick', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent($('password').value) }, body: JSON.stringify({ ask: 'words', image }), signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Hindi sumagot ang AI.');
   return response.json();

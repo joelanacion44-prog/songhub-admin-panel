@@ -1,7 +1,8 @@
-// The 806 tools of the live editor. Each one changes the clip under the line, or every clip, and shows itself on the timeline.
+// The 814 tools of the live editor. Each one changes the clip under the line, or every clip, and shows itself on the timeline.
 // tool: { id, name, bot, run(k) } or { ..., on(clip), values(clip) } for a setting of a clip that can be switched off again.
 // files and point: what the tool asks for first (kit-more.js). fits(clip): the setting needs something else first.
 // k: { ed, desk, clip, index, start, end, source, time, all, pick }. run returns what was done, in words.
+import { KIT_WORK } from './kit-work.js';
 import { PLAIN, refine } from './detail.js';
 import { copyOnto, keepStyle, keptStyles, PARTS } from './copystyle.js';
 import { drawExtra, EXTRA } from './effects.js';
@@ -267,7 +268,7 @@ KIT.splice(1, 0, ...KIT_MORE, { name: 'Copy style', bot: 'plan', lane: 'clips', 
     return wear(k, last, parts);
   } })),
 ] });
-KIT.splice(1, 0, ...kitPro(setting, voiceTools));
+KIT.splice(1, 0, KIT_WORK, ...kitPro(setting, voiceTools));
 // The look of the captions, in twenty designs, each in every colour of the catalogue.
 KIT.splice(KIT.findIndex((g) => g.name === 'Text at tunog'), 0, { name: 'Estilo ng captions', bot: 'caption', lane: 'captions', picture: (ctx, id) => drawSample(ctx, styleOf(`${id}-0`), { words: ['Ganito', 'ang', 'dating'], time: 1.5 }), tools: designs.filter(([id]) => !['komiks', 'isa'].includes(id)).map(([id, name]) => ({ id, name: `Captions: ${name}`, options: palettes, run: ({ ed }, palette) => {
   if (!ed.captions.length) stop('Gumawa muna ng captions sa tab na Text.');

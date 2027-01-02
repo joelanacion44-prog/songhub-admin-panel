@@ -70,7 +70,7 @@ public final class MainActivity extends Activity {
     private ChatPage chat;
     private VoicePage voicePage;
     private CamPage cam;
-    private final List<Room> rooms = new ArrayList<>(); // the newest is on top
+    private final List<FrameLayout> rooms = new ArrayList<>(); // the newest is on top
     private Picker picker;
     private String pickTo = "", pickAim = "";
     private Lists lists;
@@ -110,12 +110,13 @@ public final class MainActivity extends Activity {
     /* ---------- the native screens lie over the pages ---------- */
 
     private final class Hands implements Shell.Host {
-        @Override public void page(String path) { for (String[] t : Shell.TOOLS) if (t[1].equals(path) && Room.ALL.contains(t[0])) { room(t[0]); return; } go(path); }
+        @Override public void page(String path) { for (String[] t : Shell.TOOLS) if (t[1].equals(path) && (Room.ALL.contains(t[0]) || Place.ALL.contains(t[0]))) { room(t[0]); return; } go(path); }
         @Override public void wish(String text) { free(() -> { wish = text; load("nodes.html#utos"); }); }
         @Override public void back() { hideShell(); }
         @Override public void play(Videos.One v) { player = new Player(MainActivity.this, words, v, MainActivity.this::closePlayer, () -> share(v)); root.addView(player, Look.fill()); }
         @Override public void share(Videos.One v) { send(v.uri); }
         @Override public void find() { MainActivity.this.find(); }
+        @Override public void talk() { MainActivity.this.talk(); }
         @Override public void shareAll(List<Videos.One> l) { if (l.size() == 1) { send(l.get(0).uri); return; } ArrayList<Uri> u = new ArrayList<>(); for (Videos.One v : l) u.add(v.uri); Intent i = new Intent(Intent.ACTION_SEND_MULTIPLE).setType("video/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); ClipData clip = ClipData.newUri(getContentResolver(), "Eksena", u.get(0)); for (int n = 1; n < u.size(); n++) clip.addItem(new ClipData.Item(u.get(n))); i.setClipData(clip); startActivity(Intent.createChooser(i, null)); }
         @Override public void removeAll(List<Videos.One> l, Runnable then) { new AlertDialog.Builder(MainActivity.this).setMessage(words.say("Burahin ang " + l.size() + " video sa phone? Hindi na maibabalik ang mga ito.", "Delete " + l.size() + " videos from the phone? They cannot be brought back.")).setPositiveButton(words.say("Burahin", "Delete"), (d, w) -> { int left = 0; for (Videos.One v : l) if (!new Videos(MainActivity.this).remove(v)) left++; if (left > 0) Toast.makeText(MainActivity.this, left + words.say(" ang hindi nabura. Burahin ang mga ito sa Gallery.", " were not deleted. Delete them in the Gallery."), Toast.LENGTH_LONG).show(); then.run(); }).setNegativeButton(words.say("Huwag", "Cancel"), null).show(); }
         @Override public void rename(Videos.One v, Runnable then) { EditText f = new EditText(MainActivity.this); f.setText(Videos.bare(v.name)); f.setSingleLine(true); f.setSelectAllOnFocus(true); f.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(80) }); FrameLayout in = new FrameLayout(MainActivity.this); int m = new Look(MainActivity.this).px(20); in.setPadding(m, m / 2, m, 0); in.addView(f); new AlertDialog.Builder(MainActivity.this).setTitle(words.say("Pangalan ng video", "Name of the video")).setView(in).setPositiveButton(words.say("I-save", "Save"), (d, w) -> { if (!new Videos(MainActivity.this).rename(v, f.getText().toString())) Toast.makeText(MainActivity.this, words.say("Hindi napalitan ang pangalan. Baka may kapareho na.", "The name was not changed. Another video may have it."), Toast.LENGTH_LONG).show(); then.run(); }).setNegativeButton(words.say("Huwag", "Cancel"), null).show(); f.requestFocus(); }
@@ -161,8 +162,54 @@ public final class MainActivity extends Activity {
     }
     /* ---------- the own screens of the tools ---------- */
 
-    private void room(String id) { hideKeys(); String[] p = id.startsWith("nodes:") ? id.split(":") : new String[] { id }; Room r = new Room(this, words, lists, p[0], new Door()); if (p.length > 1) r.kind(p[1]); rooms.add(r); root.addView(r, Look.fill()); shell.setVisibility(View.INVISIBLE); if (rooms.size() > 1) rooms.get(rooms.size() - 2).setVisibility(View.INVISIBLE); }
+    private void room(String id) { hideKeys(); String[] p = id.startsWith("nodes:") ? id.split(":") : new String[] { id }; FrameLayout r; if (Place.ALL.contains(id)) r = new Place(this, words, lists, id, new Keeper()); else { Room o = new Room(this, words, lists, p[0], new Door()); if (p.length > 1) o.kind(p[1]); r = o; } rooms.add(r); root.addView(r, Look.fill()); shell.setVisibility(View.INVISIBLE); if (rooms.size() > 1) rooms.get(rooms.size() - 2).setVisibility(View.INVISIBLE); }
     private void closeRoom() { if (rooms.isEmpty()) return; root.removeView(rooms.remove(rooms.size() - 1)); if (!rooms.isEmpty()) rooms.get(rooms.size() - 1).setVisibility(View.VISIBLE); else if (shell != null && page != null) shell.setVisibility(View.VISIBLE); }
+    private final class Keeper implements Place.Host {
+        @Override public void close() { closeRoom(); }
+        @Override public void open(String path) { MainActivity.this.go(path); }
+        @Override public void room(String id) { MainActivity.this.room(id); }
+        @Override public void remind(Runnable then) { MainActivity.this.remind(then); }
+        @Override public void mine() { if (!page.isEmpty()) web.evaluateJavascript(Mine.script(MainActivity.this), null); }
+        @Override public void tongue(boolean english) { if (!words.set(english)) return; Mine.put(MainActivity.this, "_lang", english ? "en" : "tl"); mine(); while (!rooms.isEmpty()) closeRoom(); shell.draw(); MainActivity.this.room("settings"); }
+        @Override public void voices() { voice(""); }
+        @Override public void talk() { MainActivity.this.talk(); }
+        @Override public void ask(String[] n, Runnable then) { need(n, (yes) -> { if (!yes && !shouldShowRequestPermissionRationale(n[0])) phone("app"); then.run(); }); }
+        @Override public void phone(String what) { Uri me = Uri.parse("package:" + getPackageName()); String S = "android.settings."; Intent[] l = what.equals("voice") ? new Intent[] { new Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA), new Intent("com.android.settings.TTS_SETTINGS") } : what.equals("notes") ? new Intent[] { new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()) } : what.equals("battery") ? new Intent[] { new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) } : new Intent[0]; for (Intent i : l) try { startActivity(i); return; } catch (RuntimeException e) { /* the next one */ } try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me)); } catch (RuntimeException e) { Toast.makeText(MainActivity.this, words.say("Buksan ang Settings ng phone", "Open the settings of the phone"), Toast.LENGTH_LONG).show(); } }
+        @Override public void lock(boolean on, Runnable then) { if (on && !getSystemService(android.app.KeyguardManager.class).isDeviceSecure()) { new AlertDialog.Builder(MainActivity.this).setMessage(words.say("Wala pang screen lock ang phone mo. Maglagay muna ng PIN, pattern o fingerprint sa Settings ng phone.", "Your phone has no screen lock yet. First set a PIN, pattern or fingerprint in the settings of the phone.")).setPositiveButton(words.say("Buksan ang Settings", "Open the settings"), (d, n) -> { try { startActivity(new Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)); } catch (RuntimeException e) { /* there is none */ } }).setNegativeButton(words.say("Mamaya na", "Later"), null).show(); return; } prove((yes) -> { if (!yes) return; kept().edit().putBoolean("lock", on).apply(); then.run(); }); }
+        @Override public void hide(boolean on) { secret(); }
+        @Override public void signOut(Runnable then) { work.execute(() -> { try { Server.way.ask("/api/box", Status.body("action", "ownerOut")); } catch (Exception e) { /* the cookies go anyway */ } runOnUiThread(() -> { CookieManager.getInstance().removeAllCookies((ok) -> { CookieManager.getInstance().flush(); then.run(); }); if (!page.isEmpty()) web.evaluateJavascript("sessionStorage.clear();localStorage.removeItem('editor-owner')", null); }); }); }
+        @Override public void clean(Runnable then) { work.execute(() -> { java.io.File[] l = getCacheDir().listFiles(); if (l != null) for (java.io.File f : l) if (f.isFile() && awake == 0) f.delete(); runOnUiThread(() -> { web.clearCache(true); then.run(); Toast.makeText(MainActivity.this, words.say("Nalinis na", "Cleared"), Toast.LENGTH_SHORT).show(); }); }); }
+        @Override public int videos() { return shell == null ? 0 : shell.many(); }
+        @Override public void copy(String text) { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Eksena", text)); }
+    }
+    private android.content.SharedPreferences kept() { return getSharedPreferences("eksena", MODE_PRIVATE); }
+
+    /* ---------- a spoken talk with Jarvis ---------- */
+
+    private TalkPage talker;
+    private void talk() { hideKeys(); closeTalk(); talker = new TalkPage(this, words, Voice.of(this), new Mic(this), new Speaker()); root.addView(talker, Look.fill()); if (shell != null) shell.setVisibility(View.INVISIBLE); if (new Mic(this).there() && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) talker.press(); }
+    private void closeTalk() { if (talker == null) return; hideKeys(); talker.end(); root.removeView(talker); talker = null; if (shell != null && rooms.isEmpty() && web.getVisibility() != View.VISIBLE) shell.setVisibility(View.VISIBLE); }
+    private final class Speaker implements TalkPage.Host {
+        @Override public void close() { closeTalk(); }
+        @Override public void may(Runnable yes, Runnable no) { need(new String[] { Manifest.permission.RECORD_AUDIO }, (ok) -> { if (talker == null) return; if (ok) yes.run(); else no.run(); }); }
+        @Override public void act(String what, String text) { closeTalk(); if (shell == null) return; if (what.equals("make")) { new Hands().wish(text); return; } if (what.equals("videos")) { home("videos"); return; } home("home"); new Hands().page(Shell.toolOf(what)[1]); }
+        @Override public void password(Runnable then) { EditText f = new EditText(MainActivity.this); f.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); FrameLayout in = new FrameLayout(MainActivity.this); int q = new Look(MainActivity.this).px(20); in.setPadding(q, q / 2, q, 0); in.addView(f); new AlertDialog.Builder(MainActivity.this).setTitle(words.say("Password ng editor", "Password of the editor")).setView(in).setPositiveButton(words.say("Buksan", "Open"), (d, n) -> { String p = f.getText().toString(); if (p.isEmpty()) return; chats.unlock(p, (wrong) -> { if (talker == null) return; if (wrong == null) then.run(); else Toast.makeText(MainActivity.this, wrong, Toast.LENGTH_LONG).show(); }); }).setNeutralButton(words.say("Mag-sign in", "Sign in"), (d, n) -> { closeTalk(); room("profile"); }).setNegativeButton(words.say("Huwag", "Cancel"), null).show(); }
+        @Override public void voices() { voice(""); }
+        @Override public String here() { return "Now: " + new java.text.SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.US).format(new java.util.Date()) + ". Screen: Home of the app. " + (awake > 0 ? "A video is being made now" + (doing.isEmpty() ? "" : " (" + doing + ")") + ". " : "No video is being made now. ") + "Videos on the phone: " + (shell == null ? 0 : shell.many()) + ". Projects: " + lists.projects().size() + "."; }
+        @Override public boolean online() { return net.online(); }
+    }
+
+    /* ---------- the lock of the app: the screen lock of the phone ---------- */
+
+    private static final int PROVE = 3; private Answer proof = null; private View shut = null; private long left = 0; private boolean proving = false;
+    private void secret() { if (kept().getBoolean("hide", false)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE); }
+    @SuppressWarnings("deprecation") private void prove(Answer then) { Intent i = getSystemService(android.app.KeyguardManager.class).createConfirmDeviceCredentialIntent("Eksena", words.say("Patunayan na ikaw ang may-ari ng phone", "Prove that this phone is yours")); if (i == null) { then.then(true); return; } proof = then; proving = true; startActivityForResult(i, PROVE); }
+    /** Closes the app behind a cover until the phone says that it is its owner. When the phone has no screen lock any more, there is nothing to ask. */
+    private void guard() {
+        if (!kept().getBoolean("lock", false) || proving || shut != null || !getSystemService(android.app.KeyguardManager.class).isDeviceSecure()) return; if (left != 0 && android.os.SystemClock.elapsedRealtime() - left < 45000) return; if (talker != null) talker.rest();
+        Look look = new Look(this); LinearLayout l = look.row(LinearLayout.VERTICAL); l.setGravity(Gravity.CENTER); l.setBackgroundColor(Look.NIGHT); l.setClickable(true); l.setElevation(look.px(40)); l.addView(look.icon("lock", Look.BLUE, 52), Look.line(look.px(90), look.px(90))); TextView t = look.text(words.say("Nakakandado ang Eksena", "Eksena is locked"), 23, Look.WHITE, look.bold); t.setGravity(Gravity.CENTER); l.addView(t, look.full(8)); TextView b = look.button(words.say("Buksan", "Open"), true, this::unlock); LinearLayout.LayoutParams p = Look.line(look.px(180), look.px(52)); p.topMargin = look.px(20); l.addView(b, p); shut = l; root.addView(l, Look.fill()); unlock();
+    }
+    private void unlock() { prove((yes) -> { if (yes && shut != null) { root.removeView(shut); shut = null; left = android.os.SystemClock.elapsedRealtime(); } }); }
     private void closePicker() { if (picker != null) { root.removeView(picker); picker = null; } }
     /* ---------- finding, and the reminder ---------- */
 
@@ -255,7 +302,7 @@ public final class MainActivity extends Activity {
 
     private final class Pages extends WebViewClient {
         @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-            Uri uri = request.getUrl(); String path = uri.getPath(); if (Site.isOurs(uri) && path != null && path.startsWith("/__given/")) return givenFile(path.substring(9)); if (Site.isOurs(uri) && path != null && path.startsWith("/__voice/")) return voiceFile(path.substring(9)); return site.answer(uri, request.getMethod());
+            Uri uri = request.getUrl(); String path = uri.getPath(); if (Site.isOurs(uri) && path != null && path.startsWith("/__given/")) return givenFile(path.substring(9)); if (Site.isOurs(uri) && path != null && path.startsWith("/__voice/")) return voiceFile(path.substring(9)); if (Site.isOurs(uri) && "/app-bridge.js".equals(path)) { WebResourceResponse r = site.answer(uri, request.getMethod()); String first = Mine.script(MainActivity.this); if (r == null || r.getData() == null || first.isEmpty()) return r; r.setData(new java.io.SequenceInputStream(new java.io.ByteArrayInputStream(first.getBytes(java.nio.charset.StandardCharsets.UTF_8)), r.getData())); return r; } return site.answer(uri, request.getMethod());
         }
         @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl(); if (!request.isForMainFrame()) return false;
@@ -308,7 +355,8 @@ public final class MainActivity extends Activity {
             case "awake": awake(o.optBoolean("on")); answer(reply, id, true, null); return;
             case "given": { List<Uri> list = given; JSONArray out = new JSONArray(); try { for (int i = 0; i < list.size(); i++) { String type = getContentResolver().getType(list.get(i)); out.put(new JSONObject().put("at", i).put("name", nameOf(list.get(i), i, type)).put("type", type == null ? "" : type)); } } catch (JSONException e) { /* an empty list */ } answer(reply, id, out, null); return; }
             case "doing": doing = o.optString("text"); if (awake > 0) { if (!doing.isEmpty() && WorkService.runs()) WorkService.tell(this, doing); if (shell != null) shell.state(page, true, doing); } answer(reply, id, true, null); return;
-            case "lang": if (words.set(o.optBoolean("english")) && shell != null) shell.draw(); answer(reply, id, true, null); return;
+            case "mine": Mine.told(this, o.optJSONObject("values"), o.optLong("at")); answer(reply, id, true, null); return;
+            case "lang": Mine.tongue(this, o.optBoolean("english")); if (words.set(o.optBoolean("english")) && shell != null) shell.draw(); answer(reply, id, true, null); return;
             case "speak": speak(o, id, reply); return;
             case "hand": { JSONObject h = hand; hand = null; answer(reply, id, h, null); return; }
             case "wrong": home("home"); chat(null); new AlertDialog.Builder(this).setMessage(o.optString("text")).setPositiveButton("OK", null).show(); answer(reply, id, true, null); return;
@@ -366,17 +414,17 @@ public final class MainActivity extends Activity {
     @SuppressWarnings("deprecation") private void bars(boolean shown) { getWindow().getDecorView().setSystemUiVisibility(shown ? View.SYSTEM_UI_FLAG_VISIBLE : View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY); }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
-        super.onActivityResult(code, result, data); if (code != GALLERY && (code != PICK || picking == null)) return; List<Uri> list = new ArrayList<>(); if (result == RESULT_OK && data != null) { if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) list.add(data.getClipData().getItemAt(i).getUri()); else if (data.getData() != null) list.add(data.getData()); }
+        super.onActivityResult(code, result, data); if (code == PROVE) { Answer then = proof; proof = null; proving = false; if (then != null) then.then(result == RESULT_OK); return; } if (code != GALLERY && (code != PICK || picking == null)) return; List<Uri> list = new ArrayList<>(); if (result == RESULT_OK && data != null) { if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) list.add(data.getClipData().getItemAt(i).getUri()); else if (data.getData() != null) list.add(data.getData()); }
         list.removeIf((u) -> u == null || !"content".equals(u.getScheme())); if (code == GALLERY) { if (!list.isEmpty()) taken(list); return; } picking.onReceiveValue(list.isEmpty() ? null : list.toArray(new Uri[0])); picking = null;
     }
 
     /* ---------- the back key, and the life of the app ---------- */
 
     private static final String CLOSE = "(() => { const d = [...document.querySelectorAll('dialog[open]')].pop(); if (!d) { if (!document.body.classList.contains('sheet')) return false; document.querySelector('#sheetTop .shut,#liveTop .shut')?.click(); return true; } if (d.dispatchEvent(new Event('cancel', { cancelable: true })) && d.open) d.close(); return true; })()";
-    @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (player != null) { closePlayer(); return; } if (cam != null) { if (!cam.back()) closeCam(); return; } if (voicePage != null) { closeVoice(); return; } if (picker != null) { closePicker(); return; } if (finder != null) { closeFind(); return; } if (!rooms.isEmpty() && chat == null) { closeRoom(); return; } if (chat != null) { if (!chat.back()) closeChat(); return; } if (film != null && filmEnd != null) { filmEnd.onCustomViewHidden(); return; } if (web == null) { super.onBackPressed(); return; } if (atHome()) { if (shell.back()) return; if (!shell.tab().equals("home")) shell.show("home"); else moveTaskToBack(true); return; } boolean[] told = { false }; if (loader != null) { home("home"); return; } root.postDelayed(() -> { if (!told[0] && !atHome()) { told[0] = true; home("home"); } }, 700); /* a page that hangs does not hold the person */ web.evaluateJavascript(CLOSE, (closed) -> { if (told[0]) return; told[0] = true; if ("true".equals(closed)) return; home("home"); }); }
+    @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (shut != null) { moveTaskToBack(true); return; } if (talker != null && voicePage == null) { closeTalk(); return; } if (player != null) { closePlayer(); return; } if (cam != null) { if (!cam.back()) closeCam(); return; } if (voicePage != null) { closeVoice(); return; } if (picker != null) { closePicker(); return; } if (finder != null) { closeFind(); return; } if (!rooms.isEmpty() && chat == null) { closeRoom(); return; } if (chat != null) { if (!chat.back()) closeChat(); return; } if (film != null && filmEnd != null) { filmEnd.onCustomViewHidden(); return; } if (web == null) { super.onBackPressed(); return; } if (atHome()) { if (shell.back()) return; if (!shell.tab().equals("home")) shell.show("home"); else moveTaskToBack(true); return; } boolean[] told = { false }; if (loader != null) { home("home"); return; } root.postDelayed(() -> { if (!told[0] && !atHome()) { told[0] = true; home("home"); } }, 700); /* a page that hangs does not hold the person */ web.evaluateJavascript(CLOSE, (closed) -> { if (told[0]) return; told[0] = true; if ("true".equals(closed)) return; home("home"); }); }
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); }
-    @Override protected void onStart() { super.onStart(); seen = true; WorkService.seen(this); if (chats != null) chats.open = chat == null ? null : chats.open; if (atHome() && shell != null) shell.refresh(); if (voicePage != null) voicePage.drawVoices(); if (cam != null) cam.seen(true); }
-    @Override protected void onStop() { super.onStop(); seen = false; if (voicePage != null) voicePage.end(); if (cam != null) cam.seen(false); }
-    @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); } // the page is not paused: a video that is being made goes on as long as Android allows
-    @Override protected void onDestroy() { if (net != null) net.leave(netEar); if (chat != null) chat.end(); if (cam != null) cam.end(); closePlayer(); WorkService.stop(this); if (shell != null) shell.close(); if (web != null) { root.removeAllViews(); web.destroy(); web = null; } work.shutdown(); super.onDestroy(); }
+    @Override protected void onStart() { super.onStart(); seen = true; secret(); if (web != null) guard(); if (!rooms.isEmpty() && rooms.get(rooms.size() - 1) instanceof Place) ((Place) rooms.get(rooms.size() - 1)).draw(); WorkService.seen(this); if (chats != null) chats.open = chat == null ? null : chats.open; if (atHome() && shell != null) shell.refresh(); if (voicePage != null) voicePage.drawVoices(); if (cam != null) cam.seen(true); }
+    @Override protected void onStop() { super.onStop(); seen = false; if (shut == null && !proving) left = Math.max(1, android.os.SystemClock.elapsedRealtime()); if (voicePage != null) voicePage.end(); if (cam != null) cam.seen(false); }
+    @Override protected void onPause() { super.onPause(); if (talker != null) talker.rest(); CookieManager.getInstance().flush(); } // the page is not paused: a video that is being made goes on as long as Android allows
+    @Override protected void onDestroy() { if (talker != null) talker.end(); if (net != null) net.leave(netEar); if (chat != null) chat.end(); if (cam != null) cam.end(); closePlayer(); WorkService.stop(this); if (shell != null) shell.close(); if (web != null) { root.removeAllViews(); web.destroy(); web = null; } work.shutdown(); super.onDestroy(); }
 }

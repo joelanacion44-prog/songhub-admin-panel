@@ -94,6 +94,20 @@ export function recipeFrom(seen, name = 'video') {
   return { recipe, found };
 }
 
+// Something that comes into the picture while the rest stays: a title, a number, a sticker. frames: small pictures at even times; cuts: the times of the cuts. Gives { at, x, y, w, h } in seconds and percent. Pure, so it can be tested.
+export function popsIn(frames, cuts) {
+  const [COLS, ROWS] = [8, 12]; if (frames.length < 4) return []; const { width: w, height: h } = frames[0];
+  const cells = (a, b) => { const sum = new Float32Array(COLS * ROWS); const many = new Float32Array(COLS * ROWS); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; const c = Math.floor((y * ROWS) / h) * COLS + Math.floor((x * COLS) / w); sum[c] += (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2])) / 3; many[c]++; } return sum.map((v, i) => v / many[i]); };
+  const out = []; const gone = []; let quiet = -1;
+  for (let i = 1; i < frames.length - 2; i++) {
+    const at = frames[i].time; if (i <= quiet || cuts.some((c) => Math.abs(c - at) < 0.45) || at < 0.25) continue; const far = Math.min(frames.length - 1, i + 2); const now = cells(frames[i - 1].data, frames[far].data); const order = [...now].sort((a, b) => a - b); const calm = order[Math.floor(order.length * 0.5)]; const line = Math.max(20, calm * 3.2); const on = [...now.keys()].filter((c) => now[c] > line);
+    if (calm > 11 || !on.length || on.length > COLS * ROWS * 0.42) continue; const after = frames[Math.min(frames.length - 1, far + 2)]; const later = cells(frames[far].data, after.data); const stays = on.filter((c) => later[c] < now[c] * 0.5).length; if (stays < on.length * 0.7) continue; // it has come, and it stays
+    const [xs, ys] = [on.map((c) => c % COLS), on.map((c) => Math.floor(c / COLS))]; const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs) + 1, Math.min(...ys), Math.max(...ys) + 1]; const box = { at: Math.round(at * 100) / 100, x: Math.round(((x0 + x1) / 2 / COLS) * 100), y: Math.round(((y0 + y1) / 2 / ROWS) * 100), w: Math.round(((x1 - x0) / COLS) * 100), h: Math.round(((y1 - y0) / ROWS) * 100) }; quiet = far + 1;
+    const was = out.findLast((o) => Math.abs(o.x - box.x) < 16 && Math.abs(o.y - box.y) < 12 && !gone.includes(o)); if (was && box.at - was.at < 9) { gone.push(was); continue; } out.push(box); // the same place again: it went away
+  }
+  return out.slice(0, 40);
+}
+
 // Six pictures of the video side by side, for the AI that looks at the words.
 async function sheetOf(video, go, shots, seconds) {
   const [w, h] = [300, Math.round((300 * video.videoHeight) / video.videoWidth)];
@@ -177,6 +191,7 @@ export async function studyVideo(file, onStep, signal, readWords) {
     }
     const { recipe, found } = recipeFrom({ seconds, cuts: shots.slice(1).map((s) => s.start), look: meanLook(looks), motion, bpm, talk, width, height }, file.name.replace(/\.[^.]+$/, '').slice(0, 24));
     const style = { shots: shots.map((s) => ({ ...s, start: +s.start.toFixed(3), seconds: +s.seconds.toFixed(3) })), aspect: recipe.aspect, words, mood: recipe.music, colours: coloursIn(frames.filter((_, i) => i % Math.ceil(frames.length / 40) === 0)) };
+    Object.assign(style, { seconds: +seconds.toFixed(2), bars: meanLook(looks).bars, pops: popsIn(frames, shots.slice(1).map((s) => s.start)) });
     if (words?.shown) Object.assign(recipe, { design: words.design, palette: words.palette });
     return { recipe: { ...recipe, about: `${shots.length} shot na kinopya`, style }, found: [...describe(style), ...found.slice(1)], thumbs, wordsProblem };
   } finally {

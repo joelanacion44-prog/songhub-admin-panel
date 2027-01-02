@@ -56,6 +56,7 @@ function findOpen() { if ($('editor').hidden || document.querySelector('dialog[o
 
 export const GOALS = [
   ['template', 'Gumamit ng template', 'YouTube, Facebook at propesyonal na istilo', 'tab-template', 'panel-template', '#f2b84b', 'M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z'],
+  ['copy', 'Gayahin ang ibang video', 'Bilis ng putol, kamera, kulay at mga title', 'tab-copy', 'panel-copy', '#b58cff', 'M8 8h12v12H8zM4 16V4h12M12 11.500l5 2.500-5 2.500z'],
   ['captions', 'Lagyan ng captions', 'Isusulat ng AI ang sinasabi', 'tab-captions', 'transcribe', '#4cc3ff', 'M4 5h16v14H4zM7.500 11h4M13.500 11h3M7.500 15h2M11.500 15h5'],
   ['gaps', 'Alisin ang patlang', 'Puputulin ang tahimik na bahagi', 'tab-clips', 'autoCut', '#ff8a5c', 'M4 12h4M16 12h4M10 6v12M14 6v12'],
   ['short', 'Short mula sa mahaba', 'Hahanapin ang magandang bahagi', 'tab-clips', 'findShorts', '#ffc53d', 'M8 3h8v18H8zM3 7v10M21 7v10'],
