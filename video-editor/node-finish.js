@@ -10,7 +10,7 @@ const TIMES = 'nodes-times'; // type -> [average seconds, how many]
 const read = () => { try { const t = JSON.parse(localStorage.getItem(TIMES)); return t && typeof t === 'object' ? t : {}; } catch { return {}; } };
 export function addTime(times, type, seconds) { if (!(seconds > 0.3) || seconds > 7200) return times; const [mean, n] = Array.isArray(times[type]) ? times[type] : [0, 0]; const m = Math.min(n, 5); return { ...times, [type]: [Math.round(((mean * m + seconds) / (m + 1)) * 10) / 10, Math.min(99, n + 1)] }; }
 // The seconds that these nodes need, or 0 when too little is known: what carries most of the work has to have run before.
-export function forecast(types, times, heavy = ['export', 'toon', 'live', 'finish', 'flop', 'tts', 'voice', 'cast', 'dub']) { if (!types.length || types.some((t) => heavy.includes(t) && !times[t])) return 0; const known = types.filter((t) => times[t]); if (known.length < types.length * 0.5) return 0; return Math.round(known.reduce((n, t) => n + times[t][0], 0)); }
+export function forecast(types, times, heavy = ['export', 'toon', 'live', 'finish', 'flop', 'tts', 'narrator', 'voice', 'cast', 'dub']) { if (!types.length || types.some((t) => heavy.includes(t) && !times[t])) return 0; const known = types.filter((t) => times[t]); if (known.length < types.length * 0.5) return 0; return Math.round(known.reduce((n, t) => n + times[t][0], 0)); }
 export const inMinutes = (s) => (s < 50 ? 'wala pang 1 minuto' : `mga ${Math.max(1, Math.round(s / 60))} minuto`);
 export function createTimes() {
   const began = new Map(); let times = read();

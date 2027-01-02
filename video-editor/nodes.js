@@ -25,7 +25,7 @@ import { cfKey, cfReady, dropCfKey } from './cf-key.js';
 import { alive, picturesOf, portraits, stillFilm } from './photo-film.js';
 import { dropPexelsKey, filmsFor, pexelsKey, pexelsReady } from './people-film.js';
 import { giveVoices, guessPerson, NARRATOR, readChosen, splitQuotes } from './speakers.js';
-import { orderFor, TTS_CHOICES } from './tts-voices.js';
+import { NARRATOR_CHOICES, narratorOf, orderFor, TTS_CHOICES, TTS_MOODS } from './tts-voices.js';
 import { bufferOf, speakTagalog } from './gemini.js';
 import { shortHook } from './hook-start.js';
 import { DRAMAS } from './content.js';
@@ -365,9 +365,9 @@ function outcome(node) {
     });
     out.push(change);
   }
-  if (['voice', 'myvoice', 'tts', 'cast', 'speech'].includes(node.type) && r.scenes) out.push(voiceList(r.scenes));
+  if (['voice', 'myvoice', 'tts', 'narrator', 'cast', 'speech'].includes(node.type) && r.scenes) out.push(voiceList(r.scenes));
   if ((r.scenes || r.clips || r.ideas || node.type === 'research') && !stop) {
-    const again = Object.assign(make('button', ['voice', 'myvoice', 'tts', 'cast'].includes(node.type) ? 'Ulitin ang mga boses' : r.ideas ? 'Maghanap ng bago' : 'Gumawa ng bago'), { type: 'button' });
+    const again = Object.assign(make('button', ['voice', 'myvoice', 'tts', 'narrator', 'cast'].includes(node.type) ? 'Ulitin ang mga boses' : r.ideas ? 'Maghanap ng bago' : 'Gumawa ng bago'), { type: 'button' });
     again.addEventListener('click', () => { delete results[node.id]; states.delete(node.id); saveResults(); render(); status('Gagawa ng bago sa susunod na pagsimula.'); });
     out.push(again);
   }
@@ -567,6 +567,7 @@ const STATE = { now: 'Gumagawa', done: 'Tapos', bad: 'May problema', skip: 'Nila
 const stateName = (node) => isOff(graph, node) ? 'Nakapatay' : STATE[states.get(node.id)?.kind] || (!isReady(graph, node) ? 'Hindi pa nakakabit' : results[node.id] ? 'May resulta' : 'Handa');
 // What was chosen in a node, in a few words: first what the owner wrote, then what differs from the usual, then the first choices.
 function summaryOf(node) {
+  if (node.type === 'narrator') { const v = node.values; const name = NARRATOR_CHOICES.find(([id]) => id === v.who)?.[1].split(/\s*[,(]/)[0] || v.who; return [name, v.mood === 'own' ? 'sarili niyang paraan' : (TTS_MOODS.find(([id]) => id === v.mood)?.[1].split(',')[0] || ''), v.pace === 'set' ? `${v.speed}% ang bilis` : ''].filter(Boolean).join(', '); }
   if (node.type === 'files') { const chosen = files.get(node.id) || []; return chosen.length ? `${chosen.length} file: ${chosen.map((f) => f.name).join(', ')}` : ''; }
   const words = []; const other = []; const usual = []; const brief = (t) => String(t).split(/\s*[,(:]/)[0].trim();
   for (const [name, , kind, first = ''] of TYPES[node.type].fields) {
@@ -711,7 +712,7 @@ function panelFor(node) {
   }
   inside.append(...late);
   if (node.type === 'speech') inside.append(...speechKeys(node));
-  if (['tts', 'dub'].includes(node.type)) inside.append(...ttsKeys(node));
+  if (['tts', 'dub', 'narrator'].includes(node.type)) inside.append(...ttsKeys(node));
   const say = make('p', workOf(node), 'line state'); say.hidden = !say.textContent; const lack = lacks.get(node.id); if (lack && !states.get(node.id)) inside.prepend(make('p', lack, 'lack-note'));
   const shown = outcome(node); if (!say.hidden || shown.length) { const box = make('div', '', 'found'); box.append(make('h3', states.get(node.id)?.kind === 'bad' ? 'Ang problema' : 'Resulta'), say, ...shown); inside.prepend(box); } else inside.append(say);
   const remove = Object.assign(make('button', 'Alisin ang node', 'remove'), { type: 'button', disabled: Boolean(stop) }); remove.setAttribute('aria-label', `Alisin ang ${type.name}`);
@@ -1521,7 +1522,7 @@ async function writeLong(node, order, signal) {
   return keep(node.id, { sign, scenes, ...(draft.hook && { hook: draft.hook }), ...(draft.people?.length && { people: draft.people }), cuts: draft.scenes.map((l) => l.length), ...(draft.plan?.titles && { titles: draft.plan.titles }), note: `${scenes.length} eksena sa ${of} bahagi` });
 }
 const isTagalog = (node) => ancestors(graph, node.id).some((n) => n.type === 'script' && n.values.to === 'tl');
-const wantsGoogle = (n) => ['tts', 'dub', 'cast'].includes(n.type) || (n.type === 'voice' && needsGoogle(n.values.who, true)) || (n.type === 'myvoice' && n.values.how === 'like' && isTagalog(n)); // the free Tagalog voices
+const wantsGoogle = (n) => ['tts', 'dub', 'cast'].includes(n.type) || (n.type === 'narrator' && needsGoogle(narratorOf(n.values).voice, n.values.language !== 'en')) || (n.type === 'voice' && needsGoogle(n.values.who, true)) || (n.type === 'myvoice' && n.values.how === 'like' && isTagalog(n)); // the free Tagalog voices
 // The free key of Google is asked before the work starts. In the cloud there is nobody to ask: those voices came along.
 async function voicesReady(ready) {
   if (sessionStorage.getItem('editor-cloud')) return true;
@@ -1577,15 +1578,15 @@ async function makeSpeech(node, signal) {
 const TRY = { tl: 'Magandang araw! Ganito ang magiging tunog ko sa video mo.', en: 'Hello! This is how I will sound in your video.' };
 const tried = new Map();
 function ttsKeys(node) {
-  const { voice, mood, language } = node.values;
+  const { voice, mood, language, manner } = node.type === 'narrator' ? narratorOf(node.values) : node.values;
   const hear = Object.assign(make('button', 'Pakinggan ang boses'), { type: 'button', disabled: Boolean(stop) });
   hear.addEventListener('click', async () => {
     if (!await voiceReady(voice, true)) return;
     hear.disabled = true;
     hear.textContent = 'Ginagawa…';
     try {
-      const key = [voice, mood, language].join();
-      if (!tried.has(key)) { const [made] = await speakLines([TRY[language]], { voice, mood, language }); tried.set(key, URL.createObjectURL(toWav(made.getChannelData(0)))); }
+      const key = JSON.stringify([voice, mood, language, manner, voice === 'like' && Date.now()]);
+      if (!tried.has(key)) { const [made] = manner ? await narrate([TRY[language]], { voice, mood, language, manner }) : await speakLines([TRY[language]], { voice, mood, language }); tried.set(key, URL.createObjectURL(toWav(made.getChannelData(0)))); }
       trial.src = tried.get(key);
       await trial.play();
     } catch (error) { console.warn(error); status(error.message, true); }
@@ -1596,20 +1597,25 @@ function ttsKeys(node) {
   row.append(hear);
   return [row, make('p', `Libre ang AI Studio pero kaunti lang bawat araw. Isang request ang bawat boses sa isang takbo${node.type === 'tts' && node.values.second ? ', kaya dalawa ito' : ''}. ${node.type === 'tts' && node.values.second ? 'Lagyan ng A: at B: ang simula ng linya para pumili kung sino ang magsasalita.' : ''}`)];
 }
+// The lines as the narrator reads them, already as fast and as firm as he is.
+async function narrate(lines, { voice, mood, language, manner }, { signal, tell = () => {} } = {}) {
+  const made = voice === 'like' ? await Promise.all((await readLines(lines, 'like', { tagalog: language !== 'en', hard: manner.hard, signal })).map(sound)) : await speakLines(lines, { voice, mood, language }, { hard: manner.hard, signal, tell });
+  return Promise.all(made.map((b) => deliver(b, mannerOf(manner))));
+}
 const READING = 2; // another number makes the voices anew: the first ones could have the order to the voice in them
-async function makeTts(node, signal) {
-  const { values } = node;
+async function makeTts(node, signal) { // the Narrator node too
+  const tells = node.type === 'narrator'; const values = tells ? narratorOf(node.values) : node.values;
   const parent = parentOf(graph, node.id);
   const own = values.text.trim() || (TYPES[parent.type].out === 'idea' ? topicOf(parent) : '');
   const given = own ? splitScript(own, 150).map((say) => ({ say, picture: say, motion: '' })) : results[parent.id]?.scenes;
   if (!given?.length) throw new Error('Walang babasahin ang Text to speech. Isulat ang sasabihin, o ikabit ito sa Script.');
   const hard = hardAfter(node);
-  const sign = JSON.stringify([READING, values.voice, values.second, values.mood, values.language, levelOf(hard), given.map((s) => s.say)]);
+  const sign = JSON.stringify([READING, values.voice, values.second, values.mood, values.language, levelOf(hard), given.map((s) => s.say), ...(tells ? [values.manner, loadVoice()?.at] : [])]);
   if (results[node.id]?.scenes?.every((s) => s.audio) && (results[node.id].sign === sign || sessionStorage.getItem('editor-cloud'))) return mark(node.id, 'done', results[node.id].note);
   mark(node.id, 'now', 'Ginagawa ang boses…');
   const lines = own && values.second ? own.split(/\n+/).map((l) => l.trim()).filter(Boolean) : given.map((s) => s.say); // a conversation goes line by line
   const base = own && values.second ? lines.map((say) => ({ say, picture: say, motion: '' })) : given;
-  const made = await speakLines(lines, values, { hard, signal, tell: (say) => showWork(node.id, say, null, 0.5) });
+  const tell = (say) => showWork(node.id, say, null, 0.5); const made = tells ? await narrate(lines, values, { signal, tell }) : await speakLines(lines, values, { hard, signal, tell });
   const { parted } = await import('./tts.js');
   const said = parted(lines, values.second);
   const scenes = base.map((s, i) => ({ ...s, say: said[i].say, audio: toWav(made[i].getChannelData(0)), voiceSeconds: made[i].duration, own: false, take: Date.now() + i }));
@@ -2723,15 +2729,15 @@ async function sendCloud() {
     for (const n of ready) if (n.type === 'trend' && childrenOf(graph, n.id).length) await findTrends(n, control.signal);
     for (const n of ready) if (n.type === 'research' && childrenOf(graph, n.id).length) await doResearch(n, control.signal);
     for (const n of ready) if (n.type === 'script') await writeScript(n, control.signal);
-    const voices = ready.filter((n) => ['tts', 'cast'].includes(n.type) || (n.type === 'myvoice' || (n.type === 'voice' && (n.values.who === 'ako' || wantsGoogle(n)))) && parentOf(graph, n.id).type === 'script');
+    const voices = ready.filter((n) => ['tts', 'narrator', 'cast'].includes(n.type) || (n.type === 'myvoice' || (n.type === 'voice' && (n.values.who === 'ako' || wantsGoogle(n)))) && parentOf(graph, n.id).type === 'script');
     if (voices.length) $('cloudDialog').close();
-    for (const n of voices) await ({ tts: makeTts, cast: makeCast }[n.type] || makeVoices)(n, control.signal);
+    for (const n of voices) await ({ tts: makeTts, narrator: makeTts, cast: makeCast }[n.type] || makeVoices)(n, control.signal);
     if (voices.length) $('cloudDialog').showModal();
     const parts = {};
     for (const n of ready) {
       const { clips, video, picture, sounds, ...r } = results[n.id] || {};
       if ((n.type === 'trend' && (r.ideas || r.topic)) || (n.type === 'calendar' && r.topic) || (n.type === 'prompt' && r.topic) || (n.type === 'research' && r.parts)) parts[n.id] = r;
-      if (['script', 'voice', 'myvoice', 'tts', 'cast'].includes(n.type) && r.scenes) parts[n.id] = { ...r, scenes: await Promise.all(r.scenes.map(async (s) => ({ ...s, audio: s.audio ? await dataOf(s.audio) : null }))) };
+      if (['script', 'voice', 'myvoice', 'tts', 'narrator', 'cast'].includes(n.type) && r.scenes) parts[n.id] = { ...r, scenes: await Promise.all(r.scenes.map(async (s) => ({ ...s, audio: s.audio ? await dataOf(s.audio) : null }))) };
     }
     const list = cloudFiles();
     const topic = ready.filter((n) => ['calendar', 'idea', 'trend', 'prompt'].includes(n.type)).sort((a, b) => (b.type === 'calendar') - (a.type === 'calendar')).map(topicOf)[0] || list[0]?.file.name.replace(/\.[^.]*$/, '') || 'video';
@@ -2988,7 +2994,7 @@ async function start(sure = false) { // sure: the owner has just chosen where it
     for (const n of ready) if (n.type === 'research' && childrenOf(graph, n.id).length) await doResearch(n, control.signal);
     for (const n of ready) if (n.type === 'script') await writeScript(n, control.signal);
     const work = async (list) => {
-      for (const n of list.filter((x) => ['voice', 'myvoice', 'tts', 'cast', 'speech'].includes(x.type)).sort((a, b) => ancestors(graph, a.id).length - ancestors(graph, b.id).length)) await ({ speech: makeSpeech, tts: makeTts, cast: makeCast }[n.type] || makeVoices)(n, control.signal);
+      for (const n of list.filter((x) => ['voice', 'myvoice', 'tts', 'narrator', 'cast', 'speech'].includes(x.type)).sort((a, b) => ancestors(graph, a.id).length - ancestors(graph, b.id).length)) await ({ speech: makeSpeech, tts: makeTts, narrator: makeTts, cast: makeCast }[n.type] || makeVoices)(n, control.signal);
       for (const n of list) if (n.type === 'toon') await drawScenes(n, control.signal);
       for (const n of list) {
         if (TYPES[n.type].out !== 'clips') continue;

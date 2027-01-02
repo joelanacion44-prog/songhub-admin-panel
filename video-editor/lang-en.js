@@ -9435,4 +9435,18 @@ Hangin at kalawakan|Air and space
 Galaw at camera|Motion and camera
 Likido|Liquid
 Pinalitan: {0}. Hanggang {1} dagdag na effect ang sabay, para hindi mag-lag.|Replaced: {0}. Up to {1} added effects at once, so that nothing lags.
-Pinatay muna para hindi mag-lag: {0}|Switched off for now so that nothing lags: {0}`);
+Pinatay muna para hindi mag-lag: {0}|Switched off for now so that nothing lags: {0}
+Boses ng phone (kahit offline)|Voice of the phone (also offline)
+Sa Android app lang ang boses ng phone. Pumili ng ibang boses.|The voice of the phone is only in the Android app. Choose another voice.
+Isang narrator sa buong video: si Ate Ganda, Juan, Pepe, ang sarili mong boses, o isa sa 30 boses. Nandito na ang bilis, tigas at paraan ng basa|One narrator for the whole video: Ate Ganda, Juan, Pepe, your own voice, or one of 30 voices. Speed, firmness and way of reading are here too
+Sino ang narrator?|Who is the narrator?
+Ayon sa narrator|As the narrator does
+Bilis at tigas|Speed and firmness
+Ako ang magtatakda|I set it
+Ate Ganda (AI na babae, masigla)|Ate Ganda (AI woman, lively)
+Juan (AI na lalaki, kuwentista)|Juan (AI man, storyteller)
+Pepe (AI na lalaki, palakaibigan)|Pepe (AI man, friendly)
+Sarili kong boses (naka-save)|My own voice (saved)
+Narrator: si Ate Ganda, Juan o Pepe ang magkukuwento|Narrator: Ate Ganda, Juan or Pepe tells the story
+sarili niyang paraan|in his or her own way
+{0}% ang bilis|{0}% speed`);

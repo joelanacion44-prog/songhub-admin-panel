@@ -1,5 +1,6 @@
 // Free Tagalog voices from Google Gemini, with the owner's own free key. The key stays on this device and goes from the browser straight to Google.
 // Google allows only a few requests a day for free, so all lines of a video go in one request and are cut apart here.
+import { PHONE, phoneLines, phoneNow } from './phone-voice.js';
 import { alignLines, cutSpans } from './align.js';
 import { encodeWav } from './captions.js';
 import { orderHeard, orderText, writtenInEnglish } from './spoken-order.js';
@@ -137,7 +138,7 @@ const bytesOf = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 // manner: how to read it, in English words (delivery.js, tts-voices.js). voice: a name of GEMINI_VOICES, or the measured voice of the owner { pitch, google, style }. Reads the lines and gives { rate, parts: Float32Array[] }, one part for each line.
 // english: what the caller believes; what the lines themselves say comes first, since a wrong language made Google translate the script and read the order aloud.
 export async function speakTagalog(lines, voice, signal, again = true, manner = '', asked = false) {
-  const english = writtenInEnglish(lines, asked);
+  const english = writtenInEnglish(lines, asked); if (voice === PHONE || phoneNow()) return phoneLines(lines, voice, signal, english);
   const key = geminiKey();
   if (!key) throw new Error('Ilagay muna ang libreng Google key.');
   const models = await speakersOf(key, signal);

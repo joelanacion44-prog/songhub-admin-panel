@@ -4,6 +4,7 @@ import { splitScript } from './captions.js';
 import { orderOf, tagOf } from './delivery.js';
 import { bufferOf, geminiKey, geminiReady, GEMINI_VOICES, speakTagalog } from './gemini.js';
 import { loadVoice, soundLike } from './myvoice.js';
+import { canPhone, PHONE, phoneLines, phoneNow } from './phone-voice.js';
 import { call, joinLines, sound } from './voiceover.js';
 
 export const VOICE_CHOICES = [
@@ -14,8 +15,8 @@ export const isGoogle = (who) => Object.hasOwn(GEMINI_VOICES, who);
 // Whether this voice needs the Google key: the Tagalog ones, and one like the owner's for a Tagalog script.
 export const needsGoogle = (who, tagalog) => isGoogle(who) || (who === 'like' && tagalog);
 // Asks for the key when it is needed. A voice like the owner's can go on without it, in the English voice with an accent.
-export const voiceReady = (who, tagalog, skip = '') => (needsGoogle(who, tagalog) && !geminiKey() ? geminiReady(who === 'like' ? 'Ituloy nang may accent' : skip) : Promise.resolve(true));
-export const choicesFor = (language) => VOICE_CHOICES.filter(([id]) => (language === 'tl' ? !['hannah', 'troy'].includes(id) : !isGoogle(id)));
+export const voiceReady = (who, tagalog, skip = '') => (!phoneNow() && needsGoogle(who, tagalog) && !geminiKey() ? geminiReady(who === 'like' ? 'Ituloy nang may accent' : skip) : Promise.resolve(true));
+export const choicesFor = (language) => [...VOICE_CHOICES, ...(canPhone() ? [[PHONE, 'Boses ng phone (kahit offline)']] : [])].filter(([id]) => (language === 'tl' ? !['hannah', 'troy'].includes(id) : !isGoogle(id)));
 
 
 // hard: 0 to 100, how firm the voice should read; the paid copy reads as it does. onStep(i) tells which line is being made; onLine(i, blob) gives each as soon as it is there.
@@ -25,6 +26,9 @@ export async function readLines(lines, who, { tagalog = false, hard = 0, signal,
   const deep = me && me.pitch < 165;
   const out = [];
   const done = async (i, parts) => { out[i] = joinLines(me ? await Promise.all(parts.map(async (p) => ({ ...p, buffer: await soundLike(p.buffer, me) }))) : parts).blob; await onLine(i, out[i]); };
+  if (who === PHONE || phoneNow()) { // the phone reads
+    if (!canPhone()) throw new Error('Sa Android app lang ang boses ng phone. Pumili ng ibang boses.'); for (const [i, text] of lines.entries()) { onStep(i); const { rate, parts } = await phoneLines([text], me || who, signal, !tagalog && ['hannah', 'troy'].includes(who)); await done(i, [{ text, buffer: bufferOf(parts[0], rate) }]); } return out;
+  }
   if (needsGoogle(who, tagalog) && geminiKey()) {
     onStep(0);
     const { rate, parts } = await speakTagalog(lines, me || who, signal, true, orderOf(hard));

@@ -4,7 +4,7 @@ import { robotOn } from './nodes-hud.js';
 
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 export const STYLES = ['komiks', 'cine', 'craft', 'stick', 'block', 'roblox', 'bloke', 'piksel', '']; // as they stand in styles.webp
-const WAVES = new Set('voice myvoice cast tts dub speech podcast music sfx soundfx clean'.split(' '));
+const WAVES = new Set('voice myvoice cast tts narrator dub speech podcast music sfx soundfx clean'.split(' '));
 const APPS = new Set('youtube facebook instagram tiktok'.split(' '));
 const long = (s) => (Number(s) >= 120 ? [`${Math.round(Number(s) / 60)}`, 'min'] : Number(s) ? [`${s}`, 'sec'] : null);
 const hour = (h) => [`${Number(h) % 12 || 12}`, Number(h) < 12 ? 'AM' : 'PM'];
