@@ -24,7 +24,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -36,7 +35,7 @@ import org.json.JSONObject;
 final class Chats {
     interface Ear { void changed(String id); }
     static final int MOST = 40; private static final int JOB = 7, NOTE = 3; private static Chats one;
-    private final Context context; private final File file; private final Handler ui = new Handler(Looper.getMainLooper()); private final ExecutorService net = Executors.newFixedThreadPool(2), disk = Executors.newSingleThreadExecutor(); private final List<JSONObject> list = new ArrayList<>(); private JSONArray stars = new JSONArray(); private final Map<String, Integer> busy = new HashMap<>(); private final List<Ear> ears = new ArrayList<>(); private int count = 0; private String niche = ""; private boolean imported = false;
+    private final Context context; private final File file; private final Handler ui = new Handler(Looper.getMainLooper()); private final ExecutorService net = Work.of(2), disk = Work.of(1); private final List<JSONObject> list = new ArrayList<>(); private JSONArray stars = new JSONArray(); private final Map<String, Integer> busy = new HashMap<>(); private final List<Ear> ears = new ArrayList<>(); private int count = 0; private String niche = ""; private boolean imported = false;
     String open = null; // the talk on the screen: nobody is told about an answer there
 
     static synchronized Chats of(Context c) { if (one == null) one = new Chats(c.getApplicationContext()); return one; }

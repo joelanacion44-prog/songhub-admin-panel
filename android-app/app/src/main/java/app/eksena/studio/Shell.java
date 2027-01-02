@@ -25,7 +25,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** The native screens: Home with Jarvis, the videos on this phone, and all tools, with a bar below. They are there at once and need no internet. */
 final class Shell extends FrameLayout {
@@ -40,7 +39,7 @@ final class Shell extends FrameLayout {
     static final java.util.Set<String> ONLINE = new java.util.HashSet<>(java.util.Arrays.asList("night", "calendar", "youtube", "inbox", "profile", "control", "security", "settings"));
     private boolean online = true;
     void net(boolean now) { if (online == now) return; online = now; draw(); }
-    private final Look look; private final Words words; private final Host host; private final Videos videos; private final FrameLayout body; private final LinearLayout bar; private final Map<String, LinearLayout> tabs = new LinkedHashMap<>(); private final Handler ui = new Handler(Looper.getMainLooper()); private final ExecutorService work = Executors.newFixedThreadPool(2); private final LruCache<String, Bitmap> pictures = new LruCache<String, Bitmap>(24 << 20) { @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); } };
+    private final Look look; private final Words words; private final Host host; private final Videos videos; private final FrameLayout body; private final LinearLayout bar; private final Map<String, LinearLayout> tabs = new LinkedHashMap<>(); private final Handler ui = new Handler(Looper.getMainLooper()); private final ExecutorService work = Work.of(2); private final LruCache<String, Bitmap> pictures = new LruCache<String, Bitmap>(24 << 20) { @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); } };
     private String tab = "home"; private List<Videos.One> list = new ArrayList<>(); private JarvisView jarvis; private String doing = ""; private String openPage = ""; private boolean working = false; private int turn = 0;
 
     Shell(Context context, Words words, Host host) {
@@ -50,7 +49,7 @@ final class Shell extends FrameLayout {
     private String say(String tl, String en) { return words.say(tl, en); }
     String tab() { return tab; }
     void show(String name) { tab = name; draw(); refresh(); }
-    void close() { work.shutdownNow(); }
+    void close() { turn++; ui.removeCallbacksAndMessages(null); work.shutdownNow(); }
     /** What goes on in the pages: which one is open, and whether a video is being made there. */
     void state(String page, boolean busy, String text) { if (page.equals(openPage) && busy == working && text.equals(doing)) return; boolean same = page.equals(openPage) && busy == working; openPage = page; working = busy; doing = text; if (same && doingLine != null) { doingLine.setText(text); return; } if (tab.equals("home")) draw(); }
     void refresh() { int mine = ++turn; work.execute(() -> { List<Videos.One> now = videos.all(); ui.post(() -> { if (mine != turn) return; if (marks(now).equals(marks(list))) return; list = now; if (!tab.equals("all")) draw(); }); }); } // what is the same is not drawn again: a press on it would be lost

@@ -55,7 +55,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -89,7 +88,7 @@ public final class MainActivity extends Activity {
     private boolean seen = false;
     private Site site;
     private Files files;
-    private final ExecutorService work = Executors.newSingleThreadExecutor();
+    private final ExecutorService work = Work.of(1);
     private final Map<Integer, Answer> asked = new HashMap<>();
     private int askCount = 10;
     private ValueCallback<Uri[]> picking;

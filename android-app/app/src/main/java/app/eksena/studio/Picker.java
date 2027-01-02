@@ -17,12 +17,11 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** Which video: one that Eksena made on this phone, one of the Gallery, or a new one. */
 final class Picker extends FrameLayout {
     interface Host { void take(Uri uri); void gallery(); void record(); void close(); }
-    private final ExecutorService work = Executors.newSingleThreadExecutor(); private final Handler ui = new Handler(Looper.getMainLooper());
+    private final ExecutorService work = Work.of(1); private final Handler ui = new Handler(Looper.getMainLooper());
     Picker(Context context, Words words, Host host) { this(context, words, host, null); }
     Picker(Context context, Words words, Host host, List<Videos.One> given) {
         super(context); Look look = new Look(context); setBackgroundColor(0xa002060d); setOnClickListener((v) -> host.close()); LinearLayout b = look.row(LinearLayout.VERTICAL); b.setClickable(true); b.setBackground(look.box(Look.PANEL, 22, Look.LINE)); b.setPadding(look.px(16), look.px(16), look.px(16), look.px(18)); LayoutParams p = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM); p.topMargin = look.px(90); addView(b, p);
