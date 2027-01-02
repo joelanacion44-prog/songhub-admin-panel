@@ -3562,6 +3562,11 @@ async function openEditor() {
   if ((await lastProject)?.clips?.length) $('resume').click();
   else (await desk)?.startPage(() => $('file').click(), () => $('fresh').click());
 }
+// What was chosen in the app before the video: the first thing to do with it, or a skill of an AI cursor.
+async function takeAim() {
+  const [kind, id] = (sessionStorage.getItem('editor-aim') || '').split(':'); sessionStorage.removeItem('editor-aim'); if (!id || !clips.length) return;
+  const m = await desk; if (kind === 'skill') document.dispatchEvent(new CustomEvent('skill-wish', { detail: id })); else m?.aimAt(id, show);
+}
 async function openDesk() {
   if (location.hash === '#huling') { // from the page of projects
     window.history.replaceState(null, '', location.pathname);
@@ -3580,7 +3585,7 @@ async function openDesk() {
     window.history.replaceState(null, '', location.pathname);
     const takes = await store.read('recorded').catch(() => null);
     await lastProject;
-    if (takes?.length) { await addFiles(takes); store.erase('recorded').catch(() => {}); }
+    if (takes?.length) { await addFiles(takes); store.erase('recorded').catch(() => {}); await takeAim(); }
     return undefined;
   }
   if (location.hash === '#editor') return openEditor();
@@ -3778,6 +3783,7 @@ if (window === window.parent) import('./editor-time.js').then(({ createTimebar }
   };
   let skills = null; // the nine AI cursors and their 80 skills
   const openSkills = () => { skills ||= import('./editor-skills.js').then((m) => m.createSkills({ ed: window.studio, status, busy: () => busy || Boolean(kit?.busy()), home: $('panel-skills'), stage: document.querySelector('.stage'), password: () => $('password').value })).catch((error) => { console.warn(error); skills = null; status('Hindi mabuksan ang mga skill. I-check ang internet, tapos pindutin ulit ang Skills.', true); return null; }); skills.then((s) => s?.open()); };
+  document.addEventListener('skill-wish', (e) => { openTab($('tab-skills')); openSkills(); skills?.then((s) => s?.wish(e.detail)); });
   new MutationObserver(() => { if (!$('panel-skills').hidden) openSkills(); }).observe($('panel-skills'), { attributes: true, attributeFilter: ['hidden'] });
   const openKit = () => { if (kit) kit.refresh(); else toolsHere(); };
   $('tab-kit').addEventListener('click', openKit);

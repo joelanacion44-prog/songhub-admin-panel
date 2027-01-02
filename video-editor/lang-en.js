@@ -9572,4 +9572,5 @@ Nailipat ang {0} sa {1}.|{0} was moved to {1}.
 Natanggal ang {0}.|{0} was removed.
 Gumawa muna ng captions para malaman ng cursor kung ano ang sinasabi.|Make captions first, so that the cursor knows what is said.
 Walang nakitang bagay na lugar sa sinasabi. Pumili ng skill at ilagay ito nang mano-mano.|No fitting place was found in what is said. Choose a skill and put it by hand.
-Nailagay na ang lahat ng bagay sa sinasabi. Puwede kang magdagdag nang mano-mano.|All that fits what is said is placed already. You can add more by hand.`);
+Nailagay na ang lahat ng bagay sa sinasabi. Puwede kang magdagdag nang mano-mano.|All that fits what is said is placed already. You can add more by hand.
+Handa na: {0}. Pindutin ang Simulan.|Ready: {0}. Press Start.`);

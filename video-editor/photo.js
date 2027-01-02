@@ -718,6 +718,8 @@ async function keepNow() {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && doc) { clearTimeout(timer); keeping = keeping.then(keepNow); } });
 const last = store.read('photo').catch(() => null);
+// From the list in the app: a picture that was chosen there, and what should happen to it.
+if (/^#simula=\w*$/.test(location.hash)) { const want = location.hash.slice(8); history.replaceState(null, '', location.pathname); store.read('photoGiven').then(async (given) => { await store.erase('photoGiven').catch(() => {}); if (!given?.length) return; aim = want; const box = new DataTransfer(); for (const f of given) box.items.add(f); $('file').files = box.files; $('file').dispatchEvent(new Event('change')); }).catch((error) => console.warn(error)); }
 last.then((saved) => { $('again').hidden = !saved?.doc; });
 $('again').addEventListener('click', async () => {
   const saved = await last;

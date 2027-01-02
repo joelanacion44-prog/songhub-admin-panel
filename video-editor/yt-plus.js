@@ -4,8 +4,9 @@ import { barList, brief, manyLines, whole } from './yt-charts.js';
 
 const HOUR = 3600e3; const DAY = 24 * HOUR; const MANILA = 8 * HOUR;
 export const ROOMS = [['buod', 'Buod'], ['flop', 'Flop report'], ['bantay', 'Bantay'], ['pumatok', 'Ano ang pumatok'], ['video', 'Mga video'], ['tao', 'Mga nanood'], ['kita', 'Layunin at kita'], ['lahat', 'Lahat']];
-const ROOM = 'yt-room'; let room = ROOMS.some(([id]) => id === localStorage.getItem(ROOM)) ? localStorage.getItem(ROOM) : 'buod'; if (location.hash === '#flop') room = 'flop';
+const ROOM = 'yt-room'; let room = ROOMS.some(([id]) => id === localStorage.getItem(ROOM)) ? localStorage.getItem(ROOM) : 'buod'; if (location.hash === '#flop') room = 'flop'; { const asked = location.hash.match(/^#room=(\w+)$/)?.[1]; if (ROOMS.some(([id]) => id === asked)) room = asked; }
 export function goRoom(id) { document.querySelector(`#ytRooms [data-id="${id}"]`)?.click(); document.getElementById('ytRooms')?.scrollIntoView({ block: 'start' }); }
+addEventListener('hashchange', () => { if (/^#room=\w+$/.test(location.hash)) location.reload(); }); // from the app, while this page is open
 // Shows one room; every card says to which it belongs (data-room).
 export function rooms(nav, body, tiles) {
   const show = () => { for (const b of nav.children) b.setAttribute('aria-pressed', String(b.dataset.id === room)); for (const c of body.children) c.classList.toggle('away', room !== 'lahat' && Boolean(c.dataset.room) && c.dataset.room !== room); tiles.classList.toggle('away', !['buod', 'lahat'].includes(room)); };

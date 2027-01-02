@@ -1,6 +1,7 @@
 // The office: what every bot has done for the current project, and the posts that are planned.
 import { openPhone } from './phone.js';
 import { BOTS as WRITERS, EDITOR_BOTS } from './bots.js';
+import { STAFF } from './staff.js';
 import { JOBS, robot } from './crew.js';
 import { canHall } from './hall.js';
 import { splitPost, TYPES } from './graph.js';
@@ -64,15 +65,6 @@ const BOTS = {
   night: { name: '24/7 bot', about: 'Gumagawa ng video kahit patay ang phone.', input: 'Mga paksa ng video, isa bawat linya (hanggang 5)', example: 'Hal.\nTatlong ulam na wala pang ₱100\nPaano mag-ipon sa maliit na sahod', go: 'Gumawa ng mga video', warn: 'Sa cloud ito ginagawa, mga dalawang video bawat oras. Hindi ito ipo-post nang kusa.', link: ['box.html', 'Buksan ang 24/7'] },
 };
 // The rest of the staff can be talked to as well.
-const STAFF = {
-  admin: { name: 'Admin', about: 'Sinasabi sa Manager at sa lahat ng bot ang gusto mong mangyari.', example: 'Hal. Ihanda ang Episode 5: ideya, ads at post para sa TikTok' },
-  manager: { name: 'Manager', about: 'Hinahati ang utos mo sa mga bot at tinitingnan ang gawa nila.', example: 'Hal. Ayusin ang captions at musika, tapos ihanda ang title' },
-  editor: { name: 'Video Editor bot', about: 'Nag-e-edit ng buong video: cut, captions, effects, musika at title.', example: 'Hal. Lakihan ang captions at gawing masaya ang musika', warn: 'Magpadala ng video at siya ang mag-e-edit ng lahat. Puwede ring isulat ang gusto mong baguhin.' },
-  export: { name: 'Export bot', about: 'Ibinibigay ang tapos na video bilang MP4.', example: 'Hal. Ibigay ang tapos na video' },
-  gen: { name: 'AI Video bot', about: 'Gumagawa ng video mula sa ideya mo.', example: 'Hal. Batang mangingisda na nakahuli ng higanteng isda' },
-  security: { name: 'Security bot', about: 'Nagbabantay sa phishing at sa sumusubok pumasok sa account.', example: 'Hal. Paano ko malalaman kung phishing ang link?', link: ['security.html', 'Buksan ang Security'] },
-  it: { name: 'IT bot', about: 'Tinitingnan kung may sira sa site at sa mga koneksiyon.', example: 'Hal. Paano i-check ang mga koneksiyon?', link: ['security.html#checks', 'Buksan ang check-up'] },
-};
 const who = (id) => BOTS[id] || STAFF[id];
 const EDITS = (id) => Boolean(BOTS[id]?.edits);
 const READ_ASKS = {
@@ -1828,6 +1820,9 @@ function autoFromLink() { if (location.hash !== '#auto') return; history.replace
 addEventListener('hashchange', autoFromLink);
 autoFromLink();
 postsFromLink();
+// From the list of the staff in the app: #bot=seo.
+function botFromLink() { const id = location.hash.match(/^#bot=(\w{2,12})$/)?.[1]; if (!id) return; history.replaceState(null, '', location.pathname); if (who(id)) openDesk(id); }
+addEventListener('hashchange', botFromLink); botFromLink();
 await runFromLink();
 // What was planned and not finished goes on by itself in an automatic office. Films that may cost money wait for the owner.
 if (auto.isOn() && !officeRun && !embedded && sessionStorage.getItem(PASSWORD) && !generator.left() && $('screenPlan').hidden && office.plan.some((s) => !s.done && !s.said)) { group.add(ALL, { from: 'manager', text: 'Itutuloy namin ang mga gawaing hindi pa tapos.' }); runOffice(); }

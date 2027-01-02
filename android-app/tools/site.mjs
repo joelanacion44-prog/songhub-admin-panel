@@ -13,6 +13,19 @@ await cp(path.join(here, 'bridge.js'), path.join(www, 'app-bridge.js'));
 // An empty page, over which the native part hands something to the pages.
 await writeFile(path.join(www, 'app-hand.html'), '<!DOCTYPE html>\n<html lang="tl">\n<head>\n  <meta charset="utf-8"><title>Eksena</title><style>body{margin:0;background:#02060d}</style>\n</head>\n<body></body>\n</html>\n');
 
+// What the native screens list, taken from the site itself, so that both always say the same. Every text is [Tagalog, English].
+{
+  const at = (name) => import(path.join(from, name)); const pairs = new Map((await readFile(path.join(from, 'lang-en.js'), 'utf8')).split('\n').map((l) => l.replace(/^window\.siteWords\(`/, '').replace(/`\);$/, '').split('|')).filter((p) => p.length === 2)); const missing = [];
+  const say = (text) => { const [, who, rest] = text.match(/^(.+?)(: .+)$/) || []; if (!pairs.has(text) && pairs.has(`{0}${rest}`)) return [text, pairs.get(`{0}${rest}`).replace('{0}', who)]; if (!pairs.has(text)) missing.push(text); return [text, pairs.get(text) || text]; };
+  const [{ CHANNELS, DAILY, EXAMPLES, TYPES }, { CREW }, { CURSORS, SKILLS, hasWords }, { GOALS }, { BOTS, EDITOR_BOTS }, { STAFF }] = await Promise.all(['graph.js', 'nine.js', 'skills.js', 'editor-panels.js', 'bots.js', 'staff.js'].map(at)); const channel = new Set(Object.values(CHANNELS).flatMap((c) => Object.keys(c)));
+  const recipes = Object.entries(EXAMPLES).map(([id, [name, build]]) => { const { nodes } = build(); return { id, name: say(name), kind: DAILY.includes(id) ? 'daily' : nodes[0].type === 'files' ? 'video' : channel.has(id) ? 'channel' : 'idea', steps: nodes.map((n) => n.type) }; });
+  const types = Object.fromEntries(Object.entries(TYPES).map(([id, t]) => [id, { name: say(t.name), group: t.group }])); const starts = [...(await readFile(path.join(from, 'photo-more.js'), 'utf8')).match(/export const STARTS = \[([\s\S]*?)\n\];/)[1].matchAll(/\['(\w+)', '([^']+)', '([^']+)', [^\]]*?'(#\w{6})'\]/g)].map(([, id, name, about, tone]) => ({ id, name: say(name), about: say(about), tone })); if (starts.length < 5) throw new Error('the beginnings of the photo editor were not found');
+  const rooms = [...(await readFile(path.join(from, 'yt-plus.js'), 'utf8')).match(/export const ROOMS = (\[\[.*?\]\]);/)[1].matchAll(/\['(\w+)', '([^']+)'\]/g)].map(([, id, name]) => ({ id, name: say(name) }));
+  const staff = Object.entries({ ...Object.fromEntries(Object.entries(STAFF).map(([id, b]) => [id, [b.name, b.about]])), ...Object.fromEntries(Object.entries(BOTS).map(([id, b]) => [id, [b.name, b.about]])), ...EDITOR_BOTS, night: ['24/7 bot', 'Gumagawa ng video kahit patay ang phone.'], posting: ['Posting bot', 'Inihahanda ang tapos na video para i-post.'] }).map(([id, [name, about]]) => ({ id, name: say(name), about: say(about) }));
+  await writeFile(path.join(to, 'screens.json'), JSON.stringify({ recipes, types, staff, starts, rooms, crew: CREW.map(({ id, name, about }) => ({ id, name: say(name), about: say(about) })), goals: GOALS.map(([id, name, about, , , tone]) => ({ id, name: say(name), about: say(about), tone })), cursors: CURSORS.map(([id, name, tone, about]) => ({ id, name: say(name), tone, about: say(about) })), skills: SKILLS.map(([id, by, name, words]) => ({ id, by, name: say(name), words: hasWords(id) ? words.split('\n')[0] : '' })) }));
+  await cp(path.join(here, 'art', 'skills.webp'), path.join(to, 'skills.webp')); console.log(`recipes ${recipes.length}, staff ${staff.length}, without English: ${[...new Set(missing)].join(' | ') || 'none'}`);
+}
+
 const css = new Set();
 for (const name of await readdir(www)) {
   if (!name.endsWith('.html')) continue; const file = path.join(www, name); const text = await readFile(file, 'utf8'); if (!/<head[^>]*>/i.test(text)) throw new Error(`no head: ${name}`);

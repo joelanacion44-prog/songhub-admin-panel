@@ -3222,12 +3222,14 @@ async function takeStyle() {
   const style = id === 'flat' ? '' : id; if (!PICTURED.some(([s]) => s === style) || !mayReplace()) return;
   remember(); const next = mine(EXAMPLES[['bloke', 'komiks'].includes(style) ? style : 'piksel'][1]()); const toon = next.nodes.find((n) => n.type === 'toon'); toon.values.style = style; toon.values.show = ''; startOver(next); const idea = graph.nodes.find((n) => n.type === 'idea'); if (idea) openNode(idea.id, true); status('Handa na ang style. Isulat ang ideya mo, tapos pindutin ang Simulan.');
 }
+// From the list of recipes in the app: #ayos=komiks.
+function takeRecipe() { const id = location.hash.match(/^#ayos=(\w{2,20})$/)?.[1]; if (!id || stop) return; history.replaceState(null, '', location.pathname); if (!Object.hasOwn(EXAMPLES, id)) return; $('example').value = id; $('example').dispatchEvent(new Event('change')); if (!DAILY.includes(id)) status(`Handa na: ${EXAMPLES[id][0]}. Pindutin ang Simulan.`); }
 let claude = null; // looks for orders of Claude
-addEventListener('hashchange', () => { takeOrder(); takeStyle(); takeIdea(); takePlan(); takeChat(); autoFromLink(); });
+addEventListener('hashchange', () => { takeOrder(); takeStyle(); takeRecipe(); takeIdea(); takePlan(); takeChat(); autoFromLink(); });
 await takePlan();
 await takeChat();
 await takeIdea();
-await takeStyle(); takeOrder();
+await takeStyle(); takeOrder(); takeRecipe();
 autoFromLink();
 
 /* ---------- everything at once, from the page of the bots ---------- */

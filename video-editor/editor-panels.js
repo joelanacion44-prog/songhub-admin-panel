@@ -65,6 +65,7 @@ export const GOALS = [
 let aim = null;
 // show(tab, id) of the editor; called when the first clips are there.
 export function arrived(show) { const g = aim; aim = null; $('editorStart').hidden = true; document.body.classList.remove('starting'); if (!g) return; show(g[3], g[4]); const el = $(g[4]); el.classList.add('spotted'); setTimeout(() => el.classList.remove('spotted'), 4000); }
+export function aimAt(id, show) { const g = GOALS.find(([k]) => k === id); if (!g) return; aim = g; arrived((tab, el) => requestAnimationFrame(() => show(tab, el))); }
 export async function startPage(pick, fresh) {
   const home = $('editorStart'); $('empty').hidden = true; home.hidden = false; document.body.classList.add('starting'); document.querySelector('.menu span').textContent = 'Editor'; scrollTo(0, 0);
   if (!home.dataset.ready) {

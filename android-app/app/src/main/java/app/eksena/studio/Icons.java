@@ -41,6 +41,7 @@ final class Icons {
         ALL.put("play", "M8 5l11 7-11 7z");
         ALL.put("back", "M14.500 5L7.500 12l7 7");
         ALL.put("go", "M5 12h14M13 6l6 6-6 6");
+        ALL.put("next", "M9 5l7 7-7 7");
         ALL.put("torch", "M13 2L5 13h6l-1 9 8-12h-6z");
         ALL.put("grid", "M4 4h16v16H4zM9.300 4v16M14.700 4v16M4 9.300h16M4 14.700h16");
         ALL.put("gear", "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM9 14.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z");

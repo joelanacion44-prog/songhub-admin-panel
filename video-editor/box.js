@@ -164,7 +164,7 @@ function part(id) {
   for (const b of $('boxTabs').children) b.setAttribute('aria-pressed', String(b.dataset.part === id));
 }
 $('boxTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { part(b.dataset.part); scrollTo({ top: 0 }); } });
-part(['send', 'autos', 'claude'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'videos');
+const partFromLink = () => part(['send', 'autos', 'claude'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'videos'); partFromLink(); addEventListener('hashchange', partFromLink);
 $('toSend').addEventListener('click', () => { part('send'); $('file').click(); });
 const autoSay = (text, bad = false) => { $('autoSay').textContent = text; $('autoSay').classList.toggle('bad', bad); };
 const autoRows = createAutoList({ home: $('autoList'), ask: askBox, say: autoSay, words: 'Buksan sa Nodes', changed(next) { showAutos(next); refresh().catch(() => {}); }, open(a) { location.href = `nodes.html#auto=${a.id}`; } });
