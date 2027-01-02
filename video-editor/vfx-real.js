@@ -1,12 +1,14 @@
 // Effects that work on the footage itself, on the graphics chip: fire and lightning light up what is around them, heat, waves and water bend it.
 // The shader gives light to add (alpha 0) and matter that covers (alpha 1). Everything follows from the time, so the export is the same as the preview.
-export const REAL = [ // id, name, group, usual colour, seconds, sound
+import { HEAD_BODY, pointsAt, ringOf, shapeOf, TRUE_BODY, TRUE_CODE, TRUE_WIDE } from './vfx-true.js';
+export const REAL = [...TRUE_BODY, ...TRUE_WIDE, // id, name, group, usual colour, seconds, sound
   ['rapoy', 'Totoong apoy', 'Totoo', '#ff7a22', 4, 'Prito'], ['rsabog', 'Totoong pagsabog', 'Totoo', '#ff8a30', 2.6, 'Pagsabog'], ['rusok', 'Makapal na usok', 'Totoo', '#8d939e', 4, ''], ['rkidlat', 'Kidlat na umiilaw', 'Totoo', '#a9c8ff', 1.8, 'Pagsabog'],
   ['rbaha', 'Baha', 'Totoo', '#2f6f86', 5, 'Bula'], ['rulan', 'Ulan sa salamin', 'Totoo', '#cfe2ff', 5, ''], ['rhamog', 'Hamog', 'Totoo', '#cdd8ea', 5, ''], ['rinit', 'Init ng hangin', 'Totoo', '#ffffff', 4, ''],
   ['ralon', 'Alon na bumabaluktot', 'Totoo', '#bfe6ff', 1.2, 'Boom'], ['rportal', 'Portal sa kalawakan', 'Totoo', '#ff8b2b', 4.5, 'Paakyat'], ['rbutas', 'Black hole na humihigop', 'Totoo', '#ffb066', 4.5, 'Sub drop'], ['raura', 'Apoy ng enerhiya', 'Totoo', '#46b8ff', 3.5, 'Power up'],
 ];
 export const isReal = (id) => REAL.some(([v]) => v === id);
-const SHARP = new Set(['rbaha', 'rulan', 'rinit', 'ralon', 'rbutas', 'rportal']); // these show the footage itself, so they need every point of it
+const WRAPS = new Set(TRUE_BODY.map(([id]) => id)); export const wraps = (id) => WRAPS.has(id); // takes the shape of a hand or a head
+const SHARP = new Set(['tulan', 'tniyebe', 'tbarya', 'tconfetti', 'tpaputok', 'rbaha', 'rulan', 'rinit', 'ralon', 'rbutas', 'rportal']); // these show the footage itself, so they need every point of it
 
 const HEAD = `precision highp float;
 varying vec2 v;uniform sampler2D tex;uniform vec2 res,c;uniform float R,t,T,ang,seed;uniform vec3 col;
@@ -51,29 +53,38 @@ float t7=t*1.6-r*2.2;vec2 u7=mat2(cos(t7),-sin(t7),sin(t7),cos(t7))*p/max(r,.001
   rbutas: `float L=smoothstep(0.,.9,t)*smoothstep(0.,.6,T-t);float r=length(q);float rs=.42*L;float pull=.34*L*L/max(r,.06);float tw=1.5*L*exp(-r*1.7);float ca=cos(tw),sa=sin(tw);vec2 s=mat2(ca,-sa,sa,ca)*q*(1.-min(.96,pull*.62/(r+.18)));float m=smoothstep(2.7,1.5,r);vec3 A=S(at(s));A.r=S(at(s*1.012)).r;A.b=S(at(s*.988)).b;o=vec4(A,1.)*m;float sh=smoothstep(rs*1.02,rs*.93,r);o.rgb*=1.-sh;
 vec2 dk=vec2(q.x,q.y*3.7+q.x*.32);float rd=length(dk);float t8=6./(rd+.3)-t*2.4;vec2 u8=mat2(cos(t8),-sin(t8),sin(t8),cos(t8))*dk/max(rd,.001);float sw=f2(u8*2.2+vec2(rd*4.5));float disk=smoothstep(rs*1.25,rs*1.7,rd)*smoothstep(rs*4.2+.05,rs*1.8,rd)*(.32+sw*1.25);float front=step(q.y*3.7+q.x*.32,0.);float vis=mix(1.-sh,1.,front);float halo=exp(-abs(r-rs*1.13)*19.)*L*1.25;float dop=1.+.55*(-q.x)/max(.2,rd);o.rgb+=hot(clamp(disk*.95*dop,0.,1.))*disk*vis*L*1.35+hot(.85)*halo;`,
   raura: `float L=live();vec2 p=vec2(q.x,q.y+1.);vec2 w=vec2(f2(vec2(p.x*2.,p.y*1.3-t*3.2)),f2(vec2(p.x*2.+5.,p.y*1.3-t*3.6)))-.5;vec2 z=p+w*vec2(.42,.6);float n=f2(vec2(z.x*4.,z.y*1.35-t*4.4));float wide=.5+.12*sin(z.y*2.);float edge=abs(abs(z.x)-wide*(1.-smoothstep(.6,2.5,z.y)*.82));float I=exp(-edge*(6.5-n*3.))*(.35+n*1.05)*smoothstep(-.1,.25,p.y)*smoothstep(2.75,1.15,z.y+(1.-n)*.75);float inn=smoothstep(wide,0.,abs(z.x))*smoothstep(2.3,.3,z.y)*smoothstep(-.1,.3,p.y)*.22;I=(I+inn)*L*(.86+.14*sin(t*31.));vec3 A=S(v);vec3 light=A*col*(.85/(1.+dot(q,q)*.8))*L;float bo=0.;for(int i=0;i<3;i++){float fi=float(i);float sd=floor(t*13.+fi*3.);if(h1(vec2(sd,fi))>.45){float yy=h1(vec2(sd,fi+4.))*1.6+.2;float xx=(h1(vec2(sd,fi+8.))-.5);float d6=abs(p.x-xx-(n2(vec2(p.y*8.,sd))-.5)*.6);bo+=.011/(d6+.012)*smoothstep(.55,.1,abs(p.y-yy));}}o=vec4(mix(col,vec3(1.),smoothstep(.55,1.15,I)*.8)*I*1.35+light+mix(col,vec3(1.),.75)*min(bo,1.4)*L,smoothstep(.4,1.3,I)*.22);`,
+  ...TRUE_CODE,
 };
-let gl = null; let programs = new Map(); let small = null;
-function start() {
+let gl = null; let programs = new Map(); let small = null; let second = null; let whole = null; // whole: where an effect is drawn first
+// A browser that makes a canvas larger throws away light that has no matter (colour above its alpha). So what is drawn goes out in two: what covers, and then the light, which is added.
+function aside(W, H) {
+  if (!whole) { const p = gl.createProgram(); for (const [kind, text] of [[gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}'], [gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 v;uniform sampler2D s;uniform float light;void main(){vec4 c=texture2D(s,v);gl_FragColor=light>.5?vec4(c.rgb,1.):vec4(0.,0.,0.,c.a);}']]) { const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); } gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p); whole = { p, s: gl.getUniformLocation(p, 's'), light: gl.getUniformLocation(p, 'light'), tex: gl.createTexture(), frame: gl.createFramebuffer(), W: 0, H: 0 }; }
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, whole.tex); if (whole.W !== W || whole.H !== H) { for (const [n, value] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, n, value); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); Object.assign(whole, { W, H }); } gl.activeTexture(gl.TEXTURE0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, whole.frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, whole.tex, 0);
+}
+function start() { second = null; whole = null;
   gl = document.createElement('canvas').getContext('webgl', { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true }); if (!gl) return false; programs = new Map();
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   for (const [k, value] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, value); return true;
 }
 function programOf(id) {
   if (programs.has(id)) return programs.get(id); const p = gl.createProgram();
-  for (const [kind, text] of [[gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}'], [gl.FRAGMENT_SHADER, `${HEAD}${MAIN}${BODY[id]}o=max(o,0.);gl_FragColor=vec4(min(o.rgb,1.),min(o.a,1.));}`]]) { const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); }
+  for (const [kind, text] of [[gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}'], [gl.FRAGMENT_SHADER, `${HEAD}${WRAPS.has(id) ? HEAD_BODY : ''}${MAIN}${BODY[id]}o=max(o,0.);gl_FragColor=vec4(min(o.rgb,1.),min(o.a,1.));}`]]) { const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); }
   gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p); const good = gl.getProgramParameter(p, gl.LINK_STATUS); if (!good && !gl.isContextLost()) console.warn('vfx', id, gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s)).join(' '));
-  programs.set(id, good ? { p, at: Object.fromEntries(['res', 'c', 'R', 't', 'T', 'ang', 'seed', 'col'].map((n) => [n, gl.getUniformLocation(p, n)])) } : null); return programs.get(id);
+  programs.set(id, good ? { p, at: Object.fromEntries(['res', 'c', 'R', 't', 'T', 'ang', 'seed', 'col', 'tex', 'msk', 'seg', 'ring'].map((n) => [n, gl.getUniformLocation(p, n)])) } : null); return programs.get(id);
 }
 // x, y: the middle, R: its size, in pixels of the canvas. fine: the most points of the short side for what has to be reckoned through its depth. True when it was drawn.
-export function drawReal(ctx, id, { x, y, R, angle = 0, since, lasts, colour, seed = 1, fine = 430 }) {
-  if (!BODY[id]) return false;
+export function drawReal(ctx, id, { x, y, R, angle = 0, since, lasts, colour, seed = 1, fine = 430, body = null }) {
+  if (!BODY[id]) return false; if (ctx.tape) ctx.tape.no('the chip of the page'); // tape.js: this moment is drawn by the page
   try {
     if (gl && gl.isContextLost()) gl = null; if (gl === null && !start()) gl = false; const found = gl && programOf(id); if (!found) return false;
-    const { width: w, height: h } = ctx.canvas; const k = Math.min(1, (SHARP.has(id) ? 1440 : fine) / Math.min(w, h)); const [W, H] = [Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k))]; let from = ctx.canvas;
+    const { width: w, height: h } = ctx.canvas; const k = Math.min(1, (SHARP.has(id) ? 1440 : WRAPS.has(id) ? Math.max(fine, 620) : fine) / Math.min(w, h)); const [W, H] = [Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k))]; let from = ctx.canvas;
     if (k < 1) { small ??= document.createElement('canvas').getContext('2d'); if (small.canvas.width !== W || small.canvas.height !== H) Object.assign(small.canvas, { width: W, height: H }); small.drawImage(from, 0, 0, W, H); from = small.canvas; }
     const { canvas } = gl; if (canvas.width !== W || canvas.height !== H) Object.assign(canvas, { width: W, height: H }); gl.viewport(0, 0, W, H); gl.useProgram(found.p); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from);
     const v = parseInt(colour.slice(1), 16); const { at } = found; gl.uniform2f(at.res, W, H); gl.uniform2f(at.c, x * k, y * k); gl.uniform1f(at.R, Math.max(1, R * k)); gl.uniform1f(at.t, Math.max(0, since)); gl.uniform1f(at.T, lasts); gl.uniform1f(at.ang, angle); gl.uniform1f(at.seed, seed % 17 + 0.37); gl.uniform3f(at.col, (v >> 16) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255);
-    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); if (gl.getError()) return false;
-    const { globalAlpha } = ctx; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = globalAlpha; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none'; ctx.shadowBlur = 0; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(canvas, 0, 0, w, h); ctx.restore(); return true;
+    if (WRAPS.has(id)) { const pts = body ? pointsAt(body, since, W, H) : ringOf(x * k, y * k, R * k * 0.55, R * k * 0.7); const ring = !body || Boolean(body.ring); const { canvas: shape, seg } = shapeOf(pts, ring, W, H, Math.max(2, R * k)); second ??= gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, second); for (const [n, value] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, n, value); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, shape); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(at.tex, 0); gl.uniform1i(at.msk, 1); gl.uniform4fv(at.seg, seg); gl.uniform1f(at.ring, ring ? 1 : 0); }
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); aside(W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (gl.getError()) return false;
+    gl.useProgram(whole.p); gl.uniform1i(whole.s, 2); const show = (light) => { gl.uniform1f(whole.light, light); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+    const { globalAlpha } = ctx; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = globalAlpha; ctx.filter = 'none'; ctx.shadowBlur = 0; ctx.imageSmoothingQuality = 'high'; show(0); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(canvas, 0, 0, w, h); show(1); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(canvas, 0, 0, w, h); ctx.restore(); return true;
   } catch (error) { console.warn('vfx', error); gl = false; return false; }
 }

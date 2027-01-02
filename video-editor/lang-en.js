@@ -10366,4 +10366,14 @@ sa bibig|on the mouth
 sa ulo|on the head
 sa mukha|on the face
 sa katawan|on the body
-sa likod|behind`);
+sa likod|behind
+Nasusunog|Burning
+May kuryente|Electrified
+May enerhiya|Full of energy
+Umuusok|Smoking
+Totoong ulan|Real rain
+Totoong niyebe|Real snow
+Totoong paputok|Real fireworks
+Totoong alitaptap|Real fireflies
+Umuulan ng ginto|Raining gold
+Totoong confetti|Real confetti`);

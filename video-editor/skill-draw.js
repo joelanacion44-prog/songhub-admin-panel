@@ -4,6 +4,8 @@ import { fontOf as letters } from './styles.js';
 import { more } from './skill-more.js';
 import { clean as cleanSkills } from './skill-clean.js';
 import { pro } from './skill-pro.js';
+import { skillOf } from './skills.js';
+import { drawReal, REAL } from './vfx-real.js';
 import { drawVfx } from './vfx.js';
 
 if (typeof document !== 'undefined') for (const f of ['600 20px "Playfair Display"', '700 20px "Playfair Display"', '500 20px Archivo', '800 20px Archivo']) document.fonts?.load(f).catch(() => {}); // the first picture already has its letters
@@ -160,11 +162,14 @@ export const drawn = [...Object.keys(HERE), ...Object.keys(WHOLE)];
 export const fillsScreen = (id) => Boolean(WHOLE[id]);
 export const usesPicture = new Set(['pabalat', 'salamin', 'digital', 'palayo', 'lagos', 'vertigo', 'ikot', 'lapit', 'hilig', 'lipat', 'baligtad', 'telepono', 'browser', 'sala', 'labas', 'papel', 'polaroid', 'lumangtv', 'pelikula', 'tatlo', 'berdeng', ...MORE.pictures, ...PRO.pictures, ...CLEAN.pictures]);
 
+// In the professional manner these are not drawn but look filmed (vfx-real.js).
+const FILMED = { apoy: 'rapoy', kidlat: 'rkidlat', ulan: 'tulan', niyebe: 'tniyebe', paputok: 'tpaputok', alitaptap: 'talitaptap', barya: 'tbarya', confetti: 'tconfetti', usok: 'rusok', portal: 'rportal', enerhiya: 'raura', shockwave: 'ralon' };
 // t: the text of the timeline; time: of the video. Returns where it stands, to take hold of it.
 export function drawSkill(c, t, time) {
   neat = t.look === 'pro'; asked = t.tint || ''; SUN = t.tint || (neat ? '#f2b84b' : '#ffd400'); force = t.power ?? 1;
   const { width: W, height: H } = c.canvas; const base = min(W, H); const one = base / 100; const since = time - t.start; const T = t.end - t.start; const left = t.end - time; const x = ((t.x ?? 50) / 100) * W; const y = (t.y / 100) * H; const out = smooth(left / 0.22) * (neat ? smooth(since / 0.2) : 1); const lines = t.text.split('\n').map((l) => l.trim()).filter(Boolean); if (!lines.length || t.quiet) lines.splice(0, 9, '');
   const g = { W, H, x, y, one, base, tint: t.tint, u: (one * t.size) / 12, t: since, T, k: smooth(since / min(0.5, T * 0.3)) * smooth(left / min(0.4, T * 0.25)), out, lines }; c.save(); c.textBaseline = 'middle'; c.lineCap = 'butt'; let at;
+  if (neat && FILMED[t.fx]) { const id = FILMED[t.fx]; const said = t.text.trim() && !t.quiet && t.text !== skillOf(t.fx)?.[3] ? lines[0] : ''; if (drawReal(c, id, { x, y, R: one * t.size * 2.5, angle: (-(t.angle || 0) * PI) / 180, since, lasts: T, colour: t.tint || REAL.find(([v]) => v === id)[3], seed: Math.round(t.start * 7) })) { if (said) { c.translate(x, y); c.globalAlpha = out; write(c, said, 0, 0, 9 * g.u, { fill: '#ffffff', thick: 0.12 }); } c.restore(); return { x, y, wide: 50 * one, high: 50 * one }; } }
   if (HERE[t.fx]) { c.translate(x, y); c.rotate(((t.angle || 0) * PI) / 180); c.globalAlpha = out; at = HERE[t.fx](c, g); } else if (WHOLE[t.fx]) { g.P = usesPicture.has(t.fx) ? copy(c) : c.canvas; at = WHOLE[t.fx](c, g); } c.restore();
   return { x, y, wide: at?.[0] || 30 * one, high: at?.[1] || 30 * one };
 }
