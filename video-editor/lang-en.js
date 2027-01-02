@@ -9449,4 +9449,25 @@ Pepe (AI na lalaki, palakaibigan)|Pepe (AI man, friendly)
 Sarili kong boses (naka-save)|My own voice (saved)
 Narrator: si Ate Ganda, Juan o Pepe ang magkukuwento|Narrator: Ate Ganda, Juan or Pepe tells the story
 sarili niyang paraan|in his or her own way
-{0}% ang bilis|{0}% speed`);
+{0}% ang bilis|{0}% speed
+ElevenLabs: boses mula sa account mo|ElevenLabs: a voice from your account
+Boses sa ElevenLabs|Voice at ElevenLabs
+Palitan ang key|Change the key
+Ikonekta ang ElevenLabs|Connect ElevenLabs
+Nakakonekta na ang ElevenLabs. Pumili ng boses.|ElevenLabs is connected. Choose a voice.
+Napili: {0}. Kailangan ang API key sa device na ito.|Chosen: {0}. This device needs the API key.
+Ikonekta ang account mo, tapos piliin kung sino ang magbabasa.|Connect your account, then choose who reads.
+Kinukuha ang mga boses…|Getting the voices…
+Walang boses sa My Voices mo. Magdagdag muna sa ElevenLabs.|There are no voices in your My Voices. Add one at ElevenLabs first.
+Pumili ng boses|Choose a voice
+Pumili ng boses sa ElevenLabs, o ng ibang narrator.|Choose a voice at ElevenLabs, or another narrator.
+Pumili muna ng boses sa ElevenLabs.|Choose a voice at ElevenLabs first.
+Gumagamit ng credits ng ElevenLabs mo ang bawat basa. Hindi na inuulit ang basa hangga’t pareho ang script at boses.|Every reading uses credits of your ElevenLabs. It is not read again while the script and the voice stay the same.
+Mga boses mo sa ElevenLabs|Your voices at ElevenLabs
+Lalabas dito ang lahat ng boses sa My Voices ng account mo, at puwede silang maging narrator.|All voices in the My Voices of your account appear here, and each can be the narrator.
+Buksan ang API keys ng ElevenLabs|Open the API keys of ElevenLabs
+Gumawa ng key. Payagan ang Text to Speech, at Voices (Read).|Make a key. Allow Text to Speech, and Voices (Read).
+Kopyahin agad ang key na nagsisimula sa sk_ at i-paste dito.|Copy the key that begins with sk_ at once and paste it here.
+Sa device na ito lang naka-save ang key. Gumagamit ng credits ng ElevenLabs mo ang bawat basa.|The key is kept on this device only. Every reading uses credits of your ElevenLabs.
+Hindi maabot ang ElevenLabs. I-check ang internet.|ElevenLabs cannot be reached. Check the internet.
+Galing sa Voice Library ang boses na ito. Kailangan ng bayad na plan ng ElevenLabs para magamit ito rito. Pumili ng ibang boses sa listahan, o mag-upgrade sa ElevenLabs.|This voice is from the Voice Library. It needs a paid plan of ElevenLabs to be used here. Choose another voice, or upgrade at ElevenLabs.`);

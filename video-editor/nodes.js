@@ -57,6 +57,7 @@ import { speakLines } from './tts.js';
 import { loadVoice } from './myvoice.js';
 import { heard, sampleNow, voicePart } from './voicecopy.js';
 import { needsGoogle, readLines, voiceReady } from './voices.js';
+import { elevenKey, elevenLines, elevenReady, elevenVoices, pickedOf } from './eleven.js';
 import { applyMine, readMine } from './mine.js';
 import { CLAUDE_SAYS, commentNow, coverNow, handToClaude, openPublish, postNow } from './publish.js';
 import { askPicture, dollars, falKey, may, overLimit, PRICE, shareOut } from './paid.js';
@@ -451,6 +452,14 @@ function promptPart(node) {
   out.push(row); return out;
 }
 // Everybody who speaks, each with a choice of voice.
+// The voice of the ElevenLabs account that reads.
+function elevenField(node) {
+  const box = make('div', '', 'cast'); const now = pickedOf(node.values.eleven); const keys = make('div', '', 'actions'); const ask = Object.assign(make('button', elevenKey() ? 'Palitan ang key' : 'Ikonekta ang ElevenLabs', elevenKey() ? '' : 'primary'), { type: 'button', disabled: Boolean(stop) }); ask.addEventListener('click', async () => { if (await elevenReady(true)) { render(); status('Nakakonekta na ang ElevenLabs. Pumili ng boses.'); } }); keys.append(ask);
+  if (!elevenKey()) { box.append(make('p', now ? `Napili: ${now.name}. Kailangan ang API key sa device na ito.` : 'Ikonekta ang account mo, tapos piliin kung sino ang magbabasa.'), keys); return box; }
+  const l = make('label', 'Boses sa ElevenLabs'); const s = Object.assign(make('select'), { disabled: true }); s.append(new Option(now ? now.name : 'Kinukuha ang mga boses…', node.values.eleven)); l.append(s); const say = make('p', ''); box.append(l, say, keys);
+  elevenVoices().then((all) => { if (!all.length) { say.textContent = 'Walang boses sa My Voices mo. Magdagdag muna sa ElevenLabs.'; return; } s.replaceChildren(...(now && all.some((v) => v.id === now.id) ? [] : [new Option('Pumili ng boses', '')]), ...all.map((v) => new Option(v.about ? `${v.name} (${v.about})` : v.name, `${v.id}|${v.name.replace(/[|\n]/g, ' ')}`))); s.value = [...s.options].find((o) => now && o.value.startsWith(`${now.id}|`))?.value || ''; s.disabled = Boolean(stop); }).catch((error) => { say.textContent = error.message; say.className = 'bad'; });
+  s.addEventListener('change', () => { remember(); node.values.eleven = s.value; states.delete(node.id); saveGraph(); render(); }); return box;
+}
 function castField(node) {
   const { people = [], voices = {} } = results[node.id] || {}; const box = make('div', '', 'cast');
   if (!people.length) { box.append(make('p', 'Lalabas dito ang mga tauhan pagkatapos ng unang takbo. Mapapalitan mo ang boses ng bawat isa.')); return box; }
@@ -567,7 +576,7 @@ const STATE = { now: 'Gumagawa', done: 'Tapos', bad: 'May problema', skip: 'Nila
 const stateName = (node) => isOff(graph, node) ? 'Nakapatay' : STATE[states.get(node.id)?.kind] || (!isReady(graph, node) ? 'Hindi pa nakakabit' : results[node.id] ? 'May resulta' : 'Handa');
 // What was chosen in a node, in a few words: first what the owner wrote, then what differs from the usual, then the first choices.
 function summaryOf(node) {
-  if (node.type === 'narrator') { const v = node.values; const name = NARRATOR_CHOICES.find(([id]) => id === v.who)?.[1].split(/\s*[,(]/)[0] || v.who; return [name, v.mood === 'own' ? 'sarili niyang paraan' : (TTS_MOODS.find(([id]) => id === v.mood)?.[1].split(',')[0] || ''), v.pace === 'set' ? `${v.speed}% ang bilis` : ''].filter(Boolean).join(', '); }
+  if (node.type === 'narrator') { const v = node.values; const name = v.who === 'eleven' ? pickedOf(v.eleven)?.name || 'ElevenLabs' : NARRATOR_CHOICES.find(([id]) => id === v.who)?.[1].split(/\s*[,(]/)[0] || v.who; return [name, v.who === 'eleven' ? '' : v.mood === 'own' ? 'sarili niyang paraan' : (TTS_MOODS.find(([id]) => id === v.mood)?.[1].split(',')[0] || ''), v.pace === 'set' ? `${v.speed}% ang bilis` : ''].filter(Boolean).join(', '); }
   if (node.type === 'files') { const chosen = files.get(node.id) || []; return chosen.length ? `${chosen.length} file: ${chosen.map((f) => f.name).join(', ')}` : ''; }
   const words = []; const other = []; const usual = []; const brief = (t) => String(t).split(/\s*[,(:]/)[0].trim();
   for (const [name, , kind, first = ''] of TYPES[node.type].fields) {
@@ -686,6 +695,8 @@ function panelFor(node) {
     if (node.type === 'styleedit' && node.values.style !== 'custom' && CUSTOM.some(([n]) => n === name)) continue;
     if (node.type === 'toon' && node.values.show && (name === 'style' ? !Object.hasOwn(DRAMAS, node.values.style) : false)) continue;
     if (kind === 'cast') { inside.append(castField(node)); continue; }
+    if (kind === 'eleven') { if (node.values.who === 'eleven') inside.append(elevenField(node)); continue; }
+    if (node.type === 'narrator' && ((['speed', 'hard'].includes(name) && node.values.pace !== 'set') || (name === 'mood' && node.values.who === 'eleven'))) continue;
     if (['idea', 'prompt'].includes(node.type) && name === 'use' && !files.get(node.id)?.length) continue;
     if (kind === 'image') { inside.append(logoField(node, name, label)); continue; }
     if (kind === 'days') { inside.append(daysField(node)); continue; }
@@ -698,7 +709,7 @@ function panelFor(node) {
     field.dataset.field = name;
     field.addEventListener('focus', () => { field.before_ = JSON.stringify(graph); });
     field.addEventListener('input', () => { node.values[name] = field.value; if (node.type === 'styleedit') ownStyle(node, name); saveGraph(); });
-    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } if (node.type === 'toon') inside.querySelector('.sample')?.replaceWith(sample(node)); if (node.type === 'toon' && name === 'props' && field.value.trim()) loadArt().then(() => { const odd = field.value.split(/[,\n]+/).map((t) => t.trim()).filter((t) => t && !thingOf(t)); if (odd.length) status(`Wala pang larawan para sa ${odd.join(', ')}. Isasama pa rin ito sa AI larawan, pero hindi sa iginuhit at 3D.`); }, () => {}); if (node.type === 'myvoice' || (['styleedit', 'toon'].includes(node.type) && ['style', 'show'].includes(name))) { samePair(node); render(); } if ((node.type === 'script' && name === 'seconds') || node.type === 'schedule') render(); });
+    field.addEventListener('change', () => { if (field.before_) { past.push(field.before_); field.before_ = JSON.stringify(graph); $('undo').disabled = false; } if (node.type === 'narrator' && ['who', 'pace'].includes(name)) { states.delete(node.id); render(); return; } if (node.type === 'toon') inside.querySelector('.sample')?.replaceWith(sample(node)); if (node.type === 'toon' && name === 'props' && field.value.trim()) loadArt().then(() => { const odd = field.value.split(/[,\n]+/).map((t) => t.trim()).filter((t) => t && !thingOf(t)); if (odd.length) status(`Wala pang larawan para sa ${odd.join(', ')}. Isasama pa rin ito sa AI larawan, pero hindi sa iginuhit at 3D.`); }, () => {}); if (node.type === 'myvoice' || (['styleedit', 'toon'].includes(node.type) && ['style', 'show'].includes(name))) { samePair(node); render(); } if ((node.type === 'script' && name === 'seconds') || node.type === 'schedule') render(); });
     const box = make('label', label);
     if (kind.max) {
       const now = make('output', `${field.value}${kind.unit}`);
@@ -1526,7 +1537,7 @@ const wantsGoogle = (n) => ['tts', 'dub', 'cast'].includes(n.type) || (n.type ==
 // The free key of Google is asked before the work starts. In the cloud there is nobody to ask: those voices came along.
 async function voicesReady(ready) {
   if (sessionStorage.getItem('editor-cloud')) return true;
-  for (const n of ready) if (wantsGoogle(n) && !await voiceReady(n.type === 'myvoice' ? 'like' : n.values.who || n.values.voice || n.values.narrator, true)) { status('Ilagay ang libreng Google key, o pumili ng ibang boses.', true); return false; }
+  for (const n of ready) if (n.type === 'narrator' && n.values.who === 'eleven') { if (!await elevenReady() || !pickedOf(n.values.eleven)) { openNode(n.id); status('Pumili ng boses sa ElevenLabs, o ng ibang narrator.', true); return false; } } else if (wantsGoogle(n) && !await voiceReady(n.type === 'myvoice' ? 'like' : n.type === 'narrator' ? narratorOf(n.values).voice : n.values.who || n.values.voice || n.values.narrator, true)) { status('Ilagay ang libreng Google key, o pumili ng ibang boses.', true); return false; }
   return true;
 }
 // The speech node: ready settings, and the first line to listen to without a run.
@@ -1578,15 +1589,15 @@ async function makeSpeech(node, signal) {
 const TRY = { tl: 'Magandang araw! Ganito ang magiging tunog ko sa video mo.', en: 'Hello! This is how I will sound in your video.' };
 const tried = new Map();
 function ttsKeys(node) {
-  const { voice, mood, language, manner } = node.type === 'narrator' ? narratorOf(node.values) : node.values;
+  const { voice, mood, language, manner, eleven } = node.type === 'narrator' ? narratorOf(node.values) : node.values;
   const hear = Object.assign(make('button', 'Pakinggan ang boses'), { type: 'button', disabled: Boolean(stop) });
   hear.addEventListener('click', async () => {
-    if (!await voiceReady(voice, true)) return;
+    if (voice === 'eleven' ? !await elevenReady() : !await voiceReady(voice, true)) return; if (voice === 'eleven' && !eleven) return void status('Pumili muna ng boses sa ElevenLabs.', true);
     hear.disabled = true;
     hear.textContent = 'Ginagawa…';
     try {
-      const key = JSON.stringify([voice, mood, language, manner, voice === 'like' && Date.now()]);
-      if (!tried.has(key)) { const [made] = manner ? await narrate([TRY[language]], { voice, mood, language, manner }) : await speakLines([TRY[language]], { voice, mood, language }); tried.set(key, URL.createObjectURL(toWav(made.getChannelData(0)))); }
+      const key = JSON.stringify([voice, eleven, mood, language, manner, voice === 'like' && Date.now()]);
+      if (!tried.has(key)) { const [made] = manner ? await narrate([TRY[language]], { voice, mood, language, manner, eleven }) : await speakLines([TRY[language]], { voice, mood, language }); tried.set(key, URL.createObjectURL(toWav(made.getChannelData(0)))); }
       trial.src = tried.get(key);
       await trial.play();
     } catch (error) { console.warn(error); status(error.message, true); }
@@ -1595,11 +1606,12 @@ function ttsKeys(node) {
   });
   const row = make('div', '', 'actions');
   row.append(hear);
+  if (node.type === 'narrator' && ['eleven', 'phone', 'like'].includes(node.values.who)) return [row, ...(node.values.who === 'eleven' ? [make('p', 'Gumagamit ng credits ng ElevenLabs mo ang bawat basa. Hindi na inuulit ang basa hangga’t pareho ang script at boses.')] : [])];
   return [row, make('p', `Libre ang AI Studio pero kaunti lang bawat araw. Isang request ang bawat boses sa isang takbo${node.type === 'tts' && node.values.second ? ', kaya dalawa ito' : ''}. ${node.type === 'tts' && node.values.second ? 'Lagyan ng A: at B: ang simula ng linya para pumili kung sino ang magsasalita.' : ''}`)];
 }
 // The lines as the narrator reads them, already as fast and as firm as he is.
-async function narrate(lines, { voice, mood, language, manner }, { signal, tell = () => {} } = {}) {
-  const made = voice === 'like' ? await Promise.all((await readLines(lines, 'like', { tagalog: language !== 'en', hard: manner.hard, signal })).map(sound)) : await speakLines(lines, { voice, mood, language }, { hard: manner.hard, signal, tell });
+async function narrate(lines, { voice, mood, language, manner, eleven }, { signal, tell = () => {} } = {}) {
+  if (voice === 'eleven' && (!elevenKey() || !eleven)) throw new Error('Ikonekta ang ElevenLabs sa Narrator at pumili ng boses.'); const made = voice === 'eleven' ? await Promise.all((await elevenLines(lines, eleven, { signal, tell, language })).map(sound)) : voice === 'like' ? await Promise.all((await readLines(lines, 'like', { tagalog: language !== 'en', hard: manner.hard, signal })).map(sound)) : await speakLines(lines, { voice, mood, language }, { hard: manner.hard, signal, tell });
   return Promise.all(made.map((b) => deliver(b, mannerOf(manner))));
 }
 const READING = 2; // another number makes the voices anew: the first ones could have the order to the voice in them
@@ -1610,7 +1622,7 @@ async function makeTts(node, signal) { // the Narrator node too
   const given = own ? splitScript(own, 150).map((say) => ({ say, picture: say, motion: '' })) : results[parent.id]?.scenes;
   if (!given?.length) throw new Error('Walang babasahin ang Text to speech. Isulat ang sasabihin, o ikabit ito sa Script.');
   const hard = hardAfter(node);
-  const sign = JSON.stringify([READING, values.voice, values.second, values.mood, values.language, levelOf(hard), given.map((s) => s.say), ...(tells ? [values.manner, loadVoice()?.at] : [])]);
+  const sign = JSON.stringify([READING, values.voice, values.second, values.mood, values.language, levelOf(hard), given.map((s) => s.say), ...(tells ? [values.manner, values.eleven || loadVoice()?.at] : [])]);
   if (results[node.id]?.scenes?.every((s) => s.audio) && (results[node.id].sign === sign || sessionStorage.getItem('editor-cloud'))) return mark(node.id, 'done', results[node.id].note);
   mark(node.id, 'now', 'Ginagawa ang boses…');
   const lines = own && values.second ? own.split(/\n+/).map((l) => l.trim()).filter(Boolean) : given.map((s) => s.say); // a conversation goes line by line

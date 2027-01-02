@@ -41,9 +41,9 @@ export const NARRATORS = [
   ['juan', 'Juan', 'AI na lalaki, kuwentista', 'alnilam', 'matigas', { speed: 110, hard: 40 }],
   ['pepe', 'Pepe', 'AI na lalaki, palakaibigan', 'achird', '', { speed: 115, hard: 15 }],
 ];
-export const NARRATOR_CHOICES = [...NARRATORS.map(([id, name, what]) => [id, `${name} (${what})`]), ['like', 'Sarili kong boses (naka-save)'], ...TTS_CHOICES];
+export const NARRATOR_CHOICES = [...NARRATORS.map(([id, name, what]) => [id, `${name} (${what})`]), ['eleven', 'ElevenLabs: boses mula sa account mo'], ['like', 'Sarili kong boses (naka-save)'], ...TTS_CHOICES];
 // The values of the Narrator node as the voice takes them; "own" for the way or the speed of the narrator himself. Pure.
-export function narratorOf(v) { const n = NARRATORS.find(([id]) => id === v.who); return { voice: n ? n[3] : v.who, second: '', mood: v.mood === 'own' ? (n ? n[4] : '') : v.mood, language: v.language, text: v.text || '', manner: n && v.pace === 'own' ? n[5] : v.pace === 'own' ? { speed: 110, hard: 35 } : { speed: Number(v.speed), hard: Number(v.hard) } }; }
+export function narratorOf(v) { const n = NARRATORS.find(([id]) => id === v.who); return { voice: n ? n[3] : v.who, ...(v.who === 'eleven' && { eleven: String(v.eleven || '').split('|')[0] }), second: '', mood: v.mood === 'own' ? (n ? n[4] : '') : v.mood, language: v.language, text: v.text || '', manner: n && v.pace === 'own' ? n[5] : v.pace === 'own' ? (v.who === 'eleven' ? { speed: 100, hard: 0 } : { speed: 110, hard: 35 }) : { speed: Number(v.speed), hard: Number(v.hard) } }; }
 // How it is read: [id, name, the order to the voice]. The order is in English for every language: a Filipino one was sometimes read aloud with the script.
 export const TTS_MOODS = [
   ['', 'Natural, nagkukuwento', ''],
