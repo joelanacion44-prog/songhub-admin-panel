@@ -87,7 +87,7 @@ public final class MainActivity extends Activity {
     private String wish = "";
     private boolean seen = false;
     private Site site;
-    private Files files;
+    private Files files; private Films films; private final List<Uri> picked = java.util.Collections.synchronizedList(new ArrayList<>()); // what the person chose for the pages: a film reads it where it is
     private final ExecutorService work = Work.of(1);
     private final Map<Integer, Answer> asked = new HashMap<>();
     private int askCount = 10;
@@ -101,7 +101,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        root = new FrameLayout(this); root.setBackgroundColor(0xff02060d); setContentView(root); site = new Site(getAssets()); files = new Files(getApplicationContext()); words = new Words(this); lists = new Lists(this, words); chats = Chats.of(this); net = Net.of(this);
+        root = new FrameLayout(this); root.setBackgroundColor(0xff02060d); setContentView(root); site = new Site(getAssets()); files = new Files(getApplicationContext()); films = new Films(this, files); words = new Words(this); lists = new Lists(this, words); chats = Chats.of(this); net = Net.of(this);
         PackageInfo engine = WebViewCompat.getCurrentWebViewPackage(this);
         if (engine == null || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) { oldEngine(); return; }
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG); open(); home("home"); net.hear(netEar); netNow(net.online()); if (state == null) take(getIntent()); if (state == null && Intent.ACTION_MAIN.equals(getIntent().getAction()) && android.animation.ValueAnimator.areAnimatorsEnabled()) { SplashView[] s = { null }; s[0] = new SplashView(this, () -> root.removeView(s[0])); root.addView(s[0], Look.fill()); } // Home is built behind it, so nobody waits for the picture
@@ -302,7 +302,7 @@ public final class MainActivity extends Activity {
 
     private final class Pages extends WebViewClient {
         @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-            Uri uri = request.getUrl(); String path = uri.getPath(); if (Site.isOurs(uri) && path != null && path.startsWith("/__given/")) return givenFile(path.substring(9)); if (Site.isOurs(uri) && path != null && path.startsWith("/__voice/")) return voiceFile(path.substring(9)); if (Site.isOurs(uri) && "/app-bridge.js".equals(path)) { WebResourceResponse r = site.answer(uri, request.getMethod()); String first = Mine.script(MainActivity.this); if (r == null || r.getData() == null || first.isEmpty()) return r; try (java.io.InputStream in = r.getData()) { java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); o.write(first.getBytes(java.nio.charset.StandardCharsets.UTF_8)); byte[] b = new byte[16384]; for (int n; (n = in.read(b)) > 0;) o.write(b, 0, n); r.setData(new java.io.ByteArrayInputStream(o.toByteArray())); return r; } catch (java.io.IOException e) { return site.answer(uri, request.getMethod()); } } return site.answer(uri, request.getMethod());
+            Uri uri = request.getUrl(); String path = uri.getPath(); if (Site.isOurs(uri) && path != null && path.startsWith("/__given/")) return givenFile(path.substring(9)); if (Site.isOurs(uri) && path != null && path.startsWith("/__film/")) return films.answer(path.substring(8)); if (Site.isOurs(uri) && path != null && path.startsWith("/__voice/")) return voiceFile(path.substring(9)); if (Site.isOurs(uri) && "/app-bridge.js".equals(path)) { WebResourceResponse r = site.answer(uri, request.getMethod()); String first = Mine.script(MainActivity.this); if (r == null || r.getData() == null || first.isEmpty()) return r; try (java.io.InputStream in = r.getData()) { java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); o.write(first.getBytes(java.nio.charset.StandardCharsets.UTF_8)); byte[] b = new byte[16384]; for (int n; (n = in.read(b)) > 0;) o.write(b, 0, n); r.setData(new java.io.ByteArrayInputStream(o.toByteArray())); return r; } catch (java.io.IOException e) { return site.answer(uri, request.getMethod()); } } return site.answer(uri, request.getMethod());
         }
         @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl(); if (!request.isForMainFrame()) return false;
@@ -350,6 +350,11 @@ public final class MainActivity extends Activity {
         switch (op) {
             case "open": case "part": case "keep": case "drop":
                 if (op.equals("open") && o.optString("use").equals("save") && Build.VERSION.SDK_INT < 29) { need(new String[] { Manifest.permission.WRITE_EXTERNAL_STORAGE }, (yes) -> { if (yes) file(op, o, id, reply); else answer(reply, id, null, "Walang pahintot sa storage"); }); return; } file(op, o, id, reply); return;
+            case "same": work.execute(() -> answer(reply, id, films.same(o, picked, given), null)); return;
+            case "whole": work.execute(() -> { try { films.take(o.optString("key"), files.whole(o.optString("key"))); answer(reply, id, true, null); } catch (Exception e) { answer(reply, id, null, words(e)); } }); return;
+            case "film": films.start(o, (part) -> runOnUiThread(() -> { try { reply.postMessage(new JSONObject().put("id", id).put("part", part).toString()); } catch (Exception e) { /* the page is gone */ } }), (value, error) -> answer(reply, id, value, error)); return;
+            case "filmstop": films.stop(); answer(reply, id, true, null); return;
+            case "filmdrop": work.execute(() -> { films.drop(o.optJSONArray("keys")); answer(reply, id, true, null); }); return;
             case "share": work.execute(() -> { try { share(o, id, reply); } catch (Exception e) { answer(reply, id, null, words(e)); } }); return;
             case "copy": ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Eksena", o.optString("text"))); answer(reply, id, true, null); return;
             case "awake": awake(o.optBoolean("on")); answer(reply, id, true, null); return;
@@ -370,7 +375,7 @@ public final class MainActivity extends Activity {
         }
     }
     private void file(String op, JSONObject o, int id, JavaScriptReplyProxy reply) {
-        work.execute(() -> { try { String key = o.optString("key"); Object value = true; if (op.equals("open")) value = files.start(o.optString("name"), o.optString("type"), o.optString("use").equals("share")); else if (op.equals("part")) files.part(key, Base64.decode(o.getString("data"), Base64.DEFAULT)); else if (op.equals("keep")) value = files.keep(key); else files.drop(key); answer(reply, id, value, null); } catch (Exception e) { answer(reply, id, null, words(e)); } });
+        work.execute(() -> { try { String key = o.optString("key"); Object value = true; if (op.equals("open")) value = files.start(o.optString("name"), o.optString("type"), !o.optString("use").equals("save")); else if (op.equals("part")) files.part(key, Base64.decode(o.getString("data"), Base64.DEFAULT)); else if (op.equals("keep")) value = files.keep(key); else files.drop(key); answer(reply, id, value, null); } catch (Exception e) { answer(reply, id, null, words(e)); } });
     }
     private void share(JSONObject o, int id, JavaScriptReplyProxy reply) throws Exception {
         JSONArray keys = o.optJSONArray("keys"); ArrayList<Uri> list = new ArrayList<>(); String kind = null; for (int i = 0; keys != null && i < keys.length(); i++) { Object[] f = files.shared(keys.getString(i)); list.add((Uri) f[0]); String type = (String) f[1]; kind = kind == null || kind.equals(type) ? type : "*/*"; }
@@ -415,7 +420,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data); if (code == PROVE) { Answer then = proof; proof = null; proving = false; if (then != null) then.then(result == RESULT_OK); return; } if (code != GALLERY && (code != PICK || picking == null)) return; List<Uri> list = new ArrayList<>(); if (result == RESULT_OK && data != null) { if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) list.add(data.getClipData().getItemAt(i).getUri()); else if (data.getData() != null) list.add(data.getData()); }
-        list.removeIf((u) -> u == null || !"content".equals(u.getScheme())); if (code == GALLERY) { if (!list.isEmpty()) taken(list); return; } picking.onReceiveValue(list.isEmpty() ? null : list.toArray(new Uri[0])); picking = null;
+        list.removeIf((u) -> u == null || !"content".equals(u.getScheme())); if (code == GALLERY) { if (!list.isEmpty()) taken(list); return; } picked.addAll(list); while (picked.size() > 200) picked.remove(0); picking.onReceiveValue(list.isEmpty() ? null : list.toArray(new Uri[0])); picking = null;
     }
 
     /* ---------- the back key, and the life of the app ---------- */
@@ -426,5 +431,5 @@ public final class MainActivity extends Activity {
     @Override protected void onStart() { super.onStart(); seen = true; secret(); if (web != null) guard(); if (!rooms.isEmpty() && rooms.get(rooms.size() - 1) instanceof Place) ((Place) rooms.get(rooms.size() - 1)).draw(); WorkService.seen(this); if (chats != null) chats.open = chat == null ? null : chats.open; if (atHome() && shell != null) shell.refresh(); if (voicePage != null) voicePage.drawVoices(); if (cam != null) cam.seen(true); }
     @Override protected void onStop() { super.onStop(); seen = false; if (shut == null && !proving) left = Math.max(1, android.os.SystemClock.elapsedRealtime()); if (voicePage != null) voicePage.end(); if (cam != null) cam.seen(false); }
     @Override protected void onPause() { super.onPause(); if (talker != null) talker.rest(); CookieManager.getInstance().flush(); } // the page is not paused: a video that is being made goes on as long as Android allows
-    @Override protected void onDestroy() { if (talker != null) talker.end(); if (net != null) net.leave(netEar); if (chat != null) chat.end(); if (cam != null) cam.end(); closePlayer(); WorkService.stop(this); if (shell != null) shell.close(); if (web != null) { root.removeAllViews(); web.destroy(); web = null; } work.shutdown(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (talker != null) talker.end(); if (net != null) net.leave(netEar); if (chat != null) chat.end(); if (cam != null) cam.end(); closePlayer(); if (films != null) films.stop(); WorkService.stop(this); if (shell != null) shell.close(); if (web != null) { root.removeAllViews(); web.destroy(); web = null; } work.shutdown(); super.onDestroy(); }
 }

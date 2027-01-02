@@ -2,7 +2,7 @@ import { drawPro } from './pro-shader.js';
 import { besideAt, captionAt } from './captions.js';
 import { drawBorder } from './borders.js';
 import { cutOut } from './cutout.js';
-import { refine } from './detail.js';
+import { detailed, refine } from './detail.js';
 import { drawMulti, isMulti } from './multi.js';
 import { drawScene } from './scenes.js';
 import { drawExtra } from './effects.js';
@@ -461,11 +461,12 @@ function backdrop(ctx, m, s, pose) {
     return;
   }
   // Shrinking and enlarging blurs cheaply and works in browsers without canvas filters.
-  tiny.canvas.width = 40;
-  tiny.canvas.height = Math.max(1, Math.round((40 * height) / width));
-  place(tiny, m.el, m, true, { zoom: 1.1 });
+  const low = Math.max(1, Math.round((40 * height) / width)); const small = ctx.tape ? ctx.tape.second('T', 40, low) : tiny;
+  small.canvas.width = 40;
+  small.canvas.height = low;
+  place(small, m.el, m, true, { zoom: 1.1 });
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(tiny.canvas, 0, 0, width, height);
+  ctx.drawImage(small.canvas, 0, 0, width, height);
   ctx.fillStyle = 'rgba(0,0,0,.35)';
   ctx.fillRect(0, 0, width, height);
 }
@@ -536,6 +537,7 @@ function figure(ctx, el, m, fill, pose) {
 function drawMedia(ctx, m, s) {
   const { width, height } = ctx.canvas;
   const { clip } = m;
+  if (ctx.tape && ((clip.cut && clip.cut !== 'none') || (clip.mask && clip.mask !== 'none') || detailed(clip) || toned(clip))) ctx.tape.no('the chip of the page works on this clip'); // tape.js
   const pose = poseOf(m);
   const fill = clip.fit !== 'blur';
   const cut = clip.cut && clip.cut !== 'none' ? cutOut(m) : m.el;
@@ -581,7 +583,7 @@ function drawMedia(ctx, m, s) {
 }
 
 const endings = new WeakMap(); // drawing context -> { id, canvas }: the last picture of the clip that is ending
-const incoming = surface();
+const arriving = surface();
 
 // The covers of this moment as [what was given, where it is now]. In a video of another shape the footage lies elsewhere, and the cover with it.
 function coversOf({ canvas }, m, s) {
@@ -608,10 +610,11 @@ function drawFootage(ctx, m, s) {
   const { width, height } = ctx.canvas;
   const name = m.clip.transition || s.transition;
   const length = Math.min(s.transitionSeconds, (m.elapsed + m.left) / 2);
-  const before = endings.get(ctx);
+  const before = ctx.tape ? ctx.tape.ending : endings.get(ctx);
   const p = m.elapsed / length;
   const known = name === 'mix' || Object.hasOwn(TRANSITIONS, name);
   if (known && !m.first && p < 1 && before?.id === m.previous && sameCovers(before.covers, s.texts.filter(isCover)) && before.canvas.width === width && before.canvas.height === height) {
+    const incoming = ctx.tape ? ctx.tape.second('B', width, height) : arriving;
     incoming.canvas.width = width;
     incoming.canvas.height = height;
     drawMedia(incoming, m, s);
@@ -632,6 +635,7 @@ function drawFootage(ctx, m, s) {
 const sameCovers = (a, b) => a.length === b.length && a.every((t, i) => t === b[i]);
 function rememberEnding(ctx, m, s) {
   if (m.last || m.left > 0.2) return;
+  if (ctx.tape) { if (m.clip.room || m.clip.grade || m.clip.lab?.length) ctx.tape.no('looks at the end of a clip'); ctx.tape.keep(m.clip.id, s.texts.filter(isCover)); return; }
   let entry = endings.get(ctx);
   if (!entry) endings.set(ctx, entry = { canvas: document.createElement('canvas') });
   entry.id = m.clip.id;
@@ -647,6 +651,7 @@ export function drawOverlay(ctx, given, time) {
   const o = moved(given, time);
   const { width, height } = ctx.canvas;
   const { cx, cy, bw, bh } = boxOf(o, width, height, o.w, o.h);
+  if (ctx.tape && o.cut && o.cut !== 'none') ctx.tape.no('a cut-out over the clip');
   const el = o.cut && o.cut !== 'none' ? cutOut({ clip: o, el: o.el, w: o.w, h: o.h, stamp: o.stamp, person: o.person }) : o.el;
   const p = o.enter === 'none' ? 1 : Math.min(1, Math.max(0.02, (time - o.start) / 0.35));
   const q = o.enter === 'none' ? 1 : Math.min(1, Math.max(0, (o.end - time) / 0.25));
@@ -861,7 +866,7 @@ export function drawFrame(ctx, media, given) {
   ctx.textBaseline = 'alphabetic';
   const filter = filterOf(s);
   let worn;
-  if (filter) {
+  if (ctx.tape) { worn = drawFootage(ctx, media, s); if (!worn) rememberEnding(ctx, media, s); ctx.tape.top(filter); } else if (filter) {
     // Filter the finished picture once; transitions and masks draw it in several steps.
     whole.canvas.width = width;
     whole.canvas.height = height;
@@ -876,6 +881,7 @@ export function drawFrame(ctx, media, given) {
   }
   const texts = s.texts.filter((t) => !isCover(t) && t.text.trim() && s.time >= t.start && s.time < t.end);
   const behind = texts.filter((t) => t.behind);
+  if (behind.length && ctx.tape) ctx.tape.no('words behind the person');
   if (behind.length) { drawBehind(ctx, media, s, behind, filter); hide(ctx, media, s); }
   if (!worn) wearLooks(ctx, media, s);
   if (media.clip.fx === 'echo' || s.effect === 'echo') drawEcho(ctx, s.time);

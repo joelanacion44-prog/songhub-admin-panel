@@ -13,14 +13,14 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.util.HashMap;
+
 import java.util.Map;
 
 /** Files that come out of the page in parts: to the Gallery or Downloads, or into a folder from which another app may take them. Used from one thread only. */
 final class Files {
     private static final class Open { OutputStream out; Uri uri; File file; String type; String place; }
     private final Context context;
-    private final Map<String, Open> open = new HashMap<>();
+    private final Map<String, Open> open = new java.util.concurrent.ConcurrentHashMap<>();
     private int count = 0;
 
     Files(Context context) { this.context = context; clear(new File(context.getCacheDir(), "shared")); }
@@ -30,7 +30,7 @@ final class Files {
 
     String start(String name, String type, boolean share) throws IOException {
         Open o = new Open(); String key = "f" + (++count); name = clean(name); int semi = type.indexOf(';'); o.type = (semi < 0 ? type : type.substring(0, semi)).trim(); if (o.type.isEmpty()) o.type = "application/octet-stream";
-        if (share) { File dir = new File(context.getCacheDir(), "shared/" + key); if (!dir.mkdirs() && !dir.isDirectory()) throw new IOException("Walang mapaglagyan"); o.file = new File(dir, name); o.out = new FileOutputStream(o.file); o.uri = FileProvider.getUriForFile(context, context.getPackageName() + ".files", o.file); }
+        if (share) { File dir = new File(context.getCacheDir(), "shared/" + key); if (!dir.mkdirs() && !dir.isDirectory()) throw new IOException("Walang mapaglagyan"); o.file = new File(dir, name); o.out = new FileOutputStream(o.file); }
         else {
             boolean video = o.type.startsWith("video/"); boolean image = o.type.startsWith("image/") && !o.type.contains("svg"); boolean sound = o.type.startsWith("audio/"); String folder = video ? Environment.DIRECTORY_MOVIES : image ? Environment.DIRECTORY_PICTURES : sound ? Environment.DIRECTORY_MUSIC : Environment.DIRECTORY_DOWNLOADS; o.place = video || image ? "Gallery (Eksena)" : sound ? "Music/Eksena" : "Downloads/Eksena";
             if (Build.VERSION.SDK_INT >= 29) {
@@ -49,6 +49,10 @@ final class Files {
         return o.place;
     }
     void drop(String key) throws IOException { Open o = open.remove(key); if (o == null) return; try { o.out.close(); } catch (IOException ignored) { /* it goes away */ } if (o.file != null) o.file.delete(); else context.getContentResolver().delete(o.uri, null, null); }
+    /** A file that came in parts, ready to be read here. */
+    File whole(String key) throws IOException { Open o = get(key); o.out.close(); open.remove(key); if (o.file == null) throw new IOException("Nawala ang file"); return o.file; }
+    /** Puts a finished file in the Gallery and says where. */
+    String add(File f, String name, String type) throws IOException { String key = start(name, type, false); try (java.io.InputStream in = new java.io.FileInputStream(f)) { OutputStream out = get(key).out; byte[] b = new byte[1 << 18]; for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n); return keep(key); } catch (IOException e) { drop(key); throw e; } }
     /** The address and the kind of a file that is ready to be shared. */
-    Object[] shared(String key) throws IOException { Open o = get(key); o.out.close(); open.remove(key); return new Object[] { o.uri, o.type }; }
+    Object[] shared(String key) throws IOException { Open o = get(key); o.out.close(); open.remove(key); return new Object[] { FileProvider.getUriForFile(context, context.getPackageName() + ".files", o.file), o.type }; }
 }

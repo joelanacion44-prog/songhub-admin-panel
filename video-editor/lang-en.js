@@ -10328,4 +10328,6 @@ Sabihin ang sukat ng bawat sangkap|Tell the amount of every ingredient
 Sabihin agad kung nasaan|Tell at once where it is
 Magbigay ng totoong halimbawa na may bilang|Give a real example with numbers
 Huwag mangako ng siguradong kita|Never promise certain income
-Lagyan ng kaunting biro|Add a little humor`);
+Lagyan ng kaunting biro|Add a little humor
+Tapos na. Naka-save na sa {0}.{1}|Done. Saved to {0}.{1}
+Tapos na. Naka-save na sa {0}.|Done. Saved to {0}.`);

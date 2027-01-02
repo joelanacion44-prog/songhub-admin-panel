@@ -3317,6 +3317,7 @@ function offerDownload(blob, note = '') {
   $('download').href = downloadUrl;
   $('download').download = name;
   $('download').textContent = `I-download (${extension.toUpperCase()}, ${(blob.size / 1e6).toFixed(1)} MB)`;
+  $('download').dataset.place = blob.place || ''; // the app has put it in the Gallery itself
   $('download').hidden = false;
   $('phoneDone').hidden = false;
   exported = new File([blob], name, { type: blob.type.split(';')[0] });
@@ -3326,7 +3327,7 @@ function offerDownload(blob, note = '') {
   renderGets();
   deskReveal($('download'));
   $('download').scrollIntoView({ block: 'nearest' });
-  status(`Tapos na ang export. Pindutin ang I-download.${note}`);
+  status(blob.place ? `Tapos na. Naka-save na sa ${blob.place}.${note}` : `Tapos na ang export. Pindutin ang I-download.${note}`);
 }
 
 function showProgress(part) {
@@ -3374,7 +3375,7 @@ async function exportFast() {
     const surfaceCtx = surface.getContext('2d');
     canvas.exporting = surface; // the bot office shows it while it is made
     shown = -1;
-    return fastExport({
+    const given = {
       clips,
       sources,
       voice,
@@ -3387,15 +3388,26 @@ async function exportFast() {
       canvas: surface,
       fps,
       gentle,
-      paint: (media, time, shown) => drawFrame(surfaceCtx, media, { ...sceneAt(time), overlays: shown }),
+      paint: (media, time, shown, on = surfaceCtx) => drawFrame(on, media, { ...sceneAt(time), overlays: shown }),
       bitrate: Math.round(Number($('quality').value) * 1e6 * times ** 1.5),
       cancelled: () => stop,
       onProgress: (part) => {
         const percent = Math.min(99, Math.floor(part * 100));
         if (percent !== shown) showProgress((shown = percent) / 100);
       },
-    });
+    };
+    return inApp ? inApp(given) : fastExport(given);
   };
+  // The app of Android makes the video itself, also while another app is open. What it cannot do, the page does as before.
+  let inApp = null;
+  if (window.eksenaApp?.film && player.duration > 1) {
+    const { nativeExport, NotNative } = await import('./film-native.js');
+    inApp = async (given) => {
+      try { return await nativeExport(window.eksenaApp, { ...given, name: `${baseName()}-edited.mp4`, seam: (clip) => ((clip.transition || $('transition').value) === 'none' ? 0 : Number($('transitionSeconds').value) || 0) }); } catch (error) {
+        if (stop) return null; console.info('Not made by the app itself:', error.message); if (!(error instanceof NotNative)) console.warn(error); inApp = null; return fastExport(given);
+      }
+    };
+  }
   try {
     lock = await navigator.wakeLock?.request('screen').catch(() => null);
     let blob;

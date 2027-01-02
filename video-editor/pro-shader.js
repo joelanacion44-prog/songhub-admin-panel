@@ -93,6 +93,7 @@ let small = null;
 export function drawPro(ctx, name, time) {
   const [id, choice = '0'] = String(name || '').split(':');
   if (!Object.hasOwn(BODY, id)) return false;
+  if (ctx.tape) ctx.tape.no('the chip of the page'); // tape.js
   try {
     if (gl && gl.isContextLost()) gl = null;
     if (gl === null && !start()) gl = false;

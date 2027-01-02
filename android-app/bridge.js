@@ -1,8 +1,8 @@
 // What Eksena asks of Android when it runs as the app: saving to the Gallery, sharing, copying, a screen that stays on, and files shared from other apps. It is the first script of every page in the app; the site itself does not have it.
 (() => {
   const native = window.EksenaNative; if (!native) return; const waiting = new Map(); let count = 0; const PART = 768 * 1024;
-  native.onmessage = ({ data }) => { const { id, error, value, tell } = JSON.parse(data); if (tell) { notice(tell); return; } const w = waiting.get(id); if (!w) return; waiting.delete(id); if (error) w[1](Object.assign(new Error(error), { name: error === 'AbortError' ? 'AbortError' : 'Error' })); else w[0](value); };
-  const call = (op, values = {}) => new Promise((...w) => { count += 1; waiting.set(count, w); native.postMessage(JSON.stringify({ id: count, op, ...values })); });
+  native.onmessage = ({ data }) => { const { id, error, value, tell, part } = JSON.parse(data); if (tell) { notice(tell); return; } const w = waiting.get(id); if (!w) return; if (part !== undefined) { w[2]?.(part); return; } waiting.delete(id); if (error) w[1](Object.assign(new Error(error), { name: error === 'AbortError' ? 'AbortError' : 'Error' })); else w[0](value); };
+  const call = (op, values = {}, each = null) => new Promise((...w) => { count += 1; waiting.set(count, [...w, each]); native.postMessage(JSON.stringify({ id: count, op, ...values })); });
   document.documentElement.classList.add('in-app');
 
   let box = null; let hide = 0;
@@ -15,9 +15,9 @@
   async function send(blob, name, use) { const key = await call('open', { name, type: blob.type || '', size: blob.size, use }); try { for (let at = 0; at < blob.size; at += PART) { await call('part', { key, data: await text64(blob.slice(at, at + PART)) }); if (blob.size > PART * 12 && use === 'save') notice(`${say('Sine-save', 'Saving')}… ${Math.round((Math.min(blob.size, at + PART) / blob.size) * 100)}%`, true); } } catch (error) { await call('drop', { key }).catch(() => {}); throw error; } return key; }
   let line = Promise.resolve(); // one after the other, also when ten pictures are saved together
   function save(href, name) { const got = fetch(href).then((r) => r.blob()); got.catch(() => {}); line = line.then(async () => { const blob = await got; const key = await send(blob, name || 'eksena', 'save'); const place = await call('keep', { key }); notice(`${say('Naka-save na sa', 'Saved to')} ${place}`); }).catch((error) => { console.warn(error); notice(`${say('Hindi na-save.', 'It was not saved.')} ${error.message}`); }); return line; }
-  const ours = (a) => a.hasAttribute('download') && /^(blob|data):/.test(a.href); const click = HTMLAnchorElement.prototype.click;
+  const there = (a) => { if (!a.dataset.place) return false; notice(`${say('Naka-save na ito sa', 'It is saved already in')} ${a.dataset.place}`); return true; }; const ours = (a) => a.hasAttribute('download') && /^(blob|data):/.test(a.href); const click = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function press() { if (ours(this) && !this.isConnected) save(this.href, this.download); else click.call(this); };
-  addEventListener('click', (e) => { const a = e.target.closest?.('a[download]'); if (!a || e.defaultPrevented || !ours(a)) return; e.preventDefault(); save(a.href, a.download); });
+  addEventListener('click', (e) => { const a = e.target.closest?.('a[download]'); if (!a || e.defaultPrevented || !ours(a)) return; e.preventDefault(); if (!there(a)) save(a.href, a.download); });
 
   /* ---------- share, copy, screen on ---------- */
   let awake = 0; // how many works ask for a screen that stays on: then a video is being made
@@ -65,5 +65,10 @@
   const speak = async (what) => { const name = await call('speak', what); const r = await fetch(`/__voice/${name}`); if (!r.ok) throw new Error(say('Hindi nakuha ang boses ng phone.', 'The voice of the phone did not come.')); return r.blob(); };
   // A script as the lines of its scenes: whole sentences, about six seconds each, twelve at most. The same as on the server (api/_chat.js), for when it cannot be reached.
   const scenesOf = (script) => { const all = script.replace(/\s*\n+\s*/g, '\n').split(/(?<=[.!?…]["”’)]?)\s+|\n/).map((s) => s.trim()).filter(Boolean).flatMap((s) => { const out = []; while (s.length > 300) { const at = s.lastIndexOf(' ', 300); out.push(s.slice(0, at > 0 ? at : 300).trim()); s = s.slice(at > 0 ? at : 300).trim(); } return s ? [...out, s] : out; }); for (let size = 90; size <= 300; size += 15) { const lines = []; for (const s of all) { if (lines.length && lines.at(-1).length + s.length < size) lines[lines.length - 1] += ` ${s}`; else lines.push(s); } if (lines.length <= 12) return lines.map((l) => ({ say: l, picture: '', motion: '' })); } throw new Error(say('Masyadong mahaba ang script para sa isang video.', 'The script is too long for one video.')); };
-  window.eksenaApp = { call, speak };
+  /* ---------- a film that Android makes (film-native.js) ---------- */
+  // A video that the person picked is read where it is; anything else is copied to the app first.
+  const putFile = async (blob, what) => { if (blob instanceof File && blob.size > 4096) { const key = await call('same', { name: blob.name, size: blob.size, head: await text64(blob.slice(0, 1024)), tail: await text64(blob.slice(blob.size - 1024)) }); if (key) return key; } const key = await send(blob, what, 'work'); await call('whole', { key }); return key; };
+  const film = async (what, each, cancelled) => { const look = setInterval(() => { if (cancelled()) call('filmstop').catch(() => {}); }, 300); try { const made = await call('film', { ...what, name: window.top === window ? what.name : '' }, each); /* one that the Nodes or the Live editor still work on is not put in the Gallery */ if (!made) return null; const r = await fetch(`/__film/${made.at}`); if (!r.ok) throw new Error(`Film ${r.status}`); const blob = new Blob([await r.blob()], { type: 'video/mp4' }); blob.place = made.place || ''; return blob; } finally { clearInterval(look); } };
+  const dropFiles = (keys) => { call('filmdrop', { keys }).catch(() => {}); };
+  window.eksenaApp = { call, speak, putFile, film, dropFiles };
 })();
