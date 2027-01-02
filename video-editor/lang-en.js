@@ -10196,4 +10196,69 @@ Umiikot ang pinahiran.|What you paint is twirled.
 Gayahin ang ibang video|Copy another video
 Bilis ng putol, kamera, kulay at mga title|Cutting speed, camera, colors and titles
 Ang napili ang naging mask.|The selection became the mask.
-Mga layer|Layers`);
+Mga layer|Layers
+823 na gamit|823 tools
+Turuan ang mga bot: wika, mga utos at mga salita mo|Teach the bots: language, orders and your own words
+Instructions sa mga bot|Instructions for the bots
+Turuan ang mga bot|Teach the bots
+Susundin ito ni Jarvis, ng AI chat, ng mga bot sa opisina at ng gumagawa ng script. Isulat sa Tagalog o English.|Jarvis, the AI chat, the office bots and the script writer follow this. Write in Tagalog or English.
+Wika ng sagot|Language of the answers
+Ano ang itatawag sa iyo?|What should they call you?
+Mga utos na laging sinusunod|Orders they always follow
+Bagong utos|New order
+Mga halimbawa, pindutin para idagdag|Examples, press to add
+Mga salita at ibig sabihin|Words and meanings
+Ituro ang mga salita mo, pang-Tagalog man o English, para maintindihan at magamit nila.|Teach them your words, Tagalog or English, so that they understand and use them.
+Ibig sabihin|Meaning
+Kapag sinabi ko ito, gawin iyan|When I say this, do that
+Para kay Jarvis. Puwede siyang magbukas ng page, gumawa ng video, o sumagot ng sinulat mo. Simulan sa “Sabihin:” kung sagot lang ang gusto mo.|For Jarvis. He can open a page, make a video or give an answer you wrote. Start with “Say:” if you only want an answer.
+Kapag sinabi ko|When I say
+Mga skill sa video|Skills in the video
+Kapag narinig ang salita sa video, ilalagay ng 9 AI cursor ang skill na pinili mo. Kailangan ng captions.|When the word is heard in the video, the 9 AI cursors add the skill you chose. Captions are needed.
+Kapag narinig|When they hear
+Sabihin kay Jarvis|Say to Jarvis
+Burahin lahat ng itinuro|Delete everything you taught
+Hal. Boss|E.g. Boss
+Hal. Laging maikli ang sagot|E.g. Always keep answers short
+Hal. pasabog|E.g. bombshell
+Hal. malaking sorpresa sa gitna ng video|E.g. a big surprise in the middle of the video
+Hal. trabaho na|E.g. time to work
+Hal. Buksan ang Live editor|E.g. Open the Live editor
+Hal. pera|E.g. money
+Kung ano ang wika ko|Whatever I speak
+Maikli at diretso ang sagot|Short and direct answers
+Maging magalang, gumamit ng po at opo|Be polite, use po and opo
+Lagyan ng hook ang unang 3 segundo ng bawat script|Put a hook in the first 3 seconds of every script
+Simpleng salita na maiintindihan ng bata|Simple words a child understands
+Huwag gumamit ng malalim na Tagalog|Do not use deep Tagalog
+Laging may aral sa dulo ng kuwento|Always end the story with a lesson
+Magtanong muna bago gumawa ng mahabang script|Ask first before writing a long script
+Na-save. Susundin na ito ng mga bot.|Saved. The bots will follow it now.
+Naalis.|Removed.
+Sundin: {0}|Follow: {0}
+Hanggang {0} lang dito. Mag-alis muna ng isa.|Only {0} fit here. Remove one first.
+Burahin ang lahat ng itinuro mo sa mga bot?|Delete everything you taught the bots?
+Nabura na ang lahat.|Everything was deleted.
+Itsura ng workspace|Look of the workspace
+Nasa likod lang ito ng preview. Hindi ito kasama sa video mo.|It only lies behind the preview. It is not part of your video.
+Kidlat at shockwave|Lightning and shockwave
+Sinehan: dolly papasok|Cinema: dolly in
+Sinehan: dolly palabas|Cinema: dolly out
+Sinehan: crane pataas|Cinema: crane up
+Sinehan: arc pakanan|Cinema: arc right
+Sinehan: arc pakaliwa|Cinema: arc left
+Sinehan: unti-unting ibunyag|Cinema: slow reveal
+Sinehan: lapit tapos hinto|Cinema: push in and hold
+Sinehan: lutang|Cinema: float
+Kamerang pang-sinehan sa buong video|Cinema camera on the whole video
+May galaw na pang-sinehan ang {0} clip|{0} clips now have cinema camera movement
+Ipapasa ito ni Jarvis sa AI, kasama ang mga utos at salita mo|Jarvis passes this to the AI, with your orders and words
+Sasagutin ito agad ni Jarvis|Jarvis answers this at once
+Sasagot si Jarvis: “{0}”|Jarvis answers: “{0}”
+Gagawa si Jarvis ng video: {0}|Jarvis makes a video: {0}
+Bubuksan ni Jarvis ang {0}|Jarvis opens {0}
+Nakilala ang “{0}”. Sasagot si Jarvis: “{1}”|Recognized “{0}”. Jarvis answers: “{1}”
+Nakilala ang “{0}”. Gagawa si Jarvis ng video: {1}|Recognized “{0}”. Jarvis makes a video: {1}
+Nakilala ang “{0}”. Bubuksan ni Jarvis ang {1}|Recognized “{0}”. Jarvis opens {1}
+Nakilala ang “{0}”. Sasagutin ito agad ni Jarvis|Recognized “{0}”. Jarvis answers this at once
+Nakilala ang “{0}”. Ipapasa ito ni Jarvis sa AI, kasama ang mga utos at salita mo|Recognized “{0}”. Jarvis passes this to the AI, with your orders and words`);

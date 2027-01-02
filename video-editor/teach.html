@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="tl">
+<head>
+  <meta charset="utf-8">
+  <script src="lang.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0716">
+  <title>Instructions | Eksena</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="logo-full.png">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&family=JetBrains+Mono:wght@400..800&family=Rajdhani:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="navy.css">
+  <link rel="stylesheet" href="smart.css">
+  <link rel="stylesheet" href="teach.css">
+  <link rel="stylesheet" href="term.css">
+  <link rel="stylesheet" href="skins.css">
+  <link rel="stylesheet" href="jarvis.css">
+  <link rel="stylesheet" href="app-style.css">
+</head>
+<body class="teach">
+  <header>
+    <a class="home" href="./" aria-label="Home"><img class="logo" src="logo.svg" alt="" width="32" height="32"></a>
+    <h1>Instructions</h1>
+    <nav class="quick" aria-label="Pangunahing page"><a href="chat.html">AI chat</a><a href="./#editor">Editor</a><a href="live.html">Live editor</a><a href="nodes.html">Nodes</a><a href="office.html">Mga bot</a><a href="box.html">24/7</a><a href="photo.html">Photo</a><a href="projects.html">Mga project</a></nav>
+    <button class="menu" type="button" popovertarget="site"><span>Instructions</span><span class="all">Iba pa</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
+    <nav id="site" class="site" popover aria-label="Mga page">
+        <a href="./"><strong>Home</strong><small>Unang page</small></a>
+        <a href="chat.html"><strong>AI chat</strong><small>Ideya, script at title ng video, sa usapan lang</small></a>
+        <a href="./#editor"><strong>Editor</strong><small>Ikaw ang mag-e-edit ng video</small></a>
+        <a href="projects.html"><strong>Mga project</strong><small>Lahat ng na-edit mo, naka-save dito</small></a>
+        <a href="characters.html"><strong>Mga tauhan</strong><small>Gumawa ng sariling stickman o 3D na bida ng mga kuwento mo</small></a>
+        <a href="teach.html" aria-current="page"><strong>Instructions</strong><small>Turuan ang mga bot: wika, mga utos at mga salita mo</small></a>
+        <a href="live.html"><strong>Live editor</strong><small>Panoorin ang 9 na bot habang nag-e-edit</small></a>
+        <a href="record.html"><strong>Mag-record</strong><small>Camera o screen, may binabasang script</small></a>
+        <a href="photo.html"><strong>Photo editor</strong><small>Mag-ayos ng larawan, gumawa ng thumbnail at collage</small></a>
+        <a href="office.html"><strong>Mga bot</strong><small>Opisina ng mga AI na gumagawa para sa iyo</small></a>
+        <a href="nodes.html"><strong>Nodes</strong><small>Pagkabitin ang mga hakbang ng video</small></a>
+        <a href="box.html"><strong>24/7</strong><small>Nag-e-edit kahit patay ang phone</small></a>
+        <a href="inbox.html"><strong>Inbox</strong><small>Sumasagot sa comment at chat, nagpo-post ng video at larawan</small></a>
+        <a href="calendar.html"><strong>Content calendar</strong><small>Mga ideya, oras ng automation at post sa isang buwan</small></a>
+        <a href="youtube.html"><strong>YouTube</strong><small>Views, bansa at lahat ng numbers ng channel mo. May-ari lang</small></a>
+        <a href="control.html"><strong>Control</strong><small>Mga user, device at 3D na mapa. May-ari lang</small></a>
+        <a href="security.html"><strong>Security</strong><small>Alarma, mga kandado at bantay sa phishing</small></a>
+        <a href="profile.html"><strong>Profile</strong><small>Account ng may-ari at pag-sign in</small></a>
+        <a href="settings.html"><strong>Settings</strong><small>Auto pilot, mga account at karaniwang ayos</small></a>
+        <a href="setup.html"><strong>Setup</strong><small>Phone, computer at mga koneksiyon</small></a>
+    </nav>
+  </header>
+  <main>
+    <div class="te-head"><h2>Turuan ang mga bot</h2><p>Susundin ito ni Jarvis, ng AI chat, ng mga bot sa opisina at ng gumagawa ng script. Isulat sa Tagalog o English.</p><p id="note" role="status"></p></div>
+    <section aria-labelledby="langTitle"><h3 id="langTitle">Wika ng sagot</h3><div id="langs" class="te-row" role="group" aria-labelledby="langTitle"></div><label>Ano ang itatawag sa iyo? <input id="call" maxlength="30" autocomplete="off" placeholder="Hal. Boss"></label></section>
+    <section aria-labelledby="ruleTitle"><h3 id="ruleTitle">Mga utos na laging sinusunod</h3><ul id="rules" class="te-list"></ul><form id="ruleForm"><label>Bagong utos <textarea id="rule" rows="2" maxlength="200" placeholder="Hal. Laging maikli ang sagot"></textarea></label><button class="primary" type="submit">Idagdag</button></form><p class="te-try">Mga halimbawa, pindutin para idagdag</p><div id="ideas" class="te-row"></div></section>
+    <section aria-labelledby="wordTitle"><h3 id="wordTitle">Mga salita at ibig sabihin</h3><p>Ituro ang mga salita mo, pang-Tagalog man o English, para maintindihan at magamit nila.</p><ul id="words" class="te-list"></ul><form id="wordForm" class="te-two"><label>Salita <input id="word" maxlength="40" autocomplete="off" placeholder="Hal. pasabog"></label><label>Ibig sabihin <input id="mean" maxlength="100" autocomplete="off" placeholder="Hal. malaking sorpresa sa gitna ng video"></label><button class="primary" type="submit">Idagdag</button></form></section>
+    <section aria-labelledby="actTitle"><h3 id="actTitle">Kapag sinabi ko ito, gawin iyan</h3><p>Para kay Jarvis. Puwede siyang magbukas ng page, gumawa ng video, o sumagot ng sinulat mo. Simulan sa “Sabihin:” kung sagot lang ang gusto mo.</p><ul id="acts" class="te-list"></ul><form id="actForm" class="te-two"><label>Kapag sinabi ko <input id="when" maxlength="60" autocomplete="off" placeholder="Hal. trabaho na"></label><label>Gagawin mo <input id="does" maxlength="200" autocomplete="off" placeholder="Hal. Buksan ang Live editor"></label><button class="primary" type="submit">Idagdag</button></form></section>
+    <section aria-labelledby="skillTitle"><h3 id="skillTitle">Mga skill sa video</h3><p>Kapag narinig ang salita sa video, ilalagay ng 9 AI cursor ang skill na pinili mo. Kailangan ng captions.</p><ul id="skills" class="te-list"></ul><form id="skillForm" class="te-two"><label>Kapag narinig <input id="heard" maxlength="40" autocomplete="off" placeholder="Hal. pera"></label><label>Ilagay ang <select id="skill"></select></label><button class="primary" type="submit">Idagdag</button></form></section>
+    <section aria-labelledby="tryTitle"><h3 id="tryTitle">Subukan</h3><form id="tryForm"><label>Sabihin kay Jarvis <input id="tryText" maxlength="200" autocomplete="off" placeholder="Hal. trabaho na"></label><button type="submit">Subukan</button></form><p id="tryOut" role="status"></p><div class="actions"><button id="clear" type="button">Burahin lahat ng itinuro</button></div></section>
+  </main>
+  <script type="module" src="owner.js"></script>
+  <script type="module" src="teach-page.js"></script>
+  <script type="module" src="alarm.js"></script>
+  <script type="module" src="ai-meter.js"></script>
+  <script type="module" src="oops.js"></script>
+</body>
+</html>

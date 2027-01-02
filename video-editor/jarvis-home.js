@@ -1,5 +1,6 @@
 // Jarvis on the home page: the same assistant as in the Nodes, and round it the pages of the site as the points of its net. It opens the page that is asked for, in writing or by voice,
 // and carries the idea for a video to the Nodes. It is fetched when the page is at rest, and stops drawing when it is not seen.
+import { taughtAct } from './teach.js';
 import { canThink, readingTime, think } from './jarvis-brain.js';
 import { createEar, wordsOf } from './jarvis-ear.js';
 import { ACCENT } from './live-hud.js';
@@ -19,7 +20,7 @@ export function startHome(role) {
   const leave = (href) => { scene?.act('nod'); setTimeout(() => { location.href = href; }, 650); };
 
   function order(text) {
-    text = text.trim(); if (!text) return field.focus(); const { ask } = meanOf(text, () => false); const { place, idea } = placeOf(text, canThink());
+    text = text.trim(); if (!text) return field.focus(); const own = taughtAct(text); if (own) { if (/^(sabihin|say)[: ]+/i.test(own.does)) { const say = own.does.replace(/^(sabihin|say)[: ]+/i, ''); scene?.act('nod'); return note(say, readingTime(say)); } text = own.does; } const { ask } = meanOf(text, () => false); const { place, idea } = placeOf(text, canThink());
     if (asking) return note('Sandali, sinasagot ko pa ang nauna.');
     if (idea) { if (!owner) { note('Bubuksan ko ang AI chat. Doon isulat ang ideya mo.'); return leave(PLACES.chat[0]); } try { sessionStorage.setItem('jarvis-wish', idea.replace(/^(?:(?:hey|hi|ok|okay|hoy)[ ,]+)?jarvis[ ,.!]*/i, '')); } catch { /* it is asked again there */ } note('Dadalhin ko sa Nodes ang ideya mo.'); return leave('nodes.html#utos'); }
     if (['hello', 'who', 'thanks', 'clock'].includes(ask)) { scene?.act('wave'); return note(answerTo(ask, { clock: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) })); }

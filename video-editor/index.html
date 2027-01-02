@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="editor-look.css">
   <link rel="stylesheet" href="editor-templates.css">
   <link rel="stylesheet" href="editor-copy.css">
+  <link rel="stylesheet" href="editor-neon.css">
   <link rel="stylesheet" href="live-cursor.css">
   <link rel="stylesheet" href="app-style.css">
 </head>
@@ -51,6 +52,7 @@
         <a href="./#editor"><strong>Editor</strong><small>Ikaw ang mag-e-edit ng video</small></a>
         <a href="projects.html"><strong>Mga project</strong><small>Lahat ng na-edit mo, naka-save dito</small></a>
         <a href="characters.html"><strong>Mga tauhan</strong><small>Gumawa ng sariling stickman o 3D na bida ng mga kuwento mo</small></a>
+        <a href="teach.html"><strong>Instructions</strong><small>Turuan ang mga bot: wika, mga utos at mga salita mo</small></a>
         <a href="live.html"><strong>Live editor</strong><small>Panoorin ang 9 na bot habang nag-e-edit</small></a>
         <a href="record.html"><strong>Mag-record</strong><small>Camera o screen, may binabasang script</small></a>
         <a href="photo.html"><strong>Photo editor</strong><small>Mag-ayos ng larawan, gumawa ng thumbnail at collage</small></a>
@@ -78,6 +80,7 @@
           <div class="ways">
             <button id="pick" class="primary" type="button">Pumili ng mga video o larawan</button>
             <button id="startNew" type="button">Bagong project</button>
+            <a class="button" href="teach.html">Instructions sa mga bot</a>
             <button id="resume" type="button" hidden>Ituloy ang huling project</button>
           </div>
           <div class="joins"><button type="button" data-join="new">Gumawa ng account</button><button type="button" data-join="in">Mag-sign in</button></div>
@@ -421,7 +424,7 @@
       <div role="tabpanel" id="panel-skills" aria-labelledby="tab-skills" hidden></div>
       <div role="tabpanel" id="panel-kit" aria-labelledby="tab-kit" hidden>
         <div id="kit">
-          <div class="kit-head"><h3>814 na gamit</h3><button id="kitStar" type="button" aria-pressed="false">★ Pumili ng paborito</button></div>
+          <div class="kit-head"><h3>823 na gamit</h3><button id="kitStar" type="button" aria-pressed="false">★ Pumili ng paborito</button></div>
           <label class="find">Hanapin <input id="kitFind" type="search" autocomplete="off" placeholder="Hal. multi frame, berde, puso"></label>
           <div id="kitTabs" role="tablist" aria-label="Uri ng gamit"></div>
           <label class="check"><input id="kitAll" type="checkbox"> Ilapat sa buong video</label>
@@ -553,6 +556,11 @@
               <button id="resetTones" type="button">Ibalik ang kulay</button>
             </div>
           </section>
+        <section>
+          <h2 data-short="Workspace">Itsura ng workspace</h2>
+          <p class="hint">Nasa likod lang ito ng preview. Hindi ito kasama sa video mo.</p>
+          <div id="roomList" class="room-list"></div>
+        </section>
         </fieldset>
       </div>
 

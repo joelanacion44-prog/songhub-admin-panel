@@ -7,7 +7,7 @@ import java.util.Map;
 final class Icons {
     static final Map<String, String> ALL = new HashMap<>();
     static {
-        ALL.put("mic", "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"); ALL.put("lock", "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 14.500v2");
+        ALL.put("teach", "M4 5h11a3 3 0 0 1 3 3v12H7a3 3 0 0 1-3-3zM8 9h6M8 13h4M18 8h2v9M14 16l1.500 1.500 3-3.500"); ALL.put("mic", "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"); ALL.put("lock", "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 14.500v2");
         ALL.put("nodes", "M5 4h5v5H5zM14 4h5v5h-5zM9.500 15h5v5h-5zM7.500 9v3h9V9M12 12v3");
         ALL.put("live", "M4 4l6 14 2-6 6-2zM14 14l6 6M19 4v4M17 6h4");
         ALL.put("editor", "M6 9a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM6 20a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 8l12 9M8 16l12-9");

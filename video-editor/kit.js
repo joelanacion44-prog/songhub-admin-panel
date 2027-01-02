@@ -1,4 +1,4 @@
-// The 814 tools of the live editor. Each one changes the clip under the line, or every clip, and shows itself on the timeline.
+// The 823 tools of the live editor. Each one changes the clip under the line, or every clip, and shows itself on the timeline.
 // tool: { id, name, bot, run(k) } or { ..., on(clip), values(clip) } for a setting of a clip that can be switched off again.
 // files and point: what the tool asks for first (kit-more.js). fits(clip): the setting needs something else first.
 // k: { ed, desk, clip, index, start, end, source, time, all, pick }. run returns what was done, in words.

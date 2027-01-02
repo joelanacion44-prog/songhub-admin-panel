@@ -3,6 +3,7 @@
 import { canPull, createHands, place, paste, spanOf, take } from './hands.js';
 import { lengthOf, splitAt, startOf, totalOf } from './timeline.js';
 import { peaksOf, wave } from './wave.js';
+import { createHolo } from './editor-holo.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -59,7 +60,8 @@ export function createTimebar({ ed, say, open, busy, reveal = () => {} }) {
     lanes.append(row);
   }
   const needle = make('i', 'needle');
-  lanes.append(needle);
+  const played = make('i', 'played'); played.setAttribute('aria-hidden', 'true'); lanes.append(played, needle);
+  const holo = createHolo({ ed, lanes: rows });
   const fitLabel = () => { label = wide.matches ? 170 : 78; lanes.style.setProperty('--label', `${label}px`); };
   fitLabel();
   wide.addEventListener('change', () => { fitLabel(); render(); });
@@ -93,7 +95,7 @@ export function createTimebar({ ed, say, open, busy, reveal = () => {} }) {
   const peaks = new Map(); // file -> the shape of its sound
   function shapeOf(buffer, from, long, el) {
     if (!shapes.has(buffer)) shapes.set(buffer, peaksOf(buffer.getChannelData(0), buffer.sampleRate));
-    if (long > 0) { const w = wave(shapes.get(buffer), from, from + long, long * scale, 16, '#0005'); w.style.width = `${long * scale}px`; el.prepend(w); }
+    if (long > 0) { const w = wave(shapes.get(buffer), from, from + long, long * scale, 20, el.dataset.lane === 'music' ? '#ff9be2' : '#8ffbe9'); w.style.width = `${long * scale}px`; el.prepend(w); }
   }
   let queued = false;
   function render() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
@@ -118,8 +120,9 @@ export function createTimebar({ ed, say, open, busy, reveal = () => {} }) {
       el.setAttribute('aria-label', `Clip ${i + 1}, ${(end - start).toFixed(1)} segundo`);
       el.append(make('span', 'clip-tag', `${i + 1} · ${(end - start).toFixed(1)}s${c.speed === 1 ? '' : ` · ${Number(c.speed.toFixed(2))}x`}`));
       const sound = c.volume > 0 && peaks.get(c.src);
-      if (sound) el.prepend(wave(sound, c.in, c.out, (end - start) * scale, 16, '#fffc'));
+      if (sound) el.prepend(wave(sound, c.in, c.out, (end - start) * scale, 16, '#7feaffe0'));
       for (const k of (c.keys || []).filter((o) => o.t >= c.in && o.t <= c.out)) { const mark = make('i', 'point'); mark.style.left = `${((k.t - c.in) / c.speed) * scale}px`; el.append(mark); }
+      if (i && ((c.transition && c.transition !== 'none') || (!c.transition && ed.value('transition') !== 'none'))) { const joint = make('i', 'joint'); joint.title = 'Transition'; el.append(joint); }
       return el;
     }));
     rows.get('overlays').replaceChildren(...overlays.map((o) => bar('overlays', o.start, o.end, ed.sources.get(o.src)?.name || 'Larawan', o.id)));
@@ -161,12 +164,12 @@ export function createTimebar({ ed, say, open, busy, reveal = () => {} }) {
   }
   function follow() {
     const x = label + ed.player.time * scale;
-    needle.style.transform = `translateX(${x}px)`;
+    needle.style.transform = `translateX(${x}px)`; played.style.transform = `translateX(${label}px) scaleX(${Math.max(0, x - label)})`;
     if (ed.player.playing && (x > box.scrollLeft + box.clientWidth - 40 || x < box.scrollLeft + label)) box.scrollLeft = x - label - 40;
   }
   // Every picture while it plays; else only after a jump.
   const run = () => { follow(); if (ed.player.playing) requestAnimationFrame(run); };
-  ed.player.addEventListener('play', run);
+  ed.player.addEventListener('play', run); ed.player.addEventListener('play', holo.run);
   ed.player.addEventListener('seeked', follow);
   $('seek').addEventListener('input', () => requestAnimationFrame(follow));
 

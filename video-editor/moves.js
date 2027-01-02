@@ -72,4 +72,13 @@ export const MOVES_MORE = {
   train: ['Nasa tren', (s) => wave(s, 0.18, (i, p) => ({ zoom: 1.24, x: 80 - p * 160, y: (i % 4 === 0 ? 26 : 0) - 8 }))],
   droneUp: ['Drone paangat', () => [[0, { zoom: 1.75, y: -70 }], [1, { zoom: 1, y: 0 }]]],
   droneDown: ['Drone pababa', () => [[0, { zoom: 1 }], [1, { zoom: 1.75, y: -70 }]]],
+  // the camera of a film: one clear movement that begins and ends softly
+  dollyIn: ['Sinehan: dolly papasok', () => [[0, { zoom: 1.04 }], [0.16, { zoom: 1.07 }], [0.84, { zoom: 1.27 }], [1, { zoom: 1.3 }]]],
+  dollyOut: ['Sinehan: dolly palabas', () => [[0, { zoom: 1.34 }], [0.16, { zoom: 1.3 }], [0.84, { zoom: 1.08 }], [1, { zoom: 1.04 }]]],
+  craneUp: ['Sinehan: crane pataas', () => [[0, { zoom: 1.4, y: -85 }], [0.18, { zoom: 1.38, y: -74 }], [0.82, { zoom: 1.2, y: 62 }], [1, { zoom: 1.17, y: 72 }]]],
+  arcRight: ['Sinehan: arc pakanan', () => [[0, { zoom: 1.34, x: -72, angle: -1.6 }], [0.5, { zoom: 1.24, x: 0 }], [1, { zoom: 1.34, x: 72, angle: 1.6 }]]],
+  arcLeft: ['Sinehan: arc pakaliwa', () => [[0, { zoom: 1.34, x: 72, angle: 1.6 }], [0.5, { zoom: 1.24, x: 0 }], [1, { zoom: 1.34, x: -72, angle: -1.6 }]]],
+  revealPull: ['Sinehan: unti-unting ibunyag', (s) => [[0, { zoom: 2.1, x: 30, y: 24 }], [early(s, 0.5), { zoom: 2.06, x: 28, y: 22 }], [0.72, { zoom: 1.16, x: 4, y: 3 }], [1, { zoom: 1.08 }]]],
+  pushHold: ['Sinehan: lapit tapos hinto', (s) => [[0, { zoom: 1.02 }], [0.52, { zoom: 1.3 }], [0.62, { zoom: 1.33 }], [1, { zoom: 1.35 }]]],
+  driftFilm: ['Sinehan: lutang', () => [[0, { zoom: 1.16, x: -26, y: -14 }], [0.34, { zoom: 1.19, x: 8, y: 12 }], [0.68, { zoom: 1.2, x: 24, y: -6 }], [1, { zoom: 1.22, x: -4, y: 8 }]]],
 };

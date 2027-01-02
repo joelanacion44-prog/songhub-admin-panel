@@ -1,4 +1,5 @@
 // The node page: the user connects the steps of a video, and the wires decide what is done and in which order.
+import { teachText } from './teach.js';
 import { posterOf } from './poster.js';
 import { toSrt } from './captions.js';
 import { LARGEST, addPack, ancestors, arrange, CHANNELS, CHECK, childrenOf, connect, DAILY, EXAMPLES, filmNode, gatesOf, goesAlone, isReady, newNode, nextOf as allNext, nodeOf, PACKS, parentOf, planAll, between, canRest, insert, isOff, wired, problems, readGraph, readPlan, refusal, removeNode, signOf, TYPES, splitPost, titlesOf, withTitle, tieEnd, wholeOffice } from './graph.js';
@@ -1348,7 +1349,7 @@ async function askApi(path, values, signal) {
   const { error } = await response.json().catch(() => ({}));
   throw Object.assign(new Error(error || `Nagka-error ang server (${response.status}).`), { status: response.status, again: response.status >= 500 && !LASTING.test(error) });
 }
-const askStory = (values, signal) => askApi('story', values, signal);
+const askStory = (values, signal) => askApi('story', { ...values, ...(values.topic && teachText() && { teach: teachText() }) }, signal);
 const askBot = (values, signal) => askApi('post', { kind: 'bot', to: 'tl', ...values }, signal);
 // The free AI has a limit per minute.
 const LIMIT = /isang minuto/;

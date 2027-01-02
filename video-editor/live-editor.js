@@ -1701,7 +1701,7 @@ const cleaner = createCleaner({
   async work(text, task) { let bad = null; await busily(text, () => task(running.signal).catch((error) => { bad = error; throw error; })); if (bad) throw bad; },
 });
 
-/* ---------- the 814 tools ---------- */
+/* ---------- the 823 tools ---------- */
 
 const kit = createKitPanel({ editor: () => ed, shown: () => picture.canvas, view: $('view'), busy: () => Boolean(running), say, run: runTool });
 const underLine = () => kit.under();

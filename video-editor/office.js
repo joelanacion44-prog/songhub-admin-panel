@@ -1,4 +1,5 @@
 // The office: what every bot has done for the current project, and the posts that are planned.
+import { teachText } from './teach.js';
 import { openPhone } from './phone.js';
 import { BOTS as WRITERS, EDITOR_BOTS } from './bots.js';
 import { STAFF } from './staff.js';
@@ -125,7 +126,7 @@ async function askBot(values) {
     response = await fetch('/api/post', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD)) },
-      body: JSON.stringify({ kind: 'bot', to: $('language').value, ...values }),
+      body: JSON.stringify({ kind: 'bot', to: $('language').value, ...values, ...(values.kind === 'talk' && teachText() && { teach: teachText() }) }),
     });
   } catch { throw new Error('Hindi maabot ang server. I-check ang internet.'); }
   if (response.ok) return response.json();

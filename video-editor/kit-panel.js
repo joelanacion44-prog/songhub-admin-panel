@@ -1,4 +1,4 @@
-// The panel with the 814 tools: groups, search, favourites, the choices of a tool, and what a tool needs before it starts. The Live editor and the Editor both use it.
+// The panel with the 823 tools: groups, search, favourites, the choices of a tool, and what a tool needs before it starts. The Live editor and the Editor both use it.
 import { PLAIN as NO_DETAIL } from './detail.js';
 import { drawFrame } from './draw.js';
 import { clearFaces, face, groupIcon } from './kit-face.js';

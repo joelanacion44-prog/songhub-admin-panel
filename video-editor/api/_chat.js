@@ -1,6 +1,7 @@
 // The AI chat (chat.html): ideas, scripts, titles and plans for videos, in a conversation. It shares the script function, because Vercel's free plan allows 12.
 import { ask } from './_gateway.js';
 import { fail } from './_shared.js';
+import { taught } from './_teach.js';
 
 export const KINDS = ['idea', 'script', 'post', 'list'];
 const MOST = 8000; // letters of the conversation that go along; the free AI reads only so much in a minute
@@ -30,11 +31,12 @@ export function recent(turns, most = MOST) {
   return kept;
 }
 
-export async function chat(request, { turns, niche = '' }) {
+export async function chat(request, { turns, niche = '', teach }) {
   const messages = recent(turns);
   if (!messages || typeof niche !== 'string' || niche.length > 200) return fail(400, 'Isulat muna ang gusto mo (hanggang 4,000 letra).');
   // The smaller free models slip into English unless they are told which language it is.
-  const tagalog = TAGALOG.test(messages.filter((m) => m.role === 'user').map((m) => m.content).join(' '));
+  const own = taught(teach);
+  const tagalog = ['tl', 'mix'].includes(own.lang) || own.lang === 'auto' && TAGALOG.test(messages.filter((m) => m.role === 'user').map((m) => m.content).join(' '));
   const { data, by, error } = await ask(request, {
     temperature: 0.6,
     limit: 4000,

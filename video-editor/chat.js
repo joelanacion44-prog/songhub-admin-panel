@@ -1,4 +1,5 @@
 // The AI chat: asks for ideas, scripts and the words of a post, and hands a script to the pages that make a video of it.
+import { teachText } from './teach.js';
 import { chatRows, createWishes, hookOf, postOf, postParts, saved, starOf } from './chat-more.js';
 import { asText, bare, CHANGES, isRich, joined, lastVideo, readFile, rich, saveText, turnTo, withOlder } from './chat-text.js';
 import { EXAMPLES } from './graph.js';
@@ -248,7 +249,7 @@ function say(text) {
 const write = () => {
   const chat = now;
   return async (signal) => {
-    const { reply, cards, next } = await ask('/api/script', { turns: chat.turns.slice(-24).map((t) => ({ role: t.who === 'me' ? 'user' : 'assistant', text: wordsOf(t) })), niche: String(readMine().niche || '').slice(0, 200) }, signal);
+    const { reply, cards, next } = await ask('/api/script', { turns: chat.turns.slice(-24).map((t) => ({ role: t.who === 'me' ? 'user' : 'assistant', text: wordsOf(t) })), niche: String(readMine().niche || '').slice(0, 200), ...(teachText() && { teach: teachText() }) }, signal);
     return { who: 'ai', text: reply, cards, next };
   };
 };

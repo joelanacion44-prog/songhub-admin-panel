@@ -1,4 +1,4 @@
-// The 814 tools on the Editor page itself, in the tab Gamit. It is loaded when that tab is opened for the first time.
+// The 823 tools on the Editor page itself, in the tab Gamit. It is loaded when that tab is opened for the first time.
 import { hush } from './kit-face.js';
 import { bareOf, createKitPanel } from './kit-panel.js';
 import { use } from './kit.js';

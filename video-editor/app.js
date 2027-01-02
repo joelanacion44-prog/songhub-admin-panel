@@ -2775,7 +2775,7 @@ $('revise').addEventListener('click', async () => {
   if (!wish) return status('Isulat muna kung ano ang gusto mong baguhin.', true);
   if (!await passwordReady()) return;
   const tools = window === window.parent && await toolsHere();
-  if (tools) { // on the page itself the AI can use the 814 tools too
+  if (tools) { // on the page itself the AI can use the 823 tools too
     const before = { look: rememberLook(REVISE_FIELDS), snapshot };
     if (await tools.order(wish)) { beforeRevise = before; $('reviseUndo').hidden = false; }
     return;
@@ -3775,7 +3775,7 @@ let toolsHere = async () => null; // gives what kit-editor.js made
 if (window === window.parent) Promise.all([import('./editor-time.js'), import('./editor-sheet.js')]).then(([{ createTimebar }, { createSheet }]) => {
   document.body.classList.add('workshop');
   const sheet = createSheet({ resized: () => dispatchEvent(new Event('resize')) });
-  let kit = null; // the 814 tools, when they were needed for the first time
+  let kit = null; // the 823 tools, when they were needed for the first time
   const bar = createTimebar({ ed: window.studio, say: status, open: (id) => sheet.quietly(() => openTab($(id))), reveal: (el) => deskReveal(el), busy: () => busy || Boolean(kit?.busy()) });
   let loading = null;
   toolsHere = () => {
@@ -3794,6 +3794,7 @@ if (window === window.parent) Promise.all([import('./editor-time.js'), import('.
   let copying = null; // the style of another video
   const openCopy = () => { copying ||= import('./editor-copy.js').then((m) => m.createCopy({ ed: window.studio, status, busy: () => busy || Boolean(kit?.busy()), home: $('panel-copy') })).catch((error) => { console.warn(error); copying = null; status('Hindi mabuksan ang Copy style. I-check ang internet, tapos pindutin ulit.', true); return null; }); return copying; };
   new MutationObserver(() => { if (!$('panel-copy').hidden) openCopy().then((c) => c?.open()); }).observe($('panel-copy'), { attributes: true, attributeFilter: ['hidden'] });
+  import('./editor-room.js').then((m) => m.createRoom({ ed: window.studio, home: $('roomList') })).catch((error) => console.warn('room', error));
   const openKit = () => { if (kit) kit.refresh(); else toolsHere(); };
   $('tab-kit').addEventListener('click', openKit);
   new MutationObserver(() => { if (!$('panel-kit').hidden) openKit(); }).observe($('panel-kit'), { attributes: true, attributeFilter: ['hidden'] });

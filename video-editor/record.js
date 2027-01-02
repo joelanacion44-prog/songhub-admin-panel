@@ -1,4 +1,5 @@
 // Records the owner: the camera, the screen, or both, with a script that rolls over the picture. The takes stay on this device and go to the bots or the editor.
+import { teachText } from './teach.js';
 import { phoneButton } from './phone.js';
 import * as store from './store.js';
 
@@ -191,7 +192,7 @@ $('write').addEventListener('click', async () => {
   $('write').disabled = true;
   say('Isinusulat ng AI ang script…');
   try {
-    const response = await fetch('/api/script', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD) || '') }, body: JSON.stringify({ topic, to: $('to').value, seconds: Number($('seconds').value) }) }).catch(() => { throw new Error('Hindi maabot ang server. I-check ang internet.'); });
+    const response = await fetch('/api/script', { method: 'POST', headers: { 'content-type': 'application/json', 'x-editor-password': encodeURIComponent(sessionStorage.getItem(PASSWORD) || '') }, body: JSON.stringify({ ...(teachText() && { teach: teachText() }), topic, to: $('to').value, seconds: Number($('seconds').value) }) }).catch(() => { throw new Error('Hindi maabot ang server. I-check ang internet.'); });
     const answer = await response.json().catch(() => ({}));
     if (response.status === 401) sessionStorage.removeItem(PASSWORD);
     if (!response.ok) throw new Error(answer.error || 'Hindi naisulat ang script. Subukan ulit.');
