@@ -13,6 +13,7 @@ import { drawTone, toned } from './tone.js';
 import { drawGraphic, isGraphic } from './graphics.js';
 import { drawInk, isInk } from './ink.js';
 import { drawRoom } from './room.js';
+import { drawSkill } from './skill-draw.js';
 import { drawVfx, isVfx, vfxOf } from './vfx.js';
 import { drawReal, isReal } from './vfx-real.js';
 import { fontOf } from './styles.js';
@@ -270,6 +271,7 @@ export function drawText(ctx, s, given) {
     const [wide, high] = drawVfx(ctx, t, s.time - t.start, t.end - t.start, Math.min(ctx.canvas.width, ctx.canvas.height)); ctx.restore(); s.spots?.push({ t: given, angle: t.angle || 0, x, y, wide, high });
     return;
   }
+  if (t.kind === 'skill') { const spot = drawSkill(ctx, t, s.time); s.spots?.push({ t: given, angle: t.angle || 0, ...spot }); return; } // drawn first: an export has no spots
   if (isGraphic(t.kind)) {
     ctx.save();
     if (tilt) {

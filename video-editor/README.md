@@ -339,3 +339,7 @@ Kapag may `SHORTS`, hanggang tatlong short clip ang ginagawa ng `auto/edit.mjs`.
 - **Seguridad** (`api/_guard.js`, `api/_store.js`): 2-step verification (TOTP) na may recovery codes at pirmadong cookie, limit sa maling code at password, encrypted na mga account at mensahe, at security headers sa `vercel.json`. Kapag naka-on, password lang ay hindi sapat para mag-post, sumagot o gumalaw ng account; tingnan ang `OPEN` para sa mga puwede pa rin ng worker. Nawala ang phone at recovery codes? Palitan ang `EDITOR_PASSWORD` sa Vercel; mabubura ang 2-step at kailangang i-connect ulit ang mga account.
 - **Login sa Facebook** (`api/_social.js`): OAuth na may redirect na `/oauth/facebook`. Kailangan ng Page, App ID at App secret. May `appsecret_proof` ang bawat tawag sa Meta.
 - **Auto pilot** (`api/_pilot.js`): kapag naka-on, gumagawa ng sariling gawain ang site tuwing tumitingin ang worker, hanggang 3 bawat araw. Kusang nagpo-post lang kapag may naka-check na account.
+
+## Ang 9 AI cursor at 80 skill ng Editor
+
+Nasa tab na Skills (`editor-skills.js`). Bawat skill ay text sa timeline na may `kind: 'skill'` (`skills.js` ang listahan at ang kusang plano mula sa captions, `skill-draw.js` ang mga guhit), kaya nase-save, naa-undo at nae-export gaya ng ibang text. Sa device lang ito ginagawa at walang AI request.

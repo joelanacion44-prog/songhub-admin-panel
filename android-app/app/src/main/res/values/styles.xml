@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="orange">#ff7d3f</color><color name="night">#02060d</color>
+    <color name="night">#02060d</color>
     <style name="App" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/night</item><item name="android:statusBarColor">@color/night</item><item name="android:navigationBarColor">@color/night</item><item name="android:colorAccent">#39cfff</item>
     </style>

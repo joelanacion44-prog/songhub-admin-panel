@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android shows a still picture of its own first: it is left empty, so that the moving one (SplashView) begins from nothing. -->
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/night</item><item name="android:statusBarColor">@color/night</item><item name="android:navigationBarColor">@color/night</item><item name="android:colorAccent">#39cfff</item>
+        <item name="android:windowSplashScreenBackground">@color/night</item><item name="android:windowSplashScreenAnimatedIcon">@drawable/nothing</item>
+    </style>
+</resources>

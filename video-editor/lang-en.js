@@ -625,7 +625,7 @@ Ayon sa salita|By the words
 Ilagay sa video|Put in the video
 Kusang 3D B-roll|Automatic 3D B-roll
 Babasahin ang captions at lalagyan ng 3D na eksena ang mga bahaging may hayop, gamit, lugar o halaga. Tuloy ang boses mo sa ilalim. Hindi gumagamit ng libreng AI.|Reads the captions and puts a 3D scene where an animal, thing, place or amount is mentioned. Your voice goes on underneath. Uses no free AI.
-Gaano karami|How much
+Gaano karami|How many
 Kaunti|A little
 Katamtaman|Medium
 Marami|A lot
@@ -5089,7 +5089,7 @@ Sabay sa beat|On the beat
 Text sa likod ng tao|Text behind the person
 Dambuhalang salita sa likod ng nagsasalita|Giant words behind the speaker
 Sticker ang tao, may puting guhit at makulay na likod|The person as a sticker, with a white outline and a colourful background
-Ginupit na papel|Cut paper
+Ginupit na papel|Paper cut
 Tatlong kopya ng tao at naiiwang galaw|Three copies of the person and trailing movement
 Tatlo na ako|There are three of me
 Basag na kulay at putol-putol na larawan|Broken colours and a torn picture
@@ -6525,7 +6525,7 @@ Tinta at brush|Ink and brush
 Facebook at Instagram post|Facebook and Instagram post
 Malaki at maliit,|Large and small, 
 Kita lahat, may kulay|All visible, with colour
-Dati at ngayon|Before and now
+Dati at ngayon|Before and after
 may GPS|with GPS
 May isang paraan ng pag-sign in o higit pa|There is one way of signing in or more
 Beat at velocity|Beat and velocity
@@ -6923,7 +6923,7 @@ Numero|Number
 Buong lapad|Full width
 Naunang punto|Previous keyframe
 Tagal|How long
-Ikot|Rotation
+Ikot|Orbit
 Nasa likod|Behind
 Unti-unting hina|Fade out
 Lapad|Width
@@ -7223,7 +7223,7 @@ Langitngit|Creak
 Slide pababa|Slide down
 Kawali|Frying pan
 Palapit|Push in
-Palayo|Pull out
+Palayo|Pull back
 Pakaliwa|To the left
 Pakanan|To the right
 Nagre-record|Recording
@@ -7252,7 +7252,7 @@ Isa-isang lumilitaw|Appearing one by one
 Hugot|Quote
 Benta|Sale
 Katatawanan|Comedy
-Tatlong hati|Three-way split
+Tatlong hati|Three parts
 Dalawang bagal|Two slow parts
 Tatlong bagal|Three slow parts
 Parang panaginip|Like a dream
@@ -9470,4 +9470,67 @@ Gumawa ng key. Payagan ang Text to Speech, at Voices (Read).|Make a key. Allow T
 Kopyahin agad ang key na nagsisimula sa sk_ at i-paste dito.|Copy the key that begins with sk_ at once and paste it here.
 Sa device na ito lang naka-save ang key. Gumagamit ng credits ng ElevenLabs mo ang bawat basa.|The key is kept on this device only. Every reading uses credits of your ElevenLabs.
 Hindi maabot ang ElevenLabs. I-check ang internet.|ElevenLabs cannot be reached. Check the internet.
-Galing sa Voice Library ang boses na ito. Kailangan ng bayad na plan ng ElevenLabs para magamit ito rito. Pumili ng ibang boses sa listahan, o mag-upgrade sa ElevenLabs.|This voice is from the Voice Library. It needs a paid plan of ElevenLabs to be used here. Choose another voice, or upgrade at ElevenLabs.`);
+Galing sa Voice Library ang boses na ito. Kailangan ng bayad na plan ng ElevenLabs para magamit ito rito. Pumili ng ibang boses sa listahan, o mag-upgrade sa ElevenLabs.|This voice is from the Voice Library. It needs a paid plan of ElevenLabs to be used here. Choose another voice, or upgrade at ElevenLabs.
+9 AI cursor, 80 skill|9 AI cursors, 80 skills
+I-edit ng 9 cursor|Let 9 cursors edit
+Lalakad ang siyam sa video mo at ilalagay ang bagay na skill sa bawat sinasabi.|The nine go through your video and put a fitting skill on what is said.
+Pumili ng skill|Choose a skill
+Mga AI cursor|AI cursors
+Kamera|Camera
+Frame|Frame
+Sticker|Sticker
+Datos|Data
+Tawag|Calls
+Titulo|Titles
+Walang laman: ang karaniwang salita ng skill|Empty: the usual words of the skill
+Malalaking title at banner|Large titles and banners
+Mga salitang gumagalaw|Words that move
+Zoom, ikot at galaw|Zoom, turns and moves
+Phone, TV, papel at iba pa|Phone, TV, paper and more
+Mga mukhang may tunog|Faces with sounds
+Listahan, tsart at bilang|Lists, charts and numbers
+Kulay ng buong eksena|Colour of the whole scene
+Apoy, barya at confetti|Fire, coins and confetti
+Subscribe, follow at share|Subscribe, follow and share
+{0}. Pindutin ang skill para ilagay kung nasaan ang linya.|{0}. Press a skill to put it where the line is.
+{0}: nailagay sa {1}. Hilahin sa preview, o baguhin ang salita sa tab na Text.|{0}: put at {1}. Drag it in the preview, or change its words in the tab Text.
+{0} skill ang nailagay. I-play para makita.|{0} skills were put. Play to see them.
+{0} skill ang nailagay. Gumawa ng captions para sumunod ang mga skill sa sinasabi. I-play para makita.|{0} skills were put. Make captions so that the skills follow what is said. Play to see them.
+Magdagdag muna ng video.|Add a video first.
+Masyadong maikli ang video para sa mga skill.|The video is too short for skills.
+Hindi mabuksan ang mga skill. I-check ang internet, tapos pindutin ulit ang Skills.|The skills did not open. Check the internet, then press Skills again.
+Skill ng AI cursor|Skill of an AI cursor
+Banner|Banner
+Pader ng salita|Wall of words
+Cover ng magasin|Magazine cover
+Bahagi|Chapter
+Malaking tanong|Big question
+Nakadikit na tape|Tape
+Salaming letra|Glass letters
+Guhit-kamay|Hand drawn
+Sinasabi|Speech bubble
+Patong-patong|Stacked
+Lagos sa screen|Zoom through
+Biglang lapit|Punch in
+Hilig|Tilt
+Dahan-dahang lipat|Slow pan
+Card na bumabaligtad|Flipping card
+Nasa phone|In a phone
+Nasa website|On a website
+TV sa sala|Living room TV
+Labas sa frame|Out of the frame
+Rolyo ng pelikula|Film strip
+Tsart na tumataas|Growing chart
+Linyang paakyat|Rising line
+Hati-hati|Pie chart
+Magkatapat|Side by side
+Porsiyento|Percent
+Guhit ng panahon|Timeline
+Spotlight|Spotlight
+Apoy sa kamay|Fire in the hand
+Umiikot na listahan|Turning list
+Ulan ng barya|Rain of coins
+Guhit ng bilis|Speed lines
+Lumilipad na puso|Flying hearts
+Link sa baba|Link below
+May kasunod|To be continued`);

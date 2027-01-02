@@ -13,3 +13,5 @@ Ang buong Eksena (`../video-editor`) sa loob ng isang APK. Ang mga page, script,
 - Google at Facebook: bumubukas sa tab ng browser at bumabalik sa app dahil sa `../video-editor/.well-known/assetlinks.json`
 
 Pagbuo: `ANDROID_HOME=… gradle assembleRelease`. Kailangan ang `key.properties` (`file`, `password`, `alias`). **Huwag kailanman ilagay sa repository ang susi**; kung mawala ito, hindi na maa-update ang naka-install na app. Taasan ang `versionCode` sa bawat labas.
+
+The recorder (`CamPage`, `Lens`, `Prompter`) is native too: CameraX writes straight to the Gallery, and the takes go to the Live editor or the Editor over `app-hand.html`. `SplashView` is the moving opening.

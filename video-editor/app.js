@@ -2274,7 +2274,7 @@ function renderTexts() {
     }
     const text = label(t.kind ? 'Text, isang bahagi bawat linya' : 'Text', area || words);
     const kind = document.createElement('select');
-    kind.append(new Option('Karaniwang text', ''), ...GRAPHICS.map(([value, name]) => new Option(name, value)), ...(isCover(t) ? [new Option('Takip', 'cover')] : []));
+    kind.append(new Option('Karaniwang text', ''), ...GRAPHICS.map(([value, name]) => new Option(name, value)), ...(isCover(t) ? [new Option('Takip', 'cover')] : []), ...(t.kind === 'skill' ? [new Option('Skill ng AI cursor', 'skill')] : t.kind === 'vfx' ? [new Option('VFX', 'vfx')] : []));
     kind.value = t.kind || '';
     kind.setAttribute('aria-label', `Anyo ng text ${i + 1}`);
     kind.addEventListener('change', () => {
@@ -3776,6 +3776,9 @@ if (window === window.parent) import('./editor-time.js').then(({ createTimebar }
       .catch((error) => { console.warn(error); loading = null; $('kitSay').textContent = 'Hindi mabuksan ang mga gamit. I-check ang internet, tapos pindutin ulit ang Gamit.'; return null; });
     return loading;
   };
+  let skills = null; // the nine AI cursors and their 80 skills
+  const openSkills = () => { skills ||= import('./editor-skills.js').then((m) => m.createSkills({ ed: window.studio, status, busy: () => busy || Boolean(kit?.busy()), home: $('panel-skills'), stage: document.querySelector('.stage'), password: () => $('password').value })).catch((error) => { console.warn(error); skills = null; status('Hindi mabuksan ang mga skill. I-check ang internet, tapos pindutin ulit ang Skills.', true); return null; }); skills.then((s) => s?.open()); };
+  new MutationObserver(() => { if (!$('panel-skills').hidden) openSkills(); }).observe($('panel-skills'), { attributes: true, attributeFilter: ['hidden'] });
   const openKit = () => { if (kit) kit.refresh(); else toolsHere(); };
   $('tab-kit').addEventListener('click', openKit);
   new MutationObserver(() => { if (!$('panel-kit').hidden) openKit(); }).observe($('panel-kit'), { attributes: true, attributeFilter: ['hidden'] });
