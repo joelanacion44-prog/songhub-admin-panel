@@ -6,7 +6,7 @@ def keyFile = rootProject.file('key.properties'); def key = new Properties(); if
 android {
     namespace 'app.eksena.studio'
     compileSdk 35
-    defaultConfig { applicationId 'app.eksena.studio'; minSdk 26; targetSdk 34; versionCode 9; versionName '1.8' }
+    defaultConfig { applicationId 'app.eksena.studio'; minSdk 26; targetSdk 34; versionCode 10; versionName '1.9' }
     signingConfigs { if (keyFile.exists()) release { storeFile file(key.file); storePassword key.password; keyAlias key.alias; keyPassword key.password } }
     buildTypes { release { minifyEnabled false; if (keyFile.exists()) signingConfig signingConfigs.release } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

@@ -6,17 +6,6 @@ const face = (id) => `art/robot-f-${id}-1.webp`;
 const body = (id) => `art/robot-c-${id}-1.webp`;
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 export const faceOf = (id) => Object.assign(new Image(120, 120), { src: face(id), alt: '', decoding: 'async' });
-// A robot whose finger is the cursor: its tip lies on the spot that is being changed.
-export function robotCursor(id, name) {
-  const cursor = make('div', 'cursor robo');
-  cursor.style.setProperty('--tone', ACCENT[id]);
-  cursor.innerHTML = '<svg class="aim" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" stroke-dasharray="30 15.500"/><circle cx="32" cy="32" r="21" stroke-dasharray="3 5"/><path d="M32 22v6M32 36v6M22 32h6M36 32h6"/></svg>';
-  const holder = make('div', 'robo-body');
-  holder.append(Object.assign(new Image(264, 233), { src: body(id), alt: '', decoding: 'async' }));
-  cursor.append(holder, make('span', '', name));
-  return cursor;
-}
-
 /* ---------- what every robot does at once, without AI ---------- */
 
 export const ORDERS = {

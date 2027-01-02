@@ -1,5 +1,6 @@
 // The tab Skills of the Editor: nine AI cursors, each with its own screen: its skills, the controls its work needs, and the list of what it has put in the video. 80 skills together; "I-edit ng 9 cursor" lets all nine work
 // through the video by what is said in it. Everything is made on this device; no AI request is used.
+import { createCursors } from './live-cursor.js';
 import { next as nextPicture } from './pace.js';
 import { SOUNDS } from './sfx.js';
 import { drawSkill } from './skill-draw.js';
@@ -18,12 +19,14 @@ export function createSkills({ ed, status, busy, home, stage }) {
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
 
   /* ---------- the nine cursors over the preview ---------- */
-  const floor = make('div', 'ai-cursors'); floor.setAttribute('aria-hidden', 'true'); const pointers = new Map();
-  for (const [id, name, tone] of CURSORS) { const p = arrow(tone); p.classList.add('ai-pointer'); p.append(make('b', '', name)); floor.append(p); pointers.set(id, p); } stage.append(floor);
-  const put = (p, x, y) => { const v = ed.canvas.getBoundingClientRect(); const s = stage.getBoundingClientRect(); const px = v.left - s.left + (v.width * x) / 100; p.classList.toggle('left', px > s.width - 130); p.style.setProperty('transform', `translate(${px}px,${v.top - s.top + (v.height * y) / 100}px)`); };
-  const rest = (i, p) => put(p, 8 + (i % 3) * 42, 14 + Math.floor(i / 3) * 36);
-  async function point(id, x, y, say) { const p = pointers.get(id); p.querySelector('b').textContent = say; p.classList.add('on'); put(p, x, y); await pause(calm.matches ? 60 : 420); p.classList.remove('press'); void p.offsetWidth; p.classList.add('press'); await pause(calm.matches ? 20 : 130); }
-  const gone = (id, name) => { const p = pointers.get(id); p.classList.remove('on', 'press'); p.querySelector('b').textContent = name; };
+  const floor = make('div', 'ai-cursors'); floor.setAttribute('aria-hidden', 'true'); stage.append(floor);
+  const cursors = createCursors({ home: floor, stage, tones: Object.fromEntries(CURSORS.map(([id, , tone]) => [id, tone])), calm, quiet: () => ed.player.playing, own: false, act: { titulo: 'type', salita: 'type', kamera: 'frame', frame: 'draw', sticker: 'draw', datos: 'draw', kulay: 'mix', epekto: 'wave', tawag: 'draw' } });
+  for (const [id, name] of CURSORS) cursors.add(id, name);
+  const spot = (x, y) => { const v = ed.canvas.getBoundingClientRect(); const s = stage.getBoundingClientRect(); return [v.left - s.left + (v.width * x) / 100, v.top - s.top + (v.height * y) / 100]; };
+  const rest = (i, id) => cursors.to(id, spot(8 + (i % 3) * 42, 14 + Math.floor(i / 3) * 36));
+  const tight = () => ed.canvas.clientWidth < 210; // in a small picture only the one at work is seen
+  async function point(id, x, y, say) { if (tight()) for (const [other] of CURSORS) if (other !== id) cursors.work(other, false); cursors.say(id, say); cursors.work(id, true); const fly = cursors.to(id, spot(x, y)); await pause(calm.matches ? 60 : Math.max(220, fly + 60)); cursors.press(id); await pause(calm.matches ? 20 : 150); }
+  const gone = (id, name) => { cursors.work(id, false); cursors.say(id, name); };
 
   /* ---------- putting a skill ---------- */
   const heard = Object.assign(make('input'), { type: 'checkbox', checked: true }); const much = make('select'); much.append(new Option('Kaunti', '0'), new Option('Katamtaman', '1', true, true), new Option('Marami', '2'));
@@ -39,7 +42,7 @@ export function createSkills({ ed, status, busy, home, stage }) {
   // who: the cursors that go through the video.
   async function all(who, button) {
     if (running) { running.abort(); return; } if (!may()) return; const total = totalOf(ed.clips); const there = placed(); const plan = skillPlan(ed.captions, total, { much: Number(much.value), who }).filter((t) => !there.some(({ t: o }) => t.start < o.end && t.end > o.start)); /* what was put before keeps its place */ if (!plan.length) { report(!ed.captions.length && who.length === 1 ? 'Gumawa muna ng captions para malaman ng cursor kung ano ang sinasabi.' : there.length ? 'Nailagay na ang lahat ng bagay sa sinasabi. Puwede kang magdagdag nang mano-mano.' : 'Walang nakitang bagay na lugar sa sinasabi. Pumili ng skill at ilagay ito nang mano-mano.', true); return; }
-    running = new AbortController(); const { signal } = running; ed.player.pause(); keep(); const was = button.textContent; button.textContent = 'Itigil'; let did = 0; [...pointers].filter(([id]) => who.includes(id)).forEach(([, p], i, l) => { p.classList.add('on'); if (l.length > 1) rest(i, p); });
+    running = new AbortController(); const { signal } = running; ed.player.pause(); keep(); const was = button.textContent; button.textContent = 'Itigil'; let did = 0; if (who.length > 1 && !tight()) who.forEach((id, i) => { cursors.work(id, true); rest(i, id); });
     try { await ed.together(async () => { for (const [i, t] of plan.entries()) { if (signal.aborted) break; const [, by, name] = skillOf(t.fx); report(`${i + 1} sa ${plan.length}: ${name}`); look(t); await point(by, t.x, t.y, name); add([t]); did += 1; await pause(calm.matches ? 10 : 110); } }); } catch (error) { console.warn(error); report(error.message, true); }
     CURSORS.forEach(([id, name]) => gone(id, name)); button.textContent = was; running = null; ed.player.seek(0); draw(); report(`${did} skill ang nailagay.${ed.captions.length ? '' : ' Gumawa ng captions para sumunod ang mga skill sa sinasabi.'} I-play para makita.`);
   }

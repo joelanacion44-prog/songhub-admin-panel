@@ -345,3 +345,7 @@ Kapag may `SHORTS`, hanggang tatlong short clip ang ginagawa ng `auto/edit.mjs`.
 Nasa tab na Skills (`editor-skills.js`). Bawat skill ay text sa timeline na may `kind: 'skill'` (`skills.js` ang listahan at ang kusang plano mula sa captions, `skill-draw.js` ang mga guhit), kaya nase-save, naa-undo at nae-export gaya ng ibang text. Sa device lang ito ginagawa at walang AI request. May sariling screen ang bawat cursor: halimbawang gumagalaw, listahan ng skill, mga kontrol na bagay sa trabaho niya, at listahan ng nailagay niya na puwedeng baguhin, ilipat o tanggalin.
 
 Sa phone, app ang ayos ng Editor: malaki ang preview at timeline, at panel na umaakyat ang mga gamit (`editor-sheet.js`, `editor-look.css`). Nasa `skill-more.js` ang 100 dagdag na skill.
+
+## Mga cursor ng Live editor
+
+Tunay na cursor ang siyam na bot (`live-cursor.js`). Ang hugis at galaw ay galing sa ginagawa nila (`actOf`, `MOVES`), at iisang canvas ang gumuguhit ng bakas at pulso; natutulog ito kapag walang gumagalaw. Nasa button na Cursor ang siyam na itsura, kulay, laki, liwanag, bilis at tunog. Ginagamit din ang mga ito ng Skills sa Editor (`editor-skills.js`) at ng node na gumagawa (`pointer()` sa `nodes-hud.js`).

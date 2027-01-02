@@ -1,7 +1,8 @@
 // The control room of the node page: the nine robots on the nodes, a robot that points at the node at work, what the board needs in one line, a small map,
 // a list of voices that is light to draw, and "Utusan ang AI", which makes the nodes from a sentence.
 import { looseOf } from './guide.js';
-import { ACCENT, faceOf as robotFace, robotCursor } from './live-hud.js';
+import { pointer } from './live-cursor.js';
+import { ACCENT, faceOf as robotFace } from './live-hud.js';
 import { graphFrom } from './node-wish.js';
 import { ancestors, isReady, nodeOf, problems, TYPES, wired } from './graph.js';
 
@@ -68,17 +69,17 @@ export function createHud({ missing, time = () => '', graph, eye, cardOf, states
   const move = (e) => { if (!view) return; const box = chart.getBoundingClientRect(); moveTo(((e.clientX - box.left) / box.width * 360 - view.dx) / view.k, ((e.clientY - box.top) / box.height * 216 - view.dy) / view.k); };
   chart.addEventListener('pointerdown', (e) => { e.stopPropagation(); chart.setPointerCapture(e.pointerId); move(e); }); chart.addEventListener('pointermove', (e) => { if (chart.hasPointerCapture(e.pointerId)) move(e); });
 
-  // The robot goes to the node at work and stays with it when the board moves.
+  // The cursor goes to the node at work and stays with it when the board moves.
   function point() {
     const now = running() && [...states].find(([, s]) => s.kind === 'now')?.[0]; const card = now && cardOf(now);
     if (!card) { shown?.remove(); shown = null; target = ''; return; }
     const node = nodeOf(graph(), now); const bot = robotOf(node.type);
-    if (!robots.has(bot)) robots.set(bot, robotCursor(bot, NAMES[bot]));
+    if (!robots.has(bot)) { const p = pointer(NAMES[bot], ACCENT[bot], { plan: 'scan', cut: 'cut', caption: 'type', motion: 'draw', camera: 'frame', back: 'wipe', colour: 'mix', sfx: 'wave', music: 'note' }[bot]); p.classList.add('robo'); robots.set(bot, p); }
     const robot = robots.get(bot); const jump = target !== now;
     if (shown !== robot) { if (shown) robot.style.transform = shown.style.transform; shown?.remove(); space.append(robot); shown = robot; void robot.offsetWidth; }
     robot.classList.toggle('going', jump); target = now;
     const beside = document.body.classList.contains('hack'); // there it stands over the corner of the card, so that every word can be read
-    robot.style.transform = beside ? `translate(${eye.x + (node.x + card.offsetWidth - 74) * eye.scale}px,${eye.y + node.y * eye.scale - 46}px) scale(.72)` : `translate(${eye.x + (node.x + card.offsetWidth * 0.78) * eye.scale}px,${eye.y + (node.y + 78) * eye.scale}px)`;
+    robot.style.transform = beside ? `translate(${eye.x + (node.x + card.offsetWidth - 20) * eye.scale}px,${eye.y + (node.y + 10) * eye.scale}px) scale(.9)` : `translate(${eye.x + (node.x + card.offsetWidth * 0.78) * eye.scale}px,${eye.y + (node.y + 78) * eye.scale}px)`;
   }
 
   /* ---------- the order in words ---------- */

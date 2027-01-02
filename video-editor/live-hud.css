@@ -13,15 +13,6 @@
 @media (min-width:860px) and (max-width:1059px) { .begin-bot { display:none; } }
 @media (max-width:859px) { .live .begin-head { grid-template-columns:minmax(0,1fr) 38%; } .live .begin-head > .begin-files { grid-column:1/-1; } .begin-bot { align-self:end; } .live .begin-head h2 { font-size:clamp(28px,8.4vw,44px); } .begin-say { min-width:0; } .hud.flat { display:none; } .live #beginCrew { margin-right:-20%; } }
 
-/* ---------- the robots at work ---------- */
-.robo { color:var(--n04101f,#04101f); } .robo .aim { position:absolute; left:-32px; top:-32px; width:64px; height:64px; fill:none; stroke:var(--tone); stroke-width:2.4; stroke-linecap:round; }
-.robo-body { position:absolute; left:-2px; top:-32px; width:116px; } .robo-body img { display:block; width:116px; height:auto; filter:drop-shadow(0 5px 9px #000a); }
-.live .cursor.robo span { left:26px; top:64px; padding:3px 10px; border-radius:6px; background:var(--tone); color:var(--n04101f,#04101f); font-size:13px; font-weight:750; }
-.robo.flip .robo-body { transform:scaleX(-1); transform-origin:2px 0; } .live .cursor.robo.flip span { left:auto; right:26px; }
-.robo.low .robo-body { top:-32px; } .live .cursor.robo.low span { top:-30px; }
-@media (prefers-reduced-motion:no-preference) { .robo.on .aim { animation:turn 5s linear infinite; } .robo.on .robo-body img { animation:hover 2.4s ease-in-out infinite alternate; } .robo.press .aim { animation:lock .3s ease-out; } .robo.press .robo-body img { animation:tap .3s ease-out; } }
-@keyframes hover { to { translate:0 5px; } } @keyframes lock { from { transform:scale(1.9); opacity:.2; } } @keyframes tap { 45% { translate:-7px -5px; } }
-@media (max-width:859px) { .robo-body,.robo-body img { width:84px; } .robo-body { top:-23px; } .live .cursor.robo span { top:46px; } .robo .aim { left:-24px; top:-24px; width:48px; height:48px; } }
 .live #crew { background:var(--deep); } #crew .bot img { display:block; width:100%; height:auto; border-radius:8px; background:var(--lift); }
 .live #crew [data-state=work] { background:var(--tone); color:var(--n04101f,#04101f); } .live #crew [data-state=work] small { color:var(--n04101f,#04101f); }
 

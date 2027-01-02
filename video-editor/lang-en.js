@@ -237,7 +237,7 @@ Pabaliktad|Reverse
 Kulay ng clip na ito|Colour of this clip
 Epekto sa clip na ito|Effect on this clip
 Wala|None
-Bakas ng galaw|Motion trail
+Bakas ng galaw|Trail of its movement
 Liwanag|Brightness
 Tingkad|Saturation
 Lamig o init|Cool or warm
@@ -6806,7 +6806,7 @@ Bahaghari|Rainbow
 Sinaunang pelikula|Ancient film
 Largabista|Binoculars
 Lumang TV set|Old TV set
-Alon|Waves
+Alon|Ripple
 Ipo-ipo|Tornado
 Paloob|Inward
 Salaming de-tubo|Reeded glass
@@ -9634,4 +9634,14 @@ May tumatawag|Incoming call
 Salamat|Thank you
 Diskuwento|Discount
 Live na|Live now
-Huling card|End card`);
+Huling card|End card
+JARVIS cursor|JARVIS cursor
+Pindutin dito para subukan|Press here to try it
+Kapag pumindot|When it clicks
+Payak|Plain
+Laso ng liwanag|Ribbon of light
+Pati ang sarili kong pindot|Also for my own taps
+Itsura, pindot at bakas ng mga cursor|Look, click and trail of the cursors
+Kani-kanila|Each its own
+May tunog kapag pumipindot|Sound when it clicks
+Bilis ng galaw|Speed of movement`);

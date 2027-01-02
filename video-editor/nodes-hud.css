@@ -13,11 +13,9 @@
 #nodeMap { position:absolute; z-index:2; right:12px; bottom:72px; width:180px; height:108px; border:1px solid #25437d; border-radius:12px; background:#071126e8; cursor:crosshair; touch-action:none; } @media (max-width:859px),(max-height:620px) { #nodeMap { display:none; } }
 #hint { top:66px; }
 
-/* ---------- the robot at work ---------- */
+/* ---------- the cursor at work ---------- */
 #space > .robo { position:absolute; z-index:3; opacity:1; left:0; top:0; color:#04101f; pointer-events:none; } #space > .robo { transition:none; } #space > .robo.going { transition:transform .7s cubic-bezier(.3,.9,.3,1); }
-.robo .aim { position:absolute; left:-32px; top:-32px; width:64px; height:64px; fill:none; stroke:var(--tone); stroke-width:2.4; stroke-linecap:round; } .robo-body { position:absolute; left:-2px; top:-32px; width:116px; } .robo-body img { display:block; width:116px; height:auto; filter:drop-shadow(0 5px 9px #000a); }
-.robo span { position:absolute; left:26px; top:64px; padding:3px 10px; border-radius:6px; background:var(--tone); font-size:13px; font-weight:750; white-space:nowrap; }
-@media (prefers-reduced-motion:no-preference) { .robo .aim { animation:aim 6s linear infinite; } .robo-body { animation:poke 1.1s ease-in-out infinite; } } @keyframes aim { to { transform:rotate(1turn); } } @keyframes poke { 50% { transform:translate(5px,4px); } } @media (prefers-reduced-motion:reduce) { #space > .robo.going { transition:none; } }
+@media (prefers-reduced-motion:reduce) { #space > .robo.going { transition:none; } }
 
 /* ---------- voices ---------- */
 .node .voices { display:grid; gap:4px; max-height:236px; margin:8px 0 0; padding:0; overflow-y:auto; list-style:none; } .node .voices li { margin:0; padding:0; } .node .voices .voice { display:flex; align-items:center; gap:9px; width:100%; min-height:40px; margin:0; padding:4px 10px; border-radius:10px; background:#142a56; box-shadow:none; color:var(--text); font-size:13.500px; font-weight:500; text-align:left; } .voice span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

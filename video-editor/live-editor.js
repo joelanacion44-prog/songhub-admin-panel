@@ -9,7 +9,8 @@ import { createStyles } from './live-styles.js';
 import { createStyleSync } from './style-sync.js';
 import { voiceWish } from './voiceover.js';
 import { fromSrt, groupWords, replaceWords, textOf, toSrt } from './captions.js';
-import { ACCENT, createDeck, createScopes, faceOf, robotCursor } from './live-hud.js';
+import { ACCENT, createDeck, createScopes, faceOf } from './live-hud.js';
+import { createCursors, cursorDialog } from './live-cursor.js';
 import { drawFrame } from './draw.js';
 import { EXTRA } from './effects.js';
 import { createGrab } from './grab.js';
@@ -283,7 +284,9 @@ function passwordReady() {
 
 /* ---------- the nine bots ---------- */
 
-const crew = new Map(); // id -> { chip, line, cursor, say, state }
+const crew = new Map(); // id -> { chip, line, say, state }
+const cursors = createCursors({ home: $('cursors'), stage: $('stage'), tones: ACCENT, calm: matchMedia('(prefers-reduced-motion:reduce)'), quiet: () => Boolean(ed?.player.playing) }); // the pointers of the nine, and that of the person
+{ let box = null; const b = Object.assign(make('button'), { id: 'cursorSet', type: 'button', textContent: 'Cursor' }); b.title = 'Itsura, pindot at bakas ng mga cursor'; b.addEventListener('click', () => { box ||= cursorDialog(cursors); box.open(); }); $('tools').append(b); }
 for (const bot of CREW) {
   const chip = Object.assign(make('button'), { type: 'button' });
   const face = make('span', 'bot');
@@ -295,9 +298,8 @@ for (const bot of CREW) {
   const item = make('li');
   item.append(chip);
   $('crew').append(item);
-  const cursor = robotCursor(bot.id, bot.name);
-  $('cursors').append(cursor);
-  const entry = { ...bot, chip, line, cursor, state: '', at: { lane: bot.lane, time: 0 } };
+  cursors.add(bot.id, bot.name);
+  const entry = { ...bot, chip, line, state: '', at: { lane: bot.lane, time: 0 } };
   crew.set(bot.id, entry);
   chip.addEventListener('click', () => { only = only === bot.id ? '' : bot.id; showLog(); });
 }
@@ -328,7 +330,7 @@ function setState(bot, state, text) {
   entry.state = state;
   entry.chip.dataset.state = state;
   entry.line.textContent = text;
-  entry.cursor.classList.toggle('on', state === 'work');
+  cursors.work(bot, state === 'work', text);
   if (state === 'work') {
     $('now').textContent = `${entry.name}: ${text}`;
     if (Date.now() - (entry.told || 0) > 1200) { entry.told = Date.now(); teller.work(`live-${bot}`, text, 0, ed?.canvas); }
@@ -638,32 +640,25 @@ function spotOf(place) {
   const [w, h] = [picture.canvas.width * fit, picture.canvas.height * fit];
   return [view.left - home.left + (view.width - w) / 2 + (w * place.x) / 100, view.top - home.top + (view.height - h) / 2 + (h * place.y) / 100];
 }
-function put(cursor, [x, y]) {
-  cursor.style.transform = `translate(${Math.min(stage.clientWidth - 24, Math.max(0, x))}px,${y}px)`;
-  cursor.classList.toggle('flip', x > stage.clientWidth - 170);
-  cursor.classList.toggle('low', y > stage.clientHeight - 96); // the name must stay on the page
-}
 let looked = 0;
 async function go(bot, place) {
   const entry = crew.get(bot);
   entry.at = place;
-  put(entry.cursor, spotOf(place));
+  const fly = cursors.to(bot, spotOf(place));
   if (follow && !ed.player.playing && place.time !== undefined && Date.now() - looked > 1100) {
     looked = Date.now();
     ed.player.seek(Math.min(place.time + 0.25, Math.max(0, ed.player.duration - 0.05)));
   }
-  await pause(calm.matches ? 40 : 430);
-  entry.cursor.classList.remove('press');
-  void entry.cursor.offsetWidth; // starts the animation again
-  entry.cursor.classList.add('press');
+  await pause(calm.matches ? 40 : Math.max(200, fly + 20));
+  cursors.press(bot);
   await pause(calm.matches ? 10 : 90);
 }
 function rest() { // back to the row at the bottom
   const home = stage.getBoundingClientRect();
-  for (const { chip, cursor } of crew.values()) {
+  for (const [id, { chip }] of crew) {
     const box = chip.getBoundingClientRect();
-    cursor.classList.remove('on');
-    put(cursor, box.width ? [box.left - home.left + box.width / 2, box.top - home.top] : [home.width / 2, home.height]); // the crew is not always shown
+    cursors.work(id, false);
+    cursors.to(id, box.width ? [box.left - home.left + box.width / 2, box.top - home.top] : [home.width / 2, home.height]); // the crew is not always shown
   }
 }
 
@@ -1723,7 +1718,7 @@ async function runTool({ tool, home, option, given, at, all, tell }) {
   try {
     tell(`${tool.name}…`);
     setState(bot, 'work', tool.name);
-    if (!calm.matches) put(crew.get(bot).cursor, spotOf({ lane, time: ed.player.time }));
+    if (!calm.matches) { const fly = cursors.to(bot, spotOf({ lane, time: ed.player.time })); setTimeout(() => cursors.press(bot), fly + 20); }
     const done = await use(tool, { ed, desk, ...at, ...given, signal: running.signal, tell, render: bare, study, time: ed.player.time, all, pick: (l, id) => { chosen = { lane: l, id: String(id) }; } }, option);
     clearInterval(reading);
     notes.push({ bot, text: done.text, time: ed.player.time });
@@ -1832,7 +1827,7 @@ async function obey(wish) {
     };
     $('orderDid').replaceChildren();
     setState('plan', 'work', 'Iniisip ang gagawin');
-    put(crew.get('plan').cursor, spotOf({ x: 50, y: 40 }));
+    cursors.to('plan', spotOf({ x: 50, y: 40 }));
     let answer;
     let spoken = voiceWish(wish); // a voice over is for the narrator
     const asked = spoken ? spoken.rest.trim() : wish;
