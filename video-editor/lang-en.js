@@ -9573,4 +9573,65 @@ Natanggal ang {0}.|{0} was removed.
 Gumawa muna ng captions para malaman ng cursor kung ano ang sinasabi.|Make captions first, so that the cursor knows what is said.
 Walang nakitang bagay na lugar sa sinasabi. Pumili ng skill at ilagay ito nang mano-mano.|No fitting place was found in what is said. Choose a skill and put it by hand.
 Nailagay na ang lahat ng bagay sa sinasabi. Puwede kang magdagdag nang mano-mano.|All that fits what is said is placed already. You can add more by hand.
-Handa na: {0}. Pindutin ang Simulan.|Ready: {0}. Press Start.`);
+Handa na: {0}. Pindutin ang Simulan.|Ready: {0}. Press Start.
+9 AI cursor, {0} skill|9 AI cursors, {0} skills
+Maghanap ng skill|Find a skill
+Hanapin ang skill|Find the skill
+Hanapin ang skill, hal. phone, ulan, tsart|Find a skill, e.g. phone, rain, chart
+Walang ganyang skill. Subukan ang ibang salita.|There is no such skill. Try another word.
+Palakihin ang panel|Make the panel larger
+Paliitin ang panel|Make the panel smaller
+Isara ang panel|Close the panel
+Ilan sa 5|How many of 5
+Kanino|For whom
+Tanong|Question
+Sagot A (lagyan ng * ang tama)|Answer A (put * after the right one)
+Sagot B|Answer B
+Sagot C|Answer C
+Bawas|Off
+Laso|Ribbon
+Karatula|Hanging sign
+Pisara|Blackboard
+Clapper ng pelikula|Film clapper
+LED na umaandar|Running LED
+Sinag na title|Sunburst title
+Ginupit na letra|Cut-out letters
+Komiks na pasabog|Comic burst
+Umaakyat na kuwento|Story crawl
+Mahabang anino|Long shadow
+Flap board|Flap board
+Usapan sa chat|Chat messages
+Umiikot na salita|Turning words
+Umaalingawngaw|Echo
+Nasusunog na letra|Burning letters
+Hiniwang salita|Sliced word
+Mga lobo|Balloons
+Mali, tapos tama|Wrong, then right
+Dalawang zoom|Two zooms
+Kambal sa salamin|Mirror twin
+Gulong 360|Roll 360
+Tatlong lapit|Three snaps
+Mabilis na lipat|Whip pan
+Nasa laptop|On a laptop
+Aklat|Book
+Selyo ng sulat|Postage stamp
+Larong pang-bulsa|Pocket game
+Nasa museo|In a museum
+Umiikot na kubo|Turning cube
+Nasa sinehan|In a cinema
+Tawang-tawa|Laughing
+Galit|Angry
+Bilang 3, 2, 1|Countdown 3, 2, 1
+Termometro|Thermometer
+Iskor|Score
+Balik ang kulay|Colour comes back
+Bula ng sabon|Soap bubbles
+Ulan ng code|Code rain
+Bumili|Buy
+I-tag|Tag
+Mag-message|Message
+May tumatawag|Incoming call
+Salamat|Thank you
+Diskuwento|Discount
+Live na|Live now
+Huling card|End card`);

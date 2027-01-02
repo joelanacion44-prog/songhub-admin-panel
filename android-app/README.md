@@ -16,4 +16,4 @@ Pagbuo: `ANDROID_HOME=… gradle assembleRelease`. Kailangan ang `key.properties
 
 The recorder (`CamPage`, `Lens`, `Prompter`) is native too: CameraX writes straight to the Gallery, and the takes go to the Live editor or the Editor over `app-hand.html`. `SplashView` is the moving opening.
 
-Every tool has a native screen of its own (`Room`, with its picture in `Art`). Its lists come from the site itself: `tools/site.mjs` writes `screens.json` out of the recipes, bots, cursors and skills, and `bridge.js` tells the projects. `art/skills.webp` holds the samples of the 80 skills, in the order of `skills.js`.
+Every tool has a native screen of its own (`Room`, with its picture in `Art`). Its lists come from the site itself: `tools/site.mjs` writes `screens.json` out of the recipes, bots, cursors and skills, and `bridge.js` tells the projects. `art/skills.webp` holds the samples of the 180 skills, in the order of `skills.js`.

@@ -129,6 +129,7 @@ function openTab(tab) {
   }
   const top = $('editor').offsetTop;
   if (window.scrollY > top) window.scrollTo(0, top);
+  document.dispatchEvent(new Event('tab-open')); // editor-sheet.js
 }
 // Shortcuts to the sections of a long tab.
 for (const tab of tabs) {
@@ -3771,17 +3772,18 @@ const desk = window === window.parent ? import('./editor-panels.js').then((m) =>
 }).catch((error) => { console.warn('desk', error); return null; }) : null;
 let toolsHere = async () => null; // gives what kit-editor.js made
 // The large timeline, on the page itself; the pages that open this one out of sight have their own.
-if (window === window.parent) import('./editor-time.js').then(({ createTimebar }) => {
+if (window === window.parent) Promise.all([import('./editor-time.js'), import('./editor-sheet.js')]).then(([{ createTimebar }, { createSheet }]) => {
   document.body.classList.add('workshop');
+  const sheet = createSheet({ resized: () => dispatchEvent(new Event('resize')) });
   let kit = null; // the 806 tools, when they were needed for the first time
-  const bar = createTimebar({ ed: window.studio, say: status, open: (id) => openTab($(id)), reveal: (el) => deskReveal(el), busy: () => busy || Boolean(kit?.busy()) });
+  const bar = createTimebar({ ed: window.studio, say: status, open: (id) => sheet.quietly(() => openTab($(id))), reveal: (el) => deskReveal(el), busy: () => busy || Boolean(kit?.busy()) });
   let loading = null;
   toolsHere = () => {
     loading ||= import('./kit-editor.js').then(({ openKitHere }) => { kit = openKitHere({ ed: window.studio, status, busy: () => busy, bar, openText: () => openTab($('tab-text')) }); return kit; })
       .catch((error) => { console.warn(error); loading = null; $('kitSay').textContent = 'Hindi mabuksan ang mga gamit. I-check ang internet, tapos pindutin ulit ang Gamit.'; return null; });
     return loading;
   };
-  let skills = null; // the nine AI cursors and their 80 skills
+  let skills = null; // the nine AI cursors and their 180 skills
   const openSkills = () => { skills ||= import('./editor-skills.js').then((m) => m.createSkills({ ed: window.studio, status, busy: () => busy || Boolean(kit?.busy()), home: $('panel-skills'), stage: document.querySelector('.stage'), password: () => $('password').value })).catch((error) => { console.warn(error); skills = null; status('Hindi mabuksan ang mga skill. I-check ang internet, tapos pindutin ulit ang Skills.', true); return null; }); skills.then((s) => s?.open()); };
   document.addEventListener('skill-wish', (e) => { openTab($('tab-skills')); openSkills(); skills?.then((s) => s?.wish(e.detail)); });
   new MutationObserver(() => { if (!$('panel-skills').hidden) openSkills(); }).observe($('panel-skills'), { attributes: true, attributeFilter: ['hidden'] });

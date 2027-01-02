@@ -1,6 +1,7 @@
-// The 80 skills of the nine AI cursors of the Editor: what each one looks like. A skill is a text of the timeline with kind 'skill', so it is saved, undone, moved, cut and exported
+// The 180 skills of the nine AI cursors of the Editor: what each one looks like. A skill is a text of the timeline with kind 'skill', so it is saved, undone, moved, cut and exported
 // like any other. Everything follows from the time, so the export is the same as the preview. The captions are drawn later, so they stay readable over all of it.
 import { fontOf } from './styles.js';
+import { more } from './skill-more.js';
 import { drawVfx } from './vfx.js';
 
 const INK = '#0b0b12'; let SUN = '#ffd400'; let force = 1; // the main colour and how strong the camera moves, as they were chosen for the skill that is drawn now
@@ -147,9 +148,12 @@ const WHOLE = {
   bilis(c, g) { const { W, H, u, t, k, lines } = g; const n = floor(t * 14); const R = Math.hypot(W, H) / 2; c.save(); c.globalAlpha = k * 0.9; c.translate(W / 2, H / 2); for (let i = 0; i < 64; i++) { const a = (i / 64) * TAU + dice(i + n) * 0.07; const from = R * (0.52 + dice(i * 3 + n) * 0.25); const w = 0.008 + dice(i + n * 2) * 0.016; poly(c, [[cos(a) * from, sin(a) * from], [cos(a - w) * R * 1.1, sin(a - w) * R * 1.1], [cos(a + w) * R * 1.1, sin(a + w) * R * 1.1]], '#fff'); } c.restore(); if (lines[0]) { c.translate(g.x, g.y); c.globalAlpha = g.out; const s = pop(t / 0.3); c.scale(s, s); write(c, lines.join(' '), 0, 0, 18 * u, { fill: SUN, thick: 0.32, room: W * 0.84 }); } return [W * 0.7, 26 * u]; },
   puso(c, g) { const { W, H, u, t, out, lines } = g; for (let i = 0; i < 20; i++) { const q = (t - i * 0.09) / (1.5 + dice(i)); if (q <= 0 || q >= 1) continue; c.save(); c.globalAlpha = out * (1 - q ** 3); c.translate(W * (0.76 + 0.14 * sin(q * 7 + i)) - dice(i + 4) * W * 0.16, H * (0.9 - q * 0.72)); c.rotate(0.3 * sin(q * 6 + i)); const s = (3.6 + dice(i + 7) * 4) * u * smooth(q * 6); SIGN.heart(c, s, ['#ff3f74', '#ff7aa0', '#ff2a55'][i % 3]); c.restore(); } if (lines[0]) { c.translate(g.x, g.y); c.globalAlpha = out; const s = pop(t / 0.35); c.scale(s, s); write(c, lines.join(' '), 0, 0, 14 * u, { fill: '#ff8fb0', thick: 0.32, room: W * 0.8 }); } return [W * 0.7, 24 * u]; },
 };
+// A copy of the picture in which something may be painted, for the colours that are taken apart.
+const parts = {}; const part = (P) => { const canvas = parts[P.width < 300 ? 'small' : 'large'] ||= document.createElement('canvas'); if (canvas.width !== P.width || canvas.height !== P.height) Object.assign(canvas, { width: P.width, height: P.height }); const x = canvas.getContext('2d'); x.globalCompositeOperation = 'copy'; x.drawImage(P, 0, 0); return { canvas, x }; };
+const MORE = more({ INK, SKY, PINK, get SUN() { return SUN; }, clamp, smooth, mix, pop, dice, box, dot, poly, write, pill, rows, fill, into, ground, closer, eyes, smile, head, ear, call, pairs, panel, wash, sticker, FACES, SIGN, part, vfx: drawVfx, font: fontOf }); Object.assign(HERE, MORE.here); Object.assign(WHOLE, MORE.whole);
 export const drawn = [...Object.keys(HERE), ...Object.keys(WHOLE)];
 export const fillsScreen = (id) => Boolean(WHOLE[id]);
-export const usesPicture = new Set(['pabalat', 'salamin', 'digital', 'palayo', 'lagos', 'vertigo', 'ikot', 'lapit', 'hilig', 'lipat', 'baligtad', 'telepono', 'browser', 'sala', 'labas', 'papel', 'polaroid', 'lumangtv', 'pelikula', 'tatlo', 'berdeng']);
+export const usesPicture = new Set(['pabalat', 'salamin', 'digital', 'palayo', 'lagos', 'vertigo', 'ikot', 'lapit', 'hilig', 'lipat', 'baligtad', 'telepono', 'browser', 'sala', 'labas', 'papel', 'polaroid', 'lumangtv', 'pelikula', 'tatlo', 'berdeng', ...MORE.pictures]);
 
 // t: the text of the timeline; time: of the video. Returns where it stands, to take hold of it.
 export function drawSkill(c, t, time) {
