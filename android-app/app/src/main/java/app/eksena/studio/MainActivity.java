@@ -154,8 +154,9 @@ public final class MainActivity extends Activity {
     }
     /* ---------- the camera ---------- */
 
-    private void camera(String script) { hideKeys(); if (cam != null) { if (!script.isEmpty()) cam.script(script); cam.bringToFront(); return; } cam = new CamPage(this, words, new Lens(this), script, new Film()); root.addView(cam, Look.fill()); }
-    private void closeCam() { if (cam == null) return; hideKeys(); cam.end(); root.removeView(cam); cam = null; if (shell != null) shell.refresh(); }
+    private void camera(String script) { hideKeys(); if (cam != null) { if (!script.isEmpty()) cam.script(script); cam.bringToFront(); return; } cam = new CamPage(this, words, new Lens(this), script, new Film()); root.addView(cam, Look.fill()); behind = atHome(); if (behind) shell.setVisibility(View.INVISIBLE); } // nothing moves behind the camera: a weak phone needs all it has
+    private boolean behind = false;
+    private void closeCam() { if (cam == null) return; hideKeys(); cam.end(); root.removeView(cam); cam = null; if (shell != null) { if (behind) shell.setVisibility(View.VISIBLE); shell.refresh(); } behind = false; }
     private final class Film implements CamPage.Host {
         private final Hands hands = new Hands();
         @Override public void close() { closeCam(); }

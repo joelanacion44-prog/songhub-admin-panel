@@ -69,12 +69,12 @@ final class CamPage extends FrameLayout {
     private void start() {
         records = true; holds = false; clock.setText("0:00"); marks(); String name = "Eksena kuha " + new SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.US).format(new Date()) + ".mp4";
         try { eye.start(name, kept.getBoolean("sound", true), new Eye.Ear() {
-            @Override public void time(long ms) { clock.setText(Videos.length(ms / 1000)); }
+            @Override public void time(long ms) { if (ms > 0 && records && !holds && !prompter.runs()) prompter.go(true); /* the script waits for the first picture */ clock.setText(Videos.length(ms / 1000)); }
             @Override public void done(Uri uri, String kind, long ms, long size, String wrong) {
                 records = holds = false; prompter.go(false); if (uri != null) takes.add(new Take(new Videos.One(uri, kind, size, ms, System.currentTimeMillis() / 1000, null))); marks();
-                if ("full".equals(wrong)) tell(say("Puno na ang storage ng phone. Na-save ang nakuha bago napuno.", "The storage of the phone is full. What came before is saved.")); else if (uri == null) tell(say("Hindi na-save ang kuha. Subukan ulit.", "The take was not saved. Try again.")); else if (isAttachedToWindow()) shelf();
+                if ("full".equals(wrong)) tell(say("Puno na ang storage ng phone. Na-save ang nakuha bago napuno.", "The storage of the phone is full. What came before is saved.")); else if ("short".equals(wrong)) tell(say("Masyadong maikli ang kuha, kaya walang na-save.", "The take was too short, so nothing was saved.")); else if (uri == null) tell(say("Hindi na-save ang kuha. Subukan ulit.", "The take was not saved. Try again.")); else if (isAttachedToWindow()) shelf();
             }
-        }); prompter.go(true); } catch (RuntimeException e) { records = false; marks(); tell(say("Hindi makapag-record ang camera. Isara at buksan ulit ito.", "The camera cannot record. Close it and open it again.")); }
+        }); } catch (RuntimeException e) { records = false; marks(); tell(say("Hindi makapag-record ang camera. Isara at buksan ulit ito.", "The camera cannot record. Close it and open it again.")); }
     }
 
     /* ---------- the script and the settings ---------- */

@@ -30,7 +30,7 @@ import java.util.concurrent.Executor;
 /** The camera of the phone, straight from Android: what is recorded is written to the Gallery while it is recorded, so the length is only bound by the storage. */
 final class Lens implements Eye, LifecycleOwner {
     private final Context context; private final PreviewView view; private final LifecycleCameraController camera; private final LifecycleRegistry life = new LifecycleRegistry(this); private final Executor main; private Recording recording;
-    Lens(Context context) { this.context = context; main = ContextCompat.getMainExecutor(context); view = new PreviewView(context); view.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE); view.setScaleType(PreviewView.ScaleType.FIT_CENTER); camera = new LifecycleCameraController(context); camera.setPinchToZoomEnabled(true); camera.setTapToFocusEnabled(true); life.setCurrentState(Lifecycle.State.CREATED); }
+    Lens(Context context) { this.context = context; main = ContextCompat.getMainExecutor(context); view = new PreviewView(context); view.setImplementationMode(PreviewView.ImplementationMode.PERFORMANCE); view.setScaleType(PreviewView.ScaleType.FIT_CENTER); camera = new LifecycleCameraController(context); camera.setPinchToZoomEnabled(true); camera.setTapToFocusEnabled(true); life.setCurrentState(Lifecycle.State.CREATED); }
     @Override public Lifecycle getLifecycle() { return life; }
     @Override public View view() { return view; }
 
@@ -53,7 +53,7 @@ final class Lens implements Eye, LifecycleOwner {
             long ms = event.getRecordingStats().getRecordedDurationNanos() / 1000000, size = event.getRecordingStats().getNumBytesRecorded(); if (event instanceof VideoRecordEvent.Status) { ear.time(ms); return; } if (!(event instanceof VideoRecordEvent.Finalize)) return;
             // It also ends by itself: when the storage is full, or when another app comes in front. What was recorded until then is kept.
             VideoRecordEvent.Finalize f = (VideoRecordEvent.Finalize) event; recording = null; Uri uri = f.getOutputResults().getOutputUri(); int error = f.getError(); boolean kept = !Uri.EMPTY.equals(uri) && ms > 0 && error != VideoRecordEvent.Finalize.ERROR_NO_VALID_DATA && error != VideoRecordEvent.Finalize.ERROR_ENCODING_FAILED && error != VideoRecordEvent.Finalize.ERROR_RECORDER_ERROR;
-            ear.done(kept ? uri : null, name, ms, size, error == VideoRecordEvent.Finalize.ERROR_INSUFFICIENT_STORAGE ? "full" : kept ? null : "code " + error);
+            ear.done(kept ? uri : null, name, ms, size, error == VideoRecordEvent.Finalize.ERROR_INSUFFICIENT_STORAGE ? "full" : error == VideoRecordEvent.Finalize.ERROR_NO_VALID_DATA ? "short" : kept ? null : "code " + error);
         });
     }
     @Override public void hold(boolean still) { if (recording == null) return; if (still) recording.pause(); else recording.resume(); }
