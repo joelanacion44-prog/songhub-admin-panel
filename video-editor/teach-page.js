@@ -2,7 +2,7 @@
 import { meanOf, placeOf, PLACES } from './jarvis-mind.js';
 import { CURSORS, SKILLS, skillOf } from './skills.js';
 import { EDIT_CHOICES } from './teach-edit.js';
-import { draft, fromAi, partsOf } from './teach-make.js';
+import { draft, fromAi, partsOf, together } from './teach-make.js';
 import { EMPTY, LANGS, MOST, readTeach, saveTeach, taughtAct } from './teach.js';
 
 const $ = (id) => document.getElementById(id); const make = (tag, text = '', kind = '') => Object.assign(document.createElement(tag), { textContent: text, className: kind });
@@ -49,7 +49,7 @@ async function askAi(wish) {
 }
 async function makeIt(wish) {
   if (busy || !wish.trim()) { $('wish').focus(); return; } busy = true; const go = $('makeGo'); go.disabled = true; go.textContent = 'Ginagawa…'; $('made').hidden = true; let about = ''; let set = null;
-  try { const got = await askAi(wish.trim()); set = fromAi(got); about = String(got.say || ''); if (!partsOf(set, EMPTY).length) set = null; } catch (error) { console.warn(error); about = error.status === 401 ? 'Ginawa ito ng device mo mula sa mga salita mo. Mag-sign in para AI ang gumawa nang mas detalyado.' : error.status ? `Ginawa ito ng device mo mula sa mga salita mo, dahil hindi makasagot ang AI ngayon: ${error.message}` : 'Ginawa ito ng device mo mula sa mga salita mo, dahil hindi maabot ang AI.'; }
+  try { const got = await askAi(wish.trim()); set = together(fromAi(got), draft(wish)); about = String(got.say || ''); if (!partsOf(set, EMPTY).length) set = null; } catch (error) { console.warn(error); about = error.status === 401 ? 'Ginawa ito ng device mo mula sa mga salita mo. Mag-sign in para AI ang gumawa nang mas detalyado.' : error.status ? `Ginawa ito ng device mo mula sa mga salita mo, dahil hindi makasagot ang AI ngayon: ${error.message}` : 'Ginawa ito ng device mo mula sa mga salita mo, dahil hindi maabot ang AI.'; }
   set ||= draft(wish); const parts = partsOf(set, now); made = { parts, all: partsOf(set, EMPTY) }; busy = false; go.disabled = false; go.textContent = 'Gumawa ulit'; $('made').hidden = false; $('madeSay').textContent = parts.length ? about : 'Naituro mo na ang lahat ng ito.'; $('madeAdd').hidden = $('madeOnly').hidden = !parts.length;
   $('madeList').replaceChildren(...parts.map((p) => { const li = make('li'); const c = Object.assign(make('input'), { type: 'checkbox', checked: true }); const [what, text] = wordsOf(p); c.setAttribute('aria-label', `${what}: ${text}`); c.addEventListener('change', () => { p.off = !c.checked; li.classList.toggle('off', p.off); }); const w = make('span'); w.append(make('b', what), document.createTextNode(` ${text}`)); li.append(c, w); li.addEventListener('click', (e) => { if (e.target !== c) c.click(); }); return li; })); $('made').scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
